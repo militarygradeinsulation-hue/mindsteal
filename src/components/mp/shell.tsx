@@ -1,0 +1,136 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  LayoutGrid, ScanLine, Users, Building2, GitCompare, CalendarCheck, MessageSquareText, Theater, Database,
+  FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon,
+} from "lucide-react";
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useStore, hydrateStore } from "@/lib/mindprint/store";
+import { ExplainProvider } from "./kit";
+import { cn } from "@/lib/utils";
+
+export const NAV = [
+  { to: "/overview", label: "Overview", icon: LayoutGrid },
+  { to: "/scan", label: "New Scan", icon: ScanLine },
+  { to: "/mindprints", label: "Mindprints", icon: Users },
+  { to: "/accounts", label: "Accounts", icon: Building2 },
+  { to: "/compare", label: "Compare", icon: GitCompare },
+  { to: "/prep", label: "Meeting Prep", icon: CalendarCheck },
+  { to: "/messages", label: "Message Lab", icon: MessageSquareText },
+  { to: "/simulator", label: "Simulator", icon: Theater },
+  { to: "/evidence", label: "Evidence", icon: Database },
+  { to: "/map", label: "Relationship Map", icon: Network },
+  { to: "/reports", label: "Reports", icon: FileText },
+  { to: "/integrations", label: "Integrations", icon: Plug },
+  { to: "/settings", label: "Settings", icon: Settings },
+] as const;
+
+export function Logo({ small }: { small?: boolean }) {
+  return (
+    <Link to="/" className="flex items-center gap-2.5">
+      <svg viewBox="0 0 24 24" className={small ? "h-5 w-5" : "h-6 w-6"} aria-hidden>
+        <rect x="1" y="1" width="22" height="22" fill="none" stroke="var(--amber)" strokeWidth="1.5" />
+        <path d="M5 17V7l7 6 7-6v10" fill="none" stroke="var(--amber)" strokeWidth="1.5" />
+      </svg>
+      <span className="leading-none">
+        <span className="block font-mono text-[13px] font-semibold tracking-[0.28em]">MINDPRINT</span>
+        {!small && <span className="block font-mono text-[9px] tracking-[0.2em] text-fg-dim">BY AETHERIS</span>}
+      </span>
+    </Link>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const settings = useStore((s) => s.settings);
+
+  useEffect(() => { hydrateStore(); }, []);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); } };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, []);
+  useEffect(() => setMobile(false), [path]);
+
+  const nav = (
+    <nav className="flex flex-col gap-0.5 px-3" aria-label="Main">
+      {NAV.map((n) => {
+        const active = path === n.to || path.startsWith(n.to + "/");
+        return (
+          <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-sm px-3 py-2 text-[13px] transition-colors", active ? "bg-amber/10 text-amber" : "text-fg-muted hover:bg-panel-2 hover:text-fg")}>
+            <n.icon className="h-4 w-4" strokeWidth={1.5} />{n.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <ExplainProvider>
+      <div className="min-h-screen bg-background forensic-grid">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-panel/95 lg:flex no-print">
+          <div className="px-6 py-5"><Logo /></div>
+          <div className="amber-rule mx-6 mb-4 opacity-40" />
+          <div className="flex-1 overflow-y-auto">{nav}</div>
+          <div className="border-t border-line p-4 text-xs text-fg-dim">
+            <Link to="/methodology" className="mb-2 flex items-center gap-2 hover:text-amber"><ShieldCheck className="h-3.5 w-3.5" />Methodology & guardrails</Link>
+            <div className="font-mono">{settings.workspace}</div>
+            <div>{settings.userName} · {settings.role}</div>
+          </div>
+        </aside>
+
+        {mobile && (
+          <div className="fixed inset-0 z-40 bg-background/95 lg:hidden">
+            <div className="flex items-center justify-between px-5 py-4"><Logo small /><button aria-label="Close menu" onClick={() => setMobile(false)}><X className="h-5 w-5" /></button></div>
+            {nav}
+          </div>
+        )}
+
+        <div className="lg:pl-60">
+          <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line glass px-4 py-3 md:px-8 no-print">
+            <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
+            <div className="lg:hidden"><Logo small /></div>
+            <button onClick={() => setOpen(true)} className="ml-auto flex w-full max-w-md items-center gap-2 rounded-sm border border-line-strong bg-panel-2/70 px-3 py-1.5 text-sm text-fg-dim hover:border-amber/50 md:ml-0">
+              <Search className="h-4 w-4" /> Search people, companies, signals…
+              <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
+            </button>
+            <Link to="/scan" className="ml-auto hidden rounded-sm bg-amber px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-gold-2 md:inline-flex">New Mindprint</Link>
+          </header>
+          <main className="mx-auto max-w-[1400px] px-4 py-8 md:px-8">{children}</main>
+        </div>
+        <Palette open={open} setOpen={setOpen} />
+      </div>
+    </ExplainProvider>
+  );
+}
+
+function Palette({ open, setOpen }: { open: boolean; setOpen: (b: boolean) => void }) {
+  const navigate = useNavigate();
+  const mps = useStore((s) => s.mindprints);
+  const go = (fn: () => void) => { setOpen(false); fn(); };
+  const companies = Array.from(new Set(mps.map((m) => m.subject.company)));
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen}>
+      <CommandInput placeholder="Type a command or search…" />
+      <CommandList>
+        <CommandEmpty>No results.</CommandEmpty>
+        <CommandGroup heading="Actions">
+          <CommandItem onSelect={() => go(() => navigate({ to: "/scan" }))}>New Mindprint</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/compare" }))}>Compare</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/prep" }))}>Meeting Prep</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/messages" }))}>Message Lab</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/simulator" }))}>Simulator</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/evidence" }))}>Search Evidence</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/search" }))}>Natural-language search</CommandItem>
+        </CommandGroup>
+        <CommandGroup heading="People">
+          {mps.map((m) => <CommandItem key={m.id} value={`${m.subject.name} ${m.subject.company}`} onSelect={() => go(() => navigate({ to: "/mindprints/$id", params: { id: m.id } }))}>{m.subject.name} <span className="ml-2 text-fg-dim">{m.subject.company}</span></CommandItem>)}
+        </CommandGroup>
+        <CommandGroup heading="Companies">
+          {companies.map((c) => <CommandItem key={c} onSelect={() => go(() => navigate({ to: "/accounts/$name", params: { name: c } }))}>{c}</CommandItem>)}
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
+  );
+}

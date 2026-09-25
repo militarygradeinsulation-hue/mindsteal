@@ -10,141 +10,314 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AutonomyRouteImport } from './routes/autonomy'
-import { Route as CommandRouteImport } from './routes/command'
-import { Route as DigitalCoreRouteImport } from './routes/digital-core'
-import { Route as DigitalTeamRouteImport } from './routes/digital-team'
-import { Route as EnginesRouteImport } from './routes/engines'
-import { Route as ExamplesRouteImport } from './routes/examples'
-import { Route as PlatformRouteImport } from './routes/platform'
-import { Route as RequestAccessRouteImport } from './routes/request-access'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as MethodologyRouteImport } from './routes/methodology'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as AppCompareRouteImport } from './routes/_app.compare'
+import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
+import { Route as AppExtensionRouteImport } from './routes/_app.extension'
+import { Route as AppIntegrationsRouteImport } from './routes/_app.integrations'
+import { Route as AppMapRouteImport } from './routes/_app.map'
+import { Route as AppMessagesRouteImport } from './routes/_app.messages'
+import { Route as AppOverviewRouteImport } from './routes/_app.overview'
+import { Route as AppPrepRouteImport } from './routes/_app.prep'
+import { Route as AppReportsRouteImport } from './routes/_app.reports'
+import { Route as AppScanRouteImport } from './routes/_app.scan'
+import { Route as AppSearchRouteImport } from './routes/_app.search'
+import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as AppSimulatorRouteImport } from './routes/_app.simulator'
+import { Route as BriefTokenRouteImport } from './routes/brief.$token'
+import { Route as ReportsIdRouteImport } from './routes/reports.$id'
+import { Route as AppAccountsIndexRouteImport } from './routes/_app.accounts.index'
+import { Route as AppAccountsNameRouteImport } from './routes/_app.accounts.$name'
+import { Route as AppMindprintsIndexRouteImport } from './routes/_app.mindprints.index'
+import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$id'
+import { Route as ApiPublicImportRouteImport } from './routes/api/public/import'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AutonomyRoute = AutonomyRouteImport.update({
-  id: '/autonomy',
-  path: '/autonomy',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CommandRoute = CommandRouteImport.update({
-  id: '/command',
-  path: '/command',
+const MethodologyRoute = MethodologyRouteImport.update({
+  id: '/methodology',
+  path: '/methodology',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DigitalCoreRoute = DigitalCoreRouteImport.update({
-  id: '/digital-core',
-  path: '/digital-core',
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DigitalTeamRoute = DigitalTeamRouteImport.update({
-  id: '/digital-team',
-  path: '/digital-team',
+const AppCompareRoute = AppCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEvidenceRoute = AppEvidenceRouteImport.update({
+  id: '/evidence',
+  path: '/evidence',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExtensionRoute = AppExtensionRouteImport.update({
+  id: '/extension',
+  path: '/extension',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppIntegrationsRoute = AppIntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMessagesRoute = AppMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOverviewRoute = AppOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPrepRoute = AppPrepRouteImport.update({
+  id: '/prep',
+  path: '/prep',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppScanRoute = AppScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSimulatorRoute = AppSimulatorRouteImport.update({
+  id: '/simulator',
+  path: '/simulator',
+  getParentRoute: () => AppRoute,
+} as any)
+const BriefTokenRoute = BriefTokenRouteImport.update({
+  id: '/brief/$token',
+  path: '/brief/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EnginesRoute = EnginesRouteImport.update({
-  id: '/engines',
-  path: '/engines',
+const ReportsIdRoute = ReportsIdRouteImport.update({
+  id: '/reports/$id',
+  path: '/reports/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ExamplesRoute = ExamplesRouteImport.update({
-  id: '/examples',
-  path: '/examples',
-  getParentRoute: () => rootRouteImport,
+const AppAccountsIndexRoute = AppAccountsIndexRouteImport.update({
+  id: '/accounts/',
+  path: '/accounts/',
+  getParentRoute: () => AppRoute,
 } as any)
-const PlatformRoute = PlatformRouteImport.update({
-  id: '/platform',
-  path: '/platform',
-  getParentRoute: () => rootRouteImport,
+const AppAccountsNameRoute = AppAccountsNameRouteImport.update({
+  id: '/accounts/$name',
+  path: '/accounts/$name',
+  getParentRoute: () => AppRoute,
 } as any)
-const RequestAccessRoute = RequestAccessRouteImport.update({
-  id: '/request-access',
-  path: '/request-access',
+const AppMindprintsIndexRoute = AppMindprintsIndexRouteImport.update({
+  id: '/mindprints/',
+  path: '/mindprints/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMindprintsIdRoute = AppMindprintsIdRouteImport.update({
+  id: '/mindprints/$id',
+  path: '/mindprints/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const ApiPublicImportRoute = ApiPublicImportRouteImport.update({
+  id: '/api/public/import',
+  path: '/api/public/import',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/autonomy': typeof AutonomyRoute
-  '/command': typeof CommandRoute
-  '/digital-core': typeof DigitalCoreRoute
-  '/digital-team': typeof DigitalTeamRoute
-  '/engines': typeof EnginesRoute
-  '/examples': typeof ExamplesRoute
-  '/platform': typeof PlatformRoute
-  '/request-access': typeof RequestAccessRoute
+  '/methodology': typeof MethodologyRoute
+  '/onboarding': typeof OnboardingRoute
+  '/compare': typeof AppCompareRoute
+  '/evidence': typeof AppEvidenceRoute
+  '/extension': typeof AppExtensionRoute
+  '/integrations': typeof AppIntegrationsRoute
+  '/map': typeof AppMapRoute
+  '/messages': typeof AppMessagesRoute
+  '/overview': typeof AppOverviewRoute
+  '/prep': typeof AppPrepRoute
+  '/reports': typeof AppReportsRoute
+  '/scan': typeof AppScanRoute
+  '/search': typeof AppSearchRoute
+  '/settings': typeof AppSettingsRoute
+  '/simulator': typeof AppSimulatorRoute
+  '/brief/$token': typeof BriefTokenRoute
+  '/reports/$id': typeof ReportsIdRoute
+  '/accounts/$name': typeof AppAccountsNameRoute
+  '/mindprints/$id': typeof AppMindprintsIdRoute
+  '/api/public/import': typeof ApiPublicImportRoute
+  '/accounts/': typeof AppAccountsIndexRoute
+  '/mindprints/': typeof AppMindprintsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/autonomy': typeof AutonomyRoute
-  '/command': typeof CommandRoute
-  '/digital-core': typeof DigitalCoreRoute
-  '/digital-team': typeof DigitalTeamRoute
-  '/engines': typeof EnginesRoute
-  '/examples': typeof ExamplesRoute
-  '/platform': typeof PlatformRoute
-  '/request-access': typeof RequestAccessRoute
+  '/methodology': typeof MethodologyRoute
+  '/onboarding': typeof OnboardingRoute
+  '/compare': typeof AppCompareRoute
+  '/evidence': typeof AppEvidenceRoute
+  '/extension': typeof AppExtensionRoute
+  '/integrations': typeof AppIntegrationsRoute
+  '/map': typeof AppMapRoute
+  '/messages': typeof AppMessagesRoute
+  '/overview': typeof AppOverviewRoute
+  '/prep': typeof AppPrepRoute
+  '/reports': typeof AppReportsRoute
+  '/scan': typeof AppScanRoute
+  '/search': typeof AppSearchRoute
+  '/settings': typeof AppSettingsRoute
+  '/simulator': typeof AppSimulatorRoute
+  '/brief/$token': typeof BriefTokenRoute
+  '/reports/$id': typeof ReportsIdRoute
+  '/accounts/$name': typeof AppAccountsNameRoute
+  '/mindprints/$id': typeof AppMindprintsIdRoute
+  '/api/public/import': typeof ApiPublicImportRoute
+  '/accounts': typeof AppAccountsIndexRoute
+  '/mindprints': typeof AppMindprintsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/autonomy': typeof AutonomyRoute
-  '/command': typeof CommandRoute
-  '/digital-core': typeof DigitalCoreRoute
-  '/digital-team': typeof DigitalTeamRoute
-  '/engines': typeof EnginesRoute
-  '/examples': typeof ExamplesRoute
-  '/platform': typeof PlatformRoute
-  '/request-access': typeof RequestAccessRoute
+  '/_app': typeof AppRouteWithChildren
+  '/methodology': typeof MethodologyRoute
+  '/onboarding': typeof OnboardingRoute
+  '/_app/compare': typeof AppCompareRoute
+  '/_app/evidence': typeof AppEvidenceRoute
+  '/_app/extension': typeof AppExtensionRoute
+  '/_app/integrations': typeof AppIntegrationsRoute
+  '/_app/map': typeof AppMapRoute
+  '/_app/messages': typeof AppMessagesRoute
+  '/_app/overview': typeof AppOverviewRoute
+  '/_app/prep': typeof AppPrepRoute
+  '/_app/reports': typeof AppReportsRoute
+  '/_app/scan': typeof AppScanRoute
+  '/_app/search': typeof AppSearchRoute
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/simulator': typeof AppSimulatorRoute
+  '/brief/$token': typeof BriefTokenRoute
+  '/reports/$id': typeof ReportsIdRoute
+  '/_app/accounts/$name': typeof AppAccountsNameRoute
+  '/_app/mindprints/$id': typeof AppMindprintsIdRoute
+  '/api/public/import': typeof ApiPublicImportRoute
+  '/_app/accounts/': typeof AppAccountsIndexRoute
+  '/_app/mindprints/': typeof AppMindprintsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/autonomy'
-    | '/command'
-    | '/digital-core'
-    | '/digital-team'
-    | '/engines'
-    | '/examples'
-    | '/platform'
-    | '/request-access'
+    | '/methodology'
+    | '/onboarding'
+    | '/compare'
+    | '/evidence'
+    | '/extension'
+    | '/integrations'
+    | '/map'
+    | '/messages'
+    | '/overview'
+    | '/prep'
+    | '/reports'
+    | '/scan'
+    | '/search'
+    | '/settings'
+    | '/simulator'
+    | '/brief/$token'
+    | '/reports/$id'
+    | '/accounts/$name'
+    | '/mindprints/$id'
+    | '/api/public/import'
+    | '/accounts/'
+    | '/mindprints/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/autonomy'
-    | '/command'
-    | '/digital-core'
-    | '/digital-team'
-    | '/engines'
-    | '/examples'
-    | '/platform'
-    | '/request-access'
+    | '/methodology'
+    | '/onboarding'
+    | '/compare'
+    | '/evidence'
+    | '/extension'
+    | '/integrations'
+    | '/map'
+    | '/messages'
+    | '/overview'
+    | '/prep'
+    | '/reports'
+    | '/scan'
+    | '/search'
+    | '/settings'
+    | '/simulator'
+    | '/brief/$token'
+    | '/reports/$id'
+    | '/accounts/$name'
+    | '/mindprints/$id'
+    | '/api/public/import'
+    | '/accounts'
+    | '/mindprints'
   id:
     | '__root__'
     | '/'
-    | '/autonomy'
-    | '/command'
-    | '/digital-core'
-    | '/digital-team'
-    | '/engines'
-    | '/examples'
-    | '/platform'
-    | '/request-access'
+    | '/_app'
+    | '/methodology'
+    | '/onboarding'
+    | '/_app/compare'
+    | '/_app/evidence'
+    | '/_app/extension'
+    | '/_app/integrations'
+    | '/_app/map'
+    | '/_app/messages'
+    | '/_app/overview'
+    | '/_app/prep'
+    | '/_app/reports'
+    | '/_app/scan'
+    | '/_app/search'
+    | '/_app/settings'
+    | '/_app/simulator'
+    | '/brief/$token'
+    | '/reports/$id'
+    | '/_app/accounts/$name'
+    | '/_app/mindprints/$id'
+    | '/api/public/import'
+    | '/_app/accounts/'
+    | '/_app/mindprints/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AutonomyRoute: typeof AutonomyRoute
-  CommandRoute: typeof CommandRoute
-  DigitalCoreRoute: typeof DigitalCoreRoute
-  DigitalTeamRoute: typeof DigitalTeamRoute
-  EnginesRoute: typeof EnginesRoute
-  ExamplesRoute: typeof ExamplesRoute
-  PlatformRoute: typeof PlatformRoute
-  RequestAccessRoute: typeof RequestAccessRoute
+  AppRoute: typeof AppRouteWithChildren
+  MethodologyRoute: typeof MethodologyRoute
+  OnboardingRoute: typeof OnboardingRoute
+  BriefTokenRoute: typeof BriefTokenRoute
+  ReportsIdRoute: typeof ReportsIdRoute
+  ApiPublicImportRoute: typeof ApiPublicImportRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -156,75 +329,220 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/autonomy': {
-      id: '/autonomy'
-      path: '/autonomy'
-      fullPath: '/autonomy'
-      preLoaderRoute: typeof AutonomyRouteImport
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/command': {
-      id: '/command'
-      path: '/command'
-      fullPath: '/command'
-      preLoaderRoute: typeof CommandRouteImport
+    '/methodology': {
+      id: '/methodology'
+      path: '/methodology'
+      fullPath: '/methodology'
+      preLoaderRoute: typeof MethodologyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/digital-core': {
-      id: '/digital-core'
-      path: '/digital-core'
-      fullPath: '/digital-core'
-      preLoaderRoute: typeof DigitalCoreRouteImport
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/digital-team': {
-      id: '/digital-team'
-      path: '/digital-team'
-      fullPath: '/digital-team'
-      preLoaderRoute: typeof DigitalTeamRouteImport
+    '/_app/compare': {
+      id: '/_app/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof AppCompareRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/evidence': {
+      id: '/_app/evidence'
+      path: '/evidence'
+      fullPath: '/evidence'
+      preLoaderRoute: typeof AppEvidenceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/extension': {
+      id: '/_app/extension'
+      path: '/extension'
+      fullPath: '/extension'
+      preLoaderRoute: typeof AppExtensionRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/integrations': {
+      id: '/_app/integrations'
+      path: '/integrations'
+      fullPath: '/integrations'
+      preLoaderRoute: typeof AppIntegrationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/map': {
+      id: '/_app/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AppMapRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/messages': {
+      id: '/_app/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof AppMessagesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/overview': {
+      id: '/_app/overview'
+      path: '/overview'
+      fullPath: '/overview'
+      preLoaderRoute: typeof AppOverviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/prep': {
+      id: '/_app/prep'
+      path: '/prep'
+      fullPath: '/prep'
+      preLoaderRoute: typeof AppPrepRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scan': {
+      id: '/_app/scan'
+      path: '/scan'
+      fullPath: '/scan'
+      preLoaderRoute: typeof AppScanRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/search': {
+      id: '/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/simulator': {
+      id: '/_app/simulator'
+      path: '/simulator'
+      fullPath: '/simulator'
+      preLoaderRoute: typeof AppSimulatorRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/brief/$token': {
+      id: '/brief/$token'
+      path: '/brief/$token'
+      fullPath: '/brief/$token'
+      preLoaderRoute: typeof BriefTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/engines': {
-      id: '/engines'
-      path: '/engines'
-      fullPath: '/engines'
-      preLoaderRoute: typeof EnginesRouteImport
+    '/reports/$id': {
+      id: '/reports/$id'
+      path: '/reports/$id'
+      fullPath: '/reports/$id'
+      preLoaderRoute: typeof ReportsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/examples': {
-      id: '/examples'
-      path: '/examples'
-      fullPath: '/examples'
-      preLoaderRoute: typeof ExamplesRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_app/accounts/': {
+      id: '/_app/accounts/'
+      path: '/accounts'
+      fullPath: '/accounts/'
+      preLoaderRoute: typeof AppAccountsIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/platform': {
-      id: '/platform'
-      path: '/platform'
-      fullPath: '/platform'
-      preLoaderRoute: typeof PlatformRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_app/accounts/$name': {
+      id: '/_app/accounts/$name'
+      path: '/accounts/$name'
+      fullPath: '/accounts/$name'
+      preLoaderRoute: typeof AppAccountsNameRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/request-access': {
-      id: '/request-access'
-      path: '/request-access'
-      fullPath: '/request-access'
-      preLoaderRoute: typeof RequestAccessRouteImport
+    '/_app/mindprints/': {
+      id: '/_app/mindprints/'
+      path: '/mindprints'
+      fullPath: '/mindprints/'
+      preLoaderRoute: typeof AppMindprintsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/mindprints/$id': {
+      id: '/_app/mindprints/$id'
+      path: '/mindprints/$id'
+      fullPath: '/mindprints/$id'
+      preLoaderRoute: typeof AppMindprintsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/api/public/import': {
+      id: '/api/public/import'
+      path: '/api/public/import'
+      fullPath: '/api/public/import'
+      preLoaderRoute: typeof ApiPublicImportRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
+interface AppRouteChildren {
+  AppCompareRoute: typeof AppCompareRoute
+  AppEvidenceRoute: typeof AppEvidenceRoute
+  AppExtensionRoute: typeof AppExtensionRoute
+  AppIntegrationsRoute: typeof AppIntegrationsRoute
+  AppMapRoute: typeof AppMapRoute
+  AppMessagesRoute: typeof AppMessagesRoute
+  AppOverviewRoute: typeof AppOverviewRoute
+  AppPrepRoute: typeof AppPrepRoute
+  AppReportsRoute: typeof AppReportsRoute
+  AppScanRoute: typeof AppScanRoute
+  AppSearchRoute: typeof AppSearchRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppSimulatorRoute: typeof AppSimulatorRoute
+  AppAccountsNameRoute: typeof AppAccountsNameRoute
+  AppMindprintsIdRoute: typeof AppMindprintsIdRoute
+  AppAccountsIndexRoute: typeof AppAccountsIndexRoute
+  AppMindprintsIndexRoute: typeof AppMindprintsIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppCompareRoute: AppCompareRoute,
+  AppEvidenceRoute: AppEvidenceRoute,
+  AppExtensionRoute: AppExtensionRoute,
+  AppIntegrationsRoute: AppIntegrationsRoute,
+  AppMapRoute: AppMapRoute,
+  AppMessagesRoute: AppMessagesRoute,
+  AppOverviewRoute: AppOverviewRoute,
+  AppPrepRoute: AppPrepRoute,
+  AppReportsRoute: AppReportsRoute,
+  AppScanRoute: AppScanRoute,
+  AppSearchRoute: AppSearchRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppSimulatorRoute: AppSimulatorRoute,
+  AppAccountsNameRoute: AppAccountsNameRoute,
+  AppMindprintsIdRoute: AppMindprintsIdRoute,
+  AppAccountsIndexRoute: AppAccountsIndexRoute,
+  AppMindprintsIndexRoute: AppMindprintsIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AutonomyRoute: AutonomyRoute,
-  CommandRoute: CommandRoute,
-  DigitalCoreRoute: DigitalCoreRoute,
-  DigitalTeamRoute: DigitalTeamRoute,
-  EnginesRoute: EnginesRoute,
-  ExamplesRoute: ExamplesRoute,
-  PlatformRoute: PlatformRoute,
-  RequestAccessRoute: RequestAccessRoute,
+  AppRoute: AppRouteWithChildren,
+  MethodologyRoute: MethodologyRoute,
+  OnboardingRoute: OnboardingRoute,
+  BriefTokenRoute: BriefTokenRoute,
+  ReportsIdRoute: ReportsIdRoute,
+  ApiPublicImportRoute: ApiPublicImportRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

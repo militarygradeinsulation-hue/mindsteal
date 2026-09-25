@@ -1,0 +1,223 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import type { Claim } from "@/lib/mindprint/model";
+import { buildModel } from "@/lib/mindprint/model";
+import type { EvidenceRecord, Mindprint, ObservationType } from "@/lib/mindprint/types";
+import { confidenceLabel } from "@/lib/mindprint/scoring";
+import { useStore } from "@/lib/mindprint/store";
+import { HelpCircle } from "lucide-react";
+
+export function Panel({ title, eyebrow, action, children, className, id }: { title?: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+  return (
+    <section id={id} className={cn("border border-line bg-panel/80 rounded-md", className)}>
+      {(title || eyebrow || action) && (
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+          <div>
+            {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
+            {title && <h2 className="text-[15px] font-medium tracking-tight">{title}</h2>}
+          </div>
+          {action}
+        </header>
+      )}
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: string; title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="max-w-3xl">
+        {eyebrow && <div className="eyebrow mb-2 text-amber/80">{eyebrow}</div>}
+        <h1 className="font-display text-3xl font-light tracking-tight md:text-4xl">{title}</h1>
+        {description && <p className="mt-2 text-sm text-fg-muted">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2 no-print">{actions}</div>}
+    </div>
+  );
+}
+
+const LABEL_TONE: Record<string, string> = {
+  Emerging: "text-fg-muted border-line-strong",
+  Moderate: "text-gold-2 border-gold/40",
+  Strong: "text-amber border-amber/50",
+  "Very Strong": "text-primary-foreground bg-amber border-amber",
+};
+
+export function ConfidenceBadge({ score, compact }: { score: number; compact?: boolean }) {
+  const label = confidenceLabel(score);
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 font-mono text-[10.5px] uppercase tracking-wider whitespace-nowrap", LABEL_TONE[label])} title="Model confidence — not a scientific measurement">
+      {label}{!compact && <span className="opacity-70">{score}</span>}
+    </span>
+  );
+}
+
+export function ObsBadge({ t }: { t: ObservationType }) {
+  const map = { observed: ["Observed", "text-signal-ok border-signal-ok/40"], user_provided: ["User-provided", "text-gold-2 border-gold/40"], inferred: ["Inferred", "text-fg-muted border-line-strong"] } as const;
+  const [l, c] = map[t];
+  return <span className={cn("rounded-sm border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider", c)}>{l}</span>;
+}
+
+export function DemoBadge() {
+  return <span className="whitespace-nowrap rounded-sm border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber">Demo · Synthetic</span>;
+}
+
+export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+  return (
+    <div className="border border-line bg-panel/80 rounded-md px-5 py-4">
+      <div className="eyebrow">{label}</div>
+      <div className="mt-2 font-display text-3xl font-light">{value}</div>
+      {hint && <div className="mt-1 text-xs text-fg-dim">{hint}</div>}
+    </div>
+  );
+}
+
+export function SignalBar({ label, value, claim, note }: { label: string; value: number; claim?: Claim; note?: string }) {
+  return (
+    <div className="group">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+        <span>{label}</span>
+        <span className="flex items-center gap-2">
+          <span className="font-mono text-[11px] text-fg-dim">{value}</span>
+          {claim && <WhyButton claim={claim} />}
+        </span>
+      </div>
+      <div className="h-1.5 w-full rounded-full bg-panel-3">
+        <div className="h-full rounded-full bg-gradient-to-r from-gold to-amber" style={{ width: `${Math.max(2, value)}%` }} />
+      </div>
+      {note && <div className="mt-1 text-xs text-fg-dim">{note}</div>}
+    </div>
+  );
+}
+
+export function Spectrum({ left, right, position, claim }: { left: string; right: string; position: number; claim: Claim }) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between text-xs">
+        <span className={cn(position < 45 ? "text-fg" : "text-fg-dim")}>{left}</span>
+        <span className="flex items-center gap-2"><ConfidenceBadge score={claim.confidence.score} /><WhyButton claim={claim} /></span>
+        <span className={cn(position > 55 ? "text-fg" : "text-fg-dim")}>{right}</span>
+      </div>
+      <div className="relative h-2 rounded-full bg-panel-3">
+        <div className="absolute left-1/2 top-[-3px] h-[14px] w-px bg-line-strong" />
+        <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber bg-background shadow-[0_0_12px_rgba(244,161,37,0.5)]" style={{ left: `${position}%` }} />
+      </div>
+      <p className="mt-2 text-xs text-fg-muted">{claim.statement}</p>
+    </div>
+  );
+}
+
+// ---------- Explain drawer (global) ----------
+const ExplainCtx = createContext<(c: Claim) => void>(() => {});
+export const useExplain = () => useContext(ExplainCtx);
+
+export function ExplainProvider({ children }: { children: ReactNode }) {
+  const [claim, setClaim] = useState<Claim | null>(null);
+  return (
+    <ExplainCtx.Provider value={setClaim}>
+      {children}
+      <Sheet open={!!claim} onOpenChange={(o) => !o && setClaim(null)}>
+        <SheetContent className="w-full overflow-y-auto border-line bg-panel sm:max-w-xl">
+          {claim && (
+            <>
+              <SheetHeader>
+                <div className="eyebrow text-amber">Explain this conclusion</div>
+                <SheetTitle className="font-display text-2xl font-light">{claim.label}</SheetTitle>
+                <SheetDescription>{claim.statement}</SheetDescription>
+              </SheetHeader>
+              <div className="space-y-5 px-4 pb-8">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[["Confidence", claim.confidence.score], ["Evidence", claim.confidence.evidenceCount], ["Source types", claim.confidence.sourceBreadth], ["Repetition ×", claim.confidence.repetition], ["Cross-source ×", claim.confidence.crossSource], ["Contradiction −", claim.confidence.contradictionPenalty]].map(([l, v]) => (
+                    <div key={l as string} className="rounded-sm border border-line bg-panel-2 p-2"><div className="eyebrow">{l}</div><div className="mt-1 font-mono text-lg">{v}</div></div>
+                  ))}
+                </div>
+                <p className="text-xs text-fg-dim">Confidence reflects how much observable evidence supports this hypothesis — breadth, repetition, cross-source agreement and recency, minus contradictions. It is not a measurement of the person.</p>
+                <div>
+                  <div className="eyebrow mb-2">Supporting evidence ({claim.evidence.length})</div>
+                  <div className="space-y-2">{claim.evidence.slice(0, 12).map((e) => <EvidenceCard key={e.id} e={e} />)}</div>
+                  {!claim.evidence.length && <p className="text-sm text-fg-muted">No supporting evidence. This conclusion should not be relied on.</p>}
+                </div>
+                {claim.contradicting.length > 0 && (
+                  <div>
+                    <div className="eyebrow mb-2 text-danger">Contradicting evidence ({claim.contradicting.length})</div>
+                    <div className="space-y-2">{claim.contradicting.slice(0, 6).map((e) => <EvidenceCard key={e.id} e={e} />)}</div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+    </ExplainCtx.Provider>
+  );
+}
+
+export function WhyButton({ claim, label = "Why?" }: { claim: Claim; label?: string }) {
+  const open = useExplain();
+  return (
+    <button type="button" onClick={() => open(claim)} className="inline-flex items-center gap-1 rounded-sm px-1 font-mono text-[10.5px] uppercase tracking-wider text-amber/80 hover:bg-amber/10 hover:text-amber">
+      <HelpCircle className="h-3 w-3" />{label}
+    </button>
+  );
+}
+
+export function EvidenceCard({ e, subject }: { e: EvidenceRecord; subject?: string }) {
+  return (
+    <div className="rounded-sm border border-line bg-panel-2/60 p-3">
+      <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+        <ObsBadge t={e.observationType} />
+        <span className="font-mono uppercase tracking-wider text-fg-dim">{e.category}</span>
+        {e.newSinceMeeting && <span className="rounded-sm border border-amber/40 px-1 font-mono text-[10px] uppercase text-amber">New · post-meeting</span>}
+        <span className="ml-auto font-mono text-fg-dim">{e.date.slice(0, 10)}</span>
+      </div>
+      <blockquote className="border-l-2 border-amber/60 pl-3 text-sm leading-relaxed">“{e.rawExcerpt}”</blockquote>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
+        <span>{e.normalizedSignal}</span>
+        <span className="font-mono text-fg-dim">
+          {subject && `${subject} · `}
+          {e.sourceUrl ? <a className="underline decoration-dotted hover:text-amber" href={e.sourceUrl} target="_blank" rel="noreferrer">{e.sourceName}</a> : e.sourceName}
+          {" · "}w{e.weight} · rel {e.sourceReliability} · rec {e.recencyWeight}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function useMindprint(id: string) {
+  const mp = useStore((s) => s.mindprints.find((m) => m.id === id));
+  const model = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
+  return { mp, model };
+}
+
+export function useAllModels() {
+  const mps = useStore((s) => s.mindprints);
+  return useMemo(() => mps.map((mp) => ({ mp, m: buildModel(mp) })), [mps]);
+}
+
+export function PersonLink({ mp }: { mp: Mindprint }) {
+  return (
+    <Link to="/mindprints/$id" params={{ id: mp.id }} className="font-medium hover:text-amber">{mp.subject.name}</Link>
+  );
+}
+
+export function Initials({ name, className }: { name: string; className?: string }) {
+  const i = name.split(" ").map((p) => p[0]).slice(0, 2).join("");
+  return <span className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-amber/40 bg-amber/5 font-mono text-xs text-amber", className)}>{i}</span>;
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-md border border-dashed border-line-strong p-10 text-center">
+      <div className="font-display text-xl font-light">{title}</div>
+      {children && <div className="mt-2 text-sm text-fg-muted">{children}</div>}
+    </div>
+  );
+}
+
+export const btn = "inline-flex items-center justify-center gap-2 rounded-sm px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none";
+export const btnPrimary = cn(btn, "bg-amber text-primary-foreground hover:bg-gold-2");
+export const btnGhost = cn(btn, "border border-line-strong text-fg hover:border-amber/60 hover:bg-amber/5");
+export const inputCls = "w-full rounded-sm border border-line-strong bg-panel-2 px-3 py-2 text-sm placeholder:text-fg-dim focus:border-amber focus:outline-none";

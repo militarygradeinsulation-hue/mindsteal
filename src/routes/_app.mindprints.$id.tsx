@@ -1,0 +1,316 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { RefreshCw, FileText, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Initials, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
+import * as M from "@/components/mp/modules";
+import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
+import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
+import { extractEvidence } from "@/lib/mindprint/extract";
+import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
+import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { GOALS, type Goal, type Mindprint, type StakeholderRole } from "@/lib/mindprint/types";
+import { SCORING } from "@/lib/mindprint/scoring";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_app/mindprints/$id")({
+  head: () => ({
+    meta: [
+      { title: "Mindprint Profile — MINDPRINT" },
+      { name: "description", content: "Evidence-backed professional behavioral model with confidence and source tracing." },
+      { property: "og:title", content: "Mindprint Profile" },
+      { property: "og:description", content: "Communication DNA, decision and trust architecture, and goal-specific strategy." },
+      { property: "og:type", content: "profile" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Profile,
+});
+
+const update = (id: string, fn: (m: Mindprint) => Mindprint) => setState((s) => ({ ...s, mindprints: s.mindprints.map((m) => (m.id === id ? fn(m) : m)) }));
+
+function Profile() {
+  const { id } = Route.useParams();
+  const { mp, model } = useMindprint(id);
+  const navigate = useNavigate();
+  const [challenge, setChallenge] = useState(false);
+  const [transcript, setTranscript] = useState(false);
+  if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
+  const m = model;
+
+  const rescan = () => {
+    update(mp.id, (x) => ({ ...x, snapshots: [...x.snapshots, { id: uid("snap"), date: x.updatedAt, ...snapshotOf(x, buildModel(x)) }], updatedAt: new Date().toISOString(), evidence: extractEvidence(x.sources) }));
+    audit("Rescanned Mindprint", mp.subject.name); toast.success("Rescanned. Previous state saved to scan history.");
+  };
+  const share = () => {
+    const token = uid("brf");
+    setState((s) => ({ ...s, shares: [...s.shares, { token, mindprintId: mp.id, createdAt: new Date().toISOString() }] }));
+    const link = `${window.location.origin}/brief/${token}`;
+    navigator.clipboard?.writeText(link).catch(() => {});
+    audit("Created read-only briefing link", mp.subject.name); toast.success("Read-only briefing link copied.", { description: link });
+  };
+  const report = () => {
+    const rid = uid("rep");
+    setState((s) => ({ ...s, reports: [{ id: rid, mindprintId: mp.id, version: s.reports.filter((r) => r.mindprintId === mp.id).length + 1, createdAt: new Date().toISOString(), overall: m.overall.score, evidenceCount: m.evidenceCount }, ...s.reports] }));
+    audit("Generated report", mp.subject.name); navigate({ to: "/reports/$id", params: { id: rid } });
+  };
+  const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <div className="flex items-start gap-4">
+          <Initials name={mp.subject.name} className="h-14 w-14 text-base" />
+          <div>
+            <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-3xl font-light">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
+            <div className="text-sm text-fg-muted">{mp.subject.headline}</div>
+            <div className="mt-1 font-mono text-[11px] text-fg-dim">
+              <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="hover:text-amber">{mp.subject.company}</Link>
+              {mp.subject.linkedinUrl && <> · <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer" className="hover:text-amber">LinkedIn (reference)</a></>} · Goal: {mp.goal} · {mp.depth}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className={btnGhost} onClick={rescan}><RefreshCw className="h-4 w-4" />Rescan</button>
+          <Link to="/prep" search={{ mp: mp.id }} className={btnGhost}><CalendarCheck className="h-4 w-4" />Brief</Link>
+          <Link to="/messages" search={{ mp: mp.id }} className={btnGhost}><MessageSquareText className="h-4 w-4" />Message Lab</Link>
+          <Link to="/simulator" search={{ mp: mp.id }} className={btnGhost}><Theater className="h-4 w-4" />Simulate</Link>
+          <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
+          <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting transcript</button>
+          <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge the Model</button>
+          <button className={btnPrimary} onClick={report}><FileText className="h-4 w-4" />Generate report</button>
+        </div>
+      </div>
+
+      <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Overall confidence" value={<span className="flex items-center gap-3">{m.overall.score}<ConfidenceBadge score={m.overall.score} compact /></span>} />
+          <Stat label="Evidence count" value={m.evidenceCount} />
+          <Stat label="Source coverage" value={`${m.sourceTypes.length} types`} hint={m.sourceTypes.map((t) => SOURCE_LABEL[t]).join(", ")} />
+          <Stat label="Last analyzed" value={<span className="text-xl">{mp.updatedAt.slice(0, 10)}</span>} hint={new Date(mp.updatedAt).toUTCString().slice(17, 25) + " UTC"} />
+        </div>
+        <div className="mt-5 space-y-2 text-[15px] leading-relaxed">{m.synthesis.map((s, i) => <p key={i}>{s}</p>)}</div>
+      </Panel>
+
+      {m.evidenceCount === 0 ? (
+        <div className="mt-6"><Empty title="Insufficient evidence">Add posts, a profile export or public sources, then rescan. <button className="text-amber underline" onClick={() => setTranscript(true)}>Add content now</button></Empty></div>
+      ) : (
+        <Tabs defaultValue="model" className="mt-6">
+          <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
+            {[["model", "Behavioral model"], ["strategy", "Goal intelligence"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
+              <TabsTrigger key={v} value={v} className="rounded-sm border border-line px-3 py-1.5 text-xs data-[state=active]:border-amber data-[state=active]:bg-amber/10 data-[state=active]:text-amber">{l}</TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="model" className="mt-6 space-y-6">
+            <M.CommunicationDNA m={m} /><M.ThinkingArchitecture m={m} /><M.DecisionArchitecture m={m} /><M.TrustArchitecture m={m} />
+            <div className="grid gap-6 xl:grid-cols-2"><M.AttentionMap m={m} /><M.PrioritySignals m={m} /></div>
+            <M.LanguageFingerprint m={m} /><M.FrictionMap m={m} /><M.RiskChange m={m} /><M.LeadershipSignals m={m} /><M.ContradictionEngine m={m} /><M.ProofPreferences m={m} />
+          </TabsContent>
+          <TabsContent value="strategy" className="mt-6"><Strategy mp={mp} m={m} /></TabsContent>
+          <TabsContent value="why" className="mt-6"><Why mp={mp} m={m} /></TabsContent>
+          <TabsContent value="evidence" className="mt-6 space-y-6"><EvidenceTab mp={mp} m={m} /></TabsContent>
+          <TabsContent value="timeline" className="mt-6"><Timeline mp={mp} m={m} /></TabsContent>
+          <TabsContent value="ask" className="mt-6"><Ask mp={mp} /></TabsContent>
+          <TabsContent value="team" className="mt-6"><Team mp={mp} /></TabsContent>
+          <TabsContent value="lens" className="mt-6"><Lenses mp={mp} /></TabsContent>
+        </Tabs>
+      )}
+
+      <div className="mt-10 flex justify-end"><button className={cn(btnGhost, "text-danger")} onClick={remove}><Trash2 className="h-4 w-4" />Delete Mindprint & source data</button></div>
+
+      <Dialog open={challenge} onOpenChange={setChallenge}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto border-line bg-panel sm:max-w-2xl">
+          <DialogHeader><DialogTitle className="font-display text-2xl font-light">Challenge the Model</DialogTitle><DialogDescription>Weakest assumptions, contradictory evidence and what cannot be known.</DialogDescription></DialogHeader>
+          <div className="space-y-5">
+            <div><div className="eyebrow mb-2">Weakest claims</div>{m.weakest.map((c) => <div key={c.key} className="flex items-center justify-between border-b border-line py-2 text-sm"><span>{c.label} <span className="text-fg-dim">— {c.confidence.evidenceCount} records, {c.confidence.sourceBreadth} source type(s)</span></span><span className="flex gap-2"><ConfidenceBadge score={c.confidence.score} /><WhyButton claim={c} /></span></div>)}</div>
+            <div><div className="eyebrow mb-2">Contradictory evidence</div>{m.spectrum.filter((s) => s.claim.contradicting.length).slice(0, 4).map((s) => <div key={s.key} className="mb-2"><div className="text-sm">{s.left} ↔ {s.right}: {s.claim.contradicting.length} opposing records</div><EvidenceCard e={s.claim.contradicting[0]} /></div>)}</div>
+            <div><div className="eyebrow mb-2">Blind spots</div><ul className="list-disc space-y-1 pl-5 text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>{b}</li>)}</ul></div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
+    </div>
+  );
+}
+
+function TranscriptDialog({ open, setOpen, mp }: { open: boolean; setOpen: (b: boolean) => void; mp: Mindprint }) {
+  const [text, setText] = useState(""); const [kind, setKind] = useState<"meeting_transcript" | "linkedin_post" | "article">("meeting_transcript");
+  const save = () => {
+    if (text.trim().length < 30) { toast.error("Paste at least a few sentences."); return; }
+    const src = { id: uid("src"), type: kind, name: kind === "meeting_transcript" ? `Meeting transcript ${new Date().toISOString().slice(0, 10)}` : "Added content", date: new Date().toISOString().slice(0, 10), text, observationType: "user_provided" as const, reliability: SCORING.sourceReliability[kind], addedAfterMeeting: kind === "meeting_transcript" };
+    const ev = extractEvidence([src]);
+    update(mp.id, (x) => ({ ...x, snapshots: [...x.snapshots, { id: uid("snap"), date: x.updatedAt, ...snapshotOf(x, buildModel(x)) }], sources: [...x.sources, src], evidence: [...x.evidence, ...ev], updatedAt: new Date().toISOString() }));
+    audit("Ingested new evidence", mp.subject.name); toast.success(`${ev.length} new signals added and tagged as new evidence.`); setText(""); setOpen(false);
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="border-line bg-panel sm:max-w-xl">
+        <DialogHeader><DialogTitle>Add evidence</DialogTitle><DialogDescription>New content is tagged separately and never overwrites existing observed evidence. Only the counterpart's words should be included.</DialogDescription></DialogHeader>
+        <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Source type"><option value="meeting_transcript">Post-meeting transcript</option><option value="linkedin_post">Additional posts</option><option value="article">Article / interview</option></select>
+        <textarea className={cn(inputCls, "min-h-40")} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste content…" />
+        <button className={btnPrimary} onClick={save}>Ingest as tagged evidence</button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Strategy({ mp, m }: { mp: Mindprint; m: Model }) {
+  const [goal, setGoal] = useState<Goal>(mp.goal);
+  const items = goalStrategy(goal, m, mp);
+  const qs = predictQuestions(m);
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-1.5">{GOALS.map((g) => <button key={g} onClick={() => setGoal(g)} className={cn("rounded-sm border px-3 py-1.5 text-xs", goal === g ? "border-amber bg-amber/10 text-amber" : "border-line-strong text-fg-muted")}>{g}</button>)}</div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {items.map((it) => (
+          <Panel key={it.title} title={it.title} action={it.claim ? <WhyButton claim={it.claim} /> : undefined}>
+            <ul className="space-y-2 text-sm">{it.items.map((x) => <li key={x} className="flex gap-2"><span className="text-amber">›</span>{x}</li>)}</ul>
+          </Panel>
+        ))}
+      </div>
+      <Panel title="Question Predictor" eyebrow="Likely question categories">
+        <div className="space-y-2">
+          {qs.map((q) => (
+            <div key={q.category} className="flex flex-col gap-2 border-b border-line py-2 md:flex-row md:items-center md:justify-between">
+              <div><span className="eyebrow mr-2 text-amber">{q.category}</span><span className="text-sm">{q.question}</span></div>
+              <div className="flex items-center gap-2"><ConfidenceBadge score={q.claim.confidence.score} /><WhyButton claim={q.claim} /><Link to="/simulator" search={{ mp: mp.id, q: q.question }} className="text-xs text-amber hover:underline">Practice this question</Link></div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function Why({ mp, m }: { mp: Mindprint; m: Model }) {
+  const about = useStore((s) => s.settings.aboutMe);
+  const w = whyEngine(m, mp, mp.aboutMe ?? about);
+  const col = (title: string, items: { text: string; evidence: Mindprint["evidence"] }[]) => (
+    <Panel title={title}>
+      <div className="space-y-4">{items.map((i) => (
+        <div key={i.text}><p className="text-sm">{i.text}</p>
+          {i.evidence.length > 0 && <WhyButton claim={{ key: i.text, label: title, statement: i.text, evidence: i.evidence, contradicting: [], confidence: { ...m.overall, evidenceCount: i.evidence.length } }} label="Evidence" />}
+        </div>
+      ))}</div>
+    </Panel>
+  );
+  return <div className="grid gap-4 lg:grid-cols-3">{col("Why Them", w.whyThem)}{col("Why Me", w.whyMe)}{col("Why Now", w.whyNow)}</div>;
+}
+
+function EvidenceTab({ mp, m }: { mp: Mindprint; m: Model }) {
+  return (
+    <>
+      <div className="grid gap-6 xl:grid-cols-2"><M.ConfidenceBySource m={m} />
+        <Panel title="What would increase confidence?"><ul className="space-y-2 text-sm">{m.increaseConfidence.map((x) => <li key={x} className="flex gap-2"><span className="text-amber">+</span>{x}</li>)}</ul>
+          <div className="mt-5 eyebrow mb-2">Blind spots — cannot be known from available evidence</div><ul className="space-y-1.5 text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul></Panel>
+      </div>
+      <M.CoverageMatrix m={m} mp={mp} />
+      <Panel title={`Evidence records (${mp.evidence.length})`} action={<Link to="/evidence" search={{ mp: mp.id }} className="text-xs text-amber hover:underline">Open in Ledger</Link>}>
+        <div className="grid gap-2 md:grid-cols-2">{mp.evidence.slice(0, 10).map((e) => <EvidenceCard key={e.id} e={e} />)}</div>
+      </Panel>
+    </>
+  );
+}
+
+function Timeline({ mp, m }: { mp: Mindprint; m: Model }) {
+  const current = { id: "current", date: mp.updatedAt, ...snapshotOf(mp, m) };
+  const snaps = [...mp.snapshots, current];
+  const [a, setA] = useState(0); const [b, setB] = useState(snaps.length - 1);
+  const A = snaps[a], B = snaps[b];
+  const newTopics = B.topics.filter((t) => !A.topics.includes(t)); const dropped = A.topics.filter((t) => !B.topics.includes(t));
+  return (
+    <div className="space-y-6">
+      <Panel title="Scan history">
+        <div className="flex flex-wrap gap-2">{snaps.map((s, i) => <div key={s.id} className="rounded-sm border border-line px-3 py-2 text-xs"><div className="font-mono text-amber">{s.date.slice(0, 10)}</div><div>{s.role}</div><div className="text-fg-dim">{s.evidenceCount} signals · conf {s.overall}{i === snaps.length - 1 && " · current"}</div></div>)}</div>
+      </Panel>
+      <Panel title="What changed?" action={<div className="flex gap-2 text-xs">
+        <select className="rounded-sm border border-line-strong bg-panel-2 px-2 py-1" value={a} onChange={(e) => setA(+e.target.value)} aria-label="From">{snaps.map((s, i) => <option key={s.id} value={i}>{s.date.slice(0, 10)}</option>)}</select>→
+        <select className="rounded-sm border border-line-strong bg-panel-2 px-2 py-1" value={b} onChange={(e) => setB(+e.target.value)} aria-label="To">{snaps.map((s, i) => <option key={s.id} value={i}>{s.date.slice(0, 10)}</option>)}</select></div>}>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Diff label="Role" a={A.role} b={B.role} /><Diff label="Headline" a={A.headline} b={B.headline} /><Diff label="Company" a={A.company} b={B.company} />
+          <Diff label="Overall confidence" a={String(A.overall)} b={String(B.overall)} /><Diff label="Evidence count" a={String(A.evidenceCount)} b={String(B.evidenceCount)} />
+          <div className="rounded-sm border border-line p-3"><div className="eyebrow">Recurring topics</div><div className="mt-1 text-sm"><span className="text-signal-ok">New:</span> {newTopics.join(", ") || "—"}</div><div className="text-sm"><span className="text-danger">Faded:</span> {dropped.join(", ") || "—"}</div></div>
+        </div>
+        <div className="mt-4 eyebrow mb-2">Language & style emphasis</div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {Object.keys(B.spectrum).map((k) => { const d = (B.spectrum[k] ?? 50) - (A.spectrum[k] ?? 50); return <div key={k} className="rounded-sm border border-line p-2 text-xs"><span className="capitalize">{k}</span><span className={cn("ml-2 font-mono", Math.abs(d) >= 10 ? "text-amber" : "text-fg-dim")}>{d > 0 ? "+" : ""}{d}</span></div>; })}
+          {Object.keys(B.language).map((k) => { const d = Math.round((B.language[k] ?? 0) - (A.language[k] ?? 0)); return <div key={k} className="rounded-sm border border-line p-2 text-xs">{k}<span className={cn("ml-2 font-mono", Math.abs(d) >= 5 ? "text-amber" : "text-fg-dim")}>{d > 0 ? "+" : ""}{d}</span></div>; })}
+        </div>
+        <div className="mt-4 rounded-sm border border-dashed border-line-strong p-3 text-xs text-fg-muted">Change alerts: when a connector is linked, MINDPRINT will flag role changes and new recurring topics here. Currently manual rescans only.</div>
+      </Panel>
+    </div>
+  );
+}
+function Diff({ label, a, b }: { label: string; a: string; b: string }) {
+  return <div className={cn("rounded-sm border p-3", a !== b ? "border-amber/40" : "border-line")}><div className="eyebrow">{label}{a !== b && <span className="ml-2 text-amber">changed</span>}</div><div className="mt-1 text-sm text-fg-dim line-through decoration-fg-dim/40">{a !== b ? a : ""}</div><div className="text-sm">{b}</div></div>;
+}
+
+function Ask({ mp }: { mp: Mindprint }) {
+  const [q, setQ] = useState(""); const [res, setRes] = useState<ReturnType<typeof askMindprint> | null>(null);
+  const examples = ["How do they talk about risk?", "What proof do they respond to?", "How do they describe their team?"];
+  return (
+    <Panel title="Ask this Mindprint" eyebrow="Evidence-grounded Q&A">
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setRes(askMindprint(q, mp)); }}>
+        <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question about observable patterns…" /><button className={btnPrimary}><Send className="h-4 w-4" /></button>
+      </form>
+      <div className="mt-2 flex flex-wrap gap-2">{examples.map((x) => <button key={x} className="text-xs text-fg-muted hover:text-amber" onClick={() => { setQ(x); setRes(askMindprint(x, mp)); }}>{x}</button>)}</div>
+      {res && <div className="mt-5"><p className="text-sm">{res.answer}</p><div className="mt-3 space-y-2">{res.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></div>}
+    </Panel>
+  );
+}
+
+function Team({ mp }: { mp: Mindprint }) {
+  const notesAll = useStore((s) => s.notes); const commentsAll = useStore((s) => s.comments); const auditAll = useStore((s) => s.audit);
+  const folders = useStore((s) => s.folders); const user = useStore((s) => s.settings.userName);
+  const notes = useMemo(() => notesAll.filter((n) => n.mindprintId === mp.id), [notesAll, mp.id]);
+  const comments = useMemo(() => commentsAll.filter((n) => n.mindprintId === mp.id), [commentsAll, mp.id]);
+  const activity = useMemo(() => auditAll.filter((a) => a.target === mp.subject.name).slice(0, 10), [auditAll, mp.subject.name]);
+  const [note, setNote] = useState(""); const [comment, setComment] = useState(""); const [tag, setTag] = useState("");
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Panel title="Private analyst notes" eyebrow="Never merged into observed evidence">
+        <textarea className={cn(inputCls, "min-h-20")} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Your recollections or hypotheses…" />
+        <button className={cn(btnGhost, "mt-2")} onClick={() => { if (!note.trim()) return; setState((s) => ({ ...s, notes: [{ id: uid("n"), mindprintId: mp.id, author: user, text: note, createdAt: new Date().toISOString(), private: true }, ...s.notes] })); setNote(""); }}>Save private note</button>
+        <div className="mt-4 space-y-2">{notes.map((n) => <div key={n.id} className="rounded-sm border border-dashed border-gold/40 p-3 text-sm"><div className="mb-1 font-mono text-[10px] uppercase text-gold-2">Private note · {n.author} · {n.createdAt.slice(0, 10)}</div>{n.text}</div>)}</div>
+      </Panel>
+      <Panel title="Team comments">
+        <div className="flex gap-2"><input className={inputCls} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Comment for your team…" /><button className={btnGhost} onClick={() => { if (!comment.trim()) return; setState((s) => ({ ...s, comments: [...s.comments, { id: uid("c"), mindprintId: mp.id, author: user, text: comment, createdAt: new Date().toISOString() }] })); audit("Commented", mp.subject.name); setComment(""); }}>Post</button></div>
+        <div className="mt-4 space-y-2">{comments.map((c) => <div key={c.id} className="border-b border-line pb-2 text-sm"><span className="font-medium">{c.author}</span> <span className="font-mono text-[10px] text-fg-dim">{c.createdAt.slice(0, 10)}</span><p className="text-fg-muted">{c.text}</p></div>)}</div>
+      </Panel>
+      <Panel title="Organize">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs text-fg-dim">Folder<select className={cn(inputCls, "mt-1")} value={mp.folder ?? ""} onChange={(e) => update(mp.id, (x) => ({ ...x, folder: e.target.value || undefined }))}><option value="">None</option>{folders.map((f) => <option key={f}>{f}</option>)}</select></label>
+          <label className="text-xs text-fg-dim">Assigned to<select className={cn(inputCls, "mt-1")} value={mp.assignee ?? ""} onChange={(e) => { update(mp.id, (x) => ({ ...x, assignee: e.target.value || undefined })); audit(`Assigned to ${e.target.value || "nobody"}`, mp.subject.name); }}><option value="">Unassigned</option>{["Joseph", "Avery (Analyst)", "Sam (AE)"].map((f) => <option key={f}>{f}</option>)}</select></label>
+          <label className="text-xs text-fg-dim sm:col-span-2">Stakeholder role (user/CRM-assigned only — never inferred)
+            <select className={cn(inputCls, "mt-1")} value={mp.stakeholderRole} onChange={(e) => update(mp.id, (x) => ({ ...x, stakeholderRole: e.target.value as StakeholderRole, stakeholderRoleSource: "user" }))}>{(["Unassigned", "Economic", "Technical", "Operator / User", "Champion", "Skeptic / Blocker"] as StakeholderRole[]).map((r) => <option key={r}>{r}</option>)}</select></label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-1.5">{mp.tags.map((t) => <button key={t} onClick={() => update(mp.id, (x) => ({ ...x, tags: x.tags.filter((y) => y !== t) }))} className="rounded-sm border border-line px-2 py-0.5 text-xs hover:border-danger">#{t} ×</button>)}
+          <form onSubmit={(e) => { e.preventDefault(); if (tag.trim()) update(mp.id, (x) => ({ ...x, tags: Array.from(new Set([...x.tags, tag.trim()])) })); setTag(""); }}><input className="w-28 rounded-sm border border-line-strong bg-panel-2 px-2 py-0.5 text-xs" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="+ tag" /></form></div>
+      </Panel>
+      <Panel title="Activity">
+        <div className="space-y-1.5 text-sm">{activity.map((a) => <div key={a.id} className="flex justify-between border-b border-line py-1"><span>{a.actor} · {a.action}</span><span className="font-mono text-[10px] text-fg-dim">{a.at.slice(0, 16).replace("T", " ")}</span></div>)}{!activity.length && <p className="text-fg-muted">No activity yet.</p>}</div>
+      </Panel>
+    </div>
+  );
+}
+
+function Lenses({ mp }: { mp: Mindprint }) {
+  const lenses = useStore((s) => s.lenses);
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {lenses.map((l) => {
+        const rows = Object.entries(l.weights).map(([k, w]) => { const ev = mp.evidence.filter((e) => e.signals.includes(k)); return { k, w, n: ev.length, v: ev.reduce((s, e) => s + e.weight * w, 0) }; });
+        const total = Math.min(100, Math.round(rows.reduce((s, r) => s + r.v, 0) * 6));
+        return (
+          <Panel key={l.id} title={l.name} action={<span className="font-mono text-amber">{total}</span>}>
+            <p className="mb-3 text-xs text-fg-muted">{l.description}</p>
+            {rows.map((r) => <div key={r.k} className="flex justify-between border-b border-line py-1 text-xs"><span className="font-mono">{r.k} ×{r.w}</span><span className="text-fg-dim">{r.n} records</span></div>)}
+          </Panel>
+        );
+      })}
+      <Panel title="Build a custom lens"><p className="text-sm text-fg-muted">Create weighted lenses in <Link to="/settings" className="text-amber underline">Settings → Lens builder</Link>.</p></Panel>
+    </div>
+  );
+}

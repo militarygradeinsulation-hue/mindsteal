@@ -1,0 +1,233 @@
+import { ArrowRight } from "lucide-react";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { Model } from "@/lib/mindprint/model";
+import type { Mindprint, SourceType } from "@/lib/mindprint/types";
+import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
+import { ConfidenceBadge, EvidenceCard, Panel, SignalBar, Spectrum, WhyButton } from "./kit";
+import { cn } from "@/lib/utils";
+
+export function CommunicationDNA({ m }: { m: Model }) {
+  return (
+    <Panel id="communication" eyebrow="01" title="Communication DNA">
+      <div className="grid gap-6 md:grid-cols-2">{m.spectrum.map((s) => <Spectrum key={s.key} left={s.left} right={s.right} position={s.position} claim={s.claim} />)}</div>
+    </Panel>
+  );
+}
+
+export function ThinkingArchitecture({ m }: { m: Model }) {
+  return (
+    <Panel id="thinking" eyebrow="02" title="Thinking Architecture" action={<span className="text-[11px] text-fg-dim">Ranked relative signal strength · not a personality diagnosis</span>}>
+      <div className="grid gap-5 md:grid-cols-3">
+        {m.thinking.map((t, i) => (
+          <div key={t.key} className="rounded-sm border border-line p-3">
+            <div className="flex items-center justify-between"><span className="font-mono text-xs text-amber">#{i + 1}</span><ConfidenceBadge score={t.claim.confidence.score} compact /></div>
+            <SignalBar label={t.label} value={t.strength} claim={t.claim} />
+            <div className="mt-2 eyebrow">Observed indicators</div>
+            <ul className="mt-1 space-y-1 text-xs text-fg-muted">
+              {t.claim.evidence.slice(0, 2).map((e) => <li key={e.id} className="line-clamp-2">“{e.rawExcerpt}”</li>)}
+              {!t.claim.evidence.length && <li>No indicators observed.</li>}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+export function DecisionArchitecture({ m }: { m: Model }) {
+  return (
+    <Panel id="decision" eyebrow="03" title="Decision Architecture">
+      <div className="flex flex-wrap items-center gap-2">
+        {m.decisionFlow.map((s, i) => (
+          <div key={s.step} className="flex items-center gap-2">
+            <div className={cn("rounded-sm border px-3 py-2 text-sm", i === 0 || i === m.decisionFlow.length - 1 ? "border-line-strong text-fg-muted" : "border-amber/50 bg-amber/5")}>
+              <div>{s.step}</div>
+              {s.claim && <div className="mt-1 flex items-center gap-1"><ConfidenceBadge score={s.claim.confidence.score} compact /><WhyButton claim={s.claim} /></div>}
+            </div>
+            {i < m.decisionFlow.length - 1 && <ArrowRight className="h-4 w-4 text-amber/60" />}
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {m.decisionTraits.map((d) => (
+          <div key={d.label} className="rounded-sm border border-line p-3">
+            <div className="eyebrow">{d.label}</div>
+            <div className="mt-1 flex items-center justify-between"><span className="text-lg">{d.value}</span><WhyButton claim={d.claim} /></div>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+export function TrustArchitecture({ m }: { m: Model }) {
+  return (
+    <Panel id="trust" eyebrow="04" title="Trust Architecture" action={<span className="text-[11px] text-fg-dim">Relative signal strength</span>}>
+      <div className="grid gap-4 md:grid-cols-2">{m.trust.map((t) => <SignalBar key={t.key} label={t.label} value={t.strength} claim={t.claim} note={`${t.claim.evidence.length} records`} />)}</div>
+    </Panel>
+  );
+}
+
+export function AttentionMap({ m }: { m: Model }) {
+  const max = Math.max(1, ...m.attention.terms.map((t) => t.count));
+  return (
+    <Panel id="attention" eyebrow="05" title="Attention Map">
+      <div className="flex flex-wrap gap-2">
+        {m.attention.terms.map((t) => <span key={t.term} className="rounded-sm border border-amber/30 px-2 py-1" style={{ fontSize: `${11 + (t.count / max) * 9}px`, opacity: 0.55 + (t.count / max) * 0.45 }}>{t.term}<span className="ml-1 font-mono text-[10px] text-fg-dim">{t.count}</span></span>)}
+        {!m.attention.terms.length && <p className="text-sm text-fg-muted">Not enough content to identify recurring themes.</p>}
+      </div>
+      <div className="mt-5 eyebrow">Evidence by category</div>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">{m.attention.categories.slice(0, 8).map((c) => <div key={c.category} className="flex justify-between border-b border-line py-1 text-sm"><span className="capitalize">{c.category}</span><span className="font-mono text-fg-dim">{c.count}</span></div>)}</div>
+    </Panel>
+  );
+}
+
+export function LanguageFingerprint({ m }: { m: Model }) {
+  const L = m.language;
+  const rows: [string, string][] = [
+    ["Avg sentence length", `${L.avgSentenceLength} words`], ["Reading complexity", `${L.readingComplexity} (${L.complexityScore})`],
+    ["Question frequency", `${L.questionRate}% of sentences`], ["First-person vs team", `${L.firstPersonRate}% / ${L.teamRate}%`],
+    ["Numbers / data", `${L.numbersRate}% of sentences`], ["Humor", `${L.humorRate}%`], ["Metaphor", `${L.metaphorRate}%`], ["CTA style", L.ctaStyle],
+  ];
+  return (
+    <Panel id="language" eyebrow="06" title="Language Fingerprint">
+      <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-line py-1.5 text-sm"><span className="text-fg-muted">{k}</span><span className="text-right font-mono text-xs">{v}</span></div>)}</div>
+      <div className="mt-4 text-sm"><span className="eyebrow mr-2">Preferred framing</span>{L.framing}</div>
+      <div className="mt-3 flex flex-wrap gap-1.5"><span className="eyebrow mr-1 self-center">Recurring phrases</span>{L.phrases.map((p) => <span key={p.phrase} className="rounded-sm bg-panel-3 px-2 py-0.5 font-mono text-[11px]">“{p.phrase}” ×{p.count}</span>)}{!L.phrases.length && <span className="text-xs text-fg-dim">None repeated</span>}</div>
+      <div className="mt-4 eyebrow mb-2">Source snippets</div>
+      <div className="grid gap-2 md:grid-cols-2">{L.samples.map((e) => <EvidenceCard key={e.id} e={e} />)}</div>
+    </Panel>
+  );
+}
+
+export function PrioritySignals({ m }: { m: Model }) {
+  return (
+    <Panel id="priorities" eyebrow="07" title="Priority Signals">
+      <div className="space-y-3">
+        {m.priorities.map((p) => (
+          <div key={p.key} className="rounded-sm border border-line p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p.label}</div><div className="flex items-center gap-2"><ConfidenceBadge score={p.confidence.score} /><WhyButton claim={p} /></div></div>
+            <p className="mt-1 text-sm text-fg-muted">Hypothesis: {p.statement}</p>
+            <div className="mt-2 grid gap-2 text-xs md:grid-cols-2">
+              <div><span className="eyebrow text-signal-ok">Supporting ({p.evidence.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">“{p.evidence[0]?.rawExcerpt}”</p></div>
+              <div><span className="eyebrow text-danger">Contradictory ({p.contradicting.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">{p.contradicting[0] ? `“${p.contradicting[0].rawExcerpt}”` : "None observed."}</p></div>
+            </div>
+          </div>
+        ))}
+        {!m.priorities.length && <p className="text-sm text-fg-muted">No priority is supported by two or more records yet.</p>}
+      </div>
+    </Panel>
+  );
+}
+
+export function FrictionMap({ m }: { m: Model }) {
+  return (
+    <Panel id="friction" eyebrow="08" title="Friction Map">
+      <div className="grid gap-3 md:grid-cols-2">
+        {m.friction.map((f) => (
+          <div key={f.label} className="rounded-sm border border-danger/25 bg-danger/5 p-4">
+            <div className="flex items-center justify-between"><span className="font-medium">{f.label}</span><WhyButton claim={f.claim} /></div>
+            <p className="mt-1 text-sm text-fg-muted">{f.why}</p>
+          </div>
+        ))}
+        {!m.friction.length && <p className="text-sm text-fg-muted">No friction pattern is supported by the evidence.</p>}
+      </div>
+    </Panel>
+  );
+}
+
+export function RiskChange({ m }: { m: Model }) {
+  return (
+    <Panel id="risk" eyebrow="09" title="Risk / Change Signals">
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {m.risk.map((r) => (
+          <div key={r.key} className="rounded-sm border border-line p-3">
+            <div className="flex items-center justify-between"><span className="font-medium">{r.label}</span><span className="font-mono text-xs text-fg-dim">{r.claim.evidence.length}</span></div>
+            <p className="mt-1 text-xs text-fg-muted">{r.description}</p>
+            {r.claim.evidence[0] && <p className="mt-2 line-clamp-2 border-l border-amber/50 pl-2 text-xs">“{r.claim.evidence[0].rawExcerpt}”</p>}
+            <div className="mt-2"><WhyButton claim={r.claim} /></div>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+export function LeadershipSignals({ m }: { m: Model }) {
+  return (
+    <Panel id="leadership" eyebrow="10" title="Leadership / Operating Signals">
+      <div className="grid gap-4 md:grid-cols-2">{m.leadership.map((l) => <SignalBar key={l.key} label={l.label} value={l.strength} claim={l.claim} />)}</div>
+    </Panel>
+  );
+}
+
+export function ContradictionEngine({ m }: { m: Model }) {
+  return (
+    <Panel id="contradictions" eyebrow="11" title="Contradiction Engine">
+      {m.contradictions.length ? (
+        <div className="space-y-3">
+          {m.contradictions.map((c) => (
+            <div key={c.stated} className="grid gap-px overflow-hidden rounded-sm border border-line bg-line md:grid-cols-3">
+              <div className="bg-panel p-3"><div className="eyebrow">Stated identity</div><p className="mt-1 text-sm">{c.stated}</p></div>
+              <div className="bg-panel p-3"><div className="eyebrow">Observed pattern</div><p className="mt-1 text-sm">{c.observed}</p><WhyButton claim={c.claim} /></div>
+              <div className="bg-panel p-3"><div className="eyebrow">Possible interpretation</div><p className="mt-1 text-xs text-fg-muted">{c.interpretation}</p></div>
+            </div>
+          ))}
+        </div>
+      ) : <p className="text-sm text-fg-muted">No potential tension between stated identity and observed emphasis.</p>}
+    </Panel>
+  );
+}
+
+export function ProofPreferences({ m }: { m: Model }) {
+  return (
+    <Panel id="proof" eyebrow="12" title="Decision Triggers / Proof Preferences">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {m.proof.map((p) => (
+          <div key={p.key} className={cn("rounded-sm border p-3", p.strength > 60 ? "border-amber/50 bg-amber/5" : "border-line")}>
+            <div className="flex items-center justify-between text-sm"><span>{p.label}</span><WhyButton claim={p.claim} /></div>
+            <div className="mt-2 h-1 rounded-full bg-panel-3"><div className="h-full rounded-full bg-amber" style={{ width: `${p.strength}%` }} /></div>
+            <div className="mt-1 font-mono text-[10px] text-fg-dim">{p.claim.evidence.length} records</div>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+export function CoverageMatrix({ m, mp }: { m: Model; mp: Mindprint }) {
+  const types = Array.from(new Set(mp.sources.map((s) => s.type))) as SourceType[];
+  return (
+    <Panel title="Evidence Coverage" eyebrow="Matrix">
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead><tr><th className="p-1.5 text-left font-normal text-fg-dim">Category</th>{types.map((t) => <th key={t} className="p-1.5 font-normal text-fg-dim">{SOURCE_LABEL[t]}</th>)}</tr></thead>
+          <tbody>{m.coverage.map((c) => (
+            <tr key={c.category} className="border-t border-line"><td className="p-1.5 capitalize">{c.category}</td>
+              {types.map((t) => { const v = c.bySource[t] ?? 0; return <td key={t} className="p-1 text-center"><span className="inline-block w-8 rounded-sm py-0.5 font-mono" style={{ background: v ? `rgba(244,161,37,${Math.min(0.85, 0.15 + v * 0.14)})` : "transparent", color: v > 3 ? "var(--bg)" : undefined }}>{v || "·"}</span></td>; })}
+            </tr>))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+export function ConfidenceBySource({ m }: { m: Model }) {
+  const data = m.confidenceBySource.map((c) => ({ name: SOURCE_LABEL[c.source], confidence: c.confidence, count: c.count }));
+  return (
+    <Panel title="Confidence by Source" eyebrow="Chart">
+      <div className="h-56">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} layout="vertical" margin={{ left: 20 }}>
+            <XAxis type="number" domain={[0, 100]} tick={{ fill: "var(--fg-dim)", fontSize: 10 }} stroke="var(--line)" />
+            <YAxis type="category" dataKey="name" width={110} tick={{ fill: "var(--fg-muted)", fontSize: 11 }} stroke="var(--line)" />
+            <Tooltip contentStyle={{ background: "var(--panel-2)", border: "1px solid var(--line-strong)", fontSize: 12 }} cursor={{ fill: "rgba(244,161,37,0.06)" }} />
+            <Bar dataKey="confidence" fill="var(--amber)" radius={[0, 2, 2, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </Panel>
+  );
+}
