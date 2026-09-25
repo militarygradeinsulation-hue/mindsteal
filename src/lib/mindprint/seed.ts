@@ -18,6 +18,7 @@ function mk(id: string, subject: Subject, goal: Goal, srcs: Src[], extra: Partia
   };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const dana = mk("mp_dana", {
   name: "Dana Whitlock", headline: "COO, Halvern Logistics · Innovation in freight operations", role: "Chief Operating Officer",
   company: "Halvern Logistics", location: "Columbus, OH", linkedinUrl: "https://www.linkedin.com/in/demo-dana-whitlock",
@@ -37,6 +38,7 @@ const dana = mk("mp_dana", {
   prev: { date: "2026-03-01T12:00:00Z", headline: "VP Operations, Halvern Logistics", role: "VP Operations", company: "Halvern Logistics", topics: ["delivery", "pilot", "drivers", "safety"], overall: 58, evidenceCount: 19, spectrum: { directness: 35, length: 45, register: 40, mode: 60, level: 60, stance: 58, voice: 60 }, language: { numbersRate: 28, questionRate: 12, teamRate: 40, avgSentenceLength: 15 } },
 }, "Economic");
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const elliot = mk("mp_elliot", {
   name: "Elliot Brand", headline: "Director of IT Systems, Halvern Logistics", role: "Director of IT Systems",
   company: "Halvern Logistics", linkedinUrl: "https://www.linkedin.com/in/demo-elliot-brand",
@@ -50,6 +52,7 @@ const elliot = mk("mp_elliot", {
   prev: { date: "2026-02-10T12:00:00Z", headline: "Senior Manager, IT, Halvern Logistics", role: "Senior Manager, IT", company: "Halvern Logistics", topics: ["migration", "security"], overall: 34, evidenceCount: 8, spectrum: { directness: 50, length: 60, register: 55, mode: 55, level: 55, stance: 50, voice: 55 }, language: { numbersRate: 20, questionRate: 20, teamRate: 45, avgSentenceLength: 20 } },
 }, "Technical");
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const marcus = mk("mp_marcus", {
   name: "Marcus Oyelaran", headline: "Chief Product Officer, Veridane Systems · Building the future of care coordination software", role: "Chief Product Officer",
   company: "Veridane Systems", location: "Austin, TX", linkedinUrl: "https://www.linkedin.com/in/demo-marcus-oyelaran",
@@ -67,6 +70,7 @@ const marcus = mk("mp_marcus", {
   prev: { date: "2026-04-15T12:00:00Z", headline: "VP Product, Clarimed", role: "VP Product", company: "Clarimed", topics: ["roadmap", "design", "research"], overall: 52, evidenceCount: 22, spectrum: { directness: 62, length: 55, register: 35, mode: 30, level: 40, stance: 35, voice: 65 }, language: { numbersRate: 10, questionRate: 25, teamRate: 55, avgSentenceLength: 17 } },
 });
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const priya = mk("mp_priya", {
   name: "Priya Castellanos", headline: "VP Engineering, Northbeam Robotics · Data-driven engineering leadership", role: "VP Engineering",
   company: "Northbeam Robotics", location: "Pittsburgh, PA", linkedinUrl: "https://www.linkedin.com/in/demo-priya-castellanos",
@@ -84,18 +88,10 @@ const priya = mk("mp_priya", {
 });
 
 export const SEED_STATE: AppState = {
-  mindprints: [dana, marcus, priya, elliot],
-  notes: [
-    { id: "n1", mindprintId: "mp_dana", author: "Joseph", text: "Met briefly at a freight conference in 2025. She asked sharp questions about rollout timelines. (Private recollection — not evidence.)", createdAt: "2026-09-19T14:00:00Z", private: true },
-  ],
-  comments: [
-    { id: "c1", mindprintId: "mp_dana", author: "Avery (Analyst)", text: "Payback math needs to be on slide 1 for this one.", createdAt: "2026-09-20T10:00:00Z" },
-  ],
-  audit: [
-    { id: "a1", at: "2026-09-21T15:00:00Z", actor: "Joseph", action: "Rescanned Mindprint", target: "Dana Whitlock" },
-    { id: "a2", at: "2026-09-20T10:00:00Z", actor: "Avery", action: "Commented", target: "Dana Whitlock" },
-    { id: "a3", at: "2026-09-18T09:30:00Z", actor: "Joseph", action: "Created Mindprint", target: "Priya Castellanos" },
-  ],
+  mindprints: [],
+  notes: [],
+  comments: [],
+  audit: [],
   queue: [],
   lenses: [
     { id: "lens_enterprise", name: "Enterprise buyer lens", description: "Weights proof, risk and implementation signals for complex B2B sales.", weights: { "proof.roi": 1.5, "risk.cautious": 1.2, "decision.implementation": 1.4, "trust.social": 1 } },
@@ -105,7 +101,7 @@ export const SEED_STATE: AppState = {
     { id: "pb1", name: "Evidence-first cold intro", goal: "Sell", body: "Result: [metric] for [similar company].\nWhy you: [observed priority].\nAsk: 20 minutes to walk through the numbers." },
     { id: "pb2", name: "Partnership opener", goal: "Partner", body: "Shared problem: [customer pain].\nWhat we bring: [capability].\nProposed first step: a small joint experiment." },
   ],
-  reports: [{ id: "rep_dana_1", mindprintId: "mp_dana", version: 1, createdAt: "2026-09-21T15:10:00Z", overall: 0, evidenceCount: 0 }],
+  reports: [],
   shares: [],
   integrations: [
     { id: "hubspot", name: "HubSpot", category: "CRM", description: "Export briefs to contacts and deals.", status: "not_connected" },
@@ -121,12 +117,9 @@ export const SEED_STATE: AppState = {
     { id: "transcripts", name: "Fireflies / Gong / Granola", category: "Transcripts", description: "Ingest post-meeting transcripts as tagged new evidence.", status: "not_connected" },
     { id: "gdrive", name: "Google Drive", category: "Documents", description: "Import documents and export reports.", status: "not_connected" },
   ],
-  reminders: [
-    { id: "r1", mindprintId: "mp_dana", title: "Discovery call — Halvern network consolidation", at: "2026-09-29T15:00:00Z" },
-    { id: "r2", mindprintId: "mp_marcus", title: "Partnership intro — Veridane", at: "2026-10-02T17:30:00Z" },
-  ],
-  folders: ["Enterprise pipeline", "Partnerships", "Talent"],
-  settings: { onboarded: false, aboutMe: "Aetheris builds operations intelligence software. We helped a regional carrier cut detention time 18% in a 60-day pilot and integrate with major TMS platforms via documented APIs.", userName: "Joseph", workspace: "Aetheris Revenue Team", role: "Owner", printMode: "dark" },
+  reminders: [],
+  folders: [],
+  settings: { onboarded: false, aboutMe: "", userName: "Joseph", workspace: "My Workspace", role: "Owner", printMode: "dark" },
 };
 
 export const SAMPLE_PROFILE = {

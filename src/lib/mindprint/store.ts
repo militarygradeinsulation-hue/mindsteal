@@ -13,7 +13,17 @@ export function hydrateStore() {
   hydrated = true;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) state = { ...SEED_STATE, ...JSON.parse(raw) };
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<AppState>;
+      const demoIds = new Set((saved.mindprints ?? []).filter((m) => m.demo).map((m) => m.id));
+      const keep = <T extends { mindprintId?: string }>(xs: T[] | undefined) => (xs ?? []).filter((x) => !x.mindprintId || !demoIds.has(x.mindprintId));
+      state = {
+        ...SEED_STATE, ...saved,
+        mindprints: (saved.mindprints ?? []).filter((m) => !m.demo),
+        notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
+      } as AppState;
+      localStorage.setItem(KEY, JSON.stringify(state));
+    }
   } catch { /* ignore corrupt state */ }
   listeners.forEach((l) => l());
 }
