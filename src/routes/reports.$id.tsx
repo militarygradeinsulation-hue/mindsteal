@@ -1,0 +1,85 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo } from "react";
+import { Printer, ArrowLeft, Sun, Moon } from "lucide-react";
+import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
+import * as M from "@/components/mp/modules";
+import { MeetingBrief } from "@/components/mp/brief";
+import { buildModel } from "@/lib/mindprint/model";
+import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
+import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
+import { SCORING } from "@/lib/mindprint/scoring";
+import { hydrateStore, setState, useStore } from "@/lib/mindprint/store";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/reports/$id")({
+  head: () => ({
+    meta: [
+      { title: "MINDPRINT Intelligence Report" },
+      { name: "description", content: "Print-ready Aetheris MINDPRINT Intelligence Report." },
+      { property: "og:title", content: "MINDPRINT Intelligence Report" },
+      { property: "og:description", content: "Executive snapshot, behavioral architecture, strategy and evidence appendix." },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Report,
+});
+
+function Report() {
+  const { id } = Route.useParams();
+  useEffect(() => { hydrateStore(); }, []);
+  const rep = useStore((s) => s.reports.find((r) => r.id === id));
+  const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
+  const mode = useStore((s) => s.settings.printMode);
+  const about = useStore((s) => s.settings.aboutMe);
+  const m = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
+  if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
+  const why = whyEngine(m, mp, mp.aboutMe ?? about);
+  const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
+  const H = ({ n, t }: { n: string; t: string }) => <div className="mb-4 mt-2 flex items-baseline gap-3 border-b border-line-strong pb-2"><span className="font-mono text-xs text-amber">{n}</span><h2 className="font-display text-2xl font-light">{t}</h2></div>;
+
+  return (
+    <ExplainProvider>
+      <div className={cn("min-h-screen bg-background text-foreground", mode === "light" && "report-light")}>
+        <div className="no-print sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel px-6 py-3">
+          <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
+          <button className={cn(btnGhost, "ml-auto")} onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, printMode: mode === "dark" ? "light" : "dark" } }))}>{mode === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{mode === "dark" ? "Light print mode" : "Dark print mode"}</button>
+          <button className={btnPrimary} onClick={() => window.print()}><Printer className="h-4 w-4" />Print / Save PDF</button>
+        </div>
+        <div className="mx-auto max-w-5xl space-y-10 px-6 py-10">
+          <section className="print-page flex min-h-[80vh] flex-col justify-between rounded-md border border-line bg-panel p-10 forensic-grid">
+            <div className="font-mono text-xs tracking-[0.3em] text-amber">AETHERIS · MINDPRINT INTELLIGENCE REPORT</div>
+            <div>
+              <div className="eyebrow">Subject</div>
+              <h1 className="font-display text-5xl font-light">{mp.subject.name}</h1>
+              <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
+              <div className="amber-rule my-6 w-48" />
+              <div className="grid max-w-lg grid-cols-2 gap-3 font-mono text-xs">
+                <div>Version {rep.version}</div><div>Generated {rep.createdAt.slice(0, 16).replace("T", " ")} UTC</div>
+                <div>Scan {mp.updatedAt.slice(0, 16).replace("T", " ")} UTC</div><div>{m.evidenceCount} signals · {m.sourceTypes.length} source types</div>
+                <div>Goal: {mp.goal}</div><div>Confidence: {m.overall.label} ({m.overall.score})</div>
+              </div>
+              {mp.demo && <div className="mt-4 font-mono text-xs text-amber">DEMO · SYNTHETIC SUBJECT</div>}
+            </div>
+            <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
+          </section>
+
+          <section><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
+          <section><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
+          <section><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
+          <section><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>
+          <section><H n="05" t="Trust Architecture" /><M.TrustArchitecture m={m} /></section>
+          <section><H n="06" t="Evidence Ledger Summary" /><div className="grid gap-6 md:grid-cols-2"><M.ConfidenceBySource m={m} /><M.AttentionMap m={m} /></div><div className="mt-6"><M.CoverageMatrix m={m} mp={mp} /></div></section>
+          <section><H n="07" t="Why Me / Why Them / Why Now" /><div className="grid gap-4 md:grid-cols-3">{([["Why Them", why.whyThem], ["Why Me", why.whyMe], ["Why Now", why.whyNow]] as const).map(([t, items]) => <div key={t} className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2 text-amber">{t}</div>{items.map((i) => <p key={i.text} className="mb-2 text-sm">{i.text} <span className="font-mono text-[10px] text-fg-dim">[{i.evidence.length} ev]</span></p>)}</div>)}</div></section>
+          <section className="print-page"><H n="08" t="Meeting Strategy" /><MeetingBrief mp={mp} m={m} /></section>
+          <section><H n="09" t="Questions & Objections" /><div className="space-y-2">{predictQuestions(m).map((q) => <div key={q.category} className="flex justify-between border-b border-line py-2 text-sm"><span><span className="eyebrow mr-2 text-amber">{q.category}</span>{q.question}</span><ConfidenceBadge score={q.claim.confidence.score} /></div>)}</div></section>
+          <section><H n="10" t="Message Strategy" /><div className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2">Evidence-first structure</div><pre className="whitespace-pre-wrap font-sans text-sm">{msg.text}</pre><ul className="mt-2 text-xs text-fg-muted">{msg.reasons.map((r) => <li key={r}>› {r}</li>)}</ul></div></section>
+          <section><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
+            <div className="mt-4 eyebrow mb-1">Blind spots</div><ul className="text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul>
+            <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>
+          <section><H n="12" t="Appendix: Evidence" /><div className="grid gap-2 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
+        </div>
+      </div>
+    </ExplainProvider>
+  );
+}

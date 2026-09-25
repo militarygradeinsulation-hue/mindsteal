@@ -13,12 +13,17 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
+import { Route as AppMapRouteImport } from './routes/_app.map'
 import { Route as AppMessagesRouteImport } from './routes/_app.messages'
 import { Route as AppOverviewRouteImport } from './routes/_app.overview'
 import { Route as AppPrepRouteImport } from './routes/_app.prep'
 import { Route as AppScanRouteImport } from './routes/_app.scan'
+import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSimulatorRouteImport } from './routes/_app.simulator'
+import { Route as AppAccountsIndexRouteImport } from './routes/_app.accounts.index'
+import { Route as AppAccountsNameRouteImport } from './routes/_app.accounts.$name'
 import { Route as AppMindprintsIndexRouteImport } from './routes/_app.mindprints.index'
 import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$id'
 
@@ -41,9 +46,19 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppCompareRoute = AppCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEvidenceRoute = AppEvidenceRouteImport.update({
   id: '/evidence',
   path: '/evidence',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMessagesRoute = AppMessagesRouteImport.update({
@@ -66,9 +81,24 @@ const AppScanRoute = AppScanRouteImport.update({
   path: '/scan',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSimulatorRoute = AppSimulatorRouteImport.update({
   id: '/simulator',
   path: '/simulator',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountsIndexRoute = AppAccountsIndexRouteImport.update({
+  id: '/accounts/',
+  path: '/accounts/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountsNameRoute = AppAccountsNameRouteImport.update({
+  id: '/accounts/$name',
+  path: '/accounts/$name',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMindprintsIndexRoute = AppMindprintsIndexRouteImport.update({
@@ -86,26 +116,36 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
+  '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
+  '/map': typeof AppMapRoute
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
   '/prep': typeof AppPrepRoute
   '/scan': typeof AppScanRoute
+  '/search': typeof AppSearchRoute
   '/simulator': typeof AppSimulatorRoute
+  '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
+  '/accounts/': typeof AppAccountsIndexRoute
   '/mindprints/': typeof AppMindprintsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
+  '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
+  '/map': typeof AppMapRoute
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
   '/prep': typeof AppPrepRoute
   '/scan': typeof AppScanRoute
+  '/search': typeof AppSearchRoute
   '/simulator': typeof AppSimulatorRoute
+  '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
+  '/accounts': typeof AppAccountsIndexRoute
   '/mindprints': typeof AppMindprintsIndexRoute
 }
 export interface FileRoutesById {
@@ -114,13 +154,18 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
+  '/_app/compare': typeof AppCompareRoute
   '/_app/evidence': typeof AppEvidenceRoute
+  '/_app/map': typeof AppMapRoute
   '/_app/messages': typeof AppMessagesRoute
   '/_app/overview': typeof AppOverviewRoute
   '/_app/prep': typeof AppPrepRoute
   '/_app/scan': typeof AppScanRoute
+  '/_app/search': typeof AppSearchRoute
   '/_app/simulator': typeof AppSimulatorRoute
+  '/_app/accounts/$name': typeof AppAccountsNameRoute
   '/_app/mindprints/$id': typeof AppMindprintsIdRoute
+  '/_app/accounts/': typeof AppAccountsIndexRoute
   '/_app/mindprints/': typeof AppMindprintsIndexRoute
 }
 export interface FileRouteTypes {
@@ -129,26 +174,36 @@ export interface FileRouteTypes {
     | '/'
     | '/methodology'
     | '/onboarding'
+    | '/compare'
     | '/evidence'
+    | '/map'
     | '/messages'
     | '/overview'
     | '/prep'
     | '/scan'
+    | '/search'
     | '/simulator'
+    | '/accounts/$name'
     | '/mindprints/$id'
+    | '/accounts/'
     | '/mindprints/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/methodology'
     | '/onboarding'
+    | '/compare'
     | '/evidence'
+    | '/map'
     | '/messages'
     | '/overview'
     | '/prep'
     | '/scan'
+    | '/search'
     | '/simulator'
+    | '/accounts/$name'
     | '/mindprints/$id'
+    | '/accounts'
     | '/mindprints'
   id:
     | '__root__'
@@ -156,13 +211,18 @@ export interface FileRouteTypes {
     | '/_app'
     | '/methodology'
     | '/onboarding'
+    | '/_app/compare'
     | '/_app/evidence'
+    | '/_app/map'
     | '/_app/messages'
     | '/_app/overview'
     | '/_app/prep'
     | '/_app/scan'
+    | '/_app/search'
     | '/_app/simulator'
+    | '/_app/accounts/$name'
     | '/_app/mindprints/$id'
+    | '/_app/accounts/'
     | '/_app/mindprints/'
   fileRoutesById: FileRoutesById
 }
@@ -203,11 +263,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/compare': {
+      id: '/_app/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof AppCompareRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/evidence': {
       id: '/_app/evidence'
       path: '/evidence'
       fullPath: '/evidence'
       preLoaderRoute: typeof AppEvidenceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/map': {
+      id: '/_app/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AppMapRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/messages': {
@@ -238,11 +312,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppScanRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/search': {
+      id: '/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/simulator': {
       id: '/_app/simulator'
       path: '/simulator'
       fullPath: '/simulator'
       preLoaderRoute: typeof AppSimulatorRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounts/': {
+      id: '/_app/accounts/'
+      path: '/accounts'
+      fullPath: '/accounts/'
+      preLoaderRoute: typeof AppAccountsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounts/$name': {
+      id: '/_app/accounts/$name'
+      path: '/accounts/$name'
+      fullPath: '/accounts/$name'
+      preLoaderRoute: typeof AppAccountsNameRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/mindprints/': {
@@ -263,24 +358,34 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCompareRoute: typeof AppCompareRoute
   AppEvidenceRoute: typeof AppEvidenceRoute
+  AppMapRoute: typeof AppMapRoute
   AppMessagesRoute: typeof AppMessagesRoute
   AppOverviewRoute: typeof AppOverviewRoute
   AppPrepRoute: typeof AppPrepRoute
   AppScanRoute: typeof AppScanRoute
+  AppSearchRoute: typeof AppSearchRoute
   AppSimulatorRoute: typeof AppSimulatorRoute
+  AppAccountsNameRoute: typeof AppAccountsNameRoute
   AppMindprintsIdRoute: typeof AppMindprintsIdRoute
+  AppAccountsIndexRoute: typeof AppAccountsIndexRoute
   AppMindprintsIndexRoute: typeof AppMindprintsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCompareRoute: AppCompareRoute,
   AppEvidenceRoute: AppEvidenceRoute,
+  AppMapRoute: AppMapRoute,
   AppMessagesRoute: AppMessagesRoute,
   AppOverviewRoute: AppOverviewRoute,
   AppPrepRoute: AppPrepRoute,
   AppScanRoute: AppScanRoute,
+  AppSearchRoute: AppSearchRoute,
   AppSimulatorRoute: AppSimulatorRoute,
+  AppAccountsNameRoute: AppAccountsNameRoute,
   AppMindprintsIdRoute: AppMindprintsIdRoute,
+  AppAccountsIndexRoute: AppAccountsIndexRoute,
   AppMindprintsIndexRoute: AppMindprintsIndexRoute,
 }
 
