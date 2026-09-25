@@ -20,7 +20,7 @@ export const SCORING = {
   repetitionLogBase: 2,
   crossSourceBonusPerType: 0.12,
   crossSourceMax: 1.5,
-  saturationK: 4.5,
+  saturationK: 7,
   contradictionPenaltyPerRecord: 6,
   contradictionPenaltyMax: 30,
   minEvidenceForStrong: 4,

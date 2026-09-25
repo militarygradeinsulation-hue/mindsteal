@@ -152,7 +152,7 @@ export function buildModel(mp: Mindprint): Model {
   const overall = scoreClaim(ev);
   // Overall confidence is tempered by breadth: few source types can't reach Very Strong.
   const types = Array.from(new Set(ev.map((e) => e.sourceType)));
-  overall.score = clamp(Math.round(overall.score * Math.min(1, 0.55 + types.length * 0.1)));
+  overall.score = clamp(Math.round(overall.score * Math.min(0.9, 0.5 + types.length * 0.08)));
   overall.label = overall.score >= 80 ? "Very Strong" : overall.score >= 62 ? "Strong" : overall.score >= 40 ? "Moderate" : "Emerging";
 
   const spectrum: SpectrumDim[] = SPECTRUM_DEFS.map((d) => {

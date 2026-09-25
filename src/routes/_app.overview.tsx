@@ -48,15 +48,15 @@ function Overview() {
         <Panel title="Recent Mindprints" className="xl:col-span-2" action={<Link to="/mindprints" className="text-xs text-amber hover:underline">View all</Link>}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="eyebrow text-left"><th className="pb-3 font-normal">Subject</th><th className="pb-3 font-normal">Goal</th><th className="pb-3 font-normal">Signals</th><th className="pb-3 font-normal">Confidence</th><th className="pb-3 font-normal">Updated</th></tr></thead>
+              <thead><tr className="eyebrow text-left"><th className="pb-3 font-normal">Subject</th><th className="pb-3 font-normal">Goal</th><th className="pb-3 pr-4 font-normal">Signals</th><th className="pb-3 font-normal">Confidence</th><th className="pb-3 font-normal">Updated</th></tr></thead>
               <tbody>
                 {recent.map(({ mp, m }) => (
                   <tr key={mp.id} className="border-t border-line">
-                    <td className="py-3"><div className="flex items-center gap-3"><Initials name={mp.subject.name} /><div><PersonLink mp={mp} /><div className="text-xs text-fg-dim">{mp.subject.role} · {mp.subject.company}</div></div></div></td>
+                    <td className="py-3"><div className="flex items-center gap-3"><Initials name={mp.subject.name} /><div><div className="flex items-center gap-2"><PersonLink mp={mp} />{mp.demo && <DemoBadge />}</div><div className="text-xs text-fg-dim">{mp.subject.role} · {mp.subject.company}</div></div></div></td>
                     <td className="py-3 text-fg-muted">{mp.goal}</td>
                     <td className="py-3 font-mono">{m.evidenceCount}</td>
                     <td className="py-3"><ConfidenceBadge score={m.overall.score} /></td>
-                    <td className="py-3 font-mono text-xs text-fg-dim">{mp.updatedAt.slice(0, 10)} {mp.demo && <DemoBadge />}</td>
+                    <td className="py-3 font-mono text-xs text-fg-dim">{mp.updatedAt.slice(0, 10)}</td>
                   </tr>
                 ))}
               </tbody>
