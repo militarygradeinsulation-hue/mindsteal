@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { isArchivedDuplicate } from "@/lib/mindprint/archive";
 
 // Import endpoint for the MINDPRINT browser extension.
 // Accepts only content the user explicitly selected on a page they can view.
@@ -16,8 +15,6 @@ export const Route = createFileRoute("/api/public/import")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Archived duplicate: preserve the implementation below for reference, but accept no imports.
-        if (isArchivedDuplicate()) return Response.json({ error: "This MINDPRINT copy is archived. Use the main project." }, { status: 410 });
         let body: unknown;
         try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
         const parsed = Payload.safeParse(body);

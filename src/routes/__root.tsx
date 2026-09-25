@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
-  redirect,
   createRootRouteWithContext,
   useRouter,
   HeadContent,
@@ -75,17 +74,12 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  beforeLoad: ({ location }) => {
-    if (location.pathname !== "/") throw redirect({ to: "/" });
-  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ARCHIVED — MINDPRINT Duplicate" },
-      { name: "description", content: "This version has been consolidated into the main MINDPRINT Intelligence system." },
-      { property: "og:title", content: "ARCHIVED — MINDPRINT Duplicate" },
-      { property: "og:description", content: "This version has been consolidated into the main MINDPRINT Intelligence system." },
+      { title: "MINDPRINT by Aetheris — Digital Behavioral Forensics" },
+      { name: "description", content: "Evidence-backed professional communication intelligence." },
       { name: "author", content: "Aetheris Technology" },
       { name: "theme-color", content: "#111317" },
       { property: "og:type", content: "website" },

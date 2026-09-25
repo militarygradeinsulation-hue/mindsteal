@@ -1,38 +1,51 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-
-const canonicalUrl = "https://id-preview--1d7ba555-82ba-4d67-8404-e85a2a699dfb.lovable.app";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Logo } from "@/components/mp/shell";
+import { btnGhost, btnPrimary } from "@/components/mp/kit";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ARCHIVED — MINDPRINT Duplicate" },
-      { name: "description", content: "This version has been consolidated into the main MINDPRINT Intelligence system." },
-      { property: "og:title", content: "ARCHIVED — MINDPRINT Duplicate" },
-      { property: "og:description", content: "This version has been consolidated into the main MINDPRINT Intelligence system." },
+      { title: "MINDPRINT — Digital Behavioral Forensics by Aetheris" },
+      { name: "description", content: "We show you the patterns behind how professionals appear to think, communicate, and decide — backed by traceable evidence." },
+      { property: "og:title", content: "MINDPRINT — Digital Behavioral Forensics" },
+      { property: "og:description", content: "Evidence-backed professional communication intelligence. Inference is never presented as fact." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: ArchivedNotice,
+  component: Landing,
 });
 
-function ArchivedNotice() {
+function Landing() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-line px-6 py-5 sm:px-10">
-        <span className="font-mono text-sm font-semibold text-amber">MINDPRINT <span className="font-normal text-fg-dim">/ AETHERIS</span></span>
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-background forensic-grid">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(244,161,37,0.10),transparent_60%)]" />
+      <header className="relative z-10 flex items-center justify-between px-6 py-5 md:px-10">
+        <Logo />
+        <Link to="/methodology" className="font-mono text-xs uppercase tracking-widest text-fg-muted hover:text-amber">Methodology</Link>
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-start justify-center px-6 py-24 sm:px-10">
-        <div className="mb-6 border-l-2 border-amber pl-3 font-mono text-xs uppercase text-amber">Archived project</div>
-        <h1 className="font-display text-4xl leading-tight text-foreground sm:text-6xl">MINDPRINT — Archived Duplicate</h1>
-        <p className="mt-7 max-w-xl text-lg leading-relaxed text-fg-muted">This version has been consolidated into the main MINDPRINT Intelligence system.</p>
-        <Button asChild size="lg" className="mt-10 h-12 px-6">
-          <a href={canonicalUrl}>Open the main MINDPRINT app <ArrowUpRight aria-hidden="true" /></a>
-        </Button>
+      <main className="relative z-10 mx-auto flex max-w-4xl flex-1 flex-col items-center justify-center px-6 text-center">
+        <div className="eyebrow mb-6 text-amber">Digital Behavioral Forensics</div>
+        <h1 className="font-mono text-5xl font-semibold tracking-[0.3em] md:text-7xl">MINDPRINT</h1>
+        <div className="amber-rule mx-auto my-8 w-40" />
+        <p className="font-display text-2xl font-light leading-snug text-fg md:text-3xl">
+          We don't tell you who someone is. We show you the patterns behind how they appear to think, communicate, and decide.
+        </p>
+        <div className="mt-10 flex flex-wrap justify-center gap-3">
+          <Link to="/overview" className={btnPrimary + " px-6 py-3"}>Enter Intelligence Console</Link>
+          <Link to="/methodology" className={btnGhost + " px-6 py-3"}>View Methodology</Link>
+        </div>
+        <div className="mt-16 grid w-full max-w-3xl grid-cols-1 gap-px overflow-hidden rounded-md border border-line bg-line text-left sm:grid-cols-3">
+          {[
+            ["Observable only", "Professional evidence you can trace to a source."],
+            ["Inference ≠ fact", "Every claim carries confidence and its evidence."],
+            ["No sensitive traits", "No diagnosis, protected attributes or impersonation."],
+          ].map(([t, d]) => (
+            <div key={t} className="bg-panel/90 p-5"><div className="eyebrow text-amber/80">{t}</div><p className="mt-2 text-sm text-fg-muted">{d}</p></div>
+          ))}
+        </div>
       </main>
-      <footer className="border-t border-line px-6 py-5 font-mono text-xs text-fg-dim sm:px-10">AETHERIS TECHNOLOGY</footer>
+      <footer className="relative z-10 px-6 py-6 text-center font-mono text-[10px] tracking-widest text-fg-dim">AETHERIS TECHNOLOGY · MINDPRINT</footer>
     </div>
   );
 }
