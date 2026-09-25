@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/simulator")({
-  validateSearch: (s: Record<string, unknown>) => ({ mp: typeof s.mp === "string" ? s.mp : undefined, q: typeof s.q === "string" ? s.q : undefined }),
+  validateSearch: (s: Record<string, unknown>): { mp?: string; q?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined, q: typeof s.q === "string" ? s.q : undefined }),
   head: () => ({
     meta: [
       { title: "Conversation Simulator — MINDPRINT" },

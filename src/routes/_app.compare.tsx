@@ -5,7 +5,7 @@ import { bridgeStrategy, meetingBrief } from "@/lib/mindprint/generators";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/compare")({
-  validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s.ids === "string" ? s.ids : undefined }),
+  validateSearch: (s: Record<string, unknown>): { ids?: string } => ({ ids: typeof s.ids === "string" ? s.ids : undefined }),
   head: () => ({
     meta: [
       { title: "Compare Mindprints — MINDPRINT" },

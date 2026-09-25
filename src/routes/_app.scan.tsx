@@ -13,7 +13,7 @@ import { GOALS, type Depth, type Goal, type Mindprint, type SourceDocument, type
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/scan")({
-  validateSearch: (s: Record<string, unknown>) => ({ sample: s.sample ? Number(s.sample) : undefined }),
+  validateSearch: (s: Record<string, unknown>): { sample?: number } => ({ sample: s.sample ? Number(s.sample) : undefined }),
   head: () => ({
     meta: [
       { title: "New Scan — MINDPRINT" },

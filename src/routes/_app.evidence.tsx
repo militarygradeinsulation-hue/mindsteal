@@ -7,7 +7,7 @@ import { EVIDENCE_CATEGORIES, type EvidenceRecord, type Mindprint } from "@/lib/
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/evidence")({
-  validateSearch: (s: Record<string, unknown>) => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
+  validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
   head: () => ({
     meta: [
       { title: "Evidence Ledger — MINDPRINT" },

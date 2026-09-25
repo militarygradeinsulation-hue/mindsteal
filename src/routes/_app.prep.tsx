@@ -6,7 +6,7 @@ import { MeetingBrief } from "@/components/mp/brief";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 
 export const Route = createFileRoute("/_app/prep")({
-  validateSearch: (s: Record<string, unknown>) => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
+  validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
   head: () => ({
     meta: [
       { title: "Meeting Prep — MINDPRINT" },

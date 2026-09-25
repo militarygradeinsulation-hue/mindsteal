@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/messages")({
-  validateSearch: (s: Record<string, unknown>) => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
+  validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
   head: () => ({
     meta: [
       { title: "Message Lab — MINDPRINT" },
