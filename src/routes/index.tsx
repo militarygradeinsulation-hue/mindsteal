@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Logo } from "@/components/mp/shell";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -108,6 +107,3 @@ function Landing() {
     </div>
   );
 }
-
-// cn is retained for future hero variants; keeps the import honest if reused.
-void cn;
