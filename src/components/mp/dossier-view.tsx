@@ -50,7 +50,7 @@ export function DossierView({ d }: { d: Dossier }) {
       </Panel>
 
       {d.mbti && (
-        <Panel eyebrow="Myers-Briggs estimate · Hypothesis" title={<span className="flex items-center gap-3"><span className="font-mono text-3xl tracking-[0.2em] text-amber">{d.mbti.type}</span><ConfidenceBadge score={d.mbti.confidence} /></span> as unknown as string}>
+        <Panel eyebrow="Myers-Briggs estimate · Hypothesis" title={<span className="flex items-center gap-3"><span className="font-mono text-3xl tracking-[0.2em] text-amber">{d.mbti.type}</span><ConfidenceBadge score={d.mbti.confidence} /></span>}>
           <div className="grid gap-3 md:grid-cols-2">
             {d.mbti.letters.map((l) => {
               const [a, b] = l.axis.split("/");
