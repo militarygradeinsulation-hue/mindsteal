@@ -124,7 +124,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const fcKey = process.env["FIRECRAWL_API_KEY"]; const aiKey = process.env["LOVABLE_API_KEY"];
-    if (!fcKey || !aiKey) return empty("Web search isn't configured.");
+    if (!fcKey || !aiKey) { console.error("[autofill] missing keys", { firecrawl: !!fcKey, ai: !!aiKey }); return empty("Web search isn't configured."); }
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
     if (!m) return empty("That doesn't look like a LinkedIn profile link (linkedin.com/in/…).");
     const slug = decodeURIComponent(m[1]);
