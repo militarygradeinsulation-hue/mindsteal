@@ -4,6 +4,8 @@ import { Printer, Send, CalendarPlus, Database } from "lucide-react";
 import { Empty, PageHeader, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import { MeetingBrief } from "@/components/mp/brief";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { printPage, autoPrint } from "@/lib/utils";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/_app/prep")({
   validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
@@ -27,6 +29,7 @@ function Prep() {
   const navigate = useNavigate();
   const id = mpId ?? mps[0]?.id ?? "";
   const { mp, model } = useMindprint(id);
+  useEffect(() => { if (mp) autoPrint(); }, [!!mp]);
   const isOn = (i: string) => integrations.find((x) => x.id === i)?.status === "demo_connected";
 
   const crm = () => {
@@ -50,7 +53,7 @@ function Prep() {
         <button className={btnGhost} onClick={crm}><Database className="h-4 w-4" />Export to CRM</button>
         <button className={btnGhost} onClick={slack}><Send className="h-4 w-4" />Slack</button>
         <button className={btnGhost} onClick={remind}><CalendarPlus className="h-4 w-4" />Reminder</button>
-        <button className={btnPrimary} onClick={() => window.print()}><Printer className="h-4 w-4" />Print</button>
+        <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print</button>
       </>} />
       {mp && model ? <MeetingBrief mp={mp} m={model} /> : <Empty title="No Mindprint selected"><Link to="/scan" className="text-amber underline">Create one</Link></Empty>}
     </div>

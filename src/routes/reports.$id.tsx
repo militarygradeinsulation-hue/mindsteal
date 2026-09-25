@@ -10,7 +10,7 @@ import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mi
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
 import { hydrateStore, setState, useStore } from "@/lib/mindprint/store";
-import { cn } from "@/lib/utils";
+import { cn, printPage, autoPrint } from "@/lib/utils";
 
 export const Route = createFileRoute("/reports/$id")({
   head: () => ({
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/reports/$id")({
 
 function Report() {
   const { id } = Route.useParams();
-  useEffect(() => { hydrateStore(); }, []);
+  useEffect(() => { hydrateStore(); autoPrint(); }, []);
   const rep = useStore((s) => s.reports.find((r) => r.id === id));
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
   const mode = useStore((s) => s.settings.printMode);
@@ -45,7 +45,7 @@ function Report() {
         <div className="no-print sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel px-6 py-3">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           <button className={cn(btnGhost, "ml-auto")} onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, printMode: mode === "dark" ? "light" : "dark" } }))}>{mode === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{mode === "dark" ? "Light print mode" : "Dark print mode"}</button>
-          <button className={btnPrimary} onClick={() => window.print()}><Printer className="h-4 w-4" />Print / Save PDF</button>
+          <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
         </div>
         <div className="mx-auto max-w-5xl space-y-10 px-6 py-10">
           <section className="print-page flex min-h-[80vh] flex-col justify-between rounded-md border border-line bg-panel p-10 forensic-grid">
