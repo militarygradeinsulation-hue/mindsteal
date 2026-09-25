@@ -4,6 +4,8 @@ import { Printer, Send, CalendarPlus, Database } from "lucide-react";
 import { Empty, PageHeader, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import { MeetingBrief } from "@/components/mp/brief";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { printPage, autoPrint } from "@/lib/utils";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/_app/prep")({
   validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),

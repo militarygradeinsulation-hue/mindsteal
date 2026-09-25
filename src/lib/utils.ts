@@ -17,7 +17,7 @@ export function printPage() {
   window.print();
 }
 
-export function useAutoPrint() {
+export function autoPrint() {
   if (typeof window === "undefined") return;
   const u = new URL(window.location.href);
   if (u.searchParams.get("print") === "1") {

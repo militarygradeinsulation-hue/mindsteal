@@ -10,7 +10,7 @@ import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mi
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
 import { hydrateStore, setState, useStore } from "@/lib/mindprint/store";
-import { cn, printPage, useAutoPrint } from "@/lib/utils";
+import { cn, printPage, autoPrint } from "@/lib/utils";
 
 export const Route = createFileRoute("/reports/$id")({
   head: () => ({
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/reports/$id")({
 
 function Report() {
   const { id } = Route.useParams();
-  useEffect(() => { hydrateStore(); useAutoPrint(); }, []);
+  useEffect(() => { hydrateStore(); autoPrint(); }, []);
   const rep = useStore((s) => s.reports.find((r) => r.id === id));
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
   const mode = useStore((s) => s.settings.printMode);
