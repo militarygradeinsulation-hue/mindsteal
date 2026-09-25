@@ -1,0 +1,130 @@
+// Deterministic signal extraction. Placeholder for an AI extraction service:
+// same input/output contract (SourceDocument[] -> EvidenceRecord[]).
+
+import type { EvidenceCategory, EvidenceRecord, SourceDocument } from "./types";
+import { SCORING, recencyWeight } from "./scoring";
+
+interface Rule { re: RegExp; signals: string[]; category: EvidenceCategory; label: string; weight: number; }
+
+export const RULES: Rule[] = [
+  { re: /\d+(\.\d+)?\s?(%|x\b|pts|points|days|weeks|hours)|\$\d|\bmetric|\bdata\b|\bmeasur|\bbenchmark/i, signals: ["comm.data", "lang.numbers", "think.analytical", "trust.evidence"], category: "communication", label: "Uses quantified evidence to make a point", weight: 1 },
+  { re: /\bstory\b|\bI remember\b|\byears ago\b|\bwhen I (was|started)\b|\bearly in my career\b/i, signals: ["comm.story", "rel.warm"], category: "communication", label: "Frames points through narrative", weight: 0.9 },
+  { re: /\bwe\b|\bour team\b|\btogether\b|\bcollective|\bshared\b/i, signals: ["comm.collective", "lead.team"], category: "leadership", label: "Uses team/collective language", weight: 0.6 },
+  { re: /\bI (think|believe|built|learned|decided|led)\b|\bmy (view|take)\b/i, signals: ["comm.individual"], category: "language", label: "Uses first-person framing", weight: 0.5 },
+  { re: /\brisk|\bcomplian|\bguardrail|\bsafeguard|\bdownside|\bfailure mode/i, signals: ["risk.cautious", "decision.risk"], category: "risk", label: "Raises risk and downside explicitly", weight: 1 },
+  { re: /\bexperiment|\bpilot\b|\btest(ed|ing)?\b|\biterat|\bprototype/i, signals: ["risk.experimental", "proof.pilot", "change.positive"], category: "change orientation", label: "Favors experiments and pilots", weight: 0.9 },
+  { re: /\bcustomer|\bclient|\buser(s)?\b/i, signals: ["lead.customer", "think.outcome"], category: "priorities", label: "Centers the customer/user", weight: 0.7 },
+  { re: /\bship|\bdeliver|\bexecut|\bthroughput|\bon-time|\bcycle time|\bopera(tional|tions)\b/i, signals: ["think.operational", "exec.focus", "comm.concrete"], category: "execution", label: "Emphasizes execution and delivery", weight: 1 },
+  { re: /\bstrateg|\blong[- ]term|\bvision|\bthe future\b|\bnext decade|\bcategory\b/i, signals: ["think.strategic", "comm.abstract"], category: "strategic thinking", label: "Frames in long-horizon strategic terms", weight: 0.9 },
+  { re: /\bsystem|\barchitect|\bintegrat|\bplatform|\binfrastructure|\blatency|\bAPI\b/i, signals: ["think.systems", "proof.technical"], category: "strategic thinking", label: "Thinks in systems and architecture", weight: 0.9 },
+  { re: /\bcase stud|\bresults\b|\bROI\b|\bpayback|\bmargin|\bcost per|\bsaved\b/i, signals: ["proof.roi", "proof.case", "think.outcome", "buy.value"], category: "buying signals", label: "Responds to outcomes and ROI", weight: 1 },
+  { re: /\bdemo\b|\bshow me\b|\bsee it (work|live)\b|\bhands[- ]on/i, signals: ["proof.demo"], category: "trust", label: "Prefers seeing it working", weight: 0.9 },
+  { re: /\?/, signals: ["comm.exploratory", "lang.question"], category: "language", label: "Poses open questions", weight: 0.5 },
+  { re: /\bmust\b|\bnon-negotiable|\bdecided\b|\bno excuses|\bplain and simple|\bperiod\b|\bthe answer is\b/i, signals: ["comm.decisive", "comm.direct"], category: "decision", label: "States positions decisively", weight: 0.9 },
+  { re: /\bgrateful|\bthank|\bhonou?red|\bappreciate|\bproud of\b/i, signals: ["comm.diplomatic", "rel.warm", "trust.rapport"], category: "relationship style", label: "Expresses appreciation publicly", weight: 0.6 },
+  { re: /\bhir(e|ing)\b|\bculture|\bmentor|\bcoach/i, signals: ["lead.culture", "think.people"], category: "leadership", label: "Talks about people, hiring, culture", weight: 0.8 },
+  { re: /\baccountab|\bownership|\bown the outcome|\bowner\b/i, signals: ["lead.accountability", "exec.focus"], category: "leadership", label: "Stresses accountability", weight: 0.9 },
+  { re: /\bautonom|\bempower|\btrust (the|my) team/i, signals: ["lead.autonomy"], category: "leadership", label: "Values team autonomy", weight: 0.8 },
+  { re: /\bhype|\bbuzzword|\bsilver bullet|\bmagic\b|\bvaporware/i, signals: ["friction.hype", "trust.evidence"], category: "trust", label: "Publicly skeptical of hype", weight: 1 },
+  { re: /\bsimple\b|\bclear(ly)?\b|\bplain\b|\bconcrete|\bspecific/i, signals: ["comm.concrete", "comm.concise"], category: "communication", label: "Values clarity and concreteness", weight: 0.6 },
+  { re: /\blearn|\breading\b|\bbook\b|\bcurious/i, signals: ["learn.active", "think.pattern"], category: "learning", label: "Signals active learning", weight: 0.6 },
+  { re: /\btransform|\breinvent|\bchange\b|\bdisrupt|\binnovat/i, signals: ["change.positive", "think.conceptual"], category: "change orientation", label: "Talks about change/innovation", weight: 0.7 },
+  { re: /\bpeer|\bcolleague|\breference|\brecommend|\bfellow (CFOs|COOs|leaders|operators)/i, signals: ["trust.social", "proof.peer"], category: "trust", label: "References peers and social proof", weight: 0.8 },
+  { re: /\bprocess|\bplaybook|\bstandard(ize|ise)|\bchecklist|\bSOP\b/i, signals: ["think.detail", "exec.process", "comm.detailed"], category: "execution", label: "Values process and standards", weight: 0.8 },
+  { re: /\bpattern|\bsignal|\btrend|\bsecond-order/i, signals: ["think.pattern", "think.conceptual"], category: "strategic thinking", label: "Looks for patterns and second-order effects", weight: 0.7 },
+  { re: /\btransparen|\bopenly|\bhonest|\bcandid/i, signals: ["trust.transparency"], category: "trust", label: "Values transparency", weight: 0.8 },
+  { re: /\bconsisten|\bevery (week|quarter|month)|\bdiscipline/i, signals: ["trust.consistency", "exec.process"], category: "trust", label: "Values consistency and cadence", weight: 0.7 },
+  { re: /\b(\d+ years|decades?) (in|of)\b|\bexpert|\bdeep expertise|\bcraft\b/i, signals: ["trust.expertise"], category: "trust", label: "Credits deep expertise", weight: 0.8 },
+  { re: /\bboard\b|\bCEO\b|\bmandate|\bapproved by/i, signals: ["trust.authority", "decision.consensus"], category: "decision", label: "References authority/approval structures", weight: 0.7 },
+  { re: /\bcontext\b|\bour industry|\bin logistics|\bin healthcare|\bin robotics|\bsame (problem|boat)/i, signals: ["trust.context"], category: "trust", label: "Values shared industry context", weight: 0.7 },
+  { re: /\balign|\bconsensus|\bstakeholder|\bcross-functional|\bbuy-in/i, signals: ["decision.consensus", "comm.collective"], category: "decision", label: "Seeks alignment before deciding", weight: 0.8 },
+  { re: /\bfast\b|\bspeed|\bquickly|\bweeks, not months|\btime to value/i, signals: ["decision.fast", "proof.speed"], category: "decision", label: "Values speed to value", weight: 0.8 },
+  { re: /\bimplement|\brollout|\badoption|\bchange management|\bmigration/i, signals: ["decision.implementation", "think.operational"], category: "decision", label: "Focuses on implementation reality", weight: 0.9 },
+  { re: /\broadmap|\bsequenc|\bphase(d)?\b|\bmilestone/i, signals: ["proof.roadmap", "think.strategic"], category: "buying signals", label: "Thinks in roadmaps and phases", weight: 0.7 },
+  { re: /\bhaha\b|\blol\b|😂|😅|\bjoke\b|\bconfession:/i, signals: ["lang.humor", "comm.conversational"], category: "language", label: "Uses humor", weight: 0.5 },
+  { re: /\blike a\b|\bas if\b|\bnorth star\b|\bflywheel|\bmuscle\b|\bengine\b|\bcompass/i, signals: ["lang.metaphor", "comm.abstract"], category: "language", label: "Uses metaphor", weight: 0.5 },
+  { re: /\bjoined\b|\bexcited to (announce|share)|\bnew role|\bstarting (as|a new)|\bstepped into/i, signals: ["timing.newrole"], category: "priorities", label: "Timing: role change", weight: 1 },
+  { re: /\blaunch|\bannounc|\bunveil|\bintroducing/i, signals: ["timing.launch"], category: "priorities", label: "Timing: launch/announcement", weight: 0.8 },
+  { re: /\bwe'?re hiring|\bopen roles?\b|\bjoin (us|our team)/i, signals: ["timing.hiring", "lead.culture"], category: "priorities", label: "Timing: hiring", weight: 0.8 },
+  { re: /\bdear\b|\bhereby|\bpleased to\b|\bin accordance/i, signals: ["comm.formal"], category: "communication", label: "Formal register", weight: 0.5 },
+  { re: /\bhonestly\b|\bhere'?s the thing|\blook,|\bgonna\b|\bkinda\b/i, signals: ["comm.conversational"], category: "communication", label: "Conversational register", weight: 0.5 },
+];
+
+export function splitSentences(text: string): string[] {
+  return text
+    .replace(/\s+/g, " ")
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 12);
+}
+
+function hash(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+
+export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
+  const out: EvidenceRecord[] = [];
+  for (const src of sources) {
+    const sentences = splitSentences(src.text);
+    for (const sentence of sentences) {
+      const hits = RULES.filter((r) => r.re.test(sentence));
+      if (!hits.length) continue;
+      const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));
+      const signals = Array.from(new Set(hits.flatMap((h) => h.signals)));
+      // long sentences read as detailed; short ones as concise
+      const words = sentence.split(/\s+/).length;
+      if (words >= 28) signals.push("comm.detailed");
+      if (words <= 12) signals.push("comm.concise");
+      const rec = recencyWeight(src.date);
+      const weight = Math.min(1.5, primary.weight + (hits.length - 1) * 0.08);
+      out.push({
+        id: `ev_${hash(src.id + sentence)}`,
+        sourceId: src.id,
+        sourceType: src.type,
+        sourceName: src.name,
+        sourceUrl: src.url,
+        date: src.date,
+        rawExcerpt: sentence,
+        normalizedSignal: primary.label,
+        signals,
+        category: primary.category,
+        weight: Number(weight.toFixed(2)),
+        recencyWeight: rec,
+        confidence: Math.round(Math.min(95, 35 + weight * src.reliability * rec * 45 + hits.length * 3)),
+        observationType: src.observationType,
+        sourceReliability: src.reliability || SCORING.sourceReliability[src.type],
+        newSinceMeeting: src.addedAfterMeeting,
+      });
+    }
+  }
+  return out;
+}
+
+const STOP = new Set("the a an and or but if then so of to in on for with at by from as is are was were be been being it its this that these those i we you they he she our my your their me us them not no do does did have has had will would can could should just more most very than into about over after before also what when where which who how why all any each every one two new get got make made like really there here out up down only own same such too s t don now way thing things lot much many going want".split(" "));
+
+export function topTerms(texts: string[], n = 12): { term: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const t of texts) {
+    for (const w of t.toLowerCase().match(/[a-z][a-z-]{3,}/g) ?? []) {
+      if (STOP.has(w)) continue;
+      counts.set(w, (counts.get(w) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([term, count]) => ({ term, count }));
+}
+
+export function topPhrases(texts: string[], n = 6): { phrase: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const t of texts) {
+    const words = (t.toLowerCase().match(/[a-z']+/g) ?? []);
+    for (let i = 0; i < words.length - 2; i++) {
+      const tri = words.slice(i, i + 3);
+      if (STOP.has(tri[0]) || STOP.has(tri[2])) continue;
+      const p = tri.join(" ");
+      counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([phrase, count]) => ({ phrase, count }));
+}

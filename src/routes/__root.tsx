@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   return (
@@ -77,44 +78,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Built in ObsidianVibe.live  Finished in Lovable" },
-      {
-        name: "description",
-        content:
-          "Built in ObsidianVibe.live  Finished in Lovable Obsidianvibe.live becomes the daily-driver development environment for builders who don't want to waste credits.",
-      },
-      { name: "author", content: "AETHERIS" },
-      { property: "og:title", content: "Built in ObsidianVibe.live  Finished in Lovable" },
-      {
-        property: "og:description",
-        content:
-          "Built in ObsidianVibe.live  Finished in Lovable Obsidianvibe.live becomes the daily-driver development environment for builders who don't want to waste credits.",
-      },
+      { title: "MINDPRINT by Aetheris — Digital Behavioral Forensics" },
+      { name: "description", content: "Evidence-backed professional communication intelligence." },
+      { name: "author", content: "Aetheris Technology" },
+      { name: "theme-color", content: "#111317" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Built in ObsidianVibe.live  Finished in Lovable" },
-      { name: "twitter:description", content: "Built in ObsidianVibe.live  Finished in Lovable Obsidianvibe.live becomes the daily-driver development environment for builders who don't want to waste credits." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/f3b6fe3878e2a587fd7f9a83364d06e6/id-preview-a8b425fd--5946047e-9c6f-48b7-918d-9a76896bee99.lovable.app-1786758909359.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/f3b6fe3878e2a587fd7f9a83364d06e6/id-preview-a8b425fd--5946047e-9c6f-48b7-918d-9a76896bee99.lovable.app-1786758909359.png" },
     ],
     links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      {
-        rel: "preconnect",
-        href: "https://fonts.googleapis.com",
-      },
-      {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
-        crossOrigin: "anonymous",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400&display=swap",
-      },
+      { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" },
     ],
   }),
   shellComponent: RootShell,
@@ -144,6 +120,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <Toaster theme="dark" position="bottom-right" />
     </QueryClientProvider>
   );
 }

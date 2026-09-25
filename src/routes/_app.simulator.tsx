@@ -1,0 +1,113 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Send, RotateCcw, Flag } from "lucide-react";
+import { PageHeader, Panel, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
+import { scorecard, simulateReply, type SimControls, type SimTurn } from "@/lib/mindprint/generators";
+import { useStore, audit } from "@/lib/mindprint/store";
+import { GOALS, type Goal } from "@/lib/mindprint/types";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_app/simulator")({
+  validateSearch: (s: Record<string, unknown>) => ({ mp: typeof s.mp === "string" ? s.mp : undefined, q: typeof s.q === "string" ? s.q : undefined }),
+  head: () => ({
+    meta: [
+      { title: "Conversation Simulator — MINDPRINT" },
+      { name: "description", content: "Rehearse meetings against a simulated counterpart based on observable professional patterns." },
+      { property: "og:title", content: "MINDPRINT Conversation Simulator" },
+      { property: "og:description", content: "Meeting rehearsal with coaching and a scorecard. Simulation — not the real person." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Sim,
+});
+
+const SCENARIOS = ["First discovery call", "Executive readout", "Pricing conversation", "Technical deep-dive", "Partnership kickoff"];
+
+function Sim() {
+  const { mp: mpId, q } = Route.useSearch();
+  const mps = useStore((s) => s.mindprints);
+  const navigate = useNavigate();
+  const id = mpId ?? mps[0]?.id ?? "";
+  const { mp, model } = useMindprint(id);
+  const [goal, setGoal] = useState<Goal>("Sell"); const [scenario, setScenario] = useState(SCENARIOS[0]);
+  const [c, setC] = useState<SimControls>({ difficulty: 50, skepticism: 50, timePressure: 40, brevity: 50, technicalDepth: 40 });
+  const [turns, setTurns] = useState<SimTurn[]>([]); const [input, setInput] = useState(""); const [coach, setCoach] = useState(true); const [ended, setEnded] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setEnded(false);
+    setTurns(mp ? [{ role: "sim", text: q ? q : `${mp.subject.name.split(" ")[0]} (simulated): I've got limited time. What's this about?` }] : []);
+  }, [mp?.id, q, scenario]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [turns]);
+
+  const send = () => {
+    if (!input.trim() || !mp || !model) return;
+    const userTurn: SimTurn = { role: "user", text: input };
+    const reply = simulateReply(input, model, mp, c, turns.filter((t) => t.role === "user").length);
+    setTurns((t) => [...t, userTurn, reply]); setInput("");
+  };
+  const card = model && ended ? scorecard(turns, model) : null;
+
+  return (
+    <div>
+      <PageHeader eyebrow="Conversation Simulator" title="Rehearse before it counts" actions={
+        <select className={inputCls + " w-56"} value={id} onChange={(e) => navigate({ to: "/simulator", search: { mp: e.target.value } })} aria-label="Counterpart">{mps.map((m) => <option key={m.id} value={m.id}>{m.subject.name}</option>)}</select>} />
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Panel title="Setup">
+          <label className="eyebrow">Goal</label>
+          <select className={cn(inputCls, "mb-3 mt-1")} value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>{GOALS.map((g) => <option key={g}>{g}</option>)}</select>
+          <label className="eyebrow">Scenario</label>
+          <select className={cn(inputCls, "mb-4 mt-1")} value={scenario} onChange={(e) => setScenario(e.target.value)}>{SCENARIOS.map((g) => <option key={g}>{g}</option>)}</select>
+          {([["difficulty", "Difficulty"], ["skepticism", "Skepticism"], ["timePressure", "Time pressure"], ["brevity", "Executive brevity"], ["technicalDepth", "Technical depth"]] as [keyof SimControls, string][]).map(([k, l]) => (
+            <div key={k} className="mb-4"><div className="mb-2 flex justify-between text-xs"><span>{l}</span><span className="font-mono text-fg-dim">{c[k]}</span></div><Slider value={[c[k]]} max={100} step={5} onValueChange={([v]) => setC((x) => ({ ...x, [k]: v }))} aria-label={l} /></div>
+          ))}
+          <label className="flex items-center justify-between text-sm">Show coaching <Switch checked={coach} onCheckedChange={setCoach} /></label>
+        </Panel>
+
+        <div className="xl:col-span-2">
+          <div className="rounded-md border border-line bg-panel">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3">
+              <div className="text-sm">{mp?.subject.name} · {scenario}</div>
+              <span className="rounded-sm border border-amber/50 bg-amber/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber">Simulation — not the real person</span>
+            </div>
+            <div className="h-[440px] space-y-3 overflow-y-auto p-5">
+              {turns.map((t, i) => (
+                <div key={i} className={cn("flex", t.role === "user" ? "justify-end" : "justify-start")}>
+                  <div className={cn("max-w-[80%] rounded-md px-4 py-2.5 text-sm", t.role === "user" ? "bg-amber/15 border border-amber/30" : "bg-panel-2 border border-line")}>
+                    {t.text}
+                    {coach && t.coaching && t.coaching.length > 0 && <ul className="mt-2 space-y-0.5 border-t border-line pt-2 text-[11px] text-gold-2">{t.coaching.map((x) => <li key={x}>Coach: {x}</li>)}</ul>}
+                  </div>
+                </div>
+              ))}
+              <div ref={endRef} />
+            </div>
+            <form className="flex gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); send(); }}>
+              <input className={inputCls} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Your response…" disabled={ended} />
+              <button className={btnPrimary} disabled={ended} aria-label="Send"><Send className="h-4 w-4" /></button>
+            </form>
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button className={btnGhost} onClick={() => { setEnded(true); audit("Completed simulation", mp?.subject.name); }} disabled={turns.length < 3}><Flag className="h-4 w-4" />End & score</button>
+            <button className={btnGhost} onClick={() => { setEnded(false); setTurns(turns.slice(0, 1)); }}><RotateCcw className="h-4 w-4" />Restart</button>
+          </div>
+          {card && (
+            <Panel title="Scorecard" className="mt-4" eyebrow="Rehearsal feedback — not a prediction">
+              <div className="grid gap-3 sm:grid-cols-4">
+                {([["Clarity", card.clarity], ["Evidence fit", card.evidenceFit], ["Question quality", card.questionQuality], ["Friction created", card.friction]] as [string, number][]).map(([l, v]) => (
+                  <div key={l} className="rounded-sm border border-line p-3"><div className="eyebrow">{l}</div><div className="mt-1 font-display text-2xl">{v}</div></div>
+                ))}
+              </div>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <div><div className="eyebrow mb-1">Missed cues</div><ul className="text-sm text-fg-muted">{card.missedCues.length ? card.missedCues.map((m, i) => <li key={i}>· {m}</li>) : <li>None flagged.</li>}</ul></div>
+                <div><div className="eyebrow mb-1">Recommended next move</div><p className="text-sm">{card.nextMove}</p></div>
+              </div>
+            </Panel>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
