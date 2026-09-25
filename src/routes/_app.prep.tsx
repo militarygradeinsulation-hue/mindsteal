@@ -29,6 +29,7 @@ function Prep() {
   const navigate = useNavigate();
   const id = mpId ?? mps[0]?.id ?? "";
   const { mp, model } = useMindprint(id);
+  useEffect(() => { if (mp) autoPrint(); }, [!!mp]);
   const isOn = (i: string) => integrations.find((x) => x.id === i)?.status === "demo_connected";
 
   const crm = () => {
