@@ -1,7 +1,10 @@
 # MINDPRINT roadmap
-- [ ] Remove all remixed Aetheris Ledger / Digital You content (make it a standalone product, not a remix)
-- [ ] Design system: #111317, amber #F4A125 / gold #C78522 #DD9324
-- [ ] Data layer: types, scoring, pipeline, 3 synthetic demo executives, local store
-- [ ] App shell: sidebar nav, Cmd+K palette, "Explain" drawer
-- [ ] Routes: landing, onboarding, overview, new scan, mindprints, profile, accounts, compare, meeting prep, message lab, simulator, evidence, reports, integrations, settings, methodology, search, relationship map, extension
-- [ ] Visual pass
+- [x] Remove all remixed Aetheris Ledger / Digital You content
+- [x] Design system (#111317, amber #F4A125, gold #C78522 / #DD9324)
+- [x] Data layer: types, scoring, extraction, model, generators, adapters, synthetic demo data, local store
+- [x] App shell, Cmd+K palette, Explain drawer
+- [x] All routes (landing, onboarding, overview, scan, mindprints, profile, accounts, compare, prep, message lab, simulator, evidence, map, reports, integrations, settings, methodology, search, extension, shared brief, import endpoint)
+- [x] Visual pass
+- [ ] Separate project in dashboard — user action (cannot split a remix from chat)
+- [ ] Live connectors (LinkedIn, CRM, Slack, etc.) — needs workspace authorization
+- [ ] Shared backend for team/share links — needs Lovable Cloud enabled
