@@ -69,7 +69,7 @@ Fill EVERY field you can support from the sources:
 - links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
 - topics: recurring professional themes they talk about.
 - psychology: a professional behavioral read (motivators, working style, decision style, pressure points = what frustrates or stresses them professionally, howToEngage = concrete tips). Each trait: confidence 0-100 reflecting evidence strength, plus 1-3 evidence quotes.
-- mbti: estimate a Myers-Briggs type from observable communication. For each axis give the letter, lean 50-100 (how far toward that letter), confidence 0-100, a plain-English explanation, and 1-3 evidence quotes. Overall confidence should be modest (rarely above 70) because this is a hypothesis, not a test result.
+- mbti: estimate a Myers-Briggs type from observable communication. ALWAYS commit to exactly one letter per axis (never blank) — if evidence is thin, pick the more likely pole with lean 50-60 and low confidence. For each axis give the letter, lean 50-100 (how far toward that letter), confidence 0-100, a plain-English explanation, and 1-3 evidence quotes. Overall confidence should be modest (rarely above 70) because this is a hypothesis, not a test result.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
 
@@ -166,7 +166,12 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
       const inDoc = (q: string, i: number) => q.trim().length > 12 && !!docNorm[i]?.includes(norm(q).slice(0, 120));
       const real = (q: string) => q.trim().length > 12 && allText.includes(norm(q).slice(0, 120));
       const urlOf = (i: number) => docs[i]?.url ?? "";
-      const cite = (ev: { text: string; source: number }[]): Cited[] => ev.filter((e) => inDoc(e.text, e.source)).map((e) => ({ text: e.text, sourceUrl: urlOf(e.source) }));
+      // Verify each quote against its cited source, falling back to any retrieved source.
+      const cite = (ev: { text: string; source: number }[]): Cited[] => ev.flatMap((e) => {
+        if (inDoc(e.text, e.source)) return [{ text: e.text, sourceUrl: urlOf(e.source) }];
+        const j = docNorm.findIndex((_, k) => inDoc(e.text, k));
+        return j >= 0 ? [{ text: e.text, sourceUrl: urlOf(j) }] : [];
+      });
       const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) }));
       const knownUrls = new Set(docs.map((d) => d.url));
       const linkOk = (u: string) => !!u && (knownUrls.has(u) || allText.includes(norm(u).slice(0, 60)) || docs.some((d) => d.text.includes(u)));
@@ -174,10 +179,10 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
       const irrelevant = new Set(x.sources.filter((s) => s.kind === "irrelevant").map((s) => s.index));
       const sources: AutofillSource[] = x.sources
         .filter((s) => docs[s.index] && s.kind !== "irrelevant")
-        .map((s) => ({ url: docs[s.index].url, title: docs[s.index].title, kind: s.kind as AutofillSource["kind"], excerpts: s.excerpts.filter((q) => inDoc(q, s.index)) }))
+        .map((s) => ({ url: docs[s.index].url, title: docs[s.index].title, kind: s.kind as AutofillSource["kind"], excerpts: s.excerpts.filter((q) => inDoc(q, s.index) || real(q)) }))
         .filter((s) => s.excerpts.length);
 
-      const letters = x.mbti.letters.map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
+      const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
       // Overall confidence is capped by the weakest supported letter and by evidence volume.
       const evCount = letters.reduce((s, l) => s + l.evidence.length, 0);
       const mbtiConf = letters.length === 4 ? Math.round(Math.min(x.mbti.confidence, ...letters.map((l) => l.confidence), 30 + evCount * 5, 75)) : 0;
