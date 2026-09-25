@@ -123,7 +123,7 @@ function Scan() {
       id = dup.id;
       setState((s) => ({ ...s, mindprints: s.mindprints.map((m) => {
         if (m.id !== dup.id) return m;
-        const merged = { ...m, sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
+        const merged = { ...m, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
       }) }));
@@ -133,7 +133,7 @@ function Scan() {
       const mp: Mindprint = {
         id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined },
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
-        tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
+        dossier: filled?.dossier ?? undefined, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
       setState((s) => ({ ...s, mindprints: [mp, ...s.mindprints] }));
       audit("Created Mindprint", mp.subject.name);
@@ -180,7 +180,7 @@ function Scan() {
           <Panel title="Start with a LinkedIn link" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input className={inputCls} placeholder="https://www.linkedin.com/in/…" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runAutofill(); }} aria-label="LinkedIn URL" />
-              <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Searching public sources…" : "Autofill"}</button>
+              <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Autofill"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Searches public pages about this person and fills in everything below. Only quotes that exist in a real source are kept, each linked to where it came from.</p>
             {filled?.ok && (

@@ -1,0 +1,26 @@
+// Shared (client-safe) types for the investigative dossier produced by Autofill.
+export type Cited = { text: string; sourceUrl: string };
+export type DossierTrait = { label: string; explanation: string; confidence: number; evidence: Cited[] };
+export type MbtiLetter = { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; lean: number; confidence: number; explanation: string; evidence: Cited[] };
+
+export interface Dossier {
+  generatedAt: string;
+  summary: string;
+  location: string;
+  education: { school: string; detail: string; years: string; sourceUrl: string }[];
+  career: { organization: string; title: string; years: string; sourceUrl: string }[];
+  businesses: { name: string; relationship: string; description: string; url: string; sourceUrl: string }[];
+  links: { platform: string; url: string; note: string }[];
+  topics: string[];
+  psychology: {
+    overview: string;
+    motivators: DossierTrait[];
+    workingStyle: DossierTrait[];
+    decisionStyle: DossierTrait[];
+    pressurePoints: DossierTrait[];
+    howToEngage: string[];
+  };
+  mbti: { type: string; confidence: number; letters: MbtiLetter[]; caveat: string } | null;
+  sources: { url: string; title: string; kind: string }[];
+  searchedPages: number;
+}

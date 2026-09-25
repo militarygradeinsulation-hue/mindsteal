@@ -1,47 +1,79 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { Dossier, Cited } from "./dossier";
 
-export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript"; excerpts: string[] };
+export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
   ok: boolean; error?: string;
   name: string; role: string; company: string; headline: string; about: string;
-  posts: string[]; sources: AutofillSource[]; searched: number;
+  posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
 };
 
 const FC = "https://api.firecrawl.dev/v2";
-const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched });
+const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null });
 
-async function fc(path: string, body: unknown, key: string) {
-  const r = await fetch(`${FC}/${path}`, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+type Hit = { url: string; title?: string; description?: string; markdown?: string };
+async function search(query: string, key: string, limit: number, scrape: boolean): Promise<Hit[] | { failed: number }> {
+  const r = await fetch(`${FC}/search`, {
+    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, limit, timeout: 30000, ...(scrape ? { scrapeOptions: { formats: ["markdown"], onlyMainContent: true } } : {}) }),
+  });
   const text = await r.text();
-  if (!r.ok) { console.error(`Firecrawl ${path} [${r.status}]: ${text}`); return { failed: r.status, body: text }; }
-  try { return JSON.parse(text); } catch { return null; }
+  if (!r.ok) { console.error(`Firecrawl search [${r.status}]: ${text.slice(0, 300)}`); return { failed: r.status }; }
+  try { const j = JSON.parse(text); return (j?.data?.web ?? j?.data ?? []) as Hit[]; } catch { return []; }
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const str = { type: "string" } as const;
+const cited = { type: "array", items: { type: "object", additionalProperties: false, required: ["text", "source"], properties: { text: str, source: { type: "integer" } } } } as const;
+const trait = { type: "array", items: { type: "object", additionalProperties: false, required: ["label", "explanation", "confidence", "evidence"], properties: { label: str, explanation: str, confidence: { type: "integer" }, evidence: cited } } } as const;
+const obj = (props: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(props), properties: props });
+const arr = (items: unknown) => ({ type: "array", items });
 
-const SCHEMA = {
-  type: "object", additionalProperties: false,
-  required: ["name", "role", "company", "headline", "about", "posts", "sources"],
-  properties: {
-    name: { type: "string" }, role: { type: "string" }, company: { type: "string" }, headline: { type: "string" }, about: { type: "string" },
-    posts: { type: "array", items: { type: "string" } },
-    sources: { type: "array", items: { type: "object", additionalProperties: false, required: ["index", "kind", "excerpts"], properties: {
-      index: { type: "integer" }, kind: { type: "string", enum: ["linkedin", "company_bio", "article", "website", "podcast_transcript", "video_transcript"] },
-      excerpts: { type: "array", items: { type: "string" } } } } },
-  },
+const SCHEMA = obj({
+  name: str, role: str, company: str, headline: str, about: str, location: str, summary: str,
+  posts: arr(str),
+  education: arr(obj({ school: str, detail: str, years: str, source: { type: "integer" } })),
+  career: arr(obj({ organization: str, title: str, years: str, source: { type: "integer" } })),
+  businesses: arr(obj({ name: str, relationship: str, description: str, url: str, source: { type: "integer" } })),
+  links: arr(obj({ platform: str, url: str, note: str })),
+  topics: arr(str),
+  psychology: obj({ overview: str, motivators: trait, workingStyle: trait, decisionStyle: trait, pressurePoints: trait, howToEngage: arr(str) }),
+  mbti: obj({
+    type: str, confidence: { type: "integer" },
+    letters: arr(obj({ axis: { type: "string", enum: ["E/I", "S/N", "T/F", "J/P"] }, letter: str, lean: { type: "integer" }, confidence: { type: "integer" }, explanation: str, evidence: cited })),
+  }),
+  sources: arr(obj({ index: { type: "integer" }, kind: { type: "string", enum: ["linkedin", "company_bio", "article", "website", "podcast_transcript", "video_transcript", "x_post", "irrelevant"] }, excerpts: arr(str) })),
+});
+
+type Raw = {
+  name: string; role: string; company: string; headline: string; about: string; location: string; summary: string; posts: string[];
+  education: { school: string; detail: string; years: string; source: number }[];
+  career: { organization: string; title: string; years: string; source: number }[];
+  businesses: { name: string; relationship: string; description: string; url: string; source: number }[];
+  links: { platform: string; url: string; note: string }[]; topics: string[];
+  psychology: { overview: string; howToEngage: string[] } & Record<"motivators" | "workingStyle" | "decisionStyle" | "pressurePoints", { label: string; explanation: string; confidence: number; evidence: { text: string; source: number }[] }[]>;
+  mbti: { type: string; confidence: number; letters: { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; lean: number; confidence: number; explanation: string; evidence: { text: string; source: number }[] }[] };
+  sources: { index: number; kind: AutofillSource["kind"] | "irrelevant"; excerpts: string[] }[];
 };
 
-async function extract(docs: { url: string; title: string; text: string }[], url: string, apiKey: string) {
-  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\n${d.text.slice(0, 4000)}`).join("\n\n");
-  const instructions = `You extract professional profile facts about the person behind this LinkedIn URL: ${url}
-Rules:
-- Use ONLY the sources given. Never guess. Leave a field "" if not stated.
-- Ignore sources that are clearly about a different person with a similar name.
-- "about" and "posts" and "excerpts" must be copied VERBATIM (exact sentences) from the sources, written or said by this person where possible. No paraphrasing.
-- Excerpts: up to 6 per source, each 1-3 sentences, showing how the person communicates, decides, or what they prioritize. Skip navigation/boilerplate.
-- Never include protected or sensitive traits (health, religion, politics, ethnicity, orientation, family).
-Keep the response under 1500 words.`;
+async function extract(docs: { url: string; title: string; text: string }[], url: string, apiKey: string): Promise<Raw> {
+  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\n${d.text.slice(0, 3500)}`).join("\n\n");
+  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the person behind this LinkedIn URL: ${url}.
+Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
+
+Fill EVERY field you can support from the sources:
+- Identity: name, current role, company, headline, location (city/region only if stated).
+- summary: a 3-5 sentence investigator's read of who they are professionally.
+- education: every school/program mentioned. career: every role/employer with years. businesses: companies they founded, own, advise, invest in or sit on boards of, with website URL if present.
+- links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
+- topics: recurring professional themes they talk about.
+- psychology: a professional behavioral read (motivators, working style, decision style, pressure points = what frustrates or stresses them professionally, howToEngage = concrete tips). Each trait: confidence 0-100 reflecting evidence strength, plus 1-3 evidence quotes.
+- mbti: estimate a Myers-Briggs type from observable communication. ALWAYS commit to exactly one letter per axis (never blank) — if evidence is thin, pick the more likely pole with lean 50-60 and low confidence. For each axis give the letter, lean 50-100 (how far toward that letter), confidence 0-100, a plain-English explanation, and 1-3 evidence quotes. Overall confidence should be modest (rarely above 70) because this is a hypothesis, not a test result.
+- posts: verbatim things they wrote or said. about: verbatim bio text.
+- sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
+
+HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered source it cites. Never invent facts; use "" or [] when unknown. Never infer or mention health, mental-health diagnoses, religion, politics, ethnicity, sexual orientation, family, or other sensitive traits. Keep the whole response under 3500 words.`;
   const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
@@ -49,16 +81,16 @@ Keep the response under 1500 words.`;
       model: "openai/gpt-6-astra", stream: true, store: false,
       reasoning: { effort: "low", summary: "auto" }, include: ["reasoning.encrypted_content"],
       instructions, input: corpus,
-      text: { format: { type: "json_schema", name: "profile", strict: true, schema: SCHEMA } },
+      text: { format: { type: "json_schema", name: "dossier", strict: true, schema: SCHEMA } },
     }),
   });
   if (!r.ok || !r.body) {
     const t = await r.text();
-    console.error(`AI gateway [${r.status}]: ${t}`);
+    console.error(`AI gateway [${r.status}]: ${t.slice(0, 500)}`);
     throw new Error(r.status === 402 ? "AI credits are used up. Add credits in Settings → Plans & credits." : r.status === 429 ? "Too many requests right now. Try again in a minute." : `AI analysis failed (${r.status}).`);
   }
   const reader = r.body.getReader(); const dec = new TextDecoder();
-  let buf = "", out = "", refused = false;
+  let buf = "", out = "", refused = false, failed = false;
   for (;;) {
     const { done, value } = await reader.read(); if (done) break;
     buf += dec.decode(value, { stream: true });
@@ -71,12 +103,13 @@ Keep the response under 1500 words.`;
         const ev = JSON.parse(d);
         if (ev.type === "response.output_text.delta") out += ev.delta;
         else if (ev.type === "response.refusal.delta") refused = true;
-        else if (ev.type === "error" || ev.type === "response.failed") throw new Error("AI analysis failed.");
-      } catch (e) { if (e instanceof Error && e.message.startsWith("AI")) throw e; }
+        else if (ev.type === "error" || ev.type === "response.failed") failed = true;
+      } catch { /* partial frame */ }
     }
   }
+  if (failed) throw new Error("AI analysis failed.");
   if (refused || !out) throw new Error("The AI couldn't analyze these sources.");
-  return JSON.parse(out) as { name: string; role: string; company: string; headline: string; about: string; posts: string[]; sources: { index: number; kind: AutofillSource["kind"]; excerpts: string[] }[] };
+  return JSON.parse(out) as Raw;
 }
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -87,35 +120,87 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
     if (!m) return empty("That doesn't look like a LinkedIn profile link (linkedin.com/in/…).");
     const slug = decodeURIComponent(m[1]);
-    const nameGuess = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim();
+    const n = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim();
 
+    // Round 1: identity from LinkedIn snippets.
     const t0 = Date.now();
-    const [s1, s2] = await Promise.all([
-      fc("search", { query: `site:linkedin.com ${nameGuess} ${slug}`, limit: 5 }, fcKey),
-      fc("search", { query: `"${nameGuess}" interview OR podcast OR bio`, limit: 4, timeout: 30000, scrapeOptions: { formats: ["markdown"], onlyMainContent: true } }, fcKey),
-    ]);
-    if ([s1, s2].every((x) => x && "failed" in x && x.failed === 402)) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
+    const li = await search(`site:linkedin.com ${n} ${slug}`, fcKey, 5, false);
+    if ("failed" in li && li.failed === 402) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
+    const liHits = Array.isArray(li) ? li : [];
+    const own = liHits.find((h) => h.url?.toLowerCase().includes(slug.toLowerCase())) ?? liHits[0];
+    // Pull a company hint from the LinkedIn title, e.g. "Jane Doe - CEO - Acme | LinkedIn".
+    const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "").split(/\s[-–|]\s/).map((s) => s.trim()).filter(Boolean);
+    const person = parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : n;
+    const company = parts.length > 2 ? parts[parts.length - 1] : parts[1] ?? "";
+    const q = `"${person}"`;
 
+    // Round 2: fan out across the web in parallel.
+    const queries: [string, number, boolean][] = [
+      [`${q} ${company} interview OR podcast OR keynote`, 4, true],
+      [`${q} ${company} founder OR cofounder OR board OR advisor OR investor`, 4, true],
+      [`${q} ${company} university OR college OR alumni OR graduated`, 3, true],
+      [`${q} ${company} site:x.com OR site:twitter.com OR site:youtube.com OR site:instagram.com OR site:tiktok.com`, 5, false],
+      [`${q} ${company} site:medium.com OR site:substack.com OR site:github.com OR blog`, 3, true],
+      [`${q} ${company} bio OR about OR team`, 3, true],
+    ];
+    const results = await Promise.all(queries.map(([qq, l, s]) => search(qq, fcKey, l, s)));
     console.log(`[autofill] search ${Date.now() - t0}ms`);
+
     const docs: { url: string; title: string; text: string }[] = [];
     const seen = new Set<string>();
-    const add = (url: string, title: string, text: string) => { if (!url || seen.has(url) || !text || text.trim().length < 40) return; seen.add(url); docs.push({ url, title: title || url, text }); };
-    const results = [...((s1?.data?.web ?? s1?.data) || []), ...((s2?.data?.web ?? s2?.data) || [])] as { url: string; title?: string; description?: string; markdown?: string }[];
-    for (const r of results) add(r.url, r.title ?? "", [r.description, r.markdown].filter(Boolean).join("\n\n"));
+    const add = (h: Hit) => {
+      const text = [h.description, h.markdown].filter(Boolean).join("\n\n");
+      if (!h.url || seen.has(h.url) || text.trim().length < 40) return;
+      seen.add(h.url); docs.push({ url: h.url, title: h.title || h.url, text });
+    };
+    liHits.forEach(add);
+    results.forEach((r) => Array.isArray(r) && r.forEach(add));
     if (!docs.length) return empty("No public information was found for this profile. Paste their profile text instead.");
 
     try {
       const t1 = Date.now();
-      const x = await extract(docs.slice(0, 8), data.url, aiKey);
-      console.log(`[autofill] ai ${Date.now() - t1}ms`);
-      // Keep only quotes that actually appear in the retrieved source.
-      const allText = norm(docs.map((d) => d.text).join(" "));
-      const real = (q: string) => q.trim().length > 15 && allText.includes(norm(q).slice(0, 120));
+      const x = await extract(docs.slice(0, 22), data.url, aiKey);
+      console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length}`);
+      const docNorm = docs.map((d) => norm(d.text));
+      const allText = docNorm.join(" ");
+      const inDoc = (q: string, i: number) => q.trim().length > 12 && !!docNorm[i]?.includes(norm(q).slice(0, 120));
+      const real = (q: string) => q.trim().length > 12 && allText.includes(norm(q).slice(0, 120));
+      const urlOf = (i: number) => docs[i]?.url ?? "";
+      // Verify each quote against its cited source, falling back to any retrieved source.
+      const cite = (ev: { text: string; source: number }[]): Cited[] => ev.flatMap((e) => {
+        if (inDoc(e.text, e.source)) return [{ text: e.text, sourceUrl: urlOf(e.source) }];
+        const j = docNorm.findIndex((_, k) => inDoc(e.text, k));
+        return j >= 0 ? [{ text: e.text, sourceUrl: urlOf(j) }] : [];
+      });
+      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) }));
+      const knownUrls = new Set(docs.map((d) => d.url));
+      const linkOk = (u: string) => !!u && (knownUrls.has(u) || allText.includes(norm(u).slice(0, 60)) || docs.some((d) => d.text.includes(u)));
+
+      const irrelevant = new Set(x.sources.filter((s) => s.kind === "irrelevant").map((s) => s.index));
       const sources: AutofillSource[] = x.sources
-        .filter((s) => docs[s.index])
-        .map((s) => ({ url: docs[s.index].url, title: docs[s.index].title, kind: s.kind, excerpts: s.excerpts.filter((q) => norm(docs[s.index].text).includes(norm(q).slice(0, 120)) && q.trim().length > 15) }))
+        .filter((s) => docs[s.index] && s.kind !== "irrelevant")
+        .map((s) => ({ url: docs[s.index].url, title: docs[s.index].title, kind: s.kind as AutofillSource["kind"], excerpts: s.excerpts.filter((q) => inDoc(q, s.index) || real(q)) }))
         .filter((s) => s.excerpts.length);
-      return { ok: true, name: x.name, role: x.role, company: x.company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length };
+
+      const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
+      // Overall confidence is capped by the weakest supported letter and by evidence volume.
+      const evCount = letters.reduce((s, l) => s + l.evidence.length, 0);
+      const mbtiConf = letters.length === 4 ? Math.round(Math.min(x.mbti.confidence, ...letters.map((l) => l.confidence), 30 + evCount * 5, 75)) : 0;
+
+      const dossier: Dossier = {
+        generatedAt: new Date().toISOString(),
+        summary: x.summary, location: x.location,
+        education: x.education.filter((e) => e.school && !irrelevant.has(e.source)).map((e) => ({ school: e.school, detail: e.detail, years: e.years, sourceUrl: urlOf(e.source) })),
+        career: x.career.filter((c) => c.organization && !irrelevant.has(c.source)).map((c) => ({ organization: c.organization, title: c.title, years: c.years, sourceUrl: urlOf(c.source) })),
+        businesses: x.businesses.filter((b) => b.name && !irrelevant.has(b.source)).map((b) => ({ name: b.name, relationship: b.relationship, description: b.description, url: linkOk(b.url) ? b.url : "", sourceUrl: urlOf(b.source) })),
+        links: [{ platform: "LinkedIn", url: data.url, note: "Provided" }, ...x.links.filter((l) => linkOk(l.url) && !/linkedin\.com\/in\//i.test(l.url))],
+        topics: x.topics.slice(0, 12),
+        psychology: { overview: x.psychology.overview, motivators: traits(x.psychology.motivators), workingStyle: traits(x.psychology.workingStyle), decisionStyle: traits(x.psychology.decisionStyle), pressurePoints: traits(x.psychology.pressurePoints), howToEngage: x.psychology.howToEngage },
+        mbti: letters.length === 4 ? { type: letters.map((l) => l.letter).join(""), confidence: mbtiConf, letters, caveat: "Estimated from public professional communication only. Not a validated assessment; people often present differently at work than elsewhere." } : null,
+        sources: docs.filter((_, i) => !irrelevant.has(i)).map((d) => ({ url: d.url, title: d.title, kind: "" })),
+        searchedPages: docs.length,
+      };
+      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier };
     } catch (e) {
       return empty(e instanceof Error ? e.message : "AI analysis failed.", docs.length);
     }
