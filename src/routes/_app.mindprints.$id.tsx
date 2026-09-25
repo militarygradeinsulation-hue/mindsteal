@@ -95,7 +95,7 @@ function Profile() {
         <div className="mt-5 space-y-2 text-[15px] leading-relaxed">{m.synthesis.map((s, i) => <p key={i}>{s}</p>)}</div>
       </Panel>
 
-      {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} /></div>}
+      {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} /></div>}
 
       {m.evidenceCount === 0 ? (
         <div className="mt-6"><Empty title="Insufficient evidence">Add posts, a profile export or public sources, then rescan. <button className="text-amber underline" onClick={() => setTranscript(true)}>Add content now</button></Empty></div>

@@ -3,7 +3,18 @@ export type Cited = { text: string; sourceUrl: string };
 export type DossierTrait = { label: string; explanation: string; confidence: number; evidence: Cited[] };
 export type MbtiLetter = { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; lean: number; confidence: number; explanation: string; evidence: Cited[] };
 
+export type Inference = {
+  category: string; claim: string; probability: number; reasoning: string;
+  chain: string[]; supporting: Cited[]; contradicting: Cited[]; wouldChangeIf: string; basis: "direct" | "triangulated" | "extrapolated";
+};
+export type MindsetProfile = {
+  coreBeliefs: string[]; mentalModels: string[]; valuesHierarchy: string[]; vocabulary: string[];
+  communicationRules: string[]; decisionHeuristics: string[]; persuadedBy: string[]; turnedOffBy: string[];
+};
+
 export interface Dossier {
+  inferences?: Inference[];
+  mindset?: MindsetProfile;
   generatedAt: string;
   summary: string;
   location: string;
