@@ -1,6 +1,50 @@
-import type { Dossier, DossierTrait, Cited } from "@/lib/mindprint/dossier";
+import type { Dossier, DossierTrait, Cited, Inference } from "@/lib/mindprint/dossier";
 import { ConfidenceBadge, Panel } from "@/components/mp/kit";
-import { ExternalLink, GraduationCap, Briefcase, Building2, Link2 } from "lucide-react";
+import { ExternalLink, GraduationCap, Briefcase, Building2, Link2, Download } from "lucide-react";
+
+function save(name: string, body: string, type: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([body], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function toMarkdown(d: Dossier, who: string) {
+  const m = d.mindset; const L = (t: string, xs?: string[]) => xs?.length ? `## ${t}\n${xs.map((x) => `- ${x}`).join("\n")}\n` : "";
+  return `# Mindset profile: ${who}
+> Evidence-based hypotheses from public professional communication. Use this to understand and communicate WITH ${who}. Do not claim to be ${who} or write as them.
+
+${d.summary}
+
+${L("Core beliefs they express", m?.coreBeliefs)}${L("Mental models", m?.mentalModels)}${L("Values (ordered)", m?.valuesHierarchy)}${L("Signature vocabulary", m?.vocabulary)}${L("How they structure communication", m?.communicationRules)}${L("Decision heuristics", m?.decisionHeuristics)}${L("Persuaded by", m?.persuadedBy)}${L("Turned off by", m?.turnedOffBy)}${L("How to engage", d.psychology.howToEngage)}
+## Triangulated conclusions
+${(d.inferences ?? []).map((f) => `- **${f.probability}%** [${f.category}] ${f.claim} — ${f.reasoning}`).join("\n")}
+${d.mbti ? `\n## Myers-Briggs estimate\n${d.mbti.type} (confidence ${d.mbti.confidence}). ${d.mbti.caveat}\n` : ""}`;
+}
+
+function pctTone(p: number) { return p >= 75 ? "text-amber" : p >= 50 ? "text-foreground" : "text-fg-dim"; }
+
+function InferenceCard({ f }: { f: Inference }) {
+  return (
+    <div className="rounded-sm border border-line p-3">
+      <div className="flex items-start gap-3">
+        <div className={`w-14 shrink-0 font-mono text-2xl ${pctTone(f.probability)}`}>{f.probability}%</div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2"><span className="eyebrow text-amber">{f.category}</span><span className="rounded-sm border border-line px-1.5 font-mono text-[10px] text-fg-dim">{f.basis}</span></div>
+          <p className="mt-1 text-sm font-medium">{f.claim}</p>
+          <div className="mt-1 h-1 rounded-full bg-line"><div className="h-full rounded-full bg-amber" style={{ width: `${f.probability}%` }} /></div>
+        </div>
+      </div>
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer text-xs text-fg-muted hover:text-amber">Why this conclusion</summary>
+        <p className="mt-2 text-fg-muted">{f.reasoning}</p>
+        {!!f.chain.length && <ol className="mt-2 space-y-1 font-mono text-[11px] text-fg-dim">{f.chain.map((c, i) => <li key={i}>{i + 1}. {c}</li>)}</ol>}
+        <div className="mt-2 eyebrow text-signal-ok">Supporting</div><Quotes ev={f.supporting} />
+        {!!f.contradicting.length && <><div className="mt-2 eyebrow text-danger">Contradicting</div><Quotes ev={f.contradicting} /></>}
+        {f.wouldChangeIf && <p className="mt-2 text-xs text-fg-dim">Would change if: {f.wouldChangeIf}</p>}
+      </details>
+    </div>
+  );
+}
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
@@ -39,8 +83,8 @@ function Src({ url }: { url: string }) {
   return url ? <a href={url} target="_blank" rel="noreferrer" className="font-mono text-[10px] text-fg-dim hover:text-amber">{host(url)}</a> : null;
 }
 
-export function DossierView({ d }: { d: Dossier }) {
-  const p = d.psychology;
+export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string }) {
+  const p = d.psychology; const m = d.mindset; const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <div className="space-y-6">
       <Panel eyebrow="Investigator's read" title="Who this person appears to be">
@@ -86,6 +130,26 @@ export function DossierView({ d }: { d: Dossier }) {
           <ul className="space-y-2">{d.links.map((l) => <li key={l.url} className="flex items-center gap-3 text-sm"><Link2 className="h-4 w-4 shrink-0 text-amber" /><span className="w-24 shrink-0 text-fg-muted">{l.platform}</span><a href={l.url} target="_blank" rel="noreferrer" className="truncate hover:text-amber">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</a><ExternalLink className="h-3 w-3 shrink-0 text-fg-dim" /></li>)}</ul>
         </Panel>
       </div>
+
+      {!!d.inferences?.length && (
+        <Panel eyebrow="Triangulated conclusions · Calibrated probabilities" title="Filling in the missing pieces" action={<span className="text-[11px] text-fg-dim">Higher % = more clues agree. Low % = a hunch worth testing.</span>}>
+          <div className="grid gap-3 xl:grid-cols-2">{d.inferences.map((f) => <InferenceCard key={f.claim} f={f} />)}</div>
+        </Panel>
+      )}
+
+      {m && (
+        <Panel eyebrow="Portable mindset profile" title="How they appear to think" action={<div className="no-print flex gap-2">
+          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.md`, toMarkdown(d, name), "text/markdown")}><Download className="h-3 w-3" />Markdown</button>
+          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.json`, JSON.stringify({ subject: name, usage: "Understand and communicate with this person. Do not impersonate them.", generatedAt: d.generatedAt, summary: d.summary, mindset: m, inferences: d.inferences, mbti: d.mbti, psychology: d.psychology, sources: d.sources }, null, 2), "application/json")}><Download className="h-3 w-3" />JSON</button>
+        </div>}>
+          <div className="grid gap-5 md:grid-cols-2">
+            {([["Core beliefs", m.coreBeliefs], ["Mental models", m.mentalModels], ["Values, in order", m.valuesHierarchy], ["Signature vocabulary", m.vocabulary], ["Communication rules", m.communicationRules], ["Decision heuristics", m.decisionHeuristics], ["Persuaded by", m.persuadedBy], ["Turned off by", m.turnedOffBy]] as const).filter(([, xs]) => xs.length).map(([t, xs]) => (
+              <div key={t}><div className="eyebrow mb-1 text-amber">{t}</div><ul className="list-disc space-y-0.5 pl-5 text-sm text-fg-muted">{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-fg-dim">For understanding and communicating with this person in your own systems. Not for writing as them.</p>
+        </Panel>
+      )}
 
       <Panel eyebrow="Professional psychology · Evidence-backed hypotheses" title="How they appear to think and operate">
         {p.overview && <p className="mb-5 text-[15px] leading-relaxed">{p.overview}</p>}
