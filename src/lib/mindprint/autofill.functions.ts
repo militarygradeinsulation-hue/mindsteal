@@ -33,7 +33,7 @@ const SCHEMA = {
 };
 
 async function extract(docs: { url: string; title: string; text: string }[], url: string, apiKey: string) {
-  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\n${d.text.slice(0, 6000)}`).join("\n\n");
+  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\n${d.text.slice(0, 4000)}`).join("\n\n");
   const instructions = `You extract professional profile facts about the person behind this LinkedIn URL: ${url}
 Rules:
 - Use ONLY the sources given. Never guess. Leave a field "" if not stated.
@@ -89,13 +89,15 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     const slug = decodeURIComponent(m[1]);
     const nameGuess = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim();
 
+    const t0 = Date.now();
     const [direct, s1, s2] = await Promise.all([
-      fc("scrape", { url: data.url, formats: ["markdown"], onlyMainContent: true }, fcKey),
-      fc("search", { query: `site:linkedin.com/in/${slug}`, limit: 3 }, fcKey),
-      fc("search", { query: `"${nameGuess}" linkedin.com/in/${slug}`, limit: 6, scrapeOptions: { formats: ["markdown"], onlyMainContent: true } }, fcKey),
+      Promise.resolve(null),
+      fc("search", { query: `site:linkedin.com ${nameGuess} ${slug}`, limit: 5 }, fcKey),
+      fc("search", { query: `"${nameGuess}" interview OR podcast OR bio`, limit: 4, timeout: 30000, scrapeOptions: { formats: ["markdown"], onlyMainContent: true } }, fcKey),
     ]);
     if ([direct, s1, s2].every((x) => x && "failed" in x && x.failed === 402)) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
 
+    console.log(`[autofill] search ${Date.now() - t0}ms`);
     const docs: { url: string; title: string; text: string }[] = [];
     const seen = new Set<string>();
     const add = (url: string, title: string, text: string) => { if (!url || seen.has(url) || !text || text.trim().length < 40) return; seen.add(url); docs.push({ url, title: title || url, text }); };
@@ -106,7 +108,9 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     if (!docs.length) return empty("No public information was found for this profile. Paste their profile text instead.");
 
     try {
+      const t1 = Date.now();
       const x = await extract(docs.slice(0, 8), data.url, aiKey);
+      console.log(`[autofill] ai ${Date.now() - t1}ms`);
       // Keep only quotes that actually appear in the retrieved source.
       const allText = norm(docs.map((d) => d.text).join(" "));
       const real = (q: string) => q.trim().length > 15 && allText.includes(norm(q).slice(0, 120));
