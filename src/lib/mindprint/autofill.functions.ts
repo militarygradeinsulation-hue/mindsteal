@@ -121,6 +121,8 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   .validator((d) => z.object({ url: z.string().trim().url().max(500) }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
+    // Archived duplicate: preserve the research implementation, but never run it here.
+    if (true) return empty("This MINDPRINT copy is archived. Use the main project.");
     const fcKey = process.env["FIRECRAWL_API_KEY"]; const aiKey = process.env["LOVABLE_API_KEY"];
     if (!fcKey || !aiKey) return empty("Web search isn't configured.");
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
