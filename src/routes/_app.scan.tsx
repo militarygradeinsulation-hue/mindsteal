@@ -223,7 +223,7 @@ function Scan() {
             <select className="rounded-sm border border-line-strong bg-panel-2 px-2 py-1 text-xs" value="" onChange={(e) => { const t = EXPANSION_TYPES.find((x) => x.type === e.target.value); if (t) setExpansions((x) => [...x, { type: t.type, name: t.label, url: "", text: "" }]); }} aria-label="Add source">
               <option value="">+ Add source</option>{EXPANSION_TYPES.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
             </select>}>
-            {!expansions.length && <p className="text-sm text-fg-muted">Add a company bio, article, podcast or video transcript, X posts or meeting notes. {connected.has("firecrawl") ? "Firecrawl is linked (demo)." : "Public-web retrieval isn't connected, so paste the text."}</p>}
+            {!expansions.length && <p className="text-sm text-fg-muted">Add a company bio, article, podcast or video transcript, X posts or meeting notes. Autofill adds these automatically when it finds them.</p>}
             <div className="space-y-4">
               {expansions.map((ex, i) => (
                 <div key={i} className="rounded-sm border border-line p-3">

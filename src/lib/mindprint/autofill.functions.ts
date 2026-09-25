@@ -90,19 +90,16 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     const nameGuess = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim();
 
     const t0 = Date.now();
-    const [direct, s1, s2] = await Promise.all([
-      Promise.resolve(null),
+    const [s1, s2] = await Promise.all([
       fc("search", { query: `site:linkedin.com ${nameGuess} ${slug}`, limit: 5 }, fcKey),
       fc("search", { query: `"${nameGuess}" interview OR podcast OR bio`, limit: 4, timeout: 30000, scrapeOptions: { formats: ["markdown"], onlyMainContent: true } }, fcKey),
     ]);
-    if ([direct, s1, s2].every((x) => x && "failed" in x && x.failed === 402)) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
+    if ([s1, s2].every((x) => x && "failed" in x && x.failed === 402)) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
 
     console.log(`[autofill] search ${Date.now() - t0}ms`);
     const docs: { url: string; title: string; text: string }[] = [];
     const seen = new Set<string>();
     const add = (url: string, title: string, text: string) => { if (!url || seen.has(url) || !text || text.trim().length < 40) return; seen.add(url); docs.push({ url, title: title || url, text }); };
-    const dmd = direct?.data?.markdown ?? direct?.markdown;
-    if (dmd && !/sign in|join linkedin|authwall/i.test(dmd.slice(0, 400))) add(data.url, direct?.data?.metadata?.title ?? "LinkedIn profile", dmd);
     const results = [...((s1?.data?.web ?? s1?.data) || []), ...((s2?.data?.web ?? s2?.data) || [])] as { url: string; title?: string; description?: string; markdown?: string }[];
     for (const r of results) add(r.url, r.title ?? "", [r.description, r.markdown].filter(Boolean).join("\n\n"));
     if (!docs.length) return empty("No public information was found for this profile. Paste their profile text instead.");
