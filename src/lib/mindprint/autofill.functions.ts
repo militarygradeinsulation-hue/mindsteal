@@ -80,7 +80,7 @@ Keep the response under 1500 words.`;
 }
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ url: z.string().trim().url().max(500) }).parse(d))
+  .validator((d) => z.object({ url: z.string().trim().url().max(500) }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const fcKey = process.env["FIRECRAWL_API_KEY"]; const aiKey = process.env["LOVABLE_API_KEY"];
     if (!fcKey || !aiKey) return empty("Web search isn't configured.");
