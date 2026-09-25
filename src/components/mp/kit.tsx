@@ -62,7 +62,7 @@ export function ObsBadge({ t }: { t: ObservationType }) {
 }
 
 export function DemoBadge() {
-  return <span className="rounded-sm border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber">Demo · Synthetic</span>;
+  return <span className="whitespace-nowrap rounded-sm border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber">Demo · Synthetic</span>;
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
