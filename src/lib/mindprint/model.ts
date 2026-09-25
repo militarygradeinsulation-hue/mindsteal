@@ -305,6 +305,6 @@ export function snapshotOf(mp: Mindprint, m: Model) {
     headline: mp.subject.headline, role: mp.subject.role, company: mp.subject.company,
     topics: m.attention.terms.slice(0, 8).map((t) => t.term), overall: m.overall.score, evidenceCount: m.evidenceCount,
     spectrum: Object.fromEntries(m.spectrum.map((s) => [s.key, s.position])),
-    language: { numbersRate: m.language.numbersRate, questionRate: m.language.questionRate, teamRate: m.language.teamRate, avgSentenceLength: m.language.avgSentenceLength },
+    language: <Record<string, number>>{ numbersRate: m.language.numbersRate, questionRate: m.language.questionRate, teamRate: m.language.teamRate, avgSentenceLength: m.language.avgSentenceLength },
   };
 }
