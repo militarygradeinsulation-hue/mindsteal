@@ -27,6 +27,7 @@ function Lab() {
   const { mp: mpId } = Route.useSearch();
   const mps = useStore((s) => s.mindprints);
   const playbooks = useStore((s) => s.playbooks);
+  const gmailOn = useStore((s) => s.integrations.find((i) => i.id === "gmail")?.status === "demo_connected");
   const navigate = useNavigate();
   const id = mpId ?? mps[0]?.id ?? "";
   const { mp, model } = useMindprint(id);
@@ -62,7 +63,7 @@ function Lab() {
               </Panel>
             );
           })}
-          {out && <button className={cn(btnGhost, "col-span-full")} onClick={() => toast.success(useStore ? "Draft saved to Gmail (demo). Connect Gmail in Integrations for live drafts." : "")}>Send best variant to Gmail drafts</button>}
+          {out && <button className={cn(btnGhost, "col-span-full")} onClick={() => toast.success(gmailOn ? "Draft saved to Gmail (demo)." : "Gmail isn't connected. Connect it in Integrations to save drafts.")}>Send best variant to Gmail drafts</button>}
         </div>
       </div>
     </div>
