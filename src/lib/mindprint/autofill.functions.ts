@@ -43,6 +43,8 @@ const SCHEMA = obj({
     type: str, confidence: { type: "integer" },
     letters: arr(obj({ axis: { type: "string", enum: ["E/I", "S/N", "T/F", "J/P"] }, letter: str, lean: { type: "integer" }, confidence: { type: "integer" }, explanation: str, evidence: cited })),
   }),
+  inferences: arr(obj({ category: str, claim: str, probability: { type: "integer" }, basis: { type: "string", enum: ["direct", "triangulated", "extrapolated"] }, reasoning: str, chain: arr(str), supporting: cited, contradicting: cited, wouldChangeIf: str })),
+  mindset: obj({ coreBeliefs: arr(str), mentalModels: arr(str), valuesHierarchy: arr(str), vocabulary: arr(str), communicationRules: arr(str), decisionHeuristics: arr(str), persuadedBy: arr(str), turnedOffBy: arr(str) }),
   sources: arr(obj({ index: { type: "integer" }, kind: { type: "string", enum: ["linkedin", "company_bio", "article", "website", "podcast_transcript", "video_transcript", "x_post", "irrelevant"] }, excerpts: arr(str) })),
 });
 
@@ -55,6 +57,8 @@ type Raw = {
   psychology: { overview: string; howToEngage: string[] } & Record<"motivators" | "workingStyle" | "decisionStyle" | "pressurePoints", { label: string; explanation: string; confidence: number; evidence: { text: string; source: number }[] }[]>;
   mbti: { type: string; confidence: number; letters: { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; lean: number; confidence: number; explanation: string; evidence: { text: string; source: number }[] }[] };
   sources: { index: number; kind: AutofillSource["kind"] | "irrelevant"; excerpts: string[] }[];
+  inferences: { category: string; claim: string; probability: number; basis: "direct" | "triangulated" | "extrapolated"; reasoning: string; chain: string[]; supporting: { text: string; source: number }[]; contradicting: { text: string; source: number }[]; wouldChangeIf: string }[];
+  mindset: import("./dossier").MindsetProfile;
 };
 
 async function extract(docs: { url: string; title: string; text: string }[], url: string, apiKey: string): Promise<Raw> {
@@ -70,10 +74,12 @@ Fill EVERY field you can support from the sources:
 - topics: recurring professional themes they talk about.
 - psychology: a professional behavioral read (motivators, working style, decision style, pressure points = what frustrates or stresses them professionally, howToEngage = concrete tips). Each trait: confidence 0-100 reflecting evidence strength, plus 1-3 evidence quotes.
 - mbti: estimate a Myers-Briggs type from observable communication. ALWAYS commit to exactly one letter per axis (never blank) — if evidence is thin, pick the more likely pole with lean 50-60 and low confidence. For each axis give the letter, lean 50-100 (how far toward that letter), confidence 0-100, a plain-English explanation, and 1-3 evidence quotes. Overall confidence should be modest (rarely above 70) because this is a hypothesis, not a test result.
+- inferences: TRIANGULATE. Fill the gaps the sources don't state directly by combining 2+ independent clues (e.g. career path + language + ventures + schools). Produce 12-20 inferences across categories such as: risk appetite, how they evaluate vendors/partners, likely current priorities, likely objections, preferred meeting format, pace/urgency, autonomy vs consensus, status/recognition drivers, learning style, conflict style, how they measure success, what they'd likely say no to, career ambition direction. For each: claim (a concrete statement), probability 5-95 (a calibrated % that it's true — use LOW numbers for weak hunches too; include some below 50), basis (direct = stated, triangulated = combined clues, extrapolated = pattern-based guess), reasoning (plain English: "Because X and Y, and Z, therefore..."), chain (2-5 short logical steps from clue to conclusion), supporting and contradicting verbatim quotes, wouldChangeIf (what evidence would flip it).
+- mindset: a portable "mindset profile" describing how they appear to think, for use by other systems to understand and communicate WITH them (not to impersonate them): coreBeliefs they express, mentalModels/frameworks they use, valuesHierarchy (ordered), vocabulary (signature words/phrases they actually use), communicationRules (how they structure messages), decisionHeuristics, persuadedBy, turnedOffBy.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
 
-HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered source it cites. Never invent facts; use "" or [] when unknown. Never infer or mention health, mental-health diagnoses, religion, politics, ethnicity, sexual orientation, family, or other sensitive traits. Keep the whole response under 3500 words.`;
+HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered source it cites. Never invent facts; use "" or [] when unknown. Never infer or mention health, mental-health diagnoses, religion, politics, ethnicity, sexual orientation, family, or other sensitive traits. Keep the whole response under 5000 words.`;
   const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
@@ -199,6 +205,16 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
         mbti: letters.length === 4 ? { type: letters.map((l) => l.letter).join(""), confidence: mbtiConf, letters, caveat: "Estimated from public professional communication only. Not a validated assessment; people often present differently at work than elsewhere." } : null,
         sources: docs.filter((_, i) => !irrelevant.has(i)).map((d) => ({ url: d.url, title: d.title, kind: "" })),
         searchedPages: docs.length,
+        inferences: (x.inferences ?? []).map((f) => {
+          const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
+          // Calibrate: no verified support caps confidence; contradictions pull toward 50.
+          let p = Math.max(5, Math.min(95, f.probability));
+          if (!supporting.length) p = Math.min(p, f.basis === "extrapolated" ? 45 : 55);
+          if (f.basis === "extrapolated") p = Math.min(p, 70);
+          if (contradicting.length) p = Math.round(p - (p - 50) * Math.min(0.6, contradicting.length * 0.25));
+          return { ...f, probability: p, supporting, contradicting };
+        }).sort((a, b) => b.probability - a.probability),
+        mindset: x.mindset,
       };
       return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier };
     } catch (e) {
