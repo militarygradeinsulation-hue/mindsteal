@@ -7,7 +7,9 @@ import { ADAPTERS, EXPANSION_TYPES, readUpload } from "@/lib/mindprint/adapters"
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { duplicateOf } from "@/lib/mindprint/generators";
-import { SAMPLE_PROFILE } from "@/lib/mindprint/seed";
+import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autofill.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { Sparkles } from "lucide-react";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { GOALS, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
@@ -49,9 +51,27 @@ function Scan() {
   const [batch, setBatch] = useState("");
   const queue = useStore((s) => s.queue);
 
-  useEffect(() => {
-    if (sample) { setName(SAMPLE_PROFILE.name); setCompany(SAMPLE_PROFILE.company); setRole(SAMPLE_PROFILE.role); setProfile(SAMPLE_PROFILE.text); }
-  }, [sample]);
+  void sample; void useEffect;
+  const autofill = useServerFn(autofillFromLinkedIn);
+  const [filling, setFilling] = useState(false);
+  const [filled, setFilled] = useState<AutofillResult | null>(null);
+
+  async function runAutofill(target = url) {
+    if (!/linkedin\.com\/in\//i.test(target)) { toast.error("Paste a LinkedIn profile link (linkedin.com/in/…)."); return; }
+    setFilling(true); setFilled(null);
+    try {
+      const r = await autofill({ data: { url: target.trim() } });
+      setFilled(r);
+      if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
+      if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
+      const li = r.sources.filter((s) => s.kind === "linkedin");
+      setProfile([r.headline, r.about, ...li.flatMap((s) => s.excerpts)].filter(Boolean).join("\n\n"));
+      setPosts(r.posts.join("\n\n"));
+      setExpansions(r.sources.filter((s) => s.kind !== "linkedin").map((s) => ({ type: s.kind as SourceType, name: s.title.slice(0, 80), url: s.url, text: s.excerpts.join("\n\n") })));
+      toast.success(`Filled from ${r.sources.length} public source(s). Review, then run the analysis.`);
+    } catch { toast.error("Autofill failed. Try again or paste the profile text."); }
+    finally { setFilling(false); }
+  }
 
   const dup = duplicateOf(name, url, all);
   const hasContent = !!(profile.trim() || posts.trim() || uploads.length || expansions.some((e) => e.text.trim()));
@@ -154,17 +174,30 @@ function Scan() {
   return (
     <div>
       <PageHeader eyebrow="New Scan" title="Create a Mindprint" description="Only what you provide or what an authorized connector retrieves is analyzed. Nothing is fabricated when a source is unavailable."
-        actions={<Link to="/scan" search={{ sample: 1 }} className={btnGhost}>Load sample profile</Link>} />
+/>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <Panel title="Subject" eyebrow="01">
+          <Panel title="Start with a LinkedIn link" eyebrow="01">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input className={inputCls} placeholder="https://www.linkedin.com/in/…" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runAutofill(); }} aria-label="LinkedIn URL" />
+              <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Searching public sources…" : "Autofill"}</button>
+            </div>
+            <p className="mt-2 text-xs text-fg-dim">Searches public pages about this person and fills in everything below. Only quotes that exist in a real source are kept, each linked to where it came from.</p>
+            {filled?.ok && (
+              <div className="mt-3 rounded-sm border border-line p-3 text-xs">
+                <div className="eyebrow mb-2 text-amber">Sources used ({filled.sources.length} of {filled.searched} pages checked)</div>
+                <ul className="space-y-1">{filled.sources.map((s) => <li key={s.url} className="truncate"><a href={s.url} target="_blank" rel="noreferrer" className="text-fg-muted hover:text-amber">{s.title}</a> <span className="text-fg-dim">· {s.excerpts.length} quote(s)</span></li>)}</ul>
+              </div>
+            )}
+            {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
+          </Panel>
+
+          <Panel title="Subject" eyebrow="02">
             <div className="grid gap-3 sm:grid-cols-3">
               <input className={inputCls} placeholder="Full name *" value={name} onChange={(e) => setName(e.target.value)} aria-label="Full name" />
               <input className={inputCls} placeholder="Role" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role" />
               <input className={inputCls} placeholder="Company" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Company" />
             </div>
-            <input className={cn(inputCls, "mt-3")} placeholder="LinkedIn profile URL" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="LinkedIn URL" />
-            <p className="mt-2 text-xs text-fg-dim">{connected.has("linkedin") ? "LinkedIn connector linked (demo)." : "No authorized LinkedIn connector: the URL is stored as a reference only. Paste content below to analyze."}</p>
             {dup && (
               <div className="mt-4 rounded-sm border border-gold/40 bg-gold/10 p-3 text-sm">
                 <div className="flex items-center gap-2 text-gold-2"><AlertTriangle className="h-4 w-4" />Possible duplicate: {dup.subject.name} ({dup.subject.company})</div>
@@ -175,7 +208,7 @@ function Scan() {
             )}
           </Panel>
 
-          <Panel title="Evidence sources" eyebrow="02">
+          <Panel title="Evidence sources" eyebrow="03">
             <label className="eyebrow mb-1.5 block">Profile text / About section</label>
             <textarea className={cn(inputCls, "min-h-28")} value={profile} onChange={(e) => setProfile(e.target.value)} placeholder="Paste headline, About section and experience…" />
             <label className="eyebrow mb-1.5 mt-4 block">Posts & comments (separate with a blank line)</label>
@@ -186,11 +219,11 @@ function Scan() {
             </div>
           </Panel>
 
-          <Panel title="Public-source expansion" eyebrow="03 · Optional" action={
+          <Panel title="Public-source expansion" eyebrow="04 · Optional" action={
             <select className="rounded-sm border border-line-strong bg-panel-2 px-2 py-1 text-xs" value="" onChange={(e) => { const t = EXPANSION_TYPES.find((x) => x.type === e.target.value); if (t) setExpansions((x) => [...x, { type: t.type, name: t.label, url: "", text: "" }]); }} aria-label="Add source">
               <option value="">+ Add source</option>{EXPANSION_TYPES.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
             </select>}>
-            {!expansions.length && <p className="text-sm text-fg-muted">Add a company bio, article, podcast or video transcript, X posts or meeting notes. {connected.has("firecrawl") ? "Firecrawl is linked (demo)." : "Public-web retrieval isn't connected, so paste the text."}</p>}
+            {!expansions.length && <p className="text-sm text-fg-muted">Add a company bio, article, podcast or video transcript, X posts or meeting notes. Autofill adds these automatically when it finds them.</p>}
             <div className="space-y-4">
               {expansions.map((ex, i) => (
                 <div key={i} className="rounded-sm border border-line p-3">
@@ -204,7 +237,7 @@ function Scan() {
         </div>
 
         <div className="space-y-6">
-          <Panel title="Goal & depth" eyebrow="04">
+          <Panel title="Goal & depth" eyebrow="05">
             <div className="grid grid-cols-2 gap-1.5">{GOALS.map((g) => <button key={g} onClick={() => setGoal(g)} className={cn("rounded-sm border px-2 py-2 text-xs", goal === g ? "border-amber bg-amber/10 text-amber" : "border-line-strong text-fg-muted hover:border-amber/40")}>{g}</button>)}</div>
             <div className="mt-4 grid grid-cols-3 gap-1.5">{DEPTHS.map((d) => <button key={d} onClick={() => setDepth(d)} className={cn("rounded-sm border px-2 py-2 text-[11px]", depth === d ? "border-amber bg-amber/10 text-amber" : "border-line-strong text-fg-muted")}>{d}</button>)}</div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
@@ -222,7 +255,7 @@ function Scan() {
                   <span className="truncate">{q.input}</span>
                   <span className="flex items-center gap-2">
                     <span className="font-mono text-[10px] uppercase text-gold-2">Awaiting content</span>
-                    <button className="text-amber hover:underline" onClick={() => { if (q.input.startsWith("http")) setUrl(q.input); else setName(q.input); setState((s) => ({ ...s, queue: s.queue.filter((x) => x.id !== q.id) })); }}>Load</button>
+                    <button className="text-amber hover:underline" onClick={() => { if (q.input.startsWith("http")) setUrl(q.input); else setName(q.input); setState((s) => ({ ...s, queue: s.queue.filter((x) => x.id !== q.id) })); if (q.input.includes("linkedin.com/in/")) runAutofill(q.input); }}>Load</button>
                   </span>
                 </div>
               ))}
