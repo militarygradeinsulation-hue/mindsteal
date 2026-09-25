@@ -50,7 +50,7 @@ function Prep() {
         <button className={btnGhost} onClick={crm}><Database className="h-4 w-4" />Export to CRM</button>
         <button className={btnGhost} onClick={slack}><Send className="h-4 w-4" />Slack</button>
         <button className={btnGhost} onClick={remind}><CalendarPlus className="h-4 w-4" />Reminder</button>
-        <button className={btnPrimary} onClick={() => window.print()}><Printer className="h-4 w-4" />Print</button>
+        <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print</button>
       </>} />
       {mp && model ? <MeetingBrief mp={mp} m={model} /> : <Empty title="No Mindprint selected"><Link to="/scan" className="text-amber underline">Create one</Link></Empty>}
     </div>
