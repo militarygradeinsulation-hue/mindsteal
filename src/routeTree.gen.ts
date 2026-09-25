@@ -16,6 +16,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
 import { Route as AppExtensionRouteImport } from './routes/_app.extension'
+import { Route as AppIntegrationsRouteImport } from './routes/_app.integrations'
 import { Route as AppMapRouteImport } from './routes/_app.map'
 import { Route as AppMessagesRouteImport } from './routes/_app.messages'
 import { Route as AppOverviewRouteImport } from './routes/_app.overview'
@@ -23,6 +24,7 @@ import { Route as AppPrepRouteImport } from './routes/_app.prep'
 import { Route as AppReportsRouteImport } from './routes/_app.reports'
 import { Route as AppScanRouteImport } from './routes/_app.scan'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
+import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppSimulatorRouteImport } from './routes/_app.simulator'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as ReportsIdRouteImport } from './routes/reports.$id'
@@ -66,6 +68,11 @@ const AppExtensionRoute = AppExtensionRouteImport.update({
   path: '/extension',
   getParentRoute: () => AppRoute,
 } as any)
+const AppIntegrationsRoute = AppIntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMapRoute = AppMapRouteImport.update({
   id: '/map',
   path: '/map',
@@ -99,6 +106,11 @@ const AppScanRoute = AppScanRouteImport.update({
 const AppSearchRoute = AppSearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSimulatorRoute = AppSimulatorRouteImport.update({
@@ -149,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
+  '/integrations': typeof AppIntegrationsRoute
   '/map': typeof AppMapRoute
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
@@ -156,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AppReportsRoute
   '/scan': typeof AppScanRoute
   '/search': typeof AppSearchRoute
+  '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
@@ -172,6 +186,7 @@ export interface FileRoutesByTo {
   '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
+  '/integrations': typeof AppIntegrationsRoute
   '/map': typeof AppMapRoute
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
@@ -179,6 +194,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AppReportsRoute
   '/scan': typeof AppScanRoute
   '/search': typeof AppSearchRoute
+  '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
@@ -197,6 +213,7 @@ export interface FileRoutesById {
   '/_app/compare': typeof AppCompareRoute
   '/_app/evidence': typeof AppEvidenceRoute
   '/_app/extension': typeof AppExtensionRoute
+  '/_app/integrations': typeof AppIntegrationsRoute
   '/_app/map': typeof AppMapRoute
   '/_app/messages': typeof AppMessagesRoute
   '/_app/overview': typeof AppOverviewRoute
@@ -204,6 +221,7 @@ export interface FileRoutesById {
   '/_app/reports': typeof AppReportsRoute
   '/_app/scan': typeof AppScanRoute
   '/_app/search': typeof AppSearchRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/_app/simulator': typeof AppSimulatorRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
@@ -222,6 +240,7 @@ export interface FileRouteTypes {
     | '/compare'
     | '/evidence'
     | '/extension'
+    | '/integrations'
     | '/map'
     | '/messages'
     | '/overview'
@@ -229,6 +248,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/scan'
     | '/search'
+    | '/settings'
     | '/simulator'
     | '/brief/$token'
     | '/reports/$id'
@@ -245,6 +265,7 @@ export interface FileRouteTypes {
     | '/compare'
     | '/evidence'
     | '/extension'
+    | '/integrations'
     | '/map'
     | '/messages'
     | '/overview'
@@ -252,6 +273,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/scan'
     | '/search'
+    | '/settings'
     | '/simulator'
     | '/brief/$token'
     | '/reports/$id'
@@ -269,6 +291,7 @@ export interface FileRouteTypes {
     | '/_app/compare'
     | '/_app/evidence'
     | '/_app/extension'
+    | '/_app/integrations'
     | '/_app/map'
     | '/_app/messages'
     | '/_app/overview'
@@ -276,6 +299,7 @@ export interface FileRouteTypes {
     | '/_app/reports'
     | '/_app/scan'
     | '/_app/search'
+    | '/_app/settings'
     | '/_app/simulator'
     | '/brief/$token'
     | '/reports/$id'
@@ -347,6 +371,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExtensionRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/integrations': {
+      id: '/_app/integrations'
+      path: '/integrations'
+      fullPath: '/integrations'
+      preLoaderRoute: typeof AppIntegrationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/map': {
       id: '/_app/map'
       path: '/map'
@@ -394,6 +425,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/simulator': {
@@ -459,6 +497,7 @@ interface AppRouteChildren {
   AppCompareRoute: typeof AppCompareRoute
   AppEvidenceRoute: typeof AppEvidenceRoute
   AppExtensionRoute: typeof AppExtensionRoute
+  AppIntegrationsRoute: typeof AppIntegrationsRoute
   AppMapRoute: typeof AppMapRoute
   AppMessagesRoute: typeof AppMessagesRoute
   AppOverviewRoute: typeof AppOverviewRoute
@@ -466,6 +505,7 @@ interface AppRouteChildren {
   AppReportsRoute: typeof AppReportsRoute
   AppScanRoute: typeof AppScanRoute
   AppSearchRoute: typeof AppSearchRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppSimulatorRoute: typeof AppSimulatorRoute
   AppAccountsNameRoute: typeof AppAccountsNameRoute
   AppMindprintsIdRoute: typeof AppMindprintsIdRoute
@@ -477,6 +517,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCompareRoute: AppCompareRoute,
   AppEvidenceRoute: AppEvidenceRoute,
   AppExtensionRoute: AppExtensionRoute,
+  AppIntegrationsRoute: AppIntegrationsRoute,
   AppMapRoute: AppMapRoute,
   AppMessagesRoute: AppMessagesRoute,
   AppOverviewRoute: AppOverviewRoute,
@@ -484,6 +525,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppReportsRoute: AppReportsRoute,
   AppScanRoute: AppScanRoute,
   AppSearchRoute: AppSearchRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppSimulatorRoute: AppSimulatorRoute,
   AppAccountsNameRoute: AppAccountsNameRoute,
   AppMindprintsIdRoute: AppMindprintsIdRoute,
