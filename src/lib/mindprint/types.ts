@@ -91,8 +91,10 @@ export interface ScanSnapshot {
 
 export type StakeholderRole = "Unassigned" | "Economic" | "Technical" | "Operator / User" | "Champion" | "Skeptic / Blocker";
 
+import type { Dossier } from "./dossier";
 export interface Mindprint {
   id: string;
+  dossier?: Dossier;
   subject: Subject;
   goal: Goal;
   depth: Depth;

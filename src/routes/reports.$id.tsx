@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { Printer, ArrowLeft, Sun, Moon } from "lucide-react";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
+import { DossierView } from "@/components/mp/dossier-view";
 import { MeetingBrief } from "@/components/mp/brief";
 import { buildModel } from "@/lib/mindprint/model";
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
@@ -65,6 +66,7 @@ function Report() {
           </section>
 
           <section><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
+          {mp.dossier && <section><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} /></section>}
           <section><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
           <section><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
           <section><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>
