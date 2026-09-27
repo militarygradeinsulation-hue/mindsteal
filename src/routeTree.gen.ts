@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
 import { Route as AppExtensionRouteImport } from './routes/_app.extension'
@@ -52,6 +53,11 @@ const MethodologyRoute = MethodologyRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnlockRoute = UnlockRouteImport.update({
+  id: '/unlock',
+  path: '/unlock',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCompareRoute = AppCompareRouteImport.update({
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
+  '/unlock': typeof UnlockRoute
   '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
+  '/unlock': typeof UnlockRoute
   '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
+  '/unlock': typeof UnlockRoute
   '/_app/compare': typeof AppCompareRoute
   '/_app/evidence': typeof AppEvidenceRoute
   '/_app/extension': typeof AppExtensionRoute
@@ -246,6 +255,7 @@ export interface FileRouteTypes {
     | '/'
     | '/methodology'
     | '/onboarding'
+    | '/unlock'
     | '/compare'
     | '/evidence'
     | '/extension'
@@ -272,6 +282,7 @@ export interface FileRouteTypes {
     | '/'
     | '/methodology'
     | '/onboarding'
+    | '/unlock'
     | '/compare'
     | '/evidence'
     | '/extension'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/methodology'
     | '/onboarding'
+    | '/unlock'
     | '/_app/compare'
     | '/_app/evidence'
     | '/_app/extension'
@@ -327,6 +339,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   MethodologyRoute: typeof MethodologyRoute
   OnboardingRoute: typeof OnboardingRoute
+  UnlockRoute: typeof UnlockRoute
   ApiMindprintChatRoute: typeof ApiMindprintChatRoute
   BriefTokenRoute: typeof BriefTokenRoute
   ReportsIdRoute: typeof ReportsIdRoute
@@ -361,6 +374,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unlock': {
+      id: '/unlock'
+      path: '/unlock'
+      fullPath: '/unlock'
+      preLoaderRoute: typeof UnlockRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/compare': {
@@ -560,6 +580,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   MethodologyRoute: MethodologyRoute,
   OnboardingRoute: OnboardingRoute,
+  UnlockRoute: UnlockRoute,
   ApiMindprintChatRoute: ApiMindprintChatRoute,
   BriefTokenRoute: BriefTokenRoute,
   ReportsIdRoute: ReportsIdRoute,
