@@ -10,3 +10,4 @@
 - [ ] Shared backend for team/share links — profiles and share links are still local-only
 - [x] Make risk/change findings visible and friction guidance concrete; add visual summaries across behavioral sections
 - [x] Add a floating person-specific AI assistant unlocked by the site code, with local history and optional account sync
+- [x] Add section-by-section read-aloud playback to generated reports
