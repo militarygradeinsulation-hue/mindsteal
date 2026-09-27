@@ -14,7 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      mindprint_conversations: {
+        Row: {
+          id: string
+          messages: Json
+          mindprint_id: string
+          owner_id: string
+          subject_name: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          messages?: Json
+          mindprint_id: string
+          owner_id: string
+          subject_name: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          messages?: Json
+          mindprint_id?: string
+          owner_id?: string
+          subject_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
