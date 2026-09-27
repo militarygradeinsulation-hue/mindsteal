@@ -29,7 +29,7 @@ export function PersonAssistant({ mp }: { mp: Mindprint }) {
     supabase.from("mindprint_conversations").select("messages").eq("owner_id", userId).eq("mindprint_id", mp.id).maybeSingle().then(({ data, error }) => {
       if (!active) return;
       if (error) toast.error("Could not load the conversation.");
-      setInitial(Array.isArray(data?.messages) ? data.messages as UIMessage[] : []);
+      setInitial(Array.isArray(data?.messages) ? data.messages.filter((m): m is UIMessage => !!m && typeof m === "object" && "id" in m && "role" in m && "parts" in m && typeof m.id === "string" && Array.isArray(m.parts)) : []);
       setLoaded(true);
     });
     return () => { active = false; };
