@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Initials, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
+import { PersonAssistant } from "@/components/mp/person-assistant";
 import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
@@ -134,6 +135,7 @@ function Profile() {
         </DialogContent>
       </Dialog>
       <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
+      <PersonAssistant mp={mp} />
     </div>
   );
 }
