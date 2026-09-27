@@ -190,7 +190,7 @@ export function buildModel(mp: Mindprint): Model {
   const decisionTraits = [
     { label: "Decision speed", value: fast > cons ? "Leans fast" : cons > fast ? "Deliberate" : "Unclear", claim: claim(ev, fast >= cons ? "decision.fast" : "decision.consensus", "Decision speed", "Speed vs alignment signals") },
     { label: "Information threshold", value: proofN > 6 ? "High" : proofN > 2 ? "Moderate" : "Low / unclear", claim: claim(ev, "trust.evidence", "Information threshold", "Volume of evidence-seeking language") },
-    { label: "Risk posture", value: caut > exp * 1.5 ? "Cautious" : exp > caut * 1.5 ? "Experimental" : "Measured", claim: claim(ev, caut >= exp ? "risk.cautious" : "risk.experimental", "Risk posture", "Risk vs experimentation language") },
+    { label: "Risk posture", value: caut + exp === 0 ? "Not observed" : caut > exp * 1.5 ? "Cautious" : exp > caut * 1.5 ? "Experimental" : "Mixed signals", claim: claim(ev, caut >= exp ? "risk.cautious" : "risk.experimental", "Risk posture", "Risk vs experimentation language") },
     { label: "Need for proof", value: proofN > 6 ? "High" : "Moderate", claim: claim(ev, "proof.roi", "Need for proof", "ROI and results references") },
     { label: "Need for consensus", value: cons > 4 ? "High" : cons > 1 ? "Moderate" : "Low / unclear", claim: claim(ev, "decision.consensus", "Need for consensus", "Alignment and stakeholder language") },
     { label: "Implementation concern", value: pick(ev, "decision.implementation").length > 3 ? "High" : "Moderate / unclear", claim: claim(ev, "decision.implementation", "Implementation concern", "Rollout and adoption references") },
@@ -289,7 +289,7 @@ export function buildModel(mp: Mindprint): Model {
     "No observable evidence has been ingested yet, so no behavioral model can be generated.",
     "MINDPRINT does not fabricate profile content. Add pasted posts, a profile export or public sources to begin.",
   ] : [
-    `${mp.subject.name}'s public communication reads as ${lean(lead(0))}, ${lean(lead(1))} and ${lean(lead(3))}-led.`,
+    `In the available communication samples, ${mp.subject.name} appears ${lean(lead(1))} in length and ${lean(lead(3))} in presentation. Directness is ${lean(lead(0))}.`,
     `The strongest thinking signals are ${thinking.slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}, based on repeated observable language rather than self-description.`,
     decisionFlow.length > 2 ? `Decisions appear to move through ${decisionFlow.slice(1, -1).map((s) => s.step.toLowerCase()).join(", then ")}.` : "Decision sequence is not yet clear from available evidence.",
     `Trust appears to be earned mainly through ${trust.slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}.`,
