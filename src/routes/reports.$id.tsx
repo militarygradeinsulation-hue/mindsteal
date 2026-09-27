@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Printer, ArrowLeft, Sun, Moon, Volume2, Pause, Play } from "lucide-react";
+import { Printer, ArrowLeft, Sun, Moon, Volume2, Pause, Play, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
@@ -64,6 +64,7 @@ function Report() {
   const [paused, setPaused] = useState(false);
   const session = useRef(0);
   useEffect(() => () => { session.current += 1; window.speechSynthesis?.cancel(); }, [id]);
+  const stop = () => { session.current += 1; window.speechSynthesis?.cancel(); setReading(null); setPaused(false); };
   const listen = (section: HTMLElement, key: string) => {
     if (!("speechSynthesis" in window)) { toast.error("Read aloud is not available in this browser."); return; }
     const synth = window.speechSynthesis;
@@ -76,7 +77,9 @@ function Report() {
     synth.cancel();
     const copy = section.cloneNode(true) as HTMLElement;
     copy.querySelectorAll("button, .no-print, svg, script, style").forEach((element) => element.remove());
-    const parts = speechParts(copy.textContent ?? "");
+    const title = copy.querySelector("h2")?.textContent ?? "";
+    copy.querySelector("h2")?.remove();
+    const parts = speechParts(`${title}. ${copy.textContent ?? ""}`);
     if (!parts.length) { toast.error("There is no text to read in this section."); setReading(null); return; }
     setReading(key);
     setPaused(false);
@@ -111,6 +114,7 @@ function Report() {
       <div className={cn("min-h-screen bg-background text-foreground", mode === "light" && "report-light")}>
         <div className="no-print sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel px-6 py-3">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
+          {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <button className={cn(btnGhost, "ml-auto")} onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, printMode: mode === "dark" ? "light" : "dark" } }))}>{mode === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{mode === "dark" ? "Light print mode" : "Dark print mode"}</button>
           <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
         </div>
