@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep existing Mindprints in the local-first store; store only each signed-in owner's AI conversation in Lovable Cloud with row-level access, because migrating historic profiles would risk losing browser data.

@@ -8,3 +8,5 @@
 - [ ] Separate project in dashboard — user action (cannot split a remix from chat)
 - [ ] Live connectors (LinkedIn, CRM, Slack, etc.) — needs workspace authorization
 - [ ] Shared backend for team/share links — needs Lovable Cloud enabled
+- [ ] Make risk/change findings visible and friction guidance concrete; add visual summaries across behavioral sections
+- [ ] Add a floating person-specific AI assistant with one online-saved conversation per person

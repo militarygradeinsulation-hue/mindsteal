@@ -84,7 +84,7 @@ export interface Model {
   attention: { terms: { term: string; count: number }[]; categories: { category: EvidenceCategory; count: number }[] };
   language: LanguageMetrics;
   priorities: Claim[];
-  friction: { label: string; why: string; claim: Claim }[];
+  friction: { label: string; why: string; example: string; alternative: string; claim: Claim }[];
   contradictions: { stated: string; observed: string; interpretation: string; claim: Claim }[];
   timing: Claim[];
   coverage: { category: EvidenceCategory; bySource: Partial<Record<SourceType, number>>; total: number }[];
@@ -214,14 +214,18 @@ export function buildModel(mp: Mindprint): Model {
 
   const byKey = Object.fromEntries(spectrum.map((s) => [s.key, s]));
   const friction: Model["friction"] = [];
-  if (byKey.length.position < 45) friction.push({ label: "Too much detail", why: "Most sampled writing is short and compressed; long unstructured messages may lose attention.", claim: byKey.length.claim });
-  if (byKey.mode.position > 55) friction.push({ label: "Unsupported claims", why: "Points are usually backed by numbers; assertions without evidence may read as weak.", claim: byKey.mode.claim });
-  if (byKey.level.position > 55) friction.push({ label: "Too much abstraction", why: "Language leans concrete and specific; visionary framing without mechanics may create friction.", claim: byKey.level.claim });
-  if (byKey.stance.position > 55) friction.push({ label: "Slow pacing", why: "Positions are stated decisively; meandering discovery may read as indecision.", claim: byKey.stance.claim });
-  if (byKey.voice.position > 60 || byKey.directness.position > 55) friction.push({ label: "Excessive pressure", why: "Language emphasizes collaboration and alignment; hard-close tactics may conflict with observed style.", claim: byKey.voice.position > 60 ? byKey.voice.claim : byKey.directness.claim });
+  const addFriction = (label: string, why: string, example: string, alternative: string, c: Claim) => { if (c.evidence.length) friction.push({ label, why, example, alternative, claim: c }); };
+  if (byKey.length.position < 45) addFriction("Too much detail", "Sampled communication favors brevity.", "A long, unstructured opening", "Lead with one point and a short supporting example.", byKey.length.claim);
+  if (byKey.length.position > 55) addFriction("Not enough detail", "Sampled communication favors detail.", "A one-line pitch with no context", "Include the mechanism, constraints and a concrete example.", byKey.length.claim);
+  if (byKey.mode.position > 55) addFriction("Unsupported claims", "Sampled points often use numbers.", "‘This will transform results’", "Attach a measured result and its source.", byKey.mode.claim);
+  if (byKey.level.position > 55) addFriction("Too much abstraction", "Sampled language favors specifics.", "‘We unlock synergies’", "Name the task, owner and expected outcome.", byKey.level.claim);
+  if (byKey.stance.position > 55) addFriction("Slow pacing", "Sampled positions are stated decisively.", "Several open-ended calls without a proposal", "Offer a clear next step and decision point.", byKey.stance.claim);
+  if (byKey.voice.position > 60 || byKey.directness.position > 55) addFriction("Excessive pressure", "Sampled language emphasizes collaboration.", "‘Sign today or miss out’", "Ask who else should weigh in and what proof would help.", byKey.voice.position > 60 ? byKey.voice.claim : byKey.directness.claim);
   const hype = claim(ev, "friction.hype", "Excessive hype", "Has publicly criticized hype or buzzwords.");
-  if (hype.evidence.length) friction.push({ label: "Excessive hype", why: "Has publicly pushed back on hype; superlatives without proof may backfire.", claim: hype });
-  if (byKey.mode.position < 45) friction.push({ label: "Data without narrative", why: "Points are often carried by stories; a numbers-only pitch may feel impersonal.", claim: byKey.mode.claim });
+  if (hype.evidence.length) addFriction("Excessive hype", "Public language mentions hype or buzzwords; context should be checked in the source.", "‘Revolutionary, game-changing solution’", "Describe what it does and show the evidence.", hype);
+  if (byKey.mode.position < 45) addFriction("Data without narrative", "Sampled points often use stories.", "A slide of metrics without context", "Frame the numbers with a real-world example.", byKey.mode.claim);
+  if (byKey.register.position > 55) addFriction("Overly casual tone", "Sampled writing uses formal language.", "An opening full of slang", "Use precise, respectful phrasing.", byKey.register.claim);
+  if (byKey.register.position < 45) addFriction("Stiff language", "Sampled writing uses conversational language.", "A boilerplate corporate introduction", "Write plainly and get to the point.", byKey.register.claim);
 
   const contradictions: Model["contradictions"] = [];
   const statedText = `${mp.subject.headline} ${mp.sources.filter((s) => s.type === "company_bio" || s.type === "profile_export" || s.type === "linkedin_manual").map((s) => s.text.slice(0, 400)).join(" ")}`;
@@ -280,7 +284,7 @@ export function buildModel(mp: Mindprint): Model {
   const weakest = allClaims.filter((c) => c.evidence.length > 0).sort((a, b) => a.confidence.score - b.confidence.score).slice(0, 5);
 
   const lead = (i: number) => spectrum[i];
-  const lean = (d: SpectrumDim) => (d.position < 45 ? d.left.toLowerCase() : d.position > 55 ? d.right.toLowerCase() : "balanced");
+  const lean = (d: SpectrumDim) => (!d.claim.evidence.length ? "not yet observed" : d.position < 45 ? d.left.toLowerCase() : d.position > 55 ? d.right.toLowerCase() : "mixed");
   const synthesis = ev.length === 0 ? [
     "No observable evidence has been ingested yet, so no behavioral model can be generated.",
     "MINDPRINT does not fabricate profile content. Add pasted posts, a profile export or public sources to begin.",
