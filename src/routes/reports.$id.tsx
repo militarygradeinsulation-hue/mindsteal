@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
-import { Printer, ArrowLeft, Sun, Moon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Printer, ArrowLeft, Sun, Moon, Volume2, Pause, Play, Square } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
@@ -26,9 +28,77 @@ export const Route = createFileRoute("/reports/$id")({
   component: Report,
 });
 
+function ReportHeading({ n, t, active, paused, onListen }: { n: string; t: string; active: boolean; paused: boolean; onListen: (section: HTMLElement, key: string) => void }) {
+  return <div className="mb-4 mt-2 flex flex-wrap items-center gap-3 border-b border-line-strong pb-2">
+    <span className="font-mono text-xs text-amber">{n}</span>
+    <h2 className="min-w-0 flex-1 font-display text-2xl font-light">{t}</h2>
+    <Button type="button" size="sm" variant="outline" className="no-print shrink-0" aria-label={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} title={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} onClick={(event) => {
+      const section = event.currentTarget.closest("section");
+      if (section) onListen(section, n);
+    }}>
+      {active ? paused ? <Play /> : <Pause /> : <Volume2 />}
+      {active ? paused ? "Resume" : "Pause" : "Listen"}
+    </Button>
+  </div>;
+}
+
+function speechParts(text: string) {
+  const sentences = text.replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
+  const parts: string[] = [];
+  for (const sentence of sentences) {
+    const words = sentence.trim().split(/\s+/);
+    let chunk = "";
+    for (const word of words) {
+      if (chunk && `${chunk} ${word}`.length > 200) { parts.push(chunk); chunk = ""; }
+      chunk = chunk ? `${chunk} ${word}` : word;
+    }
+    if (chunk) parts.push(chunk);
+  }
+  return parts;
+}
+
 function Report() {
   const { id } = Route.useParams();
   useEffect(() => { hydrateStore(); autoPrint(); }, []);
+  const [reading, setReading] = useState<string | null>(null);
+  const [paused, setPaused] = useState(false);
+  const session = useRef(0);
+  useEffect(() => () => { session.current += 1; window.speechSynthesis?.cancel(); }, [id]);
+  const stop = () => { session.current += 1; window.speechSynthesis?.cancel(); setReading(null); setPaused(false); };
+  const listen = (section: HTMLElement, key: string) => {
+    if (!("speechSynthesis" in window)) { toast.error("Read aloud is not available in this browser."); return; }
+    const synth = window.speechSynthesis;
+    if (reading === key) {
+      if (paused) { synth.resume(); setPaused(false); }
+      else { synth.pause(); setPaused(true); }
+      return;
+    }
+    session.current += 1;
+    synth.cancel();
+    const copy = section.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("button, .no-print, svg, script, style").forEach((element) => element.remove());
+    const title = copy.querySelector("h2")?.textContent ?? "";
+    copy.querySelector("h2")?.remove();
+    const parts = speechParts(`${title}. ${copy.textContent ?? ""}`);
+    if (!parts.length) { toast.error("There is no text to read in this section."); setReading(null); return; }
+    setReading(key);
+    setPaused(false);
+    const currentSession = session.current;
+    let index = 0;
+    const next = () => {
+      if (currentSession !== session.current) return;
+      if (index >= parts.length) { setReading(null); setPaused(false); return; }
+      const utterance = new SpeechSynthesisUtterance(parts[index++]);
+      utterance.onend = next;
+      utterance.onerror = (event) => {
+        if (currentSession !== session.current) return;
+        if (event.error !== "canceled" && event.error !== "interrupted") toast.error("Could not read this section aloud.");
+        setReading(null); setPaused(false);
+      };
+      synth.speak(utterance);
+    };
+    next();
+  };
   const rep = useStore((s) => s.reports.find((r) => r.id === id));
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
   const mode = useStore((s) => s.settings.printMode);
@@ -37,13 +107,14 @@ function Report() {
   if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
   const why = whyEngine(m, mp, mp.aboutMe ?? about);
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
-  const H = ({ n, t }: { n: string; t: string }) => <div className="mb-4 mt-2 flex items-baseline gap-3 border-b border-line-strong pb-2"><span className="font-mono text-xs text-amber">{n}</span><h2 className="font-display text-2xl font-light">{t}</h2></div>;
+  const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
     <ExplainProvider>
       <div className={cn("min-h-screen bg-background text-foreground", mode === "light" && "report-light")}>
         <div className="no-print sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel px-6 py-3">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
+          {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <button className={cn(btnGhost, "ml-auto")} onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, printMode: mode === "dark" ? "light" : "dark" } }))}>{mode === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{mode === "dark" ? "Light print mode" : "Dark print mode"}</button>
           <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
         </div>

@@ -11,3 +11,4 @@
 
 - Keep existing Mindprints in the local-first store; store only each signed-in owner's AI conversation in Lovable Cloud with row-level access, because migrating historic profiles would risk losing browser data.
 - Authorize Ask MINDPRINT with the encrypted site-gate session; keep access-code-only chat history local and sync it online only for signed-in owners.
+- Use browser speech synthesis for report read-aloud so report text stays on the user's device and requires no audio service.
