@@ -1,22 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { useSession } from "@tanstack/react-start/server";
 import { createHash, timingSafeEqual } from "node:crypto";
-
-type GateSession = { unlocked?: boolean };
-
-const config = () => ({
-  password: process.env["SESSION_SECRET"]!,
-  name: "mp-gate",
-  maxAge: 60 * 60 * 24 * 30,
-  cookie: { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" },
-});
+import { gateSessionConfig, isSiteUnlocked, type GateSession } from "./gate.server";
 
 const matches = (input: string, expected: string) =>
   timingSafeEqual(createHash("sha256").update(input).digest(), createHash("sha256").update(expected).digest());
 
 export const checkUnlocked = createServerFn({ method: "GET" }).handler(async () => {
-  const session = await useSession<GateSession>(config());
-  return { unlocked: !!session.data.unlocked };
+  return { unlocked: await isSiteUnlocked() };
 });
 
 export const unlockSite = createServerFn({ method: "POST" })
@@ -24,13 +15,13 @@ export const unlockSite = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const expected = process.env["SITE_PASSWORD"];
     if (!expected || !matches(data.code, expected)) return { ok: false as const };
-    const session = await useSession<GateSession>(config());
+    const session = await useSession<GateSession>(gateSessionConfig());
     await session.update({ unlocked: true });
     return { ok: true as const };
   });
 
 export const lockSite = createServerFn({ method: "POST" }).handler(async () => {
-  const session = await useSession<GateSession>(config());
+  const session = await useSession<GateSession>(gateSessionConfig());
   await session.clear();
   return { ok: true as const };
 });
