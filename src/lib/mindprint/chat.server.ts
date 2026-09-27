@@ -44,7 +44,7 @@ export async function handleMindprintChat(request: Request): Promise<Response> {
   if (incoming.role !== "user" || incoming.parts.some((p) => p.type !== "text")) return new Response("Send a text question.", { status: 400 });
   const question = incoming.parts.filter((p) => p.type === "text").map((p) => p.text).join("");
   if (!question.trim() || question.length > 2500) return new Response("Question must be under 2,500 characters.", { status: 400 });
-  // The server owns the transcript: browser-supplied earlier turns cannot overwrite it.
+  // Signed-in history is server-owned; access-code-only history stays in this browser.
   const history = [...previous, incoming].slice(-80);
   if (db && auth.user) {
     const { error: saveError } = await db.from("mindprint_conversations").upsert({ owner_id: auth.user.id, mindprint_id: mindprintId, subject_name: subject, messages: history, updated_at: new Date().toISOString() }, { onConflict: "owner_id,mindprint_id" });
