@@ -1,6 +1,7 @@
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createClient } from "@supabase/supabase-js";
+import { isSiteUnlocked } from "../gate.server";
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId, withLovableAiGatewayRunIdHeader } from "./run-id.server";
 
 const authorizedClient = (token: string) => {
@@ -20,11 +21,10 @@ const safeMessages = (value: unknown): UIMessage[] => Array.isArray(value) ? val
 ) : [];
 
 export async function handleMindprintChat(request: Request): Promise<Response> {
+  if (!(await isSiteUnlocked())) return new Response("Enter the site access code to use Ask MINDPRINT.", { status: 401 });
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
-  if (!token) return new Response("Sign in to save this conversation.", { status: 401 });
-  const db = authorizedClient(token);
-  const { data: auth, error: authError } = await db.auth.getUser(token);
-  if (authError || !auth.user) return new Response("Your session expired. Sign in again.", { status: 401 });
+  const db = token ? authorizedClient(token) : null;
+  const { data: auth } = db ? await db.auth.getUser(token) : { data: { user: null } };
 
   let body: { mindprintId?: string; subject?: string; evidence?: unknown; messages?: unknown };
   try { body = await request.json(); } catch { return new Response("Invalid request.", { status: 400 }); }
@@ -34,17 +34,22 @@ export async function handleMindprintChat(request: Request): Promise<Response> {
   const evidence = Array.isArray(body.evidence) ? body.evidence.slice(0, 60).filter((e): e is { id: string; rawExcerpt: string; sourceName: string; sourceUrl?: string; confidence: number } =>
     !!e && typeof e.id === "string" && typeof e.rawExcerpt === "string" && typeof e.sourceName === "string" && typeof e.confidence === "number"
   ).map((e) => ({ id: e.id.slice(0, 80), quote: e.rawExcerpt.slice(0, 700), source: e.sourceName.slice(0, 150), url: e.sourceUrl?.slice(0, 500), signalConfidence: e.confidence })) : [];
-  const { data: stored, error: readError } = await db.from("mindprint_conversations").select("messages").eq("owner_id", auth.user.id).eq("mindprint_id", mindprintId).maybeSingle();
-  if (readError) return new Response("Could not load the saved conversation.", { status: 500 });
-  const previous = safeMessages(stored?.messages);
+  let previous = messages.slice(0, -1);
+  if (db && auth.user) {
+    const { data: stored, error: readError } = await db.from("mindprint_conversations").select("messages").eq("owner_id", auth.user.id).eq("mindprint_id", mindprintId).maybeSingle();
+    if (readError) return new Response("Could not load the saved conversation.", { status: 500 });
+    previous = safeMessages(stored?.messages);
+  }
   const incoming = messages[messages.length - 1];
   if (incoming.role !== "user" || incoming.parts.some((p) => p.type !== "text")) return new Response("Send a text question.", { status: 400 });
   const question = incoming.parts.filter((p) => p.type === "text").map((p) => p.text).join("");
   if (!question.trim() || question.length > 2500) return new Response("Question must be under 2,500 characters.", { status: 400 });
-  // The server owns the transcript: browser-supplied earlier turns cannot overwrite it.
+  // Signed-in history is server-owned; access-code-only history stays in this browser.
   const history = [...previous, incoming].slice(-80);
-  const { error: saveError } = await db.from("mindprint_conversations").upsert({ owner_id: auth.user.id, mindprint_id: mindprintId, subject_name: subject, messages: history, updated_at: new Date().toISOString() }, { onConflict: "owner_id,mindprint_id" });
-  if (saveError) return new Response("Could not save your question.", { status: 500 });
+  if (db && auth.user) {
+    const { error: saveError } = await db.from("mindprint_conversations").upsert({ owner_id: auth.user.id, mindprint_id: mindprintId, subject_name: subject, messages: history, updated_at: new Date().toISOString() }, { onConflict: "owner_id,mindprint_id" });
+    if (saveError) return new Response("Could not save your question.", { status: 500 });
+  }
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) return new Response("The assistant is not configured.", { status: 401 });
   const run = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
@@ -58,6 +63,7 @@ export async function handleMindprintChat(request: Request): Promise<Response> {
     onError: ({ error }) => { console.error("Mindprint assistant error", error); },
   });
   return withLovableAiGatewayRunIdHeader(result.toUIMessageStreamResponse({ originalMessages: history, sendReasoning: true, onFinish: async ({ messages: completed }) => {
+    if (!db || !auth.user) return;
     const { error } = await db.from("mindprint_conversations").update({ messages: completed, updated_at: new Date().toISOString() }).eq("owner_id", auth.user.id).eq("mindprint_id", mindprintId);
     if (error) console.error("Conversation save failed", error);
   } }), run);
