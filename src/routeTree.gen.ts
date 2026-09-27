@@ -26,6 +26,7 @@ import { Route as AppScanRouteImport } from './routes/_app.scan'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppSimulatorRouteImport } from './routes/_app.simulator'
+import { Route as ApiMindprintChatRouteImport } from './routes/api/mindprint-chat'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as ReportsIdRouteImport } from './routes/reports.$id'
 import { Route as AppAccountsIndexRouteImport } from './routes/_app.accounts.index'
@@ -118,6 +119,11 @@ const AppSimulatorRoute = AppSimulatorRouteImport.update({
   path: '/simulator',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiMindprintChatRoute = ApiMindprintChatRouteImport.update({
+  id: '/api/mindprint-chat',
+  path: '/api/mindprint-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BriefTokenRoute = BriefTokenRouteImport.update({
   id: '/brief/$token',
   path: '/brief/$token',
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
+  '/api/mindprint-chat': typeof ApiMindprintChatRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
   '/accounts/$name': typeof AppAccountsNameRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
+  '/api/mindprint-chat': typeof ApiMindprintChatRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
   '/accounts/$name': typeof AppAccountsNameRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/simulator': typeof AppSimulatorRoute
+  '/api/mindprint-chat': typeof ApiMindprintChatRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
   '/_app/accounts/$name': typeof AppAccountsNameRoute
@@ -250,6 +259,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/simulator'
+    | '/api/mindprint-chat'
     | '/brief/$token'
     | '/reports/$id'
     | '/accounts/$name'
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/simulator'
+    | '/api/mindprint-chat'
     | '/brief/$token'
     | '/reports/$id'
     | '/accounts/$name'
@@ -301,6 +312,7 @@ export interface FileRouteTypes {
     | '/_app/search'
     | '/_app/settings'
     | '/_app/simulator'
+    | '/api/mindprint-chat'
     | '/brief/$token'
     | '/reports/$id'
     | '/_app/accounts/$name'
@@ -315,6 +327,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   MethodologyRoute: typeof MethodologyRoute
   OnboardingRoute: typeof OnboardingRoute
+  ApiMindprintChatRoute: typeof ApiMindprintChatRoute
   BriefTokenRoute: typeof BriefTokenRoute
   ReportsIdRoute: typeof ReportsIdRoute
   ApiPublicImportRoute: typeof ApiPublicImportRoute
@@ -441,6 +454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSimulatorRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/mindprint-chat': {
+      id: '/api/mindprint-chat'
+      path: '/api/mindprint-chat'
+      fullPath: '/api/mindprint-chat'
+      preLoaderRoute: typeof ApiMindprintChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/brief/$token': {
       id: '/brief/$token'
       path: '/brief/$token'
@@ -540,6 +560,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   MethodologyRoute: MethodologyRoute,
   OnboardingRoute: OnboardingRoute,
+  ApiMindprintChatRoute: ApiMindprintChatRoute,
   BriefTokenRoute: BriefTokenRoute,
   ReportsIdRoute: ReportsIdRoute,
   ApiPublicImportRoute: ApiPublicImportRoute,
