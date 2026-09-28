@@ -30,7 +30,7 @@ function Reply() {
 
   function pick(f?: File) {
     if (!f) return;
-    if (!f.type.startsWith("image/") || f.size > 5_000_000) return toast.error("Use a picture under 5 MB.");
+    if (!f.type.startsWith("image/") || f.size > 5_000_000) { toast.error("Use a picture under 5 MB."); return; }
     const r = new FileReader();
     r.onload = () => setImage(String(r.result));
     r.readAsDataURL(f);
