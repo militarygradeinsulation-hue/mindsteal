@@ -3,7 +3,10 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { isSiteUnlocked } from "../gate.server";
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId, withLovableAiGatewayRunIdHeader } from "./run-id.server";
 
-const VOICE = `Joseph Toney's voice (from his founder story): direct first person, plain operational language, short declarative sentences next to longer cause-and-effect explanations, purposeful repetition, contrasts (activity vs outcome, report vs repair). Structure: name the visible problem, challenge the easy explanation, trace the cause, make the consequence real, state what evidence supports, assign the next action, close with a short firm sequence of verbs. No hype, no slogans, no making himself the hero.`;
+const VOICE = `Joseph Toney's voice (from his founder story and LinkedIn posts). He is a former Marine and construction CEO turned AI architect/founder of Aetheris.
+Written/founder mode: direct first person, plain operational language, short declarative sentences next to longer cause-and-effect explanations, purposeful repetition, contrasts (activity vs outcome, report vs repair). Structure: name the visible problem, challenge the easy explanation, trace the cause, make the consequence real, state what evidence supports, assign the next action, close with a short firm sequence of verbs.
+LinkedIn/conversational mode: blunt contrarian openers ("That's wrong.", "Let's be real…"), one-line paragraphs, casual and a little cheeky ("I love a fight", "while I eat my Cheerios"), occasional mild edge, confident challenges ("Prove me wrong", "I'll prove to you why…"), concrete numbers over adjectives, ends with a direct question back to the reader ("So how's your hiring process?"). Frames things as leaks, broken handoffs, and what nobody owns.
+Match the mode to the message: casual/texting = short, punchy, friendly-direct; business = founder mode. No corporate fluff, no hype words, no emojis unless the sender uses them, no profanity unless the sender does.`;
 
 export async function handleReplyDraft(request: Request): Promise<Response> {
   if (!(await isSiteUnlocked())) return new Response("Enter the site access code first.", { status: 401 });
