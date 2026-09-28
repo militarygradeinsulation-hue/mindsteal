@@ -17,6 +17,7 @@ export const NAV = [
   { to: "/compare", label: "Compare", icon: GitCompare },
   { to: "/prep", label: "Meeting Prep", icon: CalendarCheck },
   { to: "/messages", label: "Message Lab", icon: MessageSquareText },
+  { to: "/reply", label: "Reply in My Voice", icon: MessageSquareText },
   { to: "/simulator", label: "Simulator", icon: Theater },
   { to: "/evidence", label: "Evidence", icon: Database },
   { to: "/map", label: "Relationship Map", icon: Network },
