@@ -22,12 +22,14 @@ import { Route as AppMapRouteImport } from './routes/_app.map'
 import { Route as AppMessagesRouteImport } from './routes/_app.messages'
 import { Route as AppOverviewRouteImport } from './routes/_app.overview'
 import { Route as AppPrepRouteImport } from './routes/_app.prep'
+import { Route as AppReplyRouteImport } from './routes/_app.reply'
 import { Route as AppReportsRouteImport } from './routes/_app.reports'
 import { Route as AppScanRouteImport } from './routes/_app.scan'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppSimulatorRouteImport } from './routes/_app.simulator'
 import { Route as ApiMindprintChatRouteImport } from './routes/api/mindprint-chat'
+import { Route as ApiReplyDraftRouteImport } from './routes/api/reply-draft'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as ReportsIdRouteImport } from './routes/reports.$id'
 import { Route as AppAccountsIndexRouteImport } from './routes/_app.accounts.index'
@@ -100,6 +102,11 @@ const AppPrepRoute = AppPrepRouteImport.update({
   path: '/prep',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReplyRoute = AppReplyRouteImport.update({
+  id: '/reply',
+  path: '/reply',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -128,6 +135,11 @@ const AppSimulatorRoute = AppSimulatorRouteImport.update({
 const ApiMindprintChatRoute = ApiMindprintChatRouteImport.update({
   id: '/api/mindprint-chat',
   path: '/api/mindprint-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReplyDraftRoute = ApiReplyDraftRouteImport.update({
+  id: '/api/reply-draft',
+  path: '/api/reply-draft',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BriefTokenRoute = BriefTokenRouteImport.update({
@@ -179,12 +191,14 @@ export interface FileRoutesByFullPath {
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
   '/prep': typeof AppPrepRoute
+  '/reply': typeof AppReplyRoute
   '/reports': typeof AppReportsRoute
   '/scan': typeof AppScanRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
+  '/api/reply-draft': typeof ApiReplyDraftRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
   '/accounts/$name': typeof AppAccountsNameRoute
@@ -206,12 +220,14 @@ export interface FileRoutesByTo {
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
   '/prep': typeof AppPrepRoute
+  '/reply': typeof AppReplyRoute
   '/reports': typeof AppReportsRoute
   '/scan': typeof AppScanRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
+  '/api/reply-draft': typeof ApiReplyDraftRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
   '/accounts/$name': typeof AppAccountsNameRoute
@@ -235,12 +251,14 @@ export interface FileRoutesById {
   '/_app/messages': typeof AppMessagesRoute
   '/_app/overview': typeof AppOverviewRoute
   '/_app/prep': typeof AppPrepRoute
+  '/_app/reply': typeof AppReplyRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/scan': typeof AppScanRoute
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/simulator': typeof AppSimulatorRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
+  '/api/reply-draft': typeof ApiReplyDraftRoute
   '/brief/$token': typeof BriefTokenRoute
   '/reports/$id': typeof ReportsIdRoute
   '/_app/accounts/$name': typeof AppAccountsNameRoute
@@ -264,12 +282,14 @@ export interface FileRouteTypes {
     | '/messages'
     | '/overview'
     | '/prep'
+    | '/reply'
     | '/reports'
     | '/scan'
     | '/search'
     | '/settings'
     | '/simulator'
     | '/api/mindprint-chat'
+    | '/api/reply-draft'
     | '/brief/$token'
     | '/reports/$id'
     | '/accounts/$name'
@@ -291,12 +311,14 @@ export interface FileRouteTypes {
     | '/messages'
     | '/overview'
     | '/prep'
+    | '/reply'
     | '/reports'
     | '/scan'
     | '/search'
     | '/settings'
     | '/simulator'
     | '/api/mindprint-chat'
+    | '/api/reply-draft'
     | '/brief/$token'
     | '/reports/$id'
     | '/accounts/$name'
@@ -319,12 +341,14 @@ export interface FileRouteTypes {
     | '/_app/messages'
     | '/_app/overview'
     | '/_app/prep'
+    | '/_app/reply'
     | '/_app/reports'
     | '/_app/scan'
     | '/_app/search'
     | '/_app/settings'
     | '/_app/simulator'
     | '/api/mindprint-chat'
+    | '/api/reply-draft'
     | '/brief/$token'
     | '/reports/$id'
     | '/_app/accounts/$name'
@@ -341,6 +365,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   UnlockRoute: typeof UnlockRoute
   ApiMindprintChatRoute: typeof ApiMindprintChatRoute
+  ApiReplyDraftRoute: typeof ApiReplyDraftRoute
   BriefTokenRoute: typeof BriefTokenRoute
   ReportsIdRoute: typeof ReportsIdRoute
   ApiPublicImportRoute: typeof ApiPublicImportRoute
@@ -439,6 +464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPrepRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reply': {
+      id: '/_app/reply'
+      path: '/reply'
+      fullPath: '/reply'
+      preLoaderRoute: typeof AppReplyRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/reports': {
       id: '/_app/reports'
       path: '/reports'
@@ -479,6 +511,13 @@ declare module '@tanstack/react-router' {
       path: '/api/mindprint-chat'
       fullPath: '/api/mindprint-chat'
       preLoaderRoute: typeof ApiMindprintChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reply-draft': {
+      id: '/api/reply-draft'
+      path: '/api/reply-draft'
+      fullPath: '/api/reply-draft'
+      preLoaderRoute: typeof ApiReplyDraftRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/brief/$token': {
@@ -542,6 +581,7 @@ interface AppRouteChildren {
   AppMessagesRoute: typeof AppMessagesRoute
   AppOverviewRoute: typeof AppOverviewRoute
   AppPrepRoute: typeof AppPrepRoute
+  AppReplyRoute: typeof AppReplyRoute
   AppReportsRoute: typeof AppReportsRoute
   AppScanRoute: typeof AppScanRoute
   AppSearchRoute: typeof AppSearchRoute
@@ -562,6 +602,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMessagesRoute: AppMessagesRoute,
   AppOverviewRoute: AppOverviewRoute,
   AppPrepRoute: AppPrepRoute,
+  AppReplyRoute: AppReplyRoute,
   AppReportsRoute: AppReportsRoute,
   AppScanRoute: AppScanRoute,
   AppSearchRoute: AppSearchRoute,
@@ -582,6 +623,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   UnlockRoute: UnlockRoute,
   ApiMindprintChatRoute: ApiMindprintChatRoute,
+  ApiReplyDraftRoute: ApiReplyDraftRoute,
   BriefTokenRoute: BriefTokenRoute,
   ReportsIdRoute: ReportsIdRoute,
   ApiPublicImportRoute: ApiPublicImportRoute,
