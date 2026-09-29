@@ -44,7 +44,7 @@ function scheduleSave() {
 
 async function syncFromCloud() {
   try {
-    const { state: remote } = await loadVault();
+    const { json } = await loadVault(); const remote: unknown = json ? JSON.parse(json) : null;
     if (remote === null && !(await isUnlockedHint())) return;
     if (remote && typeof remote === "object") {
       state = merge(remote as Partial<AppState>, state);
