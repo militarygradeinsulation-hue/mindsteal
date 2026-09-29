@@ -13,3 +13,4 @@
 - [x] Add section-by-section read-aloud playback to generated reports
 - [x] Keep the whole tool behind the access code (new features gated)
 - [x] Reply assistant: upload picture or paste message, draft reply in Joseph's voice
+- [x] Deepen Reply in My Voice with Joseph's decision tensions, situational modes, boundaries, and reality checks
