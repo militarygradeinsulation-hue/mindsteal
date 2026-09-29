@@ -43,11 +43,33 @@ function Sim() {
   }, [mp?.id, q, scenario]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [turns]);
 
-  const send = () => {
-    if (!input.trim() || !mp || !model) return;
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (!input.trim() || !mp || !model || busy) return;
     const userTurn: SimTurn = { role: "user", text: input };
-    const reply = simulateReply(input, model, mp, c, turns.filter((t) => t.role === "user").length);
-    setTurns((t) => [...t, userTurn, reply]); setInput("");
+    const history = [...turns, userTurn];
+    setTurns([...history, { role: "sim", text: "…" }]); setInput(""); setBusy(true);
+    const profile = JSON.stringify({ decisionTraits: model.decisionTraits, friction: model.friction.map((f) => f.label), language: model.language, thinking: model.thinking.map((t) => t.key) }).slice(0, 6000);
+    try {
+      const res = await fetch("/api/simulate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        subject: mp.subject.name, scenario, goal, controls: c, profile,
+        evidence: mp.evidence.slice(0, 40).map((e) => ({ quote: e.rawExcerpt.slice(0, 500), source: e.sourceName })),
+        turns: history.map((t) => ({ role: t.role, text: t.text })),
+      }) });
+      if (!res.ok || !res.body) throw new Error((await res.text()) || "Simulation failed.");
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let raw = "";
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        raw += dec.decode(value, { stream: true });
+        const [said, coachTxt = ""] = raw.split("---COACH---");
+        const coaching = coachTxt.split("\n").map((l) => l.replace(/^\s*-\s*/, "").trim()).filter(Boolean);
+        setTurns([...history, { role: "sim", text: said.trim() || "…", coaching }]);
+      }
+    } catch (e) {
+      // Fall back to the offline rules if the live model is unavailable.
+      const reply = simulateReply(userTurn.text, model, mp, c, history.filter((t) => t.role === "user").length);
+      setTurns([...history, { ...reply, coaching: [...(reply.coaching ?? []), `Live AI unavailable: ${(e as Error).message.slice(0, 120)}`] }]);
+    } finally { setBusy(false); }
   };
   const card = model && ended ? scorecard(turns, model) : null;
 
@@ -86,7 +108,7 @@ function Sim() {
             </div>
             <form className="flex gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); send(); }}>
               <input className={inputCls} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Your response…" disabled={ended} />
-              <button className={btnPrimary} disabled={ended} aria-label="Send"><Send className="h-4 w-4" /></button>
+              <button className={btnPrimary} disabled={ended || busy} aria-label="Send"><Send className="h-4 w-4" /></button>
             </form>
           </div>
           <div className="mt-3 flex gap-2">
