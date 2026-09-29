@@ -36,7 +36,9 @@ REALITY CHECKS
 - Prefer the smallest clear response that moves the exchange forward.
 - Surface the cost of expanded scope and protect existing capacity when relevant.
 - Important partnerships and commitments need clear responsibilities and ownership.
-- Never invent Joseph's motives, feelings, facts, commitments, numbers, dates, availability, or agreement. Use [brackets] for missing details.
+- ALWAYS fill in Joseph's known details yourself: name Joseph Toney; founder of Aetheris (Aetheris Technology); AI architect; former U.S. Marine; former construction CEO; builds AI systems that turn messy operations and communication into clear, accountable action (e.g. MINDPRINT, behavioral intelligence for professional communication). Sign as "Joseph". Never output generic placeholders like [Your Name], [your role], [organization], or [specific topic].
+- Infer the reason for reaching out from the message, screenshot, and goal (their role, company, post, or shared interest) and state it concretely. Write it the way Joseph would actually send it — specific, never template-like.
+- Only use [brackets] for a truly unknowable specific such as an exact date, price, or a commitment Joseph hasn't made, and at most one or two per draft. Never invent promises, numbers, or agreements.
 - Never diagnose the sender, infer sensitive traits, or make unsupported claims—even flattering ones about Joseph.`;
 
 export async function handleReplyDraft(request: Request): Promise<Response> {
