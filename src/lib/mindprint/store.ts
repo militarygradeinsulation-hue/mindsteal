@@ -42,22 +42,24 @@ function scheduleSave() {
   saveTimer = setTimeout(() => { saveVault({ data: { state } }).catch(() => { /* retry on next change */ }); }, 1200);
 }
 
+const USER_KEY = "mindprint.user";
+
 async function syncFromCloud() {
   try {
-    const { json } = await loadVault(); const remote: unknown = json ? JSON.parse(json) : null;
-    if (remote === null && !(await isUnlockedHint())) return;
-    if (remote && typeof remote === "object") {
-      state = merge(remote as Partial<AppState>, state);
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota */ }
-      notify();
-    }
+    const { json, user } = await loadVault();
+    if (!user) return;
+    const remote: unknown = json ? JSON.parse(json) : null;
+    // A different code on this browser: never merge another person's local data into this vault.
+    const prev = localStorage.getItem(USER_KEY);
+    if (prev !== user && !(prev === null && user === "owner")) state = SEED_STATE;
+    localStorage.setItem(USER_KEY, user);
+    if (remote && typeof remote === "object") state = merge(remote as Partial<AppState>, state);
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota */ }
+    notify();
     synced = true;
     scheduleSave();
   } catch { /* offline: stay local */ }
 }
-
-// loadVault returns null both when locked and when the vault is empty; saving is still gated server-side.
-async function isUnlockedHint() { return true; }
 
 export function hydrateStore() {
   if (hydrated || typeof window === "undefined") return;
