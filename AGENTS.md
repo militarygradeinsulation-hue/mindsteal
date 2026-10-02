@@ -13,3 +13,4 @@
 - Authorize Ask MINDPRINT with the encrypted site-gate session; keep access-code-only chat history local and sync it online only for signed-in owners.
 - Use browser speech synthesis for report read-aloud so report text stays on the user's device and requires no audio service.
 - Keep Joseph's deeper voice and judgment profile in the server-held Reply prompt so drafts use it without exposing personal guidance to visitors' browsers.
+- Each access code maps to its own vault row (session user id, server-side); extra codes live in the USER_ACCESS_CODES secret so no code appears in source. Why: users must never see each other's data.
