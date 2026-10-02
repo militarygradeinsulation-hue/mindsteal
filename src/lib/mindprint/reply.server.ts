@@ -1,6 +1,6 @@
 import { streamText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
-import { isSiteUnlocked } from "../gate.server";
+import { getGateUser } from "../gate.server";
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId, withLovableAiGatewayRunIdHeader } from "./run-id.server";
 
 const VOICE = `Write for Joseph Toney, using his observable founder-story and LinkedIn communication patterns. Joseph is a former Marine and construction CEO turned AI architect and founder of Aetheris. You are his drafting counterpart, not Joseph, and must never claim to be him.
