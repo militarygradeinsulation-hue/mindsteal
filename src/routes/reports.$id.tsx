@@ -127,19 +127,19 @@ function Report() {
 
   return (
     <ExplainProvider>
-      <div className="ms-report min-h-screen bg-background text-foreground">
+      <div className="ms-report min-h-screen bg-black text-white">
         <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
-          <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">AETHERIS / BRANDED REPORT</span>
+          <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
           <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
         </div>
         <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
-          <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 forensic-grid md:p-10">
-            <div className="font-mono text-xs tracking-[0.3em] text-amber">AETHERIS · MINDPRINT INTELLIGENCE REPORT</div>
+          <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
+            <div className="font-mono text-xs tracking-[0.3em] text-amber">MINDPRINT / INTELLIGENCE REPORT</div>
             <div>
               <div className="eyebrow">Subject</div>
-              <h1 className="font-display text-5xl font-light">{mp.subject.name}</h1>
+              <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
               <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
               <div className="amber-rule my-6 w-48" />
               <div className="grid max-w-lg grid-cols-2 gap-3 font-mono text-xs">
