@@ -214,7 +214,7 @@ export function CoverageMatrix({ m, mp }: { m: Model; mp: Mindprint }) {
           <thead><tr><th className="p-1.5 text-left font-normal text-fg-dim">Category</th>{types.map((t) => <th key={t} className="p-1.5 font-normal text-fg-dim">{SOURCE_LABEL[t]}</th>)}</tr></thead>
           <tbody>{m.coverage.map((c) => (
             <tr key={c.category} className="border-t border-line"><td className="p-1.5 capitalize">{c.category}</td>
-              {types.map((t) => { const v = c.bySource[t] ?? 0; return <td key={t} className="p-1 text-center"><span className="inline-block w-8 rounded-sm py-0.5 font-mono" style={{ background: v ? `rgba(244,161,37,${Math.min(0.85, 0.15 + v * 0.14)})` : "transparent", color: v > 3 ? "var(--bg)" : undefined }}>{v || "·"}</span></td>; })}
+              {types.map((t) => { const v = c.bySource[t] ?? 0; return <td key={t} className="p-1 text-center"><span className="inline-block w-8 rounded-sm py-0.5 font-mono" style={{ background: v ? `rgba(255,255,255,${Math.min(0.85, 0.15 + v * 0.14)})` : "transparent", color: v > 3 ? "var(--bg)" : undefined }}>{v || "·"}</span></td>; })}
             </tr>))}
           </tbody>
         </table>

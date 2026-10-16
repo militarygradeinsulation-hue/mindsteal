@@ -250,7 +250,7 @@ export function DitherDonutChart({
         ctx.fillStyle = plans[i]?.color ?? "#ffffff";
 
         if (isHovered) {
-          ctx.shadowColor = hexToRgba(plans[i]?.color ?? "#f4a125", 0.55);
+          ctx.shadowColor = hexToRgba(plans[i]?.color ?? "#ffffff", 0.55);
           ctx.shadowBlur = 5;
           ctx.shadowOffsetX = 0;
           ctx.shadowOffsetY = 0;
