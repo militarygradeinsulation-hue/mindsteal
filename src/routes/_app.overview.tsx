@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pin, Star, CalendarClock } from "lucide-react";
 import { ConfidenceBadge, DemoBadge, Initials, PageHeader, Panel, PersonLink, Stat, btnGhost, btnPrimary, useAllModels } from "@/components/mp/kit";
 import { useStore } from "@/lib/mindprint/store";
+import { IntelligenceWorkspace } from "@/components/mp/intelligence-workspace";
+import InkOrbitFeatures from "@/components/ui/ink-orbit-features";
 
 export const Route = createFileRoute("/_app/overview")({
   head: () => ({
@@ -44,6 +46,13 @@ function Overview() {
         <Stat label="Meetings prepared" value={briefs + reminders.length} hint="Briefs + scheduled prep" />
       </div>
 
+      <IntelligenceWorkspace models={all} />
+      {all.length > 1 && <div className="mt-8 overflow-hidden rounded-xl border border-line">
+        <InkOrbitFeatures theme="dark" brand="MINDPRINT" tag="The Method" title="*Signals* made legible"
+          insights={{ title: "Recorded evidence by Mindprint", description: "Actual counts from saved profiles; no forecasts or predictions.", values: all.slice(-12).map(x => x.m.evidenceCount), forecastFrom: all.length - 1 }}
+          integrations={{ title: "One traceable record", description: "Sources, observations, models and briefings in one investigative workflow.", tools: ["Sources", "Signals", "Model", "Brief"] }}
+        />
+      </div>}
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Panel title="Recent Mindprints" className="xl:col-span-2" action={<Link to="/mindprints" className="text-xs text-amber hover:underline">View all</Link>}>
           <div className="overflow-x-auto">

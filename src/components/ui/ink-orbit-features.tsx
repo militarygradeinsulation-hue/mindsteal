@@ -528,7 +528,7 @@ function IntegrationsCard({ copy, reduced }: { copy: InkFeatures["integrations"]
             </g>
           ))}
           <text x="150" y="112" textAnchor="middle" fontSize="7" fill="var(--ib-faint)" fontFamily="var(--ib-mono)">
-            {on >= 0 ? "syncing · " + (copy.tools[on] ?? "").toLowerCase() : "4 connected"}
+            {on >= 0 ? "reviewing · " + (copy.tools[on] ?? "").toLowerCase() : "4 stages"}
           </text>
         </svg>
         <div style={{ marginTop: "auto" }}>
@@ -575,7 +575,7 @@ function InsightsCard({ copy, uid, reduced }: { copy: InkFeatures["insights"]; u
           <path d={line} fill="none" stroke="var(--ib-ink)" strokeWidth="1.4" pathLength={1} className="ib-line-draw" opacity=".85" />
           <line x1={points[split][0]} x2={points[split][0]} y1="10" y2={H - 14} stroke="var(--ib-line-strong)" strokeDasharray="2 3" />
           <text x={points[split][0] - 4} y={H - 18} textAnchor="end" fontSize="7" fill="var(--ib-faint)" fontFamily="var(--ib-mono)">
-            FORECAST
+            RECORDED
           </text>
           {hover >= 0 && <line x1={p[0]} x2={p[0]} y1="8" y2={H - 14} stroke="var(--ib-ink)" strokeOpacity=".35" />}
           {!reduced && hover < 0 && <circle cx={last[0]} cy={last[1]} r="7" fill="var(--ib-ink)" opacity=".15" className="ib-glow" />}
@@ -583,7 +583,7 @@ function InsightsCard({ copy, uid, reduced }: { copy: InkFeatures["insights"]; u
           <g transform={"translate(" + clamp(p[0], 40, W - 40) + "," + (p[1] < 34 ? p[1] + 22 : p[1] - 12) + ")"}>
             <rect x="-30" y="-11" width="60" height="15" rx="2" fill="var(--ib-inv)" />
             <text x="0" y="-1" textAnchor="middle" fontSize="7.5" fill="var(--ib-inv-ink)" fontFamily="var(--ib-mono)">
-              {(i >= split ? "pred " : "wk " + (i + 1) + " ") + (pct >= 0 ? "+" : "") + pct + "%"}
+              {("record " + (i + 1) + " ") + (pct >= 0 ? "+" : "") + pct + "%"}
             </text>
           </g>
         </svg>
