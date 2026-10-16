@@ -136,8 +136,8 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
-    const fcKey = process.env["FIRECRAWL_API_KEY"]; const aiKey = process.env["LOVABLE_API_KEY"];
-    if (!fcKey || !aiKey) { console.error("[autofill] missing keys", { firecrawl: !!fcKey, ai: !!aiKey }); return empty("Web search isn't configured."); }
+    const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
+    if (!ring.keys.length || !aiKey) { console.error("[autofill] missing keys", { firecrawl: !!ring.keys.length, ai: !!aiKey }); return empty("Web search isn't configured."); }
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
     if (!m) return empty("That doesn't look like a LinkedIn profile link (linkedin.com/in/…).");
     const slug = decodeURIComponent(m[1]);
@@ -145,7 +145,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 
     // Round 1: identity from LinkedIn snippets.
     const t0 = Date.now();
-    const li = await search(`site:linkedin.com ${n} ${slug}`, fcKey, 5, false);
+    const li = await search(`site:linkedin.com ${n} ${slug}`, ring, 5, false);
     if ("failed" in li && li.failed === 402) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
     const liHits = Array.isArray(li) ? li : [];
     const own = liHits.find((h) => h.url?.toLowerCase().includes(slug.toLowerCase())) ?? liHits[0];
@@ -164,7 +164,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
       [`${q} ${company} site:medium.com OR site:substack.com OR site:github.com OR blog`, 3, true],
       [`${q} ${company} bio OR about OR team`, 3, true],
     ];
-    const results = await Promise.all(queries.map(([qq, l, s]) => search(qq, fcKey, l, s)));
+    const results = await Promise.all(queries.map(([qq, l, s]) => search(qq, ring, l, s)));
     console.log(`[autofill] search ${Date.now() - t0}ms`);
 
     const docs: { url: string; title: string; text: string }[] = [];
