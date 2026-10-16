@@ -6,6 +6,7 @@ import type { Model } from "@/lib/mindprint/model";
 import DraggableWidgetGrid, { type WidgetItem } from "@/components/ui/draggable-widget-grid";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
 import { AnimatedBeam } from "@/components/ui/animated-beam-integration";
+import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
 
 type Entry = { mp: Mindprint; m: Model };
 const DEFAULT: WidgetItem[] = [
@@ -15,7 +16,6 @@ const DEFAULT: WidgetItem[] = [
   { id: "coverage", label: "Source coverage", size: "sm" },
 ];
 const STORAGE = "mindprint-intelligence-widgets-v1";
-const PALETTE = ["#f4a125", "#d89b3e", "#bd8142", "#9e8053", "#e8b969", "#887d6e", "#e6cfab", "#72777b"];
 
 export function IntelligenceWorkspace({ models }: { models: Entry[] }) {
   const [widgets, setWidgets] = useState<WidgetItem[]>(DEFAULT);
@@ -38,7 +38,7 @@ export function IntelligenceWorkspace({ models }: { models: Entry[] }) {
   };
   const goals = useMemo<Plan[]>(() => GOALS.map((g, i) => ({
     name: g,
-    color: PALETTE[i % PALETTE.length],
+    color: MINDPRINT_CHART_COLORS[i % MINDPRINT_CHART_COLORS.length],
     base: models.filter(x => x.mp.goal === g).length
   })).filter(x => x.base > 0), [models]);
   const evidence = models.reduce((sum, x) => sum + x.m.evidenceCount, 0);

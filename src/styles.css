@@ -265,11 +265,16 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 .ms-workspace-widget { background:var(--panel-glow),var(--panel); }
 .ms-report { background:var(--bg);color:var(--fg); }
 .ms-report .ms-report-page { border:1px solid var(--line);border-radius:12px;background:var(--panel-glow),var(--panel);box-shadow:var(--elevation); }
-.ms-report .ms-report-section { break-inside:avoid-page;page-break-inside:avoid; }
+.ms-report .ms-report-section { break-inside:auto;page-break-inside:auto; }
 .ms-report .ms-report-heading { border-color:var(--line-strong); color:var(--fg); }
 .ms-report .ms-report-heading > span { color:var(--amber); }
 .ms-report :where(h1,h2,h3,th,p,li){overflow-wrap:anywhere;}
 .ms-report :where(canvas,svg){max-width:100%;}
+.ms-dither-chart { background:var(--panel-glow),var(--panel)!important;color:var(--fg);border-color:var(--line-strong);border-radius:12px; }
+.ms-report :where(.ms-dither-chart,.ms-surface,.ms-recess){break-inside:avoid-page;}
+.ms-option-panel:focus-within{border-color:var(--amber);box-shadow:0 0 0 1px rgba(244,161,37,.24),inset 0 0 24px rgba(244,161,37,.045);}
+.ms-intelligence-grid :where([role="button"]):focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
+
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important;}
 }

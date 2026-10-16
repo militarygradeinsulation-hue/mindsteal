@@ -31,14 +31,14 @@ function Reports() {
   };
   return (
     <div>
-      <PageHeader eyebrow="Reporting" title="Intelligence Reports" actions={<><select className={inputCls + " w-56"} value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Mindprint">{all.map(({ mp }) => <option key={mp.id} value={mp.id}>{mp.subject.name}</option>)}</select><button className={btnPrimary} onClick={() => gen(sel)}>Generate report</button></>} />
-      <Panel title="Version history">
+      <PageHeader eyebrow="Reporting" title="Intelligence Reports" description="Every saved version opens in the unified Aetheris design. Previous evidence and report identifiers remain unchanged." actions={<><select className={inputCls + " w-56"} value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Mindprint">{all.map(({ mp }) => <option key={mp.id} value={mp.id}>{mp.subject.name}</option>)}</select><button className={btnPrimary} onClick={() => gen(sel)}>Generate report</button></>} />
+      <Panel title="Version history" eyebrow="Aetheris / Branded report archive">
         <div className="space-y-2">
           {reports.map((r) => {
             const x = all.find((a) => a.mp.id === r.mindprintId);
             if (!x) return null;
             return (
-              <div key={r.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 text-sm">
+              <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel-2/50 px-4 py-3 text-sm transition-colors hover:border-amber/40">
                 <FileText className="h-4 w-4 text-amber" />
                 <Link to="/reports/$id" params={{ id: r.id }} className="font-medium hover:text-amber">{x.mp.subject.name} — v{r.version}</Link>
                 <span className="font-mono text-xs text-fg-dim">{r.createdAt.slice(0, 16).replace("T", " ")} UTC</span>

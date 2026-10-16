@@ -7,6 +7,9 @@ import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } 
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { MeetingBrief } from "@/components/mp/brief";
+import ChartRadarDither from "@/components/ui/chart-radar-dither";
+import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
+import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
 import { buildModel } from "@/lib/mindprint/model";
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
@@ -103,6 +106,20 @@ function Report() {
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
   const about = useStore((s) => s.settings.aboutMe);
   const m = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
+  // Existing saved reports retain their original record/version IDs. This
+  // renderer applies the current Aetheris visual system when they are opened.
+  const evidenceMix = useMemo<Plan[]>(() => {
+    if (!mp) return [];
+    const counts = new Map<string, number>();
+    for (const e of mp.evidence) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8)
+      .map(([name, base], index) => ({
+        name: name.replace(/\\b\\w/g, (l) => l.toUpperCase()),
+        base,
+        color: MINDPRINT_CHART_COLORS[index % MINDPRINT_CHART_COLORS.length],
+      }));
+  }, [mp]);
+
   if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
   const why = whyEngine(m, mp, mp.aboutMe ?? about);
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
@@ -137,6 +154,21 @@ function Report() {
 
           <section className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
           {mp.dossier && <section className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
+
+          {m.evidenceCount > 0 && <section className="ms-report-section">
+            <H n="01c" t="Evidence Visualization" />
+            <p className="mb-4 text-sm text-fg-muted">Observed evidence grouped by category, alongside relative signal strength. Descriptive only; not a diagnostic or psychometric assessment.</p>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div className="min-w-0">
+                <DitherDonutChart data={evidenceMix} title="Evidence distribution" description="Recorded evidence from this Mindprint" />
+              </div>
+              <div className="ms-surface min-w-0 p-4">
+                {m.thinking.filter(t => t.claim.evidence.length).length >= 3
+                  ? <ChartRadarDither title="Observed thinking signals" data={m.thinking.filter(t => t.claim.evidence.length).slice(0, 8).map(t => ({ label: t.label, value: t.strength, max: 100 }))} />
+                  : <div className="p-6 text-sm text-fg-muted">Not enough independent thinking signals for a radar chart.</div>}
+              </div>
+            </div>
+          </section>}
           <section className="ms-report-section"><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
           <section className="ms-report-section"><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
           <section className="ms-report-section"><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>

@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {NAV.map((n) => {
         const active = path === n.to || path.startsWith(n.to + "/");
         return (
-          <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-sm px-3 py-2 text-[13px] transition-colors", active ? "bg-amber/10 text-amber" : "text-fg-muted hover:bg-panel-2 hover:text-fg")}>
+          <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px] transition-colors", active ? "border-amber/35 bg-amber/10 text-amber" : "text-fg-muted hover:border-line hover:bg-panel-2 hover:text-fg")}>
             <n.icon className="h-4 w-4" strokeWidth={1.5} />{n.label}
           </Link>
         );
@@ -92,11 +92,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line glass px-4 py-3 md:px-8 no-print">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
             <div className="lg:hidden"><Logo small /></div>
-            <button onClick={() => setOpen(true)} className="ml-auto flex w-full max-w-md items-center gap-2 rounded-sm border border-line-strong bg-panel-2/70 px-3 py-1.5 text-sm text-fg-dim hover:border-amber/50 md:ml-0">
+            <button onClick={() => setOpen(true)} className="ms-field ml-auto flex w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
               <Search className="h-4 w-4" /> Search people, companies, signals…
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
-            <Link to="/scan" className="ml-auto hidden rounded-sm bg-amber px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-gold-2 md:inline-flex">New Mindprint</Link>
+            <Link to="/scan" className="ms-action ms-action-primary ml-auto hidden px-3 py-1.5 md:inline-flex">New Mindprint</Link>
           </header>
           <main className="mx-auto max-w-[1400px] px-4 py-8 md:px-8">{children}</main>
         </div>

@@ -6,15 +6,16 @@ import {
   useReducedMotion,
 } from "motion/react";
 import { Users } from "lucide-react";
+import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
 import { useCanvasSetup } from "@/components/ui/dither-donut-chart-utils/use-canvas-setup";
 
 export type Plan = { name: string; color: string; base: number };
 const PLANS: Plan[] = [
-  { name: "Evidence", color: "#f4a125", base: 1240 },
-  { name: "Sources", color: "#e6b765", base: 980 },
-  { name: "Models", color: "#c78522", base: 620 },
-  { name: "Briefings", color: "#a8793b", base: 410 },
-  { name: "Signals", color: "#e2ce9f", base: 300 },
+  { name: "Evidence", color: MINDPRINT_CHART_COLORS[0], base: 1240 },
+  { name: "Sources", color: MINDPRINT_CHART_COLORS[1], base: 980 },
+  { name: "Models", color: MINDPRINT_CHART_COLORS[2], base: 620 },
+  { name: "Briefings", color: MINDPRINT_CHART_COLORS[3], base: 410 },
+  { name: "Signals", color: MINDPRINT_CHART_COLORS[4], base: 300 },
 ];
 
 type Period = { name: string; mult: number };
