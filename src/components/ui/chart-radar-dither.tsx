@@ -82,11 +82,11 @@ function readTokens(): Tokens {
   const get = (name: string, fallback: string) =>
     cs.getPropertyValue(name).trim() || fallback;
   return {
-    fg: get("--foreground", "#ffffff"),
-    bg: get("--background", "#000000"),
-    muted: get("--ns-muted", "#e6e6e6"),
-    border: get("--border", "#ffffff"),
-    accent: get("--ns-accent", "#ffffff"),
+    fg: get("--fg", "#ffffff"),
+    bg: get("--bg", "#000000"),
+    muted: get("--fg-muted", "#e6e6e6"),
+    border: get("--line", "#ffffff"),
+    accent: get("--amber", "#ffffff"),
   };
 }
 
@@ -308,7 +308,7 @@ export function ChartRadarDither({
       ctx.stroke();
 
       // vertex dots + labels
-      ctx.font = `9.5px "GeistMono", ui-monospace, monospace`;
+      ctx.font = `9.5px "JetBrains Mono", ui-monospace, monospace`;
       ctx.textAlign = "center";
       axes.forEach((a, i) => {
         const isActive = hoverIndex === i;
