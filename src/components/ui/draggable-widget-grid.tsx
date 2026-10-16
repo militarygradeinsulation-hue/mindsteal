@@ -631,7 +631,7 @@ const Widget = memo(function Widget({
 					bounce: 0.12,
 					delay,
 				}}
-				className={`relative isolate flex h-full w-full flex-col overflow-hidden rounded-[var(--widget-radius)] bg-card text-card-foreground ring-inset transition-shadow duration-300 [clip-path:inset(0_round_var(--widget-radius))] ${
+				className={`relative isolate flex h-full w-full flex-col overflow-hidden rounded-[var(--widget-radius)] bg-card text-card-foreground ring-1 ring-line/60 ring-inset transition-shadow duration-300 [clip-path:inset(0_round_var(--widget-radius))] ${
 					landed ? 'ring-2 ring-foreground/40' : 'ring-1 ring-border'
 				}`}>
 				{renderItem?.(item as never, sizeOf(w, h))}

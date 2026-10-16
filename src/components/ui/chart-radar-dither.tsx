@@ -82,10 +82,10 @@ function readTokens(): Tokens {
   const get = (name: string, fallback: string) =>
     cs.getPropertyValue(name).trim() || fallback;
   return {
-    fg: get("--foreground", "#171717"),
-    bg: get("--background", "#ffffff"),
-    muted: get("--ns-muted", "#4d4d4d"),
-    border: get("--border", "#ebebeb"),
+    fg: get("--foreground", "#f4f0e9"),
+    bg: get("--background", "#111317"),
+    muted: get("--ns-muted", "#c3c3c0"),
+    border: get("--border", "#c78522"),
     accent: get("--ns-accent", "#f4a125"),
   };
 }
@@ -94,10 +94,10 @@ function useTokens(): Tokens {
   const [tokens, setTokens] = useState<Tokens>(() =>
     typeof document === "undefined"
       ? {
-          fg: "#171717",
-          bg: "#ffffff",
-          muted: "#4d4d4d",
-          border: "#ebebeb",
+          fg: "#f4f0e9",
+          bg: "#111317",
+          muted: "#c3c3c0",
+          border: "#c78522",
           accent: "#f4a125",
         }
       : readTokens(),
@@ -351,7 +351,7 @@ export function ChartRadarDither({
 
   return (
     <figure
-      className={`ns-crd inline-block ${className}`}
+      className={`ns-crd inline-block text-fg ${className}`}
       aria-label={`${title}, radar chart`}
     >
       <style>{CSS}</style>

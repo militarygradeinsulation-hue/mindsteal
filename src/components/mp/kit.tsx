@@ -11,7 +11,7 @@ import { HelpCircle } from "lucide-react";
 
 export function Panel({ title, eyebrow, action, children, className, id }: { title?: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={cn("border border-line bg-panel/80 rounded-md", className)}>
+    <section id={id} className={cn("ms-surface", className)}>
       {(title || eyebrow || action) && (
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">
           <div>
@@ -67,7 +67,7 @@ export function DemoBadge() {
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="border border-line bg-panel/80 rounded-md px-5 py-4">
+    <div className="ms-surface px-5 py-4">
       <div className="eyebrow">{label}</div>
       <div className="mt-2 font-display text-3xl font-light">{value}</div>
       {hint && <div className="mt-1 text-xs text-fg-dim">{hint}</div>}
@@ -217,7 +217,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-export const btn = "inline-flex items-center justify-center gap-2 rounded-sm px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none";
-export const btnPrimary = cn(btn, "bg-amber text-primary-foreground hover:bg-gold-2");
-export const btnGhost = cn(btn, "border border-line-strong text-fg hover:border-amber/60 hover:bg-amber/5");
-export const inputCls = "w-full rounded-sm border border-line-strong bg-panel-2 px-3 py-2 text-sm placeholder:text-fg-dim focus:border-amber focus:outline-none";
+export const btn = "ms-action px-3.5 py-2 transition-colors disabled:opacity-50 disabled:pointer-events-none";
+export const btnPrimary = cn(btn, "ms-action-primary");
+export const btnGhost = cn(btn, "hover:border-amber/60");
+export const inputCls = "ms-field w-full px-3 py-2 text-sm placeholder:text-fg-dim focus:border-amber focus:outline-none";

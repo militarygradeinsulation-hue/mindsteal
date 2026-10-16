@@ -1,17 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Printer, ArrowLeft, Sun, Moon, Volume2, Pause, Play, Square } from "lucide-react";
+import { Printer, ArrowLeft, Volume2, Pause, Play, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { MeetingBrief } from "@/components/mp/brief";
+import ChartRadarDither from "@/components/ui/chart-radar-dither";
+import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
+import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
 import { buildModel } from "@/lib/mindprint/model";
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
-import { hydrateStore, setState, useStore } from "@/lib/mindprint/store";
+import { hydrateStore, useStore } from "@/lib/mindprint/store";
 import { cn, printPage, autoPrint } from "@/lib/utils";
 
 export const Route = createFileRoute("/reports/$id")({
@@ -29,7 +32,7 @@ export const Route = createFileRoute("/reports/$id")({
 });
 
 function ReportHeading({ n, t, active, paused, onListen }: { n: string; t: string; active: boolean; paused: boolean; onListen: (section: HTMLElement, key: string) => void }) {
-  return <div className="mb-4 mt-2 flex flex-wrap items-center gap-3 border-b border-line-strong pb-2">
+  return <div className="ms-report-heading mb-4 mt-2 flex flex-wrap items-center gap-3 border-b border-line-strong pb-2">
     <span className="font-mono text-xs text-amber">{n}</span>
     <h2 className="min-w-0 flex-1 font-display text-2xl font-light">{t}</h2>
     <Button type="button" size="sm" variant="outline" className="no-print shrink-0" aria-label={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} title={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} onClick={(event) => {
@@ -101,9 +104,22 @@ function Report() {
   };
   const rep = useStore((s) => s.reports.find((r) => r.id === id));
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
-  const mode = useStore((s) => s.settings.printMode);
   const about = useStore((s) => s.settings.aboutMe);
   const m = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
+  // Existing saved reports retain their original record/version IDs. This
+  // renderer applies the current Aetheris visual system when they are opened.
+  const evidenceMix = useMemo<Plan[]>(() => {
+    if (!mp) return [];
+    const counts = new Map<string, number>();
+    for (const e of mp.evidence) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8)
+      .map(([name, base], index) => ({
+        name: name.replace(/\b\w/g, (l) => l.toUpperCase()),
+        base,
+        color: MINDPRINT_CHART_COLORS[index % MINDPRINT_CHART_COLORS.length],
+      }));
+  }, [mp]);
+
   if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
   const why = whyEngine(m, mp, mp.aboutMe ?? about);
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
@@ -111,15 +127,15 @@ function Report() {
 
   return (
     <ExplainProvider>
-      <div className={cn("min-h-screen bg-background text-foreground", mode === "light" && "report-light")}>
-        <div className="no-print sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel px-6 py-3">
+      <div className="ms-report min-h-screen bg-background text-foreground">
+        <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
-          <button className={cn(btnGhost, "ml-auto")} onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, printMode: mode === "dark" ? "light" : "dark" } }))}>{mode === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{mode === "dark" ? "Light print mode" : "Dark print mode"}</button>
+          <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">AETHERIS / BRANDED REPORT</span>
           <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
         </div>
-        <div className="mx-auto max-w-5xl space-y-10 px-6 py-10">
-          <section className="print-page flex min-h-[80vh] flex-col justify-between rounded-md border border-line bg-panel p-10 forensic-grid">
+        <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
+          <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 forensic-grid md:p-10">
             <div className="font-mono text-xs tracking-[0.3em] text-amber">AETHERIS · MINDPRINT INTELLIGENCE REPORT</div>
             <div>
               <div className="eyebrow">Subject</div>
@@ -136,21 +152,36 @@ function Report() {
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
           </section>
 
-          <section><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
-          {mp.dossier && <section><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
-          <section><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
-          <section><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
-          <section><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>
-          <section><H n="05" t="Trust Architecture" /><M.TrustArchitecture m={m} /></section>
-          <section><H n="06" t="Evidence Ledger Summary" /><div className="grid gap-6 md:grid-cols-2"><M.ConfidenceBySource m={m} /><M.AttentionMap m={m} /></div><div className="mt-6"><M.CoverageMatrix m={m} mp={mp} /></div></section>
-          <section><H n="07" t="Why Me / Why Them / Why Now" /><div className="grid gap-4 md:grid-cols-3">{([["Why Them", why.whyThem], ["Why Me", why.whyMe], ["Why Now", why.whyNow]] as const).map(([t, items]) => <div key={t} className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2 text-amber">{t}</div>{items.map((i) => <p key={i.text} className="mb-2 text-sm">{i.text} <span className="font-mono text-[10px] text-fg-dim">[{i.evidence.length} ev]</span></p>)}</div>)}</div></section>
-          <section className="print-page"><H n="08" t="Meeting Strategy" /><MeetingBrief mp={mp} m={m} /></section>
-          <section><H n="09" t="Questions & Objections" /><div className="space-y-2">{predictQuestions(m).map((q) => <div key={q.category} className="flex justify-between border-b border-line py-2 text-sm"><span><span className="eyebrow mr-2 text-amber">{q.category}</span>{q.question}</span><ConfidenceBadge score={q.claim.confidence.score} /></div>)}</div></section>
-          <section><H n="10" t="Message Strategy" /><div className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2">Evidence-first structure</div><pre className="whitespace-pre-wrap font-sans text-sm">{msg.text}</pre><ul className="mt-2 text-xs text-fg-muted">{msg.reasons.map((r) => <li key={r}>› {r}</li>)}</ul></div></section>
-          <section><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
+          <section className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
+          {mp.dossier && <section className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
+
+          {m.evidenceCount > 0 && <section className="ms-report-section">
+            <H n="01c" t="Evidence Visualization" />
+            <p className="mb-4 text-sm text-fg-muted">Observed evidence grouped by category, alongside relative signal strength. Descriptive only; not a diagnostic or psychometric assessment.</p>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div className="min-w-0">
+                <DitherDonutChart data={evidenceMix} title="Evidence distribution" description="Recorded evidence from this Mindprint" />
+              </div>
+              <div className="ms-surface min-w-0 p-4">
+                {m.thinking.filter(t => t.claim.evidence.length).length >= 3
+                  ? <ChartRadarDither title="Observed thinking signals" data={m.thinking.filter(t => t.claim.evidence.length).slice(0, 8).map(t => ({ label: t.label, value: t.strength, max: 100 }))} />
+                  : <div className="p-6 text-sm text-fg-muted">Not enough independent thinking signals for a radar chart.</div>}
+              </div>
+            </div>
+          </section>}
+          <section className="ms-report-section"><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
+          <section className="ms-report-section"><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
+          <section className="ms-report-section"><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>
+          <section className="ms-report-section"><H n="05" t="Trust Architecture" /><M.TrustArchitecture m={m} /></section>
+          <section className="ms-report-section"><H n="06" t="Evidence Ledger Summary" /><div className="grid gap-6 md:grid-cols-2"><M.ConfidenceBySource m={m} /><M.AttentionMap m={m} /></div><div className="mt-6"><M.CoverageMatrix m={m} mp={mp} /></div></section>
+          <section className="ms-report-section"><H n="07" t="Why Me / Why Them / Why Now" /><div className="grid gap-4 md:grid-cols-3">{([["Why Them", why.whyThem], ["Why Me", why.whyMe], ["Why Now", why.whyNow]] as const).map(([t, items]) => <div key={t} className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2 text-amber">{t}</div>{items.map((i) => <p key={i.text} className="mb-2 text-sm">{i.text} <span className="font-mono text-[10px] text-fg-dim">[{i.evidence.length} ev]</span></p>)}</div>)}</div></section>
+          <section className="ms-report-section print-page"><H n="08" t="Meeting Strategy" /><MeetingBrief mp={mp} m={m} /></section>
+          <section className="ms-report-section"><H n="09" t="Questions & Objections" /><div className="space-y-2">{predictQuestions(m).map((q) => <div key={q.category} className="flex justify-between border-b border-line py-2 text-sm"><span><span className="eyebrow mr-2 text-amber">{q.category}</span>{q.question}</span><ConfidenceBadge score={q.claim.confidence.score} /></div>)}</div></section>
+          <section className="ms-report-section"><H n="10" t="Message Strategy" /><div className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2">Evidence-first structure</div><pre className="whitespace-pre-wrap font-sans text-sm">{msg.text}</pre><ul className="mt-2 text-xs text-fg-muted">{msg.reasons.map((r) => <li key={r}>› {r}</li>)}</ul></div></section>
+          <section className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
             <div className="mt-4 eyebrow mb-1">Blind spots</div><ul className="text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul>
             <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>
-          <section><H n="12" t="Appendix: Evidence" /><div className="grid gap-2 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
+          <section className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="grid gap-2 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
         </div>
       </div>
     </ExplainProvider>
