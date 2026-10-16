@@ -15,7 +15,7 @@ const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, err
 type Hit = { url: string; title?: string; description?: string; markdown?: string };
 // Rotates through configured Firecrawl keys: when one runs out of credits (402), the next key takes over automatically.
 function keyRing(): { keys: string[]; i: number } {
-  const keys = [process.env["FIRECRAWL_API_KEY"], process.env["FIRECRAWL_API_KEY_1"], process.env["FIRECRAWL_API_KEY_2"]].filter((k): k is string => !!k);
+  const keys = [process.env["FIRECRAWL_API_KEY_2"], process.env["FIRECRAWL_API_KEY"], process.env["FIRECRAWL_API_KEY_1"]].filter((k): k is string => !!k);
   return { keys, i: 0 };
 }
 async function search(query: string, ring: { keys: string[]; i: number }, limit: number, scrape: boolean): Promise<Hit[] | { failed: number }> {
