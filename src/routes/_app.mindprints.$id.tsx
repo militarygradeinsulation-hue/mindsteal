@@ -16,6 +16,7 @@ import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { GOALS, type Goal, type Mindprint, type StakeholderRole } from "@/lib/mindprint/types";
 import { SCORING } from "@/lib/mindprint/scoring";
 import { cn } from "@/lib/utils";
+import ChartRadarDither from "@/components/ui/chart-radar-dither";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
   head: () => ({
@@ -108,6 +109,13 @@ function Profile() {
             ))}
           </TabsList>
           <TabsContent value="model" className="mt-6 space-y-6">
+             {m.thinking.filter(t => t.claim.evidence.length > 0).length >= 3 && (
+               <Panel eyebrow="Signal geometry · Observational" title="Evidence-backed thinking patterns">
+                 <p className="mb-3 text-xs text-fg-muted">Relative strength from recorded observations. Not a personality diagnosis or psychometric test.</p>
+                 <ChartRadarDither title="Thinking signal strength" data={m.thinking.filter(t => t.claim.evidence.length > 0).slice(0, 8).map(t => ({ label: t.label, value: t.strength, max: 100 }))} />
+               </Panel>
+             )}
+
             <M.CommunicationDNA m={m} /><M.ThinkingArchitecture m={m} /><M.DecisionArchitecture m={m} /><M.TrustArchitecture m={m} />
             <div className="grid gap-6 xl:grid-cols-2"><M.AttentionMap m={m} /><M.PrioritySignals m={m} /></div>
             <M.LanguageFingerprint m={m} /><M.FrictionMap m={m} /><M.RiskChange m={m} /><M.LeadershipSignals m={m} /><M.ContradictionEngine m={m} /><M.ProofPreferences m={m} />

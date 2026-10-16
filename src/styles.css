@@ -72,6 +72,11 @@
   --ok: #7fb38a;
   --warn: #dd9324;
   --danger: #d96552;
+  --foreground: var(--fg);
+  --background: var(--bg);
+  --border: var(--line);
+  --ns-accent: var(--amber);
+  --ns-muted: var(--fg-muted);
 }
 
 .report-light {
@@ -142,3 +147,11 @@
   .print-page { break-after: page; }
   @page { margin: 14mm; }
 }
+
+/* Unified forensic intelligence controls */
+.ms-option-panel { border: 1px solid var(--line-strong); border-radius: 12px; background: radial-gradient(circle at 10% 50%,rgba(244,161,37,.075),transparent 60%),var(--panel-2);box-shadow:inset 0 0 28px rgba(0,0,0,.13); }
+.ms-wheel-target { height:42px;border-top:1px solid rgba(244,161,37,.24);border-bottom:1px solid rgba(244,161,37,.24);background:linear-gradient(90deg,rgba(244,161,37,.11),transparent 95%);border-radius:5px; }
+.ms-workspace-widget {width:100%;height:100%;min-height:0;overflow:hidden;color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 12px 24px rgba(0,0,0,.12);}
+.ms-workspace-widget:focus-within{border-color:var(--amber);}
+.ms-workspace-caption {font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-muted);}
+@media (prefers-reduced-motion: reduce){.ms-option-panel *,.ms-workspace-widget *{animation-duration:.01ms!important;transition-duration:.01ms!important;}}

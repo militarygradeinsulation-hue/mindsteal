@@ -13,6 +13,7 @@ import { Sparkles } from "lucide-react";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { GOALS, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
+import OptionWheel from "@/components/ui/option-wheel";
 
 export const Route = createFileRoute("/_app/scan")({
   validateSearch: (s: Record<string, unknown>): { sample?: number } => ({ sample: s.sample ? Number(s.sample) : undefined }),
@@ -238,8 +239,23 @@ function Scan() {
 
         <div className="space-y-6">
           <Panel title="Goal & depth" eyebrow="05">
-            <div className="grid grid-cols-2 gap-1.5">{GOALS.map((g) => <button key={g} onClick={() => setGoal(g)} className={cn("rounded-sm border px-2 py-2 text-xs", goal === g ? "border-amber bg-amber/10 text-amber" : "border-line-strong text-fg-muted hover:border-amber/40")}>{g}</button>)}</div>
-            <div className="mt-4 grid grid-cols-3 gap-1.5">{DEPTHS.map((d) => <button key={d} onClick={() => setDepth(d)} className={cn("rounded-sm border px-2 py-2 text-[11px]", depth === d ? "border-amber bg-amber/10 text-amber" : "border-line-strong text-fg-muted")}>{d}</button>)}</div>
+            <p className="mb-3 text-xs leading-relaxed text-fg-muted">Scroll, drag, or use arrow keys. The amber band identifies the active choice.</p>
+             <div className="space-y-4">
+               <div>
+                 <div className="mb-2 flex items-center justify-between"><span className="eyebrow text-amber">Objective</span><span className="font-mono text-[11px] text-amber">{goal}</span></div>
+                 <div className="ms-option-panel relative h-48 overflow-hidden">
+                   <div className="ms-wheel-target pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2" />
+                   <OptionWheel items={[...GOALS]} defaultSelected={GOALS.indexOf(goal)} onChange={(_, value) => setGoal(value as Goal)} fontSize={1.18} spacing={2.2} tilt={6} curve={0.6} blur={0.5} fade={0.22} minOpacity={0.2} smoothing={140} inset={18} className="z-10" aria-label="Select scan objective" />
+                 </div>
+               </div>
+               <div>
+                 <div className="mb-2 flex items-center justify-between"><span className="eyebrow text-amber">Analysis depth</span><span className="font-mono text-[11px] text-amber">{depth}</span></div>
+                 <div className="ms-option-panel relative h-44 overflow-hidden">
+                   <div className="ms-wheel-target pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2" />
+                   <OptionWheel items={DEPTHS} defaultSelected={DEPTHS.indexOf(depth)} onChange={(_, value) => setDepth(value as Depth)} fontSize={1.05} spacing={2.35} tilt={5} curve={0.55} blur={0.35} fade={0.28} minOpacity={0.23} smoothing={140} inset={18} className="z-10" aria-label="Select analysis depth" />
+                 </div>
+               </div>
+             </div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
             <button className={cn(btnPrimary, "mt-4 w-full")} onClick={run}>{hasContent ? "Run analysis" : "Save without evidence"}</button>
