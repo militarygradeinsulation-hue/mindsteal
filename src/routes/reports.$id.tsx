@@ -114,7 +114,7 @@ function Report() {
     for (const e of mp.evidence) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8)
       .map(([name, base], index) => ({
-        name: name.replace(/\\b\\w/g, (l) => l.toUpperCase()),
+        name: name.replace(/\b\w/g, (l) => l.toUpperCase()),
         base,
         color: MINDPRINT_CHART_COLORS[index % MINDPRINT_CHART_COLORS.length],
       }));
