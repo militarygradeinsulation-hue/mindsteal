@@ -13,14 +13,27 @@ const FC = "https://api.firecrawl.dev/v2";
 const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null });
 
 type Hit = { url: string; title?: string; description?: string; markdown?: string };
-async function search(query: string, key: string, limit: number, scrape: boolean): Promise<Hit[] | { failed: number }> {
-  const r = await fetch(`${FC}/search`, {
-    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, limit, timeout: 30000, ...(scrape ? { scrapeOptions: { formats: ["markdown"], onlyMainContent: true } } : {}) }),
-  });
-  const text = await r.text();
-  if (!r.ok) { console.error(`Firecrawl search [${r.status}]: ${text.slice(0, 300)}`); return { failed: r.status }; }
-  try { const j = JSON.parse(text); return (j?.data?.web ?? j?.data ?? []) as Hit[]; } catch { return []; }
+// Rotates through configured Firecrawl keys: when one runs out of credits (402), the next key takes over automatically.
+function keyRing(): { keys: string[]; i: number } {
+  const keys = [process.env["FIRECRAWL_API_KEY"], process.env["FIRECRAWL_API_KEY_1"], process.env["FIRECRAWL_API_KEY_2"]].filter((k): k is string => !!k);
+  return { keys, i: 0 };
+}
+async function search(query: string, ring: { keys: string[]; i: number }, limit: number, scrape: boolean): Promise<Hit[] | { failed: number }> {
+  for (let attempt = 0; attempt < ring.keys.length; attempt++) {
+    const key = ring.keys[ring.i];
+    const r = await fetch(`${FC}/search`, {
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, limit, timeout: 30000, ...(scrape ? { scrapeOptions: { formats: ["markdown"], onlyMainContent: true } } : {}) }),
+    });
+    const text = await r.text();
+    if (!r.ok) {
+      console.error(`Firecrawl search [${r.status}] key#${ring.i}: ${text.slice(0, 300)}`);
+      if (r.status === 402 && ring.i < ring.keys.length - 1) { ring.i++; console.log(`[autofill] key #${ring.i - 1} out of credits — switching to key #${ring.i}`); continue; }
+      return { failed: r.status };
+    }
+    try { const j = JSON.parse(text); return (j?.data?.web ?? j?.data ?? []) as Hit[]; } catch { return []; }
+  }
+  return { failed: 402 };
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
