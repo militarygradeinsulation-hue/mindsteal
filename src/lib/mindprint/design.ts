@@ -1,8 +1,8 @@
-/** The canonical MINDPRINT/Aetheris chart palette.
- * Keep aligned with --chart-1…--chart-8 in src/styles.css.
- * Canvas paint requires resolved hex colors rather than CSS var() strings.
+/** Canonical black/white stencil chart palette from the provided Aetheris
+ * visual reference. Canvas painters need literal colors rather than CSS vars.
+ * Different values are differentiated by monochrome luminance and labels.
  */
 export const MINDPRINT_CHART_COLORS = [
-  "#f4a125", "#e6b765", "#c78522", "#a8793b",
-  "#e2ce9f", "#8e876f", "#bb9d70", "#8d99a6",
+  "#ffffff", "#e6e6e6", "#cccccc", "#b3b3b3",
+  "#999999", "#808080", "#666666", "#4d4d4d",
 ] as const;

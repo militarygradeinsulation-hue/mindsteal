@@ -243,12 +243,12 @@ function Mark({ size = 18 }: { size?: number }) {
 
 /* drawn portraits — greyscale, so they sit in the palette */
 const PORTRAITS = [
-  { hair: "short", beard: true, glasses: false, skin: "#b9b4ae", hairC: "#2b2a29", shirt: "#3a3a3a", bg: "#d9d6d2" },
-  { hair: "long", beard: false, glasses: false, skin: "#d6d0c9", hairC: "#8d7f6c", shirt: "#7b7b7b", bg: "#e6e3df" },
-  { hair: "buzz", beard: false, glasses: true, skin: "#a7a19a", hairC: "#3d3c3a", shirt: "#1f1f1f", bg: "#cfcfcf" },
-  { hair: "bun", beard: false, glasses: true, skin: "#9a8f84", hairC: "#1e1d1c", shirt: "#5a5a5a", bg: "#dedbd6" },
-  { hair: "curly", beard: false, glasses: false, skin: "#7f746a", hairC: "#1a1918", shirt: "#8a8a8a", bg: "#d3d0cb" },
-  { hair: "side", beard: true, glasses: true, skin: "#c7c0b8", hairC: "#5b5650", shirt: "#2c2c2c", bg: "#e1ded9" },
+  { hair: "short", beard: true, glasses: false, skin: "#b5b5b5", hairC: "#2a2a2a", shirt: "#3a3a3a", bg: "#d6d6d6" },
+  { hair: "long", beard: false, glasses: false, skin: "#d1d1d1", hairC: "#818181", shirt: "#7b7b7b", bg: "#e3e3e3" },
+  { hair: "buzz", beard: false, glasses: true, skin: "#a2a2a2", hairC: "#3c3c3c", shirt: "#1f1f1f", bg: "#cfcfcf" },
+  { hair: "bun", beard: false, glasses: true, skin: "#919191", hairC: "#1d1d1d", shirt: "#5a5a5a", bg: "#dbdbdb" },
+  { hair: "curly", beard: false, glasses: false, skin: "#767676", hairC: "#191919", shirt: "#8a8a8a", bg: "#d0d0d0" },
+  { hair: "side", beard: true, glasses: true, skin: "#c1c1c1", hairC: "#575757", shirt: "#2c2c2c", bg: "#dedede" },
 ]
 
 function Portrait({ index, size = 38, uid }: { index: number; size?: number; uid: string }) {
@@ -259,7 +259,7 @@ function Portrait({ index, size = 38, uid }: { index: number; size?: number; uid
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={p.bg} />
-          <stop offset="1" stopColor="#9d9a96" />
+          <stop offset="1" stopColor="#9a9a9a" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" fill={"url(#" + id + ")"} />
@@ -388,7 +388,7 @@ function FlowCard({ brand, features, uid, reduced, inView }: { brand: string; fe
                   </g>
                   <circle cx="11" cy="11" r="10.5" fill="none" stroke="var(--ib-paper)" strokeWidth="1.5" />
                 </svg>
-                <circle cx={m.x + 8} cy={m.y + 8} r="2.6" fill={i === 4 ? "var(--ib-faint)" : "#22c55e"} stroke="var(--ib-paper)" className={i === 4 ? undefined : "ib-presence"} />
+                <circle cx={m.x + 8} cy={m.y + 8} r="2.6" fill={i === 4 ? "var(--ib-faint)" : "#9b9b9b"} stroke="var(--ib-paper)" className={i === 4 ? undefined : "ib-presence"} />
                 <g className="ib-av-tip" transform={"translate(" + m.x + "," + (m.y - 18) + ")"}>
                   <rect x={-m.name.length * 2.45 - 6} y="-9" width={m.name.length * 4.9 + 12} height="14" rx="2" fill="var(--ib-inv)" />
                   <text x="0" y="1" textAnchor="middle" fontSize="7.5" fill="var(--ib-inv-ink)" fontFamily="var(--ib-sans)">
@@ -597,8 +597,8 @@ function InsightsCard({ copy, uid, reduced }: { copy: InkFeatures["insights"]; u
 }
 
 const IB_CSS = `
-.ib-root{--ib-page:var(--bg,#111317);--ib-hatch:rgba(244,161,37,.035);--ib-paper:var(--panel,#161a20);--ib-card:var(--panel-2,#1d222a);--ib-raise:var(--panel-3,#292f39);--ib-ink:var(--fg,#f4f0e9);--ib-soft:var(--fg-muted,#c3c3c0);--ib-muted:var(--fg-muted,#c3c3c0);--ib-faint:var(--fg-dim,#a5a8ad);--ib-line:var(--line,rgba(244,161,37,.18));--ib-line-strong:var(--line-strong,rgba(244,161,37,.42));--ib-bracket:var(--gold,#c78522);--ib-inv:var(--amber,#f4a125);--ib-inv-ink:#111317;--ib-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px -12px rgba(0,0,0,.12);--ib-sans:var(--font-sans,"Manrope"),ui-sans-serif,system-ui,sans-serif;--ib-mono:var(--font-mono,"JetBrains Mono"),ui-monospace,monospace;position:relative;width:100%;box-sizing:border-box;background-color:var(--ib-page);background-image:repeating-linear-gradient(135deg,var(--ib-hatch) 0 1px,transparent 1px 10px);color:var(--ib-ink);font-family:var(--ib-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding:28px clamp(10px,2.4vw,28px);transition:background-color .45s ease,color .45s ease}
-.ib-root[data-theme="dark"]{--ib-page:var(--bg,#111317);--ib-paper:var(--panel,#161a20);--ib-card:var(--panel-2,#1d222a);--ib-raise:var(--panel-3,#292f39);--ib-ink:var(--fg,#f4f0e9);--ib-muted:var(--fg-muted,#c3c3c0);--ib-faint:var(--fg-dim,#a5a8ad);--ib-line:var(--line,rgba(244,161,37,.18));--ib-line-strong:var(--line-strong,rgba(244,161,37,.42));--ib-bracket:var(--gold,#c78522);--ib-inv:var(--amber,#f4a125);--ib-inv-ink:#111317;--ib-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7)}
+.ib-root{--ib-page:var(--bg,#000000);--ib-hatch:rgba(255,255,255,.045);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-soft:var(--fg-muted,#e6e6e6);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--gold,#ffffff);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px -12px rgba(0,0,0,.12);--ib-sans:var(--font-sans,"Manrope"),ui-sans-serif,system-ui,sans-serif;--ib-mono:var(--font-mono,"JetBrains Mono"),ui-monospace,monospace;position:relative;width:100%;box-sizing:border-box;background-color:var(--ib-page);background-image:repeating-linear-gradient(135deg,var(--ib-hatch) 0 1px,transparent 1px 10px);color:var(--ib-ink);font-family:var(--ib-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding:28px clamp(10px,2.4vw,28px);transition:background-color .45s ease,color .45s ease}
+.ib-root[data-theme="dark"]{--ib-page:var(--bg,#000000);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--gold,#ffffff);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7)}
 .ib-root :where(*){box-sizing:border-box}
 .ib-root :focus-visible{outline:2px solid var(--ib-ink);outline-offset:2px}
 .ib-root :where(svg){display:block;max-width:none;flex:none}
@@ -626,7 +626,7 @@ const IB_CSS = `
 .ib-bento{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(22px,3cqw,34px)}
 @container (min-width:720px){.ib-bento{grid-template-columns:repeat(2,minmax(0,1fr))}.ib-wide{grid-column:1 / -1;width:min(100%,820px);justify-self:center}}
 .ib-card{background:linear-gradient(180deg,var(--ib-raise),var(--ib-card));border:1px solid var(--ib-line);padding:clamp(14px,2cqw,22px);display:flex;flex-direction:column;gap:14px;transition:border-color .3s,box-shadow .35s,background-color .45s}
-.ib-card:hover{border-color:var(--ib-line-strong);box-shadow:var(--ib-shadow)}
+.ib-card:hover{border-color:var(--ib-line-strong);box-shadow:none}
 .ib-card h3{font-size:13.5px;font-weight:600;letter-spacing:-.005em}
 .ib-card p{font-size:12.5px;line-height:1.55;color:var(--ib-muted);max-width:40ch}
 .ib-diagram{width:100%;height:auto;overflow:visible}
@@ -666,3 +666,5 @@ const IB_CSS = `
 
 // event alias lives after the JSX so the 21st CLI tokenizer stays linear
 type PointerSvgEv = React.PointerEvent<SVGSVGElement>
+
+/* Host design tokens control InkOrbit visuals; no separate palette. */

@@ -32,21 +32,21 @@ const GUARDRAILS = [
 
 function Methodology() {
   return (
-    <div className="min-h-screen bg-background forensic-grid">
-      <header className="flex items-center justify-between px-6 py-5 md:px-10"><Logo /><Link to="/overview" className={btnPrimary}>Enter console</Link></header>
+    <div className="min-h-screen bg-black">
+      <header className="flex items-center justify-between border-b border-white px-6 py-5 md:px-10"><Logo /><Link to="/overview" className={btnPrimary}>Enter console</Link></header>
       <main className="mx-auto max-w-4xl px-6 pb-20">
-        <div className="eyebrow mb-3 text-amber">Methodology</div>
-        <h1 className="font-display text-4xl font-light md:text-5xl">How a Mindprint is built</h1>
+        <div className="ms-stencil-label mb-5">Methodology</div>
+        <h1 className="ms-stencil-heading text-4xl md:text-5xl">How a Mindprint is built</h1>
         <p className="mt-4 text-fg-muted">Observable professional communication becomes an evidence ledger. Patterns across that ledger become hypotheses. Each hypothesis is scored for how well the evidence supports it.</p>
 
-        <ol className="mt-10 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2">
+        <ol className="mt-10 grid gap-px overflow-hidden border border-white bg-line sm:grid-cols-2">
           {["Intake", "Normalize", "Extract signals", "Cluster patterns", "Detect contradictions", "Calculate confidence", "Build behavioral model", "Goal-specific strategy", "Conversation & meeting prep", "Save Mindprint"].map((s, i) => (
             <li key={s} className="flex gap-4 bg-panel p-4"><span className="font-mono text-amber">{String(i + 1).padStart(2, "0")}</span>{s}</li>
           ))}
         </ol>
 
-        <h2 className="mt-14 font-display text-2xl font-light">Confidence scoring</h2>
-        <pre className="mt-4 overflow-x-auto rounded-md border border-line bg-panel p-5 font-mono text-xs leading-relaxed text-fg-muted">{`contribution = base weight × source reliability × recency × observation type
+        <h2 className="mt-14 ms-stencil-heading text-2xl">Confidence scoring</h2>
+        <pre className="mt-4 overflow-x-auto border border-white bg-panel p-5 font-mono text-xs leading-relaxed text-fg-muted">{`contribution = base weight × source reliability × recency × observation type
 claim score  = saturate(Σ contribution × repetition × cross-source agreement)
              − contradiction penalty   → clamped 0–100
 
@@ -58,8 +58,8 @@ contradiction       −${SCORING.contradictionPenaltyPerRecord} per record, max 
 Labels: Emerging < ${SCORING.thresholds.moderate} ≤ Moderate < ${SCORING.thresholds.strong} ≤ Strong < ${SCORING.thresholds.veryStrong} ≤ Very Strong`}</pre>
         <p className="mt-3 text-sm text-fg-muted">Scores express model confidence and relative signal strength. They are not scientific measurements of a person.</p>
 
-        <h2 className="mt-14 font-display text-2xl font-light">Guardrails</h2>
-        <div className="mt-4 space-y-px overflow-hidden rounded-md border border-line bg-line">
+        <h2 className="mt-14 ms-stencil-heading text-2xl">Guardrails</h2>
+        <div className="mt-4 space-y-px overflow-hidden border border-white bg-line">
           {GUARDRAILS.map(([t, d]) => <div key={t} className="bg-panel p-5"><div className="font-medium">{t}</div><p className="mt-1 text-sm text-fg-muted">{d}</p></div>)}
         </div>
       </main>
