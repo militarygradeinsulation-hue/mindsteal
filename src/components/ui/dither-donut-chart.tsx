@@ -247,7 +247,7 @@ export function DitherDonutChart({
         ctx.clip();
 
         ctx.globalAlpha = isHovered ? 1.0 : isAnyHovered ? 0.3 * 0.72 : 0.72;
-        ctx.fillStyle = plans[i]?.color ?? "#f4a125";
+        ctx.fillStyle = plans[i]?.color ?? "#ffffff";
 
         if (isHovered) {
           ctx.shadowColor = hexToRgba(plans[i]?.color ?? "#f4a125", 0.55);
@@ -315,7 +315,7 @@ export function DitherDonutChart({
 
   return (
     <div
-      className={`ms-dither-chart relative w-full rounded-xl p-4 sm:p-6 transition-colors border ${
+      className={`ms-dither-chart relative w-full rounded-none p-4 sm:p-6 transition-colors border ${
         theme === "dark"
           ? "bg-panel border-line text-fg"
           : "bg-panel border-line text-fg"
@@ -325,7 +325,7 @@ export function DitherDonutChart({
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <div
-            className={`p-2 rounded-xl ${theme === "dark" ? "bg-amber/10 text-amber" : "bg-amber/10 text-amber"}`}
+            className={`p-2 rounded-xl ${theme === "dark" ? "bg-panel-2 text-white" : "bg-amber/10 text-amber"}`}
           >
             <Users className="w-4 h-4" />
           </div>
@@ -342,7 +342,7 @@ export function DitherDonutChart({
         {/* Period tabs are only for the original illustrative example */}
         {!data && (
         <div
-          className={`flex items-center p-1 rounded-full border text-xs font-medium ${
+          className={`flex items-center p-1 rounded-none border text-xs font-medium ${
             theme === "dark"
               ? "bg-panel-2 border-line-strong"
               : "bg-panel-2 border-line-strong"
@@ -355,10 +355,10 @@ export function DitherDonutChart({
               className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
                 periodIndex === idx
                   ? theme === "dark"
-                    ? "bg-amber text-primary-foreground"
+                    ? "bg-white text-black"
                     : "bg-amber text-primary-foreground"
                   : theme === "dark"
-                    ? "text-fg-muted hover:text-amber"
+                    ? "text-fg-muted hover:text-white"
                     : "text-fg-muted hover:text-amber"
               }`}
             >
@@ -391,9 +391,9 @@ export function DitherDonutChart({
                 className={`flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer border ${
                   isHovered
                     ? theme === "dark"
-                      ? "bg-amber/10 border-amber/40"
+                      ? "bg-white/10 border-white/70"
                       : "bg-amber/10 border-amber/40"
-                    : "border-transparent hover:bg-amber/5"
+                    : "border-transparent hover:bg-white/10"
                 }`}
               >
                 <div className="flex items-center gap-2.5">

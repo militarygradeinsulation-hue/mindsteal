@@ -30,11 +30,11 @@ export function Logo({ small }: { small?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-2.5">
       <svg viewBox="0 0 24 24" className={small ? "h-5 w-5" : "h-6 w-6"} aria-hidden>
-        <rect x="1" y="1" width="22" height="22" fill="none" stroke="var(--amber)" strokeWidth="1.5" />
-        <path d="M5 17V7l7 6 7-6v10" fill="none" stroke="var(--amber)" strokeWidth="1.5" />
+        <rect x="1" y="1" width="22" height="22" fill="none" stroke="var(--fg)" strokeWidth="1.5" />
+        <path d="M5 17V7l7 6 7-6v10" fill="none" stroke="var(--fg)" strokeWidth="1.5" />
       </svg>
       <span className="leading-none">
-        <span className="block font-mono text-[13px] font-semibold tracking-[0.28em]">MINDPRINT</span>
+        <span className="block font-display text-base tracking-[0.08em]">MINDPRINT</span>
         {!small && <span className="block font-mono text-[9px] tracking-[0.2em] text-fg-dim">BY AETHERIS</span>}
       </span>
     </Link>
@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {NAV.map((n) => {
         const active = path === n.to || path.startsWith(n.to + "/");
         return (
-          <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px] transition-colors", active ? "border-amber/35 bg-amber/10 text-amber" : "text-fg-muted hover:border-line hover:bg-panel-2 hover:text-fg")}>
+          <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px] transition-colors", active ? "border-white bg-white text-black" : "text-fg-muted hover:border-white hover:bg-panel-2 hover:text-white")}>
             <n.icon className="h-4 w-4" strokeWidth={1.5} />{n.label}
           </Link>
         );
@@ -69,10 +69,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <ExplainProvider>
-      <div className="min-h-screen bg-background forensic-grid">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-panel/95 lg:flex no-print">
+      <div className="min-h-screen bg-background">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/70 bg-black lg:flex no-print">
           <div className="px-6 py-5"><Logo /></div>
-          <div className="amber-rule mx-6 mb-4 opacity-40" />
+          <div className="ms-stencil-rule mx-6 mb-4" />
           <div className="flex-1 overflow-y-auto">{nav}</div>
           <div className="border-t border-line p-4 text-xs text-fg-dim">
             <Link to="/methodology" className="mb-2 flex items-center gap-2 hover:text-amber"><ShieldCheck className="h-3.5 w-3.5" />Methodology & guardrails</Link>
@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="lg:pl-60">
-          <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line glass px-4 py-3 md:px-8 no-print">
+          <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/70 bg-black/95 px-4 py-3 backdrop-blur-md md:px-8 no-print">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
             <div className="lg:hidden"><Logo small /></div>
             <button onClick={() => setOpen(true)} className="ms-field ml-auto flex w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">

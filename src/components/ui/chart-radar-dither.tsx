@@ -82,11 +82,11 @@ function readTokens(): Tokens {
   const get = (name: string, fallback: string) =>
     cs.getPropertyValue(name).trim() || fallback;
   return {
-    fg: get("--foreground", "#f4f0e9"),
-    bg: get("--background", "#111317"),
-    muted: get("--ns-muted", "#c3c3c0"),
-    border: get("--border", "#c78522"),
-    accent: get("--ns-accent", "#f4a125"),
+    fg: get("--foreground", "#ffffff"),
+    bg: get("--background", "#000000"),
+    muted: get("--ns-muted", "#e6e6e6"),
+    border: get("--border", "#ffffff"),
+    accent: get("--ns-accent", "#ffffff"),
   };
 }
 
@@ -94,11 +94,11 @@ function useTokens(): Tokens {
   const [tokens, setTokens] = useState<Tokens>(() =>
     typeof document === "undefined"
       ? {
-          fg: "#f4f0e9",
-          bg: "#111317",
-          muted: "#c3c3c0",
-          border: "#c78522",
-          accent: "#f4a125",
+          fg: "#ffffff",
+          bg: "#000000",
+          muted: "#e6e6e6",
+          border: "#ffffff",
+          accent: "#ffffff",
         }
       : readTokens(),
   );

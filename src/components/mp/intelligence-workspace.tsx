@@ -88,7 +88,7 @@ export function IntelligenceWorkspace({ models }: { models: Entry[] }) {
       <div className="flex items-center gap-2 text-xs text-fg-muted"><Grip size={14} className="text-amber"/> Drag to rearrange · Alt + arrow keys</div>
     </div>
     <DraggableWidgetGrid key={loaded ? "loaded" : "initial"} items={widgets} onChange={change} renderItem={renderItem}
-      maxColumns={4} cellSize={240} gap={12} radius={10} className="ms-intelligence-grid" />
+      maxColumns={4} cellSize={240} gap={12} radius={0} className="ms-intelligence-grid" />
   </section>;
 }
 
@@ -103,11 +103,11 @@ function EvidenceFlow({ sources, evidence, profiles }: { sources: number; eviden
   const a = useRef<HTMLDivElement>(null), b = useRef<HTMLDivElement>(null), c = useRef<HTMLDivElement>(null);
   return <div ref={container} className="relative flex h-full min-h-32 items-center justify-between gap-1">
     <div ref={a} className="relative z-10 w-[30%] rounded-md border border-line-strong bg-panel-2 p-2 text-center"><Database size={18} className="mx-auto text-amber"/><div className="mt-1 font-mono text-lg">{sources}</div><div className="text-[10px] text-fg-muted">Source types</div></div>
-    <ArrowRight size={12} className="shrink-0 text-amber/40"/>
+    <ArrowRight size={12} className="shrink-0 text-fg-dim"/>
     <div ref={b} className="relative z-10 w-[30%] rounded-md border border-line-strong bg-panel-2 p-2 text-center"><Activity size={18} className="mx-auto text-amber"/><div className="mt-1 font-mono text-lg">{evidence}</div><div className="text-[10px] text-fg-muted">Evidence</div></div>
     <ArrowRight size={12} className="shrink-0 text-amber/40"/>
     <div ref={c} className="relative z-10 w-[30%] rounded-md border border-line-strong bg-panel-2 p-2 text-center"><Layers size={18} className="mx-auto text-amber"/><div className="mt-1 font-mono text-lg">{profiles}</div><div className="text-[10px] text-fg-muted">Models</div></div>
-    <AnimatedBeam containerRef={container} fromRef={a} toRef={b} gradientStartColor="#c78522" gradientStopColor="#f4a125" pathColor="#c78522" pathOpacity={0.25} duration={2.8} />
-    <AnimatedBeam containerRef={container} fromRef={b} toRef={c} gradientStartColor="#c78522" gradientStopColor="#f4a125" pathColor="#c78522" pathOpacity={0.25} duration={2.8} delay={0.5}/>
+    <AnimatedBeam containerRef={container} fromRef={a} toRef={b} gradientStartColor="#e6e6e6" gradientStopColor="#ffffff" pathColor="#ffffff" pathOpacity={0.25} duration={2.8} />
+    <AnimatedBeam containerRef={container} fromRef={b} toRef={c} gradientStartColor="#e6e6e6" gradientStopColor="#ffffff" pathColor="#ffffff" pathOpacity={0.25} duration={2.8} delay={0.5}/>
   </div>;
 }

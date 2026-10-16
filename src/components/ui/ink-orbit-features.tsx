@@ -597,8 +597,8 @@ function InsightsCard({ copy, uid, reduced }: { copy: InkFeatures["insights"]; u
 }
 
 const IB_CSS = `
-.ib-root{--ib-page:var(--bg,#111317);--ib-hatch:rgba(244,161,37,.035);--ib-paper:var(--panel,#161a20);--ib-card:var(--panel-2,#1d222a);--ib-raise:var(--panel-3,#292f39);--ib-ink:var(--fg,#f4f0e9);--ib-soft:var(--fg-muted,#c3c3c0);--ib-muted:var(--fg-muted,#c3c3c0);--ib-faint:var(--fg-dim,#a5a8ad);--ib-line:var(--line,rgba(244,161,37,.18));--ib-line-strong:var(--line-strong,rgba(244,161,37,.42));--ib-bracket:var(--gold,#c78522);--ib-inv:var(--amber,#f4a125);--ib-inv-ink:#111317;--ib-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px -12px rgba(0,0,0,.12);--ib-sans:var(--font-sans,"Manrope"),ui-sans-serif,system-ui,sans-serif;--ib-mono:var(--font-mono,"JetBrains Mono"),ui-monospace,monospace;position:relative;width:100%;box-sizing:border-box;background-color:var(--ib-page);background-image:repeating-linear-gradient(135deg,var(--ib-hatch) 0 1px,transparent 1px 10px);color:var(--ib-ink);font-family:var(--ib-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding:28px clamp(10px,2.4vw,28px);transition:background-color .45s ease,color .45s ease}
-.ib-root[data-theme="dark"]{--ib-page:var(--bg,#111317);--ib-paper:var(--panel,#161a20);--ib-card:var(--panel-2,#1d222a);--ib-raise:var(--panel-3,#292f39);--ib-ink:var(--fg,#f4f0e9);--ib-muted:var(--fg-muted,#c3c3c0);--ib-faint:var(--fg-dim,#a5a8ad);--ib-line:var(--line,rgba(244,161,37,.18));--ib-line-strong:var(--line-strong,rgba(244,161,37,.42));--ib-bracket:var(--gold,#c78522);--ib-inv:var(--amber,#f4a125);--ib-inv-ink:#111317;--ib-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7)}
+.ib-root{--ib-page:var(--bg,#000000);--ib-hatch:rgba(255,255,255,.045);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-soft:var(--fg-muted,#e6e6e6);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--gold,#ffffff);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px -12px rgba(0,0,0,.12);--ib-sans:var(--font-sans,"Manrope"),ui-sans-serif,system-ui,sans-serif;--ib-mono:var(--font-mono,"JetBrains Mono"),ui-monospace,monospace;position:relative;width:100%;box-sizing:border-box;background-color:var(--ib-page);background-image:repeating-linear-gradient(135deg,var(--ib-hatch) 0 1px,transparent 1px 10px);color:var(--ib-ink);font-family:var(--ib-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding:28px clamp(10px,2.4vw,28px);transition:background-color .45s ease,color .45s ease}
+.ib-root[data-theme="dark"]{--ib-page:var(--bg,#000000);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--gold,#ffffff);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7)}
 .ib-root :where(*){box-sizing:border-box}
 .ib-root :focus-visible{outline:2px solid var(--ib-ink);outline-offset:2px}
 .ib-root :where(svg){display:block;max-width:none;flex:none}
@@ -626,7 +626,7 @@ const IB_CSS = `
 .ib-bento{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(22px,3cqw,34px)}
 @container (min-width:720px){.ib-bento{grid-template-columns:repeat(2,minmax(0,1fr))}.ib-wide{grid-column:1 / -1;width:min(100%,820px);justify-self:center}}
 .ib-card{background:linear-gradient(180deg,var(--ib-raise),var(--ib-card));border:1px solid var(--ib-line);padding:clamp(14px,2cqw,22px);display:flex;flex-direction:column;gap:14px;transition:border-color .3s,box-shadow .35s,background-color .45s}
-.ib-card:hover{border-color:var(--ib-line-strong);box-shadow:var(--ib-shadow)}
+.ib-card:hover{border-color:var(--ib-line-strong);box-shadow:none}
 .ib-card h3{font-size:13.5px;font-weight:600;letter-spacing:-.005em}
 .ib-card p{font-size:12.5px;line-height:1.55;color:var(--ib-muted);max-width:40ch}
 .ib-diagram{width:100%;height:auto;overflow:visible}
@@ -666,3 +666,5 @@ const IB_CSS = `
 
 // event alias lives after the JSX so the 21st CLI tokenizer stays linear
 type PointerSvgEv = React.PointerEvent<SVGSVGElement>
+
+/* Host design tokens control InkOrbit visuals; no separate palette. */

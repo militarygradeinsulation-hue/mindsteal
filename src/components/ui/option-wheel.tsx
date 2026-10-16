@@ -31,20 +31,7 @@ export type OptionWheelProps = Omit<ComponentProps<"div">, "onChange"> & {
   soundVolume?: number;
 };
 
-const DEFAULT_ITEMS = [
-  "Ambient",
-  "House",
-  "Techno",
-  "Jazz",
-  "Lo-Fi",
-  "Synthwave",
-  "Trance",
-  "Funk",
-  "Disco",
-  "Hip-Hop",
-  "Chillwave",
-  "Drum & Bass",
-];
+const DEFAULT_ITEMS = ["Observe", "Trace", "Model", "Review"];
 
 export default function OptionWheel({
   items = DEFAULT_ITEMS,

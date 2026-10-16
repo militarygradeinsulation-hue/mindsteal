@@ -31,7 +31,7 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
     <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="max-w-3xl">
         {eyebrow && <div className="eyebrow mb-2 text-amber/80">{eyebrow}</div>}
-        <h1 className="font-display text-3xl font-light tracking-tight md:text-4xl">{title}</h1>
+        <h1 className="ms-stencil-heading text-3xl md:text-4xl">{title}</h1>
         {description && <p className="mt-2 text-sm text-fg-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2 no-print">{actions}</div>}
@@ -69,7 +69,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   return (
     <div className="ms-surface px-5 py-4">
       <div className="eyebrow">{label}</div>
-      <div className="mt-2 font-display text-3xl font-light">{value}</div>
+      <div className="mt-2 font-display text-3xl">{value}</div>
       {hint && <div className="mt-1 text-xs text-fg-dim">{hint}</div>}
     </div>
   );
@@ -86,7 +86,7 @@ export function SignalBar({ label, value, claim, note }: { label: string; value:
         </span>
       </div>
       <div className="h-1.5 w-full rounded-full bg-panel-3">
-        <div className="h-full rounded-full bg-gradient-to-r from-gold to-amber" style={{ width: `${Math.max(2, value)}%` }} />
+        <div className="h-full rounded-full bg-white" style={{ width: `${Math.max(2, value)}%` }} />
       </div>
       {note && <div className="mt-1 text-xs text-fg-dim">{note}</div>}
     </div>
@@ -103,7 +103,7 @@ export function Spectrum({ left, right, position, claim }: { left: string; right
       </div>
       <div className="relative h-2 rounded-full bg-panel-3">
         <div className="absolute left-1/2 top-[-3px] h-[14px] w-px bg-line-strong" />
-        <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber bg-background shadow-[0_0_12px_rgba(244,161,37,0.5)]" style={{ left: `${position}%` }} />
+        <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 border-2 border-white bg-background shadow-none" style={{ left: `${position}%` }} />
       </div>
       <p className="mt-2 text-xs text-fg-muted">{claim.statement}</p>
     </div>
@@ -211,7 +211,7 @@ export function Initials({ name, className }: { name: string; className?: string
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="rounded-md border border-dashed border-line-strong p-10 text-center">
-      <div className="font-display text-xl font-light">{title}</div>
+      <div className="ms-stencil-heading text-xl">{title}</div>
       {children && <div className="mt-2 text-sm text-fg-muted">{children}</div>}
     </div>
   );
