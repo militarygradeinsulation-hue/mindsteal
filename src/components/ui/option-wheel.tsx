@@ -50,8 +50,8 @@ export default function OptionWheel({
   items = DEFAULT_ITEMS,
   defaultSelected = 3,
   onChange,
-  textColor = "#b7b4ae",
-  activeColor = "#f4a125",
+  textColor = "var(--fg-muted)",
+  activeColor = "var(--amber)",
   side = "left",
   fontSize = 1.5,
   spacing = 1.4,
@@ -320,7 +320,7 @@ export default function OptionWheel({
       ref={rootRef}
       role="listbox"
       tabIndex={0}
-      aria-label="Option wheel"
+      aria-label={props["aria-label"] ?? "Option wheel"}
       className={cn(
         "relative w-full h-full overflow-hidden select-none touch-none outline-none",
         isDragging ? "cursor-grabbing" : "cursor-grab",
@@ -339,8 +339,8 @@ export default function OptionWheel({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
-      onKeyDown={handleKeyDown}
       {...props}
+      onKeyDown={handleKeyDown}
     >
       {items.map((label, index) => (
         <div

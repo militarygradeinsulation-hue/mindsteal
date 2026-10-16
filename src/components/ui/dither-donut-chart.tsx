@@ -10,11 +10,11 @@ import { useCanvasSetup } from "@/components/ui/dither-donut-chart-utils/use-can
 
 export type Plan = { name: string; color: string; base: number };
 const PLANS: Plan[] = [
-  { name: "Unlimited", color: "#FFFFFF", base: 1240 },
-  { name: "30-day pass", color: "#E2E8F0", base: 980 },
-  { name: "10-class pack", color: "#CBD5E1", base: 620 },
-  { name: "Drop-in", color: "#94A3B8", base: 410 },
-  { name: "Student", color: "#64748B", base: 300 },
+  { name: "Evidence", color: "#f4a125", base: 1240 },
+  { name: "Sources", color: "#e6b765", base: 980 },
+  { name: "Models", color: "#c78522", base: 620 },
+  { name: "Briefings", color: "#a8793b", base: 410 },
+  { name: "Signals", color: "#e2ce9f", base: 300 },
 ];
 
 type Period = { name: string; mult: number };
@@ -314,10 +314,10 @@ export function DitherDonutChart({
 
   return (
     <div
-      className={`relative w-full rounded-3xl p-6 transition-colors border ${
+      className={`ms-dither-chart relative w-full rounded-xl p-4 sm:p-6 transition-colors border ${
         theme === "dark"
           ? "bg-panel border-line text-fg"
-          : "bg-card border-border text-foreground shadow-lg"
+          : "bg-panel border-line text-fg"
       }`}
     >
       {/* Header */}
@@ -331,7 +331,7 @@ export function DitherDonutChart({
           <div>
             <h4 className="text-sm font-bold">{title}</h4>
             <p
-              className={`text-[11px] ${theme === "dark" ? "text-neutral-400" : "text-neutral-500"}`}
+              className={`text-[11px] ${theme === "dark" ? "text-fg-muted" : "text-fg-muted"}`}
             >
               {description}
             </p>
@@ -343,8 +343,8 @@ export function DitherDonutChart({
         <div
           className={`flex items-center p-1 rounded-full border text-xs font-medium ${
             theme === "dark"
-              ? "bg-[#131313] border-white/10"
-              : "bg-neutral-100 border-neutral-200"
+              ? "bg-panel-2 border-line-strong"
+              : "bg-panel-2 border-line-strong"
           }`}
         >
           {PERIODS.map((p, idx) => (
@@ -357,8 +357,8 @@ export function DitherDonutChart({
                     ? "bg-amber text-primary-foreground"
                     : "bg-amber text-primary-foreground"
                   : theme === "dark"
-                    ? "text-neutral-400 hover:text-white"
-                    : "text-neutral-600 hover:text-black"
+                    ? "text-fg-muted hover:text-amber"
+                    : "text-fg-muted hover:text-amber"
               }`}
             >
               {p.name}
@@ -390,9 +390,9 @@ export function DitherDonutChart({
                 className={`flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer border ${
                   isHovered
                     ? theme === "dark"
-                      ? "bg-white/10 border-white/20"
-                      : "bg-neutral-100 border-neutral-300"
-                    : "border-transparent hover:bg-white/5"
+                      ? "bg-amber/10 border-amber/40"
+                      : "bg-amber/10 border-amber/40"
+                    : "border-transparent hover:bg-amber/5"
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -404,12 +404,12 @@ export function DitherDonutChart({
                 </div>
                 <div className="flex items-center gap-3 text-xs">
                   <span
-                    className={`font-semibold ${theme === "dark" ? "text-neutral-300" : "text-neutral-700"}`}
+                    className={`font-semibold ${theme === "dark" ? "text-fg" : "text-fg"}`}
                   >
                     {val.toLocaleString()}
                   </span>
                   <span
-                    className={`text-[10px] w-8 text-right font-mono ${theme === "dark" ? "text-neutral-500" : "text-neutral-400"}`}
+                    className={`text-[10px] w-8 text-right font-mono ${theme === "dark" ? "text-fg-muted" : "text-fg-muted"}`}
                   >
                     {pct}%
                   </span>
