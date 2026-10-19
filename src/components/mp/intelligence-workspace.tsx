@@ -107,7 +107,7 @@ function EvidenceFlow({ sources, evidence, profiles }: { sources: number; eviden
     <div ref={b} className="relative z-10 w-[30%] rounded-md border border-line-strong bg-panel-2 p-2 text-center"><Activity size={18} className="mx-auto text-amber"/><div className="mt-1 font-mono text-lg">{evidence}</div><div className="text-[10px] text-fg-muted">Evidence</div></div>
     <ArrowRight size={12} className="shrink-0 text-amber/40"/>
     <div ref={c} className="relative z-10 w-[30%] rounded-md border border-line-strong bg-panel-2 p-2 text-center"><Layers size={18} className="mx-auto text-amber"/><div className="mt-1 font-mono text-lg">{profiles}</div><div className="text-[10px] text-fg-muted">Models</div></div>
-    <AnimatedBeam containerRef={container} fromRef={a} toRef={b} gradientStartColor="#e6e6e6" gradientStopColor="#ffffff" pathColor="#ffffff" pathOpacity={0.25} duration={2.8} />
-    <AnimatedBeam containerRef={container} fromRef={b} toRef={c} gradientStartColor="#e6e6e6" gradientStopColor="#ffffff" pathColor="#ffffff" pathOpacity={0.25} duration={2.8} delay={0.5}/>
+    <AnimatedBeam containerRef={container} fromRef={a} toRef={b} gradientStartColor="#a65730" gradientStopColor="#e4a36f" pathColor="var(--accent-border)" pathOpacity={0.25} duration={2.8} />
+    <AnimatedBeam containerRef={container} fromRef={b} toRef={c} gradientStartColor="#a65730" gradientStopColor="#e4a36f" pathColor="var(--accent-border)" pathOpacity={0.25} duration={2.8} delay={0.5}/>
   </div>;
 }
