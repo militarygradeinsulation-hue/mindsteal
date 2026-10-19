@@ -68,7 +68,7 @@ function Landing() {
 
   return (
     <div className="min-h-screen bg-black text-white">
-      <header className="sticky top-0 z-40 border-b border-white bg-black/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[color:var(--accent-border)] bg-black/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-5 py-4">
           <Logo />
           <nav aria-label="Public navigation" className="ml-auto hidden gap-6 font-mono text-[11px] uppercase tracking-[.12em] text-fg-muted md:flex">
@@ -81,8 +81,8 @@ function Landing() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1240px] border-x border-white/70">
-        <section className="grid gap-8 border-b border-white px-5 py-14 md:grid-cols-[1.15fr_.85fr] md:gap-12 md:px-12 md:py-24">
+      <main className="mx-auto max-w-[1240px] border-x border-[color:var(--accent-border)]">
+        <section className="grid gap-8 border-b border-[color:var(--accent-border)] px-5 py-14 md:grid-cols-[1.15fr_.85fr] md:gap-12 md:px-12 md:py-24">
           <div>
             <div className="ms-stencil-label mb-8">Behavioral intelligence / from evidence</div>
             <h1 className="ms-stencil-heading max-w-4xl text-[clamp(42px,6vw,84px)]">
@@ -96,41 +96,41 @@ function Landing() {
               <Link to="/scan" className="ms-action ms-action-primary px-6">Run a Mindprint <ArrowRight size={15}/></Link>
               <Link to="/methodology" className="ms-action px-6">See the method</Link>
             </div>
-            <div className="mt-12 flex flex-wrap items-center gap-3 border-t border-white/50 pt-4 font-mono text-[10px] uppercase tracking-[.13em] text-fg-dim">
+            <div className="mt-12 flex flex-wrap items-center gap-3 border-t border-[color:var(--accent-border)] pt-4 font-mono text-[10px] uppercase tracking-[.13em] text-fg-dim">
               <ShieldCheck size={16} className="text-white" /> Evidence before inference
               <span aria-hidden="true">/</span> Explanations before conclusions
             </div>
           </div>
           <div className="ms-stencil-frame flex min-w-0 flex-col p-5">
-            <div className="flex items-start justify-between gap-4 border-b border-white/60 pb-3">
+            <div className="flex items-start justify-between gap-4 border-b border-[color:var(--accent-border)] pb-3">
               <div><div className="ms-stencil-label">Fig 01 / signal model</div><p className="mt-2 text-xs text-fg-muted">Illustrative profile, not a real person's data</p></div>
               <Fingerprint size={24} strokeWidth={1.3}/>
             </div>
             <div className="my-auto flex min-h-64 items-center justify-center py-4">
               <ChartRadarDither title="Example signal map" data={SAMPLE} className="max-w-full"/>
             </div>
-            <div className="border-t border-white/60 pt-3 font-mono text-[10px] uppercase tracking-[.13em] text-fg-muted">Evidence-backed interpretations / confidence is not accuracy</div>
+            <div className="border-t border-[color:var(--accent-border)] pt-3 font-mono text-[10px] uppercase tracking-[.13em] text-fg-muted">Evidence-backed interpretations / confidence is not accuracy</div>
           </div>
         </section>
 
-        <div className="grid grid-cols-2 border-b border-white md:grid-cols-4">
+        <div className="grid grid-cols-2 border-b border-[color:var(--accent-border)] md:grid-cols-4">
           {[
             ["01", "Collect", "Documented input"],
             ["02", "Observe", "Traceable signals"],
             ["03", "Model", "Confidence attached"],
             ["04", "Review", "Human judgment"],
-          ].map(([n,title,sub],i)=><div key={n} className={"min-w-0 p-5 md:p-7 " + (i%4!==3?"border-r border-white/60 ":"")}>
+          ].map(([n,title,sub],i)=><div key={n} className={"min-w-0 p-5 md:p-7 " + (i%4!==3?"border-r border-[color:var(--accent-border)] ":"")}>
             <div className="ms-stencil-index">{n} / METHOD</div><div className="mt-5 text-lg font-semibold uppercase">{title}</div><p className="mt-1 text-xs text-fg-muted">{sub}</p>
           </div>)}
         </div>
 
-        <section id="lenses" className="border-b border-white px-5 py-20 md:px-12">
+        <section id="lenses" className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
           <div className="ms-stencil-label">001 / signal lenses</div>
           <div className="my-7 grid items-end gap-8 md:grid-cols-2">
             <h2 className="ms-stencil-heading text-[clamp(31px,4.2vw,55px)]">What Mindprint reads</h2>
             <p className="max-w-xl text-sm leading-7 text-fg-muted">The system evaluates observable material, not private thoughts or hidden traits. Each lens is a way to organize professional evidence.</p>
           </div>
-          <div className="grid gap-px border border-white bg-white md:grid-cols-3">
+          <div className="grid gap-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)] md:grid-cols-3">
             {LENSES.map(l=><article key={l.number} className="group relative flex min-h-52 flex-col bg-black p-6 transition-colors hover:bg-[#101010]">
               <div className="flex justify-between font-mono text-[11px] uppercase tracking-[.12em] text-fg-dim"><span>{l.number} / {l.tag}</span><Crosshair size={14}/></div>
               <h3 className="mt-auto pt-8 text-xl font-semibold uppercase tracking-tight">{l.title}</h3>
@@ -139,11 +139,11 @@ function Landing() {
           </div>
         </section>
 
-        <section id="process" className="border-b border-white px-5 py-20 md:px-12">
+        <section id="process" className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
           <div className="ms-stencil-label">002 / methodology</div>
           <h2 className="ms-stencil-heading mb-5 mt-7 text-[clamp(31px,4.2vw,55px)]">From evidence to model.</h2>
           <p className="mb-10 max-w-2xl text-sm leading-7 text-fg-muted">A documented process, with limitations visible at every step.</p>
-          <div className="grid gap-px border border-white bg-white md:grid-cols-4">
+          <div className="grid gap-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)] md:grid-cols-4">
             {STEPS.map(s=><div key={s.n} className="flex min-h-56 flex-col bg-black p-5">
               <span className="ms-stencil-index">STEP {s.n}</span>
               <h3 className="mt-9 text-lg font-semibold uppercase tracking-tight">{s.title}</h3>
@@ -153,12 +153,12 @@ function Landing() {
           <Link to="/methodology" className="ms-action mt-8 inline-flex px-5">Review the full methodology <ArrowRight size={15}/></Link>
         </section>
 
-        <section className="border-b border-white px-5 py-20 md:px-12">
+        <section className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
           <div className="ms-stencil-label">003 / interactive lens selector</div>
           <h2 className="ms-stencil-heading mb-8 mt-7 text-[clamp(31px,4.2vw,55px)]">Change the lens. Keep the evidence.</h2>
-          <div className="grid overflow-hidden border border-white md:grid-cols-2">
-            <div className="relative h-[360px] border-b border-white bg-black md:border-b-0 md:border-r">
-              <div aria-hidden="true" className="pointer-events-none absolute left-0 right-0 top-1/2 z-10 h-12 -translate-y-1/2 border-y border-white bg-white/10"/>
+          <div className="grid overflow-hidden border border-[color:var(--accent-border)] md:grid-cols-2">
+            <div className="relative h-[360px] border-b border-[color:var(--accent-border)] bg-black md:border-b-0 md:border-r">
+              <div aria-hidden="true" className="pointer-events-none absolute left-0 right-0 top-1/2 z-10 h-12 -translate-y-1/2 border-y border-[color:var(--accent-border)] bg-white/10"/>
               <OptionWheel items={WHEEL} defaultSelected={0} fontSize={1.8} spacing={1.75} blur={0.6} fade={0.2} inset={36} onChange={(i)=>setLens(i)} aria-label="Select a Mindprint intelligence lens" />
             </div>
             <div className="flex min-h-[300px] flex-col justify-center p-7 md:p-12">
@@ -170,18 +170,18 @@ function Landing() {
           </div>
         </section>
 
-        <section id="outputs" className="border-b border-white px-5 py-20 md:px-12">
+        <section id="outputs" className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
           <div className="ms-stencil-label">004 / deliverables</div>
           <h2 className="ms-stencil-heading mb-9 mt-7 text-[clamp(31px,4.2vw,55px)]">Intelligence you can use.</h2>
-          <div className="border border-white">
-            <div className="grid gap-px bg-white sm:grid-cols-2 lg:grid-cols-3">
+          <div className="border border-[color:var(--accent-border)]">
+            <div className="grid gap-px bg-[color:var(--accent-border)] sm:grid-cols-2 lg:grid-cols-3">
               {OUTPUTS.map((o,i)=><button key={o.name} type="button" aria-pressed={output===i} onClick={()=>setOutput(i)}
-                className={"min-h-32 bg-black p-5 text-left transition-colors hover:bg-[#171717] "+(output===i?"outline outline-2 -outline-offset-2 outline-white bg-[#121212]":"")}>
+                className={"min-h-32 bg-black p-5 text-left transition-colors hover:bg-[#171717] "+(output===i?"outline outline-2 -outline-offset-2 outline-[color:var(--accent-burnt)] bg-[#121212]":"")}>
                 <span className="ms-stencil-index">OUTPUT {String(i+1).padStart(2,"0")}</span>
                 <div className="mt-6 flex items-end justify-between gap-3 font-mono text-sm font-semibold uppercase"><span>{o.name}</span><ArrowRight size={16}/></div>
               </button>)}
             </div>
-            <div className="flex flex-col gap-4 border-t border-white bg-[#0f0f0f] p-6 md:flex-row md:items-end md:justify-between">
+            <div className="flex flex-col gap-4 border-t border-[color:var(--accent-border)] bg-[#0f0f0f] p-6 md:flex-row md:items-end md:justify-between">
               <div><div className="ms-stencil-index">Selected output / {String(output+1).padStart(2,"0")}</div>
                 <p className="mt-3 max-w-2xl text-sm leading-7 text-fg-muted">{OUTPUTS[output].copy}</p></div>
               <Link to="/overview" className="ms-action shrink-0 px-5">Open the workspace <ArrowRight size={15}/></Link>
@@ -204,7 +204,7 @@ function Landing() {
         </section>
       </main>
 
-      <footer className="mx-auto flex max-w-[1240px] flex-col gap-5 border-x border-t border-white/70 px-5 py-9 text-xs text-fg-muted md:flex-row md:items-center md:justify-between">
+      <footer className="mx-auto flex max-w-[1240px] flex-col gap-5 border-x border-t border-[color:var(--accent-border)] px-5 py-9 text-xs text-fg-muted md:flex-row md:items-center md:justify-between">
         <Logo small/>
         <div className="font-mono text-[10px] uppercase tracking-[.12em]">Evidence / Signals / Models / Briefings</div>
         <div className="flex items-center gap-5 font-mono text-[10px] uppercase tracking-[.12em]">
