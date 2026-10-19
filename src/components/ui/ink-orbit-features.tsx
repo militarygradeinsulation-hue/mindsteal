@@ -564,15 +564,15 @@ function InsightsCard({ copy, uid, reduced }: { copy: InkFeatures["insights"]; u
         <svg className="ib-diagram ib-chart" viewBox={"0 0 " + W + " " + (H + 6)} onPointerMove={onMove} onPointerLeave={() => setHover(-1)} role="img" aria-label={copy.title + " chart"}>
           <defs>
             <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--ib-ink)" stopOpacity=".12" />
-              <stop offset="1" stopColor="var(--ib-ink)" stopOpacity="0" />
+              <stop offset="0" stopColor="var(--accent-burnt)" stopOpacity=".18" />
+              <stop offset="1" stopColor="var(--accent-burnt)" stopOpacity="0" />
             </linearGradient>
           </defs>
           {[0.25, 0.5, 0.75].map((g) => (
             <line key={g} x1="14" x2={W - 14} y1={H * g} y2={H * g} stroke="var(--ib-line)" />
           ))}
           <path d={area} fill={"url(#" + fill + ")"} />
-          <path d={line} fill="none" stroke="var(--ib-ink)" strokeWidth="1.4" pathLength={1} className="ib-line-draw" opacity=".85" />
+          <path d={line} fill="none" stroke="var(--accent-burnt)" strokeWidth="1.4" pathLength={1} className="ib-line-draw" opacity=".85" />
           <line x1={points[split][0]} x2={points[split][0]} y1="10" y2={H - 14} stroke="var(--ib-line-strong)" strokeDasharray="2 3" />
           <text x={points[split][0] - 4} y={H - 18} textAnchor="end" fontSize="7" fill="var(--ib-faint)" fontFamily="var(--ib-mono)">
             RECORDED
@@ -597,8 +597,8 @@ function InsightsCard({ copy, uid, reduced }: { copy: InkFeatures["insights"]; u
 }
 
 const IB_CSS = `
-.ib-root{--ib-page:var(--bg,#000000);--ib-hatch:rgba(255,255,255,.045);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-soft:var(--fg-muted,#e6e6e6);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--gold,#ffffff);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px -12px rgba(0,0,0,.12);--ib-sans:var(--font-sans,"Manrope"),ui-sans-serif,system-ui,sans-serif;--ib-mono:var(--font-mono,"JetBrains Mono"),ui-monospace,monospace;position:relative;width:100%;box-sizing:border-box;background-color:var(--ib-page);background-image:repeating-linear-gradient(135deg,var(--ib-hatch) 0 1px,transparent 1px 10px);color:var(--ib-ink);font-family:var(--ib-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding:28px clamp(10px,2.4vw,28px);transition:background-color .45s ease,color .45s ease}
-.ib-root[data-theme="dark"]{--ib-page:var(--bg,#000000);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--gold,#ffffff);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7)}
+.ib-root{--ib-page:var(--bg,#000000);--ib-hatch:rgba(255,255,255,.045);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-soft:var(--fg-muted,#e6e6e6);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--accent-burnt,#c47543);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px -12px rgba(0,0,0,.12);--ib-sans:var(--font-sans,"Manrope"),ui-sans-serif,system-ui,sans-serif;--ib-mono:var(--font-mono,"JetBrains Mono"),ui-monospace,monospace;position:relative;width:100%;box-sizing:border-box;background-color:var(--ib-page);background-image:repeating-linear-gradient(135deg,var(--ib-hatch) 0 1px,transparent 1px 10px);color:var(--ib-ink);font-family:var(--ib-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding:28px clamp(10px,2.4vw,28px);transition:background-color .45s ease,color .45s ease}
+.ib-root[data-theme="dark"]{--ib-page:var(--bg,#000000);--ib-paper:var(--panel,#000000);--ib-card:var(--panel-2,#0f0f0f);--ib-raise:var(--panel-3,#191919);--ib-ink:var(--fg,#ffffff);--ib-muted:var(--fg-muted,#e6e6e6);--ib-faint:var(--fg-dim,#bdbdbd);--ib-line:var(--line,rgba(255,255,255,.55));--ib-line-strong:var(--line-strong,rgba(255,255,255,.8));--ib-bracket:var(--accent-burnt,#c47543);--ib-inv:var(--amber,#ffffff);--ib-inv-ink:#000000;--ib-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7)}
 .ib-root :where(*){box-sizing:border-box}
 .ib-root :focus-visible{outline:2px solid var(--ib-ink);outline-offset:2px}
 .ib-root :where(svg){display:block;max-width:none;flex:none}
@@ -632,10 +632,10 @@ const IB_CSS = `
 .ib-diagram{width:100%;height:auto;overflow:visible}
 .ib-wide-copy{display:grid;grid-template-columns:1fr;gap:16px}
 @container (min-width:560px){.ib-wide-copy{grid-template-columns:1fr 1fr}.ib-wide-copy>div:last-child{justify-self:end;text-align:left}}
-.ib-flow{stroke:var(--ib-line-strong);fill:none;stroke-width:1.2;transition:stroke .3s}
-.ib-flow-on{stroke:var(--ib-ink)}
+.ib-flow{stroke:var(--accent-border);fill:none;stroke-width:1.2;transition:stroke .3s}
+.ib-flow-on{stroke:var(--accent-burnt)}
 .ib-dash{stroke-dasharray:3 4;animation:ib-dash 1.2s linear infinite}
-.ib-pkt{fill:var(--ib-ink)}
+.ib-pkt{fill:var(--accent-burnt)}
 .ib-node{fill:var(--ib-raise);stroke:var(--ib-line-strong);transition:stroke .3s,transform .3s}
 .ib-av{cursor:pointer;transition:transform .35s cubic-bezier(.2,.8,.2,1);transform-box:fill-box;transform-origin:center}
 .ib-av:hover,.ib-av:focus-visible{transform:scale(1.18)}
