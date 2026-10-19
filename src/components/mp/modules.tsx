@@ -233,7 +233,7 @@ export function ConfidenceBySource({ m }: { m: Model }) {
             <XAxis type="number" domain={[0, 100]} tick={{ fill: "var(--fg-dim)", fontSize: 10 }} stroke="var(--line)" />
             <YAxis type="category" dataKey="name" width={110} tick={{ fill: "var(--fg-muted)", fontSize: 11 }} stroke="var(--line)" />
             <Tooltip contentStyle={{ background: "var(--panel-2)", border: "1px solid var(--line-strong)", color: "var(--fg)", borderRadius: 9, fontSize: 12 }} cursor={{ fill: "rgba(255,255,255,.1)" }} />
-            <Bar dataKey="confidence" fill="var(--fg)" radius={[0, 2, 2, 0]} />
+            <Bar dataKey="confidence" fill="var(--accent-burnt)" radius={[0, 2, 2, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
