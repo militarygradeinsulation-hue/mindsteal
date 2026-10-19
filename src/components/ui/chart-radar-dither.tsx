@@ -85,8 +85,8 @@ function readTokens(): Tokens {
     fg: get("--fg", "#ffffff"),
     bg: get("--bg", "#000000"),
     muted: get("--fg-muted", "#e6e6e6"),
-    border: get("--line", "#ffffff"),
-    accent: get("--amber", "#ffffff"),
+    border: get("--accent-border", "rgba(196,117,66,.43)"),
+    accent: get("--accent-burnt", "#c47543"),
   };
 }
 
@@ -97,8 +97,8 @@ function useTokens(): Tokens {
           fg: "#ffffff",
           bg: "#000000",
           muted: "#e6e6e6",
-          border: "#ffffff",
-          accent: "#ffffff",
+          border: "rgba(196,117,66,.43)",
+          accent: "#c47543",
         }
       : readTokens(),
   );
@@ -272,7 +272,8 @@ export function ChartRadarDither({
         ctx.closePath();
         ctx.clip();
 
-        ctx.fillStyle = tokens.fg;
+        ctx.fillStyle = tokens.accent;
+        ctx.globalAlpha = 0.7;
         const level = Math.round((a.level + b.level) / 2);
         const minX = Math.min(cx, vA.x, vB.x);
         const maxX = Math.max(cx, vA.x, vB.x);
@@ -293,7 +294,7 @@ export function ChartRadarDither({
       });
 
       // polygon outline
-      ctx.strokeStyle = tokens.fg;
+      ctx.strokeStyle = tokens.accent;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       axes.forEach((a, i) => {
@@ -317,7 +318,7 @@ export function ChartRadarDither({
           y: cy + (a.vertex.y - cy) * grow,
         };
         ctx.beginPath();
-        ctx.fillStyle = isActive ? tokens.accent : tokens.fg;
+        ctx.fillStyle = isActive ? tokens.accent : tokens.muted;
         ctx.arc(v.x, v.y, isActive ? 3 : 2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = tokens.muted;

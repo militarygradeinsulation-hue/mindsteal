@@ -86,7 +86,7 @@ export function SignalBar({ label, value, claim, note }: { label: string; value:
         </span>
       </div>
       <div className="h-1.5 w-full rounded-full bg-panel-3">
-        <div className="h-full rounded-full bg-white" style={{ width: `${Math.max(2, value)}%` }} />
+        <div className="h-full rounded-full bg-[color:var(--accent-burnt)]" style={{ width: `${Math.max(2, value)}%` }} />
       </div>
       {note && <div className="mt-1 text-xs text-fg-dim">{note}</div>}
     </div>
@@ -103,7 +103,7 @@ export function Spectrum({ left, right, position, claim }: { left: string; right
       </div>
       <div className="relative h-2 rounded-full bg-panel-3">
         <div className="absolute left-1/2 top-[-3px] h-[14px] w-px bg-line-strong" />
-        <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 border-2 border-white bg-background shadow-none" style={{ left: `${position}%` }} />
+        <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 border-2 border-[color:var(--accent-burnt)] bg-background shadow-none" style={{ left: `${position}%` }} />
       </div>
       <p className="mt-2 text-xs text-fg-muted">{claim.statement}</p>
     </div>
