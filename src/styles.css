@@ -302,10 +302,10 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .ms-report-page{break-after:page;}
 }
 
-/* MINDPRINT 002 — strictly monochrome stencil system. Applies to every
+/* MINDPRINT 002 — black stencil with restrained burnt-orange data accents. Applies to every
  * route, dialog, form, profile, saved report, printed report and embedded chart.
  * Overrides intentionally live here so legacy Tailwind classnames resolve
- * through the canonical black/white tokens without affecting application data. */
+ * through canonical tokens without affecting application data. */
 @layer base {
   body { font-family: var(--font-sans); letter-spacing: -.018em; background: #000; }
   h1,h2,h3,h4 { letter-spacing: -.025em; }
@@ -321,7 +321,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 .ms-action-primary { background:#fff; color:#000; border-color:#fff; clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
 .ms-action-primary:hover { background:#e6e6e6; color:#000; }
 .ms-field { background:#0f0f0f; color:#fff; border-color:rgba(255,255,255,.75); }
-:where(.ms-surface,.ms-workspace-widget,.ms-report-page) { background:#000; border-color:rgba(255,255,255,.68); }
+:where(.ms-surface,.ms-workspace-widget,.ms-report-page) { background:#000; border-color:var(--accent-border); }
 .ms-workspace-caption,.eyebrow,.ms-eyebrow { font-family:var(--font-mono);letter-spacing:.16em;text-transform:uppercase; }
 .ms-stencil-label { display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--fg-dim); }
 .ms-stencil-label::before { content:"";height:6px;width:6px;flex:none;background:var(--accent-burnt); }
@@ -335,7 +335,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 .ms-stencil-tile {border:1px solid var(--accent-border);background:#000;padding:24px;transition:background .2s,border-color .2s;}
 .ms-stencil-tile:hover { background:#0f0f0f;border-color:var(--accent-burnt); }
 .ms-wheel-target {border-top:1px solid var(--accent-border);border-bottom:1px solid var(--accent-border);background:linear-gradient(90deg,rgba(196,117,66,.12),transparent 90%);border-radius:0;}
-.ms-option-panel {background:#000;border:1px solid #fff;}
+.ms-option-panel {background:#000;border:1px solid var(--accent-border);}
 :where(.rounded-sm,.rounded-md,.rounded-lg,.rounded-xl,.rounded-2xl,.rounded-3xl,.rounded-full) {border-radius:0;}
 :where(.recharts-cartesian-axis-tick text,.recharts-legend-item-text) {fill:var(--fg-muted);}
 :where(.recharts-cartesian-grid line,.recharts-polar-grid path) {stroke:var(--accent-border);}
