@@ -127,7 +127,7 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
           {d.businesses.length ? <ul className="space-y-3">{d.businesses.map((b, i) => <li key={i} className="flex gap-3 text-sm"><Building2 className="mt-0.5 h-4 w-4 shrink-0 text-amber" /><div><div>{b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="hover:text-amber">{b.name}</a> : b.name} <span className="text-xs text-fg-dim">· {b.relationship}</span></div><div className="text-xs text-fg-muted">{b.description} <Src url={b.sourceUrl} /></div></div></li>)}</ul> : <p className="text-sm text-fg-dim">No businesses found.</p>}
         </Panel>
         <Panel eyebrow="Footprint" title="Links & social profiles">
-          <ul className="space-y-2">{d.links.map((l) => <li key={l.url} className="flex items-center gap-3 text-sm"><Link2 className="h-4 w-4 shrink-0 text-amber" /><span className="w-24 shrink-0 text-fg-muted">{l.platform}</span><a href={l.url} target="_blank" rel="noreferrer" className="truncate hover:text-amber">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</a><ExternalLink className="h-3 w-3 shrink-0 text-fg-dim" /></li>)}</ul>
+          <ul className="space-y-2">{d.links.map((l) => <li key={l.url} className="flex items-center gap-3 text-sm"><Link2 className="h-4 w-4 shrink-0 text-amber" /><span className="w-24 shrink-0 text-fg-muted">{l.platform}</span><a href={l.url} target="_blank" rel="noreferrer" className="w-0 min-w-0 flex-1 truncate hover:text-amber">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</a><ExternalLink className="h-3 w-3 shrink-0 text-fg-dim" /></li>)}</ul>
         </Panel>
       </div>
 
@@ -163,7 +163,7 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
       </Panel>
 
       <Panel eyebrow="Appendix" title={`Public sources (${d.sources.length})`}>
-        <ul className="grid gap-1 md:grid-cols-2">{d.sources.map((s) => <li key={s.url} className="truncate text-xs"><a href={s.url} target="_blank" rel="noreferrer" className="text-fg-muted hover:text-amber">{s.title}</a> <span className="text-fg-dim">· {host(s.url)}</span></li>)}</ul>
+        <ul className="grid gap-1 md:grid-cols-2">{d.sources.map((s) => <li key={s.url} className="flex min-w-0 text-xs"><a href={s.url} target="_blank" rel="noreferrer" className="w-0 min-w-0 flex-1 truncate text-fg-muted hover:text-amber">{s.title}</a><span className="shrink-0 text-fg-dim">&nbsp;· {host(s.url)}</span></li>)}</ul>
       </Panel>
     </div>
   );
