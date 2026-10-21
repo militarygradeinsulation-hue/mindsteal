@@ -339,3 +339,4 @@ export function snapshotOf(mp: Mindprint, m: Model) {
     language: <Record<string, number>>{ numbersRate: m.language.numbersRate, questionRate: m.language.questionRate, teamRate: m.language.teamRate, avgSentenceLength: m.language.avgSentenceLength },
   };
 }
+

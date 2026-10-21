@@ -12,6 +12,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Test architecture data flow
+        run: bun test tests/architecture.test.ts
       - name: Typecheck application
         run: bunx tsc --noEmit
       - name: Build application
