@@ -163,7 +163,7 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
       </Panel>
 
       <Panel eyebrow="Appendix" title={`Public sources (${d.sources.length})`}>
-        <ul className="grid gap-1 md:grid-cols-2">{d.sources.map((s) => <li key={s.url} className="truncate text-xs"><a href={s.url} target="_blank" rel="noreferrer" className="text-fg-muted hover:text-amber">{s.title}</a> <span className="text-fg-dim">· {host(s.url)}</span></li>)}</ul>
+        <ul className="grid gap-1 md:grid-cols-2">{d.sources.map((s) => <li key={s.url} className="min-w-0 truncate text-xs"><a href={s.url} target="_blank" rel="noreferrer" className="text-fg-muted hover:text-amber">{s.title}</a> <span className="text-fg-dim">· {host(s.url)}</span></li>)}</ul>
       </Panel>
     </div>
   );
