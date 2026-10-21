@@ -219,8 +219,12 @@ export function buildModel(mp: Mindprint): Model {
     { label: "Implementation concern", value: pick(ev, "decision.implementation").length > 3 ? "High" : "Moderate / unclear", claim: claim(ev, "decision.implementation", "Implementation concern", "Rollout and adoption references") },
   ];
 
+  for (const trait of decisionTraits) {
+    if (!trait.claim.evidence.length) trait.value = "Not observed";
+  }
+
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
-  const language = languageMetrics(mp);
+  const language = languageMetrics({ ...mp, evidence: ev });
 
   const priorityDefs: [string, string, string, string?][] = [
     ["exec.focus", "Operational execution", "Reliable delivery appears to be a leading professional priority.", "think.conceptual"],
@@ -313,7 +317,7 @@ export function buildModel(mp: Mindprint): Model {
     "MINDPRINT does not fabricate profile content. Add pasted posts, a profile export or public sources to begin.",
   ] : [
     `In the available communication samples, ${mp.subject.name} appears ${lean(lead(1))} in length and ${lean(lead(3))} in presentation. Directness is ${lean(lead(0))}.`,
-    `The strongest thinking signals are ${thinking.slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}, based on repeated observable language rather than self-description.`,
+    thinking.some((t) => t.claim.evidence.length) ? `The strongest thinking signals are ${thinking.filter((t) => t.claim.evidence.length).slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}, based on observable language rather than self-description.` : "Thinking signals are not yet supported. Add writing or an interview transcript.",
     decisionFlow.length > 2 ? `Decisions appear to move through ${decisionFlow.slice(1, -1).map((s) => s.step.toLowerCase()).join(", then ")}.` : "Decision sequence is not yet clear from available evidence.",
     `Trust appears to be earned mainly through ${trust.slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}.`,
     priorities[0] ? `The most consistent priority signal is ${priorities[0].label.toLowerCase()} (${priorities[0].confidence.label.toLowerCase()} confidence).` : "Priority signals are still emerging.",
