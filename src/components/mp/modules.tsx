@@ -7,40 +7,6 @@ import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { ConfidenceBadge, EvidenceCard, Panel, SignalBar, Spectrum, WhyButton } from "./kit";
 import { cn } from "@/lib/utils";
 
-type SignalChartRow = { name: string; value: number };
-
-function SignalChart({ title, description, rows, unit = "score", percent = true }: { title: string; description: string; rows: SignalChartRow[]; unit?: string; percent?: boolean }) {
-  const data = rows.filter((r) => Number.isFinite(r.value)).map((r) => ({ ...r, value: Math.max(0, percent ? Math.min(100, r.value) : r.value) }));
-  if (!data.length) return null;
-  return <figure className="mb-5 min-w-0 rounded-sm border border-line bg-panel-2 p-3 sm:p-4">
-    <figcaption><div className="text-sm font-medium">{title}</div><p className="mt-1 text-xs text-fg-muted">{description}</p></figcaption>
-    <div className="mt-4 w-full" style={{ height: Math.max(180, data.length * 40 + 40) }} aria-hidden="true">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 14, top: 0, bottom: 4 }} accessibilityLayer>
-          <XAxis type="number" domain={percent ? [0, 100] : [0, "auto"]} allowDecimals={false} tick={{ fill: "var(--fg-muted)", fontSize: 10 }} stroke="var(--line)" />
-          <YAxis type="category" dataKey="name" width={112} tick={{ fill: "var(--fg-muted)", fontSize: 10 }} tickFormatter={(label: string) => label.length > 19 ? `${label.slice(0, 17)}…` : label} stroke="var(--line)" />
-          <Tooltip formatter={(value: number) => [`${value} ${unit}`, title]} contentStyle={{ background: "var(--panel)", border: "1px solid var(--line-strong)", color: "var(--fg)", borderRadius: 4, fontSize: 12 }} cursor={{ fill: "var(--panel-3)" }} />
-          <Bar dataKey="value" fill="var(--accent-burnt)" radius={[0, 3, 3, 0]} isAnimationActive={false} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-    <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">View chart data</summary><table className="mt-2 w-full text-left"><caption className="sr-only">{title}</caption><thead><tr><th scope="col" className="py-1">Signal</th><th scope="col" className="py-1 text-right">{unit}</th></tr></thead><tbody>{data.map((r, i) => <tr key={`${r.name}-${i}`} className="border-t border-line"><th scope="row" className="py-1 font-normal">{r.name}</th><td className="py-1 text-right font-mono">{r.value}</td></tr>)}</tbody></table></details>
-  </figure>;
-}
-
-function ArchitectureInsights({ items }: { items: DossierTrait[] }) {
-  if (!items.length) return null;
-  return <><SignalChart title="Confidence in scan interpretations" description="Confidence assigned by the scan to each cited interpretation, on a 0–100 scale. This is not a measure of ability." rows={items.map((t) => ({ name: t.label, value: t.confidence }))} />
-  <div className="mb-5 grid gap-3 md:grid-cols-2">{items.map((t, i) => (
-    <div key={`${t.label}-${i}`} className="min-w-0 rounded-sm border border-amber/30 bg-panel-2 p-4">
-      <div className="eyebrow mb-2">Cited scan interpretation</div>
-      <div className="flex items-start justify-between gap-2"><span className="font-medium">{t.label}</span><ConfidenceBadge score={t.confidence} compact /></div>
-      <p className="mt-2 text-sm text-fg-muted">{t.explanation}</p>
-      <ul className="mt-3 space-y-2">{t.evidence.map((e, j) => <li key={j} className="border-l-2 border-amber/40 pl-2 text-xs text-fg-muted">“{e.text}” <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="text-amber underline">View source</a></li>)}</ul>
-    </div>
-  ))}</div></>;
-}
-
 export function CommunicationDNA({ m }: { m: Model }) {
   return (
     <Panel id="communication" eyebrow="01" title="Communication DNA">
