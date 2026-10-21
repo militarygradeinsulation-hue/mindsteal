@@ -326,7 +326,7 @@ export function buildModel(mp: Mindprint): Model {
 
   return {
     overall, evidenceCount: ev.length, sourceTypes: types, synthesis, spectrum, thinking, trust, proof, leadership, risk,
-    decisionFlow, decisionTraits, attention: { terms: language.recurringWords, categories: catCounts }, language,
+    thinkingInsights, decisionInsights, decisionFlow, decisionTraits, attention: { terms: language.recurringWords, categories: catCounts }, language,
     priorities, friction, contradictions, timing, coverage, confidenceBySource, blindSpots, increaseConfidence, weakest,
   };
 }

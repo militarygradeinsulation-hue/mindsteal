@@ -1,3 +1,4 @@
+import type { DossierTrait } from "@/lib/mindprint/dossier";
 import { ArrowRight } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Model } from "@/lib/mindprint/model";
