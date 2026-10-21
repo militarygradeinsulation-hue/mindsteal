@@ -121,7 +121,7 @@ export interface AuditEvent { id: string; at: string; actor: string; action: str
 export interface QueueItem { id: string; input: string; status: "awaiting_content" | "queued" | "complete"; createdAt: string; mindprintId?: string; }
 export interface Lens { id: string; name: string; description: string; weights: Record<string, number>; }
 export interface Playbook { id: string; name: string; goal: Goal; body: string; }
-export interface ReportVersion { id: string; mindprintId: string; version: number; createdAt: string; overall: number; evidenceCount: number; }
+export interface ReportVersion { id: string; mindprintId: string; version: number; createdAt: string; updatedAt?: string; overall: number; evidenceCount: number; }
 export interface Share { token: string; mindprintId: string; createdAt: string; }
 export interface Integration { id: string; name: string; category: string; description: string; status: "not_connected" | "demo_connected"; lastSync?: string; }
 export interface PrepReminder { id: string; mindprintId: string; title: string; at: string; }
@@ -151,3 +151,4 @@ export interface AppState {
   folders: string[];
   settings: Settings;
 }
+
