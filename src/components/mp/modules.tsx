@@ -53,7 +53,9 @@ export function CommunicationDNA({ m }: { m: Model }) {
 export function ThinkingArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="thinking" eyebrow="02" title="Thinking Architecture" action={<span className="text-[11px] text-fg-dim">Ranked relative signal strength · not a personality diagnosis</span>}>
-      <div className="mb-5 flex h-14 items-end gap-1" aria-label="Thinking signal comparison">{m.thinking.map((t) => <div key={t.key} title={`${t.label}: ${t.claim.evidence.length} records, confidence ${t.claim.confidence.score}`} className="min-w-0 flex-1 bg-amber/70" style={{ height: `${Math.max(3, t.claim.evidence.length ? t.strength : 0)}%` }} />)}</div>
+      <ArchitectureInsights items={m.thinkingInsights} />
+      {!m.thinkingInsights.length && !m.thinking.some((t) => t.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported thinking patterns yet. Add profile text, posts or an interview using Add evidence, or rescan to retrieve more public sources.</p>}
+      <SignalChart title="Thinking signal strength" description="Relative weighted language evidence, normalized to the strongest observed signal (100). Unobserved patterns are omitted." rows={m.thinking.filter((t) => t.claim.evidence.length).map((t) => ({ name: t.label, value: t.strength }))} unit="relative strength" />
       <div className="grid gap-5 md:grid-cols-3">
         {m.thinking.map((t, i) => (
           <div key={t.key} className="rounded-sm border border-line p-3">
@@ -74,6 +76,9 @@ export function ThinkingArchitecture({ m }: { m: Model }) {
 export function DecisionArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="decision" eyebrow="03" title="Decision Architecture">
+      <ArchitectureInsights items={m.decisionInsights} />
+      <SignalChart title="Decision signal confidence" description="Confidence in evidence-backed decision signals, on a 0–100 scale. This does not measure decision quality or speed." rows={m.decisionTraits.filter((d) => d.claim.evidence.length).map((d) => ({ name: d.label, value: d.claim.confidence.score }))} />
+      {!m.decisionInsights.length && !m.decisionTraits.some((d) => d.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported decision patterns yet. Add an interview or meeting transcript describing how they evaluate options, or rescan for additional sources.</p>}
       <div className="mb-5 grid gap-2 sm:grid-cols-3">{m.decisionTraits.slice(0, 3).map((d) => <div key={d.label} className="border-t-2 border-gold bg-panel-2 p-3"><div className="eyebrow">{d.label}</div><div className="mt-1 text-sm">{d.claim.evidence.length ? d.value : "Not observed"}</div><div className="font-mono text-xs text-fg-dim">{d.claim.evidence.length} records · {d.claim.confidence.score} confidence</div></div>)}</div>
       <div className="flex flex-wrap items-center gap-2">
         {m.decisionFlow.map((s, i) => (
