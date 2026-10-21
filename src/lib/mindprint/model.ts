@@ -4,7 +4,8 @@
 import type { EvidenceRecord, Mindprint, SourceType, EvidenceCategory } from "./types";
 import { EVIDENCE_CATEGORIES } from "./types";
 import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
-import { splitSentences, topPhrases, topTerms } from "./extract";
+import type { DossierTrait } from "./dossier";
+import { extractEvidence, splitSentences, topPhrases, topTerms } from "./extract";
 
 export interface Claim {
   key: string;
@@ -75,6 +76,8 @@ export interface Model {
   synthesis: string[];
   spectrum: SpectrumDim[];
   thinking: RankedDim[];
+  thinkingInsights: DossierTrait[];
+  decisionInsights: DossierTrait[];
   trust: RankedDim[];
   proof: RankedDim[];
   leadership: RankedDim[];
