@@ -80,7 +80,7 @@ export function DecisionArchitecture({ m }: { m: Model }) {
       <SignalChart title="Decision signal confidence" description="Confidence in evidence-backed decision signals, on a 0–100 scale. This does not measure decision quality or speed." rows={m.decisionTraits.filter((d) => d.claim.evidence.length).map((d) => ({ name: d.label, value: d.claim.confidence.score }))} />
       {!m.decisionInsights.length && !m.decisionTraits.some((d) => d.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported decision patterns yet. Add an interview or meeting transcript describing how they evaluate options, or rescan for additional sources.</p>}
       <div className="mb-5 grid gap-2 sm:grid-cols-3">{m.decisionTraits.slice(0, 3).map((d) => <div key={d.label} className="border-t-2 border-gold bg-panel-2 p-3"><div className="eyebrow">{d.label}</div><div className="mt-1 text-sm">{d.claim.evidence.length ? d.value : "Not observed"}</div><div className="font-mono text-xs text-fg-dim">{d.claim.evidence.length} records · {d.claim.confidence.score} confidence</div></div>)}</div>
-      <div className="flex flex-wrap items-center gap-2">
+      {m.decisionFlow.length > 2 && <div className="flex flex-wrap items-center gap-2">
         {m.decisionFlow.map((s, i) => (
           <div key={s.step} className="flex items-center gap-2">
             <div className={cn("rounded-sm border px-3 py-2 text-sm", i === 0 || i === m.decisionFlow.length - 1 ? "border-line-strong text-fg-muted" : "border-amber/50 bg-amber/5")}>
@@ -90,8 +90,8 @@ export function DecisionArchitecture({ m }: { m: Model }) {
             {i < m.decisionFlow.length - 1 && <ArrowRight className="h-4 w-4 text-amber/60" />}
           </div>
         ))}
-      </div>
-      <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>
+      </div>}
+      {m.decisionFlow.length > 2 && <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {m.decisionTraits.map((d) => (
           <div key={d.label} className="rounded-sm border border-line p-3">
@@ -107,7 +107,7 @@ export function DecisionArchitecture({ m }: { m: Model }) {
 export function TrustArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="trust" eyebrow="04" title="Trust Architecture" action={<span className="text-[11px] text-fg-dim">Relative signal strength</span>}>
-      <div className="mb-5 flex h-12 items-end gap-1" aria-label="Trust signal comparison">{m.trust.map((t) => <div key={t.key} title={`${t.label}: ${t.claim.evidence.length} records, confidence ${t.claim.confidence.score}`} className="min-w-0 flex-1 bg-signal-ok/70" style={{ height: `${Math.max(3, t.claim.evidence.length ? t.strength : 0)}%` }} />)}</div>
+      <SignalChart title="Trust signal strength" description="Relative weighted evidence for each observed trust signal. 100 marks the strongest signal in this profile." rows={m.trust.filter((t) => t.claim.evidence.length).map((t) => ({ name: t.label, value: t.strength }))} unit="relative strength" />
       <div className="grid gap-4 md:grid-cols-2">{m.trust.map((t) => <SignalBar key={t.key} label={t.label} value={t.strength} claim={t.claim} note={`${t.claim.evidence.length} records`} />)}</div>
     </Panel>
   );
@@ -121,6 +121,7 @@ export function AttentionMap({ m }: { m: Model }) {
         {m.attention.terms.map((t) => <span key={t.term} className="rounded-sm border border-amber/30 px-2 py-1" style={{ fontSize: `${11 + (t.count / max) * 9}px`, opacity: 0.55 + (t.count / max) * 0.45 }}>{t.term}<span className="ml-1 font-mono text-[10px] text-fg-dim">{t.count}</span></span>)}
         {!m.attention.terms.length && <p className="text-sm text-fg-muted">Not enough content to identify recurring themes.</p>}
       </div>
+      <div className="mt-5"><SignalChart title="Evidence by category" description="Number of extracted records in each evidence category. Counts describe source coverage, not personality." rows={m.attention.categories.map((c) => ({ name: c.category, value: c.count }))} unit="records" percent={false} /></div>
       <div className="mt-5 eyebrow">Evidence by category</div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">{m.attention.categories.slice(0, 8).map((c) => <div key={c.category} className="flex justify-between border-b border-line py-1 text-sm"><span className="capitalize">{c.category}</span><span className="font-mono text-fg-dim">{c.count}</span></div>)}</div>
     </Panel>
