@@ -4,7 +4,8 @@
 import type { EvidenceRecord, Mindprint, SourceType, EvidenceCategory } from "./types";
 import { EVIDENCE_CATEGORIES } from "./types";
 import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
-import { splitSentences, topPhrases, topTerms } from "./extract";
+import type { DossierTrait } from "./dossier";
+import { extractEvidence, splitSentences, topPhrases, topTerms } from "./extract";
 
 export interface Claim {
   key: string;
@@ -75,6 +76,8 @@ export interface Model {
   synthesis: string[];
   spectrum: SpectrumDim[];
   thinking: RankedDim[];
+  thinkingInsights: DossierTrait[];
+  decisionInsights: DossierTrait[];
   trust: RankedDim[];
   proof: RankedDim[];
   leadership: RankedDim[];
@@ -148,7 +151,27 @@ const STATED: { re: RegExp; stated: string; expect: string; opposite: string; op
 ];
 
 export function buildModel(mp: Mindprint): Model {
-  const ev = mp.evidence;
+  // Rebuild legacy scans from their saved source text without mutating the vault.
+  // Merge by source + excerpt so an existing record is never counted twice.
+  const records = new Map<string, EvidenceRecord>();
+  for (const e of [...mp.evidence, ...extractEvidence(mp.sources.filter((s) => s.observationType !== "inferred" && s.type !== "enrichment"))]) {
+    const key = `${e.sourceId}:${e.rawExcerpt.trim()}`;
+    const previous = records.get(key);
+    records.set(key, previous ? { ...previous, signals: Array.from(new Set([...previous.signals, ...e.signals])) } : e);
+  }
+  const ev = [...records.values()];
+  // Dossier interpretations stay separate from observed keyword signals.
+  // Only expose interpretations with a usable source citation.
+  const citedTraits = (items: DossierTrait[] = []) => items.flatMap((t) => {
+    const evidence = (t.evidence ?? []).filter((e) => {
+      try { return e.text.trim().length > 12 && ["http:", "https:"].includes(new URL(e.sourceUrl).protocol); }
+      catch { return false; }
+    });
+    return evidence.length && t.label.trim() && Number.isFinite(t.confidence)
+      ? [{ ...t, confidence: clamp(t.confidence, 0, 90), evidence }] : [];
+  });
+  const thinkingInsights = citedTraits(mp.dossier?.psychology?.workingStyle);
+  const decisionInsights = citedTraits(mp.dossier?.psychology?.decisionStyle);
   const overall = scoreClaim(ev);
   // Overall confidence is tempered by breadth: few source types can't reach Very Strong.
   const types = Array.from(new Set(ev.map((e) => e.sourceType)));
@@ -196,8 +219,12 @@ export function buildModel(mp: Mindprint): Model {
     { label: "Implementation concern", value: pick(ev, "decision.implementation").length > 3 ? "High" : "Moderate / unclear", claim: claim(ev, "decision.implementation", "Implementation concern", "Rollout and adoption references") },
   ];
 
+  for (const trait of decisionTraits) {
+    if (!trait.claim.evidence.length) trait.value = "Not observed";
+  }
+
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
-  const language = languageMetrics(mp);
+  const language = languageMetrics({ ...mp, evidence: ev });
 
   const priorityDefs: [string, string, string, string?][] = [
     ["exec.focus", "Operational execution", "Reliable delivery appears to be a leading professional priority.", "think.conceptual"],
@@ -290,7 +317,7 @@ export function buildModel(mp: Mindprint): Model {
     "MINDPRINT does not fabricate profile content. Add pasted posts, a profile export or public sources to begin.",
   ] : [
     `In the available communication samples, ${mp.subject.name} appears ${lean(lead(1))} in length and ${lean(lead(3))} in presentation. Directness is ${lean(lead(0))}.`,
-    `The strongest thinking signals are ${thinking.slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}, based on repeated observable language rather than self-description.`,
+    thinking.some((t) => t.claim.evidence.length) ? `The strongest thinking signals are ${thinking.filter((t) => t.claim.evidence.length).slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}, based on observable language rather than self-description.` : "Thinking signals are not yet supported. Add writing or an interview transcript.",
     decisionFlow.length > 2 ? `Decisions appear to move through ${decisionFlow.slice(1, -1).map((s) => s.step.toLowerCase()).join(", then ")}.` : "Decision sequence is not yet clear from available evidence.",
     `Trust appears to be earned mainly through ${trust.slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}.`,
     priorities[0] ? `The most consistent priority signal is ${priorities[0].label.toLowerCase()} (${priorities[0].confidence.label.toLowerCase()} confidence).` : "Priority signals are still emerging.",
@@ -299,7 +326,7 @@ export function buildModel(mp: Mindprint): Model {
 
   return {
     overall, evidenceCount: ev.length, sourceTypes: types, synthesis, spectrum, thinking, trust, proof, leadership, risk,
-    decisionFlow, decisionTraits, attention: { terms: language.recurringWords, categories: catCounts }, language,
+    thinkingInsights, decisionInsights, decisionFlow, decisionTraits, attention: { terms: language.recurringWords, categories: catCounts }, language,
     priorities, friction, contradictions, timing, coverage, confidenceBySource, blindSpots, increaseConfidence, weakest,
   };
 }

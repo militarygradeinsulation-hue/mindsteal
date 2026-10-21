@@ -1,3 +1,4 @@
+import type { DossierTrait } from "@/lib/mindprint/dossier";
 import { ArrowRight } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Model } from "@/lib/mindprint/model";
@@ -5,6 +6,40 @@ import type { Mindprint, SourceType } from "@/lib/mindprint/types";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { ConfidenceBadge, EvidenceCard, Panel, SignalBar, Spectrum, WhyButton } from "./kit";
 import { cn } from "@/lib/utils";
+
+type SignalChartRow = { name: string; value: number };
+
+function SignalChart({ title, description, rows, unit = "score", percent = true }: { title: string; description: string; rows: SignalChartRow[]; unit?: string; percent?: boolean }) {
+  const data = rows.filter((r) => Number.isFinite(r.value)).map((r) => ({ ...r, value: Math.max(0, percent ? Math.min(100, r.value) : r.value) }));
+  if (!data.length) return null;
+  return <figure className="mb-5 min-w-0 rounded-sm border border-line bg-panel-2 p-3 sm:p-4">
+    <figcaption><div className="text-sm font-medium">{title}</div><p className="mt-1 text-xs text-fg-muted">{description}</p></figcaption>
+    <div className="mt-4 w-full" style={{ height: Math.max(180, data.length * 40 + 40) }} aria-hidden="true">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 14, top: 0, bottom: 4 }} accessibilityLayer>
+          <XAxis type="number" domain={percent ? [0, 100] : [0, "auto"]} allowDecimals={false} tick={{ fill: "var(--fg-muted)", fontSize: 10 }} stroke="var(--line)" />
+          <YAxis type="category" dataKey="name" width={112} tick={{ fill: "var(--fg-muted)", fontSize: 10 }} tickFormatter={(label: string) => label.length > 19 ? `${label.slice(0, 17)}…` : label} stroke="var(--line)" />
+          <Tooltip formatter={(value: number) => [`${value} ${unit}`, title]} contentStyle={{ background: "var(--panel)", border: "1px solid var(--line-strong)", color: "var(--fg)", borderRadius: 4, fontSize: 12 }} cursor={{ fill: "var(--panel-3)" }} />
+          <Bar dataKey="value" fill="var(--accent-burnt)" radius={[0, 3, 3, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+    <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">View chart data</summary><table className="mt-2 w-full text-left"><caption className="sr-only">{title}</caption><thead><tr><th scope="col" className="py-1">Signal</th><th scope="col" className="py-1 text-right">{unit}</th></tr></thead><tbody>{data.map((r, i) => <tr key={`${r.name}-${i}`} className="border-t border-line"><th scope="row" className="py-1 font-normal">{r.name}</th><td className="py-1 text-right font-mono">{r.value}</td></tr>)}</tbody></table></details>
+  </figure>;
+}
+
+function ArchitectureInsights({ items }: { items: DossierTrait[] }) {
+  if (!items.length) return null;
+  return <><SignalChart title="Confidence in scan interpretations" description="Confidence assigned by the scan to each cited interpretation, on a 0–100 scale. This is not a measure of ability." rows={items.map((t) => ({ name: t.label, value: t.confidence }))} />
+  <div className="mb-5 grid gap-3 md:grid-cols-2">{items.map((t, i) => (
+    <div key={`${t.label}-${i}`} className="min-w-0 rounded-sm border border-amber/30 bg-panel-2 p-4">
+      <div className="eyebrow mb-2">Cited scan interpretation</div>
+      <div className="flex items-start justify-between gap-2"><span className="font-medium">{t.label}</span><ConfidenceBadge score={t.confidence} compact /></div>
+      <p className="mt-2 text-sm text-fg-muted">{t.explanation}</p>
+      <ul className="mt-3 space-y-2">{t.evidence.map((e, j) => <li key={j} className="border-l-2 border-amber/40 pl-2 text-xs text-fg-muted">“{e.text}” <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="text-amber underline">View source</a></li>)}</ul>
+    </div>
+  ))}</div></>;
+}
 
 export function CommunicationDNA({ m }: { m: Model }) {
   return (
@@ -18,7 +53,9 @@ export function CommunicationDNA({ m }: { m: Model }) {
 export function ThinkingArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="thinking" eyebrow="02" title="Thinking Architecture" action={<span className="text-[11px] text-fg-dim">Ranked relative signal strength · not a personality diagnosis</span>}>
-      <div className="mb-5 flex h-14 items-end gap-1" aria-label="Thinking signal comparison">{m.thinking.map((t) => <div key={t.key} title={`${t.label}: ${t.claim.evidence.length} records, confidence ${t.claim.confidence.score}`} className="min-w-0 flex-1 bg-amber/70" style={{ height: `${Math.max(3, t.claim.evidence.length ? t.strength : 0)}%` }} />)}</div>
+      <ArchitectureInsights items={m.thinkingInsights} />
+      {!m.thinkingInsights.length && !m.thinking.some((t) => t.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported thinking patterns yet. Add profile text, posts or an interview using Add evidence, or rescan to retrieve more public sources.</p>}
+      <SignalChart title="Thinking signal strength" description="Relative weighted language evidence, normalized to the strongest observed signal (100). Unobserved patterns are omitted." rows={m.thinking.filter((t) => t.claim.evidence.length).map((t) => ({ name: t.label, value: t.strength }))} unit="relative strength" />
       <div className="grid gap-5 md:grid-cols-3">
         {m.thinking.map((t, i) => (
           <div key={t.key} className="rounded-sm border border-line p-3">
@@ -39,8 +76,11 @@ export function ThinkingArchitecture({ m }: { m: Model }) {
 export function DecisionArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="decision" eyebrow="03" title="Decision Architecture">
+      <ArchitectureInsights items={m.decisionInsights} />
+      <SignalChart title="Decision signal confidence" description="Confidence in evidence-backed decision signals, on a 0–100 scale. This does not measure decision quality or speed." rows={m.decisionTraits.filter((d) => d.claim.evidence.length).map((d) => ({ name: d.label, value: d.claim.confidence.score }))} />
+      {!m.decisionInsights.length && !m.decisionTraits.some((d) => d.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported decision patterns yet. Add an interview or meeting transcript describing how they evaluate options, or rescan for additional sources.</p>}
       <div className="mb-5 grid gap-2 sm:grid-cols-3">{m.decisionTraits.slice(0, 3).map((d) => <div key={d.label} className="border-t-2 border-gold bg-panel-2 p-3"><div className="eyebrow">{d.label}</div><div className="mt-1 text-sm">{d.claim.evidence.length ? d.value : "Not observed"}</div><div className="font-mono text-xs text-fg-dim">{d.claim.evidence.length} records · {d.claim.confidence.score} confidence</div></div>)}</div>
-      <div className="flex flex-wrap items-center gap-2">
+      {m.decisionFlow.length > 2 && <div className="flex flex-wrap items-center gap-2">
         {m.decisionFlow.map((s, i) => (
           <div key={s.step} className="flex items-center gap-2">
             <div className={cn("rounded-sm border px-3 py-2 text-sm", i === 0 || i === m.decisionFlow.length - 1 ? "border-line-strong text-fg-muted" : "border-amber/50 bg-amber/5")}>
@@ -50,8 +90,8 @@ export function DecisionArchitecture({ m }: { m: Model }) {
             {i < m.decisionFlow.length - 1 && <ArrowRight className="h-4 w-4 text-amber/60" />}
           </div>
         ))}
-      </div>
-      <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>
+      </div>}
+      {m.decisionFlow.length > 2 && <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {m.decisionTraits.map((d) => (
           <div key={d.label} className="rounded-sm border border-line p-3">
@@ -67,7 +107,7 @@ export function DecisionArchitecture({ m }: { m: Model }) {
 export function TrustArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="trust" eyebrow="04" title="Trust Architecture" action={<span className="text-[11px] text-fg-dim">Relative signal strength</span>}>
-      <div className="mb-5 flex h-12 items-end gap-1" aria-label="Trust signal comparison">{m.trust.map((t) => <div key={t.key} title={`${t.label}: ${t.claim.evidence.length} records, confidence ${t.claim.confidence.score}`} className="min-w-0 flex-1 bg-signal-ok/70" style={{ height: `${Math.max(3, t.claim.evidence.length ? t.strength : 0)}%` }} />)}</div>
+      <SignalChart title="Trust signal strength" description="Relative weighted evidence for each observed trust signal. 100 marks the strongest signal in this profile." rows={m.trust.filter((t) => t.claim.evidence.length).map((t) => ({ name: t.label, value: t.strength }))} unit="relative strength" />
       <div className="grid gap-4 md:grid-cols-2">{m.trust.map((t) => <SignalBar key={t.key} label={t.label} value={t.strength} claim={t.claim} note={`${t.claim.evidence.length} records`} />)}</div>
     </Panel>
   );
@@ -81,6 +121,7 @@ export function AttentionMap({ m }: { m: Model }) {
         {m.attention.terms.map((t) => <span key={t.term} className="rounded-sm border border-amber/30 px-2 py-1" style={{ fontSize: `${11 + (t.count / max) * 9}px`, opacity: 0.55 + (t.count / max) * 0.45 }}>{t.term}<span className="ml-1 font-mono text-[10px] text-fg-dim">{t.count}</span></span>)}
         {!m.attention.terms.length && <p className="text-sm text-fg-muted">Not enough content to identify recurring themes.</p>}
       </div>
+      <div className="mt-5"><SignalChart title="Evidence by category" description="Number of extracted records in each evidence category. Counts describe source coverage, not personality." rows={m.attention.categories.map((c) => ({ name: c.category, value: c.count }))} unit="records" percent={false} /></div>
       <div className="mt-5 eyebrow">Evidence by category</div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">{m.attention.categories.slice(0, 8).map((c) => <div key={c.category} className="flex justify-between border-b border-line py-1 text-sm"><span className="capitalize">{c.category}</span><span className="font-mono text-fg-dim">{c.count}</span></div>)}</div>
     </Panel>
