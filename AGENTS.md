@@ -16,3 +16,5 @@
 - Each access code maps to its own vault row (session user id, server-side); extra codes live in the USER_ACCESS_CODES secret so no code appears in source. Why: users must never see each other's data.
 - buildModel merges evidence recovered from saved source text (deduped by source + excerpt) and exposes cited dossier psychology traits as thinkingInsights/decisionInsights; keep dossier interpretations separate from keyword signals and always require a valid source citation. Why: legacy scans must rebuild without re-scanning, and uncited interpretations must never render.
 - Truncated links and list items in dossier/report views need a zero-width flex base (w-0 min-w-0 flex-1 truncate), not truncate alone. Why: nowrap content otherwise forces mobile horizontal overflow through intrinsic min-content sizing.
+
+- Implement and test application changes through GitHub only. Do not start Lovable AI editing tasks or spend Lovable credits. Lovable may be used to inspect synchronization and publish verified GitHub code.
