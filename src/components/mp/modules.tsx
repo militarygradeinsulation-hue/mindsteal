@@ -1,3 +1,4 @@
+import type { DossierTrait } from "@/lib/mindprint/dossier";
 import { ArrowRight } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Model } from "@/lib/mindprint/model";
@@ -15,9 +16,23 @@ export function CommunicationDNA({ m }: { m: Model }) {
   );
 }
 
+function ArchitectureInsights({ items }: { items: DossierTrait[] }) {
+  if (!items.length) return null;
+  return <div className="mb-5 grid gap-3 md:grid-cols-2">{items.map((t, i) => (
+    <div key={`${t.label}-${i}`} className="min-w-0 rounded-sm border border-amber/30 bg-panel-2 p-4">
+      <div className="eyebrow mb-2">Cited scan interpretation</div>
+      <div className="flex items-start justify-between gap-2"><span className="font-medium">{t.label}</span><ConfidenceBadge score={t.confidence} compact /></div>
+      <p className="mt-2 text-sm text-fg-muted">{t.explanation}</p>
+      <ul className="mt-3 space-y-2">{t.evidence.map((e, j) => <li key={j} className="border-l-2 border-amber/40 pl-2 text-xs text-fg-muted">“{e.text}” <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="text-amber underline">View source</a></li>)}</ul>
+    </div>
+  ))}</div>;
+}
+
 export function ThinkingArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="thinking" eyebrow="02" title="Thinking Architecture" action={<span className="text-[11px] text-fg-dim">Ranked relative signal strength · not a personality diagnosis</span>}>
+      <ArchitectureInsights items={m.thinkingInsights} />
+      {!m.thinkingInsights.length && !m.thinking.some((t) => t.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported thinking patterns yet. Add profile text, posts or an interview using Add evidence, or rescan to retrieve more public sources.</p>}
       <div className="mb-5 flex h-14 items-end gap-1" aria-label="Thinking signal comparison">{m.thinking.map((t) => <div key={t.key} title={`${t.label}: ${t.claim.evidence.length} records, confidence ${t.claim.confidence.score}`} className="min-w-0 flex-1 bg-amber/70" style={{ height: `${Math.max(3, t.claim.evidence.length ? t.strength : 0)}%` }} />)}</div>
       <div className="grid gap-5 md:grid-cols-3">
         {m.thinking.map((t, i) => (
@@ -39,8 +54,10 @@ export function ThinkingArchitecture({ m }: { m: Model }) {
 export function DecisionArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="decision" eyebrow="03" title="Decision Architecture">
+      <ArchitectureInsights items={m.decisionInsights} />
+      {!m.decisionInsights.length && !m.decisionTraits.some((d) => d.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported decision patterns yet. Add an interview or meeting transcript describing how they evaluate options, or rescan for additional sources.</p>}
       <div className="mb-5 grid gap-2 sm:grid-cols-3">{m.decisionTraits.slice(0, 3).map((d) => <div key={d.label} className="border-t-2 border-gold bg-panel-2 p-3"><div className="eyebrow">{d.label}</div><div className="mt-1 text-sm">{d.claim.evidence.length ? d.value : "Not observed"}</div><div className="font-mono text-xs text-fg-dim">{d.claim.evidence.length} records · {d.claim.confidence.score} confidence</div></div>)}</div>
-      <div className="flex flex-wrap items-center gap-2">
+      {m.decisionFlow.length > 2 && <div className="flex flex-wrap items-center gap-2">
         {m.decisionFlow.map((s, i) => (
           <div key={s.step} className="flex items-center gap-2">
             <div className={cn("rounded-sm border px-3 py-2 text-sm", i === 0 || i === m.decisionFlow.length - 1 ? "border-line-strong text-fg-muted" : "border-amber/50 bg-amber/5")}>
@@ -50,8 +67,8 @@ export function DecisionArchitecture({ m }: { m: Model }) {
             {i < m.decisionFlow.length - 1 && <ArrowRight className="h-4 w-4 text-amber/60" />}
           </div>
         ))}
-      </div>
-      <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>
+      </div>}
+      {m.decisionFlow.length > 2 && <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {m.decisionTraits.map((d) => (
           <div key={d.label} className="rounded-sm border border-line p-3">
@@ -240,3 +257,4 @@ export function ConfidenceBySource({ m }: { m: Model }) {
     </Panel>
   );
 }
+
