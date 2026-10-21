@@ -151,7 +151,27 @@ const STATED: { re: RegExp; stated: string; expect: string; opposite: string; op
 ];
 
 export function buildModel(mp: Mindprint): Model {
-  const ev = mp.evidence;
+  // Rebuild legacy scans from their saved source text without mutating the vault.
+  // Merge by source + excerpt so an existing record is never counted twice.
+  const records = new Map<string, EvidenceRecord>();
+  for (const e of [...mp.evidence, ...extractEvidence(mp.sources.filter((s) => s.observationType !== "inferred" && s.type !== "enrichment"))]) {
+    const key = `${e.sourceId}:${e.rawExcerpt.trim()}`;
+    const previous = records.get(key);
+    records.set(key, previous ? { ...previous, signals: Array.from(new Set([...previous.signals, ...e.signals])) } : e);
+  }
+  const ev = [...records.values()];
+  // Dossier interpretations stay separate from observed keyword signals.
+  // Only expose interpretations with a usable source citation.
+  const citedTraits = (items: DossierTrait[] = []) => items.flatMap((t) => {
+    const evidence = (t.evidence ?? []).filter((e) => {
+      try { return e.text.trim().length > 12 && ["http:", "https:"].includes(new URL(e.sourceUrl).protocol); }
+      catch { return false; }
+    });
+    return evidence.length && t.label.trim() && Number.isFinite(t.confidence)
+      ? [{ ...t, confidence: clamp(t.confidence, 0, 90), evidence }] : [];
+  });
+  const thinkingInsights = citedTraits(mp.dossier?.psychology?.workingStyle);
+  const decisionInsights = citedTraits(mp.dossier?.psychology?.decisionStyle);
   const overall = scoreClaim(ev);
   // Overall confidence is tempered by breadth: few source types can't reach Very Strong.
   const types = Array.from(new Set(ev.map((e) => e.sourceType)));
