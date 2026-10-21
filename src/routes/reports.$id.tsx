@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Printer, ArrowLeft, Volume2, Pause, Play, Square } from "lucide-react";
+import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
@@ -15,6 +15,7 @@ import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mi
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
 import { hydrateStore, useStore } from "@/lib/mindprint/store";
+import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { cn, printPage, autoPrint } from "@/lib/utils";
 
 export const Route = createFileRoute("/reports/$id")({
@@ -63,6 +64,7 @@ function speechParts(text: string) {
 function Report() {
   const { id } = Route.useParams();
   useEffect(() => { hydrateStore(); autoPrint(); }, []);
+  const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const session = useRef(0);
@@ -132,6 +134,7 @@ function Report() {
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
+          <button type="button" className={btnGhost} disabled={!!regenerating} aria-busy={regenerating === id} title="Rebuild this report from saved evidence" onClick={() => { stop(); void regenerate(id); }}><RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />{regenerating ? "Regenerating…" : "Regenerate"}</button>
           <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
         </div>
         <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
@@ -144,7 +147,7 @@ function Report() {
               <div className="amber-rule my-6 w-48" />
               <div className="grid max-w-lg grid-cols-2 gap-3 font-mono text-xs">
                 <div>Version {rep.version}</div><div>Generated {rep.createdAt.slice(0, 16).replace("T", " ")} UTC</div>
-                <div>Scan {mp.updatedAt.slice(0, 16).replace("T", " ")} UTC</div><div>{m.evidenceCount} signals · {m.sourceTypes.length} source types</div>
+                <div>{rep.updatedAt ? `Regenerated ${rep.updatedAt.slice(0, 16).replace("T", " ")} UTC · ` : ""}Scan {mp.updatedAt.slice(0, 16).replace("T", " ")} UTC</div><div>{m.evidenceCount} signals · {m.sourceTypes.length} source types</div>
                 <div>Goal: {mp.goal}</div><div>Confidence: {m.overall.label} ({m.overall.score})</div>
               </div>
               {mp.demo && <div className="mt-4 font-mono text-xs text-amber">DEMO · SYNTHETIC SUBJECT</div>}
@@ -187,3 +190,4 @@ function Report() {
     </ExplainProvider>
   );
 }
+

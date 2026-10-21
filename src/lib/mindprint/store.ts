@@ -1,6 +1,7 @@
 // Local-first store, synced to the access-code owner's cloud vault so work follows every device.
 import { useSyncExternalStore } from "react";
 import type { AppState } from "./types";
+import { mergeReports } from "./reports";
 import { SEED_STATE } from "./seed";
 import { loadVault, saveVault } from "./vault.functions";
 
@@ -30,6 +31,7 @@ function merge(remote: Partial<AppState>, local: AppState): AppState {
   const next = { ...SEED_STATE, ...local, ...remote } as AppState;
   const n = next as unknown as Record<string, unknown>;
   for (const k of LIST_KEYS) n[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
+  next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];
   next.settings = { ...local.settings, ...(remote.settings ?? {}) };
   next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
@@ -111,3 +113,4 @@ export const uid = (p = "id") => `${p}_${Math.random().toString(36).slice(2, 9)}
 export function audit(action: string, target?: string) {
   setState((s) => ({ ...s, audit: [{ id: uid("a"), at: new Date().toISOString(), actor: s.settings.userName, action, target }, ...s.audit].slice(0, 300) }));
 }
+
