@@ -10,6 +10,9 @@ import { PromptInput, PromptInputTextarea, PromptInputFooter, PromptInputSubmit 
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { supabase } from "@/integrations/supabase/client";
 import type { Mindprint } from "@/lib/mindprint/types";
+import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
+
+const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
 
 const localConversationKey = (mindprintId: string) => `mindprint:assistant:${mindprintId}`;
 
@@ -65,14 +68,30 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   const transport = useRef(new DefaultChatTransport({ api: "/api/mindprint-chat", headers: async () => {
     const { data } = await supabase.auth.getSession();
     return { Authorization: `Bearer ${data.session?.access_token ?? ""}` };
-  }, body: { mindprintId: mp.id, subject: mp.subject.name, evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) } })).current;
-  const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onError: (err) => toast.error(err.message || "The assistant could not answer.") });
+  }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
+  const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
+    if (message.role !== "assistant") return;
+    const ask = [...all].reverse().find((m) => m.role === "user");
+    const learned = textOf(message);
+    if (!ask || !learned) return;
+    setState((st) => ({ ...st, memories: [...(st.memories ?? []), { id: uid("mem"), mindprintId: mp.id, at: new Date().toISOString(), ask: textOf(ask).slice(0, 300), learned: learned.replace(/\s+/g, " ").slice(0, 500) }].slice(-1000) }));
+  }, onError: (err) => toast.error(err.message || "The assistant could not answer.") });
   useEffect(() => { textarea.current?.focus(); }, [status]);
   useEffect(() => {
     localStorage.setItem(localConversationKey(mp.id), JSON.stringify(messages));
   }, [messages, mp.id]);
   const busy = status === "submitted" || status === "streaming";
+  const memories = useStore((st) => (st.memories ?? []).filter((x) => x.mindprintId === mp.id));
+  const [showMem, setShowMem] = useState(false);
   return <div className="flex min-h-0 flex-1 flex-col">
+    <div className="shrink-0 border-b border-line px-4 py-2 text-xs">
+      <button className="font-mono uppercase text-amber hover:underline" onClick={() => setShowMem((v) => !v)} aria-expanded={showMem}>Memory library ({memories.length}) {showMem ? "▴" : "▾"}</button>
+      {showMem && <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
+        {!memories.length && <li className="text-fg-muted">Nothing yet. Each question you ask about {mp.subject.name} is remembered here.</li>}
+        {[...memories].reverse().map((m) => <li key={m.id} className="flex gap-2 rounded-sm border border-line p-2"><div className="w-0 min-w-0 flex-1"><div className="text-fg-dim">{new Date(m.at).toLocaleDateString()} · You asked: {m.ask}</div><div className="mt-1 line-clamp-3 text-fg-muted">{m.learned}</div></div><button aria-label="Delete memory" className="self-start text-fg-dim hover:text-danger" onClick={() => setState((st) => ({ ...st, memories: (st.memories ?? []).filter((x) => x.id !== m.id) }))}><X className="size-3" /></button></li>)}
+        <li className="text-[10px] text-fg-dim">Memories are notes from your chats, not facts about the person.</li>
+      </ul>}
+    </div>
     <Conversation className="min-h-0"><ConversationContent className="gap-4 p-4">
       {!messages.length && <ConversationEmptyState title="Evidence analyst" description="Ask about observable communication, decisions or trust signals." icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
