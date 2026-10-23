@@ -14,3 +14,5 @@
 - [x] Keep the whole tool behind the access code (new features gated)
 - [x] Reply assistant: upload picture or paste message, draft reply in Joseph's voice
 - [x] Deepen Reply in My Voice with Joseph's decision tensions, situational modes, boundaries, and reality checks
+- [x] Highlight any text to hear it read aloud
+- [x] Per-person memory library for Ask MINDPRINT chats

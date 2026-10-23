@@ -148,7 +148,17 @@ export interface AppState {
   shares: Share[];
   integrations: Integration[];
   reminders: PrepReminder[];
+  memories?: PersonMemory[];
   folders: string[];
   settings: Settings;
+}
+
+/** A note distilled from a user↔assistant exchange about one person. Context, never fact about the person. */
+export interface PersonMemory {
+  id: string;
+  mindprintId: string;
+  at: string;
+  ask: string;
+  learned: string;
 }
 

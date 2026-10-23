@@ -18,3 +18,5 @@
 - Truncated links and list items in dossier/report views need a zero-width flex base (w-0 min-w-0 flex-1 truncate), not truncate alone. Why: nowrap content otherwise forces mobile horizontal overflow through intrinsic min-content sizing.
 
 - Implement and test application changes through GitHub only. Do not start Lovable AI editing tasks or spend Lovable credits. Lovable may be used to inspect synchronization and publish verified GitHub code.
+- Per-person assistant memories live in the synced AppState `memories` list and are sent as untrusted context to chat.server. Why: memory follows the access-code vault across devices without new tables.
+- Highlight-to-listen uses browser speech synthesis via a global SelectionReader in the _app layout. Why: text stays on-device.

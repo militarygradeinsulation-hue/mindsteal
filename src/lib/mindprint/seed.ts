@@ -118,6 +118,7 @@ export const SEED_STATE: AppState = {
     { id: "gdrive", name: "Google Drive", category: "Documents", description: "Import documents and export reports.", status: "not_connected" },
   ],
   reminders: [],
+  memories: [],
   folders: [],
   settings: { onboarded: false, aboutMe: "", userName: "Joseph", workspace: "My Workspace", role: "Owner", printMode: "dark" },
 };
