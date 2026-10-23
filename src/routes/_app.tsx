@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/mp/shell";
+import { SelectionReader } from "@/components/mp/selection-reader";
 import { checkUnlocked } from "@/lib/gate.functions";
 
 export const Route = createFileRoute("/_app")({
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/_app")({
   component: () => (
     <AppShell>
       <Outlet />
+      <SelectionReader />
     </AppShell>
   ),
 });
