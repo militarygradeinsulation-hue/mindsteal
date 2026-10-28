@@ -84,7 +84,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
   const isLit = (id: string) => (lit ? lit.has(id) : true) && (hoverLit ? hoverLit.has(id) : true);
 
   return (
-    <div ref={box} className="relative h-[min(70vh,680px)] min-h-[420px] w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-bg" style={{ cursor: "grab" }}
+    <div ref={box} className="relative min-h-[420px] w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-bg" style={{ cursor: "grab", height: "min(70vh, 680px)" }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <svg width={size.w} height={size.h} role="group" aria-label="Relationship network. Use Tab to move between nodes and Enter to open details." className="block">
         <g transform={`translate(${t.x},${t.y}) scale(${t.k})`}>
