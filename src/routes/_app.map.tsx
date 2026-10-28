@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, Panel, Stat, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { GraphCanvas, type CanvasHandle } from "@/components/mp/graph-canvas";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
-import { RELATION_TYPES, buildGraph, explainHop, findPath, neighborhood, upcoming, type Graph, type GraphNode } from "@/lib/mindprint/graph";
-import { layout } from "@/lib/mindprint/graph";
+import { RELATION_TYPES, buildGraph, explainHop, findPath, layout, neighborhood, upcoming, type Graph, type GraphNode } from "@/lib/mindprint/graph";
+
 import type { Mindprint, Relationship } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,6 @@ export const Route = createFileRoute("/_app/map")({
 });
 
 type Kinds = { person: boolean; company: boolean; theme: boolean };
-const EMPTY_SET = new Set<string>();
 
 function MapPage() {
   const all = useAllModels();
@@ -353,4 +352,3 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   return <section><div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-mono text-xs uppercase text-fg-dim">{title}</h3>{action}</div>{children}</section>;
 }
 function Empty({ children }: { children: React.ReactNode }) { return <p className="text-sm text-fg-dim">{children}</p>; }
-void EMPTY_SET;
