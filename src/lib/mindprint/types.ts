@@ -149,6 +149,7 @@ export interface AppState {
   integrations: Integration[];
   reminders: PrepReminder[];
   memories?: PersonMemory[];
+  relationships?: Relationship[];
   folders: string[];
   settings: Settings;
 }
@@ -162,3 +163,18 @@ export interface PersonMemory {
   learned: string;
 }
 
+
+/** A user-entered link between saved people/companies. Never generated automatically. Endpoints are graph node ids ("p:<mindprintId>" or "c:<company>"). */
+export type RelationType = "knows" | "introduced" | "collaborated" | "referred" | "partnered" | "other";
+export interface Relationship {
+  id: string;
+  fromId: string;
+  toId: string;
+  type: RelationType;
+  status: "confirmed" | "unverified";
+  source?: string;
+  date?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}

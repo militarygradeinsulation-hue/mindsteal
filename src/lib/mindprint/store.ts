@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { AppState } from "./types";
 import { mergeReports } from "./reports";
 import { SEED_STATE } from "./seed";
+import { sanitizeRelationships } from "./graph";
 import { loadVault, saveVault } from "./vault.functions";
 
 const KEY = "mindprint.state.v1";
@@ -13,7 +14,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "memories"] as const;
+const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "memories", "relationships"] as const;
 
 function mergeById<T>(remote: T[] = [], local: T[] = []): T[] {
   const out = new Map<string, T>();
@@ -34,6 +35,7 @@ function merge(remote: Partial<AppState>, local: AppState): AppState {
   next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];
   next.settings = { ...local.settings, ...(remote.settings ?? {}) };
+  next.relationships = sanitizeRelationships(next.relationships);
   next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
   return next;
 }
@@ -76,6 +78,7 @@ export function hydrateStore() {
         ...SEED_STATE, ...saved,
         mindprints: (saved.mindprints ?? []).filter((m) => !m.demo),
         notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
+        relationships: sanitizeRelationships(saved.relationships),
       } as AppState;
       localStorage.setItem(KEY, JSON.stringify(state));
     }
