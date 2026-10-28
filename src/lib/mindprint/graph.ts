@@ -129,7 +129,7 @@ export function sanitizeRelationships(input: unknown): Relationship[] {
 // ---------- Deterministic layout ----------
 export interface Pos { x: number; y: number; r: number }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967295; };
-export const labelWidth = (n: GraphNode) => Math.min(n.kind === "theme" ? 14 : 20, n.label.length) * (n.kind === "theme" ? 7 : 8.2) + 12;
+export const labelWidth = (n: GraphNode) => Math.min(n.kind === "theme" ? 14 : 20, n.label.length) * (n.kind === "theme" ? 9.5 : 12) + 16;
 
 /** Force layout with deterministic seeding; collision radius covers each node's label so nothing overlaps. */
 export function layout(g: Graph, iterations = 320): Map<string, Pos> {
