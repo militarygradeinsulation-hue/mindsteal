@@ -84,7 +84,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
   const isLit = (id: string) => (lit ? lit.has(id) : true) && (hoverLit ? hoverLit.has(id) : true);
 
   return (
-    <div ref={box} className="relative h-[62vh] min-h-[420px] w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-bg" style={{ cursor: "grab" }}
+    <div ref={box} className="relative h-[min(70vh,680px)] min-h-[420px] w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-bg" style={{ cursor: "grab" }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <svg width={size.w} height={size.h} role="group" aria-label="Relationship network. Use Tab to move between nodes and Enter to open details." className="block">
         <g transform={`translate(${t.x},${t.y}) scale(${t.k})`}>
@@ -99,7 +99,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
             return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={onPath ? "var(--amber)" : st.s} strokeWidth={(onPath ? 4 : st.w) / Math.max(0.6, t.k)} strokeDasharray={st.d} strokeOpacity={on ? (onPath ? 1 : st.o) : 0.06} style={{ transition: "stroke-opacity 160ms" }} />;
           })}
           {graph.nodes.map((n) => visible.has(n.id) && (
-            <Node key={n.id} n={n} p={pos.get(n.id)!} k={t.k} dim={!isLit(n.id)} sel={selected === n.id} showLabel={n.kind !== "theme" || t.k > 0.85 || focus === n.id || (hoverLit?.has(n.id) ?? false)}
+            <Node key={n.id} n={n} p={pos.get(n.id)!} k={t.k} dim={!isLit(n.id)} sel={selected === n.id} showLabel={focus === n.id || (hoverLit?.has(n.id) ?? false) || (lit?.has(n.id) ?? false) || (n.kind === "theme" ? t.k > 0.85 : t.k > 0.5)}
               onHover={setHover} onOpen={() => { if (moved.current <= 4) onSelect(n.id); }} />
           ))}
         </g>
@@ -109,7 +109,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
 }
 
 function Node({ n, p, k, dim, sel, showLabel, onHover, onOpen }: { n: GraphNode; p: Pos; k: number; dim: boolean; sel: boolean; showLabel: boolean; onHover: (id: string | null) => void; onOpen: () => void }) {
-  const s = 1 / Math.max(0.7, k); // keep labels legible when zoomed out
+  const s = Math.min(1.4, 1 / k); // legible when zoomed out; layout reserves ~1.45x label room so this can't collide
   const max = n.kind === "theme" ? 14 : 20;
   return (
     <g transform={`translate(${p.x},${p.y})`} tabIndex={0} role="button" aria-label={`${n.kind}: ${n.label}${n.meetings ? `, ${n.meetings} upcoming meeting${n.meetings > 1 ? "s" : ""}` : ""}`}
