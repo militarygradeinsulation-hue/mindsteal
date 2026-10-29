@@ -32,7 +32,7 @@ function Overview() {
   return (
     <div>
       <PageHeader eyebrow="MINDPRINT / Digital Behavioral Forensics" title="Understand how someone communicates before you ever speak to them."
-        actions={<><Link to="/search" className={btnGhost}>Ask across Mindprints</Link><Link to="/scan" className={btnPrimary}>New Mindprint</Link></>} />
+        actions={<><Link to="/company-mindprint" className={btnGhost}>Company Mindprint</Link><Link to="/search" className={btnGhost}>Ask across Mindprints</Link><Link to="/scan" className={btnPrimary}>New Mindprint</Link></>} />
       {!settings.onboarded && (
         <div className="mb-6 flex flex-col items-start justify-between gap-3 rounded-md border border-amber/30 bg-amber/5 p-4 sm:flex-row sm:items-center">
           <div className="text-sm"><span className="font-medium text-amber">New here?</span> Three quick steps set up your workspace. Demo Mindprints are already loaded and clearly labeled.</div>

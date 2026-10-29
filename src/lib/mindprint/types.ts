@@ -136,7 +136,44 @@ export interface Settings {
   printMode: "dark" | "light";
 }
 
+// Owner-vault scoped organization profiles. These are not shared team logins.
+export type CompanyConsent = "pending" | "authorized" | "revoked";
+export interface CompanyMember {
+  id: string;
+  name: string;
+  title: string;
+  department: string;
+  responsibility: string;
+  reportsToId?: string;
+  mindprintId?: string;
+  consent: CompanyConsent;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CompanyAction {
+  id: string;
+  title: string;
+  ownerMemberId?: string;
+  status: "todo" | "in_progress" | "done";
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CompanyWorkspace {
+  id: string;
+  name: string;
+  industry?: string;
+  description?: string;
+  leaderMemberId?: string;
+  members: CompanyMember[];
+  actions: CompanyAction[];
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
 export interface AppState {
+  companyWorkspaces: CompanyWorkspace[];
   mindprints: Mindprint[];
   notes: Note[];
   comments: Comment[];

@@ -88,6 +88,7 @@ const priya = mk("mp_priya", {
 });
 
 export const SEED_STATE: AppState = {
+  companyWorkspaces: [],
   mindprints: [],
   notes: [],
   comments: [],

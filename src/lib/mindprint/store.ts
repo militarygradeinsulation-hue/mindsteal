@@ -13,7 +13,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders"] as const;
+const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "companyWorkspaces"] as const;
 
 function mergeById<T>(remote: T[] = [], local: T[] = []): T[] {
   const out = new Map<string, T>();
@@ -32,6 +32,7 @@ function merge(remote: Partial<AppState>, local: AppState): AppState {
   const n = next as unknown as Record<string, unknown>;
   for (const k of LIST_KEYS) n[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
   next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
+  next.companyWorkspaces = Array.isArray(next.companyWorkspaces) ? next.companyWorkspaces : [];
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];
   next.settings = { ...local.settings, ...(remote.settings ?? {}) };
   next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
@@ -75,6 +76,7 @@ export function hydrateStore() {
       state = {
         ...SEED_STATE, ...saved,
         mindprints: (saved.mindprints ?? []).filter((m) => !m.demo),
+        companyWorkspaces: Array.isArray(saved.companyWorkspaces) ? saved.companyWorkspaces : [],
         notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
       } as AppState;
       localStorage.setItem(KEY, JSON.stringify(state));
