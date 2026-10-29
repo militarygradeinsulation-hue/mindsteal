@@ -27,7 +27,8 @@ export function CompanyWorkspacePage({ workspaceId, initialTab }: { workspaceId?
   const [chosen,setChosen]=useState(workspaceId??"");
   const [creating,setCreating]=useState(false);
   const [tab,setTab]=useState<Tab>(TABS.find(t=>t===initialTab)??(initialTab==="Relationship Map"?"Team Map":initialTab==="Risks & Forecast"?"Scenarios & Forecasts":"Overview"));
-  const w=active.find(x=>x.id===(workspaceId||chosen)) ?? active[0];
+  const requested=workspaceId||chosen;
+  const w=requested?active.find(x=>x.id===requested):active[0];
   const d=useMemo(()=>w?deriveCompany(w,mps):null,[w,mps]);
   const navigate=useNavigate();
   function pick(id:string) {setChosen(id);setCreating(false);void navigate({to:"/companies",search:{workspace:id,tab:"Setup"}});setTab("Setup");}
@@ -38,7 +39,7 @@ export function CompanyWorkspacePage({ workspaceId, initialTab }: { workspaceId?
       <select aria-label="Company picker" className={`${field} max-w-xs`} value={w?.id??""} onChange={e=>pick(e.target.value)}><option value="" disabled>Select company</option>{active.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>
       <span className="flex items-center gap-2 text-xs text-fg-dim"><ShieldCheck className="h-4 w-4 text-amber"/>Private to your access-code workspace</span>
     </div>
-    {creating||!w ? <CompanySetup key="new" onSave={x=>{persist(x,"Created company workspace");pick(x.id);setTab("Setup");}} onCancel={w?()=>setCreating(false):undefined}/> : d && <>
+    {requested&&!w&&!creating ? <Empty>Company unavailable or deleted. <Button variant="ghost" onClick={()=>pick("")}>Return to companies</Button></Empty> : creating||!w ? <CompanySetup key="new" onSave={x=>{persist(x,"Created company workspace");pick(x.id);setTab("Setup");}} onCancel={w?()=>setCreating(false):undefined}/> : d && <>
       <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-6">{[["Members",w.members.length],["Linked scans",`${d.linked}/${w.members.length}`],["Evidence records",d.evidenceCount],["Source records",new Set(d.sections.flatMap(s=>s.signals.flatMap(g=>g.people.flatMap(r=>r.sources.map(x=>`${r.mindprintId}:${x.id}`))))).size],["Shared signals",d.shared.length],["Pending evidence",w.members.length-d.evidenced]].map(([label,value])=><div key={label} className="border border-line bg-panel-2 p-4"><div className="eyebrow">{label}</div><div className="mt-2 text-2xl text-amber">{value}</div></div>)}</div>
       <ol className="mb-6 grid grid-cols-2 gap-2 text-xs md:grid-cols-4 no-print">{[["Company",true,"Setup"],["Leader",!!w.leaderMemberId,"Setup"],["Team",w.members.length>1,"Team"],["Company intelligence",d.evidenced>0,"Company DNA"]].map(([label,done,t],i)=><li key={String(label)}><Button variant="ghost" className="h-auto w-full justify-start whitespace-normal border-b border-line px-1 py-3 text-left" onClick={()=>changeTab(t as Tab)}><span className={done?"text-amber":"text-fg-dim"}>{i+1} / {label}</span><ChevronRight className="ml-auto"/></Button></li>)}</ol>
       <div role="tablist" aria-label="Company views" className="mb-6 flex flex-wrap gap-1 border-b border-line pb-2 no-print">{TABS.map(t=><Button role="tab" aria-selected={tab===t} aria-controls="company-content" id={`company-tab-${t.replaceAll(" ","-")}`} key={t} variant="ghost" className={tab===t?"bg-amber/10 text-amber":"text-fg-muted"} onClick={()=>changeTab(t)}>{t}</Button>)}</div>
