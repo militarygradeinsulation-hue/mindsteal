@@ -4,6 +4,7 @@ import type { AppState } from "./types";
 import { mergeReports } from "./reports";
 import { SEED_STATE } from "./seed";
 import { sanitizeRelationships } from "./graph";
+import { sanitizeCompanyWorkspaces } from "./company";
 import { loadVault, saveVault } from "./vault.functions";
 
 const KEY = "mindprint.state.v1";
@@ -14,13 +15,14 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "memories", "relationships"] as const;
+const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "memories", "relationships", "companyWorkspaces"] as const;
 
 function mergeById<T>(remote: T[] = [], local: T[] = []): T[] {
   const out = new Map<string, T>();
   const key = (x: T) => String((x as { id?: string }).id ?? JSON.stringify(x));
-  for (const x of remote) out.set(key(x), x);
-  for (const x of local) {
+  for (const x of Array.isArray(remote) ? remote : []) { if (x && typeof x === "object") out.set(key(x), x); }
+  for (const x of Array.isArray(local) ? local : []) {
+    if (!x || typeof x !== "object") continue;
     const k = key(x); const r = out.get(k) as { updatedAt?: string } | undefined;
     const l = x as { updatedAt?: string };
     if (!r || (l.updatedAt && r.updatedAt && l.updatedAt > r.updatedAt)) out.set(k, x);
@@ -36,6 +38,7 @@ function merge(remote: Partial<AppState>, local: AppState): AppState {
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];
   next.settings = { ...local.settings, ...(remote.settings ?? {}) };
   next.relationships = sanitizeRelationships(next.relationships);
+  next.companyWorkspaces = sanitizeCompanyWorkspaces(next.companyWorkspaces);
   next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
   return next;
 }
@@ -79,6 +82,7 @@ export function hydrateStore() {
         mindprints: (saved.mindprints ?? []).filter((m) => !m.demo),
         notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
         relationships: sanitizeRelationships(saved.relationships),
+        companyWorkspaces: sanitizeCompanyWorkspaces(saved.companyWorkspaces),
       } as AppState;
       localStorage.setItem(KEY, JSON.stringify(state));
     }
