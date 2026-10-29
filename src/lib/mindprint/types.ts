@@ -150,6 +150,7 @@ export interface AppState {
   reminders: PrepReminder[];
   memories?: PersonMemory[];
   relationships?: Relationship[];
+  companyWorkspaces?: CompanyWorkspace[];
   folders: string[];
   settings: Settings;
 }
@@ -177,4 +178,42 @@ export interface Relationship {
   notes?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export type CompanyConsent = "pending" | "authorized" | "revoked";
+export interface CompanyMember {
+  id: string;
+  name: string;
+  role: string;
+  department: string;
+  mindprintId?: string;
+  reportsToMemberId?: string;
+  responsibilities?: string;
+  consentStatus: CompanyConsent;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CompanyAction {
+  id: string;
+  title: string;
+  ownerMemberId?: string;
+  status: "open" | "in_progress" | "done";
+  note?: string;
+  metric?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CompanyWorkspace {
+  id: string;
+  name: string;
+  industry?: string;
+  description?: string;
+  leaderMemberId?: string;
+  leaderMindprintId?: string;
+  members: CompanyMember[];
+  actions: CompanyAction[];
+  createdAt: string;
+  updatedAt: string;
+  /** Tombstone prevents deletion being resurrected by an older device. */
+  deletedAt?: string;
 }
