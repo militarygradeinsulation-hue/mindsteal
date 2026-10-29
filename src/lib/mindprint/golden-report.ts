@@ -129,7 +129,7 @@ async function pdfText(file: File): Promise<string> {
       } else if (!/\/Filter/.test(header)) decodeOperators(match[1]);
     } catch { /* Unsupported stream; other pages may still yield text. */ }
   }
-  const text=parts.join("\n").replace(/\s+/g," ").trim();
+  const text=parts.join("\n").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();
   if (text.length<100 || !/[a-zA-Z]{15,}/.test(text)) {
     throw new Error("This PDF could not be reliably read in the browser. Export the Golden Report as JSON or selectable TXT/Markdown. Scanned PDFs require OCR.");
   }
