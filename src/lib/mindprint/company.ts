@@ -1,15 +1,17 @@
 import { z } from "zod";
 import { buildModel, type Claim, type Model } from "./model";
 import { scoreClaim } from "./scoring";
-import type { CompanyWorkspace, CompanyMember, Mindprint, EvidenceRecord } from "./types";
+import type { CompanyWorkspace, CompanyMember, CompanyWorkflowLink, Mindprint, EvidenceRecord } from "./types";
 
 const memberSchema = z.object({
   id: z.string().min(1), name: z.string().min(1), role: z.string().default(""), department: z.string().default(""),
+  membershipRole: z.enum(["owner", "leader", "team"]).optional(),
   mindprintId: z.string().optional(), reportsToMemberId: z.string().optional(), responsibilities: z.string().optional(),
   consentStatus: z.enum(["pending", "authorized", "revoked"]).default("pending"), createdAt: z.string().default(""), updatedAt: z.string().default(""),
 });
 const actionSchema = z.object({ id: z.string().min(1), title: z.string().min(1), ownerMemberId: z.string().optional(), status: z.enum(["open", "in_progress", "done"]).default("open"), note: z.string().optional(), metric: z.string().optional(), createdAt: z.string().default(""), updatedAt: z.string().default("") });
-const workspaceSchema = z.object({ id: z.string().min(1), name: z.string().min(1), industry: z.string().optional(), description: z.string().optional(), leaderMemberId: z.string().optional(), leaderMindprintId: z.string().optional(), members: z.array(z.unknown()).default([]), actions: z.array(z.unknown()).default([]), createdAt: z.string().default(""), updatedAt: z.string().default(""), deletedAt: z.string().optional() });
+const workflowSchema = z.object({ id:z.string().min(1),fromMemberId:z.string(),toMemberId:z.string(),type:z.enum(["collaborates","handoff","reports_to"]),status:z.enum(["confirmed","unverified"]).default("unverified"),notes:z.string().optional(),evidence:z.string().optional(),createdAt:z.string().default(""),updatedAt:z.string().default(""),deletedAt:z.string().optional() });
+const workspaceSchema = z.object({ id: z.string().min(1), name: z.string().min(1), website:z.string().optional(), industry: z.string().optional(), description: z.string().optional(), leaderMemberId: z.string().optional(), leaderMindprintId: z.string().optional(), members: z.array(z.unknown()).default([]), actions: z.array(z.unknown()).default([]), relationships:z.array(z.unknown()).default([]), createdAt: z.string().default(""), updatedAt: z.string().default(""), deletedAt: z.string().optional() });
 
 export function reportingCycle(members: CompanyMember[], id: string, parent?: string): boolean {
   const seen = new Set([id]);
@@ -51,7 +53,16 @@ export function sanitizeCompanyWorkspaces(value: unknown): CompanyWorkspace[] {
       if (!memberIds.has(a.ownerMemberId ?? "")) a.ownerMemberId = undefined;
       return [a];
     });
-    return [{ ...w, members, actions, leaderMemberId: leader?.id, leaderMindprintId: leader?.mindprintId }];
+    const links: CompanyWorkflowLink[] = [];
+    for (const rawLink of w.relationships) {
+      const result=workflowSchema.safeParse(rawLink);
+      if (!result.success) continue;
+      const link=result.data;
+      if (link.fromMemberId===link.toMemberId || !memberIds.has(link.fromMemberId) || !memberIds.has(link.toMemberId) || links.some(l=>l.id===link.id)) continue;
+      if (link.type==="reports_to" && link.status==="confirmed" && !link.deletedAt && members.find(m=>m.id===link.fromMemberId)?.reportsToMemberId!==link.toMemberId) link.status="unverified";
+      links.push(link);
+    }
+    return [{ ...w, members, actions, relationships:links, leaderMemberId: leader?.id, leaderMindprintId: leader?.mindprintId }];
   });
 }
 
@@ -71,7 +82,7 @@ export function removeCompanyMember(w: CompanyWorkspace, id: string, at: string)
 }
 
 export interface CompanyProfile { member: CompanyMember; mp: Mindprint; model: Model }
-export interface CompanyReference { memberId: string; name: string; mindprintId: string; confidence: number; evidenceCount: number; sources: { id: string; name: string; url?: string }[] }
+export interface CompanyReference { memberId: string; name: string; mindprintId: string; confidence: number; evidenceCount: number; evidenceIds?:string[]; sources: { id: string; name: string; url?: string }[] }
 export interface CompanySignal { key: string; label: string; people: CompanyReference[]; evidenceCount: number }
 export interface CompanySection { title: string; signals: CompanySignal[] }
 export interface CompanyWatch { id: string; kind: "VERIFIED OBSERVATION" | "HYPOTHESIS" | "UNKNOWN"; title: string; why: string; memberIds: string[]; support: string[]; action: string; metric: string; ownerMemberId?: string }
@@ -81,7 +92,7 @@ function sourceList(evidence: EvidenceRecord[]) {
   return [...new Map(evidence.map(e => [e.sourceId, { id: e.sourceId, name: e.sourceName, url: e.sourceUrl && /^https?:\/\//.test(e.sourceUrl) ? e.sourceUrl : undefined }])).values()];
 }
 function reference(p: CompanyProfile, c: Claim): CompanyReference {
-  return { memberId: p.member.id, name: p.member.name, mindprintId: p.mp.id, confidence: c.confidence.score, evidenceCount: c.evidence.length, sources: sourceList(c.evidence) };
+  return { memberId: p.member.id, name: p.member.name, mindprintId: p.mp.id, confidence: c.confidence.score, evidenceCount: c.evidence.length, evidenceIds:c.evidence.map(e=>e.id), sources: sourceList(c.evidence) };
 }
 
 export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
@@ -142,7 +153,7 @@ export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
       const other = b.model.spectrum.find(x=>x.key===d.key);
       if (!other || !d.claim.evidence.length || !other.claim.evidence.length) continue;
       if (!((d.position < 45 && other.position > 55) || (d.position > 55 && other.position < 45))) continue;
-      const reporting = a.member.reportsToMemberId === b.member.id || b.member.reportsToMemberId === a.member.id;
+      const reporting = a.member.reportsToMemberId === b.member.id || b.member.reportsToMemberId === a.member.id || (w.relationships??[]).some(l=>!l.deletedAt&&l.status==="confirmed"&&((l.fromMemberId===a.member.id&&l.toMemberId===b.member.id)||(l.toMemberId===a.member.id&&l.fromMemberId===b.member.id)));
       bridges.push({ id: `${a.member.id}:${b.member.id}:${d.key}`, memberIds: [a.member.id,b.member.id], dimension: d.claim.label, patterns: [d.position < 45 ? d.left : d.right, other.position <45 ? other.left : other.right], references: [reference(a,d.claim),reference(b,other.claim)], confirmedReportingLine: reporting,
         action: d.key === "length" ? "Use a one-paragraph decision summary with an optional detailed appendix; ask both people whether this reduces clarification." : d.key === "mode" ? "Pair one concrete example with supporting numbers; ask which evidence each person needs before deciding." : "Agree a shared brief: context, evidence, decision needed, owner and next step. Validate preferences directly before applying." });
     }
