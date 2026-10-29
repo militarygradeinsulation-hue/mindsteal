@@ -12,7 +12,6 @@ import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autof
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
-import { updateCompanyMember } from "@/lib/mindprint/company";
 import { GOALS, type AppState, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import OptionWheel from "@/components/ui/option-wheel";
