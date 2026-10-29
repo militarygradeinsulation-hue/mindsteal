@@ -147,6 +147,7 @@ export interface CompanyMember {
   reportsToId?: string;
   mindprintId?: string;
   consent: CompanyConsent;
+  linkedinUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -159,6 +160,41 @@ export interface CompanyAction {
   createdAt: string;
   updatedAt: string;
 }
+/** Compact normalized company report. Original large upload is not stored in the 8MB private vault. */
+export interface GoldenFinding {
+  id: string;
+  title: string;
+  summary: string;
+  category?: string;
+  severity?: string;
+  exposureLow?: number;
+  exposureHigh?: number;
+  verified?: boolean;
+  evidence?: string[];
+  recommendations?: string[];
+}
+export interface GoldenLeak {
+  name: string;
+  rootCause?: string;
+  annualLow?: number;
+  annualHigh?: number;
+}
+export interface CompanyGoldenReport {
+  id: string;
+  fileName: string;
+  importedAt: string;
+  sourceType: "json" | "text" | "pdf";
+  title: string;
+  companyName?: string;
+  generatedAt?: string;
+  executiveSummary: string;
+  exposureLow?: number;
+  exposureHigh?: number;
+  findings: GoldenFinding[];
+  leaks: GoldenLeak[];
+  extractionNote?: string;
+}
+
 export interface CompanyWorkspace {
   id: string;
   name: string;
@@ -167,6 +203,7 @@ export interface CompanyWorkspace {
   leaderMemberId?: string;
   members: CompanyMember[];
   actions: CompanyAction[];
+  goldenReports?: CompanyGoldenReport[];
   createdAt: string;
   updatedAt: string;
   deletedAt?: string;
