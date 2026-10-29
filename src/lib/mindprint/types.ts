@@ -185,6 +185,7 @@ export interface CompanyMember {
   id: string;
   name: string;
   role: string;
+  membershipRole?: "owner" | "leader" | "team";
   department: string;
   mindprintId?: string;
   reportsToMemberId?: string;
@@ -207,13 +208,29 @@ export interface CompanyWorkspace {
   id: string;
   name: string;
   industry?: string;
+  website?: string;
   description?: string;
   leaderMemberId?: string;
   leaderMindprintId?: string;
   members: CompanyMember[];
   actions: CompanyAction[];
+  relationships?: CompanyWorkflowLink[];
   createdAt: string;
   updatedAt: string;
   /** Tombstone prevents deletion being resurrected by an older device. */
+  deletedAt?: string;
+}
+
+/** Scoped to one explicitly enrolled company. Not inferred from behavioral profiles. */
+export interface CompanyWorkflowLink {
+  id: string;
+  fromMemberId: string;
+  toMemberId: string;
+  type: "collaborates" | "handoff" | "reports_to";
+  status: "confirmed" | "unverified";
+  notes?: string;
+  evidence?: string;
+  createdAt: string;
+  updatedAt: string;
   deletedAt?: string;
 }

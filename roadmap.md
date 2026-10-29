@@ -1,4 +1,7 @@
 # MINDPRINT roadmap
+- [x] Company upgrade: /companies routes, owner scan, scoped workflow links and owner-centered network
+- [x] Company upgrade: evidence IDs, alignment matrix, distinct dashboard views and validation
+- [ ] Company upgrade: publish verified changes
 - [x] Company Mindprint: private workspace setup, consent-aware roster and connected scan workflow
 - [x] Company Mindprint: evidence-derived intelligence, hierarchy, watch items, editable action plan and report
 - [x] Company Mindprint: regression tests and signed-in desktop/mobile verification

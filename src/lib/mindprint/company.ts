@@ -1,15 +1,17 @@
 import { z } from "zod";
 import { buildModel, type Claim, type Model } from "./model";
 import { scoreClaim } from "./scoring";
-import type { CompanyWorkspace, CompanyMember, Mindprint, EvidenceRecord } from "./types";
+import type { CompanyWorkspace, CompanyMember, CompanyWorkflowLink, Mindprint, EvidenceRecord } from "./types";
 
 const memberSchema = z.object({
   id: z.string().min(1), name: z.string().min(1), role: z.string().default(""), department: z.string().default(""),
+  membershipRole: z.enum(["owner", "leader", "team"]).optional(),
   mindprintId: z.string().optional(), reportsToMemberId: z.string().optional(), responsibilities: z.string().optional(),
   consentStatus: z.enum(["pending", "authorized", "revoked"]).default("pending"), createdAt: z.string().default(""), updatedAt: z.string().default(""),
 });
 const actionSchema = z.object({ id: z.string().min(1), title: z.string().min(1), ownerMemberId: z.string().optional(), status: z.enum(["open", "in_progress", "done"]).default("open"), note: z.string().optional(), metric: z.string().optional(), createdAt: z.string().default(""), updatedAt: z.string().default("") });
-const workspaceSchema = z.object({ id: z.string().min(1), name: z.string().min(1), industry: z.string().optional(), description: z.string().optional(), leaderMemberId: z.string().optional(), leaderMindprintId: z.string().optional(), members: z.array(z.unknown()).default([]), actions: z.array(z.unknown()).default([]), createdAt: z.string().default(""), updatedAt: z.string().default(""), deletedAt: z.string().optional() });
+const workflowSchema = z.object({ id:z.string().min(1),fromMemberId:z.string(),toMemberId:z.string(),type:z.enum(["collaborates","handoff","reports_to"]),status:z.enum(["confirmed","unverified"]).default("unverified"),notes:z.string().optional(),evidence:z.string().optional(),createdAt:z.string().default(""),updatedAt:z.string().default(""),deletedAt:z.string().optional() });
+const workspaceSchema = z.object({ id: z.string().min(1), name: z.string().min(1), website:z.string().optional(), industry: z.string().optional(), description: z.string().optional(), leaderMemberId: z.string().optional(), leaderMindprintId: z.string().optional(), members: z.array(z.unknown()).default([]), actions: z.array(z.unknown()).default([]), relationships:z.array(z.unknown()).default([]), createdAt: z.string().default(""), updatedAt: z.string().default(""), deletedAt: z.string().optional() });
 
 export function reportingCycle(members: CompanyMember[], id: string, parent?: string): boolean {
   const seen = new Set([id]);
@@ -51,7 +53,16 @@ export function sanitizeCompanyWorkspaces(value: unknown): CompanyWorkspace[] {
       if (!memberIds.has(a.ownerMemberId ?? "")) a.ownerMemberId = undefined;
       return [a];
     });
-    return [{ ...w, members, actions, leaderMemberId: leader?.id, leaderMindprintId: leader?.mindprintId }];
+    const links: CompanyWorkflowLink[] = [];
+    for (const rawLink of w.relationships) {
+      const result=workflowSchema.safeParse(rawLink);
+      if (!result.success) continue;
+      const link=result.data;
+      if (link.fromMemberId===link.toMemberId || !memberIds.has(link.fromMemberId) || !memberIds.has(link.toMemberId) || links.some(l=>l.id===link.id)) continue;
+      if (link.type==="reports_to" && link.status==="confirmed" && !link.deletedAt && members.find(m=>m.id===link.fromMemberId)?.reportsToMemberId!==link.toMemberId) link.status="unverified";
+      links.push(link);
+    }
+    return [{ ...w, members, actions, relationships:links, leaderMemberId: leader?.id, leaderMindprintId: leader?.mindprintId }];
   });
 }
 
@@ -67,11 +78,26 @@ export function updateCompanyMember(workspace: CompanyWorkspace, member: Company
   return { ...workspace, members: previous ? workspace.members.map(m => m.id === next.id ? next : m) : [...workspace.members, next], leaderMindprintId: next.id === workspace.leaderMemberId ? next.mindprintId : workspace.leaderMindprintId, updatedAt: member.updatedAt };
 }
 export function removeCompanyMember(w: CompanyWorkspace, id: string, at: string): CompanyWorkspace {
-  return { ...w, members: w.members.filter(m => m.id !== id).map(m => ({ ...m, reportsToMemberId: m.reportsToMemberId === id ? undefined : m.reportsToMemberId })), actions: w.actions.map(a => ({ ...a, ownerMemberId: a.ownerMemberId === id ? undefined : a.ownerMemberId })), leaderMemberId: w.leaderMemberId === id ? undefined : w.leaderMemberId, leaderMindprintId: w.leaderMemberId === id ? undefined : w.leaderMindprintId, updatedAt: at };
+  return { ...w, relationships:(w.relationships??[]).filter(l=>l.fromMemberId!==id&&l.toMemberId!==id), members: w.members.filter(m => m.id !== id).map(m => ({ ...m, reportsToMemberId: m.reportsToMemberId === id ? undefined : m.reportsToMemberId })), actions: w.actions.map(a => ({ ...a, ownerMemberId: a.ownerMemberId === id ? undefined : a.ownerMemberId })), leaderMemberId: w.leaderMemberId === id ? undefined : w.leaderMemberId, leaderMindprintId: w.leaderMemberId === id ? undefined : w.leaderMindprintId, updatedAt: at };
+}
+
+export function saveCompanyLink(w:CompanyWorkspace, link:CompanyWorkflowLink):CompanyWorkspace {
+  const parsed=workflowSchema.parse(link);
+  if(parsed.fromMemberId===parsed.toMemberId || !w.members.some(m=>m.id===parsed.fromMemberId) || !w.members.some(m=>m.id===parsed.toMemberId)) throw new Error("Choose two different members of this company.");
+  let next=w;
+  if(parsed.type==="reports_to" && parsed.status==="confirmed" && !parsed.deletedAt) {
+    const member=w.members.find(m=>m.id===parsed.fromMemberId);
+    if(member) next=updateCompanyMember(w,{...member,reportsToMemberId:parsed.toMemberId,updatedAt:parsed.updatedAt});
+  }
+  const previous=(w.relationships??[]).find(l=>l.id===parsed.id);
+  if(previous?.type==="reports_to" && previous.status==="confirmed" && (parsed.deletedAt || parsed.status!=="confirmed" || parsed.type!=="reports_to" || parsed.fromMemberId!==previous.fromMemberId || parsed.toMemberId!==previous.toMemberId)) {
+    next={...next,members:next.members.map(m=>m.id===previous.fromMemberId&&m.reportsToMemberId===previous.toMemberId?{...m,reportsToMemberId:undefined}:m)};
+  }
+  return {...next,relationships:[...(next.relationships??[]).filter(l=>l.id!==parsed.id),parsed],updatedAt:parsed.updatedAt};
 }
 
 export interface CompanyProfile { member: CompanyMember; mp: Mindprint; model: Model }
-export interface CompanyReference { memberId: string; name: string; mindprintId: string; confidence: number; evidenceCount: number; sources: { id: string; name: string; url?: string }[] }
+export interface CompanyReference { memberId: string; name: string; mindprintId: string; confidence: number; evidenceCount: number; evidenceIds?:string[]; sources: { id: string; name: string; url?: string }[] }
 export interface CompanySignal { key: string; label: string; people: CompanyReference[]; evidenceCount: number }
 export interface CompanySection { title: string; signals: CompanySignal[] }
 export interface CompanyWatch { id: string; kind: "VERIFIED OBSERVATION" | "HYPOTHESIS" | "UNKNOWN"; title: string; why: string; memberIds: string[]; support: string[]; action: string; metric: string; ownerMemberId?: string }
@@ -81,7 +107,7 @@ function sourceList(evidence: EvidenceRecord[]) {
   return [...new Map(evidence.map(e => [e.sourceId, { id: e.sourceId, name: e.sourceName, url: e.sourceUrl && /^https?:\/\//.test(e.sourceUrl) ? e.sourceUrl : undefined }])).values()];
 }
 function reference(p: CompanyProfile, c: Claim): CompanyReference {
-  return { memberId: p.member.id, name: p.member.name, mindprintId: p.mp.id, confidence: c.confidence.score, evidenceCount: c.evidence.length, sources: sourceList(c.evidence) };
+  return { memberId: p.member.id, name: p.member.name, mindprintId: p.mp.id, confidence: c.confidence.score, evidenceCount: c.evidence.length, evidenceIds:c.evidence.map(e=>e.id), sources: sourceList(c.evidence) };
 }
 
 export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
@@ -142,7 +168,7 @@ export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
       const other = b.model.spectrum.find(x=>x.key===d.key);
       if (!other || !d.claim.evidence.length || !other.claim.evidence.length) continue;
       if (!((d.position < 45 && other.position > 55) || (d.position > 55 && other.position < 45))) continue;
-      const reporting = a.member.reportsToMemberId === b.member.id || b.member.reportsToMemberId === a.member.id;
+      const reporting = a.member.reportsToMemberId === b.member.id || b.member.reportsToMemberId === a.member.id || (w.relationships??[]).some(l=>!l.deletedAt&&l.status==="confirmed"&&((l.fromMemberId===a.member.id&&l.toMemberId===b.member.id)||(l.toMemberId===a.member.id&&l.fromMemberId===b.member.id)));
       bridges.push({ id: `${a.member.id}:${b.member.id}:${d.key}`, memberIds: [a.member.id,b.member.id], dimension: d.claim.label, patterns: [d.position < 45 ? d.left : d.right, other.position <45 ? other.left : other.right], references: [reference(a,d.claim),reference(b,other.claim)], confirmedReportingLine: reporting,
         action: d.key === "length" ? "Use a one-paragraph decision summary with an optional detailed appendix; ask both people whether this reduces clarification." : d.key === "mode" ? "Pair one concrete example with supporting numbers; ask which evidence each person needs before deciding." : "Agree a shared brief: context, evidence, decision needed, owner and next step. Validate preferences directly before applying." });
     }
@@ -151,6 +177,7 @@ export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
   const authorized = w.members.filter(m => m.consentStatus === "authorized").length;
   const watches: CompanyWatch[] = [];
   const watch = (x: CompanyWatch) => watches.push(x);
+  if (!w.leaderMemberId && w.members.length) watch({id:"missing-leader",kind:"UNKNOWN",title:"Owner / leader not designated",why:"Decision ownership is not recorded. No central authority is inferred.",memberIds:w.members.map(m=>m.id),support:["Leader field is empty"],action:"Confirm the organizational owner and actual decision responsibilities.",metric:"Named decision owner for each workflow."});
   const direct = w.members.filter(m => m.reportsToMemberId === w.leaderMemberId && w.leaderMemberId);
   if (direct.length >= 2) watch({ id:"leader-dependency", kind:"HYPOTHESIS", title:"Leader-dependent coordination", why:"Multiple recorded reporting lines converge on the leader. If approvals also converge here, delays may queue at one decision point; reporting lines alone do not establish approval authority.", memberIds: direct.map(m=>m.id), support: direct.map(m=>`${m.name} reports to ${w.members.find(x=>x.id===w.leaderMemberId)?.name} · owner-entered structure`), action:"Confirm approval authority and name a delegate for routine decisions.", metric:"Track approval wait time and decisions requiring the leader for two weeks.", ownerMemberId:w.leaderMemberId });
   const gaps = w.members.filter(m=>!m.responsibilities?.trim());
@@ -159,7 +186,7 @@ export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
   if(missing.length) watch({id:"missing-scans",kind:"VERIFIED OBSERVATION",title:"Incomplete scan coverage",why:`${missing.length} of ${w.members.length} members have no available linked scan. Company patterns cannot represent these members.`,memberIds:missing.map(m=>m.id),support:missing.map(m=>`${m.name}: no available linked Mindprint`),action:"Request authorization and add relevant professional communication evidence; do not assume unscanned members share observed patterns.",metric:"Count authorized profiles with evidence, not merely saved scans.",ownerMemberId:w.leaderMemberId});
   const unassigned = w.members.filter(m=>m.id!==w.leaderMemberId&&!m.reportsToMemberId);
   if(unassigned.length) watch({id:"structure-gaps",kind:"UNKNOWN",title:"Reporting structure incomplete",why:"Some members are not connected to the designated leader. No reporting relationships are inferred.",memberIds:unassigned.map(m=>m.id),support:unassigned.map(m=>`${m.name}: reporting manager not recorded`),action:"Confirm the actual reporting manager or record this person as an independent contributor.",metric:"Review and confirm every recorded reporting line.",ownerMemberId:w.leaderMemberId});
-  for(const b of bridges.filter(b=>b.confirmedReportingLine)) watch({id:`bridge:${b.id}`,kind:"HYPOTHESIS",title:`Different documented patterns: ${b.dimension}`,why:"Distinct communication samples suggest different preferences within a recorded reporting pair. If these preferences also apply at work, brief format may need adjustment. This is not a compatibility rating.",memberIds:b.memberIds,support:b.references.map((r,i)=>`${r.name}: ${b.patterns[i]} · ${r.evidenceCount} records · confidence ${r.confidence} · ${r.sources.map(s=>s.name).join(", ")}`),action:b.action,metric:"Track clarification rounds on the next three shared briefs.",ownerMemberId:b.memberIds[0]});
+  for(const b of bridges.filter(b=>b.confirmedReportingLine)) watch({id:`bridge:${b.id}`,kind:"HYPOTHESIS",title:`Different documented patterns: ${b.dimension}`,why:"Distinct communication samples suggest different preferences within a recorded reporting pair. If these preferences also apply at work, brief format may need adjustment. This is not a compatibility rating.",memberIds:b.memberIds,support:b.references.map((r,i)=>`${r.name}: ${b.patterns[i]} · ${r.evidenceCount} records · confidence ${r.confidence} · ${r.evidenceIds?.join(", ")||"cited interpretation"} · ${r.sources.map(s=>s.name).join(", ")}`),action:b.action,metric:"Track clarification rounds on the next three shared briefs.",ownerMemberId:b.memberIds[0]});
   return { profiles, sections, shared, themes:[...themes.values()].filter(t=>t.memberIds.length>1).sort((a,b)=>b.memberIds.length-a.memberIds.length), coverage, bridges, watches, linked, authorized, included:profiles.length, evidenced:profiles.filter(p=>p.model.evidenceCount>0).length, evidenceCount:profiles.reduce((n,p)=>n+p.model.evidenceCount,0), departments:[...new Set(w.members.map(m=>m.department.trim()).filter(Boolean))],
     blindSpots:["Public professional writing is not a record of internal performance, decision authority or private behavior.","Patterns describe only authorized, linked profiles; unrepresented departments may differ.","No calibrated company confidence or outcome probability is available. Per-person confidence remains attached to each cited signal.","Responsibility notes and reporting lines are owner-entered observations, not independently verified workplace facts."] };
 }
@@ -167,7 +194,7 @@ export type CompanyIntelligence = ReturnType<typeof deriveCompany>;
 export function companyReport(w: CompanyWorkspace, d: CompanyIntelligence): string {
   return [`# ${w.name} — Company Mindprint`, `Generated ${new Date().toISOString()}`, w.description ?? "", `Coverage: ${d.evidenced}/${w.members.length} members with authorized evidence; ${d.evidenceCount} evidence records. ${d.departments.length} recorded departments.`, "Evidence-backed professional hypotheses, not employee rankings or a definitive company personality.",
     "\n## Recorded organizational structure", ...w.members.map(m=>`- ${m.name} (${m.role || "Role not recorded"}, ${m.department || "Department not recorded"}); reports to: ${w.members.find(x=>x.id===m.reportsToMemberId)?.name ?? (m.id===w.leaderMemberId?"Leader / root":"Not recorded")}. Report inclusion: ${m.consentStatus}.`),
-    ...d.sections.flatMap(s=>[`\n## ${s.title}`, ...(s.signals.length?s.signals.map(g=>`- ${g.label}: observed in ${g.people.length} authorized profile(s); ${g.evidenceCount} supporting records.\n${g.people.map(r=>`  - ${r.name}: confidence ${r.confidence}; ${r.evidenceCount} records; sources: ${r.sources.map(s=>s.url??s.name).join("; ")}`).join("\n")}`):["Not yet supported by authorized evidence."])]),
+    ...d.sections.flatMap(s=>[`\n## ${s.title}`, ...(s.signals.length?s.signals.map(g=>`- ${g.label}: observed in ${g.people.length} authorized profile(s); ${g.evidenceCount} supporting records.\n${g.people.map(r=>`  - ${r.name}: confidence ${r.confidence}; ${r.evidenceCount} records; evidence IDs: ${r.evidenceIds?.join(", ")||"cited interpretation"}; sources: ${r.sources.map(s=>s.url??s.name).join("; ")}`).join("\n")}`):["Not yet supported by authorized evidence."])]),
     "\n## Attention / shared themes", ...d.themes.map(t=>`- ${t.term}: ${t.memberIds.length} profiles, ${t.count} textual occurrences.`),
     "\n## Language by person", ...d.profiles.filter(p=>p.model.evidenceCount).map(p=>`- ${p.member.name}: ${p.model.language.avgSentenceLength} words per sentence; ${p.model.language.numbersRate}% of sampled sentences contain numbers. Descriptive text metrics, not ability scores.`),
     "\n## Conditional watch items",...d.watches.map(x=>`### ${x.kind}: ${x.title}\n${x.why}\nSupport: ${x.support.join("; ")}\nNext action: ${x.action}\nValidate: ${x.metric}`),

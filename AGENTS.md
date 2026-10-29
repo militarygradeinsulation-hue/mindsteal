@@ -24,3 +24,5 @@
 - Company workspaces live in the access-code vault AppState collection; company.ts validates persisted data and derives analytics only from explicitly authorized, distinct linked reports. Why: organizational grouping is not team authentication or consent.
 - Company reporting lines are owner-entered and cycle-checked; member removal cleans references and workspace deletion uses tombstones. Why: avoid fabricated hierarchy and stale-device resurrection.
 - Company scan URL context prefills a member and atomically links a saved scan with consent reset to pending; a failed link returns to the workspace for manual linking. Why: a new report needs fresh authorization and must not overwrite another member's report link.
+- Company workflow links are nested in the company workspace, validate enrolled endpoints, retain deletion tombstones and cycle-check confirmed reporting links. Why: prevent cross-company contamination or inferred relationships.
+- Both /companies and the preserved /company-mindprint route use the same workspace interface. Why: retain existing URLs while exposing first-class company navigation.
