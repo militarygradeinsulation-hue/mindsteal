@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { buildModel, type Claim, type Model } from "./model";
+import { scoreClaim } from "./scoring";
 import type { CompanyWorkspace, CompanyMember, Mindprint, EvidenceRecord } from "./types";
 
 const memberSchema = z.object({
@@ -107,11 +108,11 @@ export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
     m.spectrum.forEach(d => {
       for (const [key, label] of [[d.leftKey, d.left], [d.rightKey, d.right]]) {
         const ev = [...d.claim.evidence, ...d.claim.contradicting].filter(e => e.signals.includes(key));
-        add("Communication DNA", p, { ...d.claim, key, label, evidence: ev });
+        add("Communication DNA", p, { ...d.claim, key, label, evidence: ev, confidence: scoreClaim(ev) });
       }
     });
     for (const [title, claims] of [
-      ["Thinking architecture", m.thinking.map(x => x.claim)], ["Decision architecture", m.decisionTraits.map(x => ({ ...x.claim, label: `${x.label}: ${x.value}` }))],
+      ["Thinking architecture", m.thinking.map(x => x.claim)], ["Decision architecture", m.decisionTraits.map(x => ({ ...x.claim, key: `${x.claim.key}:${x.label}:${x.value}`, label: `${x.label}: ${x.value}` }))],
       ["Trust & proof", [...m.trust, ...m.proof].map(x => x.claim)], ["Leadership signals", m.leadership.map(x => x.claim)],
       ["Priorities", m.priorities], ["Change & risk", m.risk.map(x => x.claim)],
     ] as [string, Claim[]][]) claims.forEach(c => add(title, p, c));
