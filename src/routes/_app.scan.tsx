@@ -1,3 +1,4 @@
+import { linkScanToMember } from "@/lib/mindprint/company-intake";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils";
 import OptionWheel from "@/components/ui/option-wheel";
 
 export const Route = createFileRoute("/_app/scan")({
-  validateSearch: (s: Record<string, unknown>): { sample?: number; companyWorkspace?: string; companyMember?: string } => ({ sample: s.sample ? Number(s.sample) : undefined, companyWorkspace: typeof s.companyWorkspace === "string" ? s.companyWorkspace : undefined, companyMember: typeof s.companyMember === "string" ? s.companyMember : undefined }),
+  validateSearch: (s: Record<string, unknown>): { sample?: number; companyWorkspace?: string; companyMember?: string; companyReturn?: "companies" | "company-mindprint" } => ({ companyReturn: s.companyReturn === "company-mindprint" ? "company-mindprint" : s.companyReturn === "companies" ? "companies" : undefined, sample: s.sample ? Number(s.sample) : undefined, companyWorkspace: typeof s.companyWorkspace === "string" ? s.companyWorkspace : undefined, companyMember: typeof s.companyMember === "string" ? s.companyMember : undefined }),
   head: () => ({
     meta: [
       { title: "New Scan — MINDPRINT" },
@@ -35,7 +36,7 @@ const STAGES = ["Intake", "Normalize", "Extract Signals", "Cluster Patterns", "D
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {
-  const { sample, companyWorkspace, companyMember } = Route.useSearch();
+  const { sample, companyWorkspace, companyMember, companyReturn } = Route.useSearch();
   const workspaces = useStore(s => s.companyWorkspaces);
   const contextWorkspace = workspaces?.find(w => w.id === companyWorkspace && !w.deletedAt);
   const contextMember = contextWorkspace?.members.find(m => m.id === companyMember);
@@ -59,7 +60,7 @@ function Scan() {
   void sample;
   useEffect(() => {
     if (!contextMember || !contextWorkspace) return;
-    setName(contextMember.name); setRole(contextMember.role); setCompany(contextWorkspace.name);
+    if (!contextMember.name.startsWith("Pending scan · ")) setName(contextMember.name); setRole(contextMember.role); setCompany(contextWorkspace.name); if (contextMember.linkedinUrl) setUrl(contextMember.linkedinUrl);
   }, [contextMember?.id, contextWorkspace?.id]);
   const autofill = useServerFn(autofillFromLinkedIn);
   const [filling, setFilling] = useState(false);
@@ -131,15 +132,10 @@ function Scan() {
     let companyLinked = false;
     const linkCompany = (s: AppState, scanId: string): AppState => {
       if (!companyWorkspace || !companyMember) return s;
-      return { ...s, companyWorkspaces: (s.companyWorkspaces ?? []).map(w => {
-        if (w.id !== companyWorkspace || w.deletedAt) return w;
-        const member = w.members.find(m => m.id === companyMember);
-        if (!member) return w;
-        try {
-          const next = updateCompanyMember(w, { ...member, mindprintId: scanId, consentStatus: "pending", updatedAt: new Date().toISOString() });
-          companyLinked = true; return next;
-        } catch { return w; }
-      }) };
+      const mp = s.mindprints.find(m => m.id === scanId);
+      if (!mp) return s;
+      const r = linkScanToMember(s, companyWorkspace, companyMember, mp, new Date().toISOString());
+      companyLinked = r.linked; return r.state;
     };
     if (dup && dupDecision === "merge") {
       id = dup.id;
@@ -165,7 +161,7 @@ function Scan() {
     if (companyWorkspace && companyMember) {
       audit(companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", name);
       toast.info(companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
-      setTimeout(() => navigate({ to: "/companies", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
+      setTimeout(() => navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
       return;
     }
     setTimeout(() => navigate({ to: "/mindprints/$id", params: { id } }), 500);
