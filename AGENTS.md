@@ -26,3 +26,4 @@
 - Company scan URL context prefills a member and atomically links a saved scan with consent reset to pending; a failed link returns to the workspace for manual linking. Why: a new report needs fresh authorization and must not overwrite another member's report link.
 - Company workflow links are nested in the company workspace, validate enrolled endpoints, retain deletion tombstones and cycle-check confirmed reporting links. Why: prevent cross-company contamination or inferred relationships.
 - Both /companies and the preserved /company-mindprint route use the same workspace interface. Why: retain existing URLs while exposing first-class company navigation.
+- Company intake (bulk saved scans, LinkedIn URL queue, scan auto-link) and Golden Report imports live in company-intake.ts / golden-report.ts; reports store bounded extracted fields only, and overlaps with staff evidence are labelled hypotheses. Why: keep the vault small, private and free of implied causation.
