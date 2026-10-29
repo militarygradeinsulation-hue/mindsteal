@@ -136,81 +136,7 @@ export interface Settings {
   printMode: "dark" | "light";
 }
 
-// Owner-vault scoped organization profiles. These are not shared team logins.
-export type CompanyConsent = "pending" | "authorized" | "revoked";
-export interface CompanyMember {
-  id: string;
-  name: string;
-  title: string;
-  department: string;
-  responsibility: string;
-  reportsToId?: string;
-  mindprintId?: string;
-  consent: CompanyConsent;
-  linkedinUrl?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-export interface CompanyAction {
-  id: string;
-  title: string;
-  ownerMemberId?: string;
-  status: "todo" | "in_progress" | "done";
-  note?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-/** Compact normalized company report. Original large upload is not stored in the 8MB private vault. */
-export interface GoldenFinding {
-  id: string;
-  title: string;
-  summary: string;
-  category?: string;
-  severity?: string;
-  exposureLow?: number;
-  exposureHigh?: number;
-  verified?: boolean;
-  evidence?: string[];
-  recommendations?: string[];
-}
-export interface GoldenLeak {
-  name: string;
-  rootCause?: string;
-  annualLow?: number;
-  annualHigh?: number;
-}
-export interface CompanyGoldenReport {
-  id: string;
-  fileName: string;
-  importedAt: string;
-  sourceType: "json" | "text" | "pdf";
-  title: string;
-  companyName?: string;
-  generatedAt?: string;
-  executiveSummary: string;
-  exposureLow?: number;
-  exposureHigh?: number;
-  findings: GoldenFinding[];
-  leaks: GoldenLeak[];
-  extractionNote?: string;
-}
-
-export interface CompanyWorkspace {
-  id: string;
-  name: string;
-  industry?: string;
-  description?: string;
-  leaderMemberId?: string;
-  members: CompanyMember[];
-  actions: CompanyAction[];
-  goldenReports?: CompanyGoldenReport[];
-  createdAt: string;
-  updatedAt: string;
-  deletedAt?: string;
-}
-
 export interface AppState {
-  companyWorkspaces: CompanyWorkspace[];
   mindprints: Mindprint[];
   notes: Note[];
   comments: Comment[];
@@ -222,7 +148,111 @@ export interface AppState {
   shares: Share[];
   integrations: Integration[];
   reminders: PrepReminder[];
+  memories: PersonMemory[];
+  relationships: Relationship[];
+  companyWorkspaces: CompanyWorkspace[];
   folders: string[];
   settings: Settings;
 }
 
+/** A note distilled from a user↔assistant exchange about one person. Context, never fact about the person. */
+export interface PersonMemory {
+  id: string;
+  mindprintId: string;
+  at: string;
+  ask: string;
+  learned: string;
+}
+
+
+/** A user-entered link between saved people/companies. Never generated automatically. Endpoints are graph node ids ("p:<mindprintId>" or "c:<company>"). */
+export type RelationType = "knows" | "introduced" | "collaborated" | "referred" | "partnered" | "other";
+export interface Relationship {
+  id: string;
+  fromId: string;
+  toId: string;
+  type: RelationType;
+  status: "confirmed" | "unverified";
+  source?: string;
+  date?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CompanyConsent = "pending" | "authorized" | "revoked";
+export interface CompanyMember {
+  id: string;
+  name: string;
+  role: string;
+  membershipRole?: "owner" | "leader" | "team";
+  department: string;
+  mindprintId?: string;
+  /** Owner-entered LinkedIn URL queued for scanning; no identity is inferred from it. */
+  linkedinUrl?: string;
+  reportsToMemberId?: string;
+  responsibilities?: string;
+  consentStatus: CompanyConsent;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CompanyAction {
+  id: string;
+  title: string;
+  ownerMemberId?: string;
+  status: "open" | "in_progress" | "done";
+  note?: string;
+  metric?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CompanyWorkspace {
+  id: string;
+  name: string;
+  industry?: string;
+  website?: string;
+  description?: string;
+  leaderMemberId?: string;
+  leaderMindprintId?: string;
+  members: CompanyMember[];
+  actions: CompanyAction[];
+  relationships?: CompanyWorkflowLink[];
+  goldenReports?: CompanyGoldenReport[];
+  createdAt: string;
+  updatedAt: string;
+  /** Tombstone prevents deletion being resurrected by an older device. */
+  deletedAt?: string;
+}
+
+/** Scoped to one explicitly enrolled company. Not inferred from behavioral profiles. */
+export interface CompanyWorkflowLink {
+  id: string;
+  fromMemberId: string;
+  toMemberId: string;
+  type: "collaborates" | "handoff" | "reports_to";
+  status: "confirmed" | "unverified";
+  notes?: string;
+  evidence?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+/** Bounded fields extracted from an uploaded Golden Report. Raw files are never stored. */
+export interface GoldenFinding { title: string; summary: string; confidence?: number; verified: boolean; evidence: string[]; recommendations: string[] }
+export interface GoldenLeak { name: string; rootCause?: string; annualLow?: number; annualHigh?: number }
+export interface CompanyGoldenReport {
+  id: string;
+  fileName: string;
+  format: "json" | "txt" | "md" | "pdf";
+  version: number;
+  uploadedAt: string;
+  companyName?: string;
+  title: string;
+  executiveSummary: string;
+  findings: GoldenFinding[];
+  leaks: GoldenLeak[];
+  exposureLow?: number;
+  exposureHigh?: number;
+  deletedAt?: string;
+}

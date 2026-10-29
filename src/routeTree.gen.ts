@@ -14,6 +14,8 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as UnlockRouteImport } from './routes/unlock'
+import { Route as AppCompaniesRouteImport } from './routes/_app.companies'
+import { Route as AppCompanyMindprintRouteImport } from './routes/_app.company-mindprint'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
 import { Route as AppExtensionRouteImport } from './routes/_app.extension'
@@ -62,6 +64,16 @@ const UnlockRoute = UnlockRouteImport.update({
   id: '/unlock',
   path: '/unlock',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppCompaniesRoute = AppCompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCompanyMindprintRoute = AppCompanyMindprintRouteImport.update({
+  id: '/company-mindprint',
+  path: '/company-mindprint',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppCompareRoute = AppCompareRouteImport.update({
   id: '/compare',
@@ -189,6 +201,8 @@ export interface FileRoutesByFullPath {
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/unlock': typeof UnlockRoute
+  '/companies': typeof AppCompaniesRoute
+  '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
@@ -219,6 +233,8 @@ export interface FileRoutesByTo {
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/unlock': typeof UnlockRoute
+  '/companies': typeof AppCompaniesRoute
+  '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
@@ -251,6 +267,8 @@ export interface FileRoutesById {
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/unlock': typeof UnlockRoute
+  '/_app/companies': typeof AppCompaniesRoute
+  '/_app/company-mindprint': typeof AppCompanyMindprintRoute
   '/_app/compare': typeof AppCompareRoute
   '/_app/evidence': typeof AppEvidenceRoute
   '/_app/extension': typeof AppExtensionRoute
@@ -283,6 +301,8 @@ export interface FileRouteTypes {
     | '/methodology'
     | '/onboarding'
     | '/unlock'
+    | '/companies'
+    | '/company-mindprint'
     | '/compare'
     | '/evidence'
     | '/extension'
@@ -313,6 +333,8 @@ export interface FileRouteTypes {
     | '/methodology'
     | '/onboarding'
     | '/unlock'
+    | '/companies'
+    | '/company-mindprint'
     | '/compare'
     | '/evidence'
     | '/extension'
@@ -344,6 +366,8 @@ export interface FileRouteTypes {
     | '/methodology'
     | '/onboarding'
     | '/unlock'
+    | '/_app/companies'
+    | '/_app/company-mindprint'
     | '/_app/compare'
     | '/_app/evidence'
     | '/_app/extension'
@@ -420,6 +444,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/unlock'
       preLoaderRoute: typeof UnlockRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/companies': {
+      id: '/_app/companies'
+      path: '/companies'
+      fullPath: '/companies'
+      preLoaderRoute: typeof AppCompaniesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/company-mindprint': {
+      id: '/_app/company-mindprint'
+      path: '/company-mindprint'
+      fullPath: '/company-mindprint'
+      preLoaderRoute: typeof AppCompanyMindprintRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/compare': {
       id: '/_app/compare'
@@ -593,6 +631,8 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCompaniesRoute: typeof AppCompaniesRoute
+  AppCompanyMindprintRoute: typeof AppCompanyMindprintRoute
   AppCompareRoute: typeof AppCompareRoute
   AppEvidenceRoute: typeof AppEvidenceRoute
   AppExtensionRoute: typeof AppExtensionRoute
@@ -614,6 +654,8 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCompaniesRoute: AppCompaniesRoute,
+  AppCompanyMindprintRoute: AppCompanyMindprintRoute,
   AppCompareRoute: AppCompareRoute,
   AppEvidenceRoute: AppEvidenceRoute,
   AppExtensionRoute: AppExtensionRoute,

@@ -1,3 +1,4 @@
+import { linkScanToMember } from "@/lib/mindprint/company-intake";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -11,19 +12,12 @@ import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autof
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
-import { GOALS, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
+import { GOALS, type AppState, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import OptionWheel from "@/components/ui/option-wheel";
 
 export const Route = createFileRoute("/_app/scan")({
-  validateSearch: (s: Record<string, unknown>): { sample?: number; companyId?: string; memberId?: string; linkedin?: string; companyName?: string; personName?: string } => ({
-    sample: s.sample ? Number(s.sample) : undefined,
-    companyId: typeof s.companyId === "string" ? s.companyId : undefined,
-    memberId: typeof s.memberId === "string" ? s.memberId : undefined,
-    linkedin: typeof s.linkedin === "string" ? s.linkedin : undefined,
-    companyName: typeof s.companyName === "string" ? s.companyName : undefined,
-    personName: typeof s.personName === "string" ? s.personName : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>): { sample?: number; companyWorkspace?: string; companyMember?: string; companyReturn?: "companies" | "company-mindprint" } => ({ companyReturn: s.companyReturn === "company-mindprint" ? "company-mindprint" : s.companyReturn === "companies" ? "companies" : undefined, sample: s.sample ? Number(s.sample) : undefined, companyWorkspace: typeof s.companyWorkspace === "string" ? s.companyWorkspace : undefined, companyMember: typeof s.companyMember === "string" ? s.companyMember : undefined }),
   head: () => ({
     meta: [
       { title: "New Scan — MINDPRINT" },
@@ -41,15 +35,18 @@ const STAGES = ["Intake", "Normalize", "Extract Signals", "Cluster Patterns", "D
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {
-  const { sample, companyId, memberId, linkedin, companyName, personName } = Route.useSearch();
+  const { sample, companyWorkspace, companyMember, companyReturn } = Route.useSearch();
+  const workspaces = useStore(s => s.companyWorkspaces);
+  const contextWorkspace = workspaces?.find(w => w.id === companyWorkspace && !w.deletedAt);
+  const contextMember = contextWorkspace?.members.find(m => m.id === companyMember);
   const navigate = useNavigate();
   const all = useStore((s) => s.mindprints);
   const integrations = useStore((s) => s.integrations);
   const aboutDefault = useStore((s) => s.settings.aboutMe);
   const connected = useMemo(() => new Set(integrations.filter((i) => i.status === "demo_connected").map((i) => i.id)), [integrations]);
 
-  const [name, setName] = useState(personName ?? ""); const [role, setRole] = useState(""); const [company, setCompany] = useState(companyName ?? "");
-  const [url, setUrl] = useState(linkedin ?? ""); const [profile, setProfile] = useState(""); const [posts, setPosts] = useState("");
+  const [name, setName] = useState(""); const [role, setRole] = useState(""); const [company, setCompany] = useState("");
+  const [url, setUrl] = useState(""); const [profile, setProfile] = useState(""); const [posts, setPosts] = useState("");
   const [uploads, setUploads] = useState<{ name: string; text: string }[]>([]);
   const [expansions, setExpansions] = useState<{ type: SourceType; name: string; url: string; text: string }[]>([]);
   const [goal, setGoal] = useState<Goal>("Sell"); const [depth, setDepth] = useState<Depth>("Deep Scan");
@@ -59,7 +56,11 @@ function Scan() {
   const [batch, setBatch] = useState("");
   const queue = useStore((s) => s.queue);
 
-  void sample; void useEffect;
+  void sample;
+  useEffect(() => {
+    if (!contextMember || !contextWorkspace) return;
+    if (!contextMember.name.startsWith("Pending scan · ")) setName(contextMember.name); setRole(contextMember.role); setCompany(contextWorkspace.name); if (contextMember.linkedinUrl) setUrl(contextMember.linkedinUrl);
+  }, [contextMember?.id, contextWorkspace?.id]);
   const autofill = useServerFn(autofillFromLinkedIn);
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
@@ -127,14 +128,22 @@ function Scan() {
       await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 220 : 420));
     }
     let id: string;
+    let companyLinked = false;
+    const linkCompany = (s: AppState, scanId: string): AppState => {
+      if (!companyWorkspace || !companyMember) return s;
+      const mp = s.mindprints.find(m => m.id === scanId);
+      if (!mp) return s;
+      const r = linkScanToMember(s, companyWorkspace, companyMember, mp, new Date().toISOString());
+      companyLinked = r.linked; return r.state;
+    };
     if (dup && dupDecision === "merge") {
       id = dup.id;
-      setState((s) => ({ ...s, mindprints: s.mindprints.map((m) => {
+      setState((s) => linkCompany({ ...s, mindprints: s.mindprints.map((m) => {
         if (m.id !== dup.id) return m;
         const merged = { ...m, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
-      }) }));
+      }) }, dup.id));
       audit("Merged new sources into Mindprint", dup.subject.name);
     } else {
       id = uid("mp");
@@ -143,35 +152,18 @@ function Scan() {
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
         dossier: filled?.dossier ?? undefined, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
-      setState((s) => ({ ...s, mindprints: [mp, ...s.mindprints] }));
+      setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
       audit("Created Mindprint", mp.subject.name);
-    }
-    if (companyId && memberId) {
-      // Link the completed scan back to the correct saved company member.
-      // Keep consent pending until the owner has verified permission.
-      let attached = false;
-      setState((s) => ({
-        ...s, companyWorkspaces: (s.companyWorkspaces ?? []).map(w => {
-          if (w.id !== companyId || w.deletedAt || !w.members.some(m => m.id === memberId)) return w;
-          if (w.members.some(m => m.id !== memberId && m.mindprintId === id)) return w;
-          attached = true;
-          return { ...w, updatedAt: new Date().toISOString(), members: w.members.map(m =>
-            m.id === memberId ? {
-              ...m, mindprintId: id, name: name.trim() || m.name,
-              title: role.trim() || m.title, linkedinUrl: url.trim() || m.linkedinUrl,
-              updatedAt: new Date().toISOString(),
-            } : m,
-          ) };
-        }),
-      }));
-      if (attached) audit("Linked new scan to company member", name.trim());
-      else toast.warning("Scan saved, but automatic company linking was unavailable. Link it from the company roster.");
     }
     setStage(STAGES.length);
     toast.success(evidence.length ? "Mindprint saved." : "Saved with no evidence — add content to generate a model.");
-    setTimeout(() => companyId && memberId
-      ? navigate({ to: "/company-mindprint", search: {companyId} })
-      : navigate({ to: "/mindprints/$id", params: { id } }), 500);
+    if (companyWorkspace && companyMember) {
+      audit(companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", name);
+      toast.info(companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
+      setTimeout(() => navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
+      return;
+    }
+    setTimeout(() => navigate({ to: "/mindprints/$id", params: { id } }), 500);
   }
 
   function addBatch() {
@@ -204,12 +196,9 @@ function Scan() {
 
   return (
     <div>
-      {companyId && <div className="mb-4 rounded-md border border-amber/40 bg-amber/10 p-3 text-sm">
-        Company scan for <strong>{companyName || "your organization"}</strong>. Add or review sources, run the scan, and it will be linked to the selected member.
-        <span className="block text-xs text-fg-muted">A pasted LinkedIn URL is a reference until sources are retrieved or provided. The company model still requires explicit permission.</span>
-      </div>}
       <PageHeader eyebrow="New Scan" title="Create a Mindprint" description="Only what you provide or what an authorized connector retrieves is analyzed. Nothing is fabricated when a source is unavailable."
 />
+      {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Panel title="Start with a LinkedIn link" eyebrow="01">

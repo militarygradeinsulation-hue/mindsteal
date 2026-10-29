@@ -353,3 +353,40 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .ms-report :where(.text-amber) {color:#fff!important;}
   .ms-report :where(canvas,svg) {break-inside:avoid-page;}
 }
+
+/* The company workspace restores the original Ledger palette locally only. */
+.company-ledger {
+  --bg: #111317;
+  --panel: #111317;
+  --panel-2: #191c22;
+  --panel-3: #252930;
+  --amber: #F4A125;
+  --gold: #C78522;
+  --gold-2: #DD9324;
+  --line: rgba(199,133,34,.28);
+  --line-strong: rgba(244,161,37,.5);
+  --danger: #f2b8a0;
+  --company-teal: #68b7a6;
+  --company-green: #80b88e;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "IBM Plex Sans", ui-sans-serif, sans-serif;
+  letter-spacing: 0;
+  padding: 1rem;
+}
+.company-ledger :where(h1,h2,h3,h4,button,input,select,textarea,.eyebrow) {letter-spacing:0;}
+.company-ledger :where(h1,h2,h3,h4) {font-family:"IBM Plex Sans",ui-sans-serif,sans-serif;font-weight:600;}
+.company-ledger .ms-field {background:var(--panel-2);color:var(--fg);border-color:var(--line-strong);}
+.company-ledger .ms-action-primary {background:var(--amber);color:var(--bg);border-color:var(--amber);clip-path:none;border-radius:4px;}
+.company-ledger .ms-action-primary:hover {background:var(--gold-2);color:var(--bg);}
+.company-ledger button {white-space:normal; height:auto; min-height:36px;}
+.company-ledger button:has(svg):not(:has(span)) {letter-spacing:0;}
+.company-meter {accent-color:var(--amber);}
+.company-meter::-webkit-meter-bar {background:var(--panel-3);border:0;}
+.company-meter::-webkit-meter-optimum-value {background:var(--amber);}
+@media (max-width:640px) {.company-ledger {padding:.5rem;} .company-ledger h1 {font-size:28px;}}
+@media print {
+  .company-ledger {background:var(--bg)!important;color:var(--fg)!important;}
+  .company-ledger article {break-inside:avoid;}
+  .company-ledger details > * {display:block;}
+}

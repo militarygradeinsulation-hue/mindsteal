@@ -14,7 +14,7 @@ export const NAV = [
   { to: "/scan", label: "New Scan", icon: ScanLine },
   { to: "/mindprints", label: "Mindprints", icon: Users },
   { to: "/accounts", label: "Accounts", icon: Building2 },
-  { to: "/company-mindprint", label: "Company Mindprint", icon: Network },
+  { to: "/companies", label: "Company Mindprint", icon: Building2 },
   { to: "/compare", label: "Compare", icon: GitCompare },
   { to: "/prep", label: "Meeting Prep", icon: CalendarCheck },
   { to: "/messages", label: "Message Lab", icon: MessageSquareText },
@@ -119,7 +119,6 @@ function Palette({ open, setOpen }: { open: boolean; setOpen: (b: boolean) => vo
         <CommandEmpty>No results.</CommandEmpty>
         <CommandGroup heading="Actions">
           <CommandItem onSelect={() => go(() => navigate({ to: "/scan" }))}>New Mindprint</CommandItem>
-          <CommandItem onSelect={() => go(() => navigate({ to: "/company-mindprint" }))}>Company Mindprint</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/compare" }))}>Compare</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/prep" }))}>Meeting Prep</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/messages" }))}>Message Lab</CommandItem>
