@@ -22,5 +22,5 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
-      - run: bun test src/lib/mindprint/golden-report.test.ts
+      - run: bun test tests/company-golden-report.test.mjs
       - run: bun run build
