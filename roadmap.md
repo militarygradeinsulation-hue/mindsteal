@@ -1,4 +1,7 @@
 # MINDPRINT roadmap
+- [x] Company Mindprint: private workspace setup, consent-aware roster and connected scan workflow
+- [x] Company Mindprint: evidence-derived intelligence, hierarchy, watch items, editable action plan and report
+- [x] Company Mindprint: regression tests and signed-in desktop/mobile verification
 - [x] Remove all remixed Aetheris Ledger / Digital You content
 - [x] Design system (#111317, amber #F4A125, gold #C78522 / #DD9324)
 - [x] Data layer: types, scoring, extraction, model, generators, adapters, synthetic demo data, local store

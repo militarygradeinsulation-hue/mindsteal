@@ -120,6 +120,7 @@ export const SEED_STATE: AppState = {
   reminders: [],
   memories: [],
   relationships: [],
+  companyWorkspaces: [],
   folders: [],
   settings: { onboarded: false, aboutMe: "", userName: "Joseph", workspace: "My Workspace", role: "Owner", printMode: "dark" },
 };

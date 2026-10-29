@@ -21,3 +21,6 @@
 - Per-person assistant memories live in the synced AppState `memories` list and are sent as untrusted context to chat.server. Why: memory follows the access-code vault across devices without new tables.
 - Highlight-to-listen uses browser speech synthesis via a global SelectionReader in the _app layout. Why: text stays on-device.
 - Relationship map semantics live in src/lib/mindprint/graph.ts: person→company only from subject.company, shared keywords become topic nodes (never person↔person edges), direct links only from user-entered AppState.relationships (sanitized on hydrate/merge). Why: the map must never fabricate or infer relationships.
+- Company workspaces live in the access-code vault AppState collection; company.ts validates persisted data and derives analytics only from explicitly authorized, distinct linked reports. Why: organizational grouping is not team authentication or consent.
+- Company reporting lines are owner-entered and cycle-checked; member removal cleans references and workspace deletion uses tombstones. Why: avoid fabricated hierarchy and stale-device resurrection.
+- Company scan URL context prefills a member and atomically links a saved scan with consent reset to pending; a failed link returns to the workspace for manual linking. Why: a new report needs fresh authorization and must not overwrite another member's report link.

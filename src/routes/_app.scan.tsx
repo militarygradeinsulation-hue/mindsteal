@@ -11,12 +11,13 @@ import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autof
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
-import { GOALS, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
+import { updateCompanyMember } from "@/lib/mindprint/company";
+import { GOALS, type AppState, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import OptionWheel from "@/components/ui/option-wheel";
 
 export const Route = createFileRoute("/_app/scan")({
-  validateSearch: (s: Record<string, unknown>): { sample?: number } => ({ sample: s.sample ? Number(s.sample) : undefined }),
+  validateSearch: (s: Record<string, unknown>): { sample?: number; companyWorkspace?: string; companyMember?: string } => ({ sample: s.sample ? Number(s.sample) : undefined, companyWorkspace: typeof s.companyWorkspace === "string" ? s.companyWorkspace : undefined, companyMember: typeof s.companyMember === "string" ? s.companyMember : undefined }),
   head: () => ({
     meta: [
       { title: "New Scan — MINDPRINT" },
@@ -34,7 +35,10 @@ const STAGES = ["Intake", "Normalize", "Extract Signals", "Cluster Patterns", "D
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {
-  const { sample } = Route.useSearch();
+  const { sample, companyWorkspace, companyMember } = Route.useSearch();
+  const workspaces = useStore(s => s.companyWorkspaces);
+  const contextWorkspace = workspaces?.find(w => w.id === companyWorkspace && !w.deletedAt);
+  const contextMember = contextWorkspace?.members.find(m => m.id === companyMember);
   const navigate = useNavigate();
   const all = useStore((s) => s.mindprints);
   const integrations = useStore((s) => s.integrations);
@@ -52,7 +56,11 @@ function Scan() {
   const [batch, setBatch] = useState("");
   const queue = useStore((s) => s.queue);
 
-  void sample; void useEffect;
+  void sample;
+  useEffect(() => {
+    if (!contextMember || !contextWorkspace) return;
+    setName(contextMember.name); setRole(contextMember.role); setCompany(contextWorkspace.name);
+  }, [contextMember?.id, contextWorkspace?.id]);
   const autofill = useServerFn(autofillFromLinkedIn);
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
@@ -120,14 +128,27 @@ function Scan() {
       await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 220 : 420));
     }
     let id: string;
+    let companyLinked = false;
+    const linkCompany = (s: AppState, scanId: string): AppState => {
+      if (!companyWorkspace || !companyMember) return s;
+      return { ...s, companyWorkspaces: (s.companyWorkspaces ?? []).map(w => {
+        if (w.id !== companyWorkspace || w.deletedAt) return w;
+        const member = w.members.find(m => m.id === companyMember);
+        if (!member) return w;
+        try {
+          const next = updateCompanyMember(w, { ...member, mindprintId: scanId, consentStatus: "pending", updatedAt: new Date().toISOString() });
+          companyLinked = true; return next;
+        } catch { return w; }
+      }) };
+    };
     if (dup && dupDecision === "merge") {
       id = dup.id;
-      setState((s) => ({ ...s, mindprints: s.mindprints.map((m) => {
+      setState((s) => linkCompany({ ...s, mindprints: s.mindprints.map((m) => {
         if (m.id !== dup.id) return m;
         const merged = { ...m, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
-      }) }));
+      }) }, dup.id));
       audit("Merged new sources into Mindprint", dup.subject.name);
     } else {
       id = uid("mp");
@@ -136,11 +157,17 @@ function Scan() {
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
         dossier: filled?.dossier ?? undefined, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
-      setState((s) => ({ ...s, mindprints: [mp, ...s.mindprints] }));
+      setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
       audit("Created Mindprint", mp.subject.name);
     }
     setStage(STAGES.length);
     toast.success(evidence.length ? "Mindprint saved." : "Saved with no evidence — add content to generate a model.");
+    if (companyWorkspace && companyMember) {
+      audit(companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", name);
+      toast.info(companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
+      setTimeout(() => navigate({ to: "/company-mindprint", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
+      return;
+    }
     setTimeout(() => navigate({ to: "/mindprints/$id", params: { id } }), 500);
   }
 
@@ -176,6 +203,7 @@ function Scan() {
     <div>
       <PageHeader eyebrow="New Scan" title="Create a Mindprint" description="Only what you provide or what an authorized connector retrieves is analyzed. Nothing is fabricated when a source is unavailable."
 />
+      {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/company-mindprint" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Panel title="Start with a LinkedIn link" eyebrow="01">

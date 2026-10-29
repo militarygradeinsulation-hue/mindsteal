@@ -14,6 +14,7 @@ export const NAV = [
   { to: "/scan", label: "New Scan", icon: ScanLine },
   { to: "/mindprints", label: "Mindprints", icon: Users },
   { to: "/accounts", label: "Accounts", icon: Building2 },
+  { to: "/company-mindprint", label: "Company Mindprint", icon: Building2 },
   { to: "/compare", label: "Compare", icon: GitCompare },
   { to: "/prep", label: "Meeting Prep", icon: CalendarCheck },
   { to: "/messages", label: "Message Lab", icon: MessageSquareText },
