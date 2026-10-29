@@ -165,7 +165,7 @@ function Scan() {
     if (companyWorkspace && companyMember) {
       audit(companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", name);
       toast.info(companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
-      setTimeout(() => navigate({ to: "/company-mindprint", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
+      setTimeout(() => navigate({ to: "/companies", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
       return;
     }
     setTimeout(() => navigate({ to: "/mindprints/$id", params: { id } }), 500);
@@ -203,7 +203,7 @@ function Scan() {
     <div>
       <PageHeader eyebrow="New Scan" title="Create a Mindprint" description="Only what you provide or what an authorized connector retrieves is analyzed. Nothing is fabricated when a source is unavailable."
 />
-      {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/company-mindprint" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
+      {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Panel title="Start with a LinkedIn link" eyebrow="01">
