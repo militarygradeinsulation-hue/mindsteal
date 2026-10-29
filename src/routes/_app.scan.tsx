@@ -170,7 +170,7 @@ function Scan() {
     setStage(STAGES.length);
     toast.success(evidence.length ? "Mindprint saved." : "Saved with no evidence — add content to generate a model.");
     setTimeout(() => companyId && memberId
-      ? navigate({ to: "/company-mindprint" })
+      ? navigate({ to: "/company-mindprint", search: {companyId} })
       : navigate({ to: "/mindprints/$id", params: { id } }), 500);
   }
 
