@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [x] Release blocker: required company collections, explicit store merge wiring and malformed-state tests
+- [ ] Release blocker: publish after standalone TypeScript and production build verification — manual commands prohibited by this environment; automatic build and browser readback pass
 - [x] Current-source company persistence repairs and legacy/cloud regression tests
 - [x] Verify company intake, uploads, consent, reports and desktop/mobile flows
 - [x] Check security and request publication of verified standalone MINDPRINT; report revision and remaining gaps
