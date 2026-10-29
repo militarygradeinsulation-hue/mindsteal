@@ -11,6 +11,27 @@ const report = (id: string, extra: Partial<CompanyGoldenReport> = {}): CompanyGo
 const state = (workspaces: CompanyWorkspace[]): AppState => ({ ...SEED_STATE, companyWorkspaces: workspaces });
 
 describe("company vault persistence", () => {
+  it("defaults all required collections for null, scalar and array vault payloads", () => {
+    for (const payload of [null, 42, "invalid", []]) {
+      const hydrated = hydrateSavedState(payload);
+      expect(hydrated.companyWorkspaces).toEqual([]);
+      expect(hydrated.relationships).toEqual([]);
+      expect(hydrated.memories).toEqual([]);
+      expect(hydrated.mindprints).toEqual([]);
+    }
+  });
+  it("malformed collection fields do not throw or erase valid local company data", () => {
+    const malformed = { mindprints: {}, notes: null, reports: "bad", folders: {}, memories: [null, 1], relationships: {}, companyWorkspaces: [null, { id: "bad" }], audit: [{ id: "bad" }], settings: [] };
+    const merged = mergeSavedState(malformed, state([company()]));
+    expect(merged.companyWorkspaces.map(w => w.id)).toEqual(["company"]);
+    expect(merged.memories).toEqual([]);
+    expect(merged.audit).toEqual([]);
+    expect(merged.folders).toEqual([]);
+  });
+  it("an older cloud payload without settings preserves this owner's settings", () => {
+    const local = { ...state([company()]), settings: { ...SEED_STATE.settings, userName: "Private owner", workspace: "Private workspace" } };
+    expect(mergeSavedState({}, local).settings).toEqual(local.settings);
+  });
   it("hydrates an old vault without companyWorkspaces and preserves notes and reports", () => {
     const legacy = { notes: [{ id: "note", mindprintId: "person", author: "Owner", text: "Keep this", private: true, createdAt: old }], reports: [{ id: "report", mindprintId: "person", createdAt: old, version: 3, overall: 50, evidenceCount: 2 }] };
     const hydrated = hydrateSavedState(legacy);
