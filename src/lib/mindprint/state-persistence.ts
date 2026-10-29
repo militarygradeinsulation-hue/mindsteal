@@ -20,7 +20,16 @@ function mergeById<T>(remote: T[] = [], local: T[] = []): T[] {
 }
 
 /** Pure migration used by browser hydration; absent company fields never erase other saved work. */
-export function hydrateSavedState(saved: Partial<AppState>): AppState {
+export function hydrateSavedState(value: unknown): AppState {
+  const raw = value && typeof value === "object" && !Array.isArray(value) ? value as Partial<AppState> : {};
+  const saved: Partial<AppState> = { ...raw };
+  // Stored JSON is untrusted even when TypeScript callers use AppState.
+  for (const k of LIST_KEYS) {
+    const rows = Array.isArray(raw[k]) ? raw[k].filter(x => x && typeof x === "object" && !Array.isArray(x)) : SEED_STATE[k];
+    (saved as Record<string, unknown>)[k] = rows;
+  }
+  saved.folders = Array.isArray(raw.folders) ? raw.folders.filter(x => typeof x === "string") : [];
+  saved.settings = raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : SEED_STATE.settings;
   const demoIds = new Set((saved.mindprints ?? []).filter(m => m.demo).map(m => m.id));
   const keep = <T extends { mindprintId?: string }>(xs: T[] | undefined) => (xs ?? []).filter(x => !x.mindprintId || !demoIds.has(x.mindprintId));
   return {
@@ -33,7 +42,8 @@ export function hydrateSavedState(saved: Partial<AppState>): AppState {
   };
 }
 
-export function mergeSavedState(remote: Partial<AppState>, local: AppState): AppState {
+export function mergeSavedState(value: unknown, local: AppState): AppState {
+  const remote = hydrateSavedState(value);
   const next = { ...SEED_STATE, ...local, ...remote } as AppState;
   const lists = next as unknown as Record<string, unknown>;
   for (const k of LIST_KEYS) lists[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
@@ -47,7 +57,7 @@ export function mergeSavedState(remote: Partial<AppState>, local: AppState): App
 }
 
 /** An access-code change must never merge the previous owner's browser copy into a different vault. */
-export function reconcileOwnerVault(remote: Partial<AppState> | null, local: AppState, previousOwner: string | null, owner: string): AppState {
+export function reconcileOwnerVault(remote: unknown, local: AppState, previousOwner: string | null, owner: string): AppState {
   const sameOwner = previousOwner === owner || (previousOwner === null && owner === "owner");
   const base = sameOwner ? local : SEED_STATE;
   return remote ? mergeSavedState(remote, base) : base;

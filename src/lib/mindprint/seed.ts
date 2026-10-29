@@ -87,6 +87,7 @@ const priya = mk("mp_priya", {
   prev: { date: "2026-01-20T12:00:00Z", headline: "Director of Engineering, Northbeam Robotics", role: "Director of Engineering", company: "Northbeam Robotics", topics: ["perception", "latency", "safety"], overall: 55, evidenceCount: 20, spectrum: { directness: 40, length: 65, register: 60, mode: 75, level: 70, stance: 55, voice: 45 }, language: { numbersRate: 40, questionRate: 10, teamRate: 35, avgSentenceLength: 19 } },
 });
 
+// Required collections are always present; legacy vaults receive these defaults during hydration.
 export const SEED_STATE: AppState = {
   mindprints: [],
   notes: [],

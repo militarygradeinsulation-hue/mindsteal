@@ -148,9 +148,9 @@ export interface AppState {
   shares: Share[];
   integrations: Integration[];
   reminders: PrepReminder[];
-  memories?: PersonMemory[];
-  relationships?: Relationship[];
-  companyWorkspaces?: CompanyWorkspace[];
+  memories: PersonMemory[];
+  relationships: Relationship[];
+  companyWorkspaces: CompanyWorkspace[];
   folders: string[];
   settings: Settings;
 }

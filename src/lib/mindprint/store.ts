@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
-import { hydrateSavedState, reconcileOwnerVault } from "./state-persistence";
+import { hydrateSavedState, mergeSavedState } from "./state-persistence";
 import { loadVault, saveVault } from "./vault.functions";
 
 const KEY = "mindprint.state.v1";
@@ -25,10 +25,13 @@ async function syncFromCloud() {
   try {
     const { json, user } = await loadVault();
     if (!user) return;
-    const remote: unknown = json ? JSON.parse(json) : null;
+    let remote: unknown = null;
+    try { remote = json ? JSON.parse(json) : null; } catch { /* corrupt vault: preserve this owner's valid local copy */ }
     // A different code on this browser: never merge another person's local data into this vault.
     const prev = localStorage.getItem(USER_KEY);
-    state = reconcileOwnerVault(remote && typeof remote === "object" ? remote as Partial<AppState> : null, state, prev, user);
+    const sameOwner = prev === user || (prev === null && user === "owner");
+    const base = sameOwner ? state : hydrateSavedState(null);
+    state = remote !== null ? mergeSavedState(remote, base) : base;
     localStorage.setItem(USER_KEY, user);
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota */ }
     notify();
@@ -43,7 +46,7 @@ export function hydrateStore() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<AppState>;
+      const saved: unknown = JSON.parse(raw);
       state = hydrateSavedState(saved);
       localStorage.setItem(KEY, JSON.stringify(state));
     }

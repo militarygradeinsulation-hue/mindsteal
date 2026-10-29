@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [ ] Release blocker: required company collections, explicit store merge wiring and malformed-state tests
+- [ ] Release blocker: verify tests, automatic compiler/build checks and publish; report command limitations
 - [x] Current-source company persistence repairs and legacy/cloud regression tests
 - [x] Verify company intake, uploads, consent, reports and desktop/mobile flows
 - [x] Check security and request publication of verified standalone MINDPRINT; report revision and remaining gaps
