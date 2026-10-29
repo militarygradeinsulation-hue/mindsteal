@@ -78,7 +78,22 @@ export function updateCompanyMember(workspace: CompanyWorkspace, member: Company
   return { ...workspace, members: previous ? workspace.members.map(m => m.id === next.id ? next : m) : [...workspace.members, next], leaderMindprintId: next.id === workspace.leaderMemberId ? next.mindprintId : workspace.leaderMindprintId, updatedAt: member.updatedAt };
 }
 export function removeCompanyMember(w: CompanyWorkspace, id: string, at: string): CompanyWorkspace {
-  return { ...w, members: w.members.filter(m => m.id !== id).map(m => ({ ...m, reportsToMemberId: m.reportsToMemberId === id ? undefined : m.reportsToMemberId })), actions: w.actions.map(a => ({ ...a, ownerMemberId: a.ownerMemberId === id ? undefined : a.ownerMemberId })), leaderMemberId: w.leaderMemberId === id ? undefined : w.leaderMemberId, leaderMindprintId: w.leaderMemberId === id ? undefined : w.leaderMindprintId, updatedAt: at };
+  return { ...w, relationships:(w.relationships??[]).filter(l=>l.fromMemberId!==id&&l.toMemberId!==id), members: w.members.filter(m => m.id !== id).map(m => ({ ...m, reportsToMemberId: m.reportsToMemberId === id ? undefined : m.reportsToMemberId })), actions: w.actions.map(a => ({ ...a, ownerMemberId: a.ownerMemberId === id ? undefined : a.ownerMemberId })), leaderMemberId: w.leaderMemberId === id ? undefined : w.leaderMemberId, leaderMindprintId: w.leaderMemberId === id ? undefined : w.leaderMindprintId, updatedAt: at };
+}
+
+export function saveCompanyLink(w:CompanyWorkspace, link:CompanyWorkflowLink):CompanyWorkspace {
+  const parsed=workflowSchema.parse(link);
+  if(parsed.fromMemberId===parsed.toMemberId || !w.members.some(m=>m.id===parsed.fromMemberId) || !w.members.some(m=>m.id===parsed.toMemberId)) throw new Error("Choose two different members of this company.");
+  let next=w;
+  if(parsed.type==="reports_to" && parsed.status==="confirmed" && !parsed.deletedAt) {
+    const member=w.members.find(m=>m.id===parsed.fromMemberId);
+    if(member) next=updateCompanyMember(w,{...member,reportsToMemberId:parsed.toMemberId,updatedAt:parsed.updatedAt});
+  }
+  const previous=(w.relationships??[]).find(l=>l.id===parsed.id);
+  if(previous?.type==="reports_to" && previous.status==="confirmed" && (parsed.deletedAt || parsed.status!=="confirmed" || parsed.type!=="reports_to" || parsed.fromMemberId!==previous.fromMemberId || parsed.toMemberId!==previous.toMemberId)) {
+    next={...next,members:next.members.map(m=>m.id===previous.fromMemberId&&m.reportsToMemberId===previous.toMemberId?{...m,reportsToMemberId:undefined}:m)};
+  }
+  return {...next,relationships:[...(next.relationships??[]).filter(l=>l.id!==parsed.id),parsed],updatedAt:parsed.updatedAt};
 }
 
 export interface CompanyProfile { member: CompanyMember; mp: Mindprint; model: Model }
@@ -162,6 +177,7 @@ export function deriveCompany(w: CompanyWorkspace, mindprints: Mindprint[]) {
   const authorized = w.members.filter(m => m.consentStatus === "authorized").length;
   const watches: CompanyWatch[] = [];
   const watch = (x: CompanyWatch) => watches.push(x);
+  if (!w.leaderMemberId && w.members.length) watch({id:"missing-leader",kind:"UNKNOWN",title:"Owner / leader not designated",why:"Decision ownership is not recorded. No central authority is inferred.",memberIds:w.members.map(m=>m.id),support:["Leader field is empty"],action:"Confirm the organizational owner and actual decision responsibilities.",metric:"Named decision owner for each workflow."});
   const direct = w.members.filter(m => m.reportsToMemberId === w.leaderMemberId && w.leaderMemberId);
   if (direct.length >= 2) watch({ id:"leader-dependency", kind:"HYPOTHESIS", title:"Leader-dependent coordination", why:"Multiple recorded reporting lines converge on the leader. If approvals also converge here, delays may queue at one decision point; reporting lines alone do not establish approval authority.", memberIds: direct.map(m=>m.id), support: direct.map(m=>`${m.name} reports to ${w.members.find(x=>x.id===w.leaderMemberId)?.name} · owner-entered structure`), action:"Confirm approval authority and name a delegate for routine decisions.", metric:"Track approval wait time and decisions requiring the leader for two weeks.", ownerMemberId:w.leaderMemberId });
   const gaps = w.members.filter(m=>!m.responsibilities?.trim());
