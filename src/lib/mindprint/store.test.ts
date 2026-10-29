@@ -1,0 +1,53 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SEED_STATE } from "./seed";
+import type { CompanyWorkspace } from "./types";
+
+const vault = vi.hoisted(() => ({ loadVault: vi.fn(), saveVault: vi.fn().mockResolvedValue({}) }));
+vi.mock("./vault.functions", () => vault);
+const at = "2026-10-29T10:00:00Z";
+const workspace = (id: string, deletedAt?: string): CompanyWorkspace => ({ id, name: id, members: [], actions: [], createdAt: at, updatedAt: deletedAt ?? at, deletedAt });
+
+describe("browser store persistence wiring", () => {
+  const storage = new Map<string, string>();
+  beforeEach(() => {
+    vi.resetModules(); vi.useFakeTimers(); storage.clear(); vault.loadVault.mockReset(); vault.saveVault.mockClear();
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+  });
+  afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it("hydrateStore migrates missing company fields before a cloud response", async () => {
+    storage.set("mindprint.state.v1", JSON.stringify({ notes: [{ id: "note", mindprintId: "person", text: "Keep" }] }));
+    vault.loadVault.mockReturnValue(new Promise(() => {}));
+    const store = await import("./store");
+    store.hydrateStore();
+    expect(store.getState().companyWorkspaces).toEqual([]);
+    expect(store.getState().memories).toEqual([]);
+    expect(store.getState().notes[0].id).toBe("note");
+  });
+
+  it("cloud merge retains independent workspaces and tombstones and saves them back", async () => {
+    storage.set("mindprint.user", "owner");
+    storage.set("mindprint.state.v1", JSON.stringify({ ...SEED_STATE, companyWorkspaces: [workspace("local"), workspace("deleted", "2026-10-29T11:00:00Z")] }));
+    vault.loadVault.mockResolvedValue({ user: "owner", json: JSON.stringify({ ...SEED_STATE, companyWorkspaces: [workspace("remote"), workspace("deleted")] }) });
+    const store = await import("./store"); store.hydrateStore();
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(store.getState().companyWorkspaces.map(w => w.id).sort()).toEqual(["deleted", "local", "remote"]);
+    expect(store.getState().companyWorkspaces.find(w => w.id === "deleted")?.deletedAt).toBe("2026-10-29T11:00:00Z");
+    expect(vault.saveVault).toHaveBeenCalledWith({ data: { state: store.getState() } });
+  });
+
+  it("a different vault owner never receives the previous owner's local workspace", async () => {
+    storage.set("mindprint.user", "previous");
+    storage.set("mindprint.state.v1", JSON.stringify({ ...SEED_STATE, companyWorkspaces: [workspace("private")] }));
+    vault.loadVault.mockResolvedValue({ user: "current", json: JSON.stringify({ ...SEED_STATE, companyWorkspaces: [workspace("current")] }) });
+    const store = await import("./store"); store.hydrateStore();
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(store.getState().companyWorkspaces.map(w => w.id)).toEqual(["current"]);
+    expect(JSON.parse(storage.get("mindprint.state.v1") ?? "{}").companyWorkspaces.map((w: CompanyWorkspace) => w.id)).toEqual(["current"]);
+  });
+});

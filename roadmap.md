@@ -1,4 +1,16 @@
 # MINDPRINT roadmap
+- [x] Release blocker: required company collections, explicit store merge wiring and malformed-state tests
+- [ ] Release blocker: publish after standalone TypeScript and production build verification — manual commands prohibited by this environment; automatic build and browser readback pass
+- [x] Current-source company persistence repairs and legacy/cloud regression tests
+- [x] Verify company intake, uploads, consent, reports and desktop/mobile flows
+- [x] Check security and request publication of verified standalone MINDPRINT; report revision and remaining gaps
+- [x] Company upgrade: /companies routes, owner scan, scoped workflow links and owner-centered network
+- [x] Company upgrade: evidence IDs, alignment matrix, distinct dashboard views and validation
+- [x] Company upgrade: publish verified changes
+- [x] Company intake parity: bulk scans, LinkedIn queue, auto-link, Golden Reports
+- [x] Company Mindprint: private workspace setup, consent-aware roster and connected scan workflow
+- [x] Company Mindprint: evidence-derived intelligence, hierarchy, watch items, editable action plan and report
+- [x] Company Mindprint: regression tests and signed-in desktop/mobile verification
 - [x] Remove all remixed Aetheris Ledger / Digital You content
 - [x] Design system (#111317, amber #F4A125, gold #C78522 / #DD9324)
 - [x] Data layer: types, scoring, extraction, model, generators, adapters, synthetic demo data, local store
@@ -14,3 +26,5 @@
 - [x] Keep the whole tool behind the access code (new features gated)
 - [x] Reply assistant: upload picture or paste message, draft reply in Joseph's voice
 - [x] Deepen Reply in My Voice with Joseph's decision tensions, situational modes, boundaries, and reality checks
+- [x] Highlight any text to hear it read aloud
+- [x] Per-person memory library for Ask MINDPRINT chats

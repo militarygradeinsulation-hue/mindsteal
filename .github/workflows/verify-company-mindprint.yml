@@ -12,6 +12,7 @@ on:
       - "src/**"
       - "package.json"
       - "bun.lock"
+      - ".github/workflows/verify-company-mindprint.yml"
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,5 +23,5 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
-      - run: bun test tests/company-golden-report.test.mjs
+      - run: bunx vitest run
       - run: bun run build
