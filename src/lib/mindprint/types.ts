@@ -188,6 +188,8 @@ export interface CompanyMember {
   membershipRole?: "owner" | "leader" | "team";
   department: string;
   mindprintId?: string;
+  /** Owner-entered LinkedIn URL queued for scanning; no identity is inferred from it. */
+  linkedinUrl?: string;
   reportsToMemberId?: string;
   responsibilities?: string;
   consentStatus: CompanyConsent;
@@ -215,6 +217,7 @@ export interface CompanyWorkspace {
   members: CompanyMember[];
   actions: CompanyAction[];
   relationships?: CompanyWorkflowLink[];
+  goldenReports?: CompanyGoldenReport[];
   createdAt: string;
   updatedAt: string;
   /** Tombstone prevents deletion being resurrected by an older device. */
@@ -232,5 +235,24 @@ export interface CompanyWorkflowLink {
   evidence?: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string;
+}
+
+/** Bounded fields extracted from an uploaded Golden Report. Raw files are never stored. */
+export interface GoldenFinding { title: string; summary: string; confidence?: number; verified: boolean; evidence: string[]; recommendations: string[] }
+export interface GoldenLeak { name: string; rootCause?: string; annualLow?: number; annualHigh?: number }
+export interface CompanyGoldenReport {
+  id: string;
+  fileName: string;
+  format: "json" | "txt" | "md" | "pdf";
+  version: number;
+  uploadedAt: string;
+  companyName?: string;
+  title: string;
+  executiveSummary: string;
+  findings: GoldenFinding[];
+  leaks: GoldenLeak[];
+  exposureLow?: number;
+  exposureHigh?: number;
   deletedAt?: string;
 }
