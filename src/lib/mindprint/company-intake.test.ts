@@ -35,6 +35,12 @@ describe("company intake", () => {
     const r = parseLinkedInList("https://linkedin.com/in/Jane-Doe https://www.linkedin.com/in/jane-doe/ nope");
     expect(r.valid).toEqual(["https://www.linkedin.com/in/jane-doe"]); expect(r.duplicate.length).toBe(1); expect(r.invalid).toEqual(["nope"]);
   });
+  it("malformed URI escapes and encoded invalid slug characters are rejected without throwing", () => {
+    const invalid = ["https://linkedin.com/in/jane%", "https://linkedin.com/in/%E0%A4%A", "https://linkedin.com/in/jane%2Fdoe", "https://linkedin.com/in/jane%20doe", "https://linkedin.com/in/%25abc", "https://name:password@linkedin.com/in/jane-doe"];
+    for (const url of invalid) expect(canonicalLinkedIn(url)).toBeNull();
+    expect(parseLinkedInList(invalid.join("\n")).invalid).toHaveLength(6);
+    expect(canonicalLinkedIn("https://linkedin.com/in/Jane%2DDoe")).toBe("https://www.linkedin.com/in/jane-doe");
+  });
   it("member scan auto-links to the correct company/member with consent pending", () => {
     const queued = queueLinkedInMembers(ws(), ["https://www.linkedin.com/in/jane-doe"], at, id);
     const other = ws({ id: "other", members: [{ ...queued.members[0] }] });

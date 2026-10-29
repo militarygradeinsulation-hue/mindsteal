@@ -6,8 +6,12 @@ export function canonicalLinkedIn(raw: string): string | null {
   let u: URL;
   try { u = new URL(raw.trim()); } catch { return null; }
   if (u.protocol !== "https:" || !/(^|\.)linkedin\.com$/i.test(u.hostname)) return null;
-  const slug = u.pathname.match(/^\/in\/([A-Za-z0-9\-_%]{3,100})\/?$/)?.[1];
-  return slug ? `https://www.linkedin.com/in/${decodeURIComponent(slug).toLowerCase()}` : null;
+  if (u.username || u.password || u.port) return null;
+  const encoded = u.pathname.match(/^\/in\/([^/]+)\/?$/)?.[1];
+  if (!encoded) return null;
+  let slug: string;
+  try { slug = decodeURIComponent(encoded); } catch { return null; }
+  return /^[A-Za-z0-9_-]{3,100}$/.test(slug) ? `https://www.linkedin.com/in/${slug.toLowerCase()}` : null;
 }
 
 export function parseLinkedInList(text: string, existing: string[] = []) {

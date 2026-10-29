@@ -1,0 +1,54 @@
+import type { AppState } from "./types";
+import { SEED_STATE } from "./seed";
+import { mergeReports } from "./reports";
+import { sanitizeRelationships } from "./graph";
+import { mergeCompanyWorkspaces, sanitizeCompanyWorkspaces } from "./company";
+
+const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "memories", "relationships"] as const;
+
+function mergeById<T>(remote: T[] = [], local: T[] = []): T[] {
+  const out = new Map<string, T>();
+  const key = (x: T) => String((x as { id?: string }).id ?? JSON.stringify(x));
+  for (const x of Array.isArray(remote) ? remote : []) if (x && typeof x === "object") out.set(key(x), x);
+  for (const x of Array.isArray(local) ? local : []) {
+    if (!x || typeof x !== "object") continue;
+    const k = key(x), r = out.get(k) as { updatedAt?: string } | undefined;
+    const l = x as { updatedAt?: string };
+    if (!r || (l.updatedAt && r.updatedAt && l.updatedAt > r.updatedAt)) out.set(k, x);
+  }
+  return [...out.values()];
+}
+
+/** Pure migration used by browser hydration; absent company fields never erase other saved work. */
+export function hydrateSavedState(saved: Partial<AppState>): AppState {
+  const demoIds = new Set((saved.mindprints ?? []).filter(m => m.demo).map(m => m.id));
+  const keep = <T extends { mindprintId?: string }>(xs: T[] | undefined) => (xs ?? []).filter(x => !x.mindprintId || !demoIds.has(x.mindprintId));
+  return {
+    ...SEED_STATE, ...saved,
+    settings: { ...SEED_STATE.settings, ...saved.settings },
+    mindprints: (saved.mindprints ?? []).filter(m => !m.demo),
+    notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
+    relationships: sanitizeRelationships(saved.relationships),
+    companyWorkspaces: sanitizeCompanyWorkspaces(saved.companyWorkspaces),
+  };
+}
+
+export function mergeSavedState(remote: Partial<AppState>, local: AppState): AppState {
+  const next = { ...SEED_STATE, ...local, ...remote } as AppState;
+  const lists = next as unknown as Record<string, unknown>;
+  for (const k of LIST_KEYS) lists[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
+  next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
+  next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];
+  next.settings = { ...local.settings, ...(remote.settings ?? {}) };
+  next.relationships = sanitizeRelationships(next.relationships);
+  next.companyWorkspaces = mergeCompanyWorkspaces(remote.companyWorkspaces, local.companyWorkspaces);
+  next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
+  return next;
+}
+
+/** An access-code change must never merge the previous owner's browser copy into a different vault. */
+export function reconcileOwnerVault(remote: Partial<AppState> | null, local: AppState, previousOwner: string | null, owner: string): AppState {
+  const sameOwner = previousOwner === owner || (previousOwner === null && owner === "owner");
+  const base = sameOwner ? local : SEED_STATE;
+  return remote ? mergeSavedState(remote, base) : base;
+}

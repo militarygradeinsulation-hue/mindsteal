@@ -1,4 +1,7 @@
 # MINDPRINT roadmap
+- [x] Current-source company persistence repairs and legacy/cloud regression tests
+- [x] Verify company intake, uploads, consent, reports and desktop/mobile flows
+- [x] Check security and request publication of verified standalone MINDPRINT; report revision and remaining gaps
 - [x] Company upgrade: /companies routes, owner scan, scoped workflow links and owner-centered network
 - [x] Company upgrade: evidence IDs, alignment matrix, distinct dashboard views and validation
 - [x] Company upgrade: publish verified changes
