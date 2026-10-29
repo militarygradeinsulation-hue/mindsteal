@@ -17,7 +17,7 @@
 - buildModel merges evidence recovered from saved source text (deduped by source + excerpt) and exposes cited dossier psychology traits as thinkingInsights/decisionInsights; keep dossier interpretations separate from keyword signals and always require a valid source citation. Why: legacy scans must rebuild without re-scanning, and uncited interpretations must never render.
 - Truncated links and list items in dossier/report views need a zero-width flex base (w-0 min-w-0 flex-1 truncate), not truncate alone. Why: nowrap content otherwise forces mobile horizontal overflow through intrinsic min-content sizing.
 
-- Implement and test application changes through GitHub only. Do not start Lovable AI editing tasks or spend Lovable credits. Lovable may be used to inspect synchronization and publish verified GitHub code.
+- Preserve the richer standalone Lovable source during the authorized divergence repair; GitHub ancestry is reconciled separately by the owner, never by replacing this source with older main.
 - Per-person assistant memories live in the synced AppState `memories` list and are sent as untrusted context to chat.server. Why: memory follows the access-code vault across devices without new tables.
 - Highlight-to-listen uses browser speech synthesis via a global SelectionReader in the _app layout. Why: text stays on-device.
 - Relationship map semantics live in src/lib/mindprint/graph.ts: person→company only from subject.company, shared keywords become topic nodes (never person↔person edges), direct links only from user-entered AppState.relationships (sanitized on hydrate/merge). Why: the map must never fabricate or infer relationships.
@@ -27,3 +27,5 @@
 - Company workflow links are nested in the company workspace, validate enrolled endpoints, retain deletion tombstones and cycle-check confirmed reporting links. Why: prevent cross-company contamination or inferred relationships.
 - Both /companies and the preserved /company-mindprint route use the same workspace interface. Why: retain existing URLs while exposing first-class company navigation.
 - Company intake (bulk saved scans, LinkedIn URL queue, scan auto-link) and Golden Report imports live in company-intake.ts / golden-report.ts; reports store bounded extracted fields only, and overlaps with staff evidence are labelled hypotheses. Why: keep the vault small, private and free of implied causation.
+- Browser hydration and owner-aware vault reconciliation use pure state-persistence helpers; company merging chooses the latest roster revision while retaining independent uploads and workflow/report tombstones. Why: legacy migration and stale-device deletion behavior must be regression-testable without server imports.
+- Workspace-specific editing views are keyed by company ID. Why: pending selections and member drafts must not transfer to another company.

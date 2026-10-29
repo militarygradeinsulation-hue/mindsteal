@@ -25,6 +25,30 @@ export function reportingCycle(members: CompanyMember[], id: string, parent?: st
   return false;
 }
 
+/** Merge whole roster revisions (including removals/revocations), but retain independent uploads and link tombstones. */
+export function mergeCompanyWorkspaces(remote: unknown, local: unknown): CompanyWorkspace[] {
+  const out = new Map<string, CompanyWorkspace>();
+  const stamp = (w: CompanyWorkspace) => w.deletedAt && w.deletedAt > w.updatedAt ? w.deletedAt : w.updatedAt;
+  for (const w of sanitizeCompanyWorkspaces(remote)) out.set(w.id, w);
+  for (const w of sanitizeCompanyWorkspaces(local)) {
+    const other = out.get(w.id);
+    if (!other) { out.set(w.id, w); continue; }
+    const winner = stamp(w) > stamp(other) || (stamp(w) === stamp(other) && w.deletedAt) ? w : other;
+    const reports = new Map((other.goldenReports ?? []).map(r => [r.id, r]));
+    for (const report of w.goldenReports ?? []) {
+      const previous = reports.get(report.id);
+      if (!previous || (report.deletedAt ?? report.uploadedAt) > (previous.deletedAt ?? previous.uploadedAt)) reports.set(report.id, report);
+    }
+    const links = new Map((other.relationships ?? []).map(l => [l.id, l]));
+    for (const link of w.relationships ?? []) {
+      const previous = links.get(link.id);
+      if (!previous || (link.deletedAt ?? link.updatedAt) > (previous.deletedAt ?? previous.updatedAt)) links.set(link.id, link);
+    }
+    out.set(w.id, { ...winner, goldenReports: [...reports.values()], relationships: [...links.values()] });
+  }
+  return sanitizeCompanyWorkspaces([...out.values()]);
+}
+
 /** Invalid persisted members fail closed; authorization never derives from company text. */
 export function sanitizeCompanyWorkspaces(value: unknown): CompanyWorkspace[] {
   if (!Array.isArray(value)) return [];
