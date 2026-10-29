@@ -8,7 +8,10 @@ import { summarizeCompany } from "@/lib/mindprint/company-intelligence";
 import { goldenMatches } from "@/lib/mindprint/golden-report";
 import { CompanyDataIntake } from "@/components/mp/company-data-intake";
 import type { CompanyMember, CompanyWorkspace, CompanyAction } from "@/lib/mindprint/types";
-export const Route = createFileRoute("/_app/company-mindprint")({component: CompanyMindprint});
+export const Route = createFileRoute("/_app/company-mindprint")({
+  validateSearch: (s: Record<string, unknown>): { companyId?: string } => ({companyId: typeof s.companyId === "string" ? s.companyId : undefined}),
+  component: CompanyMindprint,
+});
 type Tab = "setup"|"team"|"dna"|"map"|"watch"|"actions";
 const tabs: {id:Tab;title:string}[]=[{id:"setup",title:"Company Setup"},{id:"team",title:"People & Scans"},{id:"dna",title:"Company DNA"},{id:"map",title:"Organization Map"},{id:"watch",title:"Risks & Forecast"},{id:"actions",title:"Action Plan"}];
 const now=()=>new Date().toISOString();
@@ -16,7 +19,8 @@ const blank=()=>({id:uid("member"),name:"",title:"",department:"",responsibility
 function CompanyMindprint(){
   const workspaces=useStore(s=>s.companyWorkspaces??[]);
   const scans=useStore(s=>s.mindprints).filter(m=>!m.demo);
-  const [selected,setSelected]=useState("");
+  const {companyId: initialCompanyId}=Route.useSearch();
+  const [selected,setSelected]=useState(initialCompanyId??"");
   const [tab,setTab]=useState<Tab>("setup");
   const [name,setName]=useState(""); const [industry,setIndustry]=useState("");
   const [draft,setDraft]=useState<CompanyMember>(blank);
