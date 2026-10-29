@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Upload, FileText, Link2, Users, Trash2 } from "lucide-react";
@@ -28,6 +28,7 @@ const isLinkedIn=(url:string)=>{
 export function CompanyDataIntake({company,scans,summary,update,openTeam}:Props){
   const [filter,setFilter]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
+  useEffect(()=>{setSelected([]);setPermission(false);setFilter("");},[company.id]);
   const [permission,setPermission]=useState(false);
   const [makeLeader,setMakeLeader]=useState(true);
   const [urls,setUrls]=useState("");
@@ -35,7 +36,7 @@ export function CompanyDataIntake({company,scans,summary,update,openTeam}:Props)
   const [goldFile,setGoldFile]=useState<File|null>(null);
   const [reportError,setReportError]=useState("");
   const eligible=useMemo(()=>scans.filter(mp=>!mp.demo&&!company.members.some(m=>m.mindprintId===mp.id)
-    &&(mp.subject.name+" "+mp.subject.company+" "+mp.subject.role).toLowerCase().includes(filter.toLowerCase())).slice(0,200),[scans,company.members,filter]);
+    &&(mp.subject.name+" "+mp.subject.company+" "+mp.subject.role).toLowerCase().includes(filter.toLowerCase())),[scans,company.members,filter]);
   const addScans=()=>{
     if(!selected.length)return toast.error("Select at least one saved scan.");
     const additions=scans.filter(mp=>selected.includes(mp.id) && !company.members.some(m=>m.mindprintId===mp.id));
@@ -63,7 +64,10 @@ export function CompanyDataIntake({company,scans,summary,update,openTeam}:Props)
       company.members.some(m=>m.mindprintId===mp.id)&&isLinkedIn(mp.subject.linkedinUrl??"")===link));
     if(!fresh.length)return toast.error("No new valid LinkedIn profiles found.");
     const members:CompanyMember[]=fresh.map(link=>{
-      const slug=decodeURIComponent(new URL(link).pathname.split("/")[2]||"profile");
+      // Malformed percent escapes are legal in some URLs but must not crash the roster.
+      const segment=new URL(link).pathname.split("/")[2]||"profile";
+      let slug=segment;
+      try { slug=decodeURIComponent(segment); } catch { /* keep the safe original URL segment */ }
       return {id:uid("member"),name:"Pending: "+slug.replace(/[-_]+/g," ").slice(0,80),
         title:"",department:"",responsibility:"",linkedinUrl:link,
         consent:"pending",createdAt:now(),updatedAt:now()};

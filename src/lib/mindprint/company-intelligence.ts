@@ -45,7 +45,9 @@ export function summarizeCompany(company: CompanyWorkspace, scans: Mindprint[]):
   if (missing.length) watch.push({title:"Limited assessment coverage", detail:missing.length+" member(s) are not included in the company evidence model.", evidence:"Saved membership and permission states", action:"Request permission and attach existing or new scans.", level:"observed"});
   const orphaned=company.members.filter(m=>m.reportsToId && !company.members.some(x=>x.id===m.reportsToId));
   if(orphaned.length)watch.push({title:"Reporting line needs review",detail:orphaned.length+" member(s) reference a missing manager.",evidence:"Owner-entered organization structure",action:"Correct reporting relationships.",level:"observed"});
-  const leaderReports=company.members.filter(m=>m.reportsToId===company.leaderMemberId).length;
+  const leaderReports=company.leaderMemberId
+    ? company.members.filter(m=>m.reportsToId===company.leaderMemberId).length
+    : 0;
   if (leaderReports>=5) watch.push({title:"Possible leader approval bottleneck",detail:leaderReports+" people directly report to the leader. The structure may warrant a decision-rights review; no bottleneck is confirmed.",evidence:"Owner-entered reporting lines",action:"Check approval turnaround and delegate decisions where appropriate.",level:"hypothesis"});
   if(entries.length>=2) {
     const conflicts=entries.flatMap((a,i)=>entries.slice(i+1).flatMap(b=>a.model.spectrum.flatMap(dim=>{
