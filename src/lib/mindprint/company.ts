@@ -1,3 +1,4 @@
+import { sanitizeGoldenReports } from "./golden-report";
 import { z } from "zod";
 import { buildModel, type Claim, type Model } from "./model";
 import { scoreClaim } from "./scoring";
@@ -6,12 +7,12 @@ import type { CompanyWorkspace, CompanyMember, CompanyWorkflowLink, Mindprint, E
 const memberSchema = z.object({
   id: z.string().min(1), name: z.string().min(1), role: z.string().default(""), department: z.string().default(""),
   membershipRole: z.enum(["owner", "leader", "team"]).optional(),
-  mindprintId: z.string().optional(), reportsToMemberId: z.string().optional(), responsibilities: z.string().optional(),
+  mindprintId: z.string().optional(), linkedinUrl: z.string().max(300).optional(), reportsToMemberId: z.string().optional(), responsibilities: z.string().optional(),
   consentStatus: z.enum(["pending", "authorized", "revoked"]).default("pending"), createdAt: z.string().default(""), updatedAt: z.string().default(""),
 });
 const actionSchema = z.object({ id: z.string().min(1), title: z.string().min(1), ownerMemberId: z.string().optional(), status: z.enum(["open", "in_progress", "done"]).default("open"), note: z.string().optional(), metric: z.string().optional(), createdAt: z.string().default(""), updatedAt: z.string().default("") });
 const workflowSchema = z.object({ id:z.string().min(1),fromMemberId:z.string(),toMemberId:z.string(),type:z.enum(["collaborates","handoff","reports_to"]),status:z.enum(["confirmed","unverified"]).default("unverified"),notes:z.string().optional(),evidence:z.string().optional(),createdAt:z.string().default(""),updatedAt:z.string().default(""),deletedAt:z.string().optional() });
-const workspaceSchema = z.object({ id: z.string().min(1), name: z.string().min(1), website:z.string().optional(), industry: z.string().optional(), description: z.string().optional(), leaderMemberId: z.string().optional(), leaderMindprintId: z.string().optional(), members: z.array(z.unknown()).default([]), actions: z.array(z.unknown()).default([]), relationships:z.array(z.unknown()).default([]), createdAt: z.string().default(""), updatedAt: z.string().default(""), deletedAt: z.string().optional() });
+const workspaceSchema = z.object({ id: z.string().min(1), name: z.string().min(1), website:z.string().optional(), industry: z.string().optional(), description: z.string().optional(), leaderMemberId: z.string().optional(), leaderMindprintId: z.string().optional(), members: z.array(z.unknown()).default([]), actions: z.array(z.unknown()).default([]), relationships:z.array(z.unknown()).default([]), goldenReports:z.array(z.unknown()).default([]), createdAt: z.string().default(""), updatedAt: z.string().default(""), deletedAt: z.string().optional() });
 
 export function reportingCycle(members: CompanyMember[], id: string, parent?: string): boolean {
   const seen = new Set([id]);
@@ -62,7 +63,7 @@ export function sanitizeCompanyWorkspaces(value: unknown): CompanyWorkspace[] {
       if (link.type==="reports_to" && link.status==="confirmed" && !link.deletedAt && members.find(m=>m.id===link.fromMemberId)?.reportsToMemberId!==link.toMemberId) link.status="unverified";
       links.push(link);
     }
-    return [{ ...w, members, actions, relationships:links, leaderMemberId: leader?.id, leaderMindprintId: leader?.mindprintId }];
+    return [{ ...w, members, actions, relationships:links, goldenReports: sanitizeGoldenReports(w.goldenReports), leaderMemberId: leader?.id, leaderMindprintId: leader?.mindprintId }];
   });
 }
 
