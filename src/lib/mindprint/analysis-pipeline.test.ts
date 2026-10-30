@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { buildModel } from "./model";
 import { ANALYSIS_PIPELINE_STAGES, analysisPipelineSummary } from "./analysis-pipeline";
-import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
+import { AnalysisPipelinePage } from "../../components/mp/analysis-pipeline-page";
 import type { Mindprint, ReportVersion, SourceDocument } from "./types";
 
 const exampleSource: SourceDocument = {
