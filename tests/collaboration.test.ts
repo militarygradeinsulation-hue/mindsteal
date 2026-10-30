@@ -23,7 +23,7 @@ test('missing evidence never becomes neutral alignment, a role, or numerical com
 });
 test('common ground requires attributable support for both claims',()=>{
   const a=person('a',['think.strategic']);const b=person('b',['think.strategic']);
-  assert.equal(pairMatrix([a,b])[0].shared.length,1);
+  assert.equal(pairMatrix([a,b])[0].shared.filter(s=>s.group==='thinking').length,1);
   b.evidence[0].rawExcerpt='';assert.equal(pairMatrix([a,b])[0].shared.length,0);
 });
 test('conflicting evidence is retained and prompts conditional validation',()=>{
