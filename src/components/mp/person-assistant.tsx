@@ -17,15 +17,15 @@ const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text 
 
 /** A chat-level crash must never replace the entire Mindprint profile. */
 class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () => void }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
 
   static getDerivedStateFromError() { return { failed: true }; }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Ask MINDPRINT widget render failed", error, info.componentStack);
   }
 
-  render() {
+  override render() {
     if (this.state.failed) {
       return <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 p-5" role="alert">
         <p className="font-medium text-foreground">The assistant couldn't open.</p>
@@ -75,8 +75,8 @@ export function PersonAssistant({ mp }: { mp: Mindprint }) {
       setLoaded(true);
     };
     try {
-      void supabase.from("mindprint_conversations").select("messages")
-        .eq("owner_id", userId).eq("mindprint_id", mp.id).maybeSingle()
+      void Promise.resolve(supabase.from("mindprint_conversations").select("messages")
+        .eq("owner_id", userId).eq("mindprint_id", mp.id).maybeSingle())
         .then(({ data, error }) => {
           if (!active) return;
           if (error) { fallback(); return; }
