@@ -31,13 +31,17 @@ export const publicStorefrontReadiness = createServerFn({ method: "GET" })
     if (configured.supabase) {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const query = await supabaseAdmin.from("mindprint_public_orders")
-          .select("status");
-        if (query.error) throw query.error;
-        databaseReachable = true;
-        for (const item of query.data ?? []) {
-          if (typeof counts[item.status] === "number") counts[item.status] += 1;
+        const statuses = Object.keys(counts);
+        const queries = await Promise.all(statuses.map((status) =>
+          supabaseAdmin.from("mindprint_public_orders")
+            .select("id", { count: "exact", head: true })
+            .eq("status", status)
+        ));
+        for (let i = 0; i < queries.length; i++) {
+          if (queries[i].error) throw queries[i].error;
+          counts[statuses[i]] = queries[i].count ?? 0;
         }
+        databaseReachable = true;
       } catch (error) {
         // Never leak database errors to the UI. Readiness is incomplete.
         console.error("Storefront readiness query failed", error instanceof Error ? error.name : "unknown");
