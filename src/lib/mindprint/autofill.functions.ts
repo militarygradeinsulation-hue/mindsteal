@@ -138,7 +138,11 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   .validator((d) => z.object({
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
   }).parse(d))
-  .handler(async ({ data }): Promise<AutofillResult> => {
+  .handler(async ({ data }): Promise<AutofillResult> => runPublicSourceEnrichment(data.url));
+
+/** Server-only source enrichment shared with the public self-scan funnel. */
+export async function runPublicSourceEnrichment(inputUrl: string): Promise<AutofillResult> {
+    const data = { url: inputUrl };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
     if (!ring.keys.length || !aiKey) { console.error("[autofill] missing keys", { firecrawl: !!ring.keys.length, ai: !!aiKey }); return empty("Web search isn't configured."); }
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
@@ -243,4 +247,4 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     } catch (e) {
       return empty(e instanceof Error ? e.message : "AI analysis failed.", docs.length);
     }
-  });
+  }
