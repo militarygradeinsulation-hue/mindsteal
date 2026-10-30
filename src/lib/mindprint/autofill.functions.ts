@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
+import { linkedProfileWebSources } from "./public-source-discovery";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
@@ -169,24 +170,40 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
       } catch { return ""; }
     };
     const exactProfileHit = liHits.find(h => h.url && profileKey(h.url) === profileKey(data.url));
-    const own = exactProfileHit ?? liHits[0];
+    const own = exactProfileHit; // Never build identity from a namesake search result.
     // Pull a company hint from the LinkedIn title, e.g. "Jane Doe - CEO - Acme | LinkedIn".
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "").split(/\s[-–|]\s/).map((s) => s.trim()).filter(Boolean);
-    const person = parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : n;
+    const person = own && parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : "Profile holder";
     const company = parts.length > 2 ? parts[parts.length - 1] : parts[1] ?? "";
+    // Search for other *public* pages explicitly linking this exact profile.
+    // A name-only match is never enough to attach a page to a person.
+    const identityQueries = [
+      '"linkedin.com/in/' + slug + '" -site:linkedin.com',
+      '"' + slug + '" -site:linkedin.com',
+    ];
+    const identityResults = await Promise.all(identityQueries.map(q => search(q, ring, 6, true)));
+    const linkedSources = linkedProfileWebSources(
+      identityResults.flatMap(r => Array.isArray(r) ? r : []),
+      data.url,
+      5,
+    );
     // Fall back to a small, clearly labeled *public search snippet* if the
     // extraction provider cannot return structured source citations.
     const limitedProfile = (): AutofillResult | null => {
-      if (!exactProfileHit) return null;
-      const excerpt = [exactProfileHit.description, exactProfileHit.markdown]
+      const excerpt = [exactProfileHit?.description, exactProfileHit?.markdown]
         .filter(Boolean).join("\n\n").trim().slice(0, 3000);
-      if (excerpt.length < 20) return null;
+      const linkedinSource: AutofillSource[] = excerpt.length >= 20 && exactProfileHit
+        ? [{ url: data.url, title: "Public search excerpt: " + (exactProfileHit.title || "LinkedIn profile"),
+             kind: "linkedin", excerpts: [excerpt] }]
+        : [];
+      const attributed = [...linkedinSource, ...linkedSources];
+      if (!attributed.length) return null;
       return {
-        ok: true, name: person || "Profile name not independently confirmed",
-        role: parts[1] || "", company, headline: "Public LinkedIn search excerpt only",
-        about: "", posts: [], searched: liHits.length, dossier: null, photoUrl: null,
-        sources: [{ url: data.url, title: "Public search excerpt: " + (exactProfileHit.title || "LinkedIn profile"),
-          kind: "linkedin", excerpts: [excerpt] }],
+        ok: true, name: person, role: parts[1] || "", company,
+        headline: "Public profile excerpts and explicitly linked professional websites",
+        about: "", posts: [], searched: liHits.length + linkedSources.length,
+        dossier: null, photoUrl: null,
+        sources: attributed,
       };
     };
     if (!aiKey) return limitedProfile() ?? empty("Full public-source enrichment is not currently available.");
@@ -211,7 +228,8 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
       if (!h.url || seen.has(h.url) || text.trim().length < 40) return;
       seen.add(h.url); docs.push({ url: h.url, title: h.title || h.url, text });
     };
-    liHits.forEach(add);
+    if (exactProfileHit) add(exactProfileHit);
+    for (const linked of linkedSources) add({ url: linked.url, title: linked.title, markdown: linked.excerpts.join("\n\n") });
     results.forEach((r) => Array.isArray(r) && r.forEach(add));
     if (!docs.length) return limitedProfile() ?? empty("No public information was found for this profile. Paste your professional text instead.");
 
@@ -275,9 +293,10 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
       };
       // AI source selection may omit the true profile even when public search
       // returned it. Retain the attributed snippet; never synthesize one.
-      const snippet = limitedProfile()?.sources[0];
-      if (snippet && !sources.some(src => profileKey(src.url) === profileKey(data.url))) {
-        sources.unshift(snippet);
+      // Preserve the verified LinkedIn excerpt AND separately attributable
+      // professional webpages, even if the structured AI model omits them.
+      for (const attributed of limitedProfile()?.sources ?? []) {
+        if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return limitedProfile() ?? empty("No verifiable public text was available.", docs.length);
       return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier, photoUrl };
