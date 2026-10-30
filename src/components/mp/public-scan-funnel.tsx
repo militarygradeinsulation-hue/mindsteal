@@ -1,0 +1,211 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, CheckCircle2, FileText, Link2, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
+import type { PublicPreview } from "@/lib/mindprint/public-report";
+
+type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; error?: string };
+const ENDPOINT = "/api/public/mindprint";
+
+async function jsonResponse<T>(response: Response): Promise<T> {
+  const payload = await response.json() as T & { error?: string };
+  if (!response.ok) throw new Error(payload.error || "This request could not be completed.");
+  return payload;
+}
+function errorMessage(e: unknown) { return e instanceof Error ? e.message : "Something went wrong."; }
+
+export function PublicScanFunnel() {
+  const [url,setUrl] = useState("");
+  const [permission,setPermission] = useState(false);
+  const [profileText,setProfileText] = useState("");
+  const [showPaste,setShowPaste] = useState(false);
+  const [scanning,setScanning] = useState(false);
+  const [preview,setPreview] = useState<PublicPreview | null>(null);
+  const [email,setEmail] = useState("");
+  const [buying,setBuying] = useState(false);
+  const [paymentEnabled,setPaymentEnabled] = useState(false);
+  const [error,setError] = useState("");
+  const [receipt,setReceipt] = useState<"delivered"|"processing"|"pending"|"delivery_failed"|null>(null);
+  const [checking,setChecking] = useState(false);
+  const [checkoutSession,setCheckoutSession] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    void fetch(ENDPOINT + "?action=config", {cache:"no-store"})
+      .then(r => jsonResponse<{ checkoutReady: boolean }>(r))
+      .then(r => { if(live) setPaymentEnabled(r.checkoutReady); })
+      .catch(() => { if(live) setPaymentEnabled(false); });
+    if (typeof window !== "undefined") {
+      const value = new URLSearchParams(window.location.search).get("checkout_session");
+      if (value && /^cs_(test|live)_/.test(value)) setCheckoutSession(value);
+    }
+    return () => { live = false; };
+  }, []);
+
+  async function checkDelivery() {
+    if (!checkoutSession) return;
+    setChecking(true);setError("");
+    try {
+      const r = await jsonResponse<{status:"delivered"|"processing"|"pending"|"delivery_failed"}>(
+        await fetch(ENDPOINT + "?action=status&session_id=" + encodeURIComponent(checkoutSession),{cache:"no-store"})
+      );
+      setReceipt(r.status);
+    } catch(e) {setError(errorMessage(e));}
+    finally { setChecking(false); }
+  }
+  useEffect(() => {
+    if (!checkoutSession) return;
+    void (async () => {
+      setChecking(true);
+      try {
+        const r = await jsonResponse<{status:"delivered"|"processing"|"pending"|"delivery_failed"}>(
+          await fetch(ENDPOINT + "?action=status&session_id=" + encodeURIComponent(checkoutSession),{cache:"no-store"})
+        );
+        setReceipt(r.status);
+      } catch(e) { setError(errorMessage(e)); }
+      finally { setChecking(false); }
+    })();
+  },[checkoutSession]);
+
+  async function startScan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!permission) {setError("Please confirm that this is your profile or you have permission to scan it.");return;}
+    setError("");setScanning(true);setPreview(null);
+    try {
+      const r = await jsonResponse<PreviewResult>(
+        await fetch(ENDPOINT+"?action=scan",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({url,consent:permission,profileText:profileText.trim() || undefined}),
+        })
+      );
+      if(!r.preview) throw new Error("No report preview was returned.");
+      setPreview(r.preview);
+      setPaymentEnabled(Boolean(r.checkoutReady));
+    }catch(e){
+      const message=errorMessage(e);
+      setError(message);
+      if(/paste|public material|insufficient|source/i.test(message)) setShowPaste(true);
+    }finally{setScanning(false);}
+  }
+  async function buyReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!preview) return;
+    setError("");setBuying(true);
+    try{
+      const r = await jsonResponse<{checkoutUrl:string}>(
+        await fetch(ENDPOINT+"?action=checkout",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({id:preview.id,email:email.trim()}),
+        })
+      );
+      const paymentUrl = new URL(r.checkoutUrl);
+      if(paymentUrl.protocol!=="https:" ||
+        !(paymentUrl.hostname==="checkout.stripe.com" || paymentUrl.hostname.endsWith(".stripe.com")))
+        throw new Error("An unexpected payment address was returned. No payment was taken.");
+      window.location.assign(paymentUrl.href);
+    }catch(e){setError(errorMessage(e));setBuying(false);}
+  }
+
+  return <section id="try-mindprint" className="border-b border-[color:var(--accent-border)] bg-[#080808] p-5 sm:p-7 md:p-10" aria-labelledby="self-scan-heading">
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+      <span className="ms-stencil-label">MINDPRINT SOFTWARE BY AETHERIS / PUBLIC INTELLIGENCE</span>
+      <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.08em] text-fg-muted"><ShieldCheck size={15}/> Source-aware analysis</span>
+    </div>
+
+    <div className="grid gap-10 lg:grid-cols-[1fr_.96fr]">
+      <div className="flex flex-col">
+        <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Start with one link</span></div>
+        <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h2>
+        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your LinkedIn URL. Mindprint looks for attributable public professional language, maps observable patterns, and shows you a free snapshot. Unlock the more detailed report for one payment of $20.</p>
+        <form onSubmit={startScan} className="mt-8 space-y-4">
+          <label htmlFor="public-linkedin-url" className="block font-mono text-xs uppercase tracking-wider text-white">Your LinkedIn profile URL</label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input id="public-linkedin-url" name="linkedin" type="url" inputMode="url" required
+              placeholder="https://www.linkedin.com/in/yourname"
+              value={url} onChange={e=>setUrl(e.target.value)}
+              autoComplete="url" className="min-w-0 flex-1 border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]"/>
+            <button type="submit" disabled={scanning||!permission} className="ms-action ms-action-primary min-h-12 justify-center px-5 disabled:opacity-45">
+              {scanning ? <><LoaderCircle className="animate-spin" size={17}/> Analyzing…</> : <>Create my free preview <ArrowRight size={16}/></>}
+            </button>
+          </div>
+          <label className="flex items-start gap-3 text-xs leading-6 text-fg-muted">
+            <input className="mt-1 h-4 w-4 shrink-0 accent-[#d39266]" type="checkbox" checked={permission} onChange={e=>setPermission(e.target.checked)}/>
+            <span>I confirm this is my professional profile or I have permission to analyze the provided content.</span>
+          </label>
+          {showPaste && <div className="space-y-2 border border-[color:var(--accent-border)] bg-black p-4">
+            <label htmlFor="public-paste" className="block text-xs font-semibold text-white">Can’t retrieve enough public information?</label>
+            <p className="text-xs leading-5 text-fg-muted">Paste the professional About section or a few posts. We will label the text as user-provided, not independently retrieved.</p>
+            <textarea id="public-paste" value={profileText} onChange={e=>setProfileText(e.target.value)}
+              rows={4} maxLength={10000} placeholder="Paste at least 80 characters of professional text..."
+              className="w-full border border-[#65452f] bg-[#101010] p-3 text-base text-white outline-none focus:border-[#d39266]"/>
+          </div>}
+          {!showPaste && <button type="button" className="text-left text-xs text-[#d9a17b] underline underline-offset-4" onClick={()=>setShowPaste(true)}>I want to include profile text for better evidence</button>}
+          {scanning && <p aria-live="polite" className="flex items-center gap-2 text-sm text-[#d9a17b]"><LoaderCircle size={16} className="animate-spin"/> Checking attributable public sources and building your preview. No fabricated data.</p>}
+        </form>
+        <div className="mt-7 grid gap-3 border-t border-[color:var(--accent-border)] pt-5 text-xs text-fg-muted sm:grid-cols-3">
+          <span><strong className="block text-sm text-white">01</strong> Submit your URL</span>
+          <span><strong className="block text-sm text-white">02</strong> View the free highlights</span>
+          <span><strong className="block text-sm text-white">03</strong> Unlock the $20 full report</span>
+        </div>
+      </div>
+
+      <div className="ms-stencil-frame min-w-0 p-5 sm:p-7">
+        {checkoutSession ? <div className="space-y-5" role="status">
+          <CheckCircle2 size={29} className="text-[#d39266]"/>
+          <h3 className="font-display text-2xl">Payment confirmation</h3>
+          {checking ? <p className="text-sm text-fg-muted">Verifying your Stripe payment and report delivery…</p> :
+            receipt === "delivered" ? <p className="text-sm leading-7 text-fg-muted">Your full report has been emailed to your checkout address. The email contains the report and a private printable link.</p> :
+            receipt === "delivery_failed" ? <p className="text-sm leading-7 text-fg-muted">Your payment was received, but email delivery needs another attempt. Check again, or contact support using your Stripe receipt.</p> :
+            <p className="text-sm leading-7 text-fg-muted">Your order is still being verified or prepared. No second purchase is needed.</p>}
+          <button type="button" className="ms-action px-5" disabled={checking} onClick={()=>void checkDelivery()}>Check delivery status</button>
+        </div> : preview ? <div className="space-y-5" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="ms-stencil-label">Free snapshot / completed</span>
+            <span className="border border-[#6c4a32] px-2 py-1 font-mono text-[10px] uppercase text-[#e4a273]">Preview only</span>
+          </div>
+          <h3 className="text-2xl font-bold">{preview.name}</h3>
+          <p className="text-sm text-fg-muted">{preview.role} · {preview.company}</p>
+          <div className="grid grid-cols-3 gap-2">
+            {[["Sources",String(preview.sourceCount)],["Signals",String(preview.evidenceCount)],["Confidence",preview.confidence]].map(([l,v])=>
+              <div key={l} className="min-w-0 border border-[#493729] p-3"><div className="break-words text-lg font-semibold">{v}</div><div className="mt-1 font-mono text-[10px] uppercase text-fg-muted">{l}</div></div>
+            )}
+          </div>
+          <div className="space-y-3">
+            <p className="font-mono text-xs uppercase tracking-wider text-[#d39266]">Two observed highlights</p>
+            {preview.highlights.length ? preview.highlights.map((item,i)=>
+              <div className="border-l-2 border-[#b8794d] bg-[#111111] px-4 py-3" key={i}>
+                <p className="font-semibold">{item.label}</p>
+                <p className="mt-1 text-xs leading-6 text-fg-muted">“{item.evidence}”</p>
+                <p className="mt-2 font-mono text-[10px] text-[#d9a17b]">{item.source}</p>
+              </div>
+            ) : <p className="text-xs text-fg-muted">The evidence is limited. More material is needed.</p>}
+          </div>
+          <p className="text-xs leading-5 text-fg-muted">{preview.limitation}</p>
+          <form onSubmit={buyReport} className="space-y-3 border-t border-[#493729] pt-5">
+            <div className="flex items-center justify-between gap-3"><span className="font-semibold">Full Intelligence Report</span><span className="font-display text-3xl text-white">$20</span></div>
+            <p className="text-xs leading-6 text-fg-muted">Deeper evidence breakdown, professional patterns, documented background, unknowns, source references, and questions to apply the findings. Emailed after payment with a private link to print/save.</p>
+            <label htmlFor="public-email" className="block font-mono text-xs uppercase text-white">Email for delivery</label>
+            <input id="public-email" type="email" autoComplete="email" required value={email}
+              onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"
+              className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]"/>
+            <button type="submit" disabled={buying||!paymentEnabled} className="ms-action ms-action-primary w-full min-h-12 justify-center disabled:opacity-45">
+              <LockKeyhole size={16}/> {buying ? "Connecting to checkout…" : paymentEnabled ? "Unlock full report · $20" : "Checkout integration pending"}
+            </button>
+            <p className="text-[11px] leading-5 text-fg-muted">{paymentEnabled ? "One-time purchase. Secure payment through Stripe; delivered via email." : "Payment is not yet enabled. Your preview is free and no charge has been made."}</p>
+          </form>
+        </div> : <div className="flex h-full min-h-[420px] flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="ms-stencil-label">Your preview will appear here</span><FileText size={23} className="text-[#ce8f65]"/>
+          </div>
+          <div className="space-y-5 py-10">
+            <div className="h-1 w-20 bg-[#c68555]"/>
+            <p className="max-w-sm font-display text-[clamp(24px,3vw,40px)] leading-tight">Understand the evidence. Not a personality label.</p>
+            <p className="max-w-sm text-sm leading-7 text-fg-muted">View an evidence-based snapshot before deciding whether you want a deeper report.</p>
+          </div>
+          <div className="grid gap-3 border-t border-[#4a3424] pt-4 font-mono text-xs text-fg-muted">
+            <span>COMMUNICATION / THINKING / TRUST</span><span>EVIDENCE / CONFIDENCE / BLIND SPOTS</span>
+          </div>
+        </div>}
+        {error && <div className="mt-5 border border-[#b06d42] bg-[#1d110d] p-3 text-sm leading-6 text-[#f1c0a3]" role="alert">{error}</div>}
+      </div>
+    </div>
+  </section>;
+}
