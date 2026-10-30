@@ -80,6 +80,11 @@ describe("public Mindprint storefront", () => {
       "Operations leaders align with finance and marketing to resolve workflow bottlenecks and reduce recurring costs.",
       "I lead those reviews with clear milestones, documented outcomes, and a record of what the team has learned.",
       "The team uses lessons from prior implementations when planning and evaluating new automation projects.",
+      "We analyze operational handoffs to identify the cost of delays and prioritize the improvements that have the strongest evidence.",
+      "My professional work focuses on connecting marketing, finance and operations while making the reasoning behind decisions visible.",
+      "After evaluating initial results, we use stakeholder feedback and quantitative data to refine our next implementation milestones.",
+      "These projects have taught us that outcomes improve when teams understand their responsibilities and document the handoff process.",
+      "We continue measuring effectiveness and revising the workflow until the investment has produced independently verifiable benefits.",
     ];
     const data: AutofillResult = { ...sample, sources: [
       {...sample.sources[0], excerpts: long.slice(0, 4)},
