@@ -8,6 +8,7 @@ import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { MeetingBrief } from "@/components/mp/brief";
 import { QuickReportBody } from "@/components/mp/quick-report";
+import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat } from "@/lib/mindprint/reports";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
