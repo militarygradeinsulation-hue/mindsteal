@@ -184,13 +184,23 @@ async function fulfill(session: CheckoutSession) {
   if (session.payment_status !== "paid" || session.mode !== "payment" || session.amount_total !== PRICE_CENTS || session.currency !== "usd") {
     throw new Error("Payment has not been verified at the required price.");
   }
-  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,email,report_html,stripe_session_id").eq("id",id).maybeSingle();
+  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,email,report_html,stripe_session_id,paid_at").eq("id",id).maybeSingle();
   const order = q.data;
   if (q.error || !order || !order.email || order.stripe_session_id !== session.id) throw new Error("Order details do not match Stripe session.");
   if (order.status === "delivered") return "delivered";
-  if (order.status === "delivering") return "processing";
+  if (order.status === "delivering") {
+    // A process crash can leave an order claimed. Recover after ten minutes,
+    // with a stable delivery token and Resend idempotency to avoid duplicate links.
+    if (!order.paid_at || new Date(order.paid_at).getTime() > Date.now() - 10 * 60_000) return "processing";
+    const unlock = await supabaseAdmin.from("mindprint_public_orders")
+      .update({ status: "delivery_failed" }).eq("id",id).eq("status","delivering")
+      .lte("paid_at",new Date(Date.now() - 10 * 60_000).toISOString());
+    if (unlock.error) throw unlock.error;
+  }
+  const payer = session.customer_details?.email?.trim().toLowerCase();
+  const destination = payer && emailAddress.safeParse(payer).success ? payer : order.email;
   const claimed = await supabaseAdmin.from("mindprint_public_orders").update({
-    status: "delivering", paid_at: new Date().toISOString(), delivery_error: null,
+    status: "delivering", paid_at: new Date().toISOString(), delivery_error: null, email: destination,
   }).eq("id",id).in("status",["checkout","paid","delivery_failed"]).select("id").maybeSingle();
   if (claimed.error) throw claimed.error;
   if (!claimed.data) return "processing";
@@ -207,7 +217,7 @@ async function fulfill(session: CheckoutSession) {
         "Idempotency-Key":"mindprint-report-" + id,
       },
       body: JSON.stringify({
-        from:process.env["REPORT_FROM_EMAIL"], to:[order.email],
+        from:process.env["REPORT_FROM_EMAIL"], to:[destination],
         subject:"Your Mindprint Full Intelligence Report is ready",
         html,
       }),
