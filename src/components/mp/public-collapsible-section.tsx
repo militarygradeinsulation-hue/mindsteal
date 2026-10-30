@@ -22,11 +22,11 @@ export function PublicCollapsibleSection({
       className="group scroll-mt-24 border-b border-[color:var(--accent-border)]"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-6 outline-none transition-colors hover:bg-[#0d0d0d] focus-visible:bg-[#111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#d39266] md:px-12 [&::-webkit-details-marker]:hidden">
-        <div className="min-w-0">
+        <span className="block min-w-0">
           <span className="ms-stencil-label">{number} / {label}</span>
-          <h2 className="mt-2 font-display text-xl uppercase tracking-tight text-white md:text-2xl">{title}</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-5 text-fg-muted md:text-sm">{description}</p>
-        </div>
+          <span role="heading" aria-level={2} className="mt-2 block font-display text-xl uppercase tracking-tight text-white md:text-2xl">{title}</span>
+          <span className="mt-1 block max-w-2xl text-xs leading-5 text-fg-muted md:text-sm">{description}</span>
+        </span>
         <span className="flex shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[.1em] text-[#d9a17b]">
           <span className="group-open:hidden">Explore</span>
           <span className="hidden group-open:inline">Minimize</span>
