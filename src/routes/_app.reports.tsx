@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
-import { ConfidenceBadge, PageHeader, Panel, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
+import { ConfidenceBadge, PageHeader, Panel, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { useState } from "react";
 import { toast } from "sonner";
+import { addReportVersion, reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 
 export const Route = createFileRoute("/_app/reports")({
@@ -26,15 +27,15 @@ function Reports() {
   const navigate = useNavigate();
   const { regenerating, regenerate } = useReportRegeneration();
   const [sel, setSel] = useState(all[0]?.mp.id ?? "");
-  const gen = (mpId: string) => {
+  const gen = (mpId: string, format: ReportFormat) => {
     const x = all.find((a) => a.mp.id === mpId); if (!x) { toast.error("Select a Mindprint before generating a report."); return; }
     const id = uid("rep");
-    setState((s) => ({ ...s, reports: [{ id, mindprintId: mpId, version: Math.max(0, ...s.reports.filter((r) => r.mindprintId === mpId).map((r) => r.version)) + 1, createdAt: new Date().toISOString(), overall: x.m.overall.score, evidenceCount: x.m.evidenceCount }, ...s.reports] }));
-    audit("Generated report", x.mp.subject.name); navigate({ to: "/reports/$id", params: { id } });
+    setState((s) => addReportVersion(s, { id, mindprintId: mpId, format, now: new Date().toISOString(), overall: x.m.overall.score, evidenceCount: x.m.evidenceCount }));
+    audit(format === "quick" ? "Generated quick report" : "Generated report", x.mp.subject.name); navigate({ to: "/reports/$id", params: { id } });
   };
   return (
     <div>
-      <PageHeader eyebrow="Reporting" title="Intelligence Reports" description="Every saved version opens in the unified Aetheris design. Previous evidence and report identifiers remain unchanged." actions={<><select className={inputCls + " w-56"} value={sel || all[0]?.mp.id || ""} onChange={(e) => setSel(e.target.value)} aria-label="Mindprint">{all.map(({ mp }) => <option key={mp.id} value={mp.id}>{mp.subject.name}</option>)}</select><button className={btnPrimary} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "")}>Generate report</button></>} />
+      <PageHeader eyebrow="Reporting" title="Intelligence Reports" description="Every saved version opens in the unified Aetheris design. Previous evidence and report identifiers remain unchanged." actions={<><select className={inputCls + " w-full sm:w-56"} value={sel || all[0]?.mp.id || ""} onChange={(e) => setSel(e.target.value)} aria-label="Mindprint">{all.map(({ mp }) => <option key={mp.id} value={mp.id}>{mp.subject.name}</option>)}</select><button className={btnPrimary} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "quick")}>Quick Report</button><button className={btnGhost} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "full")}>Full Report</button></>} />
       <Panel title="Version history" eyebrow="MINDPRINT / INTELLIGENCE ARCHIVE">
         <div className="space-y-2">
           {reports.map((r) => {
@@ -44,6 +45,7 @@ function Reports() {
               <div key={r.id} className="flex flex-wrap items-center gap-3 border border-white/50 bg-black px-4 py-3 font-mono text-xs transition-colors hover:bg-[#111] hover:border-white">
                 <FileText className="h-4 w-4 text-amber" />
                 <Link to="/reports/$id" params={{ id: r.id }} className="font-medium hover:text-amber">{x.mp.subject.name} — v{r.version}</Link>
+                <span className="border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber">{reportFormat(r) === "quick" ? "Quick Report" : "Full Report"}</span>
                 <span className="font-mono text-xs text-fg-dim">{(r.updatedAt ?? r.createdAt).slice(0, 16).replace("T", " ")} UTC</span>
                 <span className="ml-auto flex items-center gap-2">{r.overall ? <ConfidenceBadge score={r.overall} /> : null}<button type="button" className="text-xs text-amber hover:underline disabled:opacity-50" disabled={!!regenerating} aria-busy={regenerating === r.id} aria-label={`Regenerate report for ${x.mp.subject.name}, version ${r.version}`} title="Rebuild this report from saved evidence" onClick={async () => { if (await regenerate(r.id)) navigate({ to: "/reports/$id", params: { id: r.id } }); }}>{regenerating === r.id ? "Regenerating…" : "Regenerate"}</button></span>
               </div>
