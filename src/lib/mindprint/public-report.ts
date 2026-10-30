@@ -10,7 +10,7 @@ export const PREVIEW_EXPIRY_HOURS = 48;
 export type PublicPreview = {
   id: string; name: string; role: string; company: string; url: string;
   sourceCount: number; evidenceCount: number; confidence: string;
-  highlights: { label: string; evidence: string; source: string }[];
+  highlights: { label: string; observation: string; evidence: string; source: string }[];
   limitation: string; createdAt: string;
 };
 export function normalizeLinkedIn(value: string): string | null {
@@ -21,6 +21,11 @@ export function normalizeLinkedIn(value: string): string | null {
     const m = /^\/in\/([a-z0-9][a-z0-9._-]{2,100})\/?$/i.exec(u.pathname);
     return m ? "https://www.linkedin.com/in/" + m[1] : null;
   } catch { return null; }
+}
+/** Require attributable public material from the EXACT provided profile, not a namesake. */
+export function hasMatchingLinkedInSource(url: string, result: Pick<AutofillResult,"sources">): boolean {
+  const normalized = normalizeLinkedIn(url);
+  return !!normalized && result.sources.some(s => s.kind === "linkedin" && normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20));
 }
 export function escapeHtml(x: string): string {
   return x.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
@@ -51,7 +56,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     ...m.spectrum.filter(d=>d.claim.evidence.length).map(d=>({label:d.left + " / " + d.right, claim:d.claim})),
   ];
   const highlights = dimensions.slice(0, 5).map(d=>({
-    label: d.label, evidence: brief(d.claim.evidence[0].rawExcerpt, 240), source: d.claim.evidence[0].sourceName
+    label: d.label, observation: brief(d.claim.statement || d.label, 180), evidence: brief(d.claim.evidence[0].rawExcerpt, 240), source: d.claim.evidence[0].sourceName
   }));
   const preview: PublicPreview = {
     id, name: mp.subject.name, role: mp.subject.role, company: mp.subject.company, url,
