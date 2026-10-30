@@ -14,6 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      mindprint_public_orders: {
+        Row: {
+          id: string
+          linkedin_url: string
+          email: string | null
+          preview: Json
+          report_html: string
+          status: string
+          stripe_session_id: string | null
+          stripe_payment_id: string | null
+          access_token_hash: string | null
+          delivery_message_id: string | null
+          delivery_error: string | null
+          created_at: string
+          paid_at: string | null
+          delivered_at: string | null
+          expires_at: string
+        }
+        Insert: {
+          id?: string
+          linkedin_url: string
+          email?: string | null
+          preview?: Json
+          report_html?: string
+          status?: string
+          stripe_session_id?: string | null
+          stripe_payment_id?: string | null
+          access_token_hash?: string | null
+          delivery_message_id?: string | null
+          delivery_error?: string | null
+          created_at?: string
+          paid_at?: string | null
+          delivered_at?: string | null
+          expires_at?: string
+        }
+        Update: {
+          id?: string
+          linkedin_url?: string
+          email?: string | null
+          preview?: Json
+          report_html?: string
+          status?: string
+          stripe_session_id?: string | null
+          stripe_payment_id?: string | null
+          access_token_hash?: string | null
+          delivery_message_id?: string | null
+          delivery_error?: string | null
+          created_at?: string
+          paid_at?: string | null
+          delivered_at?: string | null
+          expires_at?: string
+        }
+        Relationships: []
+      }
+      mindprint_public_scan_usage: {
+        Row: {
+          id: string
+          client_hash: string
+          url_hash: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          client_hash: string
+          url_hash: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          client_hash?: string
+          url_hash?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       mindprint_conversations: {
         Row: {
           id: string
