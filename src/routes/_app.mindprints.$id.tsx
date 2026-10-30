@@ -160,6 +160,45 @@ function Profile() {
   );
 }
 
+/** Portrait controls for a saved person: free LinkedIn metadata lookup, manual upload, remove. */
+function PhotoControls({ mp }: { mp: Mindprint }) {
+  const find = useServerFn(findLinkedInPhoto);
+  const [finding, setFinding] = useState(false);
+  const setPhoto = (photoUrl: string, photoSource: "linkedin_public" | "uploaded") =>
+    update(mp.id, (x) => ({ ...x, subject: { ...x.subject, photoUrl, photoSource } }));
+  const findPhoto = async () => {
+    if (!mp.subject.linkedinUrl) return;
+    setFinding(true);
+    try {
+      const r = await find({ data: { url: mp.subject.linkedinUrl } });
+      if (r.ok) { setPhoto(r.photoUrl, "linkedin_public"); audit("Found public LinkedIn photo", mp.subject.name); toast.success("Photo added from the public LinkedIn profile."); }
+      else toast.info(r.error);
+    } catch { toast.error("Photo lookup failed. You can upload one instead."); }
+    finally { setFinding(false); }
+  };
+  const upload = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    try { setPhoto(await processPortrait(f), "uploaded"); audit("Uploaded portrait", mp.subject.name); toast.success("Photo saved."); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not read that image."); }
+  };
+  const removePhoto = () => { update(mp.id, (x) => { const { photoUrl, photoSource, ...subject } = x.subject; void photoUrl; void photoSource; return { ...x, subject }; }); toast.success("Photo removed — initials are shown instead."); };
+  return (
+    <div className="mt-2 flex flex-col items-start gap-1.5">
+      {!mp.subject.photoUrl && mp.subject.linkedinUrl && (
+        <button className="flex items-center gap-1 text-[11px] text-amber hover:underline disabled:opacity-50" onClick={findPhoto} disabled={finding}>
+          {finding ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImageIcon className="h-3 w-3" />}Find LinkedIn photo
+        </button>
+      )}
+      <label className="flex cursor-pointer items-center gap-1 text-[11px] text-fg-muted hover:text-amber">
+        <Upload className="h-3 w-3" />{mp.subject.photoUrl ? "Replace photo" : "Upload photo"}
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+      </label>
+      {mp.subject.photoUrl && <button className="flex items-center gap-1 text-[11px] text-fg-dim hover:text-danger" onClick={removePhoto}><X className="h-3 w-3" />Remove photo</button>}
+    </div>
+  );
+}
+
 function TranscriptDialog({ open, setOpen, mp }: { open: boolean; setOpen: (b: boolean) => void; mp: Mindprint }) {
   const [text, setText] = useState(""); const [kind, setKind] = useState<"meeting_transcript" | "linkedin_post" | "article">("meeting_transcript");
   const save = () => {
