@@ -88,7 +88,7 @@ describe("universal second-page analysis pipeline", () => {
       expect(html).toContain("Alex Example");
       expect(html).toContain("What Mindprint scans for");
       expect(html).toContain("Source");
-      expect(html).toContain("Limited evidence"); // any unsupported stage can be labeled limited
+      expect(html).toContain("Evidence signals");
       expect(html.match(/class="ms-pipeline-step"/g)).toHaveLength(10);
     }
     expect(quick).toContain("Quick report");
