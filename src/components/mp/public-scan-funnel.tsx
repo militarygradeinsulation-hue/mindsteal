@@ -173,7 +173,8 @@ export function PublicScanFunnel() {
             {preview.highlights.length ? preview.highlights.map((item,i)=>
               <div className="border-l-2 border-[#b8794d] bg-[#111111] px-4 py-3" key={i}>
                 <p className="font-semibold">{item.label}</p>
-                <p className="mt-1 text-xs leading-6 text-fg-muted">“{item.evidence}”</p>
+                <p className="mt-2 text-xs leading-6 text-white/80">{item.observation}</p>
+                <p className="mt-2 border-l border-[#69472f] pl-3 text-xs leading-6 text-fg-muted">Evidence: “{item.evidence}”</p>
                 <p className="mt-2 font-mono text-[10px] text-[#d9a17b]">{item.source}</p>
               </div>
             ) : <p className="text-xs text-fg-muted">The evidence is limited. More material is needed.</p>}
