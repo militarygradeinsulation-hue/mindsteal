@@ -83,7 +83,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
       "<section style='padding:12px;border:1px solid #40332c;margin:12px 0'>" +
       "<strong>" + escapeHtml(section + ": " + t.label) + "</strong>" +
       p("Evidence-limited interpretation: " + t.explanation) +
-      ...[...new Set(t.evidence.slice(0,2).map(e => e.text))].map(q => p("Cited example: " + q)) +
+      [...new Set(t.evidence.slice(0,2).map(e => e.text))].map(q => p("Cited example: " + q)).join("") +
       "</section>"
     )),
     h("Triangulated professional hypotheses"),
@@ -92,8 +92,8 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
       "<section style='padding:12px;border:1px solid #40332c;margin:12px 0'><strong>" +
       escapeHtml(i.category) + "</strong>" + p(i.claim) +
       p("Basis: " + i.basis + ". " + i.reasoning) +
-      ...i.supporting.slice(0,2).map(q => p("Supporting quote: " + q.text)) +
-      ...(i.contradicting.length ? i.contradicting.slice(0,2).map(q => p("Conflicting quote: " + q.text)) : []) +
+      i.supporting.slice(0,2).map(q => p("Supporting quote: " + q.text)).join("") +
+      (i.contradicting.length ? i.contradicting.slice(0,2).map(q => p("Conflicting quote: " + q.text)).join("") : "") +
       (i.wouldChangeIf ? p("Would change with: " + i.wouldChangeIf) : "") + "</section>"
     ),
     h("How to engage and test the interpretation"),
