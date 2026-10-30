@@ -9,6 +9,8 @@ import { extractEvidence } from "@/lib/mindprint/extract";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { duplicateOf } from "@/lib/mindprint/generators";
 import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autofill.functions";
+import { processPortrait } from "@/lib/mindprint/portrait";
+import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
@@ -64,6 +66,17 @@ function Scan() {
   const autofill = useServerFn(autofillFromLinkedIn);
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoSource, setPhotoSource] = useState<"linkedin_public" | "uploaded" | null>(null);
+
+  async function onPhotoUpload(files: FileList | null) {
+    const f = files?.[0];
+    if (!f) return;
+    try {
+      setPhotoUrl(await processPortrait(f)); setPhotoSource("uploaded");
+      toast.success("Photo added — saved with this Mindprint.");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not read that image."); }
+  }
 
   async function runAutofill(target = url) {
     if (!/linkedin\.com\/in\//i.test(target)) { toast.error("Paste a LinkedIn profile link (linkedin.com/in/…)."); return; }
@@ -73,6 +86,7 @@ function Scan() {
       setFilled(r);
       if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
       if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
+      if (r.photoUrl) { setPhotoUrl(r.photoUrl); setPhotoSource("linkedin_public"); }
       const li = r.sources.filter((s) => s.kind === "linkedin");
       setProfile([r.headline, r.about, ...li.flatMap((s) => s.excerpts)].filter(Boolean).join("\n\n"));
       setPosts(r.posts.join("\n\n"));
@@ -140,7 +154,10 @@ function Scan() {
       id = dup.id;
       setState((s) => linkCompany({ ...s, mindprints: s.mindprints.map((m) => {
         if (m.id !== dup.id) return m;
-        const merged = { ...m, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
+        // Never overwrite an existing portrait — especially an uploaded one — during refresh.
+        const keepPhoto = m.subject.photoUrl && (m.subject.photoSource === "uploaded" || !photoUrl);
+        const subject = keepPhoto ? m.subject : { ...m.subject, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) };
+        const merged = { ...m, subject, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
       }) }, dup.id));
@@ -148,7 +165,7 @@ function Scan() {
     } else {
       id = uid("mp");
       const mp: Mindprint = {
-        id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined },
+        id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) },
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
         dossier: filled?.dossier ?? undefined, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
@@ -221,6 +238,17 @@ function Scan() {
               <input className={inputCls} placeholder="Full name *" value={name} onChange={(e) => setName(e.target.value)} aria-label="Full name" />
               <input className={inputCls} placeholder="Role" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role" />
               <input className={inputCls} placeholder="Company" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Company" />
+            </div>
+            <div className="mt-4 flex items-center gap-3">
+              <SubjectAvatar subject={{ name: name || "?", photoUrl: photoUrl ?? undefined }} className="h-14 w-14 text-base" />
+              <div>
+                <div className="flex flex-wrap gap-2">
+                  <label className={cn(btnGhost, "cursor-pointer py-1 text-xs")}><Upload className="h-3.5 w-3.5" />Upload photo<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { void onPhotoUpload(e.target.files); e.target.value = ""; }} /></label>
+                  {photoUrl && <button className={cn(btnGhost, "py-1 text-xs")} onClick={() => { setPhotoUrl(null); setPhotoSource(null); }}><X className="h-3.5 w-3.5" />Remove photo</button>}
+                </div>
+                <PhotoCredit source={photoSource ?? undefined} />
+                {!photoUrl && <p className="mt-1.5 text-xs text-fg-dim">Optional. Autofill uses the public LinkedIn photo when available; otherwise initials are shown.</p>}
+              </div>
             </div>
             {dup && (
               <div className="mt-4 rounded-sm border border-gold/40 bg-gold/10 p-3 text-sm">

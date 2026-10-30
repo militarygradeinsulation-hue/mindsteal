@@ -7,6 +7,9 @@ import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } 
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { MeetingBrief } from "@/components/mp/brief";
+import { QuickReportBody } from "@/components/mp/quick-report";
+import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
+import { reportFormat } from "@/lib/mindprint/reports";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
 import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
@@ -125,6 +128,7 @@ function Report() {
   if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
   const why = whyEngine(m, mp, mp.aboutMe ?? about);
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
+  const quick = reportFormat(rep) === "quick";
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
@@ -139,11 +143,21 @@ function Report() {
         </div>
         <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
-            <div className="font-mono text-xs tracking-[0.3em] text-amber">MINDPRINT / INTELLIGENCE REPORT</div>
+            <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
             <div>
               <div className="eyebrow">Subject</div>
-              <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
-              <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
+              <div className="mt-3 flex flex-wrap items-end gap-5">
+                {mp.subject.photoUrl && (
+                  <div className="shrink-0">
+                    <SubjectAvatar subject={mp.subject} className="h-28 w-28" />
+                    <PhotoCredit source={mp.subject.photoSource} />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
+                  <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
+                </div>
+              </div>
               <div className="amber-rule my-6 w-48" />
               <div className="grid max-w-lg grid-cols-2 gap-3 font-mono text-xs">
                 <div>Version {rep.version}</div><div>Generated {rep.createdAt.slice(0, 16).replace("T", " ")} UTC</div>
@@ -153,8 +167,10 @@ function Report() {
               {mp.demo && <div className="mt-4 font-mono text-xs text-amber">DEMO · SYNTHETIC SUBJECT</div>}
             </div>
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
+            {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
 
+          {quick ? <QuickReportBody mp={mp} /> : <>
           <section className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
           {mp.dossier && <section className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
 
@@ -185,6 +201,7 @@ function Report() {
             <div className="mt-4 eyebrow mb-1">Blind spots</div><ul className="text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul>
             <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>
           <section className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="grid gap-2 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
+          </>}
         </div>
       </div>
     </ExplainProvider>

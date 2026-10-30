@@ -1,16 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
+import { fetchLinkedInPhoto } from "./photo.functions";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
   ok: boolean; error?: string;
   name: string; role: string; company: string; headline: string; about: string;
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
+  /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
+  photoUrl: string | null;
 };
 
 const FC = "https://api.firecrawl.dev/v2";
-const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null });
+const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null, photoUrl: null });
 
 type Hit = { url: string; title?: string; description?: string; markdown?: string };
 // Rotates through configured Firecrawl keys: when one runs out of credits (402), the next key takes over automatically.
@@ -180,8 +183,13 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 
     try {
       const t1 = Date.now();
-      const x = await extract(docs.slice(0, 22), data.url, aiKey);
-      console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length}`);
+      // Fetch the exact public profile's headshot in parallel with the AI pass.
+      // One bounded HTTPS metadata read; no extra Firecrawl or AI cost. Non-fatal.
+      const [x, photoUrl] = await Promise.all([
+        extract(docs.slice(0, 22), data.url, aiKey),
+        fetchLinkedInPhoto(data.url).catch(() => null),
+      ]);
+      console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");
       const inDoc = (q: string, i: number) => q.trim().length > 12 && !!docNorm[i]?.includes(norm(q).slice(0, 120));
@@ -231,7 +239,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
         }).sort((a, b) => b.probability - a.probability),
         mindset: x.mindset,
       };
-      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier };
+      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier, photoUrl };
     } catch (e) {
       return empty(e instanceof Error ? e.message : "AI analysis failed.", docs.length);
     }

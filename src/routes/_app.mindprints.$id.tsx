@@ -1,18 +1,23 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { RefreshCw, FileText, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send } from "lucide-react";
+import { RefreshCw, FileText, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send, ImageIcon, Loader2, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Initials, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
+import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { PersonAssistant } from "@/components/mp/person-assistant";
+import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
+import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
+import { processPortrait } from "@/lib/mindprint/portrait";
+import { useServerFn } from "@tanstack/react-start";
 import { GOALS, type Goal, type Mindprint, type StakeholderRole } from "@/lib/mindprint/types";
 import { SCORING } from "@/lib/mindprint/scoring";
 import { cn } from "@/lib/utils";
@@ -54,10 +59,10 @@ function Profile() {
     navigator.clipboard?.writeText(link).catch(() => {});
     audit("Created read-only briefing link", mp.subject.name); toast.success("Read-only briefing link copied.", { description: link });
   };
-  const report = () => {
+  const report = (format: ReportFormat = "full") => {
     const rid = uid("rep");
-    setState((s) => ({ ...s, reports: [{ id: rid, mindprintId: mp.id, version: s.reports.filter((r) => r.mindprintId === mp.id).length + 1, createdAt: new Date().toISOString(), overall: m.overall.score, evidenceCount: m.evidenceCount }, ...s.reports] }));
-    audit("Generated report", mp.subject.name); navigate({ to: "/reports/$id", params: { id: rid } });
+    setState((s) => addReportVersion(s, { id: rid, mindprintId: mp.id, format, now: new Date().toISOString(), overall: m.overall.score, evidenceCount: m.evidenceCount }));
+    audit(format === "quick" ? "Generated quick report" : "Generated report", mp.subject.name); navigate({ to: "/reports/$id", params: { id: rid } });
   };
   const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
@@ -65,13 +70,21 @@ function Profile() {
     <div>
       <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex items-start gap-4">
-          <Initials name={mp.subject.name} className="h-14 w-14 text-base" />
+          <div className="shrink-0">
+            <SubjectAvatar subject={mp.subject} className="h-14 w-14 text-base" />
+            <PhotoCredit source={mp.subject.photoSource} />
+            <PhotoControls mp={mp} />
+          </div>
           <div>
             <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-3xl font-light">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
             <div className="text-sm text-fg-muted">{mp.subject.headline}</div>
             <div className="mt-1 font-mono text-[11px] text-fg-dim">
               <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="hover:text-amber">{mp.subject.company}</Link>
               {mp.subject.linkedinUrl && <> · <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer" className="hover:text-amber">LinkedIn (reference)</a></>} · Goal: {mp.goal} · {mp.depth}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className={btnPrimary} onClick={() => report("quick")}><FileText className="h-4 w-4" />Quick Report</button>
+              <button className={btnGhost} onClick={() => report("full")}><FileText className="h-4 w-4" />Full Report</button>
             </div>
           </div>
         </div>
@@ -83,7 +96,6 @@ function Profile() {
           <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
           <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting transcript</button>
           <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge the Model</button>
-          <button className={btnPrimary} onClick={report}><FileText className="h-4 w-4" />Generate report</button>
         </div>
       </div>
 
@@ -144,6 +156,45 @@ function Profile() {
       </Dialog>
       <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
       <PersonAssistant mp={mp} />
+    </div>
+  );
+}
+
+/** Portrait controls for a saved person: free LinkedIn metadata lookup, manual upload, remove. */
+function PhotoControls({ mp }: { mp: Mindprint }) {
+  const find = useServerFn(findLinkedInPhoto);
+  const [finding, setFinding] = useState(false);
+  const setPhoto = (photoUrl: string, photoSource: "linkedin_public" | "uploaded") =>
+    update(mp.id, (x) => ({ ...x, subject: { ...x.subject, photoUrl, photoSource } }));
+  const findPhoto = async () => {
+    if (!mp.subject.linkedinUrl) return;
+    setFinding(true);
+    try {
+      const r = await find({ data: { url: mp.subject.linkedinUrl } });
+      if (r.ok) { setPhoto(r.photoUrl, "linkedin_public"); audit("Found public LinkedIn photo", mp.subject.name); toast.success("Photo added from the public LinkedIn profile."); }
+      else toast.info(r.error);
+    } catch { toast.error("Photo lookup failed. You can upload one instead."); }
+    finally { setFinding(false); }
+  };
+  const upload = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    try { setPhoto(await processPortrait(f), "uploaded"); audit("Uploaded portrait", mp.subject.name); toast.success("Photo saved."); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not read that image."); }
+  };
+  const removePhoto = () => { update(mp.id, (x) => { const { photoUrl, photoSource, ...subject } = x.subject; void photoUrl; void photoSource; return { ...x, subject }; }); toast.success("Photo removed — initials are shown instead."); };
+  return (
+    <div className="mt-2 flex flex-col items-start gap-1.5">
+      {!mp.subject.photoUrl && mp.subject.linkedinUrl && (
+        <button className="flex items-center gap-1 text-[11px] text-amber hover:underline disabled:opacity-50" onClick={findPhoto} disabled={finding}>
+          {finding ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImageIcon className="h-3 w-3" />}Find LinkedIn photo
+        </button>
+      )}
+      <label className="flex cursor-pointer items-center gap-1 text-[11px] text-fg-muted hover:text-amber">
+        <Upload className="h-3 w-3" />{mp.subject.photoUrl ? "Replace photo" : "Upload photo"}
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+      </label>
+      {mp.subject.photoUrl && <button className="flex items-center gap-1 text-[11px] text-fg-dim hover:text-danger" onClick={removePhoto}><X className="h-3 w-3" />Remove photo</button>}
     </div>
   );
 }
