@@ -73,6 +73,34 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     h("Professional background"),
     ...(mp.dossier?.summary ? [p(mp.dossier.summary)] : []),
     ...(mp.dossier?.career || []).slice(0, 8).map(c => p(c.title + " · " + c.organization + (c.years ? " · " + c.years : ""))),
+    h("Evidence-cited working and decision hypotheses"),
+    ...([
+      ["Professional motivators", mp.dossier?.psychology?.motivators || []],
+      ["Working approach", mp.dossier?.psychology?.workingStyle || []],
+      ["Decision framing", mp.dossier?.psychology?.decisionStyle || []],
+      ["Professional friction signals", mp.dossier?.psychology?.pressurePoints || []],
+    ] as const).flatMap(([section, traits]) => traits.filter(t => t.evidence.length > 0).slice(0, 5).map(t =>
+      "<section style='padding:12px;border:1px solid #40332c;margin:12px 0'>" +
+      "<strong>" + escapeHtml(section + ": " + t.label) + "</strong>" +
+      p("Evidence-limited interpretation: " + t.explanation) +
+      ...[...new Set(t.evidence.slice(0,2).map(e => e.text))].map(q => p("Cited example: " + q)) +
+      "</section>"
+    )),
+    h("Triangulated professional hypotheses"),
+    p("These are AI-generated hypotheses, not statistically validated probabilities. Source support is shown to help you test or reject each interpretation."),
+    ...(mp.dossier?.inferences || []).filter(i => i.supporting.length > 0).slice(0, 12).map(i =>
+      "<section style='padding:12px;border:1px solid #40332c;margin:12px 0'><strong>" +
+      escapeHtml(i.category) + "</strong>" + p(i.claim) +
+      p("Basis: " + i.basis + ". " + i.reasoning) +
+      ...i.supporting.slice(0,2).map(q => p("Supporting quote: " + q.text)) +
+      ...(i.contradicting.length ? i.contradicting.slice(0,2).map(q => p("Conflicting quote: " + q.text)) : []) +
+      (i.wouldChangeIf ? p("Would change with: " + i.wouldChangeIf) : "") + "</section>"
+    ),
+    h("How to engage and test the interpretation"),
+    ...(mp.dossier?.psychology?.howToEngage || []).slice(0, 10).map(p),
+    h("Recurring vocabulary and mental frameworks"),
+    p("Vocabulary: " + ((mp.dossier?.mindset?.vocabulary || []).slice(0, 14).join(", ") || "Not established")),
+    ...((mp.dossier?.mindset?.mentalModels || []).slice(0, 5)).map(x => p("Possible framework: " + x)),
     h("What the available evidence cannot establish"),
     ...m.blindSpots.slice(0, 8).map(p),
     h("Questions to test these observations"),
