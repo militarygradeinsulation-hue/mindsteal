@@ -1,7 +1,7 @@
 import { Check, Minus } from "lucide-react";
-import type { Model } from "@/lib/mindprint/model";
-import type { Mindprint, ReportVersion } from "@/lib/mindprint/types";
-import { analysisPipelineSummary } from "@/lib/mindprint/analysis-pipeline";
+import type { Model } from "../../lib/mindprint/model";
+import type { Mindprint, ReportVersion } from "../../lib/mindprint/types";
+import { analysisPipelineSummary } from "../../lib/mindprint/analysis-pipeline";
 
 /** A real second report page, shared by Quick, Full and existing saved reports. */
 export function AnalysisPipelinePage({
