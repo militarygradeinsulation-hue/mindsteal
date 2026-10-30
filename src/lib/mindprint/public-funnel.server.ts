@@ -51,23 +51,33 @@ async function digest(value: string) {
 }
 async function keyedHash(value: string) { return digest((process.env["SESSION_SECRET"] || "public-mindprint") + ":" + value); }
 function errorText(e: unknown) { return e instanceof Error ? e.message : "The request failed."; }
-async function reserveQuota(request: Request, url: string): Promise<boolean> {
-  // The hash is used only for abuse prevention; never persist raw IPs.
+async function reserveQuota(request: Request, url: string, mode: "public_lookup" | "provided_text"): Promise<boolean> {
+  // Distinct quotas keep a failed paid-credit public lookup from blocking a
+  // cheaper user-provided-text retry. Never persist raw IP addresses.
   const cfIp = request.headers.get("cf-connecting-ip");
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const ip = (cfIp || forwarded || "no-ip").slice(0, 90);
-  const clientHash = await keyedHash("client:" + ip);
-  const urlHash = await keyedHash("profile:" + url);
+  const clientHash = await keyedHash("client:" + mode + ":" + ip);
+  const urlHash = await keyedHash("profile:" + mode + ":" + url);
+  const dailyLimit = mode === "public_lookup" ? 3 : 10;
   const from = new Date(Date.now() - 86400_000).toISOString();
   const [c, u] = await Promise.all([
     supabaseAdmin.from("mindprint_public_scan_usage").select("id", { head: true, count: "exact" }).eq("client_hash", clientHash).gte("created_at", from),
     supabaseAdmin.from("mindprint_public_scan_usage").select("id", { head: true, count: "exact" }).eq("url_hash", urlHash).gte("created_at", from),
   ]);
   if (c.error || u.error) throw new Error("Rate limiting unavailable.");
-  if ((c.count || 0) >= 3 || (u.count || 0) >= 3) return false;
+  if ((c.count || 0) >= dailyLimit || (u.count || 0) >= dailyLimit) return false;
   const insert = await supabaseAdmin.from("mindprint_public_scan_usage").insert({ client_hash: clientHash, url_hash: urlHash });
   if (insert.error) throw new Error("Rate limiting unavailable.");
   return true;
+}
+/** No LinkedIn data was read; never build an inferred identity from name search hits. */
+function referenceOnly(url: string): AutofillResult {
+  return {
+    ok: true, name: "Profile identity not verified", role: "Not established", company: "Not established",
+    headline: "LinkedIn URL saved as a reference; profile text not retrieved",
+    about: "", posts: [], searched: 0, dossier: null, photoUrl: null, sources: [],
+  };
 }
 function fallbackFromText(url: string, text: string): AutofillResult {
   const slug = url.split("/in/")[1] || "Profile holder";
@@ -87,34 +97,42 @@ export async function publicScan(request: Request): Promise<Response> {
   if (!url) return failure("Use a LinkedIn profile URL such as linkedin.com/in/username.", 422);
   if (v.data.profileText && v.data.profileText.length < 80) return failure("Please paste at least 80 characters of professional profile text.", 422);
   try {
-    const accepted = await reserveQuota(request, url);
-    if (!accepted) return failure("Today's free scan limit has been reached. Please try again in 24 hours.", 429);
+    const suppliedText = v.data.profileText?.trim();
+    const accepted = await reserveQuota(request, url, suppliedText ? "provided_text" : "public_lookup");
+    if (!accepted) return failure("Free scans for this profile have reached today's limit. You can retry tomorrow; using your own profile text has a separate limit.", 429);
     // Opportunistic retention cleanup; never delete paid orders still awaiting delivery.
     const nowUtc = new Date().toISOString();
-    const oneDayAgo = new Date(Date.now()-86400_000).toISOString();
+    const oneDayAgo = new Date(Date.now() - 86400_000).toISOString();
     await Promise.allSettled([
       supabaseAdmin.from("mindprint_public_scan_usage").delete().lt("created_at",oneDayAgo),
       supabaseAdmin.from("mindprint_public_orders").delete().eq("status","preview").lt("expires_at",nowUtc),
       supabaseAdmin.from("mindprint_public_orders").delete().eq("status","delivered").lt("expires_at",nowUtc),
     ]);
-    let result = await runPublicSourceEnrichment(url);
-    // A name/title search result may belong to another person. Require an
-    // exact profile hit, or rely ONLY on explicitly pasted text.
-    const match = result.ok && hasMatchingLinkedInSource(url, result);
-    if (v.data.profileText && (!result.ok || !match)) result = fallbackFromText(url, v.data.profileText);
-    else if (result.ok && !match) return failure("We could not match public sources to that exact LinkedIn profile. Paste your professional About text or a few posts to create an evidence-backed preview. No payment is requested.", 422);
-    else if (result.ok && v.data.profileText && !result.sources.some(s=>s.title.startsWith("User-provided profile text"))) {
-      result = { ...result, sources: [
-        ...result.sources,
-        { kind:"linkedin", url, title:"User-provided profile text (not independently retrieved)", excerpts:[v.data.profileText] },
-      ] };
+
+    // A user who supplies real text is never sent through an expensive,
+    // unreliable public search. In particular, do not mix unrelated namesakes.
+    let result: AutofillResult;
+    if (suppliedText) {
+      result = fallbackFromText(url, suppliedText);
+    } else {
+      const found = await runPublicSourceEnrichment(url);
+      result = found.ok && hasMatchingLinkedInSource(url, found)
+        ? found
+        : referenceOnly(url);
     }
-    if (!result.ok) return failure("We could not retrieve sufficient attributable public material. Paste the profile's professional About text and retry. " + (result.error || ""), 422);
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const report = createPublicReport(id, url, result, now);
-    if (!report.preview.sourceCount || report.preview.evidenceCount < 3) {
-      return failure("Insufficient source-backed text to produce a meaningful report. Paste professional profile text and try again. No payment has been requested.", 422);
+
+    // The free report must always be returned, including honest zero-evidence
+    // coverage; thin data must never result in a paid checkout.
+    if (!report.preview.unlockEligible) {
+      return ok({
+        preview: report.preview,
+        checkoutReady: false,
+        needsMoreEvidence: true,
+        priceCents: PRICE_CENTS,
+      });
     }
     const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
       id, linkedin_url: url, preview: report.preview, report_html: report.html,
