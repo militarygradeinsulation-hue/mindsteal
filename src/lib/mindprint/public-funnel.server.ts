@@ -196,7 +196,7 @@ async function fulfill(session: CheckoutSession) {
   if (!claimed.data) return "processing";
   const secretToken = await keyedHash("paid-report:" + id + ":" + session.id);
   const hash = await digest(secretToken);
-  const link = appOrigin() + "/api/public/report?id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
+  const link = appOrigin() + "/api/public/mindprint?action=report&id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
   const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. You can read it below, or <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>.</p>" + order.report_html;
   try {
     const r = await fetch("https://api.resend.com/emails",{
