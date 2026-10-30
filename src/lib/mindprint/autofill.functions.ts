@@ -165,7 +165,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
       try {
         const u = new URL(value);
         return ["www.linkedin.com","linkedin.com"].includes(u.hostname.toLowerCase())
-          ? u.pathname.replace(/\\/$/, "").toLowerCase() : "";
+          ? u.pathname.replace(/\/$/, "").toLowerCase() : "";
       } catch { return ""; }
     };
     const exactProfileHit = liHits.find(h => h.url && profileKey(h.url) === profileKey(data.url));
@@ -179,7 +179,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     const limitedProfile = (): AutofillResult | null => {
       if (!exactProfileHit) return null;
       const excerpt = [exactProfileHit.description, exactProfileHit.markdown]
-        .filter(Boolean).join("\\n\\n").trim().slice(0, 3000);
+        .filter(Boolean).join("\n\n").trim().slice(0, 3000);
       if (excerpt.length < 20) return null;
       return {
         ok: true, name: person || "Profile name not independently confirmed",
