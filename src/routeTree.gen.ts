@@ -59,7 +59,7 @@ const MethodologyRoute = MethodologyRouteImport.update({
   path: '/methodology',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OnboardingRoute = OnboardingRouteImport.update({const HowItWorksRoute = HowItWorksRouteImport.update({
+const HowItWorksRoute = HowItWorksRouteImport.update({
   id: '/how-it-works',
   path: '/how-it-works',
   getParentRoute: () => rootRouteImport,
@@ -74,8 +74,7 @@ const PurchaseInfoRoute = PurchaseInfoRouteImport.update({
   path: '/purchase-info',
   getParentRoute: () => rootRouteImport,
 } as any)
-
-
+const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
