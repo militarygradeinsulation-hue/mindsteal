@@ -28,7 +28,7 @@ export function normalizeLinkedIn(value: string): string | null {
 /** Require attributable public material from the EXACT provided profile, not a namesake. */
 export function hasMatchingLinkedInSource(url: string, result: Pick<AutofillResult,"sources">): boolean {
   const normalized = normalizeLinkedIn(url);
-  return !!normalized && result.sources.some(s => s.kind === "linkedin" && normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20));
+  return !!normalized && result.sources.some(s => normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20));
 }
 export function escapeHtml(x: string): string {
   return x.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
