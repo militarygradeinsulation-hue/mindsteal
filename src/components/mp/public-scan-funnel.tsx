@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, FileText, Link2, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import type { PublicPreview } from "@/lib/mindprint/public-report";
 
-type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; error?: string };
+type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; error?: string };
 const ENDPOINT = "/api/public/mindprint";
 
 async function jsonResponse<T>(response: Response): Promise<T> {
@@ -78,7 +78,8 @@ export function PublicScanFunnel() {
       );
       if(!r.preview) throw new Error("No report preview was returned.");
       setPreview(r.preview);
-      setPaymentEnabled(Boolean(r.checkoutReady));
+      setPaymentEnabled(Boolean(r.checkoutReady && r.preview.unlockEligible));
+      if (r.needsMoreEvidence) setShowPaste(true);
     }catch(e){
       const message=errorMessage(e);
       setError(message);
@@ -158,8 +159,8 @@ export function PublicScanFunnel() {
           <button type="button" className="ms-action px-5" disabled={checking} onClick={()=>void checkDelivery()}>Check delivery status</button>
         </div> : preview ? <div className="space-y-5" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="ms-stencil-label">Free snapshot / completed</span>
-            <span className="border border-[#6c4a32] px-2 py-1 font-mono text-[10px] uppercase text-[#e4a273]">Preview only</span>
+            <span className="ms-stencil-label">{preview.coverage === "report_ready" ? "Free snapshot / completed" : "Free snapshot / limited coverage"}</span>
+            <span className="border border-[#6c4a32] px-2 py-1 font-mono text-[10px] uppercase text-[#e4a273]">{preview.unlockEligible ? "Free preview" : "More evidence needed"}</span>
           </div>
           <h3 className="text-2xl font-bold">{preview.name}</h3>
           <p className="text-sm text-fg-muted">{preview.role} · {preview.company}</p>
@@ -177,10 +178,19 @@ export function PublicScanFunnel() {
                 <p className="mt-2 border-l border-[#69472f] pl-3 text-xs leading-6 text-fg-muted">Evidence: “{item.evidence}”</p>
                 <p className="mt-2 font-mono text-[10px] text-[#d9a17b]">{item.source}</p>
               </div>
-            ) : <p className="text-xs text-fg-muted">The evidence is limited. More material is needed.</p>}
+            ) : <p className="text-xs leading-6 text-fg-muted">The LinkedIn URL is saved as a reference, but no attributable professional text could be retrieved. Paste your About section or posts to build a useful report.</p>}
           </div>
+          {!preview.unlockEligible && <div className="space-y-3 border border-[#805436] bg-[#16110d] p-4" role="status">
+            <p className="font-semibold text-[#e4b08d]">Your link was accepted. More source material is needed.</p>
+            <p className="text-sm leading-6 text-white/80">{preview.nextStep}</p>
+            <button type="button" onClick={() => {
+              setShowPaste(true);
+              document.getElementById("public-linkedin-url")?.scrollIntoView({behavior:"smooth",block:"center"});
+            }} className="ms-action px-4 text-white">Add your professional text <ArrowRight size={15}/></button>
+            <p className="text-xs text-fg-muted">No payment is requested for a limited scan.</p>
+          </div>}
           <p className="text-xs leading-5 text-fg-muted">{preview.limitation}</p>
-          <form onSubmit={buyReport} className="space-y-3 border-t border-[#493729] pt-5">
+          {preview.unlockEligible && <form onSubmit={buyReport} className="space-y-3 border-t border-[#493729] pt-5">
             <div className="flex items-center justify-between gap-3"><span className="font-semibold">Full Intelligence Report</span><span className="font-display text-3xl text-white">$20</span></div>
             <p className="text-xs leading-6 text-fg-muted">Deeper evidence breakdown, professional patterns, documented background, unknowns, source references, and questions to apply the findings. Emailed after payment with a private link to print/save.</p>
             <label htmlFor="public-email" className="block font-mono text-xs uppercase text-white">Email for delivery</label>
@@ -191,7 +201,7 @@ export function PublicScanFunnel() {
               <LockKeyhole size={16}/> {buying ? "Connecting to checkout…" : paymentEnabled ? "Unlock full report · $20" : "Checkout integration pending"}
             </button>
             <p className="text-[11px] leading-5 text-fg-muted">{paymentEnabled ? "One-time purchase. Secure payment through Stripe; delivered via email." : "Payment is not yet enabled. Your preview is free and no charge has been made."}</p>
-          </form>
+          </form>}
         </div> : <div className="flex h-full min-h-[420px] flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="ms-stencil-label">Your preview will appear here</span><FileText size={23} className="text-[#ce8f65]"/>
