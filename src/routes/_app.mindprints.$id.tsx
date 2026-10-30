@@ -70,7 +70,11 @@ function Profile() {
     <div>
       <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex items-start gap-4">
-          <Initials name={mp.subject.name} className="h-14 w-14 text-base" />
+          <div className="shrink-0">
+            <SubjectAvatar subject={mp.subject} className="h-14 w-14 text-base" />
+            <PhotoCredit source={mp.subject.photoSource} />
+            <PhotoControls mp={mp} />
+          </div>
           <div>
             <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-3xl font-light">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
             <div className="text-sm text-fg-muted">{mp.subject.headline}</div>
