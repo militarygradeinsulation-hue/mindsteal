@@ -115,7 +115,7 @@ export function PublicScanFunnel() {
       <div className="flex flex-col">
         <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Start with one link</span></div>
         <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h2>
-        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your LinkedIn URL. Mindprint looks for attributable public professional language, maps observable patterns, and shows you a free snapshot. Unlock the more detailed report for one payment of $20.</p>
+        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your LinkedIn URL. Mindprint checks public professional sources linked to that profile and gives you a free, evidence-backed preview. A deeper report costs $20 only when enough material is available.</p>
         <form onSubmit={startScan} className="mt-8 space-y-4">
           <label htmlFor="public-linkedin-url" className="block font-mono text-xs uppercase tracking-wider text-white">Your LinkedIn profile URL</label>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -143,8 +143,8 @@ export function PublicScanFunnel() {
         </form>
         <div className="mt-7 grid gap-3 border-t border-[color:var(--accent-border)] pt-5 text-xs text-fg-muted sm:grid-cols-3">
           <span><strong className="block text-sm text-white">01</strong> Submit your URL</span>
-          <span><strong className="block text-sm text-white">02</strong> View the free highlights</span>
-          <span><strong className="block text-sm text-white">03</strong> Unlock the $20 full report</span>
+          <span><strong className="block text-sm text-white">02</strong> Review verified evidence</span>
+          <span><strong className="block text-sm text-white">03</strong> Unlock full report if supported</span>
         </div>
       </div>
 
@@ -164,30 +164,32 @@ export function PublicScanFunnel() {
           </div>
           <h3 className="text-2xl font-bold">{preview.name}</h3>
           <p className="text-sm text-fg-muted">{preview.role} · {preview.company}</p>
-          <div className="grid grid-cols-3 gap-2">
-            {[["Sources",String(preview.sourceCount)],["Signals",String(preview.evidenceCount)],["Confidence",preview.confidence]].map(([l,v])=>
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+            {[["Sources",String(preview.sourceCount)],["Distinct passages",String(preview.distinctPassages)],["Words reviewed",String(preview.analyzedWords)],["Coverage",preview.unlockEligible ? "Ready" : "Limited"]].map(([l,v])=>
               <div key={l} className="min-w-0 border border-[#493729] p-3"><div className="break-words text-lg font-semibold">{v}</div><div className="mt-1 font-mono text-[10px] uppercase text-fg-muted">{l}</div></div>
             )}
           </div>
           <div className="space-y-3">
-            <p className="font-mono text-xs uppercase tracking-wider text-[#d39266]">Two observed highlights</p>
+            <p className="font-mono text-xs uppercase tracking-wider text-[#d39266]">{preview.highlights.length > 1 ? "Different source-backed examples" : "Available source-backed example"}</p>
             {preview.highlights.length ? preview.highlights.map((item,i)=>
               <div className="border-l-2 border-[#b8794d] bg-[#111111] px-4 py-3" key={i}>
                 <p className="font-semibold">{item.label}</p>
                 <p className="mt-2 text-xs leading-6 text-white/80">{item.observation}</p>
                 <p className="mt-2 border-l border-[#69472f] pl-3 text-xs leading-6 text-fg-muted">Evidence: “{item.evidence}”</p>
-                <p className="mt-2 font-mono text-[10px] text-[#d9a17b]">{item.source}</p>
+                <p className="mt-2 break-words font-mono text-[10px] text-[#d9a17b]">{item.source}</p>
+                {item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl) &&
+                  <a href={item.sourceUrl} target="_blank" rel="noreferrer noopener" className="mt-2 inline-flex text-[11px] text-[#df9c71] underline underline-offset-4">View cited source <ArrowRight size={13}/></a>}
               </div>
             ) : <p className="text-xs leading-6 text-fg-muted">The LinkedIn URL is saved as a reference, but no attributable professional text could be retrieved. Paste your About section or posts to build a useful report.</p>}
           </div>
           {!preview.unlockEligible && <div className="space-y-3 border border-[#805436] bg-[#16110d] p-4" role="status">
-            <p className="font-semibold text-[#e4b08d]">Your link was accepted. More source material is needed.</p>
+            <p className="font-semibold text-[#e4b08d]">We found your professional footprint, but need more detail.</p>
             <p className="text-sm leading-6 text-white/80">{preview.nextStep}</p>
             <button type="button" onClick={() => {
               setShowPaste(true);
               document.getElementById("public-linkedin-url")?.scrollIntoView({behavior:"smooth",block:"center"});
             }} className="ms-action px-4 text-white">Add your professional text <ArrowRight size={15}/></button>
-            <p className="text-xs text-fg-muted">No payment is requested for a limited scan.</p>
+            <p className="text-xs text-fg-muted">We search the exact profile and publicly linked professional websites first. We never charge for an evidence-limited report.</p>
           </div>}
           <p className="text-xs leading-5 text-fg-muted">{preview.limitation}</p>
           {preview.unlockEligible && <form onSubmit={buyReport} className="space-y-3 border-t border-[#493729] pt-5">

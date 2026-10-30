@@ -1,6 +1,7 @@
 import type { AutofillResult } from "./autofill.functions";
 import type { SourceDocument, SourceType, Mindprint } from "./types";
-import { extractEvidence } from "./extract";
+import { extractEvidence, splitSentences } from "./extract";
+import { citesExactLinkedInProfile, distinctEvidencePassages, normalizedPassage } from "./public-source-discovery";
 import { buildModel } from "./model";
 import { meetingBrief } from "./generators";
 import { ANALYSIS_PIPELINE_STAGES } from "./analysis-pipeline";
@@ -10,7 +11,8 @@ export const PREVIEW_EXPIRY_HOURS = 48;
 export type PublicPreview = {
   id: string; name: string; role: string; company: string; url: string;
   sourceCount: number; evidenceCount: number; confidence: string;
-  highlights: { label: string; observation: string; evidence: string; source: string }[];
+  distinctPassages: number; analyzedWords: number;
+  highlights: { label: string; observation: string; evidence: string; source: string; sourceUrl?: string }[];
   coverage: "not_retrieved" | "limited" | "report_ready";
   unlockEligible: boolean;
   nextStep: string;
@@ -28,7 +30,11 @@ export function normalizeLinkedIn(value: string): string | null {
 /** Require attributable public material from the EXACT provided profile, not a namesake. */
 export function hasMatchingLinkedInSource(url: string, result: Pick<AutofillResult,"sources">): boolean {
   const normalized = normalizeLinkedIn(url);
-  return !!normalized && result.sources.some(s => normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20));
+  return !!normalized && result.sources.some(s =>
+    (normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20)) ||
+    (s.title.startsWith("Public website linked to this profile:") &&
+     citesExactLinkedInProfile(s.excerpts.join("\n"), normalized))
+  );
 }
 export function escapeHtml(x: string): string {
   return x.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
@@ -58,39 +64,80 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     ...m.trust.filter(d=>d.claim.evidence.length).map(d=>({label:d.label, claim:d.claim})),
     ...m.spectrum.filter(d=>d.claim.evidence.length).map(d=>({label:d.left + " / " + d.right, claim:d.claim})),
   ];
-  const dimensionHighlights = dimensions.slice(0, 5).map(d=>({
-    label: d.label, observation: brief(d.claim.statement || d.label, 180),
-    evidence: brief(d.claim.evidence[0].rawExcerpt, 240), source: d.claim.evidence[0].sourceName,
+  // Evidence counts refer to *independent observed passages*, not multiple
+  // model labels attached to the same sentence or mirrored search snippets.
+  const evidencePassages = distinctEvidencePassages(mp.evidence.map(e => e.rawExcerpt));
+  const observedPassages = distinctEvidencePassages(mp.sources.flatMap(src => splitSentences(src.text)));
+  const distinctPassages = evidencePassages.length;
+  const analyzedWords = mp.sources.reduce((sum,src) =>
+    sum + (src.text.match(/\b[\w'-]+\b/g) ?? []).length, 0);
+  const independentUrls = new Set(mp.sources.map(src => (src.url || src.id).toLowerCase())).size;
+  const hasSubstantialSelfProvidedMaterial = mp.sources.some(src => {
+    const words = (src.text.match(/\b[\w'-]+\b/g) ?? []).length;
+    return (src.observationType === "user_provided" && words >= 170) ||
+      (src.type === "linkedin_manual" && words >= 230);
+  });
+  // A few matching keywords are not enough for a full paid assessment.
+  // A sufficiently long primary work sample OR multiple independent sources,
+  // several distinct passages, and enough raw language must all be present.
+  const unlockEligible = distinctPassages >= 3 && observedPassages.length >= 3 &&
+    analyzedWords >= 140 && m.evidenceCount >= 3 &&
+    (independentUrls >= 2 || hasSubstantialSelfProvidedMaterial);
+
+  const strongDimensions = dimensions
+    .filter(d => distinctEvidencePassages(d.claim.evidence.map(e => e.rawExcerpt)).length >= 2)
+    .sort((a,b) =>
+      distinctEvidencePassages(b.claim.evidence.map(e => e.rawExcerpt)).length -
+      distinctEvidencePassages(a.claim.evidence.map(e => e.rawExcerpt)).length);
+  const dimensionHighlights = strongDimensions.map(d => ({
+    label: d.label + " language",
+    observation: "Multiple distinct examples in the sampled professional material refer to this theme. Confirm the interpretation directly with the person.",
+    evidence: brief(d.claim.evidence[0].rawExcerpt, 250),
+    source: d.claim.evidence[0].sourceName,
+    sourceUrl: d.claim.evidence[0].sourceUrl,
   }));
-  // A single attributable sentence still deserves a useful, honest preview.
-  // Keyword rules may identify zero/one signal even when a source was retrieved.
   const basicEvidenceHighlights = mp.evidence
-    .filter(e => e.rawExcerpt.trim().length >= 20)
+    .filter(e => e.rawExcerpt.trim().length >= 25)
     .map(e => ({
-      label: "Observed " + e.category + " language",
-      observation: "This source contains professional language about " + e.category + ". More samples are needed to establish a repeated pattern.",
-      evidence: brief(e.rawExcerpt, 240), source: e.sourceName,
+      label: "Documented professional statement",
+      observation: "This public or user-provided source contains a concrete professional statement. One example does not prove a recurring thinking or decision style.",
+      evidence: brief(e.rawExcerpt, 250),
+      source: e.sourceName,
+      sourceUrl: e.sourceUrl,
     }));
-  const sourceExcerptHighlights = mp.sources
-    .filter(src => src.text.trim().length >= 20)
-    .map(src => ({
+  const sourceExcerptHighlights = mp.sources.flatMap(src =>
+    distinctEvidencePassages(splitSentences(src.text)).slice(0, 2).map(excerpt => ({
       label: "Professional source found",
-      observation: "An attributable text sample is available, but it has not established a dependable communication pattern.",
-      evidence: brief(src.text, 240), source: src.name,
-    }));
+      observation: "The text is attributable to the indicated source, but does not by itself establish a dependable working pattern.",
+      evidence: brief(excerpt, 250),
+      source: src.name,
+      sourceUrl: src.url,
+    })));
   const candidates = [...dimensionHighlights, ...basicEvidenceHighlights, ...sourceExcerptHighlights];
-  const highlights = candidates.filter((h,i) => candidates.findIndex(x => x.evidence === h.evidence) === i).slice(0, 2);
-  const unlockEligible = mp.sources.length > 0 && m.evidenceCount >= 3;
+  const keys: string[] = [];
+  const highlights: PublicPreview["highlights"] = [];
+  for (const candidate of candidates) {
+    const key = normalizedPassage(candidate.evidence);
+    if (key.length < 25) continue;
+    if (keys.some(previous => previous === key ||
+      (Math.min(previous.length,key.length) >= 45 &&
+      (previous.includes(key) || key.includes(previous))))) continue;
+    highlights.push(candidate);
+    keys.push(key);
+    if (highlights.length >= 2) break;
+  }
   const coverage: PublicPreview["coverage"] =
     !mp.sources.length ? "not_retrieved" : unlockEligible ? "report_ready" : "limited";
   const nextStep = coverage === "not_retrieved"
-    ? "LinkedIn may restrict public profile content. Paste your About section or a few professional posts to create an evidence-based preview."
+    ? "LinkedIn restricts some public profile content. We also searched for websites explicitly linking to your profile. Paste your About section or professional posts to get meaningful source-backed insights."
     : coverage === "limited"
-      ? "Your profile has some usable text, but not enough distinct evidence for a full report. Add your About section or a few professional posts to deepen the scan."
-      : "Your preview contains enough observed communication signals to unlock a more detailed evidence-based report.";
+      ? "Mindprint found " + mp.sources.length + " attributable source(s) and " + distinctPassages +
+        " distinct signal-bearing passage(s). Add your About section, posts or work samples to support a more complete report."
+      : "Independent professional passages support a deeper evidence-based report. Review what was found before purchasing.";
   const preview: PublicPreview = {
     id, name: mp.subject.name, role: mp.subject.role, company: mp.subject.company, url,
     sourceCount: mp.sources.length, evidenceCount: m.evidenceCount,
+    distinctPassages, analyzedWords,
     confidence: m.evidenceCount ? m.overall.label : "Insufficient evidence",
     highlights, coverage, unlockEligible, nextStep,
     limitation: "Professional communication hypotheses from available public or clearly labeled user-provided text. A LinkedIn URL is not a connected account or verified identity; this is not a psychological assessment.",
