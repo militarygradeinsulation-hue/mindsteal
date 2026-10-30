@@ -118,7 +118,7 @@ export function PublicScanFunnel() {
         <form onSubmit={startScan} className="mt-8 space-y-4">
           <label htmlFor="public-linkedin-url" className="block font-mono text-xs uppercase tracking-wider text-white">Your LinkedIn profile URL</label>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <input id="public-linkedin-url" name="linkedin" type="url" inputMode="url" required
+            <input id="public-linkedin-url" name="linkedin" type="text" inputMode="url" required
               placeholder="https://www.linkedin.com/in/yourname"
               value={url} onChange={e=>setUrl(e.target.value)}
               autoComplete="url" className="min-w-0 flex-1 border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]"/>
