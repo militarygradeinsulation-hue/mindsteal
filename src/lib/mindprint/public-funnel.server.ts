@@ -91,11 +91,17 @@ export async function publicScan(request: Request): Promise<Response> {
     if (!accepted) return failure("Today's free scan limit has been reached. Please try again in 24 hours.", 429);
     let result = await runPublicSourceEnrichment(url);
     if (!result.ok && v.data.profileText) result = fallbackFromText(url, v.data.profileText);
+    else if (result.ok && v.data.profileText && !result.sources.some(s=>s.title.startsWith("User-provided profile text"))) {
+      result = { ...result, sources: [
+        ...result.sources,
+        { kind:"linkedin", url, title:"User-provided profile text (not independently retrieved)", excerpts:[v.data.profileText] },
+      ] };
+    }
     if (!result.ok) return failure("We could not retrieve sufficient attributable public material. Paste the profile's professional About text and retry. " + (result.error || ""), 422);
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const report = createPublicReport(id, url, result, now);
-    if (!report.preview.sourceCount || report.preview.evidenceCount < 1) {
+    if (!report.preview.sourceCount || report.preview.evidenceCount < 3) {
       return failure("Insufficient source-backed text to produce a meaningful report. Paste professional profile text and try again. No payment has been requested.", 422);
     }
     const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
