@@ -89,6 +89,14 @@ export async function publicScan(request: Request): Promise<Response> {
   try {
     const accepted = await reserveQuota(request, url);
     if (!accepted) return failure("Today's free scan limit has been reached. Please try again in 24 hours.", 429);
+    // Opportunistic retention cleanup; never delete paid orders still awaiting delivery.
+    const nowUtc = new Date().toISOString();
+    const oneDayAgo = new Date(Date.now()-86400_000).toISOString();
+    await Promise.allSettled([
+      supabaseAdmin.from("mindprint_public_scan_usage").delete().lt("created_at",oneDayAgo),
+      supabaseAdmin.from("mindprint_public_orders").delete().eq("status","preview").lt("expires_at",nowUtc),
+      supabaseAdmin.from("mindprint_public_orders").delete().eq("status","delivered").lt("expires_at",nowUtc),
+    ]);
     let result = await runPublicSourceEnrichment(url);
     if (!result.ok && v.data.profileText) result = fallbackFromText(url, v.data.profileText);
     else if (result.ok && v.data.profileText && !result.sources.some(s=>s.title.startsWith("User-provided profile text"))) {
