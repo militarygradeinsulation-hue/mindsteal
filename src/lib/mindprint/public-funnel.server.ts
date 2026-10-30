@@ -31,7 +31,7 @@ const scanInput = z.object({
 });
 const checkoutInput = z.object({ id: uuid, email: emailAddress });
 function deliveryReady() {
-  return !!(process.env["STRIPE_SECRET_KEY"] && process.env["STRIPE_WEBHOOK_SECRET"] &&
+  return !!(process.env["SESSION_SECRET"] && process.env["STRIPE_SECRET_KEY"] && process.env["STRIPE_WEBHOOK_SECRET"] &&
     process.env["RESEND_API_KEY"] && process.env["REPORT_FROM_EMAIL"]);
 }
 function appOrigin(): string {
@@ -50,10 +50,6 @@ async function digest(value: string) {
   return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2,"0")).join("");
 }
 async function keyedHash(value: string) { return digest((process.env["SESSION_SECRET"] || "public-mindprint") + ":" + value); }
-function token() {
-  const raw = crypto.getRandomValues(new Uint8Array(32));
-  return [...raw].map(x => x.toString(16).padStart(2, "0")).join("");
-}
 function errorText(e: unknown) { return e instanceof Error ? e.message : "The request failed."; }
 async function reserveQuota(request: Request, url: string): Promise<boolean> {
   // The hash is used only for abuse prevention; never persist raw IPs.
@@ -183,6 +179,7 @@ async function verifyStripeSignature(raw: string, header: string) {
 }
 async function fulfill(session: CheckoutSession) {
   const id = session.client_reference_id || session.metadata?.order_id;
+  if (session.metadata?.order_id && session.metadata.order_id !== id) throw new Error("Conflicting Stripe order references.");
   if (!id || !uuid.safeParse(id).success) throw new Error("Missing valid order reference.");
   if (session.payment_status !== "paid" || session.mode !== "payment" || session.amount_total !== PRICE_CENTS || session.currency !== "usd") {
     throw new Error("Payment has not been verified at the required price.");
@@ -197,7 +194,7 @@ async function fulfill(session: CheckoutSession) {
   }).eq("id",id).in("status",["checkout","paid","delivery_failed"]).select("id").maybeSingle();
   if (claimed.error) throw claimed.error;
   if (!claimed.data) return "processing";
-  const secretToken = token();
+  const secretToken = await keyedHash("paid-report:" + id + ":" + session.id);
   const hash = await digest(secretToken);
   const link = appOrigin() + "/api/public/report?id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
   const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. You can read it below, or <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>.</p>" + order.report_html;
