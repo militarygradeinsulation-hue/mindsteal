@@ -86,6 +86,7 @@ function Scan() {
       setFilled(r);
       if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
       if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
+      if (r.photoUrl) { setPhotoUrl(r.photoUrl); setPhotoSource("linkedin_public"); }
       const li = r.sources.filter((s) => s.kind === "linkedin");
       setProfile([r.headline, r.about, ...li.flatMap((s) => s.excerpts)].filter(Boolean).join("\n\n"));
       setPosts(r.posts.join("\n\n"));
@@ -153,7 +154,10 @@ function Scan() {
       id = dup.id;
       setState((s) => linkCompany({ ...s, mindprints: s.mindprints.map((m) => {
         if (m.id !== dup.id) return m;
-        const merged = { ...m, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
+        // Never overwrite an existing portrait — especially an uploaded one — during refresh.
+        const keepPhoto = m.subject.photoUrl && (m.subject.photoSource === "uploaded" || !photoUrl);
+        const subject = keepPhoto ? m.subject : { ...m.subject, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) };
+        const merged = { ...m, subject, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
       }) }, dup.id));
