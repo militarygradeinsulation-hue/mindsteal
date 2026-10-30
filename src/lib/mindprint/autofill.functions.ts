@@ -239,7 +239,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
         }).sort((a, b) => b.probability - a.probability),
         mindset: x.mindset,
       };
-      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier };
+      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier, photoUrl };
     } catch (e) {
       return empty(e instanceof Error ? e.message : "AI analysis failed.", docs.length);
     }
