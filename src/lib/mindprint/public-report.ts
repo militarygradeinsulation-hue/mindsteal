@@ -1,7 +1,7 @@
 import type { AutofillResult } from "./autofill.functions";
 import type { SourceDocument, SourceType, Mindprint } from "./types";
 import { extractEvidence, splitSentences } from "./extract";
-import { distinctEvidencePassages, normalizedPassage } from "./public-source-discovery";
+import { citesExactLinkedInProfile, distinctEvidencePassages, normalizedPassage } from "./public-source-discovery";
 import { buildModel } from "./model";
 import { meetingBrief } from "./generators";
 import { ANALYSIS_PIPELINE_STAGES } from "./analysis-pipeline";
@@ -30,7 +30,11 @@ export function normalizeLinkedIn(value: string): string | null {
 /** Require attributable public material from the EXACT provided profile, not a namesake. */
 export function hasMatchingLinkedInSource(url: string, result: Pick<AutofillResult,"sources">): boolean {
   const normalized = normalizeLinkedIn(url);
-  return !!normalized && result.sources.some(s => normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20));
+  return !!normalized && result.sources.some(s =>
+    (normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20)) ||
+    (s.title.startsWith("Public website linked to this profile:") &&
+     citesExactLinkedInProfile(s.excerpts.join("\n"), normalized))
+  );
 }
 export function escapeHtml(x: string): string {
   return x.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
