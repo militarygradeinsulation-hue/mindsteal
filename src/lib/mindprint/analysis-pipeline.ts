@@ -56,7 +56,7 @@ export function analysisPipelineSummary(
 ): AnalysisPipelineSummary {
   // A URL or an inferred/enrichment record is not an analyzed text document.
   const sources = mp.sources.filter(s =>
-    s.text?.trim() && s.observationType !== "inferred" && s.type !== "enrichment" && s.type !== "social_profile"
+    s.text?.trim() && s.observationType !== "inferred" && s.type !== "enrichment"
   );
   const categories = model.attention.categories.filter(c => c.count > 0).map(c => c.category);
   const evidenceCount = model.evidenceCount;
