@@ -7,6 +7,7 @@ import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/
 import { ADAPTERS, EXPANSION_TYPES, readUpload } from "@/lib/mindprint/adapters";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
+import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
 import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autofill.functions";
 import { processPortrait } from "@/lib/mindprint/portrait";
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/_app/scan")({
   component: Scan,
 });
 
-const STAGES = ["Intake", "Normalize", "Extract Signals", "Cluster Patterns", "Detect Contradictions", "Calculate Confidence", "Build Behavioral Model", "Generate Goal-Specific Strategy", "Generate Conversation/Meeting Prep", "Save Mindprint"];
+const STAGES = ANALYSIS_PIPELINE_STAGES;
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {

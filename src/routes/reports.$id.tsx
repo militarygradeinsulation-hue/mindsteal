@@ -8,6 +8,7 @@ import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { MeetingBrief } from "@/components/mp/brief";
 import { QuickReportBody } from "@/components/mp/quick-report";
+import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat } from "@/lib/mindprint/reports";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
@@ -169,6 +170,8 @@ function Report() {
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
             {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
+
+          <AnalysisPipelinePage mp={mp} model={m} report={rep} />
 
           {quick ? <QuickReportBody mp={mp} /> : <>
           <section className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
