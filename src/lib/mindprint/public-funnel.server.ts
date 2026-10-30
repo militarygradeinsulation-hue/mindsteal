@@ -115,10 +115,14 @@ export async function publicScan(request: Request): Promise<Response> {
     if (suppliedText) {
       result = fallbackFromText(url, suppliedText);
     } else {
-      const found = await runPublicSourceEnrichment(url);
-      result = found.ok && hasMatchingLinkedInSource(url, found)
-        ? found
-        : referenceOnly(url);
+      try {
+        const found = await runPublicSourceEnrichment(url);
+        result = found.ok && hasMatchingLinkedInSource(url, found)
+          ? found : referenceOnly(url);
+      } catch (e) {
+        console.error("[public scan] source lookup unavailable", e instanceof Error ? e.message : "unknown error");
+        result = referenceOnly(url);
+      }
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
