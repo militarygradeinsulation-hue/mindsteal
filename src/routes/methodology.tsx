@@ -2,18 +2,21 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Logo } from "@/components/mp/shell";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import { SCORING } from "@/lib/mindprint/scoring";
+import { PUBLIC_ORIGIN } from "@/lib/mindprint/public-seo";
 import { btnPrimary } from "@/components/mp/kit";
 
 export const Route = createFileRoute("/methodology")({
   head: () => ({
     meta: [
-      { title: "Methodology & Guardrails — MINDPRINT" },
+      { title: "How Mindprint Analyzes Professional Evidence | Methodology" },
       { name: "description", content: "How MINDPRINT turns observable professional evidence into explainable hypotheses, and what it will never do." },
       { property: "og:title", content: "MINDPRINT Methodology & Guardrails" },
       { property: "og:description", content: "Evidence ledger, confidence scoring and safety guardrails behind MINDPRINT." },
       { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: PUBLIC_ORIGIN + "/methodology" },
+      { name: "twitter:card", content: "summary" },
     ],
+    links: [{ rel: "canonical", href: PUBLIC_ORIGIN + "/methodology" }],
   }),
   component: Methodology,
 });

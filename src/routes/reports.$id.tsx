@@ -26,6 +26,7 @@ export const Route = createFileRoute("/reports/$id")({
   head: () => ({
     meta: [
       { title: "MINDPRINT Intelligence Report" },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
       { name: "description", content: "Print-ready Aetheris MINDPRINT Intelligence Report." },
       { property: "og:title", content: "MINDPRINT Intelligence Report" },
       { property: "og:description", content: "Executive snapshot, behavioral architecture, strategy and evidence appendix." },
