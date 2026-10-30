@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [x] Collaboration intelligence: evidence-backed pairs, scenarios, authorized company links; 84 tests and desktop/mobile owner checks passed
+- [ ] Collaboration release: request publication and verify production serves the updated comparison screen
 - [x] Release blocker: required company collections, explicit store merge wiring and malformed-state tests
 - [ ] Release blocker: publish after standalone TypeScript and production build verification — manual commands prohibited by this environment; automatic build and browser readback pass
 - [x] Current-source company persistence repairs and legacy/cloud regression tests

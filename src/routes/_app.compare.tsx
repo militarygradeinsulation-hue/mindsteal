@@ -1,88 +1,56 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
-import { ConfidenceBadge, Initials, PageHeader, Panel, useAllModels } from "@/components/mp/kit";
-import { bridgeStrategy, meetingBrief } from "@/lib/mindprint/generators";
-import { cn } from "@/lib/utils";
+import { useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Copy, Download, Printer, Search, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { PageHeader, Initials, inputCls } from "@/components/mp/kit";
+import { CollaborationDetail } from "@/components/mp/collaboration-detail";
+import { useStore } from "@/lib/mindprint/store";
+import { authorizedCompanyScans, collaborationBrief, pairMatrix, selectedScans, SCENARIOS, type Scenario } from "@/lib/mindprint/collaboration";
 
 export const Route = createFileRoute("/_app/compare")({
-  validateSearch: (s: Record<string, unknown>): { ids?: string } => ({ ids: typeof s.ids === "string" ? s.ids : undefined }),
-  head: () => ({
-    meta: [
-      { title: "Compare Mindprints — MINDPRINT" },
-      { name: "description", content: "Compare communication, decision structure, trust and proof preferences across 2–4 people." },
-      { property: "og:title", content: "Compare Mindprints" },
-      { property: "og:description", content: "Side-by-side patterns with a bridge strategy. No one is ranked better or worse." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  validateSearch: (s: Record<string, unknown>): { ids?: string; company?: string } => ({ ids: typeof s.ids === "string" ? s.ids : undefined, company: typeof s.company === "string" ? s.company : undefined }),
+  head: () => ({ meta: [
+    { title: "Collaboration Intelligence — MINDPRINT by Aetheris" },
+    { name: "description", content: "Evidence-backed working patterns, pair comparisons and practical collaboration plans for saved Mindprints." },
+    { property: "og:title", content: "Collaboration Intelligence — MINDPRINT" },
+    { property: "og:description", content: "Compare how people appear to think, communicate and approach shared work, with cited evidence and explicit unknowns." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   component: Compare,
 });
-
 function Compare() {
-  const { ids } = Route.useSearch();
-  const all = useAllModels();
-  const navigate = useNavigate();
-  const selected = (ids?.split(",") ?? all.slice(0, 2).map((x) => x.mp.id)).filter((id) => all.some((x) => x.mp.id === id));
-  const items = selected.map((id) => all.find((x) => x.mp.id === id)!);
-  const toggle = (id: string) => {
-    const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id].slice(-4);
-    navigate({ to: "/compare", search: { ids: next.join(",") } });
-  };
-  const cols = `grid gap-3`;
-  const gridStyle = { gridTemplateColumns: `160px repeat(${Math.max(1, items.length)}, minmax(180px, 1fr))` };
-
-  return (
-    <div>
-      <PageHeader eyebrow="Compare Mode" title="Different patterns, not better people" description="Select 2–4 Mindprints. Comparisons describe observable differences; no one is ranked." />
-      <div className="mb-6 flex flex-wrap gap-2">
-        {all.map(({ mp }) => <button key={mp.id} onClick={() => toggle(mp.id)} className={cn("flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm", selected.includes(mp.id) ? "border-amber bg-amber/10 text-amber" : "border-line-strong text-fg-muted")}>{mp.subject.name}</button>)}
-      </div>
-      {items.length < 2 ? <p className="text-sm text-fg-muted">Select at least two Mindprints.</p> : (
-        <div className="space-y-6">
-          <Panel title="Side by side">
-            <div className="overflow-x-auto">
-              <div className={cols} style={gridStyle}>
-                <div />
-                {items.map(({ mp, m }) => <div key={mp.id} className="flex items-center gap-2"><Initials name={mp.subject.name} /><div><div className="text-sm font-medium">{mp.subject.name}</div><ConfidenceBadge score={m.overall.score} /></div></div>)}
-                <Row label="Communication" items={items.map(({ m }) => m.spectrum.map((s) => s.position < 45 ? s.left : s.position > 55 ? s.right : null).filter(Boolean).join(" · "))} />
-                <Row label="Decision structure" items={items.map(({ m }) => <span className="flex flex-wrap items-center gap-1">{m.decisionFlow.slice(1, -1).map((s, i, a) => <span key={s.step} className="flex items-center gap-1">{s.step}{i < a.length - 1 && <ArrowRight className="h-3 w-3 text-amber/60" />}</span>)}</span>)} />
-                <Row label="Top trust signals" items={items.map(({ m }) => m.trust.slice(0, 3).map((t) => t.label).join(", "))} />
-                <Row label="Proof preferences" items={items.map(({ m }) => m.proof.filter((p) => p.strength > 0).slice(0, 3).map((t) => t.label).join(", "))} />
-                <Row label="Meeting approach" items={items.map(({ mp, m }) => meetingBrief(m, mp, "").leadWith[0])} />
-                <Row label="Team signals" items={items.map(({ m }) => m.leadership.slice(0, 3).map((l) => l.label).join(", "))} />
-              </div>
-            </div>
-          </Panel>
-          <Panel title="Communication spectrum overlay">
-            <div className="space-y-5">
-              {items[0].m.spectrum.map((d) => (
-                <div key={d.key}>
-                  <div className="mb-1 flex justify-between text-xs text-fg-muted"><span>{d.left}</span><span>{d.right}</span></div>
-                  <div className="relative h-2 rounded-full bg-panel-3">
-                    {items.map(({ mp, m }, i) => { const p = m.spectrum.find((x) => x.key === d.key)!.position; return <span key={mp.id} title={mp.subject.name} className="absolute top-1/2 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber bg-background font-mono text-[9px] text-amber" style={{ left: `${p}%`, zIndex: 10 - i }}>{mp.subject.name[0]}</span>; })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Panel>
-          <Panel title="Bridge Strategy" eyebrow="How these styles can work together">
-            <div className="space-y-4">
-              {items.slice(1).map((b) => (
-                <div key={b.mp.id}><div className="eyebrow mb-1 text-amber">{items[0].mp.subject.name} × {b.mp.subject.name}</div>
-                  <ul className="space-y-1.5 text-sm">{bridgeStrategy(items[0], b).map((x) => <li key={x}>› {x}</li>)}</ul></div>
-              ))}
-            </div>
-          </Panel>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Row({ label, items }: { label: string; items: React.ReactNode[] }) {
-  return (<>
-    <div className="eyebrow border-t border-line pt-3">{label}</div>
-    {items.map((x, i) => <div key={i} className="border-t border-line pt-3 text-sm">{x || <span className="text-fg-dim">No clear signal</span>}</div>)}
-  </>);
+  const { ids, company } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const mps = useStore(s=>s.mindprints);
+  const companies = useStore(s=>s.companyWorkspaces);
+  const w = companies.find(c=>c.id===company&&!c.deletedAt);
+  const available = useMemo(()=>company!==undefined?authorizedCompanyScans(w,mps):mps.filter(p=>!p.demo),[company,w,mps]);
+  const items = selectedScans(ids,available);
+  const selectionKey = items.map(p=>p.id).join(',');
+  const pairs = useMemo(()=>pairMatrix(items),[selectionKey,mps]);
+  const [query,setQuery] = useState('');
+  const [chosen,setChosen] = useState('');
+  const [filter,setFilter] = useState('all');
+  const [scenario,setScenario] = useState<Scenario>('strategy');
+  const visible = pairs.filter(p=>filter==='all'||(filter==='shared'?p.shared.length:filter==='complementary'?p.complementary.length:p.contrasts.length));
+  const pair = visible.find(p=>p.id===chosen)??visible[0];
+  const matches = available.filter(p=>!items.some(s=>s.id===p.id)&&`${p.subject.name} ${p.subject.role} ${p.subject.company}`.toLowerCase().includes(query.toLowerCase()));
+  const change = (next:string[])=>void navigate({search:prev=>({...prev,ids:next.join(',')})});
+  async function copy() { if(!pair)return;try {await navigator.clipboard.writeText(collaborationBrief(pair,scenario));toast.success('Collaboration brief copied.');}catch{toast.error('Copy unavailable; download the brief instead.');} }
+  function download() { if(!pair)return;const url=URL.createObjectURL(new Blob([collaborationBrief(pair,scenario)],{type:'text/markdown'}));const a=document.createElement('a');a.href=url;a.download='mindprint-collaboration.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000); }
+  return <div className="min-w-0">
+    <PageHeader eyebrow="MINDPRINT / Working together" title="Collaboration Intelligence" description="How people appear to approach shared work. Evidence-backed hypotheses, not compatibility scores or confirmed personal connections."/>
+    {company!==undefined&&<div className="mb-5 border-l-2 border-line pl-4 text-sm">{w?`${w.name} / Authorized team scope`:'Company unavailable or deleted. No profiles included.'}<p className="mt-2 text-xs text-fg-dim">Source excerpts are private in company comparison. Authorization to include a report does not grant permission to disclose its private source material.</p></div>}
+    <section className="mb-6 space-y-4 border-y border-line py-5 no-print" aria-label="People selection">
+      <div className="flex flex-wrap gap-3">{items.map(p=><div key={p.id} className="flex min-w-0 max-w-full items-center gap-2 border border-line bg-panel-2 p-2"><Initials name={p.subject.name}/><span className="min-w-0 break-words text-xs">{p.subject.name}</span><Button variant="ghost" size="icon-sm" aria-label={`Remove ${p.subject.name}`} title={`Remove ${p.subject.name}`} onClick={()=>change(items.filter(x=>x.id!==p.id).map(x=>x.id))}><X/></Button></div>)}</div>
+      <div className="grid gap-3 md:grid-cols-2"><label className="min-w-0 text-xs"><span className="mb-2 flex items-center gap-2"><Search className="h-3 w-3"/>Search saved Mindprints · {items.length}/4 selected</span><input aria-label="Search comparison people" className={inputCls} placeholder="Name, role or company" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="min-w-0 text-xs">Add person<select aria-label="Add comparison person" className={`${inputCls} mt-2`} value="" disabled={items.length>=4} onChange={e=>{if(e.target.value&&items.length<4)change([...items.map(p=>p.id),e.target.value]);}}><option value="">{items.length>=4?'Four people selected':`Choose from ${matches.length} matching profiles`}</option>{matches.map(p=><option key={p.id} value={p.id}>{p.subject.name} · {p.subject.role}</option>)}</select></label></div>
+    </section>
+    {items.length<2?<p className="py-10 text-sm text-fg-muted">Select at least two saved Mindprints. Missing evidence will remain unknown.</p>:<>
+      <section className="mb-8"><div className="flex flex-col justify-between gap-4 sm:flex-row"><div><h2 className="text-xl">Pairwise comparison map</h2><p className="mt-2 text-xs text-fg-dim">{pairs.length} unique comparisons · edges are comparison-only, never acquaintance</p></div><label className="min-w-0 text-xs no-print">View<select aria-label="Pair filter" value={filter} onChange={e=>setFilter(e.target.value)} className={`${inputCls} mt-2`}><option value="all">All pairs</option><option value="shared">Shared themes</option><option value="complementary">Complementary working patterns</option><option value="contrast">Possible communication mismatches</option></select></label></div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visible.map(p=><Button key={p.id} variant="ghost" aria-pressed={pair?.id===p.id} onClick={()=>setChosen(p.id)} className={`h-auto min-h-36 min-w-0 flex-col items-stretch justify-start whitespace-normal border p-4 text-left normal-case tracking-normal ${pair?.id===p.id?'border-amber bg-amber/10':'border-line bg-panel-2'}`}><span className="flex items-center justify-between gap-2"><Initials name={p.a.mp.subject.name}/><span className="flex-1 border-t border-dashed border-line-strong" aria-hidden="true"/><Initials name={p.b.mp.subject.name}/></span><span className="mt-2 break-words text-sm">{p.a.mp.subject.name} × {p.b.mp.subject.name}</span><span className="text-xs font-normal text-fg-muted">{p.shared.length} evidenced common signals · {p.contrasts.length} sampled contrasts</span><span className="text-xs font-normal text-fg-dim">Coverage: {Object.values(p.a.groups).filter(g=>g.length).length}/6 & {Object.values(p.b.groups).filter(g=>g.length).length}/6 areas · unknowns retained</span></Button>)}</div>{!visible.length&&<p className="mt-5 text-sm text-fg-dim">No evidenced pairs match this filter. Absence is unknown, not alignment.</p>}
+      </section>
+      {pair&&<><div className="mb-6 flex flex-col justify-between gap-4 border-y border-line py-4 sm:flex-row no-print"><label className="min-w-0 text-xs">What are they working on?<select aria-label="Collaboration scenario" value={scenario} className={`${inputCls} mt-2`} onChange={e=>{if(e.target.value in SCENARIOS)setScenario(e.target.value as Scenario);}}>{Object.entries(SCENARIOS).map(([id,s])=><option key={id} value={id}>{s.label}</option>)}</select></label><div className="flex flex-wrap items-end gap-2"><Button size="sm" onClick={copy}><Copy/>Copy brief</Button><Button size="sm" variant="ghost" onClick={download}><Download/>Export</Button><Button size="sm" variant="ghost" onClick={()=>window.print()}><Printer/>Print</Button></div></div><p className="mb-6 text-xs text-fg-dim">Share only with permission. Copy/export omit source excerpts; printing reflects the visible private view. No AI or search calls are used.</p><CollaborationDetail pair={pair} scenario={scenario} privateEvidence={company!==undefined}/></>}
+    </>}
+  </div>;
 }
