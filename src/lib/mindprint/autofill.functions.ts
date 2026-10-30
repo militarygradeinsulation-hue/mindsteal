@@ -148,7 +148,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 export async function runPublicSourceEnrichment(inputUrl: string): Promise<AutofillResult> {
     const data = { url: inputUrl };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
-    if (!ring.keys.length || !aiKey) { console.error("[autofill] missing keys", { firecrawl: !!ring.keys.length, ai: !!aiKey }); return empty("Web search isn't configured."); }
+    if (!ring.keys.length) { console.error("[autofill] public search has no configured Firecrawl API key"); return empty("Public search is not currently available."); }
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
     if (!m) return empty("That doesn't look like a LinkedIn profile link (linkedin.com/in/…).");
     const slug = decodeURIComponent(m[1]);
@@ -159,11 +159,37 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     const li = await search(`site:linkedin.com ${n} ${slug}`, ring, 5, false);
     if ("failed" in li && li.failed === 402) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
     const liHits = Array.isArray(li) ? li : [];
-    const own = liHits.find((h) => h.url?.toLowerCase().includes(slug.toLowerCase())) ?? liHits[0];
+    // A search result for another person with the same name is never the
+    // subject's source. Match hostname + complete /in/slug path.
+    const profileKey = (value: string) => {
+      try {
+        const u = new URL(value);
+        return ["www.linkedin.com","linkedin.com"].includes(u.hostname.toLowerCase())
+          ? u.pathname.replace(/\/$/, "").toLowerCase() : "";
+      } catch { return ""; }
+    };
+    const exactProfileHit = liHits.find(h => h.url && profileKey(h.url) === profileKey(data.url));
+    const own = exactProfileHit ?? liHits[0];
     // Pull a company hint from the LinkedIn title, e.g. "Jane Doe - CEO - Acme | LinkedIn".
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "").split(/\s[-–|]\s/).map((s) => s.trim()).filter(Boolean);
     const person = parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : n;
     const company = parts.length > 2 ? parts[parts.length - 1] : parts[1] ?? "";
+    // Fall back to a small, clearly labeled *public search snippet* if the
+    // extraction provider cannot return structured source citations.
+    const limitedProfile = (): AutofillResult | null => {
+      if (!exactProfileHit) return null;
+      const excerpt = [exactProfileHit.description, exactProfileHit.markdown]
+        .filter(Boolean).join("\n\n").trim().slice(0, 3000);
+      if (excerpt.length < 20) return null;
+      return {
+        ok: true, name: person || "Profile name not independently confirmed",
+        role: parts[1] || "", company, headline: "Public LinkedIn search excerpt only",
+        about: "", posts: [], searched: liHits.length, dossier: null, photoUrl: null,
+        sources: [{ url: data.url, title: "Public search excerpt: " + (exactProfileHit.title || "LinkedIn profile"),
+          kind: "linkedin", excerpts: [excerpt] }],
+      };
+    };
+    if (!aiKey) return limitedProfile() ?? empty("Full public-source enrichment is not currently available.");
     const q = `"${person}"`;
 
     // Round 2: fan out across the web in parallel.
@@ -187,7 +213,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     };
     liHits.forEach(add);
     results.forEach((r) => Array.isArray(r) && r.forEach(add));
-    if (!docs.length) return empty("No public information was found for this profile. Paste their profile text instead.");
+    if (!docs.length) return limitedProfile() ?? empty("No public information was found for this profile. Paste your professional text instead.");
 
     try {
       const t1 = Date.now();
@@ -247,8 +273,16 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
         }).sort((a, b) => b.probability - a.probability),
         mindset: x.mindset,
       };
+      // AI source selection may omit the true profile even when public search
+      // returned it. Retain the attributed snippet; never synthesize one.
+      const snippet = limitedProfile()?.sources[0];
+      if (snippet && !sources.some(src => profileKey(src.url) === profileKey(data.url))) {
+        sources.unshift(snippet);
+      }
+      if (!sources.length) return limitedProfile() ?? empty("No verifiable public text was available.", docs.length);
       return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier, photoUrl };
     } catch (e) {
-      return empty(e instanceof Error ? e.message : "AI analysis failed.", docs.length);
+      console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
+      return limitedProfile() ?? empty("The source analysis did not complete.", docs.length);
     }
   }

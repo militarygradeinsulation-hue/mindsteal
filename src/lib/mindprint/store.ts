@@ -71,12 +71,18 @@ export function resetStore() {
   scheduleSave();
 }
 
+// Snapshot identity MUST be stable between store updates. Selectors which
+// allocate new arrays cannot run inside getSnapshot or React enters a render loop.
+const subscribeToStore = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+const readClientSnapshot = () => state;
+const readServerSnapshot = () => SEED_STATE;
+
 export function useStore<T>(sel: (s: AppState) => T): T {
-  return useSyncExternalStore(
-    (l) => { listeners.add(l); return () => listeners.delete(l); },
-    () => sel(state),
-    () => sel(SEED_STATE),
-  );
+  const snapshot = useSyncExternalStore(subscribeToStore, readClientSnapshot, readServerSnapshot);
+  return sel(snapshot);
 }
 
 export const uid = (p = "id") => `${p}_${Math.random().toString(36).slice(2, 9)}`;
