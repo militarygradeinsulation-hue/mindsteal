@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPublicReport, fromEnrichment, normalizeLinkedIn, escapeHtml, PRICE_CENTS } from "../src/lib/mindprint/public-report";
+import { createPublicReport, fromEnrichment, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS } from "../src/lib/mindprint/public-report";
 import { recencyWeight } from "../src/lib/mindprint/scoring";
 import type { AutofillResult } from "../src/lib/mindprint/autofill.functions";
 
@@ -26,6 +26,12 @@ describe("public Mindprint storefront", () => {
     expect(normalizeLinkedIn("https://linkedin.com:1234/in/jane-example")).toBeNull();
     expect(PRICE_CENTS).toBe(2000);
   });
+  it("refuses a similarly named profile as source support", () => {
+    expect(hasMatchingLinkedInSource(profile, sample)).toBe(true);
+    expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],url:"https://www.linkedin.com/in/another-person"}] })).toBe(false);
+    expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],kind:"company_bio"}] })).toBe(false);
+    expect(hasMatchingLinkedInSource(profile, { sources:[] })).toBe(false);
+  });
   it("never claims the original source was published when the scan was run", () => {
     const mp = fromEnrichment(profile,sample,at);
     expect(mp.sources[0].date).toBe("");
@@ -41,6 +47,7 @@ describe("public Mindprint storefront", () => {
     expect(r.preview.highlights.length).toBeLessThanOrEqual(2);
     expect(r.preview.sourceCount).toBe(1);
     expect(r.preview.evidenceCount).toBeGreaterThan(0);
+    expect(r.preview.highlights.every(h=>h.observation.length>0 && h.evidence.length>0)).toBe(true);
     expect(JSON.stringify(r.preview)).not.toContain("report_html");
     expect(r.html).toContain("Executive perspective");
     expect(r.html).toContain("Source record");
