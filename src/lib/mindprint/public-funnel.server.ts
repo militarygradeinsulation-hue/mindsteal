@@ -213,7 +213,7 @@ async function fulfill(session: CheckoutSession) {
   const secretToken = await keyedHash("paid-report:" + id + ":" + session.id);
   const hash = await digest(secretToken);
   const link = appOrigin() + "/api/public/mindprint?action=report&id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
-  const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. You can read it below, or <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>.</p>" + order.report_html;
+  const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. The private link remains available for 90 days. The full report is included in this email. You can read it below, or <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>.</p>" + order.report_html;
   try {
     const r = await fetch("https://api.resend.com/emails",{
       method:"POST",signal:AbortSignal.timeout(15000),
@@ -232,6 +232,7 @@ async function fulfill(session: CheckoutSession) {
     if (!r.ok || !response.id) throw new Error(response.message || "Email delivery failed.");
     const done = await supabaseAdmin.from("mindprint_public_orders").update({
       status:"delivered",access_token_hash:hash,delivered_at:new Date().toISOString(),
+      expires_at:new Date(Date.now()+90*86400_000).toISOString(),
       delivery_message_id:response.id,delivery_error:null,
     }).eq("id",id).eq("status","delivering");
     if (done.error) throw done.error;
@@ -278,7 +279,8 @@ export async function getPaidReport(request: Request): Promise<Response> {
   if (!uuid.safeParse(id).success || !/^[a-f0-9]{64}$/.test(key)) return failure("Invalid report link.",404);
   const hashed = await digest(key);
   const q = await supabaseAdmin.from("mindprint_public_orders")
-    .select("report_html").eq("id",id).eq("access_token_hash",hashed).eq("status","delivered").maybeSingle();
+    .select("report_html").eq("id",id).eq("access_token_hash",hashed).eq("status","delivered")
+    .gt("expires_at",new Date().toISOString()).maybeSingle();
   if (q.error || !q.data) return failure("Report not found or link no longer valid.",404);
   const printButton = "<div style='max-width:760px;margin:24px auto;text-align:right'><button onclick='window.print()' style='background:#c7814f;border:0;padding:12px 18px;color:#080808;font-weight:bold;cursor:pointer'>Print / Save PDF</button></div>";
   const html = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex,nofollow'><title>Your Mindprint Full Report</title><style>body{background:#080808;color:#fff;margin:0;font-family:Arial,sans-serif} @media print{button{display:none!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>" + printButton + q.data.report_html + "</body></html>";
