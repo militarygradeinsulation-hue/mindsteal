@@ -57,7 +57,7 @@ function List() {
       {!rows.length ? <Empty title="No Mindprints match">Adjust filters or create a new scan.</Empty> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map(({ mp, m }) => (
-            <div key={mp.id} className={cn("rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
+            <div key={mp.id} className={cn("min-w-0 rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
               <div className="flex items-start gap-3">
                 <input type="checkbox" aria-label={`Select ${mp.subject.name}`} className="mt-1 accent-[var(--amber)]" checked={sel.includes(mp.id)} onChange={() => setSel((s) => s.includes(mp.id) ? s.filter((x) => x !== mp.id) : [...s, mp.id])} />
                 <SubjectAvatar subject={mp.subject} />
