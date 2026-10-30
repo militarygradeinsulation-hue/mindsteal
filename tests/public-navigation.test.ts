@@ -11,7 +11,7 @@ describe("compact public Mindprint sections", () => {
       children: createElement("span", null, "Expanded evidence and detail"),
     }));
     expect(html).toContain('<details id="lenses"');
-    expect(html).not.toMatch(/<details[^>]*\\sopen(?:\\s|=|>)/);
+    expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|=|>)/);
     expect(html).toContain("<summary");
     expect(html).toContain("Expanded evidence and detail");
     expect(html).toContain("Minimize");
