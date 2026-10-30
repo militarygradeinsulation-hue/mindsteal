@@ -9,6 +9,8 @@ import { extractEvidence } from "@/lib/mindprint/extract";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { duplicateOf } from "@/lib/mindprint/generators";
 import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autofill.functions";
+import { processPortrait } from "@/lib/mindprint/portrait";
+import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
@@ -64,6 +66,17 @@ function Scan() {
   const autofill = useServerFn(autofillFromLinkedIn);
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoSource, setPhotoSource] = useState<"linkedin_public" | "uploaded" | null>(null);
+
+  async function onPhotoUpload(files: FileList | null) {
+    const f = files?.[0];
+    if (!f) return;
+    try {
+      setPhotoUrl(await processPortrait(f)); setPhotoSource("uploaded");
+      toast.success("Photo added — saved with this Mindprint.");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not read that image."); }
+  }
 
   async function runAutofill(target = url) {
     if (!/linkedin\.com\/in\//i.test(target)) { toast.error("Paste a LinkedIn profile link (linkedin.com/in/…)."); return; }
