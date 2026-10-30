@@ -25,7 +25,7 @@ export const SCORING = {
   contradictionPenaltyMax: 30,
   minEvidenceForStrong: 4,
   thresholds: { emerging: 0, moderate: 40, strong: 62, veryStrong: 80 },
-  now: () => new Date("2026-09-25T12:00:00Z").getTime(),
+  now: () => Date.now(),
 };
 
 export type ConfidenceLabel = "Emerging" | "Moderate" | "Strong" | "Very Strong";
@@ -33,7 +33,9 @@ export type ConfidenceLabel = "Emerging" | "Moderate" | "Strong" | "Very Strong"
 export const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
 
 export function recencyWeight(dateIso: string): number {
-  const days = Math.max(0, (SCORING.now() - new Date(dateIso).getTime()) / 86400000);
+  const timestamp = new Date(dateIso).getTime();
+  if (!Number.isFinite(timestamp)) return 0.5; // No publication date: neutral, never pretend it is fresh.
+  const days = Math.max(0, (SCORING.now() - timestamp) / 86400000);
   const w = Math.pow(0.5, days / SCORING.recencyHalfLifeDays);
   return Math.max(SCORING.recencyFloor, Number(w.toFixed(3)));
 }

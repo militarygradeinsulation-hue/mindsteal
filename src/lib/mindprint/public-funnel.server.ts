@@ -1,0 +1,297 @@
+/**
+ * Server-only public Mindprint storefront:
+ * rate limited public professional scan, Stripe Checkout, verified fulfillment,
+ * Resend email delivery, and bearer-protected HTML report.
+ */
+import { z } from "zod";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
+import { createPublicReport, normalizeLinkedIn, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS, type PublicPreview } from "./public-report";
+
+type CheckoutSession = {
+  id: string; url?: string; mode?: string; payment_status?: string; status?: string;
+  client_reference_id?: string; amount_total?: number; currency?: string;
+  metadata?: { order_id?: string }; customer_details?: { email?: string };
+};
+type Purchase = {
+  id: string; linkedin_url: string; email: string | null; status: string;
+  stripe_session_id: string | null; report_html: string; access_token_hash: string | null;
+  expires_at: string; created_at: string;
+};
+const REPORT_ORIGIN = "https://mindsteal.lovable.app";
+const jsonHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+export const failure = (message: string, status = 400) => Response.json({ error: message }, { status, headers: jsonHeaders });
+const ok = (payload: unknown, status = 200) => Response.json(payload, { status, headers: jsonHeaders });
+const uuid = z.string().uuid();
+const emailAddress = z.string().email().max(254).transform(v => v.toLowerCase().trim());
+const scanInput = z.object({
+  url: z.string().trim().max(500),
+  consent: z.literal(true),
+  profileText: z.string().trim().max(10000).optional(),
+});
+const checkoutInput = z.object({ id: uuid, email: emailAddress });
+function deliveryReady() {
+  return !!(process.env["SESSION_SECRET"] && process.env["STRIPE_SECRET_KEY"] && process.env["STRIPE_WEBHOOK_SECRET"] &&
+    process.env["RESEND_API_KEY"] && process.env["REPORT_FROM_EMAIL"]);
+}
+function appOrigin(): string {
+  const supplied = process.env["PUBLIC_APP_URL"];
+  try {
+    if (supplied) {
+      const u = new URL(supplied);
+      if (u.protocol === "https:" && !u.username && !u.password) return u.origin;
+    }
+  } catch { /* fall back to canonical app */ }
+  return REPORT_ORIGIN;
+}
+async function digest(value: string) {
+  const buf = new TextEncoder().encode(value);
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2,"0")).join("");
+}
+async function keyedHash(value: string) { return digest((process.env["SESSION_SECRET"] || "public-mindprint") + ":" + value); }
+function errorText(e: unknown) { return e instanceof Error ? e.message : "The request failed."; }
+async function reserveQuota(request: Request, url: string): Promise<boolean> {
+  // The hash is used only for abuse prevention; never persist raw IPs.
+  const cfIp = request.headers.get("cf-connecting-ip");
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = (cfIp || forwarded || "no-ip").slice(0, 90);
+  const clientHash = await keyedHash("client:" + ip);
+  const urlHash = await keyedHash("profile:" + url);
+  const from = new Date(Date.now() - 86400_000).toISOString();
+  const [c, u] = await Promise.all([
+    supabaseAdmin.from("mindprint_public_scan_usage").select("id", { head: true, count: "exact" }).eq("client_hash", clientHash).gte("created_at", from),
+    supabaseAdmin.from("mindprint_public_scan_usage").select("id", { head: true, count: "exact" }).eq("url_hash", urlHash).gte("created_at", from),
+  ]);
+  if (c.error || u.error) throw new Error("Rate limiting unavailable.");
+  if ((c.count || 0) >= 3 || (u.count || 0) >= 3) return false;
+  const insert = await supabaseAdmin.from("mindprint_public_scan_usage").insert({ client_hash: clientHash, url_hash: urlHash });
+  if (insert.error) throw new Error("Rate limiting unavailable.");
+  return true;
+}
+function fallbackFromText(url: string, text: string): AutofillResult {
+  const slug = url.split("/in/")[1] || "Profile holder";
+  const guessed = decodeURIComponent(slug).replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim();
+  return {
+    ok: true, name: guessed, role: "", company: "", headline: "Name suggested by URL; identity unverified",
+    about: text, posts: [], searched: 0, dossier: null, photoUrl: null,
+    sources: [{ kind: "linkedin", url, title: "User-provided profile text (not independently retrieved)", excerpts: [text] }],
+  };
+}
+export async function publicScan(request: Request): Promise<Response> {
+  let body: unknown;
+  try { body = await request.json(); } catch { return failure("Enter a valid LinkedIn URL.", 400); }
+  const v = scanInput.safeParse(body);
+  if (!v.success) return failure("Enter a LinkedIn profile URL and confirm permission to scan it.", 422);
+  const url = normalizeLinkedIn(v.data.url);
+  if (!url) return failure("Use a LinkedIn profile URL such as linkedin.com/in/username.", 422);
+  if (v.data.profileText && v.data.profileText.length < 80) return failure("Please paste at least 80 characters of professional profile text.", 422);
+  try {
+    const accepted = await reserveQuota(request, url);
+    if (!accepted) return failure("Today's free scan limit has been reached. Please try again in 24 hours.", 429);
+    // Opportunistic retention cleanup; never delete paid orders still awaiting delivery.
+    const nowUtc = new Date().toISOString();
+    const oneDayAgo = new Date(Date.now()-86400_000).toISOString();
+    await Promise.allSettled([
+      supabaseAdmin.from("mindprint_public_scan_usage").delete().lt("created_at",oneDayAgo),
+      supabaseAdmin.from("mindprint_public_orders").delete().eq("status","preview").lt("expires_at",nowUtc),
+      supabaseAdmin.from("mindprint_public_orders").delete().eq("status","delivered").lt("expires_at",nowUtc),
+    ]);
+    let result = await runPublicSourceEnrichment(url);
+    if (!result.ok && v.data.profileText) result = fallbackFromText(url, v.data.profileText);
+    else if (result.ok && v.data.profileText && !result.sources.some(s=>s.title.startsWith("User-provided profile text"))) {
+      result = { ...result, sources: [
+        ...result.sources,
+        { kind:"linkedin", url, title:"User-provided profile text (not independently retrieved)", excerpts:[v.data.profileText] },
+      ] };
+    }
+    if (!result.ok) return failure("We could not retrieve sufficient attributable public material. Paste the profile's professional About text and retry. " + (result.error || ""), 422);
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const report = createPublicReport(id, url, result, now);
+    if (!report.preview.sourceCount || report.preview.evidenceCount < 3) {
+      return failure("Insufficient source-backed text to produce a meaningful report. Paste professional profile text and try again. No payment has been requested.", 422);
+    }
+    const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
+      id, linkedin_url: url, preview: report.preview, report_html: report.html,
+      status: "preview", expires_at: new Date(Date.now() + PREVIEW_EXPIRY_HOURS * 3600_000).toISOString(),
+    });
+    if (stored.error) {
+      console.error("mindprint public order insert", stored.error);
+      return failure("Could not save the report preview. Please try again.", 503);
+    }
+    return ok({ preview: report.preview, checkoutReady: deliveryReady(), priceCents: PRICE_CENTS });
+  } catch (e) {
+    console.error("public scan", e);
+    return failure("The scan could not be completed. Please try again.", 503);
+  }
+}
+async function stripe(path: string, init?: RequestInit): Promise<CheckoutSession> {
+  const secret = process.env["STRIPE_SECRET_KEY"];
+  if (!secret) throw new Error("Stripe is not configured.");
+  const response = await fetch("https://api.stripe.com/v1/" + path, {
+    ...init,
+    headers: { Authorization: "Bearer " + secret, ...(init?.body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+    signal: AbortSignal.timeout(16000),
+  });
+  const data = await response.json() as CheckoutSession & { error?: { message?: string } };
+  if (!response.ok) throw new Error("Payment provider: " + (data.error?.message || response.status));
+  return data;
+}
+export async function startCheckout(request: Request): Promise<Response> {
+  if (!deliveryReady()) return failure("Secure checkout and email delivery are being connected. No payment has been taken.", 503);
+  let data: unknown;
+  try { data = await request.json(); } catch { return failure("Enter a valid email address."); }
+  const v = checkoutInput.safeParse(data);
+  if (!v.success) return failure("Enter a valid delivery email address and try again.", 422);
+  const { id, email } = v.data;
+  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,expires_at,stripe_session_id").eq("id",id).maybeSingle();
+  if (q.error || !q.data) return failure("This scan has expired. Start a new preview.", 404);
+  if (new Date(q.data.expires_at).getTime() < Date.now()) return failure("This preview expired. Please run a new scan.", 410);
+  if (q.data.status !== "preview" && q.data.status !== "checkout") return failure("The report has already been purchased. Check your email.", 409);
+  try {
+    if (q.data.stripe_session_id) {
+      const existing = await stripe("checkout/sessions/" + encodeURIComponent(q.data.stripe_session_id));
+      if (existing.status === "open" && existing.url) return ok({ checkoutUrl: existing.url });
+    }
+    const base = appOrigin();
+    const params = new URLSearchParams();
+    params.set("mode","payment");
+    params.set("payment_method_types[0]","card");
+    params.set("success_url",base + "/?checkout_session={CHECKOUT_SESSION_ID}#try-mindprint");
+    params.set("cancel_url",base + "/#try-mindprint");
+    params.set("client_reference_id",id);
+    params.set("customer_email",email);
+    params.set("metadata[order_id]",id);
+    params.set("line_items[0][price_data][currency]","usd");
+    params.set("line_items[0][price_data][unit_amount]",String(PRICE_CENTS));
+    params.set("line_items[0][price_data][product_data][name]","Mindprint Full Intelligence Report");
+    params.set("line_items[0][quantity]","1");
+    const session = await stripe("checkout/sessions", { method: "POST", body: params });
+    if (!session.id || !session.url) throw new Error("Stripe did not provide a checkout URL.");
+    const upd = await supabaseAdmin.from("mindprint_public_orders").update({
+      stripe_session_id: session.id, email, status: "checkout",
+    }).eq("id",id).in("status",["preview","checkout"]);
+    if (upd.error) throw upd.error;
+    return ok({ checkoutUrl: session.url });
+  } catch (e) {
+    console.error("checkout", e);
+    return failure("Checkout could not start. No payment has been taken.", 503);
+  }
+}
+async function verifyStripeSignature(raw: string, header: string) {
+  const secret = process.env["STRIPE_WEBHOOK_SECRET"];
+  if (!secret || !header) return false;
+  const chunks = header.split(",").map(p => p.trim());
+  const t = chunks.find(p => p.startsWith("t="))?.slice(2);
+  const signatures = chunks.filter(p => p.startsWith("v1=")).map(p => p.slice(3));
+  if (!t || !/^\d+$/.test(t) || Math.abs(Date.now()/1000 - Number(t)) > 300 || !signatures.length) return false;
+  const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const mac = await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(t + "." + raw));
+  const expected = [...new Uint8Array(mac)].map(b => b.toString(16).padStart(2,"0")).join("");
+  return signatures.some(sig => sig.length === expected.length && [...expected].reduce((acc,c,i)=>acc | (c.charCodeAt(0)^sig.charCodeAt(i)),0)===0);
+}
+async function fulfill(session: CheckoutSession) {
+  const id = session.client_reference_id || session.metadata?.order_id;
+  if (session.metadata?.order_id && session.metadata.order_id !== id) throw new Error("Conflicting Stripe order references.");
+  if (!id || !uuid.safeParse(id).success) throw new Error("Missing valid order reference.");
+  if (session.payment_status !== "paid" || session.mode !== "payment" || session.amount_total !== PRICE_CENTS || session.currency !== "usd") {
+    throw new Error("Payment has not been verified at the required price.");
+  }
+  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,email,report_html,stripe_session_id,paid_at").eq("id",id).maybeSingle();
+  const order = q.data;
+  if (q.error || !order || !order.email || order.stripe_session_id !== session.id) throw new Error("Order details do not match Stripe session.");
+  if (order.status === "delivered") return "delivered";
+  if (order.status === "delivering") {
+    // A process crash can leave an order claimed. Recover after ten minutes,
+    // with a stable delivery token and Resend idempotency to avoid duplicate links.
+    if (!order.paid_at || new Date(order.paid_at).getTime() > Date.now() - 10 * 60_000) return "processing";
+    const unlock = await supabaseAdmin.from("mindprint_public_orders")
+      .update({ status: "delivery_failed" }).eq("id",id).eq("status","delivering")
+      .lte("paid_at",new Date(Date.now() - 10 * 60_000).toISOString());
+    if (unlock.error) throw unlock.error;
+  }
+  const payer = session.customer_details?.email?.trim().toLowerCase();
+  const destination = payer && emailAddress.safeParse(payer).success ? payer : order.email;
+  const claimed = await supabaseAdmin.from("mindprint_public_orders").update({
+    status: "delivering", paid_at: new Date().toISOString(), delivery_error: null, email: destination,
+  }).eq("id",id).in("status",["checkout","paid","delivery_failed"]).select("id").maybeSingle();
+  if (claimed.error) throw claimed.error;
+  if (!claimed.data) return "processing";
+  const secretToken = await keyedHash("paid-report:" + id + ":" + session.id);
+  const hash = await digest(secretToken);
+  const link = appOrigin() + "/api/public/mindprint?action=report&id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
+  const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. The private link remains available for 90 days. The full report is included in this email. You can read it below, or <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>.</p>" + order.report_html;
+  try {
+    const r = await fetch("https://api.resend.com/emails",{
+      method:"POST",signal:AbortSignal.timeout(15000),
+      headers:{
+        Authorization:"Bearer " + process.env["RESEND_API_KEY"],
+        "Content-Type":"application/json",
+        "Idempotency-Key":"mindprint-report-" + id,
+      },
+      body: JSON.stringify({
+        from:process.env["REPORT_FROM_EMAIL"], to:[destination],
+        subject:"Your Mindprint Full Intelligence Report is ready",
+        html,
+      }),
+    });
+    const response = await r.json() as { id?: string; message?: string };
+    if (!r.ok || !response.id) throw new Error(response.message || "Email delivery failed.");
+    const done = await supabaseAdmin.from("mindprint_public_orders").update({
+      status:"delivered",access_token_hash:hash,delivered_at:new Date().toISOString(),
+      expires_at:new Date(Date.now()+90*86400_000).toISOString(),
+      delivery_message_id:response.id,delivery_error:null,
+    }).eq("id",id).eq("status","delivering");
+    if (done.error) throw done.error;
+    return "delivered";
+  } catch (e) {
+    console.error("report email",e);
+    await supabaseAdmin.from("mindprint_public_orders").update({
+      status:"delivery_failed",delivery_error:errorText(e).slice(0,200),
+    }).eq("id",id).eq("status","delivering");
+    return "delivery_failed";
+  }
+}
+export async function handleStripeWebhook(request: Request): Promise<Response> {
+  const raw = await request.text();
+  if (raw.length > 100_000) return failure("Payload too large.",413);
+  if (!(await verifyStripeSignature(raw,request.headers.get("stripe-signature") || ""))) return failure("Webhook signature invalid.",400);
+  let event: { type?: string; data?: { object?: CheckoutSession } };
+  try { event = JSON.parse(raw) as typeof event; } catch { return failure("Malformed webhook.",400); }
+  if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") return ok({received:true});
+  const session = event.data?.object;
+  if (!session || !session.id) return failure("Invalid checkout session.",400);
+  // Retrieve directly from Stripe instead of trusting event data alone.
+  try {
+    const verified = await stripe("checkout/sessions/" + encodeURIComponent(session.id));
+    if (verified.payment_status !== "paid") return ok({ received:true,payment:"pending" });
+    const result = await fulfill(verified);
+    if (result === "delivery_failed") return failure("Paid, but email delivery needs retry.",503);
+    return ok({received:true,result});
+  } catch(e) { console.error("stripe webhook",e); return failure("Payment confirmation could not be fulfilled.",503); }
+}
+export async function purchaseStatus(request: Request): Promise<Response> {
+  const sessionId = new URL(request.url).searchParams.get("session_id") || "";
+  if (!/^cs_(test|live)_[a-zA-Z0-9]{12,}$/.test(sessionId)) return failure("Invalid checkout reference.",422);
+  try {
+    const session = await stripe("checkout/sessions/" + encodeURIComponent(sessionId));
+    if (session.payment_status !== "paid") return ok({status:"pending"});
+    const status = await fulfill(session);
+    return ok({ status, note: status === "delivered" ? "Your full report has been sent to the checkout email address." : "Payment received. Report delivery is being processed." });
+  } catch(e) { console.error("payment status",e); return failure("Unable to verify payment. If you were charged, contact support with your payment receipt.",503); }
+}
+export async function getPaidReport(request: Request): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const id = params.get("id") || "", key = params.get("token") || "";
+  if (!uuid.safeParse(id).success || !/^[a-f0-9]{64}$/.test(key)) return failure("Invalid report link.",404);
+  const hashed = await digest(key);
+  const q = await supabaseAdmin.from("mindprint_public_orders")
+    .select("report_html").eq("id",id).eq("access_token_hash",hashed).eq("status","delivered")
+    .gt("expires_at",new Date().toISOString()).maybeSingle();
+  if (q.error || !q.data) return failure("Report not found or link no longer valid.",404);
+  const printButton = "<div style='max-width:760px;margin:24px auto;text-align:right'><button onclick='window.print()' style='background:#c7814f;border:0;padding:12px 18px;color:#080808;font-weight:bold;cursor:pointer'>Print / Save PDF</button></div>";
+  const html = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex,nofollow'><title>Your Mindprint Full Report</title><style>body{background:#080808;color:#fff;margin:0;font-family:Arial,sans-serif} @media print{button{display:none!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>" + printButton + q.data.report_html + "</body></html>";
+  return new Response(html,{status:200,headers:{...jsonHeaders,"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
+}
+export function publicCheckoutConfiguration() { return ok({ checkoutReady: deliveryReady(), priceCents:PRICE_CENTS, currency:"USD" }); }

@@ -2,16 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowDown, ArrowRight, Crosshair, Database, FileCheck2, Fingerprint, ScanLine, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
-import ChartRadarDither from "@/components/ui/chart-radar-dither";
+import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
 import OptionWheel from "@/components/ui/option-wheel";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MINDPRINT — Evidence-based behavioral intelligence" },
-      { name: "description", content: "Read the pattern. Trace the evidence. Build a professional communication model supported by observable records." },
-      { property: "og:title", content: "MINDPRINT — Read the pattern" },
-      { property: "og:description", content: "Behavioral intelligence from professional evidence, not guesswork." },
+      { title: "Mindprint Software by Aetheris | Free LinkedIn Preview" },
+      { name: "description", content: "Get a free evidence-based preview from public professional information. Unlock a deeper report for a one-time $20 payment." },
+      { property: "og:title", content: "Mindprint Software by Aetheris" },
+      { property: "og:description", content: "See evidence-backed communication and decision patterns in a free preview." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -54,14 +54,6 @@ const WHEEL_COPY = [
   "Open the proof behind every supported hypothesis.",
 ];
 
-const SAMPLE = [
-  { label: "Directness", value: 76 },
-  { label: "Detail", value: 63 },
-  { label: "Pacing", value: 52 },
-  { label: "Structure", value: 81 },
-  { label: "Consistency", value: 68 },
-];
-
 function Landing() {
   const [lens, setLens] = useState(0);
   const [output, setOutput] = useState(0);
@@ -77,41 +69,12 @@ function Landing() {
             <a href="#outputs" className="hover:text-white">Outputs</a>
             <Link to="/methodology" className="hover:text-white">Guardrails</Link>
           </nav>
-          <Link to="/overview" className="ms-action ms-action-primary ml-auto shrink-0 px-4 md:ml-3">Workspace <ArrowRight size={15}/></Link>
+          <Link to="/overview" className="ms-action ml-auto shrink-0 px-4 md:ml-3">Existing workspace <ArrowRight size={15}/></Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-[1240px] border-x border-[color:var(--accent-border)]">
-        <section className="grid gap-8 border-b border-[color:var(--accent-border)] px-5 py-14 md:grid-cols-[1.15fr_.85fr] md:gap-12 md:px-12 md:py-24">
-          <div>
-            <div className="ms-stencil-label mb-8">Behavioral intelligence / from evidence</div>
-            <h1 className="ms-stencil-heading max-w-4xl text-[clamp(42px,6vw,84px)]">
-              Read the pattern.<span className="block text-fg-muted">Trace the evidence.</span>
-              <span className="block">Build the profile.</span>
-            </h1>
-            <p className="mt-8 max-w-2xl text-sm leading-7 text-fg-muted md:text-base">
-              MINDPRINT organizes observable professional communication into a traceable model of how someone appears to communicate, make decisions and frame ideas. Not a personality quiz. Not a diagnosis. Every conclusion has a path back to the record.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/scan" className="ms-action ms-action-primary px-6">Run a Mindprint <ArrowRight size={15}/></Link>
-              <Link to="/methodology" className="ms-action px-6">See the method</Link>
-            </div>
-            <div className="mt-12 flex flex-wrap items-center gap-3 border-t border-[color:var(--accent-border)] pt-4 font-mono text-[10px] uppercase tracking-[.13em] text-fg-dim">
-              <ShieldCheck size={16} className="text-white" /> Evidence before inference
-              <span aria-hidden="true">/</span> Explanations before conclusions
-            </div>
-          </div>
-          <div className="ms-stencil-frame flex min-w-0 flex-col p-5">
-            <div className="flex items-start justify-between gap-4 border-b border-[color:var(--accent-border)] pb-3">
-              <div><div className="ms-stencil-label">Fig 01 / signal model</div><p className="mt-2 text-xs text-fg-muted">Illustrative profile, not a real person's data</p></div>
-              <Fingerprint size={24} strokeWidth={1.3}/>
-            </div>
-            <div className="my-auto flex min-h-64 items-center justify-center py-4">
-              <ChartRadarDither title="Example signal map" data={SAMPLE} className="max-w-full"/>
-            </div>
-            <div className="border-t border-[color:var(--accent-border)] pt-3 font-mono text-[10px] uppercase tracking-[.13em] text-fg-muted">Evidence-backed interpretations / confidence is not accuracy</div>
-          </div>
-        </section>
+        <PublicScanFunnel />
 
         <div className="grid grid-cols-2 border-b border-[color:var(--accent-border)] md:grid-cols-4">
           {[
