@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Star, Pin, Merge, Trash2 } from "lucide-react";
-import { ConfidenceBadge, DemoBadge, Empty, Initials, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
+import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
+import { SubjectAvatar } from "@/components/mp/avatar";
 import { audit, setState, useStore } from "@/lib/mindprint/store";
 import { cn } from "@/lib/utils";
 
@@ -56,10 +57,10 @@ function List() {
       {!rows.length ? <Empty title="No Mindprints match">Adjust filters or create a new scan.</Empty> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map(({ mp, m }) => (
-            <div key={mp.id} className={cn("rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
+            <div key={mp.id} className={cn("min-w-0 rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
               <div className="flex items-start gap-3">
                 <input type="checkbox" aria-label={`Select ${mp.subject.name}`} className="mt-1 accent-[var(--amber)]" checked={sel.includes(mp.id)} onChange={() => setSel((s) => s.includes(mp.id) ? s.filter((x) => x !== mp.id) : [...s, mp.id])} />
-                <Initials name={mp.subject.name} />
+                <SubjectAvatar subject={mp.subject} />
                 <div className="min-w-0 flex-1"><PersonLink mp={mp} /><div className="truncate text-xs text-fg-dim">{mp.subject.role} · {mp.subject.company}</div></div>
                 <button aria-label="Favorite" onClick={() => toggle(mp.id, "favorite")}><Star className={cn("h-4 w-4", mp.favorite ? "fill-amber text-amber" : "text-fg-dim")} /></button>
                 <button aria-label="Pin" onClick={() => toggle(mp.id, "pinned")}><Pin className={cn("h-4 w-4", mp.pinned ? "text-amber" : "text-fg-dim")} /></button>

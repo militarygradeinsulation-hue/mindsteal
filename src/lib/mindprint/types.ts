@@ -74,6 +74,9 @@ export interface Subject {
   company: string;
   location?: string;
   linkedinUrl?: string;
+  /** Portrait shown on profiles, library cards and report covers. Optional; legacy scans have neither field. */
+  photoUrl?: string;
+  photoSource?: "linkedin_public" | "uploaded";
 }
 
 export interface ScanSnapshot {
