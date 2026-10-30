@@ -15,7 +15,7 @@ jobs:
       - name: Test architecture data flow
         run: bun test tests/*.test.ts
       - name: Test local state and assistant crash recovery
-        run: bun test src/lib/mindprint/*.test.ts
+        run: bunx vitest run src/lib/mindprint/*.test.ts
       - name: Typecheck application
         run: bunx tsc --noEmit
       - name: Build application
