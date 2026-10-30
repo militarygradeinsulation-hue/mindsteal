@@ -129,10 +129,10 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
   const coverage: PublicPreview["coverage"] =
     !mp.sources.length ? "not_retrieved" : unlockEligible ? "report_ready" : "limited";
   const nextStep = coverage === "not_retrieved"
-    ? "LinkedIn restricts some public profile content. We also searched for websites explicitly linking to your profile. Add your About section or professional posts to get meaningful source-backed insights."
+    ? "LinkedIn restricts some public profile content. We also searched for websites explicitly linking to your profile. Paste your About section or professional posts to get meaningful source-backed insights."
     : coverage === "limited"
       ? "Mindprint found " + mp.sources.length + " attributable source(s) and " + distinctPassages +
-        " distinct signal-bearing passage(s). Add a longer About section, posts or work samples to support a more complete report."
+        " distinct signal-bearing passage(s). Add your About section, posts or work samples to support a more complete report."
       : "Independent professional passages support a deeper evidence-based report. Review what was found before purchasing.";
   const preview: PublicPreview = {
     id, name: mp.subject.name, role: mp.subject.role, company: mp.subject.company, url,
