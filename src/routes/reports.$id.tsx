@@ -146,8 +146,18 @@ function Report() {
             <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
             <div>
               <div className="eyebrow">Subject</div>
-              <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
-              <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
+              <div className="mt-3 flex flex-wrap items-end gap-5">
+                {mp.subject.photoUrl && (
+                  <div className="shrink-0">
+                    <SubjectAvatar subject={mp.subject} className="h-28 w-28" />
+                    <PhotoCredit source={mp.subject.photoSource} />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
+                  <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
+                </div>
+              </div>
               <div className="amber-rule my-6 w-48" />
               <div className="grid max-w-lg grid-cols-2 gap-3 font-mono text-xs">
                 <div>Version {rep.version}</div><div>Generated {rep.createdAt.slice(0, 16).replace("T", " ")} UTC</div>

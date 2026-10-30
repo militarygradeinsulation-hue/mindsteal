@@ -60,7 +60,7 @@ function List() {
             <div key={mp.id} className={cn("rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
               <div className="flex items-start gap-3">
                 <input type="checkbox" aria-label={`Select ${mp.subject.name}`} className="mt-1 accent-[var(--amber)]" checked={sel.includes(mp.id)} onChange={() => setSel((s) => s.includes(mp.id) ? s.filter((x) => x !== mp.id) : [...s, mp.id])} />
-                <Initials name={mp.subject.name} />
+                <SubjectAvatar subject={mp.subject} />
                 <div className="min-w-0 flex-1"><PersonLink mp={mp} /><div className="truncate text-xs text-fg-dim">{mp.subject.role} · {mp.subject.company}</div></div>
                 <button aria-label="Favorite" onClick={() => toggle(mp.id, "favorite")}><Star className={cn("h-4 w-4", mp.favorite ? "fill-amber text-amber" : "text-fg-dim")} /></button>
                 <button aria-label="Pin" onClick={() => toggle(mp.id, "pinned")}><Pin className={cn("h-4 w-4", mp.pinned ? "text-amber" : "text-fg-dim")} /></button>
