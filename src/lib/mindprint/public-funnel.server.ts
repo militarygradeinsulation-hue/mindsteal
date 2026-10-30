@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
-import { createPublicReport, normalizeLinkedIn, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS, type PublicPreview } from "./public-report";
+import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
@@ -98,7 +98,11 @@ export async function publicScan(request: Request): Promise<Response> {
       supabaseAdmin.from("mindprint_public_orders").delete().eq("status","delivered").lt("expires_at",nowUtc),
     ]);
     let result = await runPublicSourceEnrichment(url);
-    if (!result.ok && v.data.profileText) result = fallbackFromText(url, v.data.profileText);
+    // A name/title search result may belong to another person. Require an
+    // exact profile hit, or rely ONLY on explicitly pasted text.
+    const match = result.ok && hasMatchingLinkedInSource(url, result);
+    if (v.data.profileText && (!result.ok || !match)) result = fallbackFromText(url, v.data.profileText);
+    else if (result.ok && !match) return failure("We could not match public sources to that exact LinkedIn profile. Paste your professional About text or a few posts to create an evidence-backed preview. No payment is requested.", 422);
     else if (result.ok && v.data.profileText && !result.sources.some(s=>s.title.startsWith("User-provided profile text"))) {
       result = { ...result, sources: [
         ...result.sources,
