@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as MethodologyRouteImport } from './routes/methodology'
+import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as PurchaseInfoRouteImport } from './routes/purchase-info'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as AppCompaniesRouteImport } from './routes/_app.companies'
@@ -56,7 +59,23 @@ const MethodologyRoute = MethodologyRouteImport.update({
   path: '/methodology',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OnboardingRoute = OnboardingRouteImport.update({
+const OnboardingRoute = OnboardingRouteImport.update({const HowItWorksRoute = HowItWorksRouteImport.update({
+  id: '/how-it-works',
+  path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PurchaseInfoRoute = PurchaseInfoRouteImport.update({
+  id: '/purchase-info',
+  path: '/purchase-info',
+  getParentRoute: () => rootRouteImport,
+} as any)
+
+
   id: '/onboarding',
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
@@ -207,6 +226,9 @@ const ApiPublicMindprintRoute = ApiPublicMindprintRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/methodology': typeof MethodologyRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/privacy': typeof PrivacyRoute
+  '/purchase-info': typeof PurchaseInfoRoute
   '/onboarding': typeof OnboardingRoute
   '/unlock': typeof UnlockRoute
   '/companies': typeof AppCompaniesRoute
@@ -240,6 +262,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/methodology': typeof MethodologyRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/privacy': typeof PrivacyRoute
+  '/purchase-info': typeof PurchaseInfoRoute
   '/onboarding': typeof OnboardingRoute
   '/unlock': typeof UnlockRoute
   '/companies': typeof AppCompaniesRoute
@@ -275,6 +300,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/methodology': typeof MethodologyRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/privacy': typeof PrivacyRoute
+  '/purchase-info': typeof PurchaseInfoRoute
   '/onboarding': typeof OnboardingRoute
   '/unlock': typeof UnlockRoute
   '/_app/companies': typeof AppCompaniesRoute
@@ -310,6 +338,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/methodology'
+    | '/how-it-works'
+    | '/privacy'
+    | '/purchase-info'
     | '/onboarding'
     | '/unlock'
     | '/companies'
@@ -343,6 +374,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/methodology'
+    | '/how-it-works'
+    | '/privacy'
+    | '/purchase-info'
     | '/onboarding'
     | '/unlock'
     | '/companies'
@@ -377,6 +411,9 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/methodology'
+    | '/how-it-works'
+    | '/privacy'
+    | '/purchase-info'
     | '/onboarding'
     | '/unlock'
     | '/_app/companies'
@@ -412,6 +449,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   MethodologyRoute: typeof MethodologyRoute
+  HowItWorksRoute: typeof HowItWorksRoute
+  PrivacyRoute: typeof PrivacyRoute
+  PurchaseInfoRoute: typeof PurchaseInfoRoute
   OnboardingRoute: typeof OnboardingRoute
   UnlockRoute: typeof UnlockRoute
   ApiMindprintChatRoute: typeof ApiMindprintChatRoute
@@ -444,6 +484,27 @@ declare module '@tanstack/react-router' {
       path: '/methodology'
       fullPath: '/methodology'
       preLoaderRoute: typeof MethodologyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-it-works': {
+      id: '/how-it-works'
+      path: '/how-it-works'
+      fullPath: '/how-it-works'
+      preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/purchase-info': {
+      id: '/purchase-info'
+      path: '/purchase-info'
+      fullPath: '/purchase-info'
+      preLoaderRoute: typeof PurchaseInfoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -704,6 +765,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   MethodologyRoute: MethodologyRoute,
+  HowItWorksRoute: HowItWorksRoute,
+  PrivacyRoute: PrivacyRoute,
+  PurchaseInfoRoute: PurchaseInfoRoute,
   OnboardingRoute: OnboardingRoute,
   UnlockRoute: UnlockRoute,
   ApiMindprintChatRoute: ApiMindprintChatRoute,
