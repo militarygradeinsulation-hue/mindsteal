@@ -87,7 +87,7 @@ describe("universal second-page analysis pipeline", () => {
       expect(html).toContain('data-testid="analysis-pipeline-page"');
       expect(html).toContain("Alex Example");
       expect(html).toContain("What Mindprint scans for");
-      expect(html).toContain("Source");
+      expect(html).toContain("Text sources");
       expect(html).toContain("Evidence signals");
       expect(html.match(/class="ms-pipeline-step"/g)).toHaveLength(10);
     }
