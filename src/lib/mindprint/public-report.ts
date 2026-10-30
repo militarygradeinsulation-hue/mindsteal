@@ -64,7 +64,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
   }));
   // A single attributable sentence still deserves a useful, honest preview.
   // Keyword rules may identify zero/one signal even when a source was retrieved.
-  const basicEvidenceHighlights = m.evidence
+  const basicEvidenceHighlights = mp.evidence
     .filter(e => e.rawExcerpt.trim().length >= 20)
     .map(e => ({
       label: "Observed " + e.category + " language",
