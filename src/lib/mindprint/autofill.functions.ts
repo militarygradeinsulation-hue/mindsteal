@@ -1,12 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
+import { fetchLinkedInPhoto } from "./photo.functions";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
   ok: boolean; error?: string;
   name: string; role: string; company: string; headline: string; about: string;
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
+  /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
+  photoUrl: string | null;
 };
 
 const FC = "https://api.firecrawl.dev/v2";
