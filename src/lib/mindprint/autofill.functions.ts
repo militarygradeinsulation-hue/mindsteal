@@ -138,7 +138,11 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   .validator((d) => z.object({
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
   }).parse(d))
-  .handler(async ({ data }): Promise<AutofillResult> => runPublicSourceEnrichment(data.url));
+  .handler(async ({ data }): Promise<AutofillResult> => {
+    const { getGateUser } = await import("../gate.server");
+    if (!(await getGateUser())) return empty("Unlock your workspace to use this scan. Public previews are available on the homepage.");
+    return runPublicSourceEnrichment(data.url);
+  });
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
 export async function runPublicSourceEnrichment(inputUrl: string): Promise<AutofillResult> {
