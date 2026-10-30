@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  PUBLIC_ORIGIN, PUBLIC_NAME, homepageStructuredData, faqStructuredData,
+  jsonLd, mindprintFAQ,
+} from "../src/lib/mindprint/public-seo";
+
+const file = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+
+describe("public Mindprint SEO and AEO", () => {
+  it("uses one consistent public canonical site for sitemap, schema and FAQ", () => {
+    const sitemap = file("public/sitemap.xml");
+    expect(sitemap.startsWith('<?xml version="1.0"')).toBe(true);
+    for (const url of ["/", "/methodology", "/how-it-works", "/privacy", "/purchase-info"]) {
+      expect(sitemap).toContain("<loc>" + PUBLIC_ORIGIN + url + "</loc>");
+    }
+    expect(sitemap).not.toContain("/api/");
+    expect(sitemap).not.toContain("/reports/");
+    expect(sitemap).not.toContain("/brief/");
+    expect(sitemap).not.toContain("token=");
+  });
+  it("exposes source-grounded application identity and accurate free and paid pricing", () => {
+    const json = JSON.parse(jsonLd(homepageStructuredData)) as {
+      "@graph": Array<{ "@type": string; name?: string; offers?: {price: string}; provider?: unknown; }>
+    };
+    const app = json["@graph"].find(node => node["@type"] === "WebApplication");
+    const service = json["@graph"].find(node => node["@type"] === "Service");
+    expect(app?.name).toBe(PUBLIC_NAME);
+    expect(app?.offers?.price).toBe("0");
+    expect(service?.offers?.price).toBe("20");
+    expect(json["@graph"].find(node => node["@type"] === "Organization")?.name).toBe("Aetheris Technology");
+    expect(JSON.stringify(json)).not.toContain("aggregateRating");
+  });
+  it("all FAQ answers in structured data come from the same visible content", () => {
+    const faq = JSON.parse(jsonLd(faqStructuredData)) as {
+      "@type": string; mainEntity: Array<{name: string; acceptedAnswer: {text:string}}>
+    };
+    expect(faq["@type"]).toBe("FAQPage");
+    expect(faq.mainEntity.length).toBe(mindprintFAQ.length);
+    faq.mainEntity.forEach((item, i) => {
+      expect(item.name).toBe(mindprintFAQ[i].question);
+      expect(item.acceptedAnswer.text).toBe(mindprintFAQ[i].answer);
+    });
+    expect(mindprintFAQ.some(x => x.answer.includes("does not read thoughts"))).toBe(true);
+  });
+  it("allows publicly useful content but discourages crawling confidential routes", () => {
+    const robots = file("public/robots.txt");
+    expect(robots).toContain("Sitemap: " + PUBLIC_ORIGIN + "/sitemap.xml");
+    for (const restricted of ["/api/","/reports/","/brief/","/unlock","/overview"]) {
+      expect(robots).toContain("Disallow: " + restricted);
+    }
+    expect(robots).toContain("Allow: /");
+    const app = file("src/routes/_app.tsx");
+    const reports = file("src/routes/reports.$id.tsx");
+    expect(app).toContain('name: "robots", content: "noindex');
+    expect(reports).toContain('name: "robots", content: "noindex');
+  });
+});
