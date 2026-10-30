@@ -13,7 +13,7 @@ export type AutofillResult = {
 };
 
 const FC = "https://api.firecrawl.dev/v2";
-const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null });
+const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null, photoUrl: null });
 
 type Hit = { url: string; title?: string; description?: string; markdown?: string };
 // Rotates through configured Firecrawl keys: when one runs out of credits (402), the next key takes over automatically.
@@ -183,8 +183,13 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 
     try {
       const t1 = Date.now();
-      const x = await extract(docs.slice(0, 22), data.url, aiKey);
-      console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length}`);
+      // Fetch the exact public profile's headshot in parallel with the AI pass.
+      // One bounded HTTPS metadata read; no extra Firecrawl or AI cost. Non-fatal.
+      const [x, photoUrl] = await Promise.all([
+        extract(docs.slice(0, 22), data.url, aiKey),
+        fetchLinkedInPhoto(data.url).catch(() => null),
+      ]);
+      console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");
       const inDoc = (q: string, i: number) => q.trim().length > 12 && !!docNorm[i]?.includes(norm(q).slice(0, 120));
