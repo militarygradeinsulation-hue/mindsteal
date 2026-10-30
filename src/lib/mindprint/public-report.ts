@@ -2,6 +2,8 @@ import type { AutofillResult } from "./autofill.functions";
 import type { SourceDocument, SourceType, Mindprint } from "./types";
 import { extractEvidence } from "./extract";
 import { buildModel } from "./model";
+import { meetingBrief } from "./generators";
+import { ANALYSIS_PIPELINE_STAGES } from "./analysis-pipeline";
 
 export const PRICE_CENTS = 2000;
 export const PREVIEW_EXPIRY_HOURS = 48;
@@ -42,6 +44,7 @@ export function fromEnrichment(url: string, data: AutofillResult, at: string): M
 export function createPublicReport(id: string, url: string, data: AutofillResult, at: string) {
   const mp = fromEnrichment(url, data, at);
   const m = buildModel(mp);
+  const meeting = meetingBrief(m,mp,"");
   const dimensions = [
     ...m.thinking.filter(d=>d.claim.evidence.length).map(d=>({label:d.label, claim:d.claim})),
     ...m.trust.filter(d=>d.claim.evidence.length).map(d=>({label:d.label, claim:d.claim})),
@@ -70,6 +73,16 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     p("Source-backed text documents: " + mp.sources.length + " · Evidence signals: " + m.evidenceCount + " · Evidence confidence: " + preview.confidence),
     h("Observed thinking and communication"),
     ...dimensions.slice(0, 14).map(d => "<section style='padding:12px;border:1px solid #40332c;margin:12px 0'><strong>" + escapeHtml(d.label) + "</strong>" + p(d.claim.statement) + p("Evidence: " + brief(d.claim.evidence[0].rawExcerpt, 320)) + "<small style='color:#a9a09c'>" + escapeHtml(d.claim.evidence[0].sourceName) + "</small></section>"),
+    h("Communication architecture"),
+    ...m.spectrum.filter(d => d.claim.evidence.length > 0).map(d => p(d.left + " vs " + d.right + ": " + d.claim.statement + " (" + d.claim.confidence.label + "; " + d.claim.evidence.length + " evidence record(s)).")),
+    h("Decision architecture"),
+    p("The patterns below are inferences from language, not direct observations of real decisions."),
+    ...m.decisionTraits.filter(d=>d.claim.evidence.length > 0).map(d => p(d.label + ": " + d.value + " · " + d.claim.evidence.length + " supporting record(s).")),
+    h("Trust and proof signals"),
+    ...m.trust.filter(t=>t.claim.evidence.length > 0).slice(0, 8).map(t => p(t.label + ": " + t.claim.evidence.length + " record(s) · evidence confidence " + t.claim.confidence.label)),
+    ...m.proof.filter(t=>t.claim.evidence.length > 0).slice(0, 6).map(t => p("Proof format mentioned: " + t.label + " · " + t.claim.evidence.length + " record(s)")),
+    h("Evidence distribution"),
+    ...m.attention.categories.slice(0, 12).map(c => p(c.category + ": " + c.count + " observed evidence record(s).")),
     h("Professional background"),
     ...(mp.dossier?.summary ? [p(mp.dossier.summary)] : []),
     ...(mp.dossier?.career || []).slice(0, 8).map(c => p(c.title + " · " + c.organization + (c.years ? " · " + c.years : ""))),
@@ -107,6 +120,15 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     p("What information makes an important decision easier for you?"),
     p("Where do misunderstandings tend to happen during a team handoff?"),
     p("What would change your mind about a proposed solution?"),
+    h("Conversation and meeting preparation"),
+    p("These are proposed questions and framing strategies to test directly, not predictions of how this person will respond."),
+    ...meeting.read.slice(0, 4).map(p),
+    ...meeting.leadWith.slice(0, 3).map(x => p("Potential opening: " + x)),
+    ...meeting.askThem.slice(0, 5).map(x => p("Question to ask: " + x)),
+    ...meeting.proof.slice(0, 5).map(x => p("Consider bringing: " + x)),
+    h("Methodology and confidence"),
+    ...ANALYSIS_PIPELINE_STAGES.map((step,i) => p(String(i + 1).padStart(2,"0") + ". " + step)),
+    p("Signal and confidence values describe this sampled record. They are not standardized psychological measures, verified probabilities, or a substitute for real meetings and performance evidence."),
     h("Source record"),
     ...mp.sources.map(s => p(s.name + (s.url ? " · " + s.url : "") + "\n" + brief(s.text, 580))),
     h("Research limitations"),
