@@ -40,6 +40,7 @@ import { Route as AppAccountsNameRouteImport } from './routes/_app.accounts.$nam
 import { Route as AppMindprintsIndexRouteImport } from './routes/_app.mindprints.index'
 import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$id'
 import { Route as ApiPublicImportRouteImport } from './routes/api/public/import'
+import { Route as ApiPublicMindprintRouteImport } from './routes/api/public/mindprint'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -196,6 +197,13 @@ const ApiPublicImportRoute = ApiPublicImportRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 
+
+const ApiPublicMindprintRoute = ApiPublicMindprintRouteImport.update({
+  id: '/api/public/mindprint',
+  path: '/api/public/mindprint',
+  getParentRoute: () => rootRouteImport,
+} as any)
+
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/methodology': typeof MethodologyRoute
@@ -225,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
+  '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/accounts/': typeof AppAccountsIndexRoute
   '/mindprints/': typeof AppMindprintsIndexRoute
 }
@@ -257,6 +266,7 @@ export interface FileRoutesByTo {
   '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
+  '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/accounts': typeof AppAccountsIndexRoute
   '/mindprints': typeof AppMindprintsIndexRoute
 }
@@ -291,6 +301,7 @@ export interface FileRoutesById {
   '/_app/accounts/$name': typeof AppAccountsNameRoute
   '/_app/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
+  '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/_app/accounts/': typeof AppAccountsIndexRoute
   '/_app/mindprints/': typeof AppMindprintsIndexRoute
 }
@@ -325,6 +336,7 @@ export interface FileRouteTypes {
     | '/accounts/$name'
     | '/mindprints/$id'
     | '/api/public/import'
+    | '/api/public/mindprint'
     | '/accounts/'
     | '/mindprints/'
   fileRoutesByTo: FileRoutesByTo
@@ -357,6 +369,7 @@ export interface FileRouteTypes {
     | '/accounts/$name'
     | '/mindprints/$id'
     | '/api/public/import'
+    | '/api/public/mindprint'
     | '/accounts'
     | '/mindprints'
   id:
@@ -390,6 +403,7 @@ export interface FileRouteTypes {
     | '/_app/accounts/$name'
     | '/_app/mindprints/$id'
     | '/api/public/import'
+    | '/api/public/mindprint'
     | '/_app/accounts/'
     | '/_app/mindprints/'
   fileRoutesById: FileRoutesById
@@ -406,6 +420,7 @@ export interface RootRouteChildren {
   BriefTokenRoute: typeof BriefTokenRoute
   ReportsIdRoute: typeof ReportsIdRoute
   ApiPublicImportRoute: typeof ApiPublicImportRoute
+  ApiPublicMindprintRoute: typeof ApiPublicMindprintRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -627,6 +642,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicImportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/mindprint': {
+      id: '/api/public/mindprint'
+      path: '/api/public/mindprint'
+      fullPath: '/api/public/mindprint'
+      preLoaderRoute: typeof ApiPublicMindprintRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -690,6 +712,7 @@ const rootRouteChildren: RootRouteChildren = {
   BriefTokenRoute: BriefTokenRoute,
   ReportsIdRoute: ReportsIdRoute,
   ApiPublicImportRoute: ApiPublicImportRoute,
+  ApiPublicMindprintRoute: ApiPublicMindprintRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
