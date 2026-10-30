@@ -28,7 +28,9 @@ const typeFrom = (s: string): SourceType => s === "linkedin" ? "linkedin_manual"
 export function fromEnrichment(url: string, data: AutofillResult, at: string): Mindprint {
   const sources: SourceDocument[] = (data.sources || []).filter(s => s.excerpts.some(e => e.trim().length >= 20)).slice(0, 14).map((s,i) => ({
     id: "public-" + i, type: typeFrom(s.kind), name: brief(s.title || s.url, 120), url: s.url,
-    date: at.slice(0, 10), observationType: "observed", reliability: s.kind === "linkedin" ? .75 : .65,
+    date: "", // Search access time is NOT the original publication date.
+    observationType: s.title.startsWith("User-provided profile text") ? "user_provided" : "observed",
+    reliability: s.kind === "linkedin" ? .75 : .65,
     text: s.excerpts.filter(x => x.trim().length >= 20).slice(0, 5).join("\n\n"),
   }));
   return {
