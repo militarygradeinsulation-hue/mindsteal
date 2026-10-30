@@ -1,14 +1,24 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /reports/
+Disallow: /brief/
+Disallow: /unlock
+Disallow: /overview
+Disallow: /mindprints
+Disallow: /accounts
+Disallow: /company-mindprint
+Disallow: /companies
+Disallow: /compare
+Disallow: /evidence
+Disallow: /map
+Disallow: /messages
+Disallow: /prep
+Disallow: /reply
+Disallow: /settings
+Disallow: /search
+Disallow: /simulator
+Disallow: /integrations
+Disallow: /onboarding
+
+Sitemap: https://mindsteal.lovable.app/sitemap.xml

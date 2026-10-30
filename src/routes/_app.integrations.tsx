@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { publicStorefrontReadiness } from "@/lib/mindprint/public-commerce.functions";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader, Panel, btnGhost, btnPrimary, useAllModels } from "@/components/mp/kit";
@@ -25,6 +27,13 @@ function Integrations() {
   const list = useStore((s) => s.integrations);
   const all = useAllModels();
   const [open, setOpen] = useState<Integration | null>(null);
+  const getReadiness = useServerFn(publicStorefrontReadiness);
+  const [readiness, setReadiness] = useState<Awaited<ReturnType<typeof getReadiness>> | null>(null);
+  useEffect(() => {
+    let current = true;
+    void getReadiness().then((value) => { if (current) setReadiness(value); }).catch(() => { if (current) setReadiness(null); });
+    return () => { current = false; };
+  }, [getReadiness]);
   const cats = Array.from(new Set(list.map((i) => i.category)));
   const set = (id: string, status: Integration["status"]) => {
     setState((s) => ({ ...s, integrations: s.integrations.map((i) => i.id === id ? { ...i, status, lastSync: status === "demo_connected" ? new Date().toISOString() : undefined } : i) }));
@@ -34,6 +43,44 @@ function Integrations() {
     <div>
       <PageHeader eyebrow="Workflow" title="Integrations" description="Live connections require authorization by a workspace admin. Demo mode simulates connected states so every workflow can be tested." />
       <div className="space-y-8">
+        <Panel title="Public Mindprint storefront | scan → pay → email">
+          {!readiness ? <p className="text-sm text-fg-muted">Checking live server integration readiness...</p> :
+            !readiness.authorized ? <p className="text-sm text-fg-muted">Only the site owner can view production purchase readiness.</p> :
+            <div className="space-y-4">
+              <p className="text-xs leading-6 text-fg-muted">These checks read server-side configuration and aggregate order status, not secrets. A configured provider still requires a successful transaction test.</p>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  ["Database", readiness.databaseReachable],
+                  ["Public search", readiness.configured.firecrawl],
+                  ["AI analysis", readiness.configured.ai],
+                  ["Secure session", readiness.configured.sessions],
+                  ["Stripe API", readiness.configured.stripe],
+                  ["Stripe webhook", readiness.configured.stripeWebhook],
+                  ["Resend email", readiness.configured.resend],
+                  ["Sender address", readiness.configured.verifiedSenderConfigured],
+                ].map(([label, enabled]) => (
+                  <div key={String(label)} className="flex flex-wrap items-center justify-between gap-2 border border-line bg-black p-3 text-xs">
+                    <span>{label}</span>
+                    <span className={enabled ? "text-signal-ok" : "text-amber"}>{enabled ? "Configured" : "Needs setup"}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-3 text-xs">
+                <span>Public scanning: <strong className={readiness.scanReady ? "text-signal-ok" : "text-amber"}>{readiness.scanReady ? "Ready" : "Not fully ready"}</strong></span>
+                <span>Checkout and delivery: <strong className={readiness.checkoutReady ? "text-signal-ok" : "text-amber"}>{readiness.checkoutReady ? "Configured; test required" : "Not enabled"}</strong></span>
+                <span>Orders delivered: <strong>{readiness.counts.delivered}</strong></span>
+                <span>Delivery failures: <strong>{readiness.counts.delivery_failed}</strong></span>
+                <span>Unfinished orders: <strong>{readiness.counts.checkout + readiness.counts.paid + readiness.counts.delivering}</strong></span>
+              </div>
+              <p className="text-xs leading-6 text-fg-muted">The demo connector cards below do not activate real Stripe, email, Firecrawl, or LinkedIn access.</p>
+              <div className="flex flex-wrap gap-4 text-xs text-amber">
+                <a href="https://lovable.dev/projects/079f0929-6b92-4a8a-b9c7-b3278d4a8006" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">Open Lovable project settings</a>
+                <a href="https://docs.lovable.dev/integrations/stripe" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">Stripe setup</a>
+                <a href="https://docs.lovable.dev/integrations/resend" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">Resend setup</a>
+              </div>
+            </div>
+          }
+        </Panel>
         {cats.map((c) => (
           <div key={c}>
             <div className="eyebrow mb-3">{c}</div>

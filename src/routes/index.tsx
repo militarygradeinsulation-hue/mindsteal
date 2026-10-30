@@ -5,17 +5,22 @@ import { Logo } from "@/components/mp/shell";
 import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import OptionWheel from "@/components/ui/option-wheel";
+import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Mindprint Software by Aetheris | Free LinkedIn Preview" },
-      { name: "description", content: "Get a free evidence-based preview from public professional information. Unlock a deeper report for a one-time $20 payment." },
+      { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
+      { name: "description", content: "Scan an authorized LinkedIn URL for a free, evidence-backed professional communication preview. A detailed Mindprint report is $20 when enough source material is available." },
       { property: "og:title", content: "Mindprint Software by Aetheris" },
-      { property: "og:description", content: "See evidence-backed communication and decision patterns in a free preview." },
+      { property: "og:description", content: "Try a free, source-aware LinkedIn profile scan. Review the evidence, then unlock a $20 full intelligence report when supported." },
+      { property: "og:url", content: PUBLIC_ORIGIN + "/" },
+      { property: "og:site_name", content: "Mindprint Software by Aetheris" },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
     ],
+    links: [{ rel: "canonical", href: PUBLIC_ORIGIN + "/" }],
+    scripts: [{ type: "application/ld+json", children: jsonLd(homepageStructuredData) }],
   }),
   component: Landing,
 });
@@ -196,7 +201,10 @@ function Landing() {
         <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
           <Logo small />
           <div className="flex flex-wrap items-center gap-5 font-mono text-[10px] uppercase tracking-[.12em]">
+            <Link to="/how-it-works" className="hover:text-white">How it works / FAQ</Link>
             <Link to="/methodology" className="hover:text-white">Methodology</Link>
+            <Link to="/privacy" className="hover:text-white">Privacy</Link>
+            <Link to="/purchase-info" className="hover:text-white">Payment & delivery</Link>
             <Link to="/overview" className="hover:text-white">Workspace</Link>
             <a href="#try-mindprint" className="flex items-center gap-1 hover:text-white">Back to scan <ArrowDown size={12} className="rotate-180" /></a>
           </div>

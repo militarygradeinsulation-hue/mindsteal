@@ -114,7 +114,7 @@ export function PublicScanFunnel() {
     <div className="grid gap-10 lg:grid-cols-[1fr_.96fr]">
       <div className="flex flex-col">
         <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Start with one link</span></div>
-        <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h2>
+        <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h1>
         <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your LinkedIn URL. Mindprint checks public professional sources linked to that profile and gives you a free, evidence-backed preview. A deeper report costs $20 only when enough material is available.</p>
         <form onSubmit={startScan} className="mt-8 space-y-4">
           <label htmlFor="public-linkedin-url" className="block font-mono text-xs uppercase tracking-wider text-white">Your LinkedIn profile URL</label>
