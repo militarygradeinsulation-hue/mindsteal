@@ -34,3 +34,30 @@ export function mergeReports(remote: ReportVersion[], local: ReportVersion[]): R
   }
   return [...reports.values()];
 }
+
+export type ReportFormat = "quick" | "full";
+/** Missing/legacy format always renders the Full Report. */
+export const reportFormat = (r: Pick<ReportVersion, "format">): ReportFormat => r.format === "quick" ? "quick" : "full";
+
+/** Append a new report version; never mutates or replaces prior reports or Mindprints. */
+export function addReportVersion(state: AppState, input: { id: string; mindprintId: string; format: ReportFormat; now: string; overall: number; evidenceCount: number }): AppState {
+  const version = Math.max(0, ...state.reports.filter((r) => r.mindprintId === input.mindprintId).map((r) => r.version)) + 1;
+  const report: ReportVersion = { id: input.id, mindprintId: input.mindprintId, version, createdAt: input.now, overall: input.overall, evidenceCount: input.evidenceCount, format: input.format };
+  return { ...state, reports: [report, ...state.reports] };
+}
+
+export const MINDSET_SECTIONS = [
+  ["coreBeliefs", "Core beliefs"], ["mentalModels", "Mental models"], ["valuesHierarchy", "Values hierarchy"], ["vocabulary", "Vocabulary"],
+  ["communicationRules", "Communication rules"], ["decisionHeuristics", "Decision heuristics"], ["persuadedBy", "Persuaded by"], ["turnedOffBy", "Turned off by"],
+] as const;
+
+/** Quick Report content built only from saved dossier data. */
+export function quickReportContent(dossier: import("./dossier").Dossier | undefined) {
+  const inferences = (dossier?.inferences ?? []).filter((i) => i && i.claim).map((i) => ({
+    ...i, chain: i.chain ?? [], supporting: i.supporting ?? [], contradicting: i.contradicting ?? [],
+    probability: typeof i.probability === "number" && Number.isFinite(i.probability) ? i.probability : null,
+  }));
+  const mindset = MINDSET_SECTIONS.map(([key, label]) => ({ key, label, items: (dossier?.mindset?.[key] ?? []).filter((x) => typeof x === "string" && x.trim()) }))
+    .filter((s) => s.items.length);
+  return { inferences, mindset };
+}

@@ -13,6 +13,7 @@ import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { GOALS, type Goal, type Mindprint, type StakeholderRole } from "@/lib/mindprint/types";
 import { SCORING } from "@/lib/mindprint/scoring";
 import { cn } from "@/lib/utils";
@@ -54,10 +55,10 @@ function Profile() {
     navigator.clipboard?.writeText(link).catch(() => {});
     audit("Created read-only briefing link", mp.subject.name); toast.success("Read-only briefing link copied.", { description: link });
   };
-  const report = () => {
+  const report = (format: ReportFormat = "full") => {
     const rid = uid("rep");
-    setState((s) => ({ ...s, reports: [{ id: rid, mindprintId: mp.id, version: s.reports.filter((r) => r.mindprintId === mp.id).length + 1, createdAt: new Date().toISOString(), overall: m.overall.score, evidenceCount: m.evidenceCount }, ...s.reports] }));
-    audit("Generated report", mp.subject.name); navigate({ to: "/reports/$id", params: { id: rid } });
+    setState((s) => addReportVersion(s, { id: rid, mindprintId: mp.id, format, now: new Date().toISOString(), overall: m.overall.score, evidenceCount: m.evidenceCount }));
+    audit(format === "quick" ? "Generated quick report" : "Generated report", mp.subject.name); navigate({ to: "/reports/$id", params: { id: rid } });
   };
   const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
@@ -73,6 +74,10 @@ function Profile() {
               <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="hover:text-amber">{mp.subject.company}</Link>
               {mp.subject.linkedinUrl && <> · <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer" className="hover:text-amber">LinkedIn (reference)</a></>} · Goal: {mp.goal} · {mp.depth}
             </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className={btnPrimary} onClick={() => report("quick")}><FileText className="h-4 w-4" />Quick Report</button>
+              <button className={btnGhost} onClick={() => report("full")}><FileText className="h-4 w-4" />Full Report</button>
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -83,7 +88,6 @@ function Profile() {
           <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
           <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting transcript</button>
           <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge the Model</button>
-          <button className={btnPrimary} onClick={report}><FileText className="h-4 w-4" />Generate report</button>
         </div>
       </div>
 
