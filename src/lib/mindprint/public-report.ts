@@ -11,6 +11,9 @@ export type PublicPreview = {
   id: string; name: string; role: string; company: string; url: string;
   sourceCount: number; evidenceCount: number; confidence: string;
   highlights: { label: string; observation: string; evidence: string; source: string }[];
+  coverage: "not_retrieved" | "limited" | "report_ready";
+  unlockEligible: boolean;
+  nextStep: string;
   limitation: string; createdAt: string;
 };
 export function normalizeLinkedIn(value: string): string | null {
@@ -25,7 +28,7 @@ export function normalizeLinkedIn(value: string): string | null {
 /** Require attributable public material from the EXACT provided profile, not a namesake. */
 export function hasMatchingLinkedInSource(url: string, result: Pick<AutofillResult,"sources">): boolean {
   const normalized = normalizeLinkedIn(url);
-  return !!normalized && result.sources.some(s => s.kind === "linkedin" && normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20));
+  return !!normalized && result.sources.some(s => normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20));
 }
 export function escapeHtml(x: string): string {
   return x.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
@@ -55,14 +58,42 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     ...m.trust.filter(d=>d.claim.evidence.length).map(d=>({label:d.label, claim:d.claim})),
     ...m.spectrum.filter(d=>d.claim.evidence.length).map(d=>({label:d.left + " / " + d.right, claim:d.claim})),
   ];
-  const highlights = dimensions.slice(0, 5).map(d=>({
-    label: d.label, observation: brief(d.claim.statement || d.label, 180), evidence: brief(d.claim.evidence[0].rawExcerpt, 240), source: d.claim.evidence[0].sourceName
+  const dimensionHighlights = dimensions.slice(0, 5).map(d=>({
+    label: d.label, observation: brief(d.claim.statement || d.label, 180),
+    evidence: brief(d.claim.evidence[0].rawExcerpt, 240), source: d.claim.evidence[0].sourceName,
   }));
+  // A single attributable sentence still deserves a useful, honest preview.
+  // Keyword rules may identify zero/one signal even when a source was retrieved.
+  const basicEvidenceHighlights = mp.evidence
+    .filter(e => e.rawExcerpt.trim().length >= 20)
+    .map(e => ({
+      label: "Observed " + e.category + " language",
+      observation: "This source contains professional language about " + e.category + ". More samples are needed to establish a repeated pattern.",
+      evidence: brief(e.rawExcerpt, 240), source: e.sourceName,
+    }));
+  const sourceExcerptHighlights = mp.sources
+    .filter(src => src.text.trim().length >= 20)
+    .map(src => ({
+      label: "Professional source found",
+      observation: "An attributable text sample is available, but it has not established a dependable communication pattern.",
+      evidence: brief(src.text, 240), source: src.name,
+    }));
+  const candidates = [...dimensionHighlights, ...basicEvidenceHighlights, ...sourceExcerptHighlights];
+  const highlights = candidates.filter((h,i) => candidates.findIndex(x => x.evidence === h.evidence) === i).slice(0, 2);
+  const unlockEligible = mp.sources.length > 0 && m.evidenceCount >= 3;
+  const coverage: PublicPreview["coverage"] =
+    !mp.sources.length ? "not_retrieved" : unlockEligible ? "report_ready" : "limited";
+  const nextStep = coverage === "not_retrieved"
+    ? "LinkedIn may restrict public profile content. Paste your About section or a few professional posts to create an evidence-based preview."
+    : coverage === "limited"
+      ? "Your profile has some usable text, but not enough distinct evidence for a full report. Add your About section or a few professional posts to deepen the scan."
+      : "Your preview contains enough observed communication signals to unlock a more detailed evidence-based report.";
   const preview: PublicPreview = {
     id, name: mp.subject.name, role: mp.subject.role, company: mp.subject.company, url,
-    sourceCount: mp.sources.length, evidenceCount: m.evidenceCount, confidence: m.evidenceCount ? m.overall.label : "Insufficient evidence",
-    highlights: highlights.slice(0, 2),
-    limitation: "Professional communication hypotheses from available public sources, not a LinkedIn account connection or psychological assessment. Identity should be confirmed.",
+    sourceCount: mp.sources.length, evidenceCount: m.evidenceCount,
+    confidence: m.evidenceCount ? m.overall.label : "Insufficient evidence",
+    highlights, coverage, unlockEligible, nextStep,
+    limitation: "Professional communication hypotheses from available public or clearly labeled user-provided text. A LinkedIn URL is not a connected account or verified identity; this is not a psychological assessment.",
     createdAt: at,
   };
   const p = (text:string) => "<p style='line-height:1.65;color:#ddd'>" + escapeHtml(text) + "</p>";

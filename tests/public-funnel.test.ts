@@ -29,7 +29,7 @@ describe("public Mindprint storefront", () => {
   it("refuses a similarly named profile as source support", () => {
     expect(hasMatchingLinkedInSource(profile, sample)).toBe(true);
     expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],url:"https://www.linkedin.com/in/another-person"}] })).toBe(false);
-    expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],kind:"company_bio"}] })).toBe(false);
+    expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],kind:"company_bio"}] })).toBe(true); // Verified URL beats a source-kind misclassification
     expect(hasMatchingLinkedInSource(profile, { sources:[] })).toBe(false);
   });
   it("never claims the original source was published when the scan was run", () => {
@@ -54,7 +54,32 @@ describe("public Mindprint storefront", () => {
     expect(r.html).toContain("Triangulated professional hypotheses");
     expect(r.html).toContain("Research limitations");
   });
-  it("escapes arbitrary public-source text before adding it to purchased HTML", () => {
+  it("renders a limited but useful free preview with only one evidence signal", () => {
+    const sparse = { ...sample, sources: [{
+      ...sample.sources[0],
+      excerpts: ["Our team supports other departments with important projects and shared professional work."]
+    }] };
+    const result = createPublicReport("order-sparse",profile,sparse,at);
+    expect(result.preview.sourceCount).toBe(1);
+    expect(result.preview.coverage).toBe("limited");
+    expect(result.preview.unlockEligible).toBe(false);
+    expect(result.preview.nextStep).toMatch(/Add your About section/i);
+    expect(result.preview.highlights.length).toBeGreaterThan(0);
+    expect(result.preview.highlights[0].evidence).toContain("Our team");
+  });
+  it("keeps uncategorized but attributable text visible as a free source excerpt", () => {
+    const generic = { ...sample, sources: [{
+      ...sample.sources[0],
+      excerpts: ["This is a general professional background paragraph describing various responsibilities across several independent projects and assignments."]
+    }] };
+    const result = createPublicReport("order-generic",profile,generic,at);
+    expect(result.preview.coverage).toBe("limited");
+    expect(result.preview.unlockEligible).toBe(false);
+    expect(result.preview.sourceCount).toBe(1);
+    expect(result.preview.highlights[0].label).toBe("Professional source found");
+    expect(result.preview.highlights[0].evidence).toContain("general professional background");
+  });
+    it("escapes arbitrary public-source text before adding it to purchased HTML", () => {
     const value = '<img src=x onerror="alert(1)"> & "quoted"';
     expect(escapeHtml(value)).toBe('&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &quot;quoted&quot;');
     const r = createPublicReport("order-123",profile,{...sample,name:value},at);
@@ -66,5 +91,8 @@ describe("public Mindprint storefront", () => {
     expect(r.preview.evidenceCount).toBe(0);
     expect(r.preview.sourceCount).toBe(0);
     expect(r.preview.confidence).toBe("Insufficient evidence");
+    expect(r.preview.coverage).toBe("not_retrieved");
+    expect(r.preview.unlockEligible).toBe(false);
+    expect(r.preview.nextStep).toMatch(/Paste your About section/i);
   });
 });
