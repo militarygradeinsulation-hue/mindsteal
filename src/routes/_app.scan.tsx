@@ -165,7 +165,7 @@ function Scan() {
     } else {
       id = uid("mp");
       const mp: Mindprint = {
-        id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined },
+        id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) },
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
         dossier: filled?.dossier ?? undefined, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
@@ -238,6 +238,17 @@ function Scan() {
               <input className={inputCls} placeholder="Full name *" value={name} onChange={(e) => setName(e.target.value)} aria-label="Full name" />
               <input className={inputCls} placeholder="Role" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role" />
               <input className={inputCls} placeholder="Company" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Company" />
+            </div>
+            <div className="mt-4 flex items-center gap-3">
+              <SubjectAvatar subject={{ name: name || "?", photoUrl: photoUrl ?? undefined }} className="h-14 w-14 text-base" />
+              <div>
+                <div className="flex flex-wrap gap-2">
+                  <label className={cn(btnGhost, "cursor-pointer py-1 text-xs")}><Upload className="h-3.5 w-3.5" />Upload photo<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { void onPhotoUpload(e.target.files); e.target.value = ""; }} /></label>
+                  {photoUrl && <button className={cn(btnGhost, "py-1 text-xs")} onClick={() => { setPhotoUrl(null); setPhotoSource(null); }}><X className="h-3.5 w-3.5" />Remove photo</button>}
+                </div>
+                <PhotoCredit source={photoSource ?? undefined} />
+                {!photoUrl && <p className="mt-1.5 text-xs text-fg-dim">Optional. Autofill uses the public LinkedIn photo when available; otherwise initials are shown.</p>}
+              </div>
             </div>
             {dup && (
               <div className="mt-4 rounded-sm border border-gold/40 bg-gold/10 p-3 text-sm">
