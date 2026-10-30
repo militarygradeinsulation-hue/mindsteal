@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Fingerprint, X } from "lucide-react";
@@ -11,17 +11,29 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { supabase } from "@/integrations/supabase/client";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
+import { readLocalConversation, saveLocalConversation, sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
 
 const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
 
-const localConversationKey = (mindprintId: string) => `mindprint:assistant:${mindprintId}`;
+/** A chat-level crash must never replace the entire Mindprint profile. */
+class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () => void }, { failed: boolean }> {
+  state = { failed: false };
 
-function readLocalConversation(mindprintId: string): UIMessage[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(localConversationKey(mindprintId)) ?? "[]");
-    return Array.isArray(value) ? value.filter((message): message is UIMessage => !!message && typeof message === "object" && "id" in message && "role" in message && "parts" in message && typeof message.id === "string" && Array.isArray(message.parts)) : [];
-  } catch {
-    return [];
+  static getDerivedStateFromError() { return { failed: true }; }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Ask MINDPRINT widget render failed", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.failed) {
+      return <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 p-5" role="alert">
+        <p className="font-medium text-foreground">The assistant couldn't open.</p>
+        <p className="text-sm text-fg-muted">Your Mindprint and saved notes are unaffected. Close this panel and try again.</p>
+        <Button type="button" variant="outline" onClick={this.props.close}>Close assistant</Button>
+      </div>;
+    }
+    return this.props.children;
   }
 }
 
@@ -31,9 +43,21 @@ export function PersonAssistant({ mp }: { mp: Mindprint }) {
   const [loaded, setLoaded] = useState(false);
   const [initial, setInitial] = useState<UIMessage[]>([]);
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id ?? null));
-    supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
-    return () => data.subscription.unsubscribe();
+    let active = true;
+    let unsubscribe = () => {};
+    try {
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (active) setUserId(session?.user.id ?? null);
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+      void supabase.auth.getUser().then(({ data }) => {
+        if (active) setUserId(data.user?.id ?? null);
+      }).catch(() => { if (active) setUserId(null); });
+    } catch {
+      // Access-code users still have a working local conversation without Supabase auth.
+      if (active) setUserId(null);
+    }
+    return () => { active = false; unsubscribe(); };
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -45,19 +69,30 @@ export function PersonAssistant({ mp }: { mp: Mindprint }) {
       setLoaded(true);
       return () => { active = false; };
     }
-    supabase.from("mindprint_conversations").select("messages").eq("owner_id", userId).eq("mindprint_id", mp.id).maybeSingle().then(({ data, error }) => {
+    const fallback = () => {
       if (!active) return;
-      if (error) toast.error("Could not load the conversation.");
-      const cloud = Array.isArray(data?.messages) ? data.messages.filter((m) => !!m && typeof m === "object" && "id" in m && "role" in m && "parts" in m && typeof m.id === "string" && Array.isArray(m.parts)).map((m) => m as unknown as UIMessage) : [];
-      setInitial(cloud.length ? cloud : local);
+      setInitial(local);
       setLoaded(true);
-    });
+    };
+    try {
+      void supabase.from("mindprint_conversations").select("messages")
+        .eq("owner_id", userId).eq("mindprint_id", mp.id).maybeSingle()
+        .then(({ data, error }) => {
+          if (!active) return;
+          if (error) { fallback(); return; }
+          const cloud = sanitizeChatMessages(data?.messages);
+          setInitial(cloud.length ? cloud : local);
+          setLoaded(true);
+        }).catch(fallback);
+    } catch { fallback(); }
     return () => { active = false; };
   }, [open, userId, mp.id]);
   return <div className="no-print fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
     {open && <section className="mb-3 flex h-[min(650px,calc(100dvh-110px))] w-[min(410px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-line-strong bg-panel shadow-2xl" aria-label={`Ask about ${mp.subject.name}`}>
       <header className="flex shrink-0 items-center gap-3 border-b border-line bg-panel-2 px-4 py-3"><span className="flex size-9 items-center justify-center border border-amber/40 text-amber"><Fingerprint className="size-5" /></span><div className="min-w-0 flex-1"><div className="font-mono text-xs uppercase text-amber">MINDPRINT / Analyst</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div><Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close assistant"><X className="size-4" /></Button></header>
-      {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} />}
+      <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => setOpen(false)}>
+        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} />}
+      </AssistantErrorBoundary>
     </section>}
     <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>
   </div>;
@@ -78,10 +113,13 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   }, onError: (err) => toast.error(err.message || "The assistant could not answer.") });
   useEffect(() => { textarea.current?.focus(); }, [status]);
   useEffect(() => {
-    localStorage.setItem(localConversationKey(mp.id), JSON.stringify(messages));
+    // QuotaExceededError / SecurityError is common in private or storage-limited Safari.
+    // Persistence is best effort; never let it unmount the whole Mindprint page.
+    saveLocalConversation(mp.id, messages);
   }, [messages, mp.id]);
   const busy = status === "submitted" || status === "streaming";
-  const memories = useStore((st) => (st.memories ?? []).filter((x) => x.mindprintId === mp.id));
+  const allMemories = useStore((st) => st.memories);
+  const memories = useMemo(() => (allMemories ?? []).filter((entry) => entry.mindprintId === mp.id), [allMemories, mp.id]);
   const [showMem, setShowMem] = useState(false);
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="shrink-0 border-b border-line px-4 py-2 text-xs">
