@@ -31,6 +31,7 @@ describe("public Mindprint storefront", () => {
     expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],url:"https://www.linkedin.com/in/another-person"}] })).toBe(false);
     expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],kind:"company_bio"}] })).toBe(true); // Verified URL beats a source-kind misclassification
     expect(hasMatchingLinkedInSource(profile, { sources:[] })).toBe(false);
+    expect(hasMatchingLinkedInSource(profile, { sources:[{...sample.sources[0],url:"https://example.com/about",kind:"website",title:"Public website linked to this profile: founder bio",excerpts:["LinkedIn: https://www.linkedin.com/in/jane-example. My professional work includes strategy and automation."]}] })).toBe(true);
   });
   it("never claims the original source was published when the scan was run", () => {
     const mp = fromEnrichment(profile,sample,at);
@@ -47,6 +48,10 @@ describe("public Mindprint storefront", () => {
     expect(r.preview.highlights.length).toBeLessThanOrEqual(2);
     expect(r.preview.sourceCount).toBe(1);
     expect(r.preview.evidenceCount).toBeGreaterThan(0);
+    expect(r.preview.distinctPassages).toBeGreaterThan(0);
+    expect(r.preview.analyzedWords).toBeGreaterThan(0);
+    expect(r.preview.highlights.length).toBeGreaterThan(0);
+    expect(new Set(r.preview.highlights.map(h=>h.evidence)).size).toBe(r.preview.highlights.length);
     expect(r.preview.highlights.every(h=>h.observation.length>0 && h.evidence.length>0)).toBe(true);
     expect(JSON.stringify(r.preview)).not.toContain("report_html");
     expect(r.html).toContain("Executive perspective");
@@ -54,6 +59,42 @@ describe("public Mindprint storefront", () => {
     expect(r.html).toContain("Triangulated professional hypotheses");
     expect(r.html).toContain("Research limitations");
   });
+  it("never presents the same sentence twice as two independent findings", () => {
+    const oneQuote = { ...sample, sources: [{
+      ...sample.sources[0],
+      excerpts: ["I spent 12 years as Co-CEO of two companies, overseeing branding, sales, AI tools and financial results."]
+    }] };
+    const preview = createPublicReport("limited",profile,oneQuote,at).preview;
+    expect(preview.unlockEligible).toBe(false);
+    expect(preview.distinctPassages).toBeLessThanOrEqual(1);
+    expect(preview.highlights).toHaveLength(1);
+    expect(preview.highlights[0].label).not.toBe("Analytical");
+    expect(preview.highlights[0].observation).not.toMatch(/appear in 1 evidence records/i);
+  });
+  it("offers purchase eligibility only after multiple independent supported passages", () => {
+    const long = [
+      "I use metrics and data to assess each project before our team commits resources to implementation.",
+      "In our last business review, I measured results and verified the return on investment across operating teams.",
+      "Our company follows a documented process to evaluate risk and explain decisions before a pilot launch.",
+      "We use evidence from customer conversations to test whether our project improvements are working.",
+      "Operations leaders align with finance and marketing to resolve workflow bottlenecks and reduce recurring costs.",
+      "I lead those reviews with clear milestones, documented outcomes, and a record of what the team has learned.",
+      "The team uses lessons from prior implementations when planning and evaluating new automation projects.",
+    ];
+    const data: AutofillResult = { ...sample, sources: [
+      {...sample.sources[0], excerpts: long.slice(0, 4)},
+      { ...sample.sources[0],kind:"website",url:"https://example.com/jane",title:"Professional site linking to Jane",excerpts:long.slice(4) },
+    ]};
+    const preview = createPublicReport("supported",profile,data,at).preview;
+    expect(preview.sourceCount).toBe(2);
+    expect(preview.analyzedWords).toBeGreaterThan(100);
+    expect(preview.distinctPassages).toBeGreaterThanOrEqual(3);
+    expect(preview.unlockEligible).toBe(true);
+    expect(preview.coverage).toBe("report_ready");
+    expect(preview.highlights.length).toBeLessThanOrEqual(2);
+    expect(new Set(preview.highlights.map(x=>x.evidence)).size).toBe(preview.highlights.length);
+  });
+
   it("renders a limited but useful free preview with only one evidence signal", () => {
     const sparse = { ...sample, sources: [{
       ...sample.sources[0],
