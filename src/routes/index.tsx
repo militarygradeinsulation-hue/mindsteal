@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowDown, ArrowRight, Crosshair, Database, FileCheck2, Fingerprint, ScanLine, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowRight, ChevronDown, Crosshair, Database, FileCheck2, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
+import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import OptionWheel from "@/components/ui/option-wheel";
 
 export const Route = createFileRoute("/")({
@@ -57,124 +58,150 @@ const WHEEL_COPY = [
 function Landing() {
   const [lens, setLens] = useState(0);
   const [output, setOutput] = useState(0);
+  const navigationRef = useRef<HTMLDetailsElement>(null);
+
+  // Opening a compact section by hash must still work for shared URLs and
+  // the existing #lenses, #process and #outputs links.
+  useEffect(() => {
+    const revealHash = () => {
+      const id = window.location.hash.slice(1);
+      if (!["lenses", "process", "outputs", "guardrails"].includes(id)) return;
+      const section = document.getElementById(id) as HTMLDetailsElement | null;
+      if (!section) return;
+      section.open = true;
+    };
+    revealHash();
+    window.addEventListener("hashchange", revealHash);
+    return () => window.removeEventListener("hashchange", revealHash);
+  }, []);
+
+  const openSection = (id: string) => {
+    const section = document.getElementById(id) as HTMLDetailsElement | null;
+    if (section) section.open = true;
+    navigationRef.current?.removeAttribute("open");
+  };
 
   return (
     <div className="min-h-screen bg-black text-white">
       <header className="sticky top-0 z-40 border-b border-[color:var(--accent-border)] bg-black/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-5 py-4">
+        <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-4 md:gap-5 md:px-5">
           <Logo />
-          <nav aria-label="Public navigation" className="ml-auto hidden gap-6 font-mono text-[11px] uppercase tracking-[.12em] text-fg-muted md:flex">
-            <a href="#lenses" className="hover:text-white">Lenses</a>
-            <a href="#process" className="hover:text-white">Method</a>
-            <a href="#outputs" className="hover:text-white">Outputs</a>
-            <Link to="/methodology" className="hover:text-white">Guardrails</Link>
-          </nav>
-          <Link to="/overview" className="ms-action ml-auto shrink-0 px-4 md:ml-3">Existing workspace <ArrowRight size={15}/></Link>
+          <details ref={navigationRef} className="group relative ml-auto">
+            <summary className="ms-action flex cursor-pointer list-none items-center gap-2 px-3 font-mono text-[10px] uppercase tracking-[.12em] text-fg-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d39266] [&::-webkit-details-marker]:hidden">
+              Explore <ChevronDown size={14} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+            </summary>
+            <nav aria-label="Explore Mindprint" className="absolute right-0 top-full z-50 mt-2 w-[min(240px,85vw)] border border-[color:var(--accent-border)] bg-[#0a0a0a] p-1 font-mono text-[11px] uppercase tracking-[.11em] shadow-2xl">
+              <a href="#lenses" onClick={() => openSection("lenses")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Lenses</a>
+              <a href="#process" onClick={() => openSection("process")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Method</a>
+              <a href="#outputs" onClick={() => openSection("outputs")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Outputs</a>
+              <Link to="/methodology" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Guardrails</Link>
+            </nav>
+          </details>
+          <Link to="/overview" className="ms-action shrink-0 px-3 md:px-4">
+            <span className="sm:hidden">Workspace</span>
+            <span className="hidden sm:inline">Existing workspace</span>
+            <ArrowRight size={15} />
+          </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-[1240px] border-x border-[color:var(--accent-border)]">
         <PublicScanFunnel />
 
-        <div className="grid grid-cols-2 border-b border-[color:var(--accent-border)] md:grid-cols-4">
-          {[
-            ["01", "Collect", "Documented input"],
-            ["02", "Observe", "Traceable signals"],
-            ["03", "Model", "Confidence attached"],
-            ["04", "Review", "Human judgment"],
-          ].map(([n,title,sub],i)=><div key={n} className={"min-w-0 p-5 md:p-7 " + (i%4!==3?"border-r border-[color:var(--accent-border)] ":"")}>
-            <div className="ms-stencil-index">{n} / METHOD</div><div className="mt-5 text-lg font-semibold uppercase">{title}</div><p className="mt-1 text-xs text-fg-muted">{sub}</p>
-          </div>)}
-        </div>
-
-        <section id="lenses" className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
-          <div className="ms-stencil-label">001 / signal lenses</div>
-          <div className="my-7 grid items-end gap-8 md:grid-cols-2">
-            <h2 className="ms-stencil-heading text-[clamp(31px,4.2vw,55px)]">What Mindprint reads</h2>
-            <p className="max-w-xl text-sm leading-7 text-fg-muted">The system evaluates observable material, not private thoughts or hidden traits. Each lens is a way to organize professional evidence.</p>
-          </div>
+        <PublicCollapsibleSection id="lenses" number="001" label="Signal lenses" title="Lenses" description="Six ways to understand professional communication, decisions, priorities and trust.">
+          <p className="mb-6 max-w-2xl text-sm leading-7 text-fg-muted">Mindprint organizes observable professional material, not private thoughts or hidden personality traits. Each lens links interpretations back to source evidence.</p>
           <div className="grid gap-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)] md:grid-cols-3">
-            {LENSES.map(l=><article key={l.number} className="group relative flex min-h-52 flex-col bg-black p-6 transition-colors hover:bg-[#101010]">
+            {LENSES.map(l => <article key={l.number} className="group relative flex min-h-44 flex-col bg-black p-6 transition-colors hover:bg-[#101010]">
               <div className="flex justify-between font-mono text-[11px] uppercase tracking-[.12em] text-fg-dim"><span>{l.number} / {l.tag}</span><Crosshair size={14}/></div>
               <h3 className="mt-auto pt-8 text-xl font-semibold uppercase tracking-tight">{l.title}</h3>
               <p className="mt-3 text-xs leading-6 text-fg-muted">{l.detail}</p>
             </article>)}
           </div>
-        </section>
+          <div className="mt-10">
+            <div className="ms-stencil-label mb-4">Interactive lens selector</div>
+            <div className="grid overflow-hidden border border-[color:var(--accent-border)] md:grid-cols-2">
+              <div className="relative h-[300px] border-b border-[color:var(--accent-border)] bg-black md:border-b-0 md:border-r">
+                <div aria-hidden="true" className="pointer-events-none absolute left-0 right-0 top-1/2 z-10 h-12 -translate-y-1/2 border-y border-[color:var(--accent-border)] bg-white/10" />
+                <OptionWheel items={WHEEL} defaultSelected={0} fontSize={1.8} spacing={1.75} blur={0.6} fade={0.2} inset={36} onChange={i => setLens(i)} aria-label="Select a Mindprint intelligence lens" />
+              </div>
+              <div className="flex min-h-[280px] flex-col justify-center p-7 md:p-10">
+                <span className="ms-stencil-index">Lens / {String(lens + 1).padStart(2, "0")}</span>
+                <h3 className="ms-stencil-heading mt-6 text-3xl">{WHEEL[lens]}</h3>
+                <p className="mt-5 max-w-md text-sm leading-7 text-fg-muted">{WHEEL_COPY[lens]}</p>
+                <Link to="/scan" className="ms-action ms-action-primary mt-8 w-fit px-5">Start with the record <ArrowRight size={15} /></Link>
+              </div>
+            </div>
+          </div>
+        </PublicCollapsibleSection>
 
-        <section id="process" className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
-          <div className="ms-stencil-label">002 / methodology</div>
-          <h2 className="ms-stencil-heading mb-5 mt-7 text-[clamp(31px,4.2vw,55px)]">From evidence to model.</h2>
-          <p className="mb-10 max-w-2xl text-sm leading-7 text-fg-muted">A documented process, with limitations visible at every step.</p>
+        <PublicCollapsibleSection id="process" number="002" label="Method" title="How Mindprint works" description="Collect. Observe. Model. Review. A transparent process, not a personality quiz.">
+          <div className="mb-8 grid grid-cols-2 border border-[color:var(--accent-border)] md:grid-cols-4">
+            {[
+              ["01", "Collect", "Documented input"],
+              ["02", "Observe", "Traceable signals"],
+              ["03", "Model", "Confidence attached"],
+              ["04", "Review", "Human judgment"],
+            ].map(([n,title,sub],i) => <div key={n} className={"min-w-0 p-5 " + (i < 3 ? "border-r border-[color:var(--accent-border)] " : "")}>
+              <div className="ms-stencil-index">{n} / METHOD</div><div className="mt-5 text-lg font-semibold uppercase">{title}</div><p className="mt-1 text-xs text-fg-muted">{sub}</p>
+            </div>)}
+          </div>
           <div className="grid gap-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)] md:grid-cols-4">
-            {STEPS.map(s=><div key={s.n} className="flex min-h-56 flex-col bg-black p-5">
+            {STEPS.map(s => <div key={s.n} className="flex min-h-48 flex-col bg-black p-5">
               <span className="ms-stencil-index">STEP {s.n}</span>
-              <h3 className="mt-9 text-lg font-semibold uppercase tracking-tight">{s.title}</h3>
+              <h3 className="mt-8 text-lg font-semibold uppercase tracking-tight">{s.title}</h3>
               <p className="mt-3 text-xs leading-6 text-fg-muted">{s.body}</p>
             </div>)}
           </div>
-          <Link to="/methodology" className="ms-action mt-8 inline-flex px-5">Review the full methodology <ArrowRight size={15}/></Link>
-        </section>
+          <Link to="/methodology" className="ms-action mt-7 inline-flex px-5">Full methodology and guardrails <ArrowRight size={15} /></Link>
+        </PublicCollapsibleSection>
 
-        <section className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
-          <div className="ms-stencil-label">003 / interactive lens selector</div>
-          <h2 className="ms-stencil-heading mb-8 mt-7 text-[clamp(31px,4.2vw,55px)]">Change the lens. Keep the evidence.</h2>
-          <div className="grid overflow-hidden border border-[color:var(--accent-border)] md:grid-cols-2">
-            <div className="relative h-[360px] border-b border-[color:var(--accent-border)] bg-black md:border-b-0 md:border-r">
-              <div aria-hidden="true" className="pointer-events-none absolute left-0 right-0 top-1/2 z-10 h-12 -translate-y-1/2 border-y border-[color:var(--accent-border)] bg-white/10"/>
-              <OptionWheel items={WHEEL} defaultSelected={0} fontSize={1.8} spacing={1.75} blur={0.6} fade={0.2} inset={36} onChange={(i)=>setLens(i)} aria-label="Select a Mindprint intelligence lens" />
-            </div>
-            <div className="flex min-h-[300px] flex-col justify-center p-7 md:p-12">
-              <span className="ms-stencil-index">Lens / {String(lens+1).padStart(2,"0")}</span>
-              <h3 className="ms-stencil-heading mt-6 text-3xl md:text-4xl">{WHEEL[lens]}</h3>
-              <p className="mt-5 max-w-md text-sm leading-7 text-fg-muted">{WHEEL_COPY[lens]}</p>
-              <Link to="/scan" className="ms-action ms-action-primary mt-8 w-fit px-5">Start with the record <ArrowRight size={15}/></Link>
-            </div>
-          </div>
-        </section>
-
-        <section id="outputs" className="border-b border-[color:var(--accent-border)] px-5 py-20 md:px-12">
-          <div className="ms-stencil-label">004 / deliverables</div>
-          <h2 className="ms-stencil-heading mb-9 mt-7 text-[clamp(31px,4.2vw,55px)]">Intelligence you can use.</h2>
+        <PublicCollapsibleSection id="outputs" number="003" label="Deliverables" title="Outputs" description="Profiles, full intelligence reports, meeting prep, comparisons and evidence ledgers.">
           <div className="border border-[color:var(--accent-border)]">
             <div className="grid gap-px bg-[color:var(--accent-border)] sm:grid-cols-2 lg:grid-cols-3">
-              {OUTPUTS.map((o,i)=><button key={o.name} type="button" aria-pressed={output===i} onClick={()=>setOutput(i)}
-                className={"min-h-32 bg-black p-5 text-left transition-colors hover:bg-[#171717] "+(output===i?"outline outline-2 -outline-offset-2 outline-[color:var(--accent-burnt)] bg-[#121212]":"")}>
-                <span className="ms-stencil-index">OUTPUT {String(i+1).padStart(2,"0")}</span>
+              {OUTPUTS.map((o,i) => <button key={o.name} type="button" aria-pressed={output === i} onClick={() => setOutput(i)}
+                className={"min-h-32 bg-black p-5 text-left transition-colors hover:bg-[#171717] " + (output===i ? "outline outline-2 -outline-offset-2 outline-[color:var(--accent-burnt)] bg-[#121212]" : "")}>
+                <span className="ms-stencil-index">OUTPUT {String(i + 1).padStart(2, "0")}</span>
                 <div className="mt-6 flex items-end justify-between gap-3 font-mono text-sm font-semibold uppercase"><span>{o.name}</span><ArrowRight size={16}/></div>
               </button>)}
             </div>
             <div className="flex flex-col gap-4 border-t border-[color:var(--accent-border)] bg-[#0f0f0f] p-6 md:flex-row md:items-end md:justify-between">
-              <div><div className="ms-stencil-index">Selected output / {String(output+1).padStart(2,"0")}</div>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-fg-muted">{OUTPUTS[output].copy}</p></div>
+              <div><div className="ms-stencil-index">Selected output / {String(output + 1).padStart(2, "0")}</div><p className="mt-3 max-w-2xl text-sm leading-7 text-fg-muted">{OUTPUTS[output].copy}</p></div>
               <Link to="/overview" className="ms-action shrink-0 px-5">Open the workspace <ArrowRight size={15}/></Link>
             </div>
           </div>
-        </section>
+        </PublicCollapsibleSection>
 
-        <section className="px-5 py-20 md:px-12">
-          <div className="ms-stencil-label">005 / accountable analysis</div>
-          <div className="grid items-end gap-8 md:grid-cols-[1.3fr_.7fr]">
-            <div>
-              <h2 className="ms-stencil-heading text-[clamp(31px,4.2vw,55px)]">The claim is not enough.<span className="block text-fg-muted">Show the evidence.</span></h2>
-              <p className="mt-6 max-w-xl text-sm leading-7 text-fg-muted">Open any supported claim, examine its quoted records, see contradictions and understand what the current data cannot establish. Existing profiles and reports remain available from your workspace.</p>
-            </div>
-            <div className="flex flex-col gap-3">
-              <Link to="/reports" className="ms-action ms-action-primary px-5">View intelligence reports <FileCheck2 size={16}/></Link>
-              <Link to="/evidence" className="ms-action px-5">Review the evidence ledger <Database size={16}/></Link>
-            </div>
+        <PublicCollapsibleSection id="guardrails" number="004" label="Guardrails" title="Responsible intelligence" description="Source traceability, known limits and human review before consequential decisions.">
+          <p className="mb-7 max-w-2xl text-sm leading-7 text-fg-muted">Mindprint does not diagnose people, infer sensitive attributes or promise to predict anyone's decisions. Each supported interpretation is a hypothesis with a path to the evidence and clear areas of uncertainty.</p>
+          <div className="grid gap-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)] md:grid-cols-3">
+            {[
+              ["Evidence before inference", "Each claim should lead back to the professional source that supports it."],
+              ["Confidence, not certainty", "Scores reflect available evidence, not a scientific measurement or prediction."],
+              ["Human judgment matters", "No Mindprint should be the sole basis of hiring, promotion or other major decisions."],
+            ].map(([title, body]) => <div key={title} className="bg-black p-6">
+              <ShieldCheck size={20} className="text-[#d39266]"/>
+              <h3 className="mt-4 font-semibold">{title}</h3>
+              <p className="mt-3 text-xs leading-6 text-fg-muted">{body}</p>
+            </div>)}
           </div>
-        </section>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link to="/methodology" className="ms-action ms-action-primary px-5">Read all guardrails <ArrowRight size={15}/></Link>
+            <Link to="/evidence" className="ms-action px-5">Evidence ledger <Database size={15}/></Link>
+            <Link to="/reports" className="ms-action px-5">Intelligence reports <FileCheck2 size={15}/></Link>
+          </div>
+        </PublicCollapsibleSection>
       </main>
 
-      <footer className="mx-auto flex max-w-[1240px] flex-col gap-5 border-x border-t border-[color:var(--accent-border)] px-5 py-9 text-xs text-fg-muted md:flex-row md:items-center md:justify-between">
-        <Logo small/>
-        <div className="font-mono text-[10px] uppercase tracking-[.12em]">Evidence / Signals / Models / Briefings</div>
-        <div className="flex items-center gap-5 font-mono text-[10px] uppercase tracking-[.12em]">
-          <Link to="/methodology" className="hover:text-white">Methodology</Link>
-          <Link to="/overview" className="hover:text-white">Workspace</Link>
-          <a href="#lenses" className="flex items-center gap-1 hover:text-white">Top <ArrowDown size={12} className="rotate-180"/></a>
+      <footer className="mx-auto max-w-[1240px] border-x border-t border-[color:var(--accent-border)] px-5 py-8 text-xs text-fg-muted md:px-12">
+        <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+          <Logo small />
+          <div className="flex flex-wrap items-center gap-5 font-mono text-[10px] uppercase tracking-[.12em]">
+            <Link to="/methodology" className="hover:text-white">Methodology</Link>
+            <Link to="/overview" className="hover:text-white">Workspace</Link>
+            <a href="#try-mindprint" className="flex items-center gap-1 hover:text-white">Back to scan <ArrowDown size={12} className="rotate-180" /></a>
+          </div>
         </div>
+        <p className="mt-6 border-t border-[color:var(--accent-border)] pt-5 font-mono text-[10px] leading-6 tracking-[.04em] text-fg-muted">{COPYRIGHT_TEXT}</p>
       </footer>
     </div>
   );
