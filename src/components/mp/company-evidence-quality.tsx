@@ -4,17 +4,19 @@ import { deriveCompany } from "@/lib/mindprint/company";
 import { citeMindprint } from "@/lib/mindprint/research/observation-citations";
 import { evidenceCoverage } from "@/lib/mindprint/research/evidence-coverage";
 import { importGoldenEvidence } from "@/lib/mindprint/intelligence/golden-evidence-import";
+import { importWorkflowEvidence } from "@/lib/mindprint/intelligence/workflow-evidence";
 
 /** Evidence quality review; no inferred employee ranking or hidden private context. */
 export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: CompanyWorkspace; mindprints: Mindprint[] }) {
   const summary = useMemo(() => {
     const intelligence = deriveCompany(workspace, mindprints);
     const goldenGraph = importGoldenEvidence(workspace);
+    const workflowGraph = importWorkflowEvidence(workspace);
     const activeReports = (workspace.goldenReports ?? []).filter(r => !r.deletedAt);
     const confirmedLinks = (workspace.relationships ?? []).filter(r => !r.deletedAt && r.status === "confirmed");
     const undocumentedLinks = confirmedLinks.filter(r => !r.evidence?.trim());
     const pending = workspace.members.filter(m => m.consentStatus !== "authorized");
-    return { intelligence, goldenGraph, activeReports, confirmedLinks, undocumentedLinks, pending };
+    return { intelligence, goldenGraph, workflowGraph, activeReports, confirmedLinks, undocumentedLinks, pending };
   }, [workspace, mindprints]);
   const cards = [
     ["Authorized member profiles", summary.intelligence.evidenced, "Members with eligible professional evidence"],
@@ -36,6 +38,11 @@ export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: C
         <div className="font-medium">{report.title}</div><p className="mt-1 text-xs text-fg-muted">Version {report.version} · {report.findings.length} findings · {report.leaks.length} identified leaks</p>
         <p className="mt-2 text-xs text-fg-dim">Imported findings require source review; keyword overlaps alone do not prove causes.</p>
       </article>)}</div>
+    <div className="space-y-3"><h3 className="text-lg">Recorded workflow relationships</h3>
+      <p className="text-xs text-fg-muted">Only explicitly recorded company links appear here. Source notes support a recorded workflow relationship, not assumptions about personal compatibility.</p>
+      {summary.workflowGraph.connections.map(link => { const source = summary.workflowGraph.evidence.find(e => link.evidenceIds.includes(e.id)); const from = workspace.members.find(m => m.id === link.fromRoleId); const to = workspace.members.find(m => m.id === link.toRoleId); return <article key={link.id} className="border border-line p-3"><p className="text-sm">{from?.role || from?.name || "Role"} → {to?.role || to?.name || "Role"}</p><p className="mt-1 text-xs text-fg-muted">{link.kind.replaceAll("_", " ")} · {link.confirmed ? "Documented" : "Unverified"}</p>{source && <p className="mt-2 text-xs text-fg-muted">Source note: {source.excerpt}</p>}</article>; })}
+      {summary.workflowGraph.excluded.map(item => <p key={item.id} className="text-xs text-amber">Needs review: {item.id} · {item.reason}</p>)}
+    </div>
     <div className="space-y-3"><h3 className="text-lg">Golden Report findings awaiting verification</h3>
       <p className="text-xs text-fg-muted">{summary.goldenGraph.findings.length} report-derived hypotheses. A report excerpt is evidence of what the report says, not independent confirmation of the finding.</p>
       {summary.goldenGraph.findings.slice(0, 20).map(f => <article key={f.id} className="border border-line p-3"><p className="text-sm">{f.statement}</p><p className="mt-1 text-xs text-amber">Hypothesis · source review required</p>{f.supportingEvidenceIds.map(id => { const e = summary.goldenGraph.evidence.find(x => x.id === id); return e && <p key={id} className="mt-1 text-xs text-fg-muted">{e.sourceLabel}: {e.excerpt}</p>; })}</article>)}
