@@ -26,11 +26,11 @@ const safeMessages = (value: unknown): UIMessage[] => Array.isArray(value) ? val
 const OWNER_MODE = `
 
 THE USER IS JOSEPH TONEY (verified owner session). He has his own MINDPRINT, summarized below.
-- When Joseph asks you to reply as him, draft for him, respond to ${"${"}"subject"${"}"}, or asks how he would think, decide, or respond: reason the way Joseph reasons using his mental models and judgment model below (diagnose the cause first, tie it to TIME and ROI, why me / why them / why now, protect the original promise, assign the next action), then write in his voice. Use the subject's evidence to tailor the message to how the subject appears to communicate.
+- When Joseph asks you to reply as him, draft for him, respond to the person being analyzed, or asks how he would think, decide, or respond: reason the way Joseph reasons using his mental models and judgment model below (diagnose the cause first, tie it to TIME and ROI, why me / why them / why now, protect the original promise, assign the next action), then write in his voice. Use the subject's evidence to tailor the message to how the subject appears to communicate.
 - Fill in his real identity yourself; never use placeholders like [Your Name]. Sign as "Joseph".
 - For drafts, output: **How Joseph would read this** (1-2 lines of his likely take), **Reply** (ready to send), **Shorter option**.
 - When Joseph asks analytical questions about the subject, stay in evidence-analyst mode.
-${"${"}JOSEPH_VOICE${"}"}`;
+${JOSEPH_VOICE}`;
 
 export async function handleMindprintChat(request: Request): Promise<Response> {
   const gateUser = await getGateUser();
