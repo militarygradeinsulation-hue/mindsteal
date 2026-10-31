@@ -143,19 +143,14 @@ export async function handleReportChat(request: Request): Promise<Response> {
   if (!access) return response(scope === "vault"
     ? "This report is not available in your unlocked workspace. Open it from Reports and retry."
     : "The paid report link is invalid or has expired.", scope === "vault" ? 403 : 404);
-  if (access.context.evidenceCount === 0 && mode !== "life") {
-    // General scenario planning is still possible, but never claim an
-    // evidence-backed interpretation when there are no source signals.
-    // The system prompt handles this distinction.
-  }
+  const key = process.env["LOVABLE_API_KEY"];
+  if (!key) return response("The report assistant is not configured yet.", 503);
   try {
     if (!(await reserveQuestion(access, reportId))) return response("This report has reached its daily question limit. Try again tomorrow.", 429);
   } catch (error) {
     console.error("Report chat quota check failed", error instanceof Error ? error.message : "unknown");
     return response("The assistant is temporarily unavailable.", 503);
   }
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) return response("The report assistant is not configured yet.", 503);
   const run = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   const provider = createOpenAI({
     baseURL: "https://ai.gateway.lovable.dev/v1", apiKey: key,
