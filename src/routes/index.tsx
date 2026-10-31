@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown, Crosshair, Database, FileCheck2, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
+import { BusinessXrayDemo } from "@/components/mp/business-xray-demo";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import OptionWheel from "@/components/ui/option-wheel";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
@@ -100,6 +101,7 @@ function Landing() {
               <a href="#lenses" onClick={() => openSection("lenses")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Lenses</a>
               <a href="#process" onClick={() => openSection("process")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Method</a>
               <a href="#outputs" onClick={() => openSection("outputs")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Outputs</a>
+              <a href="#business-xray-demo" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Business X-Ray demo</a>
               <Link to="/methodology" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Guardrails</Link>
             </nav>
           </details>
@@ -113,6 +115,7 @@ function Landing() {
 
       <main className="mx-auto max-w-[1240px] border-x border-[color:var(--accent-border)]">
         <PublicScanFunnel />
+        <BusinessXrayDemo />
 
         <PublicCollapsibleSection id="lenses" number="001" label="Signal lenses" title="Lenses" description="Six ways to understand professional communication, decisions, priorities and trust.">
           <p className="mb-6 max-w-2xl text-sm leading-7 text-fg-muted">Mindprint organizes observable professional material, not private thoughts or hidden personality traits. Each lens links interpretations back to source evidence.</p>
