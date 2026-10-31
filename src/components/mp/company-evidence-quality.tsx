@@ -5,6 +5,7 @@ import { citeMindprint } from "@/lib/mindprint/research/observation-citations";
 import { evidenceCoverage } from "@/lib/mindprint/research/evidence-coverage";
 import { importGoldenEvidence } from "@/lib/mindprint/intelligence/golden-evidence-import";
 import { importWorkflowEvidence } from "@/lib/mindprint/intelligence/workflow-evidence";
+import { buildCompanyEvidenceGraph } from "@/lib/mindprint/intelligence/company-evidence-graph";
 
 /** Evidence quality review; no inferred employee ranking or hidden private context. */
 export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: CompanyWorkspace; mindprints: Mindprint[] }) {
@@ -12,11 +13,12 @@ export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: C
     const intelligence = deriveCompany(workspace, mindprints);
     const goldenGraph = importGoldenEvidence(workspace);
     const workflowGraph = importWorkflowEvidence(workspace);
+    const combined = buildCompanyEvidenceGraph(workspace);
     const activeReports = (workspace.goldenReports ?? []).filter(r => !r.deletedAt);
     const confirmedLinks = (workspace.relationships ?? []).filter(r => !r.deletedAt && r.status === "confirmed");
     const undocumentedLinks = confirmedLinks.filter(r => !r.evidence?.trim());
     const pending = workspace.members.filter(m => m.consentStatus !== "authorized");
-    return { intelligence, goldenGraph, workflowGraph, activeReports, confirmedLinks, undocumentedLinks, pending };
+    return { intelligence, goldenGraph, workflowGraph, combined, activeReports, confirmedLinks, undocumentedLinks, pending };
   }, [workspace, mindprints]);
   const cards = [
     ["Authorized member profiles", summary.intelligence.evidenced, "Members with eligible professional evidence"],
@@ -30,6 +32,7 @@ export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: C
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label, value, note]) =>
       <article key={label} className="border border-line bg-panel-2 p-4"><div className="text-xs text-fg-muted">{label}</div>
         <div className="mt-2 text-3xl text-amber">{value}</div><p className="mt-2 text-xs text-fg-dim">{note}</p></article>)}</div>
+    <div className="border border-line bg-panel-2 p-4"><h3 className="font-semibold">Combined evidence graph</h3><p className="mt-2 text-sm text-fg-muted">{summary.combined.graph.evidence.length} source records · {summary.combined.graph.findings.length} hypotheses · {summary.combined.graph.connections.length} workflow connections</p><p className="mt-2 text-xs text-fg-muted">{summary.combined.errors.length === 0 ? "No graph reference errors detected" : `${summary.combined.errors.length} graph reference issue(s) require review`}</p>{summary.combined.errors.map((error,i) => <p key={i} className="mt-1 text-xs text-amber">{error}</p>)}</div>
     {summary.pending.length > 0 && <div className="border-l-2 border-amber/60 pl-4 text-sm text-fg-muted">
       {summary.pending.length} member(s) do not have authorized report inclusion. Their private scan content is excluded from company evidence.</div>}
     <div className="space-y-3"><h3 className="text-lg">Golden Report provenance</h3>
