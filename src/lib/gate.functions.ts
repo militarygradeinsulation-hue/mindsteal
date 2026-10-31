@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { useSession } from "@tanstack/react-start/server";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { gateSessionConfig, getGateUser, userCodes, type GateSession } from "./gate.server";
+import { gateSessionConfig, getGateUser, signGateToken, userCodes, type GateSession } from "./gate.server";
 
 const matches = (input: string, expected: string) =>
   timingSafeEqual(createHash("sha256").update(input).digest(), createHash("sha256").update(expected).digest());
@@ -22,7 +22,7 @@ export const unlockSite = createServerFn({ method: "POST" })
     const session = await useSession<GateSession>(gateSessionConfig());
     await session.clear();
     await session.update({ unlocked: true, user });
-    return { ok: true as const };
+    return { ok: true as const, token: signGateToken(user) };
   });
 
 export const lockSite = createServerFn({ method: "POST" }).handler(async () => {
