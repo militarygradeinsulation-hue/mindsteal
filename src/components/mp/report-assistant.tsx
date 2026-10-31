@@ -1,7 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, BriefcaseBusiness, Compass, FileQuestion, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { ArrowUp, FileQuestion, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -106,7 +106,7 @@ function ReportChatConversation({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const transport = useMemo(() => new DefaultChatTransport({
     api: "/api/report-chat",
-    headers: () => {
+    headers: (): Record<string, string> => {
       const gate = scope === "vault" ? readGateToken() : null;
       return gate ? { "x-mp-gate": gate } : {};
     },
