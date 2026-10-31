@@ -27,7 +27,7 @@ export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: C
   return <section aria-labelledby="eq-title" className="min-w-0 space-y-6">
     <div><h2 id="eq-title" className="text-xl">Evidence quality</h2><p className="text-sm text-fg-muted">How much the company view rests on authorized, documented evidence.</p></div>
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label, value, hint]) =>
-      <li key={label} className="glass min-w-0 rounded-lg border border-line p-4"><p className="font-mono text-[11px] uppercase tracking-wider text-fg-dim">{label}</p><p className="mt-2 text-3xl text-amber" aria-label={`${label}: ${value}`}>{value}</p><p className="text-xs text-fg-muted">{hint}</p></li>)}</ul>
+      <li key={label} className="min-w-0 rounded-lg border border-line p-4"><p className="font-mono text-[11px] uppercase tracking-wider text-fg-dim">{label}</p><p className="mt-2 text-3xl text-amber" aria-label={`${label}: ${value}`}>{value}</p><p className="text-xs text-fg-muted">{hint}</p></li>)}</ul>
     {pending.length > 0 && <div role="alert" className="flex gap-3 rounded-lg border border-amber/50 bg-amber/10 p-4 text-sm"><AlertTriangle className="h-5 w-5 shrink-0 text-amber" aria-hidden /><p className="min-w-0">Consent pending for {pending.length} member(s): {pending.map(m => m.name).join(", ")}. Their scans are excluded until authorized.</p></div>}
     <div className="space-y-2"><h3 className="text-lg">Golden Report provenance</h3>
       {!reports.length ? <p className="text-sm text-fg-muted">No Golden Reports imported.</p> :
