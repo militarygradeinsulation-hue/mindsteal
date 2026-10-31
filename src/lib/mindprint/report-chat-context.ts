@@ -103,9 +103,30 @@ export function buildVaultReportChatContext(report: ReportVersion, mp: Mindprint
       observationType: s.observationType, date: text(s.date, 35), text: text(s.text, 800),
     })),
   };
+  const full = JSON.stringify(content);
+  // Never cut a JSON document mid-quote: large reports receive a valid,
+  // smaller context with the same subject and report identity.
+  const compact = {
+    ...content,
+    reportSections: {
+      ...content.reportSections,
+      workingStyleHypotheses: content.reportSections.workingStyleHypotheses.slice(0, 14),
+      triangulatedHypotheses: content.reportSections.triangulatedHypotheses.slice(0, 4),
+      dossierPsychology: {
+        ...content.reportSections.dossierPsychology,
+        motivators: content.reportSections.dossierPsychology.motivators.slice(0, 3),
+        workingStyle: content.reportSections.dossierPsychology.workingStyle.slice(0, 3),
+        decisionStyle: content.reportSections.dossierPsychology.decisionStyle.slice(0, 3),
+        professionalFriction: content.reportSections.dossierPsychology.professionalFriction.slice(0, 3),
+      },
+    },
+    evidence: content.evidence.slice(0, 35),
+    sources: content.sources.slice(0, 10),
+  };
+  const context = full.length <= 62000 ? full : JSON.stringify(compact);
   return {
     reportId: report.id, subject: text(mp.subject.name, 150),
-    context: JSON.stringify(content).slice(0, 62000),
+    context,
     sourceCount: mp.sources.length, evidenceCount: model.evidenceCount,
   };
 }
