@@ -6,6 +6,7 @@ import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/
 import { audit, getState, resetStore, setState, uid, useStore } from "@/lib/mindprint/store";
 import { GOALS, type Goal, type Settings } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
+import { AssistantConnection } from "@/components/mp/assistant-connection";
 
 export const Route = createFileRoute("/_app/settings")({
   head: () => ({
@@ -47,6 +48,7 @@ function SettingsPage() {
           </div>
           <label className="mt-3 block text-xs text-fg-dim">About me / my company (used for Why Me)<textarea className={cn(inputCls, "mt-1 min-h-24")} value={s.aboutMe} onChange={(e) => setS({ aboutMe: e.target.value })} /></label>
         </Panel>
+        <AssistantConnection />
         <Panel title="Team & roles" eyebrow="Role-based access (placeholder)">
           <div className="space-y-2 text-sm">
             {[["Joseph", "Owner"], ["Avery", "Analyst"], ["Sam", "Viewer"]].map(([n, r]) => <div key={n} className="flex justify-between border-b border-line py-1.5"><span>{n}</span><span className="font-mono text-xs text-fg-dim">{r}</span></div>)}
