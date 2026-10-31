@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, FileText, Link2, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import type { PublicPreview } from "@/lib/mindprint/public-report";
+import type { QuickMindmap } from "@/lib/mindprint/embed-mindmap";
+import { PublicQuickMindmap } from "@/components/mp/public-quick-mindmap";
 
-type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; error?: string };
+type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; error?: string };
 const ENDPOINT = "/api/public/mindprint";
 
 async function jsonResponse<T>(response: Response): Promise<T> {
@@ -19,6 +21,9 @@ export function PublicScanFunnel() {
   const [showPaste,setShowPaste] = useState(false);
   const [scanning,setScanning] = useState(false);
   const [preview,setPreview] = useState<PublicPreview | null>(null);
+  const [map,setMap] = useState<QuickMindmap | null>(null);
+  const [saveMessage,setSaveMessage] = useState("");
+  const [saved,setSaved] = useState(false);
   const [email,setEmail] = useState("");
   const [buying,setBuying] = useState(false);
   const [paymentEnabled,setPaymentEnabled] = useState(false);
@@ -68,7 +73,7 @@ export function PublicScanFunnel() {
   async function startScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!permission) {setError("Please confirm that this is your profile or you have permission to scan it.");return;}
-    setError("");setScanning(true);setPreview(null);
+    setError("");setScanning(true);setPreview(null);setMap(null);setSaved(false);setSaveMessage("");
     try {
       const r = await jsonResponse<PreviewResult>(
         await fetch(ENDPOINT+"?action=scan",{
@@ -78,6 +83,9 @@ export function PublicScanFunnel() {
       );
       if(!r.preview) throw new Error("No report preview was returned.");
       setPreview(r.preview);
+      setMap(r.map ?? null);
+      setSaved(Boolean(r.saved));
+      setSaveMessage(r.saveMessage ?? "");
       setPaymentEnabled(Boolean(r.checkoutReady && r.preview.unlockEligible));
       if (r.needsMoreEvidence) setShowPaste(true);
     }catch(e){
@@ -129,7 +137,7 @@ export function PublicScanFunnel() {
           </div>
           <label className="flex items-start gap-3 text-xs leading-6 text-fg-muted">
             <input className="mt-1 h-4 w-4 shrink-0 accent-[#d39266]" type="checkbox" checked={permission} onChange={e=>setPermission(e.target.checked)}/>
-            <span>I confirm this is my professional profile or I have permission to analyze the provided content.</span>
+            <span>I confirm this is my profile or I have permission to analyze it, and I agree to save the source-backed scan in Aetheris Technology’s Mindprint research intake.</span>
           </label>
           {showPaste && <div className="space-y-2 border border-[color:var(--accent-border)] bg-black p-4">
             <label htmlFor="public-paste" className="block text-xs font-semibold text-white">Can’t retrieve enough public information?</label>
@@ -169,6 +177,10 @@ export function PublicScanFunnel() {
               <div key={l} className="min-w-0 border border-[#493729] p-3"><div className="break-words text-lg font-semibold">{v}</div><div className="mt-1 font-mono text-[10px] uppercase text-fg-muted">{l}</div></div>
             )}
           </div>
+          {map && <PublicQuickMindmap map={map} />}
+          {saveMessage && <div className={"border px-3 py-2 text-xs leading-5 " + (saved ? "border-[#8b6649] bg-[#17130f] text-[#e7bb94]" : "border-[#664330] text-white/65")} role="status">
+            {saveMessage}
+          </div>}
           <div className="space-y-3">
             <p className="font-mono text-xs uppercase tracking-wider text-[#d39266]">{preview.highlights.length > 1 ? "Different source-backed examples" : "Available source-backed example"}</p>
             {preview.highlights.length ? preview.highlights.map((item,i)=>
