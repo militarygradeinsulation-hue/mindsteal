@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "sdk_version": "3.4.0",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://qspgzewbluabezsgllzs.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "mindprint-by-aetheris",
+      "version": "0.1.0",
+      "title": "MINDPRINT by Aetheris"
+    },
+    "tools": [
+      {
+        "name": "list_mindprints",
+        "title": "List Mindprints",
+        "description": "List the people profiled in the caller's linked MINDPRINT workspace, optionally filtered by name, company or role.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "query": {
+              "description": "Optional text to match against name, company, role or headline.",
+              "type": "string",
+              "maxLength": 100
+            },
+            "limit": {
+              "description": "Maximum results (default 50).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_mindprint",
+        "title": "Get Mindprint",
+        "description": "Get one person's evidence-backed behavioral hypotheses (thinking, communication, trust, proof, decision flow, watch items) with citations. Use an id from list_mindprints.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Mindprint id from list_mindprints."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_companies",
+        "title": "List company workspaces",
+        "description": "List company workspaces in the caller's linked MINDPRINT account with members, consent status and owner-entered reporting lines.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
