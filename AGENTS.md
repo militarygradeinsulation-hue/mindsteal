@@ -31,3 +31,4 @@
 - AppState collections are required after hydration, and the store calls mergeSavedState only after checking vault ownership; persisted JSON is validated as unknown input. Why: malformed legacy payloads must not bypass collection defaults or mix private owners.
 - Workspace-specific editing views are keyed by company ID. Why: pending selections and member drafts must not transfer to another company.
 - Collaboration helpers derive comparison signals only from supported model claims; company deep links intersect selections with current authorized linked scans and hide private excerpts. Why: comparison must not imply relationships, compatibility or source-sharing permission.
+- The site gate accepts the encrypted mp-gate cookie or a signed x-mp-gate header token (stored in localStorage, attached by attachGateToken). Why: iPhone Safari and embedded previews drop the cookie, which silently bounced valid codes back to the unlock screen.

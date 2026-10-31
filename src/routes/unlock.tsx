@@ -1,7 +1,8 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
-import { unlockSite } from "@/lib/gate.functions";
+import { useEffect, useState, type FormEvent } from "react";
+import { checkUnlocked, unlockSite } from "@/lib/gate.functions";
+import { readGateToken, writeGateToken } from "@/lib/gate-client";
 
 export const Route = createFileRoute("/unlock")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -29,13 +30,19 @@ function Unlock() {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // Already signed in via the saved token (cookie-blocking browsers)? Skip the form.
+  useEffect(() => {
+    if (!readGateToken()) return;
+    checkUnlocked().then((r) => { if (r.unlocked) router.navigate({ href: next }); else writeGateToken(null); }).catch(() => {});
+  }, [next, router]);
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(false);
-    const { ok } = await unlock({ data: { code } });
+    const res = await unlock({ data: { code: code.trim() } });
     setBusy(false);
-    if (ok) await router.navigate({ href: next });
+    if (res.ok) { writeGateToken(res.token); await router.navigate({ href: next }); }
     else { setError(true); setCode(""); }
   }
 
