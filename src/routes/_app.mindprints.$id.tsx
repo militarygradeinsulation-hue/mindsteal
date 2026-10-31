@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { RefreshCw, FileText, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send, ImageIcon, Loader2, X } from "lucide-react";
+import { RefreshCw, FileText, FileQuestion, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send, ImageIcon, Loader2, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
@@ -15,6 +15,7 @@ import { extractEvidence } from "@/lib/mindprint/extract";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
+import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { processPortrait } from "@/lib/mindprint/portrait";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,6 +46,7 @@ function Profile() {
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
   const [transcript, setTranscript] = useState(false);
+  const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
@@ -85,6 +87,7 @@ function Profile() {
             <div className="mt-3 flex flex-wrap gap-2">
               <button className={btnPrimary} onClick={() => report("quick")}><FileText className="h-4 w-4" />Quick Report</button>
               <button className={btnGhost} onClick={() => report("full")}><FileText className="h-4 w-4" />Full Report</button>
+              {latestReport && <a href={vaultAskReportUrl(latestReport.id, "")} className={btnGhost}><FileQuestion className="h-4 w-4" />Ask This Report</a>}
             </div>
           </div>
         </div>
