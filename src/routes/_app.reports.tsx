@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { FileText } from "lucide-react";
+import { FileText, FileQuestion } from "lucide-react";
 import { ConfidenceBadge, PageHeader, Panel, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { useState } from "react";
 import { toast } from "sonner";
 import { addReportVersion, reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
+import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 
 export const Route = createFileRoute("/_app/reports")({
   head: () => ({
@@ -47,7 +48,9 @@ function Reports() {
                 <Link to="/reports/$id" params={{ id: r.id }} className="font-medium hover:text-amber">{x.mp.subject.name} — v{r.version}</Link>
                 <span className="border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber">{reportFormat(r) === "quick" ? "Quick Report" : "Full Report"}</span>
                 <span className="font-mono text-xs text-fg-dim">{(r.updatedAt ?? r.createdAt).slice(0, 16).replace("T", " ")} UTC</span>
-                <span className="ml-auto flex items-center gap-2">{r.overall ? <ConfidenceBadge score={r.overall} /> : null}<button type="button" className="text-xs text-amber hover:underline disabled:opacity-50" disabled={!!regenerating} aria-busy={regenerating === r.id} aria-label={`Regenerate report for ${x.mp.subject.name}, version ${r.version}`} title="Rebuild this report from saved evidence" onClick={async () => { if (await regenerate(r.id)) navigate({ to: "/reports/$id", params: { id: r.id } }); }}>{regenerating === r.id ? "Regenerating…" : "Regenerate"}</button></span>
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  <a href={vaultAskReportUrl(r.id, "")} className="inline-flex items-center gap-1 border border-[#9e6945] px-2 py-1 text-xs text-[#e2a277] hover:bg-[#28190f]" aria-label={"Ask this report about " + x.mp.subject.name}><FileQuestion className="h-3.5 w-3.5" />Ask This Report</a>
+                  {r.overall ? <ConfidenceBadge score={r.overall} /> : null}<button type="button" className="text-xs text-amber hover:underline disabled:opacity-50" disabled={!!regenerating} aria-busy={regenerating === r.id} aria-label={`Regenerate report for ${x.mp.subject.name}, version ${r.version}`} title="Rebuild this report from saved evidence" onClick={async () => { if (await regenerate(r.id)) navigate({ to: "/reports/$id", params: { id: r.id } }); }}>{regenerating === r.id ? "Regenerating…" : "Regenerate"}</button></span>
               </div>
             );
           })}

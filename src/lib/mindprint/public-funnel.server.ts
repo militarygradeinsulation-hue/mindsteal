@@ -7,6 +7,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
 import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
+import { paidAskReportUrl } from "./report-chat-context";
 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
@@ -247,7 +248,8 @@ async function fulfill(session: CheckoutSession) {
   const secretToken = await keyedHash("paid-report:" + id + ":" + session.id);
   const hash = await digest(secretToken);
   const link = appOrigin() + "/api/public/mindprint?action=report&id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
-  const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. The private link remains available for 90 days. The full report is included in this email. You can read it below, or <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>.</p>" + order.report_html;
+  const askLink = paidAskReportUrl(id, secretToken, appOrigin());
+  const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. The private link remains available for 90 days. The full report is included in this email. You can read it below, <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>, or <a href='" + escapeHtml(askLink) + "'><strong>Ask This Report</strong></a> about its findings, psychology-informed working-style hypotheses, and conditional business or life scenarios.</p>" + order.report_html;
   try {
     const r = await fetch("https://api.resend.com/emails",{
       method:"POST",signal:AbortSignal.timeout(15000),
@@ -316,8 +318,17 @@ export async function getPaidReport(request: Request): Promise<Response> {
     .select("report_html").eq("id",id).eq("access_token_hash",hashed).eq("status","delivered")
     .gt("expires_at",new Date().toISOString()).maybeSingle();
   if (q.error || !q.data) return failure("Report not found or link no longer valid.",404);
-  const printButton = "<div style='max-width:760px;margin:24px auto;text-align:right'><button onclick='window.print()' style='background:#c7814f;border:0;padding:12px 18px;color:#080808;font-weight:bold;cursor:pointer'>Print / Save PDF</button></div>";
-  const html = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex,nofollow'><title>Your Mindprint Full Report</title><style>body{background:#080808;color:#fff;margin:0;font-family:Arial,sans-serif} @media print{button{display:none!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>" + printButton + q.data.report_html + "</body></html>";
-  return new Response(html,{status:200,headers:{...jsonHeaders,"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
+  const askUrl = paidAskReportUrl(id, key, appOrigin());
+  const askHref = escapeHtml(askUrl);
+  const actions = "<div class='report-actions' style='max-width:760px;margin:24px auto;display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap'>" +
+    "<a href='" + askHref + "' rel='noreferrer' style='display:inline-block;border:1px solid #c7814f;padding:12px 18px;color:#f1b98e;text-decoration:none;font-weight:bold'>ASK THIS REPORT</a>" +
+    "<button onclick='window.print()' style='background:#c7814f;border:0;padding:12px 18px;color:#080808;font-weight:bold;cursor:pointer'>Print / Save PDF</button></div>";
+  // This visible-on-paper hyperlink survives Print / Save PDF and opens a
+  // scoped chatbot, even when the purchased HTML was generated before this feature.
+  const pdfAsk = "<div class='report-pdf-ask' style='max-width:760px;margin:0 auto 20px;padding:14px 20px;border:1px solid #c7814f;color:#fff'>" +
+    "<strong style='color:#e2a277'>ASK THIS REPORT</strong><p style='margin:8px 0'>Explore the cited findings and conditional business or life scenarios.</p>" +
+    "<a href='" + askHref + "' rel='noreferrer' style='color:#e2a277;text-decoration:underline;overflow-wrap:anywhere'>Open your private report analyst</a></div>";
+  const html = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex,nofollow'><meta name='referrer' content='no-referrer'><title>Your Mindprint Full Report</title><style>body{background:#080808;color:#fff;margin:0;font-family:Arial,sans-serif}.report-pdf-ask{display:none}@media print{button,.report-actions{display:none!important}.report-pdf-ask{display:block!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>" + actions + pdfAsk + q.data.report_html + "</body></html>";
+  return new Response(html,{status:200,headers:{...jsonHeaders,"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
 }
 export function publicCheckoutConfiguration() { return ok({ checkoutReady: deliveryReady(), priceCents:PRICE_CENTS, currency:"USD" }); }

@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw } from "lucide-react";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
@@ -8,9 +8,13 @@ import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { MeetingBrief } from "@/components/mp/brief";
 import { QuickReportBody } from "@/components/mp/quick-report";
+import { ReportAssistant } from "@/components/mp/report-assistant";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat } from "@/lib/mindprint/reports";
+import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
+import { saveVault } from "@/lib/mindprint/vault.functions";
+import { checkUnlocked } from "@/lib/gate.functions";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
 import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
@@ -18,11 +22,15 @@ import { buildModel } from "@/lib/mindprint/model";
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
-import { hydrateStore, useStore } from "@/lib/mindprint/store";
+import { getState, hydrateStore, useStore } from "@/lib/mindprint/store";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { cn, printPage, autoPrint } from "@/lib/utils";
 
 export const Route = createFileRoute("/reports/$id")({
+  beforeLoad: async ({ location }) => {
+    const { unlocked } = await checkUnlocked();
+    if (!unlocked) throw redirect({ to: "/unlock", search: { next: location.href } });
+  },
   head: () => ({
     meta: [
       { title: "MINDPRINT Intelligence Report" },
@@ -72,6 +80,10 @@ function Report() {
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askSyncing, setAskSyncing] = useState(false);
+  const askOpening = useRef(false);
+  const autoAskId = useRef<string | null>(null);
   const session = useRef(0);
   useEffect(() => () => { session.current += 1; window.speechSynthesis?.cancel(); }, [id]);
   const stop = () => { session.current += 1; window.speechSynthesis?.cancel(); setReading(null); setPaused(false); };
@@ -112,6 +124,30 @@ function Report() {
   const rep = useStore((s) => s.reports.find((r) => r.id === id));
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
   const about = useStore((s) => s.settings.aboutMe);
+  // Report evidence lives in the access-code owner's vault. Flush the latest
+  // version before opening the assistant so it cannot answer from stale data.
+  const openAskReport = useCallback(async () => {
+    if (askOpening.current) return;
+    askOpening.current = true;
+    setAskSyncing(true);
+    try {
+      const result = await saveVault({ data: { state: getState() } });
+      if (!result.ok) throw new Error("Workspace access expired.");
+      setAskOpen(true);
+    } catch {
+      toast.error("Could not sync this report for the assistant. Check your access code and try again.");
+    } finally {
+      askOpening.current = false;
+      setAskSyncing(false);
+    }
+  }, []);
+  // A link printed inside the PDF reopens the same report and its chat.
+  useEffect(() => {
+    if (!rep || !mp || autoAskId.current === id || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("ask") !== "1") return;
+    autoAskId.current = id;
+    void openAskReport();
+  }, [id, rep, mp, openAskReport]);
   const m = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
   // Existing saved reports retain their original record/version IDs. This
   // renderer applies the current Aetheris visual system when they are opened.
@@ -127,7 +163,7 @@ function Report() {
       }));
   }, [mp]);
 
-  if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
+  if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found or still loading. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
   const why = whyEngine(m, mp, mp.aboutMe ?? about);
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
   const quick = reportFormat(rep) === "quick";
@@ -141,6 +177,7 @@ function Report() {
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
           <button type="button" className={btnGhost} disabled={!!regenerating} aria-busy={regenerating === id} title="Rebuild this report from saved evidence" onClick={() => { stop(); void regenerate(id); }}><RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />{regenerating ? "Regenerating…" : "Regenerate"}</button>
+          <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
           <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
         </div>
         <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
@@ -167,6 +204,13 @@ function Report() {
                 <div>Goal: {mp.goal}</div><div>Confidence: {m.overall.label} ({m.overall.score})</div>
               </div>
               {mp.demo && <div className="mt-4 font-mono text-xs text-amber">DEMO · SYNTHETIC SUBJECT</div>}
+            </div>
+            <div className="border border-[#b47850] bg-[#160e09] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#e2a277]">Interactive companion / Ask This Report</div>
+              <a href={vaultAskReportUrl(rep.id)} className="mt-2 inline-flex items-center gap-2 break-all text-sm font-semibold text-white underline decoration-[#e2a277] underline-offset-4">
+                <FileQuestion className="h-4 w-4 shrink-0" />Open the report analyst and scenario planner
+              </a>
+              <p className="mt-2 text-xs leading-5 text-white/70">Ask about the cited evidence, professional working-style hypotheses, or conditional life and business scenarios. Private workspace access required. This link stays clickable in your saved PDF.</p>
             </div>
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
             {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
@@ -207,6 +251,7 @@ function Report() {
           <section className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="grid gap-2 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
           </>}
         </div>
+        <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />
       </div>
     </ExplainProvider>
   );

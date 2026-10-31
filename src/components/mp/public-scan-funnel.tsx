@@ -115,7 +115,7 @@ export function PublicScanFunnel() {
       <div className="flex flex-col">
         <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Start with one link</span></div>
         <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h1>
-        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your LinkedIn URL. Mindprint checks public professional sources linked to that profile and gives you a free, evidence-backed preview. A deeper report costs $20 only when enough material is available.</p>
+        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your LinkedIn URL. Mindprint checks public professional sources linked to that profile and gives you a free, evidence-backed preview. A deeper report costs $20 only when enough material is available. Every purchased report includes a private Ask This Report assistant for evidence questions and conditional business or life scenarios.</p>
         <form onSubmit={startScan} className="mt-8 space-y-4">
           <label htmlFor="public-linkedin-url" className="block font-mono text-xs uppercase tracking-wider text-white">Your LinkedIn profile URL</label>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -153,7 +153,7 @@ export function PublicScanFunnel() {
           <CheckCircle2 size={29} className="text-[#d39266]"/>
           <h3 className="font-display text-2xl">Payment confirmation</h3>
           {checking ? <p className="text-sm text-fg-muted">Verifying your Stripe payment and report delivery…</p> :
-            receipt === "delivered" ? <p className="text-sm leading-7 text-fg-muted">Your full report has been emailed to your checkout address. The email contains the report and a private printable link.</p> :
+            receipt === "delivered" ? <p className="text-sm leading-7 text-fg-muted">Your full report has been emailed to your checkout address. The email contains the report, a private printable link, and your Ask This Report assistant.</p> :
             receipt === "delivery_failed" ? <p className="text-sm leading-7 text-fg-muted">Your payment was received, but email delivery needs another attempt. Check again, or contact support using your Stripe receipt.</p> :
             <p className="text-sm leading-7 text-fg-muted">Your order is still being verified or prepared. No second purchase is needed.</p>}
           <button type="button" className="ms-action px-5" disabled={checking} onClick={()=>void checkDelivery()}>Check delivery status</button>
@@ -194,7 +194,7 @@ export function PublicScanFunnel() {
           <p className="text-xs leading-5 text-fg-muted">{preview.limitation}</p>
           {preview.unlockEligible && <form onSubmit={buyReport} className="space-y-3 border-t border-[#493729] pt-5">
             <div className="flex items-center justify-between gap-3"><span className="font-semibold">Full Intelligence Report</span><span className="font-display text-3xl text-white">$20</span></div>
-            <p className="text-xs leading-6 text-fg-muted">Deeper evidence breakdown, professional patterns, documented background, unknowns, source references, and questions to apply the findings. Emailed after payment with a private link to print/save.</p>
+            <p className="text-xs leading-6 text-fg-muted">Deeper evidence breakdown, professional patterns, documented background, unknowns, source references, and questions to apply the findings. Emailed after payment with a private PDF link and Ask This Report chat for evidence questions and conditional scenario planning.</p>
             <label htmlFor="public-email" className="block font-mono text-xs uppercase text-white">Email for delivery</label>
             <input id="public-email" type="email" autoComplete="email" required value={email}
               onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"
