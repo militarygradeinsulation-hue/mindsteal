@@ -221,6 +221,7 @@ export interface CompanyWorkspace {
   actions: CompanyAction[];
   relationships?: CompanyWorkflowLink[];
   goldenReports?: CompanyGoldenReport[];
+  decisionLedger?: { id: string; title: string; rationale: string; evidenceNote: string; createdAt: string; outcomes: { id: string; measure: string; baseline: number; actual: number; unit: string; measuredAt: string }[] }[];
   createdAt: string;
   updatedAt: string;
   /** Tombstone prevents deletion being resurrected by an older device. */
