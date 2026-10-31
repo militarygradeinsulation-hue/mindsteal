@@ -102,6 +102,14 @@ function EmbeddedMindprint() {
         ? incoming
         : merged.state.mindprints.find(person => person.id === merged.id) ?? incoming;
       setMap({ ...buildQuickMindmap(savedPerson, true, !merged.created), id: merged.id });
+      // Notify the parent website about successful completion only; never send the
+      // person, source links, report data, thinking signals or any private vault content.
+      if (typeof window !== "undefined" && window.parent !== window) {
+        window.parent.postMessage(
+          { type: "aetheris:mindprint-completed", version: 1 },
+          "https://aetheris-research.lovable.app",
+        );
+      }
       setStatus(merged.created
         ? "Saved to your Mindprint library in Website submissions."
         : "Already in your Mindprint library. No duplicate was created.");
