@@ -47,6 +47,7 @@ describe("Ask This Report isolation and evidence", () => {
     expect(context.reportId).toBe(report.id);
     expect(context.subject).toBe("Person Alpha");
     expect(context.context).toContain("Person Alpha");
+    expect(JSON.parse(context.context).subject.name).toBe("Person Alpha");
     expect(context.context).toContain("thirty-day pilot");
     expect(context.context).toContain("source-mp_a");
     expect(context.context).not.toContain("Private Person Beta");
