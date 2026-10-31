@@ -31,3 +31,4 @@
 - AppState collections are required after hydration, and the store calls mergeSavedState only after checking vault ownership; persisted JSON is validated as unknown input. Why: malformed legacy payloads must not bypass collection defaults or mix private owners.
 - Workspace-specific editing views are keyed by company ID. Why: pending selections and member drafts must not transfer to another company.
 - Collaboration helpers derive comparison signals only from supported model claims; company deep links intersect selections with current authorized linked scans and hide private excerpts. Why: comparison must not imply relationships, compatibility or source-sharing permission.
+- Evidence graph helpers (src/lib/mindprint/evidence-graph.ts) are pure, tenant-scoped and require consent refs for private self-reports; scenario math is labeled not validated forecasting. Why: auditability without implying prediction.
