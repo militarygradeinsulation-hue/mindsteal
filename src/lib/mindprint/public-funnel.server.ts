@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
 import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
 import { paidAskReportUrl } from "./report-chat-context";
+import { savePublicMindprint, type PublicMindmapSave } from "./public-auto-save.server";
 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
@@ -128,6 +129,16 @@ export async function publicScan(request: Request): Promise<Response> {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const report = createPublicReport(id, url, result, now);
+    // The public homepage and third-party embed share exactly one source-aware
+    // scan flow. The server (never the browser) saves reviewed-flagged records
+    // to the owner's existing cloud Mindprint vault.
+    let savedMindprint: PublicMindmapSave | null = null;
+    try {
+      savedMindprint = await savePublicMindprint(url, result, now);
+    } catch (e) {
+      console.error("public Mindprint intake save failed", e instanceof Error ? e.message : "unknown");
+      // Never claim success if the cloud commit cannot be confirmed.
+    }
 
     // The free report must always be returned, including honest zero-evidence
     // coverage; thin data must never result in a paid checkout.
@@ -137,6 +148,9 @@ export async function publicScan(request: Request): Promise<Response> {
         checkoutReady: false,
         needsMoreEvidence: true,
         priceCents: PRICE_CENTS,
+        map: savedMindprint?.map ?? null,
+        saved: savedMindprint?.saved ?? false,
+        saveMessage: savedMindprint?.saveMessage ?? "Preview generated; no save was confirmed.",
       });
     }
     const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
@@ -147,7 +161,9 @@ export async function publicScan(request: Request): Promise<Response> {
       console.error("mindprint public order insert", stored.error);
       return failure("Could not save the report preview. Please try again.", 503);
     }
-    return ok({ preview: report.preview, checkoutReady: deliveryReady(), priceCents: PRICE_CENTS });
+    return ok({ preview: report.preview, checkoutReady: deliveryReady(), priceCents: PRICE_CENTS,
+      map: savedMindprint?.map ?? null, saved: savedMindprint?.saved ?? false,
+      saveMessage: savedMindprint?.saveMessage ?? "Preview generated; no save was confirmed." });
   } catch (e) {
     console.error("public scan", e);
     return failure("The scan could not be completed. Please try again.", 503);
