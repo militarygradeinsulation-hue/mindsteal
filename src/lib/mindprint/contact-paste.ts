@@ -35,6 +35,6 @@ export function parseContactPaste(input: string): ContactPaste {
   const role = (at ? at[1] : headline)?.slice(0, 120) || null;
   const company = getLabel("company") || at?.[2]?.slice(0, 120) ||
     (unlabeled.length > 1 ? unlabeled[1]?.slice(0, 120) : null) || null;
-  const valid = text.length >= 24 && (Boolean(name) || Boolean(headline) || Boolean(company));
+  const valid = text.length >= 16 && (Boolean(name) || Boolean(headline) || Boolean(company));
   return { linkedinUrl, name: name?.slice(0, 120) || null, role, company, valid };
 }
