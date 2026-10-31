@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      mindprint_account_links: {
+        Row: {
+          auth_user_id: string
+          linked_at: string
+          vault_id: string
+        }
+        Insert: {
+          auth_user_id: string
+          linked_at?: string
+          vault_id: string
+        }
+        Update: {
+          auth_user_id?: string
+          linked_at?: string
+          vault_id?: string
+        }
+        Relationships: []
+      }
       mindprint_conversations: {
         Row: {
           id: string
