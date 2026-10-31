@@ -7,10 +7,22 @@ import type { AutofillResult } from "../src/lib/mindprint/autofill.functions";
 describe("public homepage Mindprint embed", () => {
   it("renders the actual homepage scanner without requiring a private unlock", () => {
     const file = readFileSync(resolve(import.meta.dirname, "../src/routes/embed.mindprint.tsx"), "utf8");
-    expect(file).toContain("<PublicScanFunnel />");
+    expect(file).toContain("PublicMindprintEmbed");
     expect(file).not.toContain("checkUnlocked");
     expect(file).not.toContain("redirect({ to: \"/unlock\"");
   });
+  it("uses the public endpoint and six evidence-aware report lenses", () => {
+    const embed = readFileSync(resolve(import.meta.dirname, "../src/components/mp/public-mindprint-embed.tsx"), "utf8");
+    expect(embed).toContain('/api/public/mindprint?action=scan');
+    for (const label of ["Communication", "Thinking", "Decisions", "Trust", "Priorities", "Leadership"]) {
+      expect(embed).toContain('label: "' + label + '"');
+    }
+    expect(embed).toContain("Evidence-backed observation");
+    expect(embed).toContain("Evidence gap");
+    expect(embed).toContain("sourceUrl");
+    expect(embed).toContain("no access code");
+  });
+
   it("does not advertise a successful save without a server result", () => {
     const file = readFileSync(resolve(import.meta.dirname, "../src/components/mp/public-scan-funnel.tsx"), "utf8");
     expect(file).toContain("setSaved(Boolean(r.saved))");
