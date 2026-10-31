@@ -13,10 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AskReportRouteImport } from './routes/ask-report'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PurchaseInfoRouteImport } from './routes/purchase-info'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as AppCompaniesRouteImport } from './routes/_app.companies'
 import { Route as AppCompanyMindprintRouteImport } from './routes/_app.company-mindprint'
@@ -41,6 +43,7 @@ import { Route as ApiSimulateRouteImport } from './routes/api/simulate'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as EmbedMindprintRouteImport } from './routes/embed.mindprint'
 import { Route as ReportsIdRouteImport } from './routes/reports.$id'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AppAccountsIndexRouteImport } from './routes/_app.accounts.index'
 import { Route as AppAccountsNameRouteImport } from './routes/_app.accounts.$name'
 import { Route as AppMindprintsIndexRouteImport } from './routes/_app.mindprints.index'
@@ -67,6 +70,11 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
   path: '/how-it-works',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MethodologyRoute = MethodologyRouteImport.update({
   id: '/methodology',
   path: '/methodology',
@@ -85,6 +93,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const PurchaseInfoRoute = PurchaseInfoRouteImport.update({
   id: '/purchase-info',
   path: '/purchase-info',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UnlockRoute = UnlockRouteImport.update({
@@ -207,6 +220,11 @@ const ReportsIdRoute = ReportsIdRouteImport.update({
   path: '/reports/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAccountsIndexRoute = AppAccountsIndexRouteImport.update({
   id: '/accounts/',
   path: '/accounts/',
@@ -242,10 +260,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/login': typeof LoginRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/purchase-info': typeof PurchaseInfoRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
@@ -270,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/reports/$id': typeof ReportsIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
@@ -281,10 +302,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/login': typeof LoginRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/purchase-info': typeof PurchaseInfoRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
@@ -309,6 +332,7 @@ export interface FileRoutesByTo {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/reports/$id': typeof ReportsIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
@@ -322,10 +346,12 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/login': typeof LoginRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/purchase-info': typeof PurchaseInfoRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/_app/companies': typeof AppCompaniesRoute
   '/_app/company-mindprint': typeof AppCompanyMindprintRoute
@@ -350,6 +376,7 @@ export interface FileRoutesById {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/reports/$id': typeof ReportsIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_app/accounts/$name': typeof AppAccountsNameRoute
   '/_app/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
@@ -363,10 +390,12 @@ export interface FileRouteTypes {
     | '/'
     | '/ask-report'
     | '/how-it-works'
+    | '/login'
     | '/methodology'
     | '/onboarding'
     | '/privacy'
     | '/purchase-info'
+    | '/reset-password'
     | '/unlock'
     | '/companies'
     | '/company-mindprint'
@@ -391,6 +420,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/reports/$id'
+    | '/.lovable/oauth/consent'
     | '/accounts/$name'
     | '/mindprints/$id'
     | '/api/public/import'
@@ -402,10 +432,12 @@ export interface FileRouteTypes {
     | '/'
     | '/ask-report'
     | '/how-it-works'
+    | '/login'
     | '/methodology'
     | '/onboarding'
     | '/privacy'
     | '/purchase-info'
+    | '/reset-password'
     | '/unlock'
     | '/companies'
     | '/company-mindprint'
@@ -430,6 +462,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/reports/$id'
+    | '/.lovable/oauth/consent'
     | '/accounts/$name'
     | '/mindprints/$id'
     | '/api/public/import'
@@ -442,10 +475,12 @@ export interface FileRouteTypes {
     | '/_app'
     | '/ask-report'
     | '/how-it-works'
+    | '/login'
     | '/methodology'
     | '/onboarding'
     | '/privacy'
     | '/purchase-info'
+    | '/reset-password'
     | '/unlock'
     | '/_app/companies'
     | '/_app/company-mindprint'
@@ -470,6 +505,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/reports/$id'
+    | '/.lovable/oauth/consent'
     | '/_app/accounts/$name'
     | '/_app/mindprints/$id'
     | '/api/public/import'
@@ -483,10 +519,12 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AskReportRoute: typeof AskReportRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  LoginRoute: typeof LoginRoute
   MethodologyRoute: typeof MethodologyRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
   PurchaseInfoRoute: typeof PurchaseInfoRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   UnlockRoute: typeof UnlockRoute
   ApiMindprintChatRoute: typeof ApiMindprintChatRoute
   ApiReplyDraftRoute: typeof ApiReplyDraftRoute
@@ -495,6 +533,7 @@ export interface RootRouteChildren {
   BriefTokenRoute: typeof BriefTokenRoute
   EmbedMindprintRoute: typeof EmbedMindprintRoute
   ReportsIdRoute: typeof ReportsIdRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicImportRoute: typeof ApiPublicImportRoute
   ApiPublicMindprintRoute: typeof ApiPublicMindprintRoute
 }
@@ -529,6 +568,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HowItWorksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/methodology': {
       id: '/methodology'
       path: '/methodology'
@@ -555,6 +601,13 @@ declare module '@tanstack/react-router' {
       path: '/purchase-info'
       fullPath: '/purchase-info'
       preLoaderRoute: typeof PurchaseInfoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/unlock': {
@@ -725,6 +778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/accounts/': {
       id: '/_app/accounts/'
       path: '/accounts'
@@ -823,10 +883,12 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AskReportRoute: AskReportRoute,
   HowItWorksRoute: HowItWorksRoute,
+  LoginRoute: LoginRoute,
   MethodologyRoute: MethodologyRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
   PurchaseInfoRoute: PurchaseInfoRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   UnlockRoute: UnlockRoute,
   ApiMindprintChatRoute: ApiMindprintChatRoute,
   ApiReplyDraftRoute: ApiReplyDraftRoute,
@@ -835,6 +897,7 @@ const rootRouteChildren: RootRouteChildren = {
   BriefTokenRoute: BriefTokenRoute,
   EmbedMindprintRoute: EmbedMindprintRoute,
   ReportsIdRoute: ReportsIdRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicImportRoute: ApiPublicImportRoute,
   ApiPublicMindprintRoute: ApiPublicMindprintRoute,
 }

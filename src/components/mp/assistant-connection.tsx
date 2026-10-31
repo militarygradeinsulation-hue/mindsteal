@@ -6,13 +6,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAccountLink, linkAccountToCode, unlinkAccount } from "@/lib/mindprint/account-link.functions";
 import { Panel, btnGhost, btnPrimary } from "./kit";
 
-type Link = { linked: boolean; linkedAt: string | null; matchesThisCode: boolean };
+type AccountLink = { linked: boolean; linkedAt: string | null; matchesThisCode: boolean };
 
 /** Links a sign-in account to the access code unlocked in this browser so approved AI assistants can read this vault. */
 export function AssistantConnection() {
   const [email, setEmail] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [link, setLink] = useState<Link | null>(null);
+  const [link, setLink] = useState<AccountLink | null>(null);
   const [busy, setBusy] = useState(false);
   const fetchLink = useServerFn(getAccountLink);
   const doLink = useServerFn(linkAccountToCode);
