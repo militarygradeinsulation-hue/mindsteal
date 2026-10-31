@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AskReportRouteImport } from './routes/ask-report'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -34,6 +35,7 @@ import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppSimulatorRouteImport } from './routes/_app.simulator'
 import { Route as ApiMindprintChatRouteImport } from './routes/api/mindprint-chat'
+import { Route as ApiReportChatRouteImport } from './routes/api/report-chat'
 import { Route as ApiReplyDraftRouteImport } from './routes/api/reply-draft'
 import { Route as ApiSimulateRouteImport } from './routes/api/simulate'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
@@ -52,6 +54,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AskReportRoute = AskReportRouteImport.update({
+  id: '/ask-report',
+  path: '/ask-report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -169,6 +176,11 @@ const ApiMindprintChatRoute = ApiMindprintChatRouteImport.update({
   path: '/api/mindprint-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReportChatRoute = ApiReportChatRouteImport.update({
+  id: '/api/report-chat',
+  path: '/api/report-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiReplyDraftRoute = ApiReplyDraftRouteImport.update({
   id: '/api/reply-draft',
   path: '/api/reply-draft',
@@ -222,6 +234,7 @@ const ApiPublicMindprintRoute = ApiPublicMindprintRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
@@ -245,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
+  '/api/report-chat': typeof ApiReportChatRoute
   '/api/reply-draft': typeof ApiReplyDraftRoute
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
@@ -258,6 +272,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
@@ -281,6 +296,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
+  '/api/report-chat': typeof ApiReportChatRoute
   '/api/reply-draft': typeof ApiReplyDraftRoute
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
@@ -296,6 +312,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
@@ -319,6 +336,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/simulator': typeof AppSimulatorRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
+  '/api/report-chat': typeof ApiReportChatRoute
   '/api/reply-draft': typeof ApiReplyDraftRoute
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
@@ -334,6 +352,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ask-report'
     | '/how-it-works'
     | '/methodology'
     | '/onboarding'
@@ -357,6 +376,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/simulator'
     | '/api/mindprint-chat'
+    | '/api/report-chat'
     | '/api/reply-draft'
     | '/api/simulate'
     | '/brief/$token'
@@ -370,6 +390,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ask-report'
     | '/how-it-works'
     | '/methodology'
     | '/onboarding'
@@ -393,6 +414,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/simulator'
     | '/api/mindprint-chat'
+    | '/api/report-chat'
     | '/api/reply-draft'
     | '/api/simulate'
     | '/brief/$token'
@@ -407,6 +429,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_app'
+    | '/ask-report'
     | '/how-it-works'
     | '/methodology'
     | '/onboarding'
@@ -430,6 +453,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/simulator'
     | '/api/mindprint-chat'
+    | '/api/report-chat'
     | '/api/reply-draft'
     | '/api/simulate'
     | '/brief/$token'
@@ -445,6 +469,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  AskReportRoute: typeof AskReportRoute
   HowItWorksRoute: typeof HowItWorksRoute
   MethodologyRoute: typeof MethodologyRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -452,6 +477,7 @@ export interface RootRouteChildren {
   PurchaseInfoRoute: typeof PurchaseInfoRoute
   UnlockRoute: typeof UnlockRoute
   ApiMindprintChatRoute: typeof ApiMindprintChatRoute
+  ApiReportChatRoute: typeof ApiReportChatRoute
   ApiReplyDraftRoute: typeof ApiReplyDraftRoute
   ApiSimulateRoute: typeof ApiSimulateRoute
   BriefTokenRoute: typeof BriefTokenRoute
@@ -474,6 +500,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ask-report': {
+      id: '/ask-report'
+      path: '/ask-report'
+      fullPath: '/ask-report'
+      preLoaderRoute: typeof AskReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -637,6 +670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMindprintChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/report-chat': {
+      id: '/api/report-chat'
+      path: '/api/report-chat'
+      fullPath: '/api/report-chat'
+      preLoaderRoute: typeof ApiReportChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/reply-draft': {
       id: '/api/reply-draft'
       path: '/api/reply-draft'
@@ -761,6 +801,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  AskReportRoute: AskReportRoute,
   HowItWorksRoute: HowItWorksRoute,
   MethodologyRoute: MethodologyRoute,
   OnboardingRoute: OnboardingRoute,
@@ -768,6 +809,7 @@ const rootRouteChildren: RootRouteChildren = {
   PurchaseInfoRoute: PurchaseInfoRoute,
   UnlockRoute: UnlockRoute,
   ApiMindprintChatRoute: ApiMindprintChatRoute,
+  ApiReportChatRoute: ApiReportChatRoute,
   ApiReplyDraftRoute: ApiReplyDraftRoute,
   ApiSimulateRoute: ApiSimulateRoute,
   BriefTokenRoute: BriefTokenRoute,
