@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { CompanyWorkspace, Mindprint } from "@/lib/mindprint/types";
 import { deriveCompany } from "@/lib/mindprint/company";
+import { citeMindprint } from "@/lib/mindprint/research/observation-citations";
 
 /** Evidence quality review; no inferred employee ranking or hidden private context. */
 export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: CompanyWorkspace; mindprints: Mindprint[] }) {
@@ -32,6 +33,21 @@ export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: C
         <div className="font-medium">{report.title}</div><p className="mt-1 text-xs text-fg-muted">Version {report.version} · {report.findings.length} findings · {report.leaks.length} identified leaks</p>
         <p className="mt-2 text-xs text-fg-dim">Imported findings require source review; keyword overlaps alone do not prove causes.</p>
       </article>)}</div>
+    <div className="space-y-3"><h3 className="text-lg">Cited observations from authorized profiles</h3>
+      {workspace.members.filter(m => m.consentStatus === "authorized" && m.mindprintId).map(member => {
+        const scan = mindprints.find(mp => mp.id === member.mindprintId);
+        if (!scan) return null;
+        const observations = citeMindprint(scan);
+        return <article key={member.id} className="border border-line p-4"><h4 className="font-medium">{member.name}</h4>
+          <p className="mt-1 text-xs text-fg-muted">{observations.filter(o => o.status === "source-backed").length} cited of {observations.length} observations</p>
+          <div className="mt-3 space-y-3">{observations.slice(0, 15).map(o => <div key={o.observationId} className="border-t border-line pt-3 text-sm">
+            <p>{o.statement || "Recorded observation"}</p><p className="mt-1 text-xs text-fg-muted">{o.status === "source-backed" ? "Source-backed" : "Needs source verification"}</p>
+            {o.citations.map(s => <div key={s.sourceId} className="mt-2 border-l-2 border-amber/40 pl-3 text-xs text-fg-muted"><p>{s.sourceName} · {s.sourceDate}</p><blockquote className="mt-1">{s.excerpt}</blockquote>{s.sourceUrl && (s.sourceUrl.startsWith("https://") || s.sourceUrl.startsWith("http://")) && <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber underline">View original source</a>}</div>)}
+          </div>)}</div>
+        </article>;
+      })}
+      {!workspace.members.some(m => m.consentStatus === "authorized" && m.mindprintId) && <p className="text-sm text-fg-muted">No authorized profiles linked yet.</p>}
+    </div>
     <div className="border border-line p-4"><h3 className="text-lg">Evidence interpretation rules</h3>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-fg-muted">
         <li>Source-backed observations must be separated from hypotheses.</li>
