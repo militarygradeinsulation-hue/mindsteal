@@ -14,12 +14,14 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AskReportRouteImport } from './routes/ask-report'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PurchaseInfoRouteImport } from './routes/purchase-info'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UnlockRouteImport } from './routes/unlock'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AppCompaniesRouteImport } from './routes/_app.companies'
 import { Route as AppCompanyMindprintRouteImport } from './routes/_app.company-mindprint'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
@@ -75,6 +77,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MethodologyRoute = MethodologyRouteImport.update({
   id: '/methodology',
   path: '/methodology',
@@ -105,6 +112,12 @@ const UnlockRoute = UnlockRouteImport.update({
   path: '/unlock',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppCompaniesRoute = AppCompaniesRouteImport.update({
   id: '/companies',
   path: '/companies',
@@ -261,12 +274,14 @@ export interface FileRoutesByFullPath {
   '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/purchase-info': typeof PurchaseInfoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
@@ -303,12 +318,14 @@ export interface FileRoutesByTo {
   '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/purchase-info': typeof PurchaseInfoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
@@ -347,12 +364,14 @@ export interface FileRoutesById {
   '/ask-report': typeof AskReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/purchase-info': typeof PurchaseInfoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_app/companies': typeof AppCompaniesRoute
   '/_app/company-mindprint': typeof AppCompanyMindprintRoute
   '/_app/compare': typeof AppCompareRoute
@@ -391,12 +410,14 @@ export interface FileRouteTypes {
     | '/ask-report'
     | '/how-it-works'
     | '/login'
+    | '/mcp'
     | '/methodology'
     | '/onboarding'
     | '/privacy'
     | '/purchase-info'
     | '/reset-password'
     | '/unlock'
+    | '/.well-known/oauth-protected-resource'
     | '/companies'
     | '/company-mindprint'
     | '/compare'
@@ -433,12 +454,14 @@ export interface FileRouteTypes {
     | '/ask-report'
     | '/how-it-works'
     | '/login'
+    | '/mcp'
     | '/methodology'
     | '/onboarding'
     | '/privacy'
     | '/purchase-info'
     | '/reset-password'
     | '/unlock'
+    | '/.well-known/oauth-protected-resource'
     | '/companies'
     | '/company-mindprint'
     | '/compare'
@@ -476,12 +499,14 @@ export interface FileRouteTypes {
     | '/ask-report'
     | '/how-it-works'
     | '/login'
+    | '/mcp'
     | '/methodology'
     | '/onboarding'
     | '/privacy'
     | '/purchase-info'
     | '/reset-password'
     | '/unlock'
+    | '/.well-known/oauth-protected-resource'
     | '/_app/companies'
     | '/_app/company-mindprint'
     | '/_app/compare'
@@ -520,12 +545,14 @@ export interface RootRouteChildren {
   AskReportRoute: typeof AskReportRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LoginRoute: typeof LoginRoute
+  McpRoute: typeof McpRoute
   MethodologyRoute: typeof MethodologyRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
   PurchaseInfoRoute: typeof PurchaseInfoRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   UnlockRoute: typeof UnlockRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiMindprintChatRoute: typeof ApiMindprintChatRoute
   ApiReplyDraftRoute: typeof ApiReplyDraftRoute
   ApiReportChatRoute: typeof ApiReportChatRoute
@@ -575,6 +602,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/methodology': {
       id: '/methodology'
       path: '/methodology'
@@ -615,6 +649,13 @@ declare module '@tanstack/react-router' {
       path: '/unlock'
       fullPath: '/unlock'
       preLoaderRoute: typeof UnlockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/companies': {
@@ -884,12 +925,15 @@ const rootRouteChildren: RootRouteChildren = {
   AskReportRoute: AskReportRoute,
   HowItWorksRoute: HowItWorksRoute,
   LoginRoute: LoginRoute,
+  McpRoute: McpRoute,
   MethodologyRoute: MethodologyRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
   PurchaseInfoRoute: PurchaseInfoRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   UnlockRoute: UnlockRoute,
+  Char91DotwellKnownChar93OauthProtectedResourceRoute:
+    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiMindprintChatRoute: ApiMindprintChatRoute,
   ApiReplyDraftRoute: ApiReplyDraftRoute,
   ApiReportChatRoute: ApiReportChatRoute,
