@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  LayoutGrid, ScanLine, Users, Building2, GitCompare, CalendarCheck, MessageSquareText, Theater, Database,
+  LayoutGrid, ScanLine, Users, Building2, ChartNoAxesCombined, CalendarCheck, MessageSquareText, Theater, Database,
   FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon,
 } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -15,7 +15,7 @@ export const NAV = [
   { to: "/mindprints", label: "Mindprints", icon: Users },
   { to: "/accounts", label: "Accounts", icon: Building2 },
   { to: "/companies", label: "Company Mindprint", icon: Building2 },
-  { to: "/compare", label: "Compare", icon: GitCompare },
+  { to: "/compare", label: "Visual Intelligence", icon: ChartNoAxesCombined },
   { to: "/prep", label: "Meeting Prep", icon: CalendarCheck },
   { to: "/messages", label: "Message Lab", icon: MessageSquareText },
   { to: "/reply", label: "Reply in My Voice", icon: MessageSquareText },
@@ -47,6 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobile, setMobile] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const settings = useStore((s) => s.settings);
+  const profileId = /^\/mindprints\/([^/]+)\/?$/.exec(path)?.[1];
 
   useEffect(() => { hydrateStore(); }, []);
   useEffect(() => {
@@ -83,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {mobile && (
-          <div className="fixed inset-0 z-40 bg-background/95 lg:hidden">
+          <div className="fixed inset-0 z-40 overflow-y-auto bg-background/95 lg:hidden">
             <div className="flex items-center justify-between px-5 py-4"><Logo small /><button aria-label="Close menu" onClick={() => setMobile(false)}><X className="h-5 w-5" /></button></div>
             {nav}
           </div>
@@ -93,10 +94,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/70 bg-black/95 px-4 py-3 backdrop-blur-md md:px-8 no-print">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
             <div className="lg:hidden"><Logo small /></div>
-            <button onClick={() => setOpen(true)} className="ms-field ml-auto flex w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
-              <Search className="h-4 w-4" /> Search people, companies, signals…
+            <button onClick={() => setOpen(true)} className="ms-field ml-auto flex min-w-0 w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
+              <Search className="h-4 w-4 shrink-0" /><span className="truncate">Search people, companies, signals…</span>
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
+            {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}
             <Link to="/scan" className="ms-action ms-action-primary ml-auto hidden px-3 py-1.5 md:inline-flex">New Mindprint</Link>
           </header>
           <main className="mx-auto max-w-[1400px] px-4 py-8 md:px-8">{children}</main>
@@ -119,7 +121,7 @@ function Palette({ open, setOpen }: { open: boolean; setOpen: (b: boolean) => vo
         <CommandEmpty>No results.</CommandEmpty>
         <CommandGroup heading="Actions">
           <CommandItem onSelect={() => go(() => navigate({ to: "/scan" }))}>New Mindprint</CommandItem>
-          <CommandItem onSelect={() => go(() => navigate({ to: "/compare" }))}>Compare</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/compare" }))}>Visual Intelligence / Compare</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/prep" }))}>Meeting Prep</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/messages" }))}>Message Lab</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/simulator" }))}>Simulator</CommandItem>
