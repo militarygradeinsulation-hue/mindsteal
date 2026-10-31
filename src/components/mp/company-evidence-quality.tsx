@@ -42,7 +42,7 @@ export function CompanyEvidenceQuality({ workspace, mindprints }: { workspace: C
           <p className="mt-1 text-xs text-fg-muted">{observations.filter(o => o.status === "source-backed").length} cited of {observations.length} observations</p>
           <div className="mt-3 space-y-3">{observations.slice(0, 15).map(o => <div key={o.observationId} className="border-t border-line pt-3 text-sm">
             <p>{o.statement || "Recorded observation"}</p><p className="mt-1 text-xs text-fg-muted">{o.status === "source-backed" ? "Source-backed" : "Needs source verification"}</p>
-            {o.citations.map(s => <div key={s.sourceId} className="mt-2 border-l-2 border-amber/40 pl-3 text-xs text-fg-muted"><p>{s.sourceName} · {s.sourceDate}</p><blockquote className="mt-1">{s.excerpt}</blockquote>{s.sourceUrl && /^https?:\\/\\//i.test(s.sourceUrl) && <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber underline">View original source</a>}</div>)}
+            {o.citations.map(s => <div key={s.sourceId} className="mt-2 border-l-2 border-amber/40 pl-3 text-xs text-fg-muted"><p>{s.sourceName} · {s.sourceDate}</p><blockquote className="mt-1">{s.excerpt}</blockquote>{s.sourceUrl && (s.sourceUrl.startsWith("https://") || s.sourceUrl.startsWith("http://")) && <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber underline">View original source</a>}</div>)}
           </div>)}</div>
         </article>;
       })}
