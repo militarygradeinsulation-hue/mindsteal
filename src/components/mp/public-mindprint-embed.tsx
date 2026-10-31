@@ -200,6 +200,9 @@ function DetailedReport({ preview, map, saved, saveMessage }: {
         <button type="button" onClick={() => void copySummary()} className="inline-flex min-h-11 items-center gap-2 border border-[#9c7354] px-4 text-sm font-semibold hover:bg-[#24170e]">
           {copied ? <Check size={16}/> : <Copy size={16}/>} {copied ? "Summary copied" : "Copy quick report"}
         </button>
+        <a href="https://mindsteal.lovable.app/#try-mindprint" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 border border-[#dba47b] px-4 text-sm font-bold text-[#eec1a0] hover:bg-[#24170e]">
+          Get full report · $20 <ExternalLink size={16}/>
+        </a>
         <a href="https://aetheris-research.lovable.app/connect" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 bg-[#dba47b] px-4 text-sm font-bold text-black hover:bg-[#edbc97]">
           Connect X-Ray + Mindprint <ExternalLink size={16}/>
         </a>
