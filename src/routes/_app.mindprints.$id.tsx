@@ -15,6 +15,7 @@ import { extractEvidence } from "@/lib/mindprint/extract";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
+import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { processPortrait } from "@/lib/mindprint/portrait";
@@ -46,6 +47,7 @@ function Profile() {
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
   const [transcript, setTranscript] = useState(false);
+  const [htmlDialog, setHtmlDialog] = useState(false);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
@@ -97,6 +99,7 @@ function Profile() {
           <Link to="/messages" search={{ mp: mp.id }} className={btnGhost}><MessageSquareText className="h-4 w-4" />Message Lab</Link>
           <Link to="/simulator" search={{ mp: mp.id }} className={btnGhost}><Theater className="h-4 w-4" />Simulate</Link>
           <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
+          <button className={btnGhost} onClick={() => setHtmlDialog(true)}><FileText className="h-4 w-4" />Export HTML</button>
           <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting transcript</button>
           <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge the Model</button>
         </div>
@@ -147,6 +150,26 @@ function Profile() {
 
       <div className="mt-10 flex justify-end"><button className={cn(btnGhost, "text-danger")} onClick={remove}><Trash2 className="h-4 w-4" />Delete Mindprint & source data</button></div>
 
+      <Dialog open={htmlDialog} onOpenChange={setHtmlDialog}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto border-line bg-panel sm:max-w-2xl">
+          <DialogHeader><DialogTitle>Quick Mindprint · HTML for other websites</DialogTitle>
+            <DialogDescription>Standalone responsive HTML based on this saved scan. Review the public summary and get the subject's permission before publishing. No private transcripts, notes, or dossier data are included.</DialogDescription></DialogHeader>
+          <p className="text-xs text-fg-muted">Copy into an HTML page or download and host as a separate page. For Wix, Squarespace, and other restricted HTML blocks, host the file and embed its URL in an iframe.</p>
+          <div className="flex flex-wrap gap-2">
+            <button className={btnPrimary} onClick={async () => {
+              try { await navigator.clipboard.writeText(buildPortableMindprintHtml(mp)); toast.success("HTML copied"); }
+              catch { toast.error("Clipboard unavailable; download the HTML instead."); }
+            }}>Copy HTML</button>
+            <button className={btnGhost} onClick={() => {
+              const blob = new Blob([buildPortableMindprintHtml(mp)], { type: "text/html;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a"); a.href = url; a.download = "mindprint-quick-report.html"; a.click();
+              URL.revokeObjectURL(url);
+            }}>Download HTML</button>
+          </div>
+          <iframe title="HTML quick report preview" sandbox="" srcDoc={buildPortableMindprintHtml(mp)} className="h-80 w-full rounded border border-line bg-black" />
+        </DialogContent>
+      </Dialog>
       <Dialog open={challenge} onOpenChange={setChallenge}>
         <DialogContent className="max-h-[85vh] overflow-y-auto border-line bg-panel sm:max-w-2xl">
           <DialogHeader><DialogTitle className="font-display text-2xl font-light">Challenge the Model</DialogTitle><DialogDescription>Weakest assumptions, contradictory evidence and what cannot be known.</DialogDescription></DialogHeader>
