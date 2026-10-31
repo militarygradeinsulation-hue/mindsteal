@@ -11,7 +11,8 @@ import type { CompanyWorkspace, CompanyMember, Mindprint, CompanyAction } from "
 
 import { CompanyNetwork, AlignmentMatrix } from "./company-network";
 import { CompanyCompare } from "./company-compare";
-const TABS = ["Overview", "Setup", "Team", "Company DNA", "Team Map", "Shared Strengths", "Collaboration Gaps", "Scenarios & Forecasts", "Evidence", "Action Plan", "Report"] as const;
+import { CompanyEvidenceQuality } from "./company-evidence-quality";
+const TABS = ["Overview", "Setup", "Team", "Company DNA", "Team Map", "Shared Strengths", "Collaboration Gaps", "Scenarios & Forecasts", "Evidence", "Evidence Quality", "Action Plan", "Report"] as const;
 type Tab = typeof TABS[number];
 const now = () => new Date().toISOString();
 const field = `${inputCls} w-full min-w-0`;
@@ -55,6 +56,7 @@ export function CompanyWorkspacePage({ workspaceId, initialTab }: { workspaceId?
         {tab==="Scenarios & Forecasts"&&<div className="space-y-8"><Watches w={w} d={d} onPlan={()=>changeTab("Action Plan")}/><GoldenOverlapPanel w={w} d={d}/></div>}
         {tab==="Shared Strengths"&&<div className="space-y-4"><h2 className="text-xl">Repeated signals / possible common ground</h2><p className="text-sm text-fg-muted">Hypotheses from professional communication samples, not established operational strengths.</p>{!d.shared.length&&<Empty>At least two authorized, evidenced profiles are needed to identify shared signals.</Empty>}{d.shared.map(g=><article key={g.key} className="border border-line bg-panel-2 p-4"><h3 className="text-amber">{g.label}</h3><p className="mt-2 text-xs">{g.people.length} members · {g.evidenceCount} supporting records</p><References refs={g.people}/></article>)}</div>}
         {tab==="Collaboration Gaps"&&<div className="space-y-8"><AlignmentMatrix d={d}/><Watches w={w} d={d} onPlan={()=>changeTab("Action Plan")}/></div>}
+        {tab==="Evidence Quality"&&<CompanyEvidenceQuality workspace={w} mindprints={mps}/>}
         {tab==="Evidence"&&<div className="space-y-4"><h2 className="text-xl">Evidence ledger / authorized scope</h2><p className="text-sm text-fg-muted">Record IDs and source references only. Private source text stays in individual reports.</p>{!d.profiles.length&&<Empty>Link scans and authorize report inclusion in Team.</Empty>}{d.sections.map(s=><section key={s.title}><h3 className="text-lg">{s.title}</h3>{s.signals.map(g=><article key={g.key} className="border-b border-line py-3"><p className="text-sm">HYPOTHESIS / {g.label}</p><References refs={g.people}/></article>)}</section>)}</div>}
         {tab==="Action Plan"&&<Actions w={w}/>}
         {tab==="Report"&&<div className="space-y-6"><div className="flex flex-wrap gap-2 no-print"><Button onClick={()=>window.print()}><Printer/>Print / Save PDF</Button><Button variant="outline" onClick={()=>download(companyReport(w,d),`company-mindprint-${w.id}.md`)}><FileDown/>Export report</Button><Button variant="outline" onClick={()=>download(JSON.stringify({company:{name:w.name,industry:w.industry},report:companyReport(w,d)},null,2),`company-mindprint-${w.id}.json`,"application/json")}><FileDown/>Export JSON report</Button></div><h2 className="text-2xl">{w.name} / Intelligence report</h2><CompanyDNA w={w} d={d}/><GoldenOverlapPanel w={w} d={d}/><Watches w={w} d={d}/><Actions w={w} readOnly/></div>}
