@@ -235,8 +235,8 @@ export function PublicMindprintEmbed() {
     event.preventDefault();
     if (busy) return;
     if (!consent) { setError("Confirm that you own the profile or have permission to analyze it."); return; }
-    if (inputMode === "paste" && profileText.trim().length < 24) {
-      setError("Paste a name, title and company (at least 24 characters), or use the LinkedIn URL option."); return;
+    if (inputMode === "paste" && profileText.trim().length < 16) {
+      setError("Paste a name, title and company (at least 16 characters), or use the LinkedIn URL option."); return;
     }
     if (inputMode === "url" && !url.trim()) { setError("Enter a LinkedIn profile URL."); return; }
     setBusy(true); setError(""); setPreview(null); setMap(null);

@@ -74,8 +74,8 @@ export function PublicScanFunnel() {
   async function startScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!permission) {setError("Please confirm this is your profile or you have permission to scan it.");return;}
-    if(inputMode==="paste" && profileText.trim().length<24) {
-      setError("Paste a short LinkedIn contact summary: name, title and company (24+ characters).");return;
+    if(inputMode==="paste" && profileText.trim().length<16) {
+      setError("Paste a short LinkedIn contact summary: name, title and company (16+ characters).");return;
     }
     if(inputMode==="url" && !url.trim()) {setError("Enter a LinkedIn profile URL.");return;}
     setError("");setScanning(true);setPreview(null);setMap(null);setSaved(false);setSaveMessage("");
