@@ -6,6 +6,7 @@ import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import OptionWheel from "@/components/ui/option-wheel";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
+import { NOTEBOOK_RESEARCH_SOURCES, researchSourceSummary } from "@/lib/mindprint/research/work-life-sources";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -195,6 +196,24 @@ function Landing() {
             <Link to="/reports" className="ms-action px-5">Intelligence reports <FileCheck2 size={15}/></Link>
           </div>
         </PublicCollapsibleSection>
+        <PublicCollapsibleSection id="research" number="005" label="Research" title="Our research sources" description="Read the published references behind our workplace research and understand what they do and do not establish.">
+          <p className="mb-5 max-w-3xl text-sm leading-7 text-fg-muted">Our research library informs how we examine observable workplace conditions, communication and organizational processes. Research provides context; it does not independently prove a conclusion about a scanned person. Each individual observation requires its own traceable source.</p>
+          <p className="mb-6 font-mono text-xs text-fg-muted">{researchSourceSummary().verified} source-verified references · {researchSourceSummary().unverified} bibliography entries awaiting review</p>
+          <div className="grid gap-3 md:grid-cols-3">
+            {NOTEBOOK_RESEARCH_SOURCES.filter(s => s.reviewStatus === "source-verified" && s.url).map(s => <article key={s.id} className="flex flex-col border border-[color:var(--accent-border)] bg-black p-5">
+              <span className="ms-stencil-index">VERIFIED REFERENCE / {s.type || "Research"}</span>
+              <h3 className="mt-4 text-base font-semibold leading-6">{s.title}</h3>
+              <a className="mt-auto inline-flex items-center gap-2 pt-5 text-sm text-[#d39266] underline underline-offset-4" href={s.url} target="_blank" rel="noopener noreferrer">Read original source <ArrowRight size={14}/></a>
+            </article>)}
+          </div>
+          <details className="mt-6 border border-[color:var(--accent-border)] p-5">
+            <summary className="cursor-pointer text-sm font-semibold">View additional research bibliography ({researchSourceSummary().unverified} entries)</summary>
+            <p className="mt-3 text-xs text-fg-muted">These titles are being reviewed. They are not presented as verified support for Mindprint findings.</p>
+            <ul className="mt-4 grid gap-2 md:grid-cols-2">{NOTEBOOK_RESEARCH_SOURCES.filter(s => s.reviewStatus === "title-only").map(s => <li key={s.id} className="border-b border-[color:var(--accent-border)] py-2 text-xs text-fg-muted">{s.title}</li>)}</ul>
+          </details>
+          <Link to="/methodology" className="ms-action mt-6 inline-flex px-5">Review our methodology <ArrowRight size={15}/></Link>
+        </PublicCollapsibleSection>
+
       </main>
 
       <footer className="mx-auto max-w-[1240px] border-x border-t border-[color:var(--accent-border)] px-5 py-8 text-xs text-fg-muted md:px-12">
