@@ -9,6 +9,7 @@ import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.funct
 import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
 import { paidAskReportUrl } from "./report-chat-context";
 import { savePublicMindprint, type PublicMindmapSave } from "./public-auto-save.server";
+import { parseContactPaste } from "./contact-paste";
 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
@@ -27,7 +28,7 @@ const ok = (payload: unknown, status = 200) => Response.json(payload, { status, 
 const uuid = z.string().uuid();
 const emailAddress = z.string().email().max(254).transform(v => v.toLowerCase().trim());
 const scanInput = z.object({
-  url: z.string().trim().max(500),
+  url: z.string().trim().max(500).optional().default(""),
   consent: z.literal(true),
   profileText: z.string().trim().max(10000).optional(),
 });
@@ -82,25 +83,36 @@ function referenceOnly(url: string): AutofillResult {
   };
 }
 function fallbackFromText(url: string, text: string): AutofillResult {
-  const slug = url.split("/in/")[1] || "Profile holder";
-  const guessed = decodeURIComponent(slug).replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim();
+  const contact = parseContactPaste(text);
+  const slug = url.split("/in/")[1] || "";
+  const guessed = slug ? decodeURIComponent(slug).replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim() : "";
   return {
-    ok: true, name: guessed, role: "", company: "", headline: "Name suggested by URL; identity unverified",
+    ok: true,
+    name: contact.name || guessed || "Contact name not established",
+    role: contact.role || "Not established",
+    company: contact.company || "Not established",
+    headline: "User-provided contact details (identity not independently verified)",
     about: text, posts: [], searched: 0, dossier: null, photoUrl: null,
-    sources: [{ kind: "linkedin", url, title: "User-provided profile text (not independently retrieved)", excerpts: [text] }],
+    sources: [{ kind: "linkedin", url, title: "User-provided professional text (not independently retrieved)", excerpts: [text] }],
   };
 }
 export async function publicScan(request: Request): Promise<Response> {
   let body: unknown;
-  try { body = await request.json(); } catch { return failure("Enter a valid LinkedIn URL.", 400); }
+  try { body = await request.json(); } catch { return failure("Enter a LinkedIn URL or paste authorized contact details.", 400); }
   const v = scanInput.safeParse(body);
-  if (!v.success) return failure("Enter a LinkedIn profile URL and confirm permission to scan it.", 422);
-  const url = normalizeLinkedIn(v.data.url);
-  if (!url) return failure("Use a LinkedIn profile URL such as linkedin.com/in/username.", 422);
-  if (v.data.profileText && v.data.profileText.length < 80) return failure("Please paste at least 80 characters of professional profile text.", 422);
+  if (!v.success) return failure("Provide an authorized LinkedIn URL or contact summary and confirm permission.", 422);
+  const suppliedText = v.data.profileText?.trim() || "";
+  const contact = parseContactPaste(suppliedText);
+  const url = v.data.url
+    ? normalizeLinkedIn(v.data.url)
+    : contact.linkedinUrl;
+  if (v.data.url && !url) return failure("Use a LinkedIn profile URL such as linkedin.com/in/username.", 422);
+  if (!url && !contact.valid) return failure("Paste at least 24 characters of contact details (such as a name and job title), or enter a LinkedIn URL.", 422);
+  if (suppliedText && suppliedText.length < 24) return failure("Please paste at least 24 characters of professional contact information.", 422);
   try {
-    const suppliedText = v.data.profileText?.trim();
-    const accepted = await reserveQuota(request, url, suppliedText ? "provided_text" : "public_lookup");
+    // Paste-only contacts are rate limited using a one-way digest, not a fabricated LinkedIn URL.
+    const quotaIdentity = url || "provided:" + await digest(suppliedText.toLowerCase());
+    const accepted = await reserveQuota(request, quotaIdentity, suppliedText ? "provided_text" : "public_lookup");
     if (!accepted) return failure("Free scans for this profile have reached today's limit. You can retry tomorrow; using your own profile text has a separate limit.", 429);
     // Opportunistic retention cleanup; never delete paid orders still awaiting delivery.
     const nowUtc = new Date().toISOString();
@@ -115,26 +127,37 @@ export async function publicScan(request: Request): Promise<Response> {
     // unreliable public search. In particular, do not mix unrelated namesakes.
     let result: AutofillResult;
     if (suppliedText) {
-      result = fallbackFromText(url, suppliedText);
+      result = fallbackFromText(url || "", suppliedText);
     } else {
       try {
-        const found = await runPublicSourceEnrichment(url);
-        result = found.ok && hasMatchingLinkedInSource(url, found)
-          ? found : referenceOnly(url);
+        const found = await runPublicSourceEnrichment(url!);
+        result = found.ok && hasMatchingLinkedInSource(url!, found)
+          ? found : referenceOnly(url!);
       } catch (e) {
         console.error("[public scan] source lookup unavailable", e instanceof Error ? e.message : "unknown error");
-        result = referenceOnly(url);
+        result = referenceOnly(url!);
       }
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    const report = createPublicReport(id, url, result, now);
+    const report = createPublicReport(id, url || "", result, now);
     // The public homepage and third-party embed share exactly one source-aware
     // scan flow. The server (never the browser) saves reviewed-flagged records
     // to the owner's existing cloud Mindprint vault.
     let savedMindprint: PublicMindmapSave | null = null;
     try {
-      savedMindprint = await savePublicMindprint(url, result, now);
+      // Without a verifiable profile URL, avoid inserting an identity-ambiguous
+      // record in the owner's vault. Still build a full on-page Quick Mindmap.
+      if (url) savedMindprint = await savePublicMindprint(url, result, now);
+      else {
+        const { makeEmbedMindprint, completeEmbedMindprint, buildQuickMindmap } = await import("./embed-mindmap");
+        const mp = completeEmbedMindprint(makeEmbedMindprint("", result, now, "mp_contact_" + id));
+        savedMindprint = {
+          map: buildQuickMindmap(mp, false),
+          saved: false,
+          saveMessage: "Quick contact preview created. Add a LinkedIn URL to save a verified profile reference.",
+        };
+      }
     } catch (e) {
       console.error("public Mindprint intake save failed", e instanceof Error ? e.message : "unknown");
       // Never claim success if the cloud commit cannot be confirmed.
@@ -154,7 +177,7 @@ export async function publicScan(request: Request): Promise<Response> {
       });
     }
     const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
-      id, linkedin_url: url, preview: report.preview, report_html: report.html,
+      id, linkedin_url: url || "user-provided-contact:" + await digest(suppliedText), preview: report.preview, report_html: report.html,
       status: "preview", expires_at: new Date(Date.now() + PREVIEW_EXPIRY_HOURS * 3600_000).toISOString(),
     });
     if (stored.error) {

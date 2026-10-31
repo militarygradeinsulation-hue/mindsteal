@@ -16,6 +16,7 @@ function errorMessage(e: unknown) { return e instanceof Error ? e.message : "Som
 
 export function PublicScanFunnel() {
   const [url,setUrl] = useState("");
+  const [inputMode,setInputMode] = useState<"paste"|"url">("paste");
   const [permission,setPermission] = useState(false);
   const [profileText,setProfileText] = useState("");
   const [showPaste,setShowPaste] = useState(false);
@@ -72,13 +73,21 @@ export function PublicScanFunnel() {
 
   async function startScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!permission) {setError("Please confirm that this is your profile or you have permission to scan it.");return;}
+    if(!permission) {setError("Please confirm this is your profile or you have permission to scan it.");return;}
+    if(inputMode==="paste" && profileText.trim().length<24) {
+      setError("Paste a short LinkedIn contact summary: name, title and company (24+ characters).");return;
+    }
+    if(inputMode==="url" && !url.trim()) {setError("Enter a LinkedIn profile URL.");return;}
     setError("");setScanning(true);setPreview(null);setMap(null);setSaved(false);setSaveMessage("");
     try {
       const r = await jsonResponse<PreviewResult>(
         await fetch(ENDPOINT+"?action=scan",{
           method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({url,consent:permission,profileText:profileText.trim() || undefined}),
+          body:JSON.stringify({
+            url: inputMode==="url" ? url.trim() : "",
+            consent:permission,
+            profileText:inputMode==="paste"||showPaste ? profileText.trim()||undefined : undefined,
+          }),
         })
       );
       if(!r.preview) throw new Error("No report preview was returned.");
@@ -87,11 +96,11 @@ export function PublicScanFunnel() {
       setSaved(Boolean(r.saved));
       setSaveMessage(r.saveMessage ?? "");
       setPaymentEnabled(Boolean(r.checkoutReady && r.preview.unlockEligible));
-      if (r.needsMoreEvidence) setShowPaste(true);
+      if (r.needsMoreEvidence && inputMode==="url") setShowPaste(true);
     }catch(e){
       const message=errorMessage(e);
       setError(message);
-      if(/paste|public material|insufficient|source/i.test(message)) setShowPaste(true);
+      if(inputMode==="url" && /paste|public material|insufficient|source/i.test(message)) setShowPaste(true);
     }finally{setScanning(false);}
   }
   async function buyReport(event: FormEvent<HTMLFormElement>) {
@@ -121,36 +130,61 @@ export function PublicScanFunnel() {
 
     <div className="grid gap-10 lg:grid-cols-[1fr_.96fr]">
       <div className="flex flex-col">
-        <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Start with one link</span></div>
+        <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Quick paste or LinkedIn URL</span></div>
         <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h1>
-        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your LinkedIn URL. Mindprint checks public professional sources linked to that profile and gives you a free, evidence-backed preview. A deeper report costs $20 only when enough material is available. Every purchased report includes a private Ask This Report assistant for evidence questions and conditional business or life scenarios.</p>
+        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Paste a short LinkedIn contact summary or use the profile URL. Mindprint builds a free, source-labeled preview. Short contact details can identify a professional role, but deeper thinking insights require direct examples of the person's words. A $20 deeper report is available only when enough evidence exists.</p>
         <form onSubmit={startScan} className="mt-8 space-y-4">
-          <label htmlFor="public-linkedin-url" className="block font-mono text-xs uppercase tracking-wider text-white">Your LinkedIn profile URL</label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input id="public-linkedin-url" name="linkedin" type="text" inputMode="url" required
-              placeholder="https://www.linkedin.com/in/yourname"
-              value={url} onChange={e=>setUrl(e.target.value)}
-              autoComplete="url" className="min-w-0 flex-1 border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]"/>
-            <button type="submit" disabled={scanning||!permission} className="ms-action ms-action-primary min-h-12 justify-center px-5 disabled:opacity-45">
-              {scanning ? <><LoaderCircle className="animate-spin" size={17}/> Analyzing…</> : <>Create my free preview <ArrowRight size={16}/></>}
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mindprint input method">
+            <button type="button" aria-pressed={inputMode==="paste"}
+              onClick={()=>{setInputMode("paste");setError("");}}
+              className={`min-h-11 border px-3 py-2 text-sm font-semibold ${inputMode==="paste"?"border-[#d39266] bg-[#352319] text-white":"border-[#65452f] text-fg-muted"}`}>
+              Quick Paste
+            </button>
+            <button type="button" aria-pressed={inputMode==="url"}
+              onClick={()=>{setInputMode("url");setError("");}}
+              className={`min-h-11 border px-3 py-2 text-sm font-semibold ${inputMode==="url"?"border-[#d39266] bg-[#352319] text-white":"border-[#65452f] text-fg-muted"}`}>
+              LinkedIn URL
             </button>
           </div>
+          {inputMode==="paste" ? (
+            <div className="space-y-2">
+              <label htmlFor="public-paste" className="block font-mono text-xs uppercase tracking-wider text-white">Paste LinkedIn contact info</label>
+              <textarea id="public-paste" required rows={4} maxLength={10000}
+                value={profileText} onChange={e=>setProfileText(e.target.value)}
+                placeholder={"Jane Smith\nOperations Director at Acme Manufacturing\nAbout: I lead cross-functional teams..."}
+                className="w-full resize-y border border-[#65452f] bg-[#101010] p-3 text-base text-white outline-none focus:border-[#d39266]"/>
+              <p className="text-xs leading-5 text-fg-muted">Name, title and company are enough for a limited contact preview. Add an About section or professional post for stronger evidence. Pasted details are user-provided, not verified LinkedIn data.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <label htmlFor="public-linkedin-url" className="block font-mono text-xs uppercase tracking-wider text-white">LinkedIn profile URL</label>
+              <input id="public-linkedin-url" name="linkedin" type="url" inputMode="url" required
+                placeholder="https://www.linkedin.com/in/yourname"
+                value={url} onChange={e=>setUrl(e.target.value)}
+                autoComplete="url" className="w-full min-w-0 border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]"/>
+            </div>
+          )}
+          <button type="submit" disabled={scanning||!permission}
+            className="ms-action ms-action-primary min-h-12 w-full justify-center px-5 disabled:opacity-45">
+            {scanning ? <><LoaderCircle className="animate-spin" size={17}/> Analyzing…</> : <>Create my free preview <ArrowRight size={16}/></>}
+          </button>
           <label className="flex items-start gap-3 text-xs leading-6 text-fg-muted">
             <input className="mt-1 h-4 w-4 shrink-0 accent-[#d39266]" type="checkbox" checked={permission} onChange={e=>setPermission(e.target.checked)}/>
             <span>I confirm this is my profile or I have permission to analyze it, and I agree to save the source-backed scan in Aetheris Technology’s Mindprint research intake.</span>
           </label>
-          {showPaste && <div className="space-y-2 border border-[color:var(--accent-border)] bg-black p-4">
-            <label htmlFor="public-paste" className="block text-xs font-semibold text-white">Can’t retrieve enough public information?</label>
-            <p className="text-xs leading-5 text-fg-muted">Paste the professional About section or a few posts. We will label the text as user-provided, not independently retrieved.</p>
-            <textarea id="public-paste" value={profileText} onChange={e=>setProfileText(e.target.value)}
-              rows={4} maxLength={10000} placeholder="Paste at least 80 characters of professional text..."
+          {inputMode==="url" && showPaste && <div className="space-y-2 border border-[color:var(--accent-border)] bg-black p-4">
+            <label htmlFor="public-additional-text" className="block text-xs font-semibold text-white">Additional authorized professional writing (optional)</label>
+            <textarea id="public-additional-text" value={profileText} onChange={e=>setProfileText(e.target.value)}
+              rows={4} maxLength={10000} placeholder="Paste an About section or professional post..."
               className="w-full border border-[#65452f] bg-[#101010] p-3 text-base text-white outline-none focus:border-[#d39266]"/>
           </div>}
-          {!showPaste && <button type="button" className="text-left text-xs text-[#d9a17b] underline underline-offset-4" onClick={()=>setShowPaste(true)}>I want to include profile text for better evidence</button>}
+          {inputMode==="url" && !showPaste && <button type="button"
+            className="text-left text-xs text-[#d9a17b] underline underline-offset-4"
+            onClick={()=>setShowPaste(true)}>Add professional writing for better evidence</button>}
           {scanning && <p aria-live="polite" className="flex items-center gap-2 text-sm text-[#d9a17b]"><LoaderCircle size={16} className="animate-spin"/> Checking attributable public sources and building your preview. No fabricated data.</p>}
         </form>
         <div className="mt-7 grid gap-3 border-t border-[color:var(--accent-border)] pt-5 text-xs text-fg-muted sm:grid-cols-3">
-          <span><strong className="block text-sm text-white">01</strong> Submit your URL</span>
+          <span><strong className="block text-sm text-white">01</strong> Paste contact or URL</span>
           <span><strong className="block text-sm text-white">02</strong> Review verified evidence</span>
           <span><strong className="block text-sm text-white">03</strong> Unlock full report if supported</span>
         </div>

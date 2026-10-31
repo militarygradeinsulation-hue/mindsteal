@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createPublicReport, fromEnrichment, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS } from "../src/lib/mindprint/public-report";
 import { recencyWeight } from "../src/lib/mindprint/scoring";
+import { parseContactPaste } from "../src/lib/mindprint/contact-paste";
 import type { AutofillResult } from "../src/lib/mindprint/autofill.functions";
 
 const profile = "https://www.linkedin.com/in/jane-example";
@@ -140,5 +141,33 @@ describe("public Mindprint storefront", () => {
     expect(r.preview.coverage).toBe("not_retrieved");
     expect(r.preview.unlockEligible).toBe(false);
     expect(r.preview.nextStep).toMatch(/Paste your About section/i);
+  });
+});
+
+describe("short LinkedIn contact paste", () => {
+  it("recognizes a simple name, job title and company without requiring a URL", () => {
+    const result = parseContactPaste("Jane Smith\nOperations Director at Acme Manufacturing\nIndianapolis, Indiana");
+    expect(result.valid).toBe(true);
+    expect(result.linkedinUrl).toBeNull();
+    expect(result.name).toBe("Jane Smith");
+    expect(result.role).toBe("Operations Director");
+    expect(result.company).toBe("Acme Manufacturing");
+  });
+  it("supports the shortest unlabeled three-line contact paste", () => {
+    const result = parseContactPaste("Jane Smith\nDirector of Marketing\nAcme Technologies");
+    expect(result.valid).toBe(true);
+    expect(result.name).toBe("Jane Smith");
+    expect(result.role).toBe("Director of Marketing");
+    expect(result.company).toBe("Acme Technologies");
+  });
+  it("extracts a LinkedIn URL when it is part of pasted contact information", () => {
+    const result = parseContactPaste("Name: Jane Smith\nTitle: Operations Director\nCompany: Acme\nlinkedin.com/in/jane-example");
+    expect(result.valid).toBe(true);
+    expect(result.linkedinUrl).toBe("https://www.linkedin.com/in/jane-example");
+    expect(result.name).toBe("Jane Smith");
+  });
+  it("does not mistake an unrelated URL or a single short name for a profile", () => {
+    expect(parseContactPaste("Jane").valid).toBe(false);
+    expect(parseContactPaste("Name: Jane Smith\nWebsite: https://fake-linkedin.example.org").linkedinUrl).toBeNull();
   });
 });

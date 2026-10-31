@@ -220,6 +220,7 @@ function DetailedReport({ preview, map, saved, saveMessage }: {
 
 export function PublicMindprintEmbed() {
   const [url, setUrl] = useState("");
+  const [inputMode, setInputMode] = useState<"paste" | "url">("paste");
   const [consent, setConsent] = useState(false);
   const [profileText, setProfileText] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -234,12 +235,16 @@ export function PublicMindprintEmbed() {
     event.preventDefault();
     if (busy) return;
     if (!consent) { setError("Confirm that you own the profile or have permission to analyze it."); return; }
+    if (inputMode === "paste" && profileText.trim().length < 24) {
+      setError("Paste a name, title and company (at least 24 characters), or use the LinkedIn URL option."); return;
+    }
+    if (inputMode === "url" && !url.trim()) { setError("Enter a LinkedIn profile URL."); return; }
     setBusy(true); setError(""); setPreview(null); setMap(null);
     try {
       const response = await fetch("/api/public/mindprint?action=scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({url, consent: true, profileText: profileText.trim() || undefined}),
+        body: JSON.stringify({url: inputMode === "url" ? url.trim() : "", consent: true, profileText: inputMode === "paste" || pasteOpen ? profileText.trim() || undefined : undefined}),
       });
       const result = await response.json() as ScanResult;
       if (!response.ok) throw new Error(result.error || "The scan could not be completed.");
@@ -248,7 +253,7 @@ export function PublicMindprintEmbed() {
       setMap(result.map ?? null);
       setSaved(Boolean(result.saved));
       setSaveMessage(result.saveMessage ?? "");
-      if (result.needsMoreEvidence) setPasteOpen(true);
+      if (result.needsMoreEvidence && inputMode === "url") setPasteOpen(true);
       // Completion signal only. Never transmit the name, profile URL, source text,
       // citations, report body or cloud vault data to the embedding website.
       const supported = (result.map?.nodes ?? []).filter(n => n.evidenceCount > 0).length;
@@ -261,7 +266,7 @@ export function PublicMindprintEmbed() {
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to complete this scan.";
       setError(message);
-      if (/source|public|paste|material|insufficient|evidence/i.test(message)) setPasteOpen(true);
+      if (inputMode === "url" && /source|public|paste|material|insufficient|evidence/i.test(message)) setPasteOpen(true);
     } finally { setBusy(false); }
   }
 
@@ -287,31 +292,62 @@ export function PublicMindprintEmbed() {
 
         <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[.92fr_1.08fr]">
           <section aria-label="Scan a professional profile" className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[.14em] text-[#d6a078]">Start with a LinkedIn profile</p>
+            <p className="font-mono text-[10px] uppercase tracking-[.14em] text-[#d6a078]">Quick paste or LinkedIn profile</p>
             <h2 className="mt-3 text-2xl font-semibold">Who are we studying?</h2>
             <p className="mt-3 text-sm leading-7 text-white/65">
-              Your free scan uses the same public, source-aware engine as Mindprint's main website.
-              It may need additional permitted writing if LinkedIn restricts the available text.
+              Paste a short professional contact summary or use the LinkedIn URL.
+              Short contact details support a limited preview; examples of professional writing produce better evidence.
             </p>
             <form className="mt-6 space-y-4" onSubmit={scan}>
-              <label htmlFor="public-embed-linkedin" className="block text-xs font-semibold uppercase tracking-wider text-[#e5ba97]">LinkedIn profile URL</label>
-              <input id="public-embed-linkedin" type="url" required autoComplete="url" inputMode="url"
-                value={url} onChange={e => setUrl(e.target.value)} placeholder="https://www.linkedin.com/in/username"
-                className="min-h-12 w-full min-w-0 border border-[#674631] bg-black px-3 text-sm text-white outline-none focus:border-[#dba47b]" />
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mindprint input method">
+                <button type="button" aria-pressed={inputMode === "paste"} onClick={() => {setInputMode("paste");setError("");}}
+                  className={`min-h-11 border px-2 text-sm font-semibold ${inputMode === "paste" ? "border-[#d8a079] bg-[#332219] text-white" : "border-[#674631] text-white/65"}`}>
+                  Quick Paste
+                </button>
+                <button type="button" aria-pressed={inputMode === "url"} onClick={() => {setInputMode("url");setError("");}}
+                  className={`min-h-11 border px-2 text-sm font-semibold ${inputMode === "url" ? "border-[#d8a079] bg-[#332219] text-white" : "border-[#674631] text-white/65"}`}>
+                  LinkedIn URL
+                </button>
+              </div>
+              {inputMode === "paste" ? (
+                <div>
+                  <label htmlFor="public-embed-text" className="block text-xs font-semibold uppercase tracking-wider text-[#e5ba97]">Paste LinkedIn contact info</label>
+                  <textarea id="public-embed-text" required rows={4} maxLength={10000}
+                    value={profileText} onChange={e=>setProfileText(e.target.value)}
+                    placeholder={"Jane Smith\nOperations Director at Acme Manufacturing\nAbout: I lead cross-functional teams..."}
+                    className="mt-2 w-full resize-y border border-[#674631] bg-black p-3 text-sm text-white outline-none focus:border-[#dba47b]" />
+                  <p className="mt-2 text-[11px] leading-5 text-white/55">
+                    A name, title and company can create a limited contact preview. Add professional writing for stronger conclusions. The pasted material is user-provided, not verified LinkedIn data.
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor="public-embed-linkedin" className="block text-xs font-semibold uppercase tracking-wider text-[#e5ba97]">LinkedIn profile URL</label>
+                  <input id="public-embed-linkedin" type="url" required autoComplete="url" inputMode="url"
+                    value={url} onChange={e => setUrl(e.target.value)} placeholder="https://www.linkedin.com/in/username"
+                    className="mt-2 min-h-12 w-full min-w-0 border border-[#674631] bg-black px-3 text-sm text-white outline-none focus:border-[#dba47b]" />
+                </div>
+              )}
               <label className="flex items-start gap-3 text-xs leading-6 text-white/70">
                 <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#dba47b]" />
                 <span>I own this profile or have permission to analyze its professional content and to save source-backed findings in Aetheris's research intake.</span>
               </label>
-              <button type="button" onClick={() => setPasteOpen(v => !v)} className="text-left text-xs text-[#e8b58f] underline underline-offset-4">
-                {pasteOpen ? "Hide additional source text" : "LinkedIn restricted? Add permitted professional writing"}
-              </button>
-              {pasteOpen && <div className="border border-[#4f382a] bg-[#110f0d] p-3">
-                <label htmlFor="public-embed-text" className="block text-xs font-semibold">About section or professional posts</label>
-                <textarea id="public-embed-text" rows={6} maxLength={10000} value={profileText} onChange={e => setProfileText(e.target.value)}
-                  placeholder="Paste at least 80 characters from an authorized professional source..."
-                  className="mt-2 w-full resize-y border border-[#674631] bg-black p-3 text-sm text-white focus:border-[#dba47b]" />
-                <p className="mt-2 text-[11px] leading-5 text-white/55">Pasted writing is marked user-provided and never misrepresented as independently retrieved LinkedIn material.</p>
-              </div>}
+              {inputMode === "url" && <button type="button" onClick={() => setPasteOpen(v => !v)}
+                className="text-left text-xs text-[#e8b58f] underline underline-offset-4">
+                {pasteOpen ? "Hide additional writing" : "Add permitted professional writing"}
+              </button>}
+              {inputMode === "url" && pasteOpen && (
+                <div className="border border-[#4f382a] bg-[#110f0d] p-3">
+                  <label htmlFor="public-embed-additional-text" className="block text-xs font-semibold">About section or professional posts</label>
+                  <textarea id="public-embed-additional-text" rows={5} maxLength={10000}
+                    value={profileText} onChange={e => setProfileText(e.target.value)}
+                    placeholder="Paste an authorized About section or professional post..."
+                    className="mt-2 w-full resize-y border border-[#674631] bg-black p-3 text-sm text-white focus:border-[#dba47b]" />
+                  <p className="mt-2 text-[11px] leading-5 text-white/55">
+                    Pasted writing is marked user-provided and never misrepresented as independently retrieved LinkedIn material.
+                  </p>
+                </div>
+              )}
               <button type="submit" disabled={busy || !consent} className="inline-flex min-h-12 w-full items-center justify-center gap-2 bg-[#d8a079] px-4 text-sm font-bold text-black hover:bg-[#f0be96] disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? <><LoaderCircle size={17} className="animate-spin"/> Researching sources…</> : <><Search size={17}/> Build My Quick Mindprint <ArrowRight size={16}/></>}
               </button>
