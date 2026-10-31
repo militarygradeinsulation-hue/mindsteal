@@ -15,6 +15,13 @@ describe("company evidence graph", () => {
     expect(result.graph.findings[0].status).toBe("hypothesis");
     expect(result.graph.connections[0].confirmed).toBe(true);
   });
+  it("includes recorded decisions and outcomes without claiming causal proof", () => {
+    const workspace = { id: "org", members: [], decisionLedger: [{ id: "d1", title: "Test workflow", rationale: "Pilot first", evidenceNote: "", createdAt: "2026-10-31", outcomes: [{ id: "o1", measure: "Hours", baseline: 10, actual: 8, unit: "hours", measuredAt: "2026-11-30" }] }] } as CompanyWorkspace;
+    const result = buildCompanyEvidenceGraph(workspace);
+    expect(result.errors).toEqual([]);
+    expect(result.graph.decisions).toHaveLength(1);
+    expect(result.graph.outcomes[0]).toMatchObject({ decisionId: "d1", baseline: 10, actual: 8 });
+  });
   it("keeps invalid workflow references out of the combined graph", () => {
     const workspace = {
       id: "org", members: [{ id: "a" }],
