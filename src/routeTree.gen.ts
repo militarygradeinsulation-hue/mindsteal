@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AskReportRouteImport } from './routes/ask-report'
+import { Route as EmbedMindprintRouteImport } from './routes/embed.mindprint'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -59,6 +60,11 @@ const AppRoute = AppRouteImport.update({
 const AskReportRoute = AskReportRouteImport.update({
   id: '/ask-report',
   path: '/ask-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedMindprintRoute = EmbedMindprintRouteImport.update({
+  id: '/embed/mindprint',
+  path: '/embed/mindprint',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -235,6 +241,7 @@ const ApiPublicMindprintRoute = ApiPublicMindprintRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
+  '/embed/mindprint': typeof EmbedMindprintRoute
   '/how-it-works': typeof HowItWorksRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
@@ -273,6 +280,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
+  '/embed/mindprint': typeof EmbedMindprintRoute
   '/how-it-works': typeof HowItWorksRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
@@ -313,6 +321,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/ask-report': typeof AskReportRoute
+  '/embed/mindprint': typeof EmbedMindprintRoute
   '/how-it-works': typeof HowItWorksRoute
   '/methodology': typeof MethodologyRoute
   '/onboarding': typeof OnboardingRoute
@@ -353,6 +362,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask-report'
+    | '/embed/mindprint'
     | '/how-it-works'
     | '/methodology'
     | '/onboarding'
@@ -391,6 +401,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/ask-report'
+    | '/embed/mindprint'
     | '/how-it-works'
     | '/methodology'
     | '/onboarding'
@@ -430,6 +441,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/ask-report'
+    | '/embed/mindprint'
     | '/how-it-works'
     | '/methodology'
     | '/onboarding'
@@ -470,6 +482,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   AskReportRoute: typeof AskReportRoute
+  EmbedMindprintRoute: typeof EmbedMindprintRoute
   HowItWorksRoute: typeof HowItWorksRoute
   MethodologyRoute: typeof MethodologyRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -507,6 +520,13 @@ declare module '@tanstack/react-router' {
       path: '/ask-report'
       fullPath: '/ask-report'
       preLoaderRoute: typeof AskReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/mindprint': {
+      id: '/embed/mindprint'
+      path: '/embed/mindprint'
+      fullPath: '/embed/mindprint'
+      preLoaderRoute: typeof EmbedMindprintRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -802,6 +822,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   AskReportRoute: AskReportRoute,
+  EmbedMindprintRoute: EmbedMindprintRoute,
   HowItWorksRoute: HowItWorksRoute,
   MethodologyRoute: MethodologyRoute,
   OnboardingRoute: OnboardingRoute,
