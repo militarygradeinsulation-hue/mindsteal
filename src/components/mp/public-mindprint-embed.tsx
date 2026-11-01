@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight, Check, ExternalLink, Fingerprint, LockKeyhole, Search, ShieldCheck,
   Sparkles, Network, BookOpen, Copy, LoaderCircle, AlertCircle, ChevronRight,
@@ -240,6 +240,19 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
   const [error, setError] = useState("");
   const [publicQuotaReached, setPublicQuotaReached] = useState(false);
 
+  // A completed embedded scan should reveal the detailed report in its own
+  // iframe viewport, rather than leaving readers at the top of the form.
+  useEffect(() => {
+    if (!standalone || !preview) return;
+    const frame = window.requestAnimationFrame(() => {
+      const report = document.getElementById("mindprint-report");
+      if (!report) return;
+      const target = window.scrollY + report.getBoundingClientRect().top - 12;
+      window.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [standalone, preview?.id]);
+
   async function scan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -433,9 +446,18 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
             </div>
           </div> : <SampleReport/>}</div>}
         </div>}
-        {preview && <div id="mindprint-report" className="border-t border-[#6e4b36] p-5 sm:p-7">
-          <DetailedReport preview={preview} map={map} saved={saved} saveMessage={saveMessage} standalone={standalone}/>
-          {intelligence && <DeepMindprintReport data={intelligence}/>} 
+        {preview && <div id="mindprint-report" className="border-t border-[#6e4b36] p-4 sm:p-6">
+          {intelligence ? <>
+            <DeepMindprintReport data={intelligence}/>
+            <details className="mt-5 rounded-lg border border-[#6e4b36] bg-[#15100e] p-4">
+              <summary className="cursor-pointer font-mono text-xs font-semibold uppercase tracking-widest text-[#e6b68d]">
+                View original six-lens Quick Report
+              </summary>
+              <div className="mt-4">
+                <DetailedReport preview={preview} map={map} saved={saved} saveMessage={saveMessage} standalone={standalone}/>
+              </div>
+            </details>
+          </> : <DetailedReport preview={preview} map={map} saved={saved} saveMessage={saveMessage} standalone={standalone}/>}
         </div>}
         {!standalone && <footer className="border-t border-[#45362d] p-4 text-center text-[11px] leading-6 text-white/50">
           Mindprint is professional-source analysis, not literal mind reading. Public Quick Reports require no access code.
