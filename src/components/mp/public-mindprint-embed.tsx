@@ -5,9 +5,11 @@ import {
 } from "lucide-react";
 import type { QuickMindmap, QuickMindmapNode } from "@/lib/mindprint/embed-mindmap";
 import type { PublicPreview } from "@/lib/mindprint/public-report";
+import { DeepMindprintReport, type DeepMindprintData } from "./public-expanded-report";
 
 type ScanResult = {
   preview?: PublicPreview;
+  intelligence?: DeepMindprintData;
   map?: QuickMindmap | null;
   saved?: boolean;
   saveMessage?: string;
@@ -231,6 +233,7 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
   const [pasteOpen, setPasteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PublicPreview | null>(null);
+  const [intelligence, setIntelligence] = useState<DeepMindprintData | null>(null);
   const [map, setMap] = useState<QuickMindmap | null>(null);
   const [saved, setSaved] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
@@ -262,6 +265,7 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
       }
       if (!result.preview) throw new Error("No preview was returned.");
       setPreview(result.preview);
+      setIntelligence(result.intelligence ?? null);
       setPublicQuotaReached(false);
       setMap(result.map ?? null);
       setSaved(Boolean(result.saved));
@@ -296,7 +300,7 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
               <Fingerprint size={17}/> MINDPRINT / SCAN & REPORT
             </p>
             {preview && <button type="button" onClick={() => {
-              setPreview(null); setMap(null); setSaved(false); setSaveMessage("");
+              setPreview(null); setMap(null); setIntelligence(null); setSaved(false); setSaveMessage("");
               setError(""); setPublicQuotaReached(false);
             }} className="min-h-10 rounded border border-[#a77b59] px-4 text-xs font-semibold text-[#efc5a4]">
               New Mindprint
@@ -431,6 +435,7 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
         </div>}
         {preview && <div id="mindprint-report" className="border-t border-[#6e4b36] p-5 sm:p-7">
           <DetailedReport preview={preview} map={map} saved={saved} saveMessage={saveMessage} standalone={standalone}/>
+          {intelligence && <DeepMindprintReport data={intelligence}/>} 
         </div>}
         {!standalone && <footer className="border-t border-[#45362d] p-4 text-center text-[11px] leading-6 text-white/50">
           Mindprint is professional-source analysis, not literal mind reading. Public Quick Reports require no access code.
