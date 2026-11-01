@@ -10,6 +10,7 @@ import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escap
 import { paidAskReportUrl } from "./report-chat-context";
 import { savePublicMindprint, type PublicMindmapSave } from "./public-auto-save.server";
 import { parseContactPaste } from "./contact-paste";
+import { expandPublicMindprint } from "./public-expanded-intelligence";
 import { quotaDecision, quotaMessage, quotaRetrySeconds, type QuotaReason, type ScanMode } from "./public-scan-quota";
 
 type CheckoutSession = {
@@ -168,6 +169,7 @@ export async function publicScan(request: Request): Promise<Response> {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const report = createPublicReport(id, url || "", result, now);
+    const intelligence = expandPublicMindprint(url || "", result, now);
     // The public homepage and third-party embed share exactly one source-aware
     // scan flow. The server (never the browser) saves reviewed-flagged records
     // to the owner's existing cloud Mindprint vault.
@@ -195,6 +197,7 @@ export async function publicScan(request: Request): Promise<Response> {
     if (!report.preview.unlockEligible) {
       return ok({
         preview: report.preview,
+        intelligence,
         checkoutReady: false,
         needsMoreEvidence: true,
         priceCents: PRICE_CENTS,
@@ -211,7 +214,7 @@ export async function publicScan(request: Request): Promise<Response> {
       console.error("mindprint public order insert", stored.error);
       return failure("Could not save the report preview. Please try again.", 503);
     }
-    return ok({ preview: report.preview, checkoutReady: deliveryReady(), priceCents: PRICE_CENTS,
+    return ok({ preview: report.preview, intelligence, checkoutReady: deliveryReady(), priceCents: PRICE_CENTS,
       map: savedMindprint?.map ?? null, saved: savedMindprint?.saved ?? false,
       saveMessage: savedMindprint?.saveMessage ?? "Preview generated; no save was confirmed." });
   } catch (e) {
