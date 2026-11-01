@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Fingerprint, ShieldAlert, CheckCircle2 } from "lucide-react";
 
 type Citation={excerpt:string;source:string;sourceUrl?:string};
@@ -27,7 +27,7 @@ function QuoteEvidence({items}:{items:Citation[]}){
     </blockquote>)}
   </details>;
 }
-function Section({title,note,children}:{title:string;note?:string;children:React.ReactNode}){
+function Section({title,note,children}:{title:string;note?:string;children:ReactNode}){
  return <section className="rounded-xl border border-[#554031] bg-[#171413] p-4 sm:p-5">
    <h3 className="text-lg font-bold">{title}</h3>
    {note&&<p className="mt-1 text-xs leading-6 text-white/60">{note}</p>}
