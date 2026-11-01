@@ -103,8 +103,8 @@ function SampleReport() {
   );
 }
 
-function DetailedReport({ preview, map, saved, saveMessage }: {
-  preview: PublicPreview; map: QuickMindmap | null; saved: boolean; saveMessage: string;
+function DetailedReport({ preview, map, saved, saveMessage, standalone = false }: {
+  preview: PublicPreview; map: QuickMindmap | null; saved: boolean; saveMessage: string; standalone?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const supportedNodes = map?.nodes.filter(node => node.evidenceCount > 0).length ?? 0;
@@ -203,12 +203,12 @@ function DetailedReport({ preview, map, saved, saveMessage }: {
         <button type="button" onClick={() => void copySummary()} className="inline-flex min-h-11 items-center gap-2 border border-[#9c7354] px-4 text-sm font-semibold hover:bg-[#24170e]">
           {copied ? <Check size={16}/> : <Copy size={16}/>} {copied ? "Summary copied" : "Copy quick report"}
         </button>
-        <a href="https://mindsteal.lovable.app/#try-mindprint" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 border border-[#dba47b] px-4 text-sm font-bold text-[#eec1a0] hover:bg-[#24170e]">
+        {!standalone && <a href="https://mindsteal.lovable.app/#try-mindprint" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 border border-[#dba47b] px-4 text-sm font-bold text-[#eec1a0] hover:bg-[#24170e]">
           Get full report · $20 <ExternalLink size={16}/>
-        </a>
-        <a href="https://aetheris-research.lovable.app/connect" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 bg-[#dba47b] px-4 text-sm font-bold text-black hover:bg-[#edbc97]">
+        </a>}
+        {!standalone && <a href="https://aetheris-research.lovable.app/connect" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 bg-[#dba47b] px-4 text-sm font-bold text-black hover:bg-[#edbc97]">
           Connect X-Ray + Mindprint <ExternalLink size={16}/>
-        </a>
+        </a>}
       </div>
       <p className="text-[11px] leading-6 text-white/55">
         {preview.limitation} {preview.nextStep} Mindprint does not read private thoughts or diagnose personality.
@@ -221,9 +221,11 @@ function DetailedReport({ preview, map, saved, saveMessage }: {
   );
 }
 
-export function PublicMindprintEmbed() {
+export function PublicMindprintEmbed({ standalone = false, initialMode = "paste" }: {
+  standalone?: boolean; initialMode?: "paste" | "url";
+} = {}) {
   const [url, setUrl] = useState("");
-  const [inputMode, setInputMode] = useState<"paste" | "url">("paste");
+  const [inputMode, setInputMode] = useState<"paste" | "url">(initialMode);
   const [consent, setConsent] = useState(false);
   const [profileText, setProfileText] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -282,9 +284,29 @@ export function PublicMindprintEmbed() {
   }
 
   return (
-    <main className="min-h-screen bg-[#080808] p-3 text-white sm:p-5">
-      <div className="mx-auto max-w-[1000px] overflow-hidden border border-[#74513a] bg-[#0b0a09]">
-        <header className="border-b border-[#51392c] p-5 sm:p-7">
+    <main className={standalone
+      ? "min-h-screen min-w-0 bg-[#0c0e12] p-2 text-white sm:p-4"
+      : "min-h-screen bg-[#080808] p-3 text-white sm:p-5"}>
+      <div className={standalone
+        ? "mx-auto min-w-0 max-w-[1100px] overflow-hidden rounded-lg border border-[#74513a] bg-[#0b0a09]"
+        : "mx-auto max-w-[1000px] overflow-hidden border border-[#74513a] bg-[#0b0a09]"}>
+        {standalone && <header className="border-b border-[#51392c] px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#d6a078]">
+              <Fingerprint size={17}/> MINDPRINT / SCAN & REPORT
+            </p>
+            {preview && <button type="button" onClick={() => {
+              setPreview(null); setMap(null); setSaved(false); setSaveMessage("");
+              setError(""); setPublicQuotaReached(false);
+            }} className="min-h-10 rounded border border-[#a77b59] px-4 text-xs font-semibold text-[#efc5a4]">
+              New Mindprint
+            </button>}
+          </div>
+          {!preview && <p className="mt-2 text-sm text-white/70">
+            Paste authorized professional writing or scan a permitted public LinkedIn profile.
+          </p>}
+        </header>}
+        {!standalone && <header className="border-b border-[#51392c] p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.15em] text-[#d6a078]"><Fingerprint size={17}/> MINDPRINT SOFTWARE BY AETHERIS</span>
             <span className="flex items-center gap-1.5 border border-[#514032] px-2 py-1 font-mono text-[10px] uppercase text-white/60"><ShieldCheck size={13}/> Public quick report · no access code</span>
@@ -299,9 +321,11 @@ export function PublicMindprintEmbed() {
           <div className="mt-5 grid grid-cols-3 gap-2 border-t border-[#3c312a] pt-4 font-mono text-[10px] uppercase text-white/60">
             <span>01 / Source</span><span>02 / Analyze</span><span>03 / Understand</span>
           </div>
-        </header>
+        </header>}
 
-        <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[.92fr_1.08fr]">
+        {(!standalone || !preview) && <div className={standalone
+          ? "grid gap-4 p-4 sm:p-6"
+          : "grid gap-6 p-5 sm:p-7 lg:grid-cols-[.92fr_1.08fr]"}>
           <section aria-label="Scan a professional profile" className="min-w-0">
             <p className="font-mono text-[10px] uppercase tracking-[.14em] text-[#d6a078]">Quick paste or LinkedIn profile</p>
             <h2 className="mt-3 text-2xl font-semibold">Who are we studying?</h2>
@@ -374,7 +398,7 @@ export function PublicMindprintEmbed() {
               </div>}
               {busy && <p role="status" className="text-xs leading-6 text-[#d7a37d]">Checking professional sources and generating the preview. No invented evidence.</p>}
             </form>
-            <div className="mt-6 grid gap-3 border-t border-[#3f342e] pt-5">
+            {!standalone && <div className="mt-6 grid gap-3 border-t border-[#3f342e] pt-5">
               {[
                 ["Trace the language", "Find what was actually written, and where it came from."],
                 ["Interpret the signal", "Compare recurring statements across six professional lenses."],
@@ -384,9 +408,9 @@ export function PublicMindprintEmbed() {
                   <span className="font-mono text-xs text-[#d5a17b]">{String(index+1).padStart(2,"0")}</span>
                   <p className="text-xs leading-6 text-white/65"><strong className="text-white">{title}.</strong> {body}</p>
                 </div>)}
-            </div>
+            </div>}
           </section>
-          <div className="min-w-0">{preview ? <div className="space-y-3">
+          {!standalone && <div className="min-w-0">{preview ? <div className="space-y-3">
             <div className="border border-[#614534] bg-[#120e0c] p-4">
               <span className="font-mono text-[10px] uppercase text-[#dba47b]">Quick report created</span>
               <h3 className="mt-2 text-lg font-semibold">{preview.name}</h3>
@@ -403,15 +427,15 @@ export function PublicMindprintEmbed() {
                   <p className="mt-1 text-[10px] text-white/55">{map?.nodes.find(n=>n.id===lens.id)?.evidenceCount ?? 0} records</p>
                 </div>)}
             </div>
-          </div> : <SampleReport/>}</div>
-        </div>
-        {preview && <div id="mindprint-report" className="border-t border-[#6e4b36] p-5 sm:p-7">
-          <DetailedReport preview={preview} map={map} saved={saved} saveMessage={saveMessage}/>
+          </div> : <SampleReport/>}</div>}
         </div>}
-        <footer className="border-t border-[#45362d] p-4 text-center text-[11px] leading-6 text-white/50">
+        {preview && <div id="mindprint-report" className="border-t border-[#6e4b36] p-5 sm:p-7">
+          <DetailedReport preview={preview} map={map} saved={saved} saveMessage={saveMessage} standalone={standalone}/>
+        </div>}
+        {!standalone && <footer className="border-t border-[#45362d] p-4 text-center text-[11px] leading-6 text-white/50">
           Mindprint is professional-source analysis, not literal mind reading. Public Quick Reports require no access code.
           <a href="https://mindsteal.lovable.app" target="_blank" rel="noopener noreferrer" className="ml-2 text-[#e8b48d] underline underline-offset-4">Explore Mindprint <ExternalLink size={12} className="inline"/></a>
-        </footer>
+        </footer>}
       </div>
     </main>
   );

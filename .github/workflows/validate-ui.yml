@@ -16,7 +16,7 @@ jobs:
         run: bun test tests/*.test.ts
       - name: Test local state and assistant crash recovery
         run: bunx vitest run src/lib/mindprint/*.test.ts
+      - name: Build application and generate route types
+        run: bun run build
       - name: Typecheck application
         run: bunx tsc --noEmit
-      - name: Build application
-        run: bun run build
