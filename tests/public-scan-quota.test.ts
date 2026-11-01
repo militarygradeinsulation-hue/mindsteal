@@ -33,7 +33,9 @@ describe("Mindprint public scan quota messaging", () => {
     const server=readFileSync(resolve(import.meta.dirname,"../src/lib/mindprint/public-funnel.server.ts"),"utf8");
     expect(ui).toContain("Paste authorized professional writing instead");
     expect(ui).toContain("setPublicQuotaReached(true)");
-    expect(ui).not.toContain("setPreview(null); setMap(null)");
+    const scanBody = ui.split("async function scan(")[1]?.split("\n  return (")[0] ?? "";
+    expect(scanBody).not.toContain("setPreview(null); setMap(null)");
+    expect(ui).toContain("New Mindprint");
     expect(server).toContain('"Retry-After"');
     expect(server).toContain("canUseTextInstead");
     expect(server).not.toContain("Free scans for this profile have reached today's limit");
