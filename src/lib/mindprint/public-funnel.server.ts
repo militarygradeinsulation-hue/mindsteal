@@ -10,6 +10,7 @@ import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escap
 import { paidAskReportUrl } from "./report-chat-context";
 import { savePublicMindprint, type PublicMindmapSave } from "./public-auto-save.server";
 import { parseContactPaste } from "./contact-paste";
+import { quotaDecision, quotaMessage, quotaRetrySeconds, type QuotaReason, type ScanMode } from "./public-scan-quota";
 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
@@ -54,25 +55,41 @@ async function digest(value: string) {
 }
 async function keyedHash(value: string) { return digest((process.env["SESSION_SECRET"] || "public-mindprint") + ":" + value); }
 function errorText(e: unknown) { return e instanceof Error ? e.message : "The request failed."; }
-async function reserveQuota(request: Request, url: string, mode: "public_lookup" | "provided_text"): Promise<boolean> {
-  // Distinct quotas keep a failed paid-credit public lookup from blocking a
-  // cheaper user-provided-text retry. Never persist raw IP addresses.
+type QuotaReservation = { allowed: true } | { allowed: false; reason: QuotaReason; retryAfterSeconds: number };
+async function reserveQuota(request: Request, url: string, mode: ScanMode): Promise<QuotaReservation> {
+  // Keep real visitor IP addresses out of storage. The profile and visitor
+  // quotas remain independent, so a shared connection cannot masquerade as
+  // an individual profile being rate limited.
   const cfIp = request.headers.get("cf-connecting-ip");
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const ip = (cfIp || forwarded || "no-ip").slice(0, 90);
   const clientHash = await keyedHash("client:" + mode + ":" + ip);
   const urlHash = await keyedHash("profile:" + mode + ":" + url);
-  const dailyLimit = mode === "public_lookup" ? 3 : 10;
-  const from = new Date(Date.now() - 86400_000).toISOString();
+  const now = Date.now();
+  const from = new Date(now - 86400_000).toISOString();
   const [c, u] = await Promise.all([
     supabaseAdmin.from("mindprint_public_scan_usage").select("id", { head: true, count: "exact" }).eq("client_hash", clientHash).gte("created_at", from),
     supabaseAdmin.from("mindprint_public_scan_usage").select("id", { head: true, count: "exact" }).eq("url_hash", urlHash).gte("created_at", from),
   ]);
   if (c.error || u.error) throw new Error("Rate limiting unavailable.");
-  if ((c.count || 0) >= dailyLimit || (u.count || 0) >= dailyLimit) return false;
+  const decision = quotaDecision(mode, c.count || 0, u.count || 0);
+  if (!decision.allowed && decision.reason) {
+    // This query runs only for a rejected scan. No profile hash, IP, or
+    // previous scan detail is returned to the browser.
+    const filter = decision.reason === "visitor" ? "client_hash" : "url_hash";
+    const value = decision.reason === "visitor" ? clientHash : urlHash;
+    const oldest = await supabaseAdmin.from("mindprint_public_scan_usage")
+      .select("created_at").eq(filter, value).gte("created_at", from)
+      .order("created_at", { ascending: true }).limit(1);
+    if (oldest.error) throw new Error("Rate limiting unavailable.");
+    return {
+      allowed: false, reason: decision.reason,
+      retryAfterSeconds: quotaRetrySeconds(oldest.data?.[0]?.created_at, now),
+    };
+  }
   const insert = await supabaseAdmin.from("mindprint_public_scan_usage").insert({ client_hash: clientHash, url_hash: urlHash });
   if (insert.error) throw new Error("Rate limiting unavailable.");
-  return true;
+  return { allowed: true };
 }
 /** No LinkedIn data was read; never build an inferred identity from name search hits. */
 function referenceOnly(url: string): AutofillResult {
@@ -112,8 +129,18 @@ export async function publicScan(request: Request): Promise<Response> {
   try {
     // Paste-only contacts are rate limited using a one-way digest, not a fabricated LinkedIn URL.
     const quotaIdentity = url || "provided:" + await digest(suppliedText.toLowerCase());
-    const accepted = await reserveQuota(request, quotaIdentity, suppliedText ? "provided_text" : "public_lookup");
-    if (!accepted) return failure("Free scans for this profile have reached today's limit. You can retry tomorrow; using your own profile text has a separate limit.", 429);
+    const quotaMode: ScanMode = suppliedText ? "provided_text" : "public_lookup";
+    const reservation = await reserveQuota(request, quotaIdentity, quotaMode);
+    if (!reservation.allowed) {
+      return Response.json({
+        error: quotaMessage(quotaMode, reservation.reason, reservation.retryAfterSeconds),
+        code: "FREE_SCAN_LIMIT",
+        scope: reservation.reason,
+        mode: quotaMode,
+        retryAfterSeconds: reservation.retryAfterSeconds,
+        canUseTextInstead: quotaMode === "public_lookup",
+      }, { status: 429, headers: { ...jsonHeaders, "Retry-After": String(reservation.retryAfterSeconds) } });
+    }
     // Opportunistic retention cleanup; never delete paid orders still awaiting delivery.
     const nowUtc = new Date().toISOString();
     const oneDayAgo = new Date(Date.now() - 86400_000).toISOString();

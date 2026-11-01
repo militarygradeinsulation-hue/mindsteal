@@ -13,6 +13,9 @@ type ScanResult = {
   saveMessage?: string;
   needsMoreEvidence?: boolean;
   error?: string;
+  code?: string;
+  canUseTextInstead?: boolean;
+  retryAfterSeconds?: number;
 };
 
 const lenses = [
@@ -230,6 +233,7 @@ export function PublicMindprintEmbed() {
   const [saved, setSaved] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
   const [error, setError] = useState("");
+  const [publicQuotaReached, setPublicQuotaReached] = useState(false);
 
   async function scan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -239,7 +243,7 @@ export function PublicMindprintEmbed() {
       setError("Paste a name, title and company (at least 16 characters), or use the LinkedIn URL option."); return;
     }
     if (inputMode === "url" && !url.trim()) { setError("Enter a LinkedIn profile URL."); return; }
-    setBusy(true); setError(""); setPreview(null); setMap(null);
+    setBusy(true); setError(""); setPublicQuotaReached(false);
     try {
       const response = await fetch("/api/public/mindprint?action=scan", {
         method: "POST",
@@ -247,9 +251,16 @@ export function PublicMindprintEmbed() {
         body: JSON.stringify({url: inputMode === "url" ? url.trim() : "", consent: true, profileText: inputMode === "paste" || pasteOpen ? profileText.trim() || undefined : undefined}),
       });
       const result = await response.json() as ScanResult;
-      if (!response.ok) throw new Error(result.error || "The scan could not be completed.");
+      if (!response.ok) {
+        if (response.status === 429 && result.code === "FREE_SCAN_LIMIT" && result.canUseTextInstead) {
+          setPublicQuotaReached(true);
+          setPasteOpen(true);
+        }
+        throw new Error(result.error || "The scan could not be completed.");
+      }
       if (!result.preview) throw new Error("No preview was returned.");
       setPreview(result.preview);
+      setPublicQuotaReached(false);
       setMap(result.map ?? null);
       setSaved(Boolean(result.saved));
       setSaveMessage(result.saveMessage ?? "");
@@ -351,7 +362,16 @@ export function PublicMindprintEmbed() {
               <button type="submit" disabled={busy || !consent} className="inline-flex min-h-12 w-full items-center justify-center gap-2 bg-[#d8a079] px-4 text-sm font-bold text-black hover:bg-[#f0be96] disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? <><LoaderCircle size={17} className="animate-spin"/> Researching sources…</> : <><Search size={17}/> Build My Quick Mindprint <ArrowRight size={16}/></>}
               </button>
-              {error && <p role="alert" className="flex gap-2 border border-red-600/60 bg-red-950/20 p-3 text-xs leading-6 text-red-200"><AlertCircle size={16} className="mt-1 shrink-0" />{error}</p>}
+              {error && <div role="alert" className="border border-red-600/60 bg-red-950/20 p-3 text-xs leading-6 text-red-200">
+                <p className="flex gap-2"><AlertCircle size={16} className="mt-1 shrink-0" />{error}</p>
+                {publicQuotaReached && inputMode === "url" && <button type="button"
+                  className="mt-3 border border-[#d8a079] px-4 py-2 font-semibold text-[#f1be96] underline underline-offset-4"
+                  onClick={() => {
+                    setPasteOpen(true);
+                    document.getElementById("public-embed-additional-text")?.scrollIntoView({behavior:"smooth",block:"center"});
+                    document.getElementById("public-embed-additional-text")?.focus();
+                  }}>Paste authorized professional writing instead</button>}
+              </div>}
               {busy && <p role="status" className="text-xs leading-6 text-[#d7a37d]">Checking professional sources and generating the preview. No invented evidence.</p>}
             </form>
             <div className="mt-6 grid gap-3 border-t border-[#3f342e] pt-5">
