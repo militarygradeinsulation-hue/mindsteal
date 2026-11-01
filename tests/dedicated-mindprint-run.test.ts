@@ -47,4 +47,16 @@ describe("dedicated embeddable Mindprint runner", () => {
     expect(route).not.toContain("loadVault");
     expect(route).not.toContain("service_role");
   });
+  it("puts expanded intelligence before the legacy quick summary and scrolls to results", () => {
+    const source = readFileSync(resolve(process.cwd(),"src/components/mp/public-mindprint-embed.tsx"),"utf8");
+    const report = source.slice(source.lastIndexOf('{preview && <div id="mindprint-report"'));
+    expect(report.indexOf("<DeepMindprintReport data={intelligence}/>"))
+      .toBeGreaterThanOrEqual(0);
+    expect(report.indexOf("<DeepMindprintReport data={intelligence}/>"))
+      .toBeLessThan(report.indexOf("View original six-lens Quick Report"));
+    expect(report).toContain("View original six-lens Quick Report");
+    expect(source).toContain('document.getElementById("mindprint-report")');
+    expect(source).toContain('window.scrollTo({ top: Math.max(0, target), behavior: "smooth" })');
+  });
+
 });
