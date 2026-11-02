@@ -22,6 +22,15 @@ describe("broader research attribution and safety", () => {
     expect(doc?.text).toContain("documented contributions");
     expect(fallbackResearchExcerpt(doc!)).toContain("Sibel Terhaar");
   });
+  it("recovers an exact-name author page without employer details and labels it a lower-strength URL match", () => {
+    const doc = classifyResearchHit(companyArticle, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
+    expect(doc?.score).toBeLessThan(70);
+  });
+  it("does not accept a similarly named editorial slug as the same person", () => {
+    const near = { ...companyArticle, url: "https://publisher.example.com/authors/sibel-terhaard" };
+    expect(classifyResearchHit(near, linkedin, name, "")).toBeNull();
+  });
   it("does not mistake a name-only result for attributable evidence", () => {
     const result = selectResearchDocuments([{
       url: "https://other.example.com/event", title: "Sibel Terhaar",
