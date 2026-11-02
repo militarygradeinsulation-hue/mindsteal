@@ -83,9 +83,9 @@ type Raw = {
   mindset: import("./dossier").MindsetProfile;
 };
 
-async function extract(docs: { url: string; title: string; text: string }[], url: string, apiKey: string): Promise<Raw> {
-  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\n${d.text.slice(0, 5100)}`).join("\n\n");
-  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the person behind this LinkedIn URL: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
+async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
+  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\nATTRIBUTION: ${d.attribution ?? "unverified"}\n${d.text.slice(0, 5100)}`).join("\n\n");
+  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the person behind this LinkedIn URL: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
 Fill EVERY field you can support from the sources:
@@ -289,11 +289,13 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const asSource = (doc: ResearchDocument): AutofillSource => ({
       url: doc.url,
       title: (doc.attribution === "name_and_company"
-        ? "Corroborated professional page: "
+        ? "Name + company corroborated: " : doc.attribution === "name_and_url"
+        ? "Name + author page URL match (review attribution): "
         : doc.attribution === "links_exact_linkedin"
           ? "Exact-profile-linked page: " : "Public LinkedIn excerpt: ") + doc.title,
       kind: doc.attribution === "exact_linkedin" ? "linkedin" :
-        doc.attribution === "name_and_company" ? "company_bio" : "website",
+        doc.attribution === "name_and_company" ? "company_bio" :
+        doc.attribution === "name_and_url" ? "article" : "website",
       excerpts: [fallbackResearchExcerpt(doc)],
     });
     const attributedSources = research.analyzed.map(asSource);
@@ -332,7 +334,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       const irrelevant = new Set(x.sources.filter((s) => s.kind === "irrelevant").map((s) => s.index));
       const sources: AutofillSource[] = x.sources
         .filter((s) => docs[s.index] && s.kind !== "irrelevant")
-        .map((s) => ({ url: docs[s.index].url, title: docs[s.index].title, kind: s.kind as AutofillSource["kind"], excerpts: s.excerpts.filter((q) => inDoc(q, s.index) || real(q)) }))
+        .map((s) => ({ url: docs[s.index].url, title: asSource(docs[s.index]).title,
+          kind: asSource(docs[s.index]).kind,
+          excerpts: s.excerpts.filter((q) => inDoc(q, s.index) || real(q)) }))
         .filter((s) => s.excerpts.length);
 
       const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
