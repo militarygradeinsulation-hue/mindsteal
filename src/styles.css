@@ -605,3 +605,110 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .ms-report .ms-report-pipeline-page .ms-pipeline-result { font-size: 9px; line-height: 1.3; }
   .ms-report .ms-report-pipeline-page .ms-pipeline-footer { font-size: 8px; padding-top: 6px; }
 }
+
+
+/* Report typography and print fragmentation. Preserve all saved evidence;
+ * format only its displayed excerpt, never the underlying forensic records. */
+.ms-report,
+.ms-report :where(section,article,figure,div,blockquote,table,td,th) {
+  min-width: 0;
+  max-inline-size: 100%;
+}
+.ms-report :where(p,li,blockquote,figcaption,pre,span,a,h1,h2,h3) {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.ms-report .ms-report-evidence-text,
+.ms-report .ms-report-indicator {
+  display: block;
+  max-inline-size: 100%;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.65;
+}
+.ms-report .ms-report-evidence-card,
+.ms-report .ms-report-signal-card,
+.ms-report .ms-report-interpretation {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  overflow: visible;
+}
+.ms-report .ms-report-evidence-grid > *,
+.ms-report .ms-thinking-traits-grid > *,
+.ms-report .ms-interpretation-grid > * { min-width: 0; }
+.ms-report .ms-report-evidence-card pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ms-report .ms-report-chart {
+  max-width: 100%;
+  overflow: hidden;
+}
+@media (max-width: 640px) {
+  .ms-report .ms-report-page { padding: 22px; }
+  .ms-report .ms-report-section { padding-block: 12px; }
+  .ms-report .ms-report-heading h2 { font-size: 22px; }
+}
+@media print {
+  /* Source-rich reports must paginate by content, never squeeze paragraphs
+   * into unbreakable desktop cards or render clipped horizontal grids. */
+  .ms-report, .ms-report * { box-sizing: border-box; }
+  .ms-report > .mx-auto { width: 100%!important; max-width: none!important; padding: 0!important; }
+  .ms-report .ms-report-section { width: 100%!important; min-width: 0!important; break-inside: auto!important; page-break-inside: auto!important; }
+  .ms-report .ms-report-section .ms-report-heading {
+    break-after: avoid-page;
+    page-break-after: avoid;
+    margin-bottom: 4mm!important;
+  }
+  .ms-report :where(p,li,blockquote,pre,figcaption) {
+    orphans: 3;
+    widows: 3;
+    overflow-wrap: anywhere!important;
+    word-break: break-word!important;
+  }
+  .ms-report :where(a,span,p,li,blockquote) { max-inline-size: 100%!important; }
+  .ms-report .ms-report-evidence-grid,
+  .ms-report .ms-thinking-traits-grid,
+  .ms-report .ms-interpretation-grid { display: grid!important; grid-template-columns: minmax(0,1fr)!important; gap: 3mm!important; }
+  .ms-report .ms-report-evidence-card,
+  .ms-report .ms-report-signal-card,
+  .ms-report .ms-report-interpretation {
+    width: 100%!important;
+    max-width: 100%!important;
+    min-width: 0!important;
+    display: block!important;
+    break-inside: auto!important;
+    page-break-inside: auto!important;
+    overflow: visible!important;
+  }
+  .ms-report .ms-report-evidence-card > div:first-child,
+  .ms-report .ms-report-chart figcaption {
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
+  .ms-report .ms-report-evidence-text,
+  .ms-report .ms-report-indicator {
+    overflow-wrap: anywhere!important;
+    word-break: break-word!important;
+    white-space: pre-line!important;
+    font-size: 10pt!important;
+    line-height: 1.42!important;
+    max-width: 100%!important;
+  }
+  .ms-report .ms-report-evidence-card { padding: 3mm!important; }
+  .ms-report .ms-report-evidence-card blockquote { margin: 1mm 0 1.5mm!important; }
+  .ms-report .ms-report-evidence-card .font-mono,
+  .ms-report .ms-report-evidence-card .text-xs { font-size: 8.5pt!important; }
+  .ms-report .ms-report-chart { width: 100%!important; max-width: 100%!important; break-inside: avoid-page!important; page-break-inside: avoid!important; }
+  .ms-report .ms-report-chart .recharts-responsive-container { width: 100%!important; }
+  .ms-report .ms-report-chart .recharts-wrapper { max-width: 100%!important; }
+  .ms-report .ms-report-chart svg { max-width: 100%!important; }
+  .ms-report .ms-report-evidence-grid .line-clamp-2,
+  .ms-report .ms-thinking-traits-grid .line-clamp-2 { -webkit-line-clamp: unset!important; display: block!important; }
+  .ms-report .ms-report-heading h2 { font-size: 18pt!important; line-height: 1.15; }
+  .ms-report :where(.eyebrow,.ms-eyebrow) { overflow-wrap: anywhere!important; }
+  .ms-report #thinking .ms-thinking-traits-grid { margin-top: 3mm; }
+  .ms-report #thinking .ms-report-signal-card { margin-bottom: 2mm; }
+  .ms-report .ms-report-section:has(.ms-report-evidence-grid) { margin-top: 6mm!important; }
+}
