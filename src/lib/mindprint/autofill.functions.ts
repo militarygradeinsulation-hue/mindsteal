@@ -365,14 +365,16 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       // returned it. Retain the attributed snippet; never synthesize one.
       // Preserve the verified LinkedIn excerpt AND separately attributable
       // professional webpages, even if the structured AI model omits them.
-      for (const attributed of limitedProfile()?.sources ?? []) {
+      // Keep every corroborated source even when AI source selection omits it.
+      // Each fallback is literal retrieved text with its attribution label.
+      for (const attributed of attributedSources) {
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
-      if (!sources.length) return limitedProfile() ?? empty("No verifiable public text was available.", docs.length);
-      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier, photoUrl, candidates };
+      if (!sources.length) return concise();
+      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: research.checked, dossier, photoUrl, candidates, researchStats: stats };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
-      return limitedProfile() ?? empty("The source analysis did not complete.", docs.length);
+      return concise();
     }
   }
 
