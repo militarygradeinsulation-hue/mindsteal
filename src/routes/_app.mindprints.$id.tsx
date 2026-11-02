@@ -12,7 +12,8 @@ import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
-import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
+import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
+import { autofillFromLinkedIn } from "@/lib/mindprint/autofill.functions";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
@@ -20,7 +21,7 @@ import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { processPortrait } from "@/lib/mindprint/portrait";
 import { useServerFn } from "@tanstack/react-start";
-import { GOALS, type Goal, type Mindprint, type StakeholderRole } from "@/lib/mindprint/types";
+import { GOALS, type Goal, type Mindprint, type SourceType, type StakeholderRole } from "@/lib/mindprint/types";
 import { SCORING } from "@/lib/mindprint/scoring";
 import { cn } from "@/lib/utils";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
@@ -51,18 +52,60 @@ function Profile() {
   const [challenge, setChallenge] = useState(false);
   const [transcript, setTranscript] = useState(false);
   const [htmlDialog, setHtmlDialog] = useState(false);
+  const [researching, setResearching] = useState(false);
+  const research = useServerFn(autofillFromLinkedIn);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
-  const rescan = () => {
-    if (!mp.sources.length) {
-      toast.info("This profile has no readable source documents yet. Add sources to research before rescanning.");
-      navigate({ to: "/scan", search: { existing: mp.id } });
+  const rescan = async () => {
+    if (researching) return;
+    if (!mp.subject.linkedinUrl) {
+      if (!mp.sources.length) { navigate({ to: "/scan", search: { existing: mp.id } }); return; }
+      update(mp.id, (x) => ({ ...x, snapshots: [...x.snapshots, { id: uid("snap"), date: x.updatedAt, ...snapshotOf(x, buildModel(x)) }], updatedAt: new Date().toISOString(), evidence: extractEvidence(x.sources) }));
+      toast.success("Reanalyzed existing evidence. Add a LinkedIn URL to enable public research.");
       return;
     }
-    update(mp.id, (x) => ({ ...x, snapshots: [...x.snapshots, { id: uid("snap"), date: x.updatedAt, ...snapshotOf(x, buildModel(x)) }], updatedAt: new Date().toISOString(), evidence: extractEvidence(x.sources) }));
-    audit("Rescanned Mindprint", mp.subject.name); toast.success("Rescanned. Previous state saved to scan history.");
+    setResearching(true);
+    try {
+      const result = await research({ data: {
+        url: mp.subject.linkedinUrl,
+        name: mp.subject.name,
+        company: mp.subject.company === "Company not provided" ? "" : mp.subject.company,
+      } });
+      if (!result.ok) { toast.error(result.error || "Automatic research is unavailable."); return; }
+      // Ingest already corroborated text as observed public research.
+      // Ambiguous candidates are excluded; there is no per-result confirmation.
+      const extracted = result.sources.flatMap(source =>
+        ADAPTERS[6].ingest({
+          text: source.excerpts.join("\n\n"), name: source.title.slice(0, 120), url: source.url,
+          type: (source.kind === "linkedin" ? "linkedin_manual" : source.kind) as SourceType,
+          observationType: "observed",
+        }, { connected: new Set<string>() }).documents
+      );
+      const known = new Set(mp.sources.filter(s => s.url).map(s => s.url!.toLowerCase().replace(/\/+$/, "")));
+      const additions = extracted.filter(doc => {
+        const key = doc.url?.toLowerCase().replace(/\/+$/, "");
+        if (!key || known.has(key)) return false;
+        known.add(key); return true;
+      });
+      if (!additions.length && !result.dossier) {
+        toast.info("Research complete. No new corroborated sources found; uncertain results were excluded.");
+        return;
+      }
+      update(mp.id, current => ({
+        ...current,
+        sources: [...current.sources, ...additions],
+        evidence: [...current.evidence, ...extractEvidence(additions)],
+        ...(result.dossier ? { dossier: result.dossier } : {}),
+        updatedAt: new Date().toISOString(),
+        snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
+      }));
+      audit("Automatically researched saved Mindprint", mp.subject.name);
+      toast.success(additions.length + " new public source(s) added. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.");
+    } catch {
+      toast.error("Could not complete public research. Existing evidence is unchanged.");
+    } finally { setResearching(false); }
   };
   const share = () => {
     const token = uid("brf");
