@@ -11,7 +11,7 @@ export interface SourceAdapter {
   name: string;
   kind: "connector" | "manual" | "enrichment" | "public_web" | "document";
   requiresIntegration?: string;
-  ingest(input: { text?: string; url?: string; name?: string; date?: string; type?: SourceType }, ctx: { connected: Set<string> }): AdapterResult;
+  ingest(input: { text?: string; url?: string; name?: string; date?: string; type?: SourceType; observationType?: ObservationType }, ctx: { connected: Set<string> }): AdapterResult;
 }
 
 function doc(type: SourceType, name: string, text: string, observationType: ObservationType, url?: string, date?: string): SourceDocument {
@@ -30,7 +30,7 @@ export const ADAPTERS: SourceAdapter[] = [
   { id: "document", name: "Document upload (PDF/TXT/CSV/JSON)", kind: "document", ingest: ({ text, name }) => text?.trim() ? { documents: [doc("profile_export", name ?? "Uploaded export", text, "user_provided")], status: "retrieved", message: `Parsed ${name}.` } : { documents: [], status: "unavailable", message: "" } },
   { id: "public_web", name: "Firecrawl / Apify public web", kind: "public_web", requiresIntegration: "firecrawl", ingest: ({ url }, { connected }) => ({ documents: [], status: connected.has("firecrawl") ? "recorded_only" : "unavailable", message: connected.has("firecrawl") ? `Queued ${url} for compliant retrieval (demo). Paste the text to analyze now.` : "Public-web retrieval not connected. Paste the page text instead." }) },
   { id: "enrichment", name: "Apollo / Clay enrichment", kind: "enrichment", requiresIntegration: "apollo", ingest: (_i, { connected }) => ({ documents: [], status: connected.has("apollo") || connected.has("clay") ? "recorded_only" : "unavailable", message: "Enrichment adds firmographics only and is tagged as enrichment, never as behavioral observation." }) },
-  { id: "expansion", name: "Public-source expansion (pasted)", kind: "manual", ingest: ({ text, type, name, url }) => text?.trim() ? { documents: [doc(type ?? "article", name ?? "Public source", text, "user_provided", url)], status: "retrieved", message: `${name} ingested.` } : { documents: [], status: "unavailable", message: "" } },
+  { id: "expansion", name: "Public-source expansion (pasted or retrieved)", kind: "manual", ingest: ({ text, type, name, url, observationType }) => text?.trim() ? { documents: [doc(type ?? "article", name ?? "Public source", text, observationType ?? "user_provided", url)], status: "retrieved", message: `${name} ingested.` } : { documents: [], status: "unavailable", message: "" } },
 ];
 
 export const EXPANSION_TYPES: { type: SourceType; label: string }[] = [
