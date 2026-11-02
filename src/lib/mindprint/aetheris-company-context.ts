@@ -38,7 +38,7 @@ export function aetherisContextAreas(question: string): AetherisContextArea[] {
   const areas: AetherisContextArea[] = [];
   if (/saas|software|app|platform|product|build|feature|user|subscription|pricing model|mindprint|askintros|obsidian|command center|agent|api/.test(s)) areas.push("portfolio");
   if (/audit|golden report|leak|forensic|diagnos|customer|process|hand.?off|evidence|root cause/.test(s)) areas.push("method");
-  if (/market|sell|launch|position|brand|growth|revenue|price|customer|client|business|company|partner|sales|strategy|roi|profit/.test(s)) areas.push("business");
+  if (/market|sell|launch|position|brand|growth|revenue|pric|customer|client|business|company|partner|sales|strategy|roi|profit/.test(s)) areas.push("business");
   return areas.length ? areas.slice(0, 2) : ["portfolio", "business"];
 }
 
