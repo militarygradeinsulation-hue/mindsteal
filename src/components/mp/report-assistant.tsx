@@ -17,7 +17,6 @@ const MODE_OPTIONS: { id: ReportChatMode; label: string; description: string }[]
   { id: "business", label: "Business scenarios", description: "Explore conditional 30/60/90-day possibilities." },
   { id: "life", label: "Life scenarios", description: "Think through a choice without predicting private life." },
 ];
-
 const SUGGESTIONS: Record<ReportChatMode, string[]> = {
   report: [
     "What does this report actually support about their thinking and decision-making?",
@@ -35,7 +34,6 @@ const SUGGESTIONS: Record<ReportChatMode, string[]> = {
     "What additional information is needed to build a useful personal decision scenario?",
   ],
 };
-
 function chatKey(scope: ReportChatScope, reportId: string) {
   return "mindprint:ask-report:" + scope + ":" + reportId;
 }
@@ -54,7 +52,6 @@ function saveHistory(scope: ReportChatScope, reportId: string, messages: UIMessa
   try { browserStore(scope)?.setItem(chatKey(scope, reportId), JSON.stringify(sanitizeChatMessages(messages))); }
   catch { /* Storage may be disabled on mobile or in private browsing. */ }
 }
-
 class ReportChatBoundary extends Component<{ children: ReactNode; onClose?: () => void }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
@@ -70,15 +67,15 @@ class ReportChatBoundary extends Component<{ children: ReactNode; onClose?: () =
     return this.props.children;
   }
 }
-
 export function ReportChatPanel({
   scope, reportId, subject, token, onClose,
 }: {
   scope: ReportChatScope; reportId: string; subject: string;
   token?: string; onClose?: () => void;
 }) {
-  const [initial, setInitial] = useState<UIMessage[] | null>(null);
-  useEffect(() => { setInitial(readHistory(scope, reportId)); }, [scope, reportId]);
+  const identity = scope + ":" + reportId;
+  const [initial, setInitial] = useState<{ identity: string; messages: UIMessage[] } | null>(null);
+  useEffect(() => { setInitial({ identity: scope + ":" + reportId, messages: readHistory(scope, reportId) }); }, [scope, reportId]);
   return <section className="flex h-full min-h-0 flex-col overflow-hidden bg-[#080808] text-white" aria-label={"Ask this report about " + subject}>
     <header className="flex shrink-0 items-center gap-3 border-b border-[#6b442e] bg-[#111] px-4 py-4">
       <div className="flex size-10 shrink-0 items-center justify-center border border-[#a16b47] text-[#e2a277]"><FileQuestion className="size-5" /></div>
@@ -88,13 +85,12 @@ export function ReportChatPanel({
       </div>
       {onClose && <button type="button" aria-label="Close report assistant" onClick={onClose} className="shrink-0 border border-[#604331] p-2 text-white hover:bg-[#24170f]"><X size={18} /></button>}
     </header>
-    <ReportChatBoundary onClose={onClose}>
-      {initial === null ? <div className="p-6 text-sm text-fg-muted">Opening report conversation…</div>
-        : <ReportChatConversation key={scope + ":" + reportId} scope={scope} reportId={reportId} subject={subject} token={token} initial={initial} />}
+    <ReportChatBoundary key={identity} onClose={onClose}>
+      {initial === null || initial.identity !== identity ? <div className="p-6 text-sm text-fg-muted">Opening report conversation…</div>
+        : <ReportChatConversation key={identity} scope={scope} reportId={reportId} subject={subject} token={token} initial={initial.messages} />}
     </ReportChatBoundary>
   </section>;
 }
-
 function ReportChatConversation({
   scope, reportId, subject, token, initial,
 }: {
@@ -107,6 +103,7 @@ function ReportChatConversation({
   mindsetRef.current = mindset;
   const [input, setInput] = useState("");
   const [councilOpen, setCouncilOpen] = useState(false);
+  const [councilExpanded, setCouncilExpanded] = useState(true);
   const [councilRoles, setCouncilRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
   const [councilPeople, setCouncilPeople] = useState<string[]>([]);
   const peopleRef = useRef(councilPeople);
@@ -139,7 +136,6 @@ function ReportChatConversation({
   });
   const busy = status === "submitted" || status === "streaming";
   useEffect(() => { saveHistory(scope, reportId, messages); }, [scope, reportId, messages]);
-
   const ask = (question: string) => {
     const value = question.trim();
     if (!value || busy || value.length > 2500) return;
@@ -154,30 +150,36 @@ function ReportChatConversation({
     inputRef.current?.focus();
   };
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="shrink-0 space-y-2 border-b border-[#3d2c22] px-4 py-3">
-      <div className="flex items-center justify-between gap-2 rounded border border-[#6b442e] p-2 text-xs">
-        <span className="font-mono text-[#e2a277]">THINKING LENS</span>
-        <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="rounded border border-[#a16b47] px-3 py-2 text-white hover:bg-[#382217]">{mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
-      </div>
-      <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Question mode">
-        {MODE_OPTIONS.map(option => <button key={option.id} type="button" role="tab"
-          aria-selected={mode === option.id} title={option.description}
-          onClick={() => setMode(option.id)}
-          className={"min-w-0 border px-2 py-2 text-center font-mono text-[10px] uppercase leading-4 transition-colors sm:text-[11px] " +
-            (mode === option.id ? "border-[#e2a277] bg-[#382217] text-[#f4c19e]" : "border-[#49352a] text-white/75 hover:border-[#a16b47]")}>
-          {option.label}
-        </button>)}
-      </div>
-      <p className="text-[11px] leading-5 text-white/65">{MODE_OPTIONS.find(x => x.id === mode)?.description}</p>
-      <button type="button" aria-expanded={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-[#a16b47] p-2 text-left text-xs text-[#f4c19e]">Intelligence Council · {councilOpen ? "Hide specialists" : "Choose up to 5 specialists"}</button>
-      {councilOpen && <div className="max-h-[340px] overflow-y-auto rounded border border-[#49352a] p-2"><p className="mb-2 text-[11px] text-white/70">AI specialist roles plus selected saved professionals: {councilRoles.length + (scope === "vault" ? councilPeople.length : 0)}/5. Each challenges and builds on the others.</p><div className="grid grid-cols-2 gap-1.5">{COUNCIL_ROLES.map(role => <button key={role.id} type="button" aria-pressed={councilRoles.includes(role.id)} disabled={!councilRoles.includes(role.id) && councilRoles.length + councilPeople.length >= 5} onClick={() => setCouncilRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length + councilPeople.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] leading-4 " + (councilRoles.includes(role.id) ? "border-[#e2a277] bg-[#382217] text-white" : "border-[#49352a] text-white/70")}>{role.title}</button>)}</div>{scope === "vault" && <CouncilPeoplePicker roles={councilRoles} selectedIds={councilPeople} onChange={setCouncilPeople} />}</div>}
+    <div className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain border-b border-[#3d2c22]">
+      <fieldset disabled={busy} className="min-w-0 space-y-2 px-4 py-3 disabled:opacity-70">
+        <div className="flex items-center justify-between gap-2 rounded border border-[#6b442e] p-2 text-xs">
+          <span className="font-mono text-[#e2a277]">THINKING LENS</span>
+          <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="rounded border border-[#a16b47] px-3 py-2 text-white hover:bg-[#382217]">{mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Question mode">
+          {MODE_OPTIONS.map(option => <button key={option.id} type="button" role="tab"
+            aria-selected={mode === option.id} title={option.description} onClick={() => setMode(option.id)}
+            className={"min-w-0 border px-2 py-2 text-center font-mono text-[10px] uppercase leading-4 transition-colors sm:text-[11px] " +
+              (mode === option.id ? "border-[#e2a277] bg-[#382217] text-[#f4c19e]" : "border-[#49352a] text-white/75 hover:border-[#a16b47]")}>
+            {option.label}
+          </button>)}
+        </div>
+        <p className="text-[11px] leading-5 text-white/65">{MODE_OPTIONS.find(x => x.id === mode)?.description}</p>
+        <button type="button" role="switch" aria-checked={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-[#a16b47] p-2 text-left text-xs text-[#f4c19e]">Intelligence Council: {councilOpen ? "On" : "Off"} / {councilRoles.length + (scope === "vault" ? councilPeople.length : 0)} of 5 perspectives</button>
+        {councilOpen && <button type="button" aria-expanded={councilExpanded} onClick={() => setCouncilExpanded(v => !v)} className="text-[11px] text-[#f4c19e] hover:underline">{councilExpanded ? "Hide council controls (council stays on)" : "Edit council members"}</button>}
+        {councilOpen && councilExpanded && <div className="space-y-2 rounded border border-[#49352a] p-2">
+          <p className="text-[11px] text-white/70">AI specialist roles and saved people share five seats. Named perspectives are simulations, not live participation.</p>
+          <div className="grid grid-cols-2 gap-1.5">{COUNCIL_ROLES.map(role => <button key={role.id} type="button" aria-pressed={councilRoles.includes(role.id)} disabled={!councilRoles.includes(role.id) && councilRoles.length + councilPeople.length >= 5} onClick={() => setCouncilRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length + councilPeople.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] leading-4 disabled:opacity-50 " + (councilRoles.includes(role.id) ? "border-[#e2a277] bg-[#382217] text-white" : "border-[#49352a] text-white/70")}>{role.title}</button>)}</div>
+          {councilRoles.length > 0 && <button type="button" onClick={() => setCouncilRoles([])} className="text-[11px] text-[#f4c19e] hover:underline">Clear AI specialists</button>}
+          {scope === "vault" && <CouncilPeoplePicker roles={councilRoles} selectedIds={councilPeople} onChange={setCouncilPeople} disabled={busy} />}
+        </div>}
+      </fieldset>
     </div>
-
     <Conversation className="min-h-0 flex-1">
       <ConversationContent className="gap-4 p-4">
         {!messages.length && <>
-          <ConversationEmptyState title={"Ask about " + subject}
-            description="Grounded in this person's report, with citations and explicit uncertainty."
+          <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Ask about " + subject}
+            description={councilOpen ? "Describe your idea. The selected perspectives will explore it together, grounded in available evidence." : "Grounded in this person's report, with citations and explicit uncertainty."}
             icon={<FileQuestion className="size-8 text-[#e2a277]" />} />
           <div className="grid gap-2">
             {SUGGESTIONS[mode].map(question => <button key={question} type="button" onClick={() => ask(question)}
@@ -187,11 +189,8 @@ function ReportChatConversation({
           </div>
         </>}
         {messages.map(message => <Message key={message.id} from={message.role}>
-          <MessageContent className={message.role === "user"
-            ? "rounded-sm border border-[#91613f] bg-[#25190f] text-white"
-            : "bg-transparent p-0 text-white"}>
-            {message.parts.map((part, index) => part.type === "text"
-              ? <MessageResponse key={index}>{part.text}</MessageResponse> : null)}
+          <MessageContent className={message.role === "user" ? "rounded-sm border border-[#91613f] bg-[#25190f] text-white" : "bg-transparent p-0 text-white"}>
+            {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null)}
           </MessageContent>
         </Message>)}
         {status === "submitted" && <p className="text-xs text-white/70"><Shimmer>Reviewing this report's evidence…</Shimmer></p>}
@@ -201,13 +200,12 @@ function ReportChatConversation({
       </ConversationContent>
       <ConversationScrollButton />
     </Conversation>
-
     <div className="shrink-0 space-y-2 border-t border-[#604331] bg-[#0d0b0a] p-3">
       <form onSubmit={event => { event.preventDefault(); ask(input); }} className="flex items-end gap-2">
         <textarea ref={inputRef} rows={2} maxLength={2500} aria-label="Question about this report"
-          placeholder={mode === "life" ? "What life decision or scenario should we explore?" : mode === "business" ? "Ask a business forecasting question…" : "Ask a question about this report…"}
+          placeholder={councilOpen ? "Describe your idea for the council…" : mode === "life" ? "What life decision or scenario should we explore?" : mode === "business" ? "Ask a business forecasting question…" : "Ask a question about this report…"}
           value={input} onChange={event => setInput(event.target.value)}
-          onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); ask(input); } }}
+          onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); ask(input); } }}
           className="min-h-14 min-w-0 flex-1 resize-none border border-[#6b442e] bg-[#171310] p-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#d39266]" />
         {busy ? <Button type="button" variant="outline" onClick={stop} className="h-14 shrink-0 border-[#b2784d] text-white">Stop</Button>
           : <Button type="submit" disabled={!input.trim()} className="h-14 shrink-0 bg-[#c7814f] px-4 text-black hover:bg-[#e3a777]" aria-label="Send question"><ArrowUp size={18} /></Button>}
@@ -219,7 +217,6 @@ function ReportChatConversation({
     </div>
   </div>;
 }
-
 export function ReportAssistant({
   reportId, subject, open, onClose,
 }: {
