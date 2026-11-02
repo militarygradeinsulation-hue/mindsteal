@@ -9,6 +9,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { PromptInput, PromptInputTextarea, PromptInputFooter, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { supabase } from "@/integrations/supabase/client";
+import { COUNCIL_ROLES, type CouncilRoleId } from "@/lib/mindprint/council-roles";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
 import { readLocalConversation, saveLocalConversation, sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
@@ -100,10 +101,16 @@ export function PersonAssistant({ mp }: { mp: Mindprint }) {
 
 function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
+  const [councilOpen, setCouncilOpen] = useState(false);
+  const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
+  const mindsetRef = useRef(mindset); mindsetRef.current = mindset;
+  const councilRef = useRef(councilOpen); councilRef.current = councilOpen;
+  const rolesRef = useRef(roles); rolesRef.current = roles;
   const transport = useRef(new DefaultChatTransport({ api: "/api/mindprint-chat", headers: async () => {
     const { data } = await supabase.auth.getSession();
     return { Authorization: `Bearer ${data.session?.access_token ?? ""}` };
-  }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
+  }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, councilRoles: councilRef.current ? rolesRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
     const ask = [...all].reverse().find((m) => m.role === "user");
@@ -122,6 +129,11 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   const memories = useMemo(() => (allMemories ?? []).filter((entry) => entry.mindprintId === mp.id), [allMemories, mp.id]);
   const [showMem, setShowMem] = useState(false);
   return <div className="flex min-h-0 flex-1 flex-col">
+    <div className="shrink-0 border-b border-line px-4 py-2 text-xs space-y-2">
+      <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
+      <button type="button" aria-expanded={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-amber/40 p-2 text-left text-amber">Intelligence Council: {councilOpen ? "On" : "Off"} · Choose up to five specialists</button>
+      {councilOpen && <div className="max-h-40 overflow-y-auto grid grid-cols-2 gap-1">{COUNCIL_ROLES.map(role => <button type="button" key={role.id} aria-pressed={roles.includes(role.id)} onClick={() => setRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] " + (roles.includes(role.id) ? "border-amber bg-amber/10 text-amber" : "border-line text-fg-muted")}>{role.title}</button>)}</div>}
+    </div>
     <div className="shrink-0 border-b border-line px-4 py-2 text-xs">
       <button className="font-mono uppercase text-amber hover:underline" onClick={() => setShowMem((v) => !v)} aria-expanded={showMem}>Memory library ({memories.length}) {showMem ? "▴" : "▾"}</button>
       {showMem && <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
