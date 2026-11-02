@@ -102,6 +102,7 @@ function Landing() {
               <a href="#process" onClick={() => openSection("process")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Method</a>
               <a href="#outputs" onClick={() => openSection("outputs")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Outputs</a>
               <a href="#business-xray-demo" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Business X-Ray demo</a>
+              <Link to="/council" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-[#e2a277] hover:bg-[#171717] hover:text-white">Intelligence Council</Link>
               <Link to="/methodology" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Guardrails</Link>
             </nav>
           </details>
@@ -114,6 +115,10 @@ function Landing() {
       </header>
 
       <main className="mx-auto max-w-[1240px] border-x border-[color:var(--accent-border)]">
+        <Link to="/council" className="flex min-w-0 items-center justify-between gap-3 border-b border-[color:var(--accent-border)] bg-[#17110d] px-4 py-4 text-white hover:bg-[#24180f] md:px-8">
+          <span className="min-w-0"><span className="block font-semibold text-[#e2a277]">Intelligence Council</span><span className="mt-1 block text-xs text-white/75">Brainstorm with up to five perspectives. Open your private workspace.</span></span>
+          <ArrowRight size={20} className="shrink-0 text-[#e2a277]" aria-hidden="true" />
+        </Link>
         <PublicScanFunnel />
         <BusinessXrayDemo />
 
