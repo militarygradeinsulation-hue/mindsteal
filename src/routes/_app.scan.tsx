@@ -176,8 +176,8 @@ function Scan() {
     // Prioritize explicitly reviewed sources over the optional bulk of post snippets.
     // Otherwise a Deep Scan with many posts could silently discard the just-added source.
     const primary = results.slice(0, 2).flatMap(r => r.documents);
-    const reviewed = results.slice(4 + uploads.length).flatMap(r => r.documents);
-    const remaining = results.slice(2, 4 + uploads.length).flatMap(r => r.documents);
+    const reviewed = results.slice(3 + uploads.length).flatMap(r => r.documents);
+    const remaining = results.slice(2, 3 + uploads.length).flatMap(r => r.documents);
     const used = [...primary, ...reviewed, ...remaining].slice(0, limit);
     const evidence = extractEvidence(used);
     const lines = [
