@@ -1,81 +1,77 @@
-name: Verify published Intelligence Council
+name: Verify visible production Council entry
 on:
   push:
     branches: [test/council-live-verification-20261102]
 permissions:
   contents: read
 jobs:
-  live-release:
+  live-navigation:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 7
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify production assets and protected chat boundary
+      - name: Install isolated browser test tools
+        run: |
+          npm install --prefix /tmp/council-browser playwright@1.56.1
+          /tmp/council-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Click the real production entry on desktop and mobile
         run: |
           node --input-type=module <<'NODE'
-          import { createHash } from 'node:crypto';
-          import { appendFileSync } from 'node:fs';
+          import { chromium } from '/tmp/council-browser/node_modules/playwright/index.mjs';
+          import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs';
+          import assert from 'node:assert/strict';
           const root = 'https://mindsteal.lovable.app';
-          const markers = ['Professional expertise to find', 'Add top matches to available seats', 'Selected council people'];
-          const found = new Map();
-          const queued = new Set();
-          const visited = new Set();
-          const queue = [];
-          const failures = [];
-          const load = async (url, options = {}) => {
-            const response = await fetch(url, { ...options, headers: { 'Cache-Control': 'no-cache', ...(options.headers || {}) }, signal: AbortSignal.timeout(20000) });
-            const text = await response.text();
-            if (text.length > 15000000) throw new Error('Oversized public asset');
-            return { response, text };
-          };
-          const discover = (text, parent) => {
-            for (const match of text.matchAll(/["'`]((?:\/assets\/|\.\/|assets\/)[^"'`\s<>]+?\.js(?:\?[^"'`\s<>]*)?)["'`]/g)) {
-              const ref = match[1];
-              const url = new URL(ref.startsWith('assets/') ? '/' + ref : ref, parent);
-              if (url.origin !== root || queued.has(url.href) || queued.size >= 240) continue;
-              queued.add(url.href);
-              queue.push(url.href);
-            }
-          };
-          const { response: home, text: html } = await load(root + '/');
-          console.log(JSON.stringify({ step: 'homepage', status: home.status, url: home.url, bytes: html.length }));
-          if (!home.ok) throw new Error('Production homepage is not healthy: HTTP ' + home.status);
-          discover(html, root + '/');
-          console.log('Initial public JS assets: ' + queue.length);
-          while (queue.length && visited.size < 180 && found.size < markers.length) {
-            const priority = url => /council|assistant|mindprints|reports|routeTree|router|main|index|client/i.test(url) ? 0 : 1;
-            queue.sort((a, b) => priority(a) - priority(b));
-            const batch = queue.splice(0, 8);
-            await Promise.all(batch.map(async url => {
-              if (visited.has(url)) return;
-              visited.add(url);
-              try {
-                const { response, text } = await load(url);
-                if (!response.ok) { failures.push({ url, status: response.status }); return; }
-                discover(text, url);
-                for (const marker of markers) if (text.includes(marker)) {
-                  const proof = { url, sha256: createHash('sha256').update(text).digest('hex'), marker };
-                  found.set(marker, proof);
-                  console.log('RELEASE_MARKER ' + JSON.stringify(proof));
+          mkdirSync('council-proof', { recursive: true });
+          const browser = await chromium.launch();
+          const results = [];
+          try {
+            for (const [name, viewport] of [['desktop', { width: 1280, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
+              const context = await browser.newContext({ viewport });
+              const page = await context.newPage();
+              const pageErrors = [];
+              page.on('pageerror', error => pageErrors.push(error.message));
+              let visible = false;
+              for (let attempt = 0; attempt < 10 && !visible; attempt++) {
+                const response = await page.goto(root + '/?council_release=60d41ce', { waitUntil: 'domcontentloaded', timeout: 30000 });
+                assert.equal(response.status(), 200, 'Production homepage must be healthy');
+                try {
+                  await page.locator('main > a[href="/council"]').waitFor({ state: 'visible', timeout: 8000 });
+                  visible = true;
+                } catch {
+                  console.log(name + ': release entry not visible yet on attempt ' + (attempt + 1));
+                  if (attempt < 9) await new Promise(resolve => setTimeout(resolve, 5000));
                 }
-              } catch (error) { failures.push({ url, error: String(error) }); }
-            }));
-          }
-          console.log(JSON.stringify({ assetsChecked: visited.size, markersFound: [...found.keys()], assetFailures: failures.slice(0, 8) }));
-          if (found.size !== markers.length) throw new Error('The current Council release was not found in production assets. Missing: ' + markers.filter(m => !found.has(m)).join(', '));
-          const { response: denied } = await load(root + '/api/mindprint-chat', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
-          });
-          console.log(JSON.stringify({ step: 'unauthenticated-chat', status: denied.status }));
-          if (denied.status !== 401 && denied.status !== 403) throw new Error('Unauthenticated chat was not rejected: ' + denied.status);
-          const summary = '## Live Mindprint Council verified\n\n' +
-            '- Production homepage returned HTTP ' + home.status + '.\n' +
-            '- The three release-specific Council UI markers are present in live production JavaScript.\n' +
-            '- Unauthenticated chat returned HTTP ' + denied.status + '.\n' +
-            '- No account access, private profile data, model invocation or database mutation was used.\n\n' +
-            '```json\n' + JSON.stringify([...found.values()], null, 2) + '\n```\n';
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
-          console.log('LIVE_RELEASE_VERIFIED');
+              }
+              assert.ok(visible, 'Published homepage must contain a visible Council banner');
+              const entry = page.locator('main > a[href="/council"]');
+              const label = await entry.innerText();
+              assert.match(label, /Intelligence Council/);
+              const box = await entry.boundingBox();
+              assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height, 'Council banner must be above the fold');
+              await page.screenshot({ path: 'council-proof/' + name + '-entry.png' });
+              await Promise.all([
+                page.waitForURL(url => url.pathname === '/unlock', { timeout: 30000 }),
+                entry.click(),
+              ]);
+              const destination = new URL(page.url());
+              assert.ok((destination.searchParams.get('next') || '').includes('/council'), 'Unlock must preserve the Council destination');
+              await page.screenshot({ path: 'council-proof/' + name + '-unlock.png' });
+              assert.equal(pageErrors.length, 0, 'No browser runtime errors on the entry path');
+              results.push({ viewport: name, entryVisible: true, aboveFold: true, label, clickedTo: destination.pathname, next: destination.searchParams.get('next'), browserErrors: pageErrors });
+              console.log('COUNCIL_NAVIGATION_VERIFIED ' + JSON.stringify(results.at(-1)));
+              await context.close();
+            }
+            writeFileSync('council-proof/results.json', JSON.stringify(results, null, 2));
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## Production Council entry verified\n\nDesktop and mobile: the new homepage Council banner is visible above the fold. Clicking reaches the existing unlock screen with the Council destination preserved. No browser runtime errors. This verifies visitor navigation, not a private AI chat session.\n\n```json\n' + JSON.stringify(results, null, 2) + '\n```\n');
+          } finally { await browser.close(); }
           NODE
+      - name: Preserve screenshots and navigation proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: council-visible-entry-proof
+          path: council-proof
+          if-no-files-found: warn
+          retention-days: 7
