@@ -8,6 +8,7 @@ import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
+import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { MeetingBrief } from "@/components/mp/brief";
 import { QuickReportBody } from "@/components/mp/quick-report";
 import { ReportAssistant } from "@/components/mp/report-assistant";
@@ -225,6 +226,7 @@ function Report() {
           {mp.dossier && <section className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
           <section className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} /></section>
           <section className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} /></section>
+          <section className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} /></section>
 
           {m.evidenceCount > 0 && <section className="ms-report-section">
             <H n="01c" t="Evidence Visualization" />

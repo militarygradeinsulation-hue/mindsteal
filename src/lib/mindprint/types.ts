@@ -1,3 +1,4 @@
+import type { ProfessionalDecisionCase } from "./decision-evidence-lab";
 // MINDPRINT data model. Mirrors the planned database tables so the local
 // demo store can be swapped for a real backend without changing the UI.
 
@@ -98,6 +99,8 @@ import type { Dossier } from "./dossier";
 export interface Mindprint {
   id: string;
   dossier?: Dossier;
+  /** User-authorized professional decisions; never created from public personality inference. */
+  decisionCases?: ProfessionalDecisionCase[];
   subject: Subject;
   goal: Goal;
   depth: Depth;
