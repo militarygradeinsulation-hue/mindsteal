@@ -315,10 +315,11 @@ function Scan() {
 
   return (
     <div>
-      <PageHeader eyebrow="New Scan" title="Create a Mindprint" description="Only what you provide or what an authorized connector retrieves is analyzed. Nothing is fabricated when a source is unavailable."
+      <PageHeader eyebrow="New Scan" title={targetMp ? "Add Sources to Mindprint" : "Create a Mindprint"} description="Research matches are not evidence until attributable public content is reviewed and added."
 />
+      {targetMp && <div className="mb-6 rounded border border-amber/50 p-3 text-sm">Updating <strong>{targetMp.subject.name}</strong>. Existing sources and evidence are preserved.</div>}
       {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
-      <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { setReviewCandidate(null); setVerified(false); } }}>
+      <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { candidateRef.current = null; setReviewCandidate(null); setVerified(false); setRetrievalMessage(""); } }}>
         <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-xl overflow-y-auto bg-panel p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Review and add public source</DialogTitle>
@@ -331,6 +332,11 @@ function Scan() {
               <a href={reviewCandidate.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-2 break-all text-amber underline">
                 <ExternalLink className="h-3.5 w-3.5 shrink-0" /> Open source in a new tab
               </a>
+              <button type="button" disabled={retrievingUrl === reviewCandidate.url}
+                className={cn(btnGhost, "mt-3 min-h-10 text-xs")} onClick={() => void retrieveText(reviewCandidate)}>
+                {retrievingUrl === reviewCandidate.url ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {retrievingUrl === reviewCandidate.url ? "Retrieving…" : "Retrieve page text"}
+              </button>
               {reviewCandidate.snippet && <p className="mt-2 break-words text-fg-muted">Search snippet (not saved as evidence): {reviewCandidate.snippet}</p>}
             </div>
             <label className="block text-xs text-fg-muted">Type of source
@@ -347,7 +353,9 @@ function Scan() {
               <input type="checkbox" className="mt-1" checked={verified} onChange={e => setVerified(e.target.checked)}/>
               <span>I checked the original source and confirmed it belongs to the person being scanned. I have permission or a legitimate basis to use this public text.</span>
             </label>
-            <p className="text-xs text-fg-muted">{reviewText.trim().length} characters · Minimum 30 · Text will be placed into Public-source expansion, not silently submitted.</p>
+            {retrievingUrl === reviewCandidate.url && <p className="flex items-center gap-2 text-xs text-amber"><Loader2 className="h-4 w-4 animate-spin" /> Fetching readable public page content…</p>}
+            {retrievalMessage && <p aria-live="polite" className="text-xs leading-5 text-amber">{retrievalMessage}</p>}
+            <p className="text-xs text-fg-muted">{reviewText.trim().length} characters · Minimum 30 · Confirm attribution before adding.</p>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className={cn(btnGhost, "min-h-10")} onClick={() => setReviewCandidate(null)}>Cancel</button>
               <button type="button" className={cn(btnPrimary, "min-h-10")} disabled={!verified || !hasVerifiedText(reviewText)}
@@ -373,7 +381,7 @@ function Scan() {
             {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
             {!!filled?.candidates?.length && <div className="mt-3 rounded-sm border border-line p-3 text-xs">
               <div className="eyebrow mb-2 text-amber">Possible public profiles · Verify before use ({visibleCandidates.length})</div>
-              <p className="mb-3 leading-5 text-fg-muted">Search results are suggestions only. Open and verify the actual person's account before you add attributable text. Search snippets alone are not analyzed.</p>
+              <p className="mb-3 leading-5 text-fg-muted">Review automatically tries to retrieve public page text. Confirm identity, then Add Verified Source. Search snippets alone are not analyzed.</p>
               {visibleCandidates.length === 0 ? <p className="text-fg-muted">No candidates left to review.</p> :
                 <ul className="space-y-3">{visibleCandidates.map(candidate => {
                   const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));
@@ -475,8 +483,12 @@ function Scan() {
              </div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
-            <button className={cn(btnPrimary, "mt-4 w-full")} onClick={run}>{hasContent ? "Run analysis" : "Save without evidence"}</button>
-            {!hasContent && <p className="mt-2 text-xs text-fg-dim">No content yet. A Mindprint can be saved, but no model will be generated until evidence is added.</p>}
+            <p className="mt-3 text-xs text-fg-muted">{expansions.filter(x => x.text.trim()).length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · {(filled?.candidates ?? []).length} public candidate(s) to review</p>
+            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || !hasContent} onClick={run}>
+              {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
+            </button>
+            {!hasContent && <p className="mt-2 text-xs text-amber">No readable text ready. Review and add a public source to produce an evidence-backed scan.</p>}
           </Panel>
 
           <Panel title="Batch scan queue" eyebrow="Upgrade">
