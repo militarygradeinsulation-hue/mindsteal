@@ -226,46 +226,82 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       empty("LinkedIn did not expose a full name. Add the subject's full name and run research again.");
     const q = `"${searchName}"`;
 
-    // Round 2: fan out across the web in parallel.
+    // Round 2: comprehensive professional discovery. Distinct search lanes
+    // prevent the scan from silently shrinking to just LinkedIn and a few
+    // profile-linked websites. Discovery does not establish authorship.
+    const context = company ? ' "' + company.replace(/"/g, "") + '"' : "";
     const queries: [string, number, boolean][] = [
-      [`${q} ${company} interview OR podcast OR keynote`, 4, true],
-      [`${q} ${company} founder OR cofounder OR board OR advisor OR investor`, 4, true],
-      [`${q} ${company} university OR college OR alumni OR graduated`, 3, true],
-      [`${q} ${company} site:x.com OR site:twitter.com OR site:youtube.com OR site:instagram.com OR site:tiktok.com OR site:facebook.com`, 6, false],
-      [`${q} ${company} site:medium.com OR site:substack.com OR site:github.com OR blog`, 3, true],
-      [`${q} ${company} bio OR about OR team`, 3, true],
+      [q + context + " professional biography OR about OR team OR profile", 6, true],
+      [q + context + " interview OR podcast OR keynote OR speaking", 6, true],
+      [q + context + " founder OR cofounder OR board OR advisor OR investor", 6, true],
+      [q + context + " university OR research OR alumni OR publication", 5, true],
+      [q + context + " author OR book OR article OR media", 5, true],
+      [q + context + " career OR experience OR projects OR company", 6, true],
+      [q + context + " site:facebook.com OR site:instagram.com OR site:youtube.com OR site:x.com", 7, false],
+      [q + context + " site:github.com OR site:medium.com OR site:substack.com OR site:tiktok.com", 6, false],
     ];
-    const results = await Promise.all(queries.map(([qq, l, s]) => search(qq, ring, l, s)));
-    console.log(`[autofill] search ${Date.now() - t0}ms`);
+    const results = await Promise.all(queries.map(([qq, l, scrape]) => search(qq, ring, l, scrape)));
+    console.log("[autofill] broad research " + (Date.now() - t0) + "ms");
 
-    const candidates = toPublicResearchCandidates([
+    const allHits = [
+      ...liHits,
+      ...googleHits,
+      ...identityResults.flatMap(r => Array.isArray(r) ? r : []),
+      ...results.flatMap(r => Array.isArray(r) ? r : []),
+    ];
+    const research = selectResearchDocuments(allHits, data.url, searchName, company, 22);
+    // Ambiguous social and editorial search results stay separately reviewable.
+    const socialCandidates = toPublicResearchCandidates([
       ...googleHits.map(h => ({ ...h, provider: "google" as const })),
       ...results.flatMap(r => Array.isArray(r) ? r.map(h => ({ ...h, provider: "firecrawl" as const })) : []),
-    ], 12, person);
-    const docs: { url: string; title: string; text: string }[] = [];
-    const seen = new Set<string>();
-    const add = (h: Hit) => {
-      const text = [h.description, h.markdown].filter(Boolean).join("\n\n");
-      if (!h.url || seen.has(h.url) || text.trim().length < 40) return;
-      seen.add(h.url); docs.push({ url: h.url, title: h.title || h.url, text });
+    ], 24, searchName);
+    const webCandidates: SearchCandidate[] = research.pending
+      .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))
+      .slice(0, 24).map(h => ({
+        url: publicResearchUrl(h.url)!,
+        title: (h.title || "Public professional page").slice(0, 160),
+        snippet: (h.description || "").slice(0, 300),
+        platform: platformForPublicUrl(h.url) || "Web",
+        provider: "firecrawl" as const,
+        identityStatus: "unverified" as const,
+      }));
+    const seenCandidates = new Set<string>();
+    const candidates = [...socialCandidates, ...webCandidates].filter(h => {
+      if (seenCandidates.has(h.url)) return false;
+      seenCandidates.add(h.url);
+      return true;
+    }).slice(0, 30);
+    const docs = research.analyzed.map(d => ({
+      url: d.url, title: d.title, text: d.text,
+      attribution: d.attribution, score: d.score,
+    }));
+    const stats = {
+      discovered: research.checked,
+      attributed: docs.length,
+      forReview: candidates.length,
+      analyzed: docs.length,
+      queries: queries.length + identityQueries.length + 2,
     };
-    if (exactProfileHit) add(exactProfileHit);
-    for (const linked of linkedSources) add({ url: linked.url, title: linked.title, markdown: linked.excerpts.join("\n\n") });
-    // Name-based Google/Firecrawl results remain unverified search suggestions.
-    // NEVER send their text to the psychology model unless the page explicitly
-    // links to this exact LinkedIn profile (or comes from the exact profile URL).
-    // This prevents namesakes and similarly branded pages contaminating the scan.
-    // Candidate-only discovery is still useful; do not mark the scan as having evidence.
-    // The reviewer can fetch a candidate's actual public page and confirm its identity.
-    const reviewOnly = (): AutofillResult => ({
-      ok: true, name: person === "Profile holder" ? "" : person,
-      role: parts[1] || "", company,
-      headline: "", about: "", posts: [],
-      sources: [], searched: liHits.length + results.length,
-      dossier: null, photoUrl: null, candidates,
+    // Retain actual excerpts when structured synthesis is unavailable. Source
+    // titles disclose how the page was associated with the subject.
+    const asSource = (doc: ResearchDocument): AutofillSource => ({
+      url: doc.url,
+      title: (doc.attribution === "name_and_company"
+        ? "Corroborated professional page: "
+        : doc.attribution === "links_exact_linkedin"
+          ? "Exact-profile-linked page: " : "Public LinkedIn excerpt: ") + doc.title,
+      kind: doc.attribution === "exact_linkedin" ? "linkedin" :
+        doc.attribution === "name_and_company" ? "company_bio" : "website",
+      excerpts: [fallbackResearchExcerpt(doc)],
     });
-    if (!docs.length) return limitedProfile() ?? reviewOnly();
-    if (!aiKey) return limitedProfile() ?? reviewOnly();
+    const attributedSources = research.analyzed.map(asSource);
+    const concise = (): AutofillResult => ({
+      ok: true, name: searchName, role: parts[1] || "", company,
+      headline: own?.title || "", about: "", posts: [],
+      searched: research.checked, dossier: null, photoUrl: null,
+      sources: attributedSources, candidates, researchStats: stats,
+    });
+    if (!docs.length || !aiKey) return concise();
 
     try {
       const t1 = Date.now();
