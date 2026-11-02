@@ -781,3 +781,50 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     break-inside: auto!important;
   }
 }
+
+
+/* Saved Mindprint: mobile-first profile reading and action hierarchy. */
+.ms-profile-header,
+.ms-profile-header :where(div,p,span,h1,a,button),
+.ms-profile-stats,
+.ms-profile-summary { min-width: 0; max-width: 100%; }
+.ms-profile-primary-actions :where(button,a),
+.ms-profile-research-actions :where(button,a),
+.ms-profile-more :where(button,a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.ms-profile-stats > .ms-surface { min-width: 0; overflow-wrap: anywhere; }
+.ms-profile-summary p { overflow-wrap: anywhere; }
+.ms-profile-more summary { list-style-position: inside; }
+@media (max-width: 640px) {
+  .ms-profile-header { margin-bottom: 18px; }
+  .ms-profile-header .ms-profile-identity { gap: 12px; }
+  .ms-profile-header :where(.ms-profile-primary-actions,.ms-profile-research-actions) :where(button,a) {
+    justify-content: center;
+    min-height: 46px;
+    padding: 10px 8px;
+    font-size: 11px;
+    letter-spacing: .025em;
+  }
+  .ms-profile-more :where(button,a) { justify-content: center; min-height: 44px; font-size: 11px; padding: 8px; }
+  .ms-profile-stats > .ms-surface { padding: 13px 12px; }
+  .ms-profile-stats > .ms-surface > .eyebrow { font-size: 9px; letter-spacing: .09em; line-height: 1.5; }
+  .ms-profile-stats > .ms-surface > div:nth-child(2) { font-size: 23px; margin-top: 5px; overflow-wrap: anywhere; }
+  .ms-profile-stats > .ms-surface .text-xs { font-size: 10px; line-height: 1.5; }
+  .ms-profile-summary { gap: 8px; }
+  .ms-profile-summary p { font-size: 15px; line-height: 1.7; }
+}
+/* Avoid intrinsic widths pushing the entire phone screen sideways. */
+.ms-app-main, .ms-app-header { min-width: 0; max-width: 100%; }
+.ms-app-main { overflow-x: clip; }
+@media (max-width: 420px) {
+  .ms-app-header { gap: 7px; padding-inline: 12px; }
+  .ms-app-header .ms-app-search { padding: 8px; }
+  .ms-app-header .ms-app-search span { font-size: 11px; }
+}
