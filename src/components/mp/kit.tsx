@@ -8,6 +8,7 @@ import type { EvidenceRecord, Mindprint, ObservationType } from "@/lib/mindprint
 import { confidenceLabel } from "@/lib/mindprint/scoring";
 import { useStore } from "@/lib/mindprint/store";
 import { HelpCircle } from "lucide-react";
+import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
 
 export function Panel({ title, eyebrow, action, children, className, id }: { title?: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
@@ -165,18 +166,24 @@ export function WhyButton({ claim, label = "Why?" }: { claim: Claim; label?: str
 }
 
 export function EvidenceCard({ e, subject }: { e: EvidenceRecord; subject?: string }) {
+  const readable = readableReportEvidence(e.rawExcerpt);
+  const changed = readable !== e.rawExcerpt.trim();
   return (
-    <div className="rounded-sm border border-line bg-panel-2/60 p-3">
+    <div className="ms-report-evidence-card min-w-0 max-w-full rounded-sm border border-line bg-panel-2/60 p-3">
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px]">
         <ObsBadge t={e.observationType} />
         <span className="font-mono uppercase tracking-wider text-fg-dim">{e.category}</span>
         {e.newSinceMeeting && <span className="rounded-sm border border-amber/40 px-1 font-mono text-[10px] uppercase text-amber">New · post-meeting</span>}
         <span className="ml-auto font-mono text-fg-dim">{e.date.slice(0, 10)}</span>
       </div>
-      <blockquote className="border-l-2 border-amber/60 pl-3 text-sm leading-relaxed">“{e.rawExcerpt}”</blockquote>
+      <blockquote className="ms-report-evidence-text min-w-0 max-w-full border-l-2 border-amber/60 pl-3 text-sm leading-relaxed">“{readable}”</blockquote>
+      {changed && <details className="no-print mt-2 min-w-0">
+        <summary className="cursor-pointer text-xs text-amber">View unchanged source excerpt</summary>
+        <pre className="mt-2 max-w-full whitespace-pre-wrap break-all border border-line p-2 text-xs leading-5 text-fg-muted">{e.rawExcerpt}</pre>
+      </details>}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
         <span>{e.normalizedSignal}</span>
-        <span className="font-mono text-fg-dim">
+        <span className="min-w-0 max-w-full break-words font-mono text-fg-dim">
           {subject && `${subject} · `}
           {e.sourceUrl ? <a className="underline decoration-dotted hover:text-amber" href={e.sourceUrl} target="_blank" rel="noreferrer">{e.sourceName}</a> : e.sourceName}
           {" · "}w{e.weight} · rel {e.sourceReliability} · rec {e.recencyWeight}
