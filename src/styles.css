@@ -763,3 +763,21 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     max-width: 100%!important;
   }
 }
+
+@media print {
+  /* Panels contain full report chapters, sometimes several printed pages.
+   * They must NEVER inherit "avoid breaking" from generic dashboard tiles. */
+  .ms-report .ms-report-section :where(.ms-surface,.ms-recess,.ms-panel),
+  .ms-report .ms-report-section > .ms-surface {
+    break-inside: auto!important;
+    page-break-inside: auto!important;
+    overflow: visible!important;
+    max-height: none!important;
+    height: auto!important;
+  }
+  .ms-report .ms-report-chart,
+  .ms-report .ms-dither-chart { break-inside: avoid-page!important; }
+  .ms-report .ms-report-section:has(.ms-report-evidence-grid) .ms-report-evidence-card {
+    break-inside: auto!important;
+  }
+}
