@@ -22,6 +22,34 @@ const fitClass: Record<EvidenceFit, string> = {
   unrelated: "border-line text-fg-dim",
 };
 
+async function exportForensicManifest(mp: Mindprint, data: ReturnType<typeof buildForensicCasebook>) {
+  if (!window.crypto?.subtle) throw new Error("Secure browser context required for SHA-256.");
+  const sourceDigests = await Promise.all(mp.sources.map(async source => {
+    const encoded = new TextEncoder().encode(source.text || "");
+    const digest = await crypto.subtle.digest("SHA-256", encoded);
+    return {
+      sourceId: source.id, sourceName: source.name, sourceUrl: source.url || null,
+      sourceDateAsProvided: source.date,
+      textSha256: Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join(""),
+    };
+  }));
+  const payload = {
+    schema: "mindprint-forensic-casebook-v1",
+    exportedAt: new Date().toISOString(),
+    subjectReference: { name: mp.subject.name, company: mp.subject.company, mindprintId: mp.id },
+    integrityMethod: "SHA-256 of the source text at export time; hashes do not independently authenticate authorship or original publication date.",
+    sourceDigests, ...data,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  anchor.download = "mindprint-forensic-casebook-" + mp.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 50) + ".json";
+  document.body.appendChild(anchor);
+  anchor.click(); anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(href), 2000);
+}
+
 export function ForensicCasebookPanel({ mp, model }: { mp: Mindprint; model: Model }) {
   const data = useMemo(() => buildForensicCasebook(mp, model), [mp, model]);
   const [tab, setTab] = useState<Tab>("hypotheses");
@@ -35,6 +63,12 @@ export function ForensicCasebookPanel({ mp, model }: { mp: Mindprint; model: Mod
       Follow the source trail, find alternative accounts, and test explanations against actual decisions. This does not establish anyone's concealed private motives or diagnose them.
     </p>
 
+    <div className="no-print mt-4 flex justify-end">
+      <button type="button" className="rounded border border-amber/60 px-3 py-2 text-xs font-medium text-amber hover:bg-amber/10"
+        onClick={() => void exportForensicManifest(mp, data).catch(error => window.alert(error instanceof Error ? error.message : "Could not export the casebook."))}>
+        Export casebook and SHA-256 source manifest
+      </button>
+    </div>
     <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="Evidence audit totals">
       {[
         ["Saved sources", data.audit.totalSources],
