@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
+import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
   head: () => ({
@@ -124,12 +125,13 @@ function Profile() {
       ) : (
         <Tabs defaultValue="model" className="mt-6">
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
-            {[["model", "Behavioral model"], ["core", "Thinking graph"], ["forensics", "Forensic casebook"], ["strategy", "Goal intelligence"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
+            {[["model", "Behavioral model"], ["core", "Thinking graph"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
               <TabsTrigger key={v} value={v} className="rounded-sm border border-line px-3 py-1.5 text-xs data-[state=active]:border-amber data-[state=active]:bg-amber/10 data-[state=active]:text-amber">{l}</TabsTrigger>
             ))}
           </TabsList>
           <TabsContent value="core" className="mt-6"><ThinkingGraphPanel mp={mp} model={m} /></TabsContent>
           <TabsContent value="forensics" className="mt-6"><ForensicCasebookPanel mp={mp} model={m} /></TabsContent>
+          <TabsContent value="decisionlab" className="mt-6"><DecisionEvidenceLabPanel mp={mp} model={m} /></TabsContent>
           <TabsContent value="model" className="mt-6 space-y-6">
              {m.thinking.filter(t => t.claim.evidence.length > 0).length >= 3 && (
                <Panel eyebrow="Signal geometry · Observational" title="Evidence-backed thinking patterns">
