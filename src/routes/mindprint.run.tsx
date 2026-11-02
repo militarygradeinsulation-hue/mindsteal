@@ -10,9 +10,10 @@ import { PublicMindprintEmbed } from "@/components/mp/public-mindprint-embed";
  * owner's authenticated workspace or a properly permissioned share link.
  */
 export const Route = createFileRoute("/mindprint/run")({
-  validateSearch: (search: Record<string, unknown>): { embed?: boolean; mode?: "url" } => ({
+  validateSearch: (search: Record<string, unknown>): { embed?: boolean; mode?: "url"; url?: string } => ({
     ...([true, "true", 1, "1"].includes(search["embed"] as never) ? { embed: true } : {}),
     ...(search["mode"] === "url" ? { mode: "url" as const } : {}),
+    ...(typeof search["url"] === "string" && search["url"].length <= 500 ? { url: search["url"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/mindprint/run")({
 });
 
 function MindprintRun() {
-  const { embed, mode } = Route.useSearch();
-  return <PublicMindprintEmbed standalone={Boolean(embed)} initialMode={mode === "url" ? "url" : "paste"} />;
+  const { embed, mode, url } = Route.useSearch();
+  // Prefilled profile links never start a scan without explicit visitor permission.
+  return <PublicMindprintEmbed standalone={Boolean(embed)} initialMode={mode === "url" || url ? "url" : "paste"} initialUrl={url || ""} />;
 }
