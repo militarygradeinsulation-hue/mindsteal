@@ -188,7 +188,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     ];
     const identityResults = await Promise.all(identityQueries.map(q => search(q, ring, 6, true)));
     const linkedSources = linkedProfileWebSources(
-      [...identityResults.flatMap(r => Array.isArray(r) ? r : []), ...googleHits],
+      identityResults.flatMap(r => Array.isArray(r) ? r : []),
       data.url,
       5,
     );
