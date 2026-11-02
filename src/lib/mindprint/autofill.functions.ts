@@ -184,7 +184,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "").split(/\s[-–|]\s/).map((s) => s.trim()).filter(Boolean);
     const fromProfile = own && parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : "";
     // The saved profile name is a search hint, not proof of account identity.
-    const person = fromProfile || (identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "Profile holder");
+    const person = (identityNameUsable(fromProfile) ? fromProfile : "") ||
+      (identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "") ||
+      (identityNameUsable(n) ? n : "Profile holder");
     const company = hint.company?.trim() || (parts.length > 2 ? parts[parts.length - 1] : "");
     // Search for other *public* pages explicitly linking this exact profile.
     // A name-only match is never enough to attach a page to a person.
