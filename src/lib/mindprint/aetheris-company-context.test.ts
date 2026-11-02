@@ -14,7 +14,7 @@ describe("Aetheris intelligence context", () => {
   it("treats the company reference as context, not live verification", () => {
     const brief = aetherisCompanyBrief("pricing for my app", true);
     expect(brief).toContain("conflicting");
-    expect(brief).toContain("not a live website scan");
+    expect(brief).toContain("Never treat the reference as a live website scan");
     expect(brief).not.toContain("guaranteed revenue");
   });
   it("selects relevant sections without requiring the Aetheris name", () => {
