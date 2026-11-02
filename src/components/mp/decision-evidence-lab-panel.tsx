@@ -24,6 +24,37 @@ const fields: { key: keyof CaseFields; label: string; placeholder: string; rows?
   { key: "outcome", label: "Observed outcome (optional)", placeholder: "What happened afterward? Leave empty when unknown", rows: 2 },
   { key: "evidenceUrl", label: "Supporting source URL (optional)", placeholder: "https://example.org/announcement" },
 ];
+
+/** Descriptive reconstruction of facts entered into the private casebook.
+ * Arrows express documented sequence, not proven causation.
+ */
+function DecisionTrace({ record }: { record: ProfessionalDecisionCase }) {
+  const stages = [
+    ["Situation", record.situation],
+    ["Alternatives", record.alternatives],
+    ["Constraints", record.constraints],
+    ["Rationale", record.reason],
+    ["Decision", record.decision],
+    ["Outcome", record.outcome],
+  ];
+  return <details className="mt-3 rounded border border-line p-3">
+    <summary className="cursor-pointer text-xs font-medium text-amber">Reconstruct the documented decision chain</summary>
+    <p className="mt-2 text-[11px] leading-5 text-fg-muted">Sequence of owner-entered information, not proof that any factor caused the choice. Missing steps remain explicit.</p>
+    <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {stages.map(([label, value], index) =>
+        <div key={label} className="min-w-0 rounded border border-line bg-panel p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase text-amber">{index + 1}. {label}</span>
+            <span className={"font-mono text-[9px] " + (value ? "text-fg-muted" : "text-amber")}>{value ? "Recorded" : "Missing"}</span>
+          </div>
+          <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-fg-muted">{value || "Not recorded. Do not infer."}</p>
+        </div>)}
+    </div>
+    <p className="mt-3 text-xs leading-5 text-fg-muted">Counterfactual to investigate: Would the same choice have been made if the documented constraints, available information, or decision authority had been different? This is a question, not a prediction.</p>
+    {record.outcome && <p className="mt-2 text-xs leading-5 text-fg-muted">Hindsight check: Compare the original recorded rationale with the later outcome. Do not rewrite the rationale to make it appear more accurate.</p>}
+  </details>;
+}
+
 function saveCase(mpId: string, record: ProfessionalDecisionCase) {
   setState(s => ({
     ...s,
@@ -133,6 +164,7 @@ export function DecisionEvidenceLabPanel({ mp, model }: { mp: Mindprint; model: 
           {[["Context",c.situation],["Alternatives",c.alternatives],["Constraints",c.constraints],["Reason documented",c.reason],["Actual decision",c.decision],["Observed outcome",c.outcome]]
             .filter(([,value])=>Boolean(value)).map(([label,value])=><div key={label} className="min-w-0"><span className="font-mono text-[10px] text-amber">{label}</span><p className="mt-1 whitespace-pre-wrap break-words leading-5">{value}</p></div>)}
         </div>
+        <DecisionTrace record={c} />
         {!!c.evidenceUrl && <a className="mt-3 block break-all text-xs text-amber underline" href={c.evidenceUrl} target="_blank" rel="noreferrer">Open user supplied source reference</a>}
       </article>)}</div>}
       <form className="no-print mt-5 space-y-3 border-t border-line pt-4" onSubmit={e=>{e.preventDefault();save();}}>
