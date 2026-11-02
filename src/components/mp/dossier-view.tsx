@@ -1,6 +1,7 @@
 import type { Dossier, DossierTrait, Cited, Inference } from "@/lib/mindprint/dossier";
 import { ConfidenceBadge, Panel } from "@/components/mp/kit";
 import { ExternalLink, GraduationCap, Briefcase, Building2, Link2, Download } from "lucide-react";
+import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
 
 function save(name: string, body: string, type: string) {
   const a = document.createElement("a");
@@ -54,7 +55,7 @@ function Quotes({ ev }: { ev: Cited[] }) {
     <ul className="mt-2 space-y-1.5">
       {ev.map((e, i) => (
         <li key={i} className="border-l-2 border-amber/40 pl-2 text-xs text-fg-muted">
-          "{e.text}" <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="font-mono text-[10px] text-fg-dim hover:text-amber">— {host(e.sourceUrl)}</a>
+          <span className="ms-report-evidence-text">“{readableReportEvidence(e.text)}”</span> <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="font-mono text-[10px] text-fg-dim hover:text-amber">— {host(e.sourceUrl)}</a>
         </li>
       ))}
     </ul>

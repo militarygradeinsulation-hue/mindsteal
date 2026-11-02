@@ -6,6 +6,7 @@ import { layout } from "@/lib/mindprint/graph";
 import { GraphCanvas, type CanvasHandle } from "./graph-canvas";
 import { Panel } from "./kit";
 import { Minus, Plus, ScanSearch, Network } from "lucide-react";
+import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
 
 const groups: { id: ThinkingLayer; name: string }[] = [
   { id: "thinking", name: "How they think" },
@@ -47,8 +48,14 @@ export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model 
       {groups.map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
     </div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
-      <div className="min-w-0">
+      <div className="ms-report-graph min-w-0">
         <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} />
+        <div className="ms-report-graph-print-index" aria-label="Full thinking graph node labels">
+          {result.graph.nodes.filter(n => n.id !== root).map(n => <div key={n.id}>
+            <span className="min-w-0">{result.details[n.id]?.label ?? n.label}</span>
+            <strong>{result.details[n.id]?.evidenceCount ?? 0} cited</strong>
+          </div>)}
+        </div>
         <p className="mt-2 font-mono text-[11px] text-fg-dim">{result.graph.nodes.length - 1} evidence-backed patterns · {crossLinks} shared-citation links · Tap a node to inspect</p>
       </div>
       <section className="min-w-0 rounded border border-line bg-panel p-4" aria-live="polite">
@@ -59,7 +66,7 @@ export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model 
         {detail.citations.length > 0 && <div className="mt-4 space-y-3">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Why this node exists</div>
           {detail.citations.map((c, i) => <div key={c.key + i} className="break-words border-l-2 border-amber/50 pl-3 text-xs leading-5">
-            <p className="text-fg-muted">“{c.excerpt}”</p>
+            <p className="ms-report-evidence-text text-fg-muted">“{readableReportEvidence(c.excerpt)}”</p>
             {c.url?.startsWith("https://") ? <a className="mt-1 inline-block break-all text-amber underline" target="_blank" rel="noreferrer" href={c.url}>{c.source}</a> : <p className="mt-1 text-fg-dim">{c.source}</p>}
           </div>)}
         </div>}

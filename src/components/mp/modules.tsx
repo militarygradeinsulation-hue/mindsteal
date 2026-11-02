@@ -6,6 +6,7 @@ import type { Mindprint, SourceType } from "@/lib/mindprint/types";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { ConfidenceBadge, EvidenceCard, Panel, SignalBar, Spectrum, WhyButton } from "./kit";
 import { cn } from "@/lib/utils";
+import { readableReportEvidence, readableReportIndicator } from "@/lib/mindprint/report-evidence-display";
 
 export function CommunicationDNA({ m }: { m: Model }) {
   return (
@@ -21,7 +22,7 @@ type SignalChartRow = { name: string; value: number };
 function SignalChart({ title, description, rows, unit = "score", percent = true }: { title: string; description: string; rows: SignalChartRow[]; unit?: string; percent?: boolean }) {
   const data = rows.filter((r) => Number.isFinite(r.value)).map((r) => ({ ...r, value: Math.max(0, percent ? Math.min(100, r.value) : r.value) }));
   if (!data.length) return null;
-  return <figure className="mb-5 min-w-0 rounded-sm border border-line bg-panel-2 p-3 sm:p-4">
+  return <figure className="ms-report-chart mb-5 min-w-0 rounded-sm border border-line bg-panel-2 p-3 sm:p-4">
     <figcaption><div className="text-sm font-medium">{title}</div><p className="mt-1 text-xs text-fg-muted">{description}</p></figcaption>
     <div className="mt-4 w-full" style={{ height: Math.max(180, data.length * 40 + 40) }} aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
@@ -33,6 +34,11 @@ function SignalChart({ title, description, rows, unit = "score", percent = true 
         </BarChart>
       </ResponsiveContainer>
     </div>
+    <div className="ms-report-chart-print-data" aria-label={title + " full chart labels and values"}>
+      {data.map((row, index) => <div key={row.name + index} className="ms-report-chart-print-row">
+        <span>{row.name}</span><strong>{row.value} {unit}</strong>
+      </div>)}
+    </div>
     <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">View chart data</summary><table className="mt-2 w-full text-left"><caption className="sr-only">{title}</caption><thead><tr><th scope="col" className="py-1">Signal</th><th scope="col" className="py-1 text-right">{unit}</th></tr></thead><tbody>{data.map((r, i) => <tr key={`${r.name}-${i}`} className="border-t border-line"><th scope="row" className="py-1 font-normal">{r.name}</th><td className="py-1 text-right font-mono">{r.value}</td></tr>)}</tbody></table></details>
   </figure>;
 }
@@ -40,12 +46,15 @@ function SignalChart({ title, description, rows, unit = "score", percent = true 
 function ArchitectureInsights({ items }: { items: DossierTrait[] }) {
   if (!items.length) return null;
   return <><SignalChart title="Confidence in scan interpretations" description="Confidence assigned by the scan to each cited interpretation, on a 0–100 scale. This is not a measure of ability." rows={items.map((t) => ({ name: t.label, value: t.confidence }))} />
-  <div className="mb-5 grid gap-3 md:grid-cols-2">{items.map((t, i) => (
-    <div key={`${t.label}-${i}`} className="min-w-0 rounded-sm border border-amber/30 bg-panel-2 p-4">
+  <div className="ms-interpretation-grid mb-5 grid gap-3 md:grid-cols-2">{items.map((t, i) => (
+    <div key={`${t.label}-${i}`} className="ms-report-interpretation min-w-0 rounded-sm border border-amber/30 bg-panel-2 p-4">
       <div className="eyebrow mb-2">Cited scan interpretation</div>
       <div className="flex items-start justify-between gap-2"><span className="font-medium">{t.label}</span><ConfidenceBadge score={t.confidence} compact /></div>
       <p className="mt-2 text-sm text-fg-muted">{t.explanation}</p>
-      <ul className="mt-3 space-y-2">{t.evidence.map((e, j) => <li key={j} className="border-l-2 border-amber/40 pl-2 text-xs text-fg-muted">“{e.text}” <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="text-amber underline">View source</a></li>)}</ul>
+      <ul className="mt-3 space-y-2">{t.evidence.map((e, j) => <li key={j} className="min-w-0 border-l-2 border-amber/40 pl-2 text-xs text-fg-muted">
+    <span className="ms-report-evidence-text">“{readableReportEvidence(e.text)}”</span>{" "}
+    <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="text-amber underline">View source</a>
+  </li>)}</ul>
     </div>
   ))}</div></>;
 }
@@ -56,14 +65,14 @@ export function ThinkingArchitecture({ m }: { m: Model }) {
       <ArchitectureInsights items={m.thinkingInsights} />
       {!m.thinkingInsights.length && !m.thinking.some((t) => t.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported thinking patterns yet. Add profile text, posts or an interview using Add evidence, or rescan to retrieve more public sources.</p>}
       <SignalChart title="Thinking signal strength" description="Relative weighted language evidence, normalized to the strongest observed signal (100). Unobserved patterns are omitted." rows={m.thinking.filter((t) => t.claim.evidence.length).map((t) => ({ name: t.label, value: t.strength }))} unit="relative strength" />
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="ms-thinking-traits-grid grid gap-5 md:grid-cols-3">
         {m.thinking.map((t, i) => (
-          <div key={t.key} className="rounded-sm border border-line p-3">
+          <div key={t.key} className="ms-report-signal-card min-w-0 rounded-sm border border-line p-3">
             <div className="flex items-center justify-between"><span className="font-mono text-xs text-amber">#{i + 1}</span><ConfidenceBadge score={t.claim.confidence.score} compact /></div>
             <SignalBar label={t.label} value={t.strength} claim={t.claim} />
             <div className="mt-2 eyebrow">Observed indicators</div>
             <ul className="mt-1 space-y-1 text-xs text-fg-muted">
-              {t.claim.evidence.slice(0, 2).map((e) => <li key={e.id} className="line-clamp-2">“{e.rawExcerpt}”</li>)}
+              {t.claim.evidence.slice(0, 2).map((e) => <li key={e.id} className="ms-report-indicator min-w-0">“{readableReportIndicator(e.rawExcerpt)}”</li>)}
               {!t.claim.evidence.length && <li>No indicators observed.</li>}
             </ul>
           </div>
