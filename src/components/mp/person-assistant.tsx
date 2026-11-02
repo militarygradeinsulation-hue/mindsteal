@@ -21,13 +21,10 @@ const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text 
 /** A chat-level crash must never replace the entire Mindprint profile. */
 class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () => void }, { failed: boolean }> {
   override state = { failed: false };
-
   static getDerivedStateFromError() { return { failed: true }; }
-
   override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Ask MINDPRINT widget render failed", error, info.componentStack);
   }
-
   override render() {
     if (this.state.failed) {
       return <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 p-5" role="alert">
@@ -105,16 +102,22 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
   const [councilOpen, setCouncilOpen] = useState(false);
+  const [councilExpanded, setCouncilExpanded] = useState(true);
   const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const peopleRef = useRef(selectedPeople); peopleRef.current = selectedPeople;
   const mindsetRef = useRef(mindset); mindsetRef.current = mindset;
   const councilRef = useRef(councilOpen); councilRef.current = councilOpen;
   const rolesRef = useRef(roles); rolesRef.current = roles;
-  const transport = useRef(new DefaultChatTransport({ api: "/api/mindprint-chat", headers: async () => {
-    const { data } = await supabase.auth.getSession();
+  const transport = useRef(new DefaultChatTransport({ api: "/api/mindprint-chat", headers: async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = {};
     const gate = readGateToken();
-    return { ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}), ...(gate ? { "x-mp-gate": gate } : {}) };
+    if (gate) headers["x-mp-gate"] = gate;
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
+    } catch { /* A missing optional account session must not block gate-only users. */ }
+    return headers;
   }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, councilRoles: councilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
@@ -123,10 +126,8 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
     if (!ask || !learned) return;
     setState((st) => ({ ...st, memories: [...(st.memories ?? []), { id: uid("mem"), mindprintId: mp.id, at: new Date().toISOString(), ask: textOf(ask).slice(0, 300), learned: learned.replace(/\s+/g, " ").slice(0, 500) }].slice(-1000) }));
   }, onError: (err) => toast.error(err.message || "The assistant could not answer.") });
-  useEffect(() => { textarea.current?.focus(); }, [status]);
   useEffect(() => {
-    // QuotaExceededError / SecurityError is common in private or storage-limited Safari.
-    // Persistence is best effort; never let it unmount the whole Mindprint page.
+    // Persistence is best effort; never let limited Safari storage unmount the page.
     saveLocalConversation(mp.id, messages);
   }, [messages, mp.id]);
   const busy = status === "submitted" || status === "streaming";
@@ -134,30 +135,43 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   const memories = useMemo(() => (allMemories ?? []).filter((entry) => entry.mindprintId === mp.id), [allMemories, mp.id]);
   const [showMem, setShowMem] = useState(false);
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="shrink-0 border-b border-line px-4 py-2 text-xs space-y-2">
-      <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
-      <button type="button" aria-expanded={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-amber/40 p-2 text-left text-amber">Intelligence Council: {councilOpen ? "On" : "Off"} · Choose up to five specialists</button>
-      {councilOpen && <div className="max-h-36 overflow-y-auto grid grid-cols-2 gap-1">{COUNCIL_ROLES.map(role => <button type="button" key={role.id} aria-pressed={roles.includes(role.id)} disabled={!roles.includes(role.id) && roles.length + selectedPeople.length >= 5} onClick={() => setRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length + selectedPeople.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] " + (roles.includes(role.id) ? "border-amber bg-amber/10 text-amber" : "border-line text-fg-muted")}>{role.title}</button>)}</div>}
-      {councilOpen && <CouncilPeoplePicker roles={roles} selectedIds={selectedPeople} onChange={setSelectedPeople} excludeId={mp.id} />}
+    {/* Bound the entire settings area, not just each nested list, on small screens. */}
+    <div className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain border-b border-line">
+      <fieldset disabled={busy} className="min-w-0 space-y-2 border-b border-line px-4 py-2 text-xs disabled:opacity-70">
+        <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
+        <button type="button" role="switch" aria-checked={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-amber/40 p-2 text-left text-amber">Intelligence Council: {councilOpen ? "On" : "Off"} / {roles.length + selectedPeople.length} of 5 perspectives</button>
+        {councilOpen && <button type="button" aria-expanded={councilExpanded} onClick={() => setCouncilExpanded(v => !v)} className="text-amber hover:underline">{councilExpanded ? "Hide council controls (council stays on)" : "Edit council members"}</button>}
+        {councilOpen && councilExpanded && <>
+          <p className="text-[11px] text-fg-muted">AI specialist roles and saved people share five seats.</p>
+          <div className="grid grid-cols-2 gap-1">{COUNCIL_ROLES.map(role => <button type="button" key={role.id} aria-pressed={roles.includes(role.id)} disabled={!roles.includes(role.id) && roles.length + selectedPeople.length >= 5} onClick={() => setRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length + selectedPeople.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] disabled:opacity-50 " + (roles.includes(role.id) ? "border-amber bg-amber/10 text-amber" : "border-line text-fg-muted")}>{role.title}</button>)}</div>
+          {roles.length > 0 && <button type="button" onClick={() => setRoles([])} className="text-[11px] text-amber hover:underline">Clear AI specialists to use saved people only</button>}
+          <CouncilPeoplePicker roles={roles} selectedIds={selectedPeople} onChange={setSelectedPeople} excludeId={mp.id} disabled={busy} />
+        </>}
+      </fieldset>
+      <div className="px-4 py-2 text-xs">
+        <button type="button" className="font-mono uppercase text-amber hover:underline" onClick={() => setShowMem((v) => !v)} aria-expanded={showMem}>Memory library ({memories.length}) {showMem ? "▴" : "▾"}</button>
+        {showMem && <ul className="mt-2 space-y-2">
+          {!memories.length && <li className="text-fg-muted">Nothing yet. Each question you ask about {mp.subject.name} is remembered here.</li>}
+          {[...memories].reverse().map((m) => <li key={m.id} className="flex gap-2 rounded-sm border border-line p-2"><div className="w-0 min-w-0 flex-1"><div className="text-fg-dim">{new Date(m.at).toLocaleDateString()} · You asked: {m.ask}</div><div className="mt-1 line-clamp-3 text-fg-muted">{m.learned}</div></div><button type="button" aria-label="Delete memory" className="self-start text-fg-dim hover:text-danger" onClick={() => setState((st) => ({ ...st, memories: (st.memories ?? []).filter((x) => x.id !== m.id) }))}><X className="size-3" /></button></li>)}
+          <li className="text-[10px] text-fg-dim">Memories are notes from your chats, not facts about the person.</li>
+        </ul>}
+      </div>
     </div>
-    <div className="shrink-0 border-b border-line px-4 py-2 text-xs">
-      <button className="font-mono uppercase text-amber hover:underline" onClick={() => setShowMem((v) => !v)} aria-expanded={showMem}>Memory library ({memories.length}) {showMem ? "▴" : "▾"}</button>
-      {showMem && <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
-        {!memories.length && <li className="text-fg-muted">Nothing yet. Each question you ask about {mp.subject.name} is remembered here.</li>}
-        {[...memories].reverse().map((m) => <li key={m.id} className="flex gap-2 rounded-sm border border-line p-2"><div className="w-0 min-w-0 flex-1"><div className="text-fg-dim">{new Date(m.at).toLocaleDateString()} · You asked: {m.ask}</div><div className="mt-1 line-clamp-3 text-fg-muted">{m.learned}</div></div><button aria-label="Delete memory" className="self-start text-fg-dim hover:text-danger" onClick={() => setState((st) => ({ ...st, memories: (st.memories ?? []).filter((x) => x.id !== m.id) }))}><X className="size-3" /></button></li>)}
-        <li className="text-[10px] text-fg-dim">Memories are notes from your chats, not facts about the person.</li>
-      </ul>}
-    </div>
-    <Conversation className="min-h-0"><ConversationContent className="gap-4 p-4">
-      {!messages.length && <ConversationEmptyState title="Evidence analyst" description="Ask about observable communication, decisions or trust signals." icon={<Fingerprint className="size-8 text-amber" />} />}
+    <Conversation className="min-h-0 flex-1"><ConversationContent className="gap-4 p-4">
+      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea. Selected perspectives will explore it together; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
-        {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : part.type === "reasoning" ? null : null)}
+        {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null)}
       </MessageContent></Message>)}
       {status === "submitted" && <div className="text-sm text-fg-muted"><Shimmer>Reviewing evidence…</Shimmer></div>}
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
     </ConversationContent><ConversationScrollButton /></Conversation>
-    <div className="shrink-0 border-t border-line p-3"><PromptInput className="border-line-strong bg-panel-2" onSubmit={({ text }) => { if (!text.trim() || busy) return; sendMessage({ text: text.trim() }); textarea.current?.focus(); }}>
-      <PromptInputTextarea ref={textarea} autoFocus placeholder="Ask about this person’s evidence…" disabled={busy} />
+    <div className="shrink-0 border-t border-line p-3"><PromptInput className="border-line-strong bg-panel-2" onSubmit={({ text }) => {
+      const value = text.trim();
+      if (!value || busy) return;
+      if (value.length > 2500) { toast.error("Keep your question under 2,500 characters."); return; }
+      void sendMessage({ text: value });
+    }}>
+      <PromptInputTextarea ref={textarea} maxLength={2500} placeholder={councilOpen ? "Describe your idea for the council…" : "Ask about this person's evidence…"} disabled={busy} />
       <PromptInputFooter className="justify-end"><PromptInputSubmit status={status} onStop={stop} disabled={status === "submitted"} /></PromptInputFooter>
     </PromptInput><p className="mt-2 text-[10px] text-fg-dim">Answers are hypotheses grounded in cited professional evidence.</p></div>
   </div>;
