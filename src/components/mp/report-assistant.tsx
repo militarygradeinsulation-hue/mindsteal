@@ -4,6 +4,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowUp, FileQuestion, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { AssistantMessageActions } from "./assistant-message-actions";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { readGateToken } from "@/lib/gate-client";
@@ -192,6 +193,7 @@ function ReportChatConversation({
           <MessageContent className={message.role === "user" ? "rounded-sm border border-[#91613f] bg-[#25190f] text-white" : "bg-transparent p-0 text-white"}>
             {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null)}
           </MessageContent>
+          {message.role === "assistant" && <AssistantMessageActions text={message.parts.map(p => p.type === "text" ? p.text : "").join("").trim()} messageId={message.id} label={councilOpen ? "Intelligence Council" : subject} disabled={busy && message.id === messages[messages.length - 1]?.id} />}
         </Message>)}
         {status === "submitted" && <p className="text-xs text-white/70"><Shimmer>Reviewing this report's evidence…</Shimmer></p>}
         {error && <div className="border border-red-800 bg-red-950/30 p-3 text-xs text-red-200" role="alert">

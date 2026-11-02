@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Conversation, ConversationContent, ConversationScrollButton, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { AssistantMessageActions } from "./assistant-message-actions";
 import { PromptInput, PromptInputTextarea, PromptInputFooter, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { supabase } from "@/integrations/supabase/client";
@@ -241,7 +242,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea or upload context. Use Edit members to choose perspectives; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
         {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index} className="text-base leading-7 [overflow-wrap:anywhere]">{part.text}</MessageResponse> : null)}
-      </MessageContent></Message>)}
+      </MessageContent>{message.role === "assistant" && <AssistantMessageActions text={textOf(message)} messageId={message.id} label={councilOpen ? "Intelligence Council" : mp.subject.name} disabled={busy && message.id === messages[messages.length - 1]?.id} />}</Message>)}
       {status === "submitted" && <div className="text-sm text-fg-muted"><Shimmer>Reviewing evidence and attached context…</Shimmer></div>}
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
     </ConversationContent><ConversationScrollButton aria-label="Jump to latest response" /></Conversation>
