@@ -3,12 +3,15 @@ import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedProfileWebSources } from "./public-source-discovery";
+import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, type SearchCandidate } from "./google-public-search.server";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
   ok: boolean; error?: string;
   name: string; role: string; company: string; headline: string; about: string;
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
+  /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
+  candidates?: SearchCandidate[];
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -149,7 +152,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 export async function runPublicSourceEnrichment(inputUrl: string): Promise<AutofillResult> {
     const data = { url: inputUrl };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
-    if (!ring.keys.length) { console.error("[autofill] public search has no configured Firecrawl API key"); return empty("Public search is not currently available."); }
+    if (!ring.keys.length && !googleSourceSearchConfigured()) { console.error("[autofill] public search has no provider configured"); return empty("Public search is not currently available."); }
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
     if (!m) return empty("That doesn't look like a LinkedIn profile link (linkedin.com/in/…).");
     const slug = decodeURIComponent(m[1]);
@@ -158,7 +161,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     // Round 1: identity from LinkedIn snippets.
     const t0 = Date.now();
     const li = await search(`site:linkedin.com ${n} ${slug}`, ring, 5, false);
-    if ("failed" in li && li.failed === 402) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
+    if ("failed" in li && li.failed === 402 && !googleSourceSearchConfigured()) return empty("Your Firecrawl account is out of credits. Top up at firecrawl.dev.");
     const liHits = Array.isArray(li) ? li : [];
     // A search result for another person with the same name is never the
     // subject's source. Match hostname + complete /in/slug path.
@@ -169,7 +172,9 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
           ? u.pathname.replace(/\/$/, "").toLowerCase() : "";
       } catch { return ""; }
     };
-    const exactProfileHit = liHits.find(h => h.url && profileKey(h.url) === profileKey(data.url));
+    // Google is a separate optional discovery provider. Results are candidate links, not proof of authorship.
+    const googleHits = await googleProfessionalSearch(n, "", slug);
+    const exactProfileHit = [...liHits, ...googleHits].find(h => h.url && profileKey(h.url) === profileKey(data.url));
     const own = exactProfileHit; // Never build identity from a namesake search result.
     // Pull a company hint from the LinkedIn title, e.g. "Jane Doe - CEO - Acme | LinkedIn".
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "").split(/\s[-–|]\s/).map((s) => s.trim()).filter(Boolean);
@@ -183,7 +188,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     ];
     const identityResults = await Promise.all(identityQueries.map(q => search(q, ring, 6, true)));
     const linkedSources = linkedProfileWebSources(
-      identityResults.flatMap(r => Array.isArray(r) ? r : []),
+      [...identityResults.flatMap(r => Array.isArray(r) ? r : []), ...googleHits],
       data.url,
       5,
     );
@@ -204,6 +209,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
         about: "", posts: [], searched: liHits.length + linkedSources.length,
         dossier: null, photoUrl: null,
         sources: attributed,
+        candidates: toPublicResearchCandidates(googleHits.map(h => ({ ...h, provider: "google" as const }))),
       };
     };
     if (!aiKey) return limitedProfile() ?? empty("Full public-source enrichment is not currently available.");
@@ -214,13 +220,17 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
       [`${q} ${company} interview OR podcast OR keynote`, 4, true],
       [`${q} ${company} founder OR cofounder OR board OR advisor OR investor`, 4, true],
       [`${q} ${company} university OR college OR alumni OR graduated`, 3, true],
-      [`${q} ${company} site:x.com OR site:twitter.com OR site:youtube.com OR site:instagram.com OR site:tiktok.com`, 5, false],
+      [`${q} ${company} site:x.com OR site:twitter.com OR site:youtube.com OR site:instagram.com OR site:tiktok.com OR site:facebook.com`, 6, false],
       [`${q} ${company} site:medium.com OR site:substack.com OR site:github.com OR blog`, 3, true],
       [`${q} ${company} bio OR about OR team`, 3, true],
     ];
     const results = await Promise.all(queries.map(([qq, l, s]) => search(qq, ring, l, s)));
     console.log(`[autofill] search ${Date.now() - t0}ms`);
 
+    const candidates = toPublicResearchCandidates([
+      ...googleHits.map(h => ({ ...h, provider: "google" as const })),
+      ...results.flatMap(r => Array.isArray(r) ? r.map(h => ({ ...h, provider: "firecrawl" as const })) : []),
+    ]);
     const docs: { url: string; title: string; text: string }[] = [];
     const seen = new Set<string>();
     const add = (h: Hit) => {
@@ -230,7 +240,10 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     };
     if (exactProfileHit) add(exactProfileHit);
     for (const linked of linkedSources) add({ url: linked.url, title: linked.title, markdown: linked.excerpts.join("\n\n") });
-    results.forEach((r) => Array.isArray(r) && r.forEach(add));
+    // Name-based Google/Firecrawl results remain unverified search suggestions.
+    // NEVER send their text to the psychology model unless the page explicitly
+    // links to this exact LinkedIn profile (or comes from the exact profile URL).
+    // This prevents namesakes and similarly branded pages contaminating the scan.
     if (!docs.length) return limitedProfile() ?? empty("No public information was found for this profile. Paste your professional text instead.");
 
     try {
@@ -299,7 +312,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return limitedProfile() ?? empty("No verifiable public text was available.", docs.length);
-      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier, photoUrl };
+      return { ok: true, name: x.name || person, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: docs.length, dossier, photoUrl, candidates };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
       return limitedProfile() ?? empty("The source analysis did not complete.", docs.length);
