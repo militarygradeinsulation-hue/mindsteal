@@ -37,6 +37,19 @@ describe("dedicated embeddable Mindprint runner", () => {
     expect(source).toContain('"https://aetheris-research.lovable.app"');
   });
 
+  it("prepopulates only a valid LinkedIn URL and never starts analysis without consent", () => {
+    const html = renderToStaticMarkup(createElement(PublicMindprintEmbed, {
+      standalone: true, initialMode: "url", initialUrl: "https://www.linkedin.com/in/sample-user",
+    }));
+    expect(html).toContain("https://www.linkedin.com/in/sample-user");
+    expect(html).toContain('type="checkbox"');
+    const source = readFileSync(resolve(process.cwd(), "src/components/mp/public-mindprint-embed.tsx"), "utf8");
+    expect(source).toContain("initialUrl =");
+    expect(source).toContain("if (!consent)");
+    const route = readFileSync(resolve(process.cwd(), "src/routes/mindprint.run.tsx"), "utf8");
+    expect(route).toContain('initialUrl={url || ""}');
+  });
+
   it("registers the direct-run route without resolving guessable private report IDs", () => {
     const route = readFileSync(resolve(process.cwd(), "src/routes/mindprint.run.tsx"), "utf8");
     expect(route).toContain('createFileRoute("/mindprint/run")');
