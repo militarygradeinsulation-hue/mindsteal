@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { platformForPublicUrl, toPublicResearchCandidates } from "./google-public-search.server";
+import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, toPublicResearchCandidates } from "./google-public-search.server";
 
 describe("Google public profile candidates", () => {
   it("recognizes public social sites but not lookalike hostnames or unsafe URLs", () => {
@@ -22,4 +22,24 @@ describe("Google public profile candidates", () => {
     });
     expect(candidates[0]).not.toHaveProperty("verified");
   });
+  it("hides generic profile-holder search noise and unrelated product posts", () => {
+    expect(identityNameUsable("Profile holder")).toBe(false);
+    expect(resultMentionsFullName({ title: "Low Profile Ketch Board Holder", description: "For kayaking" }, "Joseph Toney")).toBe(false);
+    const hits = [
+      { url: "https://youtube.com/watch?v=1", title: "Low Profile Ketch Board Holder", description: "Fishing and kayaking" },
+      { url: "https://facebook.com/products", title: "Someone needs a profile holder", description: "Using headset" },
+      { url: "https://instagram.com/joseph", title: "Joseph Toney | Project update", description: "A professional post" },
+    ];
+    expect(toPublicResearchCandidates(hits, 12, "Profile holder")).toEqual([]);
+    const candidates = toPublicResearchCandidates(hits, 12, "Joseph Toney");
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].platform).toBe("Instagram");
+    expect(candidates[0].identityStatus).toBe("unverified");
+  });
+  it("requires an exact full-name token match rather than partial names", () => {
+    expect(resultMentionsFullName({ title: "Joseph Toney - Innovation", description: "" }, "Joseph Toney")).toBe(true);
+    expect(resultMentionsFullName({ title: "Josephine Toney - Innovator", description: "" }, "Joseph Toney")).toBe(false);
+    expect(resultMentionsFullName({ title: "Joseph Tony - Innovator", description: "" }, "Joseph Toney")).toBe(false);
+  });
+
 });
