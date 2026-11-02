@@ -31,8 +31,8 @@ export interface CouncilPersonMatch {
 
 const text = (value: unknown, limit = 150) => typeof value === "string" ? value.slice(0, limit) : "";
 const hasTerm = (haystack: string, term: string) => {
-  const escaped = term.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, "\\$&");
-  return new RegExp("(^|[^a-z0-9])" + escaped.replace(/\\ /g, "\\s+") + "($|[^a-z0-9])", "i").test(haystack);
+  const normalize = (value: string) => " " + value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  return normalize(haystack).includes(normalize(term));
 };
 const ideaTerms = (idea: string) => [...new Set(idea.toLowerCase().match(/[a-z]{4,}/g) ?? [])]
   .filter(word => !["what", "that", "with", "from", "about", "would", "should", "could", "into", "people", "your", "them", "have", "this", "think"].includes(word))
