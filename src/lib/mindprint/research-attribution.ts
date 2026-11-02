@@ -1,0 +1,101 @@
+/**
+ * Broad research selection with provenance gates.
+ * Search broadly, analyze only sources with sufficient identity corroboration.
+ * This module does NOT infer anyone's health, private mental state, or motives.
+ */
+import { citesExactLinkedInProfile, linkedInProfileSlug, normalizedPassage } from "./public-source-discovery";
+
+export type ResearchHit = { url: string; title?: string; description?: string; markdown?: string };
+export type ResearchAttribution = "exact_linkedin" | "links_exact_linkedin" | "name_and_company";
+export type ResearchDocument = {
+  url: string; title: string; text: string; attribution: ResearchAttribution; score: number;
+};
+export type ResearchSelection = {
+  analyzed: ResearchDocument[]; pending: ResearchHit[];
+  checked: number; rejected: number;
+};
+const ignored = new Set(["profile holder", "linkedin member", "unknown", "unknown company", "company not provided"]);
+const norm = (s: string) => normalizedPassage(s).replace(/\s+/g, " ").trim();
+export function usableProfessionalName(value: string): boolean {
+  const v = norm(value);
+  return v.length > 4 && v.split(" ").length >= 2 && !ignored.has(v) && !/^[0-9]+$/.test(v);
+}
+export function usableCompany(value: string): boolean {
+  const v = norm(value);
+  return v.length >= 4 && !ignored.has(v) &&
+    !["linkedin", "founder", "ceo", "owner", "consultant", "director", "entrepreneur", "author", "manager", "executive"].includes(v);
+}
+function phrase(haystack: string, value: string): boolean {
+  if (!value) return false;
+  return (" " + norm(haystack) + " ").includes(" " + norm(value) + " ");
+}
+export function publicResearchUrl(value: string): string | null {
+  try {
+    const u = new URL(value);
+    if (!["http:", "https:"].includes(u.protocol) || u.username || u.password || u.port) return null;
+    const host = u.hostname.toLowerCase();
+    if (!host.includes(".") || host === "localhost" || /\.(?:local|internal|test)$/i.test(host) ||
+      /^(?:127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.64\.|::1|\[)/.test(host)) return null;
+    u.hash = "";
+    u.searchParams.delete("utm_source"); u.searchParams.delete("utm_medium");
+    u.searchParams.delete("utm_campaign");
+    return u.href;
+  } catch { return null; }
+}
+function textOf(h: ResearchHit) {
+  const parts = [h.description, h.markdown].filter(Boolean);
+  return parts.join("\n\n").replace(/\r\n?/g, "\n").trim().slice(0, 16000);
+}
+function profileMatch(candidateUrl: string, linkedInUrl: string): boolean {
+  const a = linkedInProfileSlug(candidateUrl), b = linkedInProfileSlug(linkedInUrl);
+  return !!a && a === b;
+}
+export function classifyResearchHit(
+  hit: ResearchHit, linkedInUrl: string, name: string, company: string,
+): ResearchDocument | null {
+  const url = publicResearchUrl(hit.url);
+  if (!url) return null;
+  const text = textOf(hit);
+  const title = (hit.title || url).trim().slice(0, 170);
+  if (text.length < 55) return null;
+  let attribution: ResearchAttribution;
+  let score: number;
+  if (profileMatch(url, linkedInUrl)) {
+    attribution = "exact_linkedin"; score = 100;
+  } else if (citesExactLinkedInProfile(text, linkedInUrl)) {
+    attribution = "links_exact_linkedin"; score = 90;
+  } else if (
+    usableProfessionalName(name) && usableCompany(company) &&
+    // Require the full name early in the content or page title. A name alone
+    // remains a search lead, never evidence. The company is a second marker.
+    (phrase(title, name) || phrase(text.slice(0, 2600), name)) &&
+    (phrase(title, company) || phrase(text.slice(0, 6500), company)) &&
+    text.length >= 170
+  ) {
+    attribution = "name_and_company"; score = 70;
+  } else return null;
+  return { url, title, text, attribution, score };
+}
+export function selectResearchDocuments(
+  hits: ResearchHit[], linkedInUrl: string, name: string, company: string, maxDocs = 22,
+): ResearchSelection {
+  const analyzed: ResearchDocument[] = [];
+  const pending: ResearchHit[] = [];
+  const seen = new Set<string>();
+  let rejected = 0;
+  for (const hit of hits) {
+    const url = publicResearchUrl(hit.url);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const doc = classifyResearchHit(hit, linkedInUrl, name, company);
+    if (doc) analyzed.push(doc);
+    else { pending.push(hit); rejected++; }
+  }
+  analyzed.sort((a,b) => b.score - a.score || b.text.length - a.text.length);
+  return { analyzed: analyzed.slice(0, maxDocs), pending, checked: seen.size, rejected };
+}
+export function fallbackResearchExcerpt(doc: ResearchDocument): string {
+  // This is a literal segment of retrieved material, never LLM-generated
+  // or presented as a direct quotation from the person.
+  return doc.text.slice(0, 2200).trim();
+}
