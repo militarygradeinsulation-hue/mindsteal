@@ -1,0 +1,81 @@
+name: Verify published Intelligence Council
+on:
+  push:
+    branches: [test/council-live-verification-20261102]
+permissions:
+  contents: read
+jobs:
+  live-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production assets and protected chat boundary
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          const root = 'https://mindsteal.lovable.app';
+          const markers = ['Professional expertise to find', 'Add top matches to available seats', 'Selected council people'];
+          const found = new Map();
+          const queued = new Set();
+          const visited = new Set();
+          const queue = [];
+          const failures = [];
+          const load = async (url, options = {}) => {
+            const response = await fetch(url, { ...options, headers: { 'Cache-Control': 'no-cache', ...(options.headers || {}) }, signal: AbortSignal.timeout(20000) });
+            const text = await response.text();
+            if (text.length > 15000000) throw new Error('Oversized public asset');
+            return { response, text };
+          };
+          const discover = (text, parent) => {
+            for (const match of text.matchAll(/["'`]((?:\/assets\/|\.\/|assets\/)[^"'`\s<>]+?\.js(?:\?[^"'`\s<>]*)?)["'`]/g)) {
+              const ref = match[1];
+              const url = new URL(ref.startsWith('assets/') ? '/' + ref : ref, parent);
+              if (url.origin !== root || queued.has(url.href) || queued.size >= 240) continue;
+              queued.add(url.href);
+              queue.push(url.href);
+            }
+          };
+          const { response: home, text: html } = await load(root + '/');
+          console.log(JSON.stringify({ step: 'homepage', status: home.status, url: home.url, bytes: html.length }));
+          if (!home.ok) throw new Error('Production homepage is not healthy: HTTP ' + home.status);
+          discover(html, root + '/');
+          console.log('Initial public JS assets: ' + queue.length);
+          while (queue.length && visited.size < 180 && found.size < markers.length) {
+            const priority = url => /council|assistant|mindprints|reports|routeTree|router|main|index|client/i.test(url) ? 0 : 1;
+            queue.sort((a, b) => priority(a) - priority(b));
+            const batch = queue.splice(0, 8);
+            await Promise.all(batch.map(async url => {
+              if (visited.has(url)) return;
+              visited.add(url);
+              try {
+                const { response, text } = await load(url);
+                if (!response.ok) { failures.push({ url, status: response.status }); return; }
+                discover(text, url);
+                for (const marker of markers) if (text.includes(marker)) {
+                  const proof = { url, sha256: createHash('sha256').update(text).digest('hex'), marker };
+                  found.set(marker, proof);
+                  console.log('RELEASE_MARKER ' + JSON.stringify(proof));
+                }
+              } catch (error) { failures.push({ url, error: String(error) }); }
+            }));
+          }
+          console.log(JSON.stringify({ assetsChecked: visited.size, markersFound: [...found.keys()], assetFailures: failures.slice(0, 8) }));
+          if (found.size !== markers.length) throw new Error('The current Council release was not found in production assets. Missing: ' + markers.filter(m => !found.has(m)).join(', '));
+          const { response: denied } = await load(root + '/api/mindprint-chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+          });
+          console.log(JSON.stringify({ step: 'unauthenticated-chat', status: denied.status }));
+          if (denied.status !== 401 && denied.status !== 403) throw new Error('Unauthenticated chat was not rejected: ' + denied.status);
+          const summary = '## Live Mindprint Council verified\n\n' +
+            '- Production homepage returned HTTP ' + home.status + '.\n' +
+            '- The three release-specific Council UI markers are present in live production JavaScript.\n' +
+            '- Unauthenticated chat returned HTTP ' + denied.status + '.\n' +
+            '- No account access, private profile data, model invocation or database mutation was used.\n\n' +
+            '```json\n' + JSON.stringify([...found.values()], null, 2) + '\n```\n';
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+          console.log('LIVE_RELEASE_VERIFIED');
+          NODE
