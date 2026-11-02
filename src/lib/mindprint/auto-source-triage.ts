@@ -104,7 +104,7 @@ export async function triagePublicSources(args: {
   const sorted = [...bodies.values()];
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
-    const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "", url: hit.url }, name);
+    const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
     const direct = match?.attribution === "exact_linkedin" || match?.attribution === "links_exact_linkedin";
     // A name in an unrelated directory footer and an employer somewhere in
     // a long page do not establish authorship. Require the subject in title
