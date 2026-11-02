@@ -375,17 +375,19 @@ function Scan() {
             {filled?.ok && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
                 <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
-                {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {[["Pages examined", filled.researchStats.discovered],
-                    ["Attributable sources", filled.researchStats.attributed],
-                    ["Need review", filled.researchStats.forReview],
-                    ["Research tracks", filled.researchStats.queries]].map(([label, count]) =>
+                    ["Auto-added", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
+                    ["Optional review", filled.researchStats.forReview],
+                    ["Removed / unsuitable", filled.researchStats.excluded ?? 0],
+                    ["Blocked retrievals", filled.researchStats.inaccessible ?? 0],
+                    ["Research queries", filled.researchStats.queries]].map(([label, count]) =>
                     <div key={label} className="rounded border border-line p-2">
                       <div className="text-fg-muted">{label}</div>
                       <div className="mt-1 font-mono text-lg text-fg">{count}</div>
                     </div>)}
                 </div>}
-                <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) with attributable excerpts prepared for this scan.</div>
+                <div className="mb-2 text-fg-muted"><strong className="text-fg">{filled.sources.length} usable source(s) automatically prepared.</strong> They are included in the next scan. You do not need to review each one. Inaccessible results and irrelevant matches are omitted.</div>
                 {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">Detailed AI synthesis is unavailable or insufficient. Retrieved source text is still available for analysis; the system will not invent missing findings.</p>}
                 <ul className="space-y-2">{filled.sources.map((source, i) => <li key={source.url + i} className="min-w-0 break-words">
                   <a href={source.url} target="_blank" rel="noreferrer" className="text-fg-muted underline hover:text-amber">{source.title}</a>
@@ -397,7 +399,7 @@ function Scan() {
             {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
             {!!filled?.candidates?.length && <div className="mt-3 rounded-sm border border-line p-3 text-xs">
               <div className="eyebrow mb-2 text-amber">Public sources to verify · Profiles and articles ({visibleCandidates.length})</div>
-              <p className="mb-3 leading-5 text-fg-muted">These additional profiles and web articles may belong to someone with the same name. Review them before adding evidence. Search snippets are not treated as verified.</p>
+              <p className="mb-3 leading-5 text-fg-muted">Only ambiguous readable pages remain here. Review is optional; corroborated sources have already been added automatically. Unreachable and unrelated links are not shown.</p>
               {visibleCandidates.length === 0 ? <p className="text-fg-muted">No candidates left to review.</p> :
                 <ul className="space-y-3">{visibleCandidates.map(candidate => {
                   const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));
@@ -499,7 +501,7 @@ function Scan() {
              </div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
-            <p className="mt-3 text-xs text-fg-muted">{expansions.filter(x => x.text.trim()).length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · {(filled?.candidates ?? []).length} public candidate(s) to review</p>
+            <p className="mt-3 text-xs text-fg-muted">{expansions.filter(x => x.text.trim()).length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready to analyze. {(filled?.candidates ?? []).length} optional candidate(s) remain for manual verification.</p>
             <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || !hasContent} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
