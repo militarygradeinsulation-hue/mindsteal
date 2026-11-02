@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedProfileWebSources } from "./public-source-discovery";
-import { selectResearchDocuments, publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
+import { publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
+import { triagePublicSources } from "./auto-source-triage";
 import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
@@ -13,7 +14,8 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number;
+    autoAdded?: number; excluded?: number; inaccessible?: number; retrieved?: number; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -43,6 +45,36 @@ async function search(query: string, ring: { keys: string[]; i: number }, limit:
     try { const j = JSON.parse(text); return (j?.data?.web ?? j?.data ?? []) as Hit[]; } catch { return []; }
   }
   return { failed: 402 };
+}
+
+
+/**
+ * Server-only Firecrawl scraping. Remote fetching happens inside Firecrawl,
+ * never as a direct request from this server to an arbitrary discovered URL.
+ * Bounded in time and return size; failed pages simply leave the source queue.
+ */
+async function scrapeForAutomaticTriage(url: string, ring: { keys: string[]; i: number }): Promise<string | null> {
+  if (!publicResearchUrl(url) || !url.startsWith("https://") || !ring.keys.length) return null;
+  for (let attempt = 0; attempt < ring.keys.length; attempt++) {
+    const key = ring.keys[(ring.i + attempt) % ring.keys.length];
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(FC + "/scrape", {
+        method: "POST", signal: controller.signal,
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true, timeout: 10000 }),
+      });
+      if (response.status === 402) continue;
+      if (!response.ok) return null;
+      const payload = await response.json() as { data?: { markdown?: string }; markdown?: string };
+      const content = (payload.data?.markdown ?? payload.markdown ?? "").trim();
+      return content.length >= 120 ? content.slice(0, 14000) : null;
+    } catch {
+      // Continue to the next key when available, otherwise omit this page.
+    } finally { clearTimeout(timeout); }
+  }
+  return null;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -251,39 +283,45 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       ...identityResults.flatMap(r => Array.isArray(r) ? r : []),
       ...results.flatMap(r => Array.isArray(r) ? r : []),
     ];
-    const research = selectResearchDocuments(allHits, data.url, searchName, company, 22);
-    // Ambiguous social and editorial search results stay separately reviewable.
-    const socialCandidates = toPublicResearchCandidates([
-      ...googleHits.map(h => ({ ...h, provider: "google" as const })),
-      ...results.flatMap(r => Array.isArray(r) ? r.map(h => ({ ...h, provider: "firecrawl" as const })) : []),
-    ], 24, searchName);
-    const webCandidates: SearchCandidate[] = research.pending
+    const triaged = await triagePublicSources({
+      hits: allHits, linkedinUrl: data.url, name: searchName, company,
+      retrieve: (pageUrl) => scrapeForAutomaticTriage(pageUrl, ring),
+      budget: 12, concurrency: 4, maxDocs: 22,
+    });
+    // Strong, readable and corroborated pages are auto-added.
+    // Inaccessible or irrelevant pages disappear from the active queue.
+    // A bounded number of readable ambiguous pages can still be reviewed.
+    const reviewUrls = new Set(triaged.review.map(h => h.url));
+    const candidates: SearchCandidate[] = triaged.review
       .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))
-      .slice(0, 24).map(h => ({
+      .map(h => ({
         url: publicResearchUrl(h.url)!,
         title: (h.title || "Public professional page").slice(0, 160),
         snippet: (h.description || "").slice(0, 300),
         platform: platformForPublicUrl(h.url) || "Web",
         provider: "firecrawl" as const,
         identityStatus: "unverified" as const,
-      }));
-    const seenCandidates = new Set<string>();
-    const candidates = [...socialCandidates, ...webCandidates].filter(h => {
-      if (seenCandidates.has(h.url)) return false;
-      seenCandidates.add(h.url);
-      return true;
-    }).slice(0, 30);
-    const docs = research.analyzed.map(d => ({
+      }))
+      .filter((x, i, all) => all.findIndex(y => y.url === x.url) === i);
+    const docs = triaged.accepted.map(d => ({
       url: d.url, title: d.title, text: d.text,
       attribution: d.attribution, score: d.score,
     }));
     const stats = {
-      discovered: research.checked,
+      discovered: triaged.examined,
       attributed: docs.length,
       forReview: candidates.length,
       analyzed: docs.length,
       queries: queries.length + identityQueries.length + 2,
+      autoAdded: triaged.autoAdded, excluded: triaged.excluded,
+      inaccessible: triaged.inaccessible, retrieved: triaged.retrieved,
     };
+    console.log("[autofill] source triage", JSON.stringify({
+      discovered: stats.discovered, accepted: stats.autoAdded,
+      review: stats.forReview, excluded: stats.excluded,
+      inaccessible: stats.inaccessible, scraped: stats.retrieved,
+    }));
+
     // Retain actual excerpts when structured synthesis is unavailable. Source
     // titles disclose how the page was associated with the subject.
     const asSource = (doc: ResearchDocument): AutofillSource => ({
