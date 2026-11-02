@@ -232,6 +232,24 @@ function Scan() {
               </div>
             )}
             {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
+            {!!filled?.candidates?.length && <div className="mt-3 rounded-sm border border-line p-3 text-xs">
+              <div className="eyebrow mb-2 text-amber">Possible public profiles · Verify before use ({filled.candidates.length})</div>
+              <p className="mb-3 leading-5 text-fg-muted">Google and other public searches can find Facebook, Instagram, YouTube, GitHub and other possible matches. These are NOT attributed to the person and are excluded from the analysis until you verify them.</p>
+              <ul className="space-y-3">{filled.candidates.map(candidate => <li key={candidate.url} className="min-w-0 rounded-sm border border-line-strong p-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-amber">{candidate.platform} · {candidate.provider}</span>
+                  <span className="font-mono text-fg-dim">Identity unverified</span>
+                </div>
+                <a href={candidate.url} target="_blank" rel="noreferrer" className="mt-1 block break-words text-fg hover:text-amber hover:underline">{candidate.title}</a>
+                {candidate.snippet && <p className="mt-1 leading-5 text-fg-muted">{candidate.snippet}</p>}
+                <button type="button" className={cn(btnGhost, "mt-2 py-1 text-xs")} onClick={() => {
+                  setExpansions(all => all.some(x => x.url === candidate.url) ? all : [...all, {
+                    type: "website", name: candidate.platform + " · Review identity and paste source text",
+                    url: candidate.url, text: "",
+                  }]);
+                }}>Review / add source text</button>
+              </li>)}</ul>
+            </div>}
           </Panel>
 
           <Panel title="Subject" eyebrow="02">
