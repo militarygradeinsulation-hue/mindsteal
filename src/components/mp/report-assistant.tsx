@@ -100,6 +100,9 @@ function ReportChatConversation({
   token?: string; initial: UIMessage[];
 }) {
   const [mode, setMode] = useState<ReportChatMode>("report");
+  const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
+  const mindsetRef = useRef(mindset);
+  mindsetRef.current = mindset;
   const [input, setInput] = useState("");
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -113,6 +116,7 @@ function ReportChatConversation({
     body: () => ({
       scope, reportId, token: scope === "paid" ? token : undefined,
       mode: modeRef.current,
+      mindset: mindsetRef.current,
     }),
   }), [scope, reportId, token]);
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({
@@ -138,6 +142,10 @@ function ReportChatConversation({
   };
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="shrink-0 space-y-2 border-b border-[#3d2c22] px-4 py-3">
+      <div className="flex items-center justify-between gap-2 rounded border border-[#6b442e] p-2 text-xs">
+        <span className="font-mono text-[#e2a277]">THINKING LENS</span>
+        <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="rounded border border-[#a16b47] px-3 py-2 text-white hover:bg-[#382217]">{mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
+      </div>
       <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Question mode">
         {MODE_OPTIONS.map(option => <button key={option.id} type="button" role="tab"
           aria-selected={mode === option.id} title={option.description}
