@@ -16,6 +16,7 @@ import { CouncilPeoplePicker } from "@/lib/mindprint/council-people-picker";
 import { CouncilContextUpload, useCouncilContextFiles } from "./council-context-upload";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
+import { captureCouncilMemory, addCouncilMemory } from "@/lib/mindprint/council-memory";
 import { readLocalConversation, saveLocalConversation, sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
 
 const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
@@ -200,6 +201,10 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
     const ask = [...all].reverse().find((m) => m.role === "user");
     const learned = textOf(message);
     if (!ask || !learned) return;
+    if (councilRef.current) {
+      const memo = captureCouncilMemory(textOf(ask), learned, new Date().toISOString());
+      if (memo) setState(st => ({ ...st, councilMemories: addCouncilMemory(st.councilMemories ?? [], memo) }));
+    }
     setState((st) => ({ ...st, memories: [...(st.memories ?? []), { id: uid("mem"), mindprintId: mp.id, at: new Date().toISOString(), ask: textOf(ask).slice(0, 300), learned: learned.replace(/\s+/g, " ").slice(0, 500) }].slice(-1000) }));
   }, onError: (err) => toast.error(err.message || "The assistant could not answer.") });
   useEffect(() => { saveLocalConversation(mp.id, messages); }, [messages, mp.id]);
@@ -208,6 +213,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
   }, [readingExpanded]);
   const busy = status === "submitted" || status === "streaming";
   const allMemories = useStore((st) => st.memories);
+  const councilMemories = useStore(st => st.councilMemories.filter(m => !m.deletedAt));
   const memories = useMemo(() => (allMemories ?? []).filter((entry) => entry.mindprintId === mp.id), [allMemories, mp.id]);
   return <div className="flex min-h-0 flex-1 flex-col">
     {/* One compact toolbar replaces the permanently expanded roster. Council stays active. */}
@@ -216,7 +222,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
         className="min-h-9 min-w-0 text-left text-amber hover:underline">
         {councilExpanded ? "Done editing" : councilOpen ? `Council ${roles.length + selectedPeople.length}/5 · Edit members` : "Thinking lens & council"}
       </button>
-      <button type="button" className="min-h-9 shrink-0 text-fg-muted hover:text-amber" onClick={() => { setShowMem(v => !v); setCouncilExpanded(false); }} aria-expanded={showMem}>Memory ({memories.length})</button>
+      <button type="button" className="min-h-9 shrink-0 text-fg-muted hover:text-amber" onClick={() => { setShowMem(v => !v); setCouncilExpanded(false); }} aria-expanded={showMem}>Memory ({councilOpen ? councilMemories.length : memories.length})</button>
     </div>}
     {/* This drawer never takes the majority of the reading space. Hidden, not remounted. */}
     <div hidden={readingExpanded || (!councilExpanded && !showMem)} className="max-h-[28%] shrink-0 overflow-y-auto overscroll-contain border-b border-line sm:max-h-[35%]" data-testid="council-settings-drawer">
@@ -231,6 +237,13 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
         </>}
       </fieldset>
       <div hidden={!showMem} className="px-3 py-2 text-xs">
+        {councilOpen && <section className="mb-3 space-y-2" aria-label="Council long-term memory">
+          <p className="font-mono text-amber">Council learning memory ({councilMemories.length}/120)</p>
+          <p className="text-[11px] text-fg-muted">Saved prompts are past user ideas, not verified results. Relevant notes and cited report snippets are retrieved automatically from your vault. Files remain session-only. Delete memories here if priorities change.</p>
+          <ul className="max-h-48 space-y-1 overflow-y-auto">{[...councilMemories].reverse().slice(0, 25).map(entry => <li key={entry.id} className="flex gap-2 border border-line p-2"><span className="min-w-0 flex-1 break-words"><strong>{entry.kind}: </strong>{entry.text}</span><button type="button" aria-label="Forget council note" onClick={() => setState(st => ({ ...st, councilMemories: st.councilMemories.map(m => m.id === entry.id ? { ...m, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : m) }))} className="shrink-0 text-danger"><X className="size-3.5" /></button></li>)}</ul>
+          {councilMemories.length > 0 && <button type="button" className="text-danger underline" onClick={() => setState(st => ({ ...st, councilMemories: st.councilMemories.map(m => ({ ...m, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })) }))}>Clear Council memory</button>}
+        </section>}
+        {!councilOpen && <p className="mb-2 text-[11px] text-fg-muted">Conversation notes about this person. Council memory is accessible while Council is active.</p>}
         <ul className="space-y-2">
           {!memories.length && <li className="text-fg-muted">Nothing yet. Each question you ask about {mp.subject.name} is remembered here.</li>}
           {[...memories].reverse().map((m) => <li key={m.id} className="flex gap-2 rounded-sm border border-line p-2"><div className="w-0 min-w-0 flex-1"><div className="text-fg-dim">{new Date(m.at).toLocaleDateString()} · You asked: {m.ask}</div><div className="mt-1 line-clamp-3 text-fg-muted">{m.learned}</div></div><button type="button" aria-label="Delete memory" className="self-start text-fg-dim hover:text-danger" onClick={() => setState((st) => ({ ...st, memories: (st.memories ?? []).filter((x) => x.id !== m.id) }))}><X className="size-3" /></button></li>)}
