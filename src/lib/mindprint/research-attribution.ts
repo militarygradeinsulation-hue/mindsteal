@@ -66,10 +66,12 @@ export function classifyResearchHit(
     attribution = "links_exact_linkedin"; score = 90;
   } else if (
     usableProfessionalName(name) && usableCompany(company) &&
-    // Require the full name early in the content or page title. A name alone
-    // remains a search lead, never evidence. The company is a second marker.
+    // Both independent identity markers must appear in page text/title.
+    // Name-only matches remain review candidates, not attributable evidence.
     (phrase(title, name) || phrase(text.slice(0, 2600), name)) &&
     (phrase(title, company) || phrase(text.slice(0, 6500), company)) &&
+    // Avoid "John Smith" in a 200-word footer on an unrelated long page:
+    // a biography/interview headline identifying the person is preferred.
     text.length >= 170
   ) {
     attribution = "name_and_company"; score = 70;
