@@ -209,10 +209,12 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
         about: "", posts: [], searched: liHits.length + linkedSources.length,
         dossier: null, photoUrl: null,
         sources: attributed,
-        candidates: toPublicResearchCandidates(googleHits.map(h => ({ ...h, provider: "google" as const }))),
+        candidates: toPublicResearchCandidates(googleHits.map(h => ({ ...h, provider: "google" as const })), 12, person),
       };
     };
     if (!aiKey) return limitedProfile() ?? empty("Full public-source enrichment is not currently available.");
+    // Do not run broad name-based social searches from the generic fallback label.
+    if (person === "Profile holder") return limitedProfile() ?? empty("Could not establish a matching public LinkedIn identity. Paste the person\'s name and verified source text.");
     const q = `"${person}"`;
 
     // Round 2: fan out across the web in parallel.
@@ -230,7 +232,7 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     const candidates = toPublicResearchCandidates([
       ...googleHits.map(h => ({ ...h, provider: "google" as const })),
       ...results.flatMap(r => Array.isArray(r) ? r.map(h => ({ ...h, provider: "firecrawl" as const })) : []),
-    ]);
+    ], 12, person);
     const docs: { url: string; title: string; text: string }[] = [];
     const seen = new Set<string>();
     const add = (h: Hit) => {

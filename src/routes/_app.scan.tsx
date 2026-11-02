@@ -1,8 +1,11 @@
 import { linkScanToMember } from "@/lib/mindprint/company-intake";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { addReviewedSource, hasVerifiedText, reviewSourceType, samePublicUrl } from "@/lib/mindprint/source-candidate-review";
+import type { SearchCandidate } from "@/lib/mindprint/google-public-search.server";
 import { toast } from "sonner";
-import { Check, Loader2, Upload, AlertTriangle, Plus, X } from "lucide-react";
+import { Check, Loader2, Upload, AlertTriangle, Plus, X, ExternalLink } from "lucide-react";
 import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/mp/kit";
 import { ADAPTERS, EXPANSION_TYPES, readUpload } from "@/lib/mindprint/adapters";
 import { extractEvidence } from "@/lib/mindprint/extract";
@@ -69,6 +72,52 @@ function Scan() {
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoSource, setPhotoSource] = useState<"linkedin_public" | "uploaded" | null>(null);
+  const [reviewCandidate, setReviewCandidate] = useState<SearchCandidate | null>(null);
+  const [reviewText, setReviewText] = useState("");
+  const [reviewType, setReviewType] = useState<SourceType>("website");
+  const [verified, setVerified] = useState(false);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [focusedSourceUrl, setFocusedSourceUrl] = useState<string | null>(null);
+
+  const visibleCandidates = (filled?.candidates ?? []).filter(c => !dismissed.includes(c.url));
+
+  useEffect(() => {
+    if (!focusedSourceUrl) return;
+    const target = Array.from(document.querySelectorAll<HTMLTextAreaElement>("[data-public-source-url]"))
+      .find(x => samePublicUrl(x.dataset.publicSourceUrl || "", focusedSourceUrl));
+    if (!target) return;
+    target.closest("[data-public-source-card]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.focus({ preventScroll: true });
+    setFocusedSourceUrl(null);
+  }, [focusedSourceUrl, expansions]);
+
+  function openCandidate(candidate: SearchCandidate) {
+    const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));
+    setReviewCandidate(candidate);
+    setReviewType(existing?.type ?? reviewSourceType(candidate.platform));
+    setReviewText(existing?.text ?? "");
+    setVerified(false);
+  }
+
+  function saveReviewedCandidate() {
+    if (!reviewCandidate || !verified || !hasVerifiedText(reviewText)) {
+      toast.error("Verify the identity and paste at least 30 characters of attributable source text.");
+      return;
+    }
+    const updated = addReviewedSource(expansions, reviewCandidate, reviewText, reviewType);
+    if (updated === expansions) {
+      toast.error("The source URL is invalid. Please review it.");
+      return;
+    }
+    const sourceUrl = reviewCandidate.url;
+    setExpansions(updated);
+    setReviewCandidate(null);
+    setReviewText("");
+    setVerified(false);
+    setFocusedSourceUrl(sourceUrl);
+    toast.success("Source text added. Review the source below before running the scan.");
+  }
+
 
   async function onPhotoUpload(files: FileList | null) {
     const f = files?.[0];
@@ -124,7 +173,12 @@ function Scan() {
     const docs: SourceDocument[] = results.flatMap((r) => r.documents);
     const msgs = results.map((r) => r.message).filter(Boolean);
     const limit = depth === "Quick Scan" ? 3 : depth === "Deep Scan" ? 12 : 999;
-    const used = docs.slice(0, limit);
+    // Prioritize explicitly reviewed sources over the optional bulk of post snippets.
+    // Otherwise a Deep Scan with many posts could silently discard the just-added source.
+    const primary = results.slice(0, 2).flatMap(r => r.documents);
+    const reviewed = results.slice(4 + uploads.length).flatMap(r => r.documents);
+    const remaining = results.slice(2, 4 + uploads.length).flatMap(r => r.documents);
+    const used = [...primary, ...reviewed, ...remaining].slice(0, limit);
     const evidence = extractEvidence(used);
     const lines = [
       `${used.length} source document(s) accepted${docs.length > used.length ? ` (${docs.length - used.length} deferred by ${depth})` : ""}.`,
@@ -217,6 +271,44 @@ function Scan() {
       <PageHeader eyebrow="New Scan" title="Create a Mindprint" description="Only what you provide or what an authorized connector retrieves is analyzed. Nothing is fabricated when a source is unavailable."
 />
       {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
+      <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { setReviewCandidate(null); setVerified(false); } }}>
+        <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-xl overflow-y-auto bg-panel p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle>Review and add public source</DialogTitle>
+            <DialogDescription>Verify this is the correct person's public profile. The search snippet is not sufficient evidence.</DialogDescription>
+          </DialogHeader>
+          {reviewCandidate && <div className="space-y-4">
+            <div className="rounded border border-line p-3 text-xs">
+              <div className="font-mono text-amber">{reviewCandidate.platform} · {reviewCandidate.provider} · Unverified result</div>
+              <p className="mt-2 break-words font-medium">{reviewCandidate.title}</p>
+              <a href={reviewCandidate.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-2 break-all text-amber underline">
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" /> Open source in a new tab
+              </a>
+              {reviewCandidate.snippet && <p className="mt-2 break-words text-fg-muted">Search snippet (not saved as evidence): {reviewCandidate.snippet}</p>}
+            </div>
+            <label className="block text-xs text-fg-muted">Type of source
+              <select value={reviewType} onChange={e => setReviewType(e.target.value as SourceType)} className={cn(inputCls, "mt-1")}>
+                {EXPANSION_TYPES.map(t => <option key={t.type} value={t.type}>{t.label}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs text-fg-muted">Verified source text
+              <textarea className={cn(inputCls, "mt-1 min-h-40 w-full")} value={reviewText}
+                onChange={e => setReviewText(e.target.value)} maxLength={16000}
+                placeholder="After confirming the identity, copy the person's attributable public post, biography or transcript text here." />
+            </label>
+            <label className="flex items-start gap-2 text-xs leading-5 text-fg-muted">
+              <input type="checkbox" className="mt-1" checked={verified} onChange={e => setVerified(e.target.checked)}/>
+              <span>I checked the original source and confirmed it belongs to the person being scanned. I have permission or a legitimate basis to use this public text.</span>
+            </label>
+            <p className="text-xs text-fg-muted">{reviewText.trim().length} characters · Minimum 30 · Text will be placed into Public-source expansion, not silently submitted.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className={cn(btnGhost, "min-h-10")} onClick={() => setReviewCandidate(null)}>Cancel</button>
+              <button type="button" className={cn(btnPrimary, "min-h-10")} disabled={!verified || !hasVerifiedText(reviewText)}
+                onClick={saveReviewedCandidate}><Check className="h-4 w-4" /> Add verified source</button>
+            </div>
+          </div>}
+        </DialogContent>
+      </Dialog>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Panel title="Start with a LinkedIn link" eyebrow="01">
@@ -233,22 +325,30 @@ function Scan() {
             )}
             {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
             {!!filled?.candidates?.length && <div className="mt-3 rounded-sm border border-line p-3 text-xs">
-              <div className="eyebrow mb-2 text-amber">Possible public profiles · Verify before use ({filled.candidates.length})</div>
-              <p className="mb-3 leading-5 text-fg-muted">Google and other public searches can find Facebook, Instagram, YouTube, GitHub and other possible matches. These are NOT attributed to the person and are excluded from the analysis until you verify them.</p>
-              <ul className="space-y-3">{filled.candidates.map(candidate => <li key={candidate.url} className="min-w-0 rounded-sm border border-line-strong p-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-amber">{candidate.platform} · {candidate.provider}</span>
-                  <span className="font-mono text-fg-dim">Identity unverified</span>
-                </div>
-                <a href={candidate.url} target="_blank" rel="noreferrer" className="mt-1 block break-words text-fg hover:text-amber hover:underline">{candidate.title}</a>
-                {candidate.snippet && <p className="mt-1 leading-5 text-fg-muted">{candidate.snippet}</p>}
-                <button type="button" className={cn(btnGhost, "mt-2 py-1 text-xs")} onClick={() => {
-                  setExpansions(all => all.some(x => x.url === candidate.url) ? all : [...all, {
-                    type: "website", name: candidate.platform + " · Review identity and paste source text",
-                    url: candidate.url, text: "",
-                  }]);
-                }}>Review / add source text</button>
-              </li>)}</ul>
+              <div className="eyebrow mb-2 text-amber">Possible public profiles · Verify before use ({visibleCandidates.length})</div>
+              <p className="mb-3 leading-5 text-fg-muted">Search results are suggestions only. Open and verify the actual person's account before you add attributable text. Search snippets alone are not analyzed.</p>
+              {visibleCandidates.length === 0 ? <p className="text-fg-muted">No candidates left to review.</p> :
+                <ul className="space-y-3">{visibleCandidates.map(candidate => {
+                  const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));
+                  return <li key={candidate.url} className="min-w-0 rounded-sm border border-line-strong p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-amber">{candidate.platform} · {candidate.provider}</span>
+                      <span className="font-mono text-fg-dim">{existing?.text.trim() ? "Source added to form" : "Identity unverified"}</span>
+                    </div>
+                    <a href={candidate.url} target="_blank" rel="noopener noreferrer" className="mt-2 block break-words text-fg hover:text-amber hover:underline">{candidate.title}</a>
+                    {candidate.snippet && <p className="mt-1 break-words leading-5 text-fg-muted">{candidate.snippet}</p>}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button type="button" className={cn(btnGhost, "min-h-10 py-2 text-xs")} onClick={() => openCandidate(candidate)}>
+                        {existing?.text.trim() ? "Review / Edit Source" : "Review / Add Source Text"}
+                      </button>
+                      <a href={candidate.url} target="_blank" rel="noopener noreferrer" className={cn(btnGhost, "inline-flex min-h-10 items-center gap-2 py-2 text-xs")}>
+                        <ExternalLink className="h-3.5 w-3.5" /> Open profile
+                      </a>
+                      <button type="button" className="min-h-10 rounded border border-line px-3 py-2 text-xs text-fg-muted hover:text-fg"
+                        onClick={() => setDismissed(old => [...old, candidate.url])}>Not this person</button>
+                    </div>
+                  </li>;
+                })}</ul>}
             </div>}
           </Panel>
 
@@ -290,17 +390,17 @@ function Scan() {
             </div>
           </Panel>
 
-          <Panel title="Public-source expansion" eyebrow="04 · Optional" action={
+          <Panel id="public-source-expansions" title="Public-source expansion" eyebrow="04 · Optional" action={
             <select className="rounded-sm border border-line-strong bg-panel-2 px-2 py-1 text-xs" value="" onChange={(e) => { const t = EXPANSION_TYPES.find((x) => x.type === e.target.value); if (t) setExpansions((x) => [...x, { type: t.type, name: t.label, url: "", text: "" }]); }} aria-label="Add source">
               <option value="">+ Add source</option>{EXPANSION_TYPES.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
             </select>}>
             {!expansions.length && <p className="text-sm text-fg-muted">Add a company bio, article, podcast or video transcript, X posts or meeting notes. Autofill adds these automatically when it finds them.</p>}
             <div className="space-y-4">
               {expansions.map((ex, i) => (
-                <div key={i} className="rounded-sm border border-line p-3">
+                <div key={i} data-public-source-card className="rounded-sm border border-line p-3">
                   <div className="mb-2 flex items-center justify-between"><span className="eyebrow text-amber">{ex.name}</span><button aria-label="Remove source" onClick={() => setExpansions((x) => x.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button></div>
                   <input className={inputCls} placeholder="Source URL (optional)" value={ex.url} onChange={(e) => setExpansions((x) => x.map((y, j) => j === i ? { ...y, url: e.target.value } : y))} />
-                  <textarea className={cn(inputCls, "mt-2 min-h-20")} placeholder="Paste the text" value={ex.text} onChange={(e) => setExpansions((x) => x.map((y, j) => j === i ? { ...y, text: e.target.value } : y))} />
+                  <textarea data-public-source-url={ex.url} className={cn(inputCls, "mt-2 min-h-20")} placeholder="Paste verified source text (search snippets alone are not enough)" value={ex.text} onChange={(e) => setExpansions((x) => x.map((y, j) => j === i ? { ...y, text: e.target.value } : y))} />
                 </div>
               ))}
             </div>

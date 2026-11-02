@@ -29,13 +29,38 @@ export function platformForPublicUrl(value: string): string | null {
     return null;
   } catch { return null; }
 }
+/**
+ * Only surface candidate results when a distinct name is available and the
+ * search hit itself contains the whole name. A LinkedIn slug-derived fallback
+ * like "Profile holder" is never an identity. This intentionally sacrifices
+ * some recall in order to avoid dozens of irrelevant social accounts.
+ *
+ * Even a full-name match is merely a lead for a human to verify, never proof.
+ */
+export function identityNameUsable(name: string): boolean {
+  const clean = name.normalize("NFKC").replace(/\s+/g, " ").trim();
+  if (!clean || /^(profile holder|unknown|linkedin member|private profile|user)$/i.test(clean)) return false;
+  return clean.split(" ").filter(Boolean).length >= 2 && clean.length >= 5;
+}
+function normalizedIdentity(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+}
+export function resultMentionsFullName(hit: Pick<PublicSearchHit, "title" | "description">, person: string): boolean {
+  if (!identityNameUsable(person)) return false;
+  const query = " " + normalizedIdentity(person) + " ";
+  const haystack = " " + normalizedIdentity((hit.title || "") + " " + (hit.description || "")) + " ";
+  return haystack.includes(query);
+}
 export function toPublicResearchCandidates(
-  hits: Array<PublicSearchHit & { provider?: "google" | "firecrawl" }>, limit = 12,
+  hits: Array<PublicSearchHit & { provider?: "google" | "firecrawl" }>, limit = 12, fullName?: string,
 ): SearchCandidate[] {
   const output: SearchCandidate[] = [], seen = new Set<string>();
+  if (fullName !== undefined && !identityNameUsable(fullName)) return [];
   for (const hit of hits) {
     const platform = platformForPublicUrl(hit.url);
     if (!platform || seen.has(hit.url)) continue;
+    // Only show the broad web results if they mention the actual full name.
+    if (fullName !== undefined && !resultMentionsFullName(hit, fullName)) continue;
     const summary = (hit.description || "").replace(/\s+/g, " ").trim().slice(0, 300);
     const title = (hit.title || platform + " public profile").slice(0, 160);
     seen.add(hit.url);
