@@ -745,3 +745,21 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .ms-report .ms-report-graph-print-index > div { display: flex; justify-content: space-between; gap: 2mm; border-bottom: 1px solid #555; padding: 1mm 0; }
   .ms-report .ms-report-graph-print-index strong { white-space: nowrap; }
 }
+
+@media print {
+  .ms-report .ms-report-graph { min-width: 0!important; width: 100%!important; }
+  .ms-report .ms-report-graph > div:first-child {
+    height: 96mm!important;
+    min-height: 0!important;
+    max-height: 96mm!important;
+    width: 100%!important;
+    overflow: hidden!important;
+    break-inside: avoid-page!important;
+  }
+  .ms-report .ms-report-graph svg {
+    display: block!important;
+    height: 100%!important;
+    width: 100%!important;
+    max-width: 100%!important;
+  }
+}
