@@ -392,7 +392,7 @@ export const fetchPublicCandidateText = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<CandidateTextResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return { ok: false, text: "", error: "Unlock Mindprint before retrieving source content." };
-    if (!platformForPublicUrl(data.url)) return { ok: false, text: "", error: "Review supports only recognized public social and professional profile URLs." };
+    if (!publicResearchUrl(data.url)) return { ok: false, text: "", error: "Review requires a public website or social profile. Private-network and malformed links are blocked." };
     const safe = new URL(data.url);
     if (safe.protocol !== "https:" || safe.username || safe.password || safe.port)
       return { ok: false, text: "", error: "A public HTTPS profile URL is required." };
