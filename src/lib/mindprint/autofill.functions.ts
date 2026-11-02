@@ -291,7 +291,6 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     // Strong, readable and corroborated pages are auto-added.
     // Inaccessible or irrelevant pages disappear from the active queue.
     // A bounded number of readable ambiguous pages can still be reviewed.
-    const reviewUrls = new Set(triaged.review.map(h => h.url));
     const candidates: SearchCandidate[] = triaged.review
       .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))
       .map(h => ({
@@ -336,11 +335,11 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         doc.attribution === "name_and_url" ? "article" : "website",
       excerpts: [fallbackResearchExcerpt(doc)],
     });
-    const attributedSources = research.analyzed.map(asSource);
+    const attributedSources = triaged.accepted.map(asSource);
     const concise = (): AutofillResult => ({
       ok: true, name: searchName, role: parts[1] || "", company,
       headline: own?.title || "", about: "", posts: [],
-      searched: research.checked, dossier: null, photoUrl: null,
+      searched: triaged.examined, dossier: null, photoUrl: null,
       sources: attributedSources, candidates, researchStats: stats,
     });
     if (!docs.length || !aiKey) return concise();
@@ -415,7 +414,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
-      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: research.checked, dossier, photoUrl, candidates, researchStats: stats };
+      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triaged.examined, dossier, photoUrl, candidates, researchStats: stats };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
       return concise();
