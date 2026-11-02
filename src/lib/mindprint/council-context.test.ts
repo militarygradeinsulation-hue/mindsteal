@@ -100,11 +100,12 @@ describe("Council upload interface contracts", () => {
     expect(component).not.toContain("localStorage");
     expect(component).not.toContain("saveVault");
   });
-  it("labels image-only PDFs and always destroys the PDF task", () => {
+  it("uses supported PDF.js loading, text extraction and cleanup", () => {
     const reader = source("./council-context-reader.ts");
     expect(reader).toContain("image-only PDF");
     expect(reader).toContain("await task.destroy()");
     expect(reader).toContain("streamTextContent");
-    expect(reader).toContain("isEvalSupported: false");
+    expect(reader).toContain("pdfjs.getDocument({ data })");
+    expect(reader).not.toContain("PDFScriptingManager");
   });
 });
