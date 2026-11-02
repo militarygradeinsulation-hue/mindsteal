@@ -123,48 +123,57 @@ function Profile() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div className="flex items-start gap-4">
+      <div className="ms-profile-header mb-6">
+        <div className="ms-profile-identity flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
           <div className="shrink-0">
-            <SubjectAvatar subject={mp.subject} className="h-14 w-14 text-base" />
+            <SubjectAvatar subject={mp.subject} className="h-16 w-16 text-base" />
             <PhotoCredit source={mp.subject.photoSource} />
             <PhotoControls mp={mp} />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-3xl font-light">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
-            <div className="text-sm text-fg-muted">{mp.subject.headline}</div>
-            <div className="mt-1 font-mono text-[11px] text-fg-dim">
-              <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="hover:text-amber">{mp.subject.company}</Link>
-              {mp.subject.linkedinUrl && <> · <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer" className="hover:text-amber">LinkedIn (reference)</a></>} · Goal: {mp.goal} · {mp.depth}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-[28px] leading-tight sm:text-4xl">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
+            <p className="mt-2 max-w-3xl break-words text-[15px] leading-6 text-fg-muted">{mp.subject.headline}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs leading-5 text-fg-dim">
+              <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="break-words hover:text-amber">{mp.subject.company}</Link>
+              {mp.subject.linkedinUrl && <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer" className="hover:text-amber">LinkedIn reference</a>}
+              <span>{mp.goal} · {mp.depth}</span>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button className={btnPrimary} onClick={() => report("quick")}><FileText className="h-4 w-4" />Quick Report</button>
-              <button className={btnGhost} onClick={() => report("full")}><FileText className="h-4 w-4" />Full Report</button>
-              {latestReport && <a href={vaultAskReportUrl(latestReport.id, "")} className={btnGhost}><FileQuestion className="h-4 w-4" />Ask This Report</a>}
+            <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
+              <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/scan" search={{ existing: mp.id }} className={btnGhost}><Upload className="h-4 w-4" />Add Sources</Link>
-          <button className={btnGhost} onClick={rescan}><RefreshCw className="h-4 w-4" />Rescan</button>
-          <Link to="/prep" search={{ mp: mp.id }} className={btnGhost}><CalendarCheck className="h-4 w-4" />Brief</Link>
-          <Link to="/messages" search={{ mp: mp.id }} className={btnGhost}><MessageSquareText className="h-4 w-4" />Message Lab</Link>
-          <Link to="/simulator" search={{ mp: mp.id }} className={btnGhost}><Theater className="h-4 w-4" />Simulate</Link>
-          <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
-          <button className={btnGhost} onClick={() => setHtmlDialog(true)}><FileText className="h-4 w-4" />Export HTML</button>
-          <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting transcript</button>
-          <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge the Model</button>
+        <div className="ms-profile-research-actions mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <button className={cn(btnPrimary, "justify-center")} disabled={researching} onClick={() => void rescan()}>
+            {researching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}
+            {researching ? "Researching…" : "Auto Research"}
+          </button>
+          <Link to="/scan" search={{ existing: mp.id }} className={cn(btnGhost, "justify-center")}><Upload className="h-4 w-4 shrink-0" />Add Own Sources</Link>
         </div>
+        <details className="ms-profile-more mt-3 border border-line">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">More tools and actions</summary>
+          <div className="grid grid-cols-2 gap-2 border-t border-line p-3 sm:flex sm:flex-wrap">
+            {latestReport && <a href={vaultAskReportUrl(latestReport.id, "")} className={btnGhost}><FileQuestion className="h-4 w-4" />Ask This Report</a>}
+            <Link to="/prep" search={{ mp: mp.id }} className={btnGhost}><CalendarCheck className="h-4 w-4" />Brief</Link>
+            <Link to="/messages" search={{ mp: mp.id }} className={btnGhost}><MessageSquareText className="h-4 w-4" />Message Lab</Link>
+            <Link to="/simulator" search={{ mp: mp.id }} className={btnGhost}><Theater className="h-4 w-4" />Simulate</Link>
+            <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
+            <button className={btnGhost} onClick={() => setHtmlDialog(true)}><FileText className="h-4 w-4" />Export HTML</button>
+            <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting</button>
+            <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge Model</button>
+          </div>
+        </details>
       </div>
 
       <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="ms-profile-stats grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Overall confidence" value={<span className="flex items-center gap-3">{m.overall.score}<ConfidenceBadge score={m.overall.score} compact /></span>} />
           <Stat label="Evidence count" value={m.evidenceCount} />
           <Stat label="Source coverage" value={`${m.sourceTypes.length} types`} hint={m.sourceTypes.map((t) => SOURCE_LABEL[t]).join(", ")} />
           <Stat label="Last analyzed" value={<span className="text-xl">{mp.updatedAt.slice(0, 10)}</span>} hint={new Date(mp.updatedAt).toUTCString().slice(17, 25) + " UTC"} />
         </div>
-        <div className="mt-5 space-y-2 text-[15px] leading-relaxed">{m.synthesis.map((s, i) => <p key={i}>{s}</p>)}</div>
+        <div className="ms-profile-summary mt-5 grid gap-2">{m.synthesis.map((line, i) => <p key={i} className="border-l-2 border-line-strong py-1 pl-3 text-[15px] leading-7 sm:text-base">{line}</p>)}</div>
       </Panel>
 
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} /></div>}
