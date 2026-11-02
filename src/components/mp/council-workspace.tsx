@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Users } from "lucide-react";
+import { Users, BookOpen } from "lucide-react";
 import { PersonAssistant } from "./person-assistant";
 import { createCouncilWorkspace } from "@/lib/mindprint/council-workspace";
 import type { Mindprint } from "@/lib/mindprint/types";
@@ -18,6 +18,7 @@ export function CouncilWorkspace() {
       <h1 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground sm:text-2xl"><Users className="size-5 shrink-0 text-amber" />Intelligence Council</h1>
       <Link to="/scan" className="shrink-0 border border-line px-3 py-2 text-xs text-amber hover:border-amber">Scan another person</Link>
     </div>
+    <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-muted"><BookOpen className="size-3.5 text-amber" /><span>Aetheris company context active · services, Golden Report, SaaS portfolio</span><a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer" className="text-amber underline">Reference website</a></div>
     <div className="h-[calc(100dvh-8rem)] min-h-[min(600px,80dvh)] min-w-0 sm:h-[calc(100dvh-10rem)]" data-testid="council-tall-chat">
       {room ? <PersonAssistant key={room.id} mp={room} embedded defaultCouncil allowSubjectLens={false} />
         : <div role="status" className="p-6 text-sm text-fg-muted">Opening Intelligence Council...</div>}
