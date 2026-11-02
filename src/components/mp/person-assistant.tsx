@@ -37,8 +37,10 @@ class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () 
   }
 }
 
-export function PersonAssistant({ mp }: { mp: Mindprint }) {
-  const [open, setOpen] = useState(false);
+export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true }: {
+  mp: Mindprint; embedded?: boolean; defaultCouncil?: boolean; allowSubjectLens?: boolean;
+}) {
+  const [open, setOpen] = useState(embedded);
   const [userId, setUserId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [initial, setInitial] = useState<UIMessage[]>([]);
@@ -87,21 +89,21 @@ export function PersonAssistant({ mp }: { mp: Mindprint }) {
     } catch { fallback(); }
     return () => { active = false; };
   }, [open, userId, mp.id]);
-  return <div className="no-print fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
-    {open && <section className="mb-3 flex h-[min(760px,calc(100dvh-110px))] w-[min(490px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-line-strong bg-panel shadow-2xl" aria-label={`Ask about ${mp.subject.name}`}>
-      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-panel-2 px-4 py-3"><span className="flex size-9 items-center justify-center border border-amber/40 text-amber"><Fingerprint className="size-5" /></span><div className="min-w-0 flex-1"><div className="font-mono text-xs uppercase text-amber">MINDPRINT / Analyst</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div><Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close assistant"><X className="size-4" /></Button></header>
-      <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => setOpen(false)}>
-        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} />}
+  return <div className={embedded ? "no-print flex h-full min-h-0 min-w-0 flex-col" : "no-print fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6"}>
+    {open && <section className={embedded ? "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-line-strong bg-panel" : "mb-3 flex h-[min(760px,calc(100dvh-110px))] w-[min(490px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-line-strong bg-panel shadow-2xl"} aria-label={embedded ? "Intelligence Council conversation" : `Ask about ${mp.subject.name}`}>
+      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-panel-2 px-4 py-3"><span className="flex size-9 items-center justify-center border border-amber/40 text-amber"><Fingerprint className="size-5" /></span><div className="min-w-0 flex-1"><div className="font-mono text-xs uppercase text-amber">{embedded ? "MINDPRINT / Intelligence Council" : "MINDPRINT / Analyst"}</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div>{!embedded && <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close assistant"><X className="size-4" /></Button>}</header>
+      <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => embedded ? window.location.reload() : setOpen(false)}>
+        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} />}
       </AssistantErrorBoundary>
     </section>}
-    <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>
+    {!embedded && <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>}
   </div>;
 }
 
-function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
+function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true }: { mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
-  const [councilOpen, setCouncilOpen] = useState(false);
+  const [councilOpen, setCouncilOpen] = useState(defaultCouncil);
   const [councilExpanded, setCouncilExpanded] = useState(true);
   const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
@@ -138,7 +140,7 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
     {/* Bound the entire settings area, not just each nested list, on small screens. */}
     <div className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain border-b border-line">
       <fieldset disabled={busy} className="min-w-0 space-y-2 border-b border-line px-4 py-2 text-xs disabled:opacity-70">
-        <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
+        <button type="button" role="switch" disabled={!allowSubjectLens} aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
         <button type="button" role="switch" aria-checked={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-amber/40 p-2 text-left text-amber">Intelligence Council: {councilOpen ? "On" : "Off"} / {roles.length + selectedPeople.length} of 5 perspectives</button>
         {councilOpen && <button type="button" aria-expanded={councilExpanded} onClick={() => setCouncilExpanded(v => !v)} className="text-amber hover:underline">{councilExpanded ? "Hide council controls (council stays on)" : "Edit council members"}</button>}
         {councilOpen && councilExpanded && <>

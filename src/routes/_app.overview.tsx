@@ -39,6 +39,10 @@ function Overview() {
           <Link to="/onboarding" className={btnPrimary}>Start onboarding</Link>
         </div>
       )}
+      <Link to="/council" className="mb-6 flex min-w-0 flex-col gap-2 rounded-lg border border-amber/60 bg-amber/5 p-5 hover:bg-amber/10 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0"><h2 className="text-lg font-semibold text-foreground">Intelligence Council</h2><p className="mt-1 text-sm text-fg-muted">Bring an idea. Choose up to five specialists or saved people and brainstorm together.</p></div>
+        <span className="shrink-0 text-sm font-semibold text-amber">Open Intelligence Council &rarr;</span>
+      </Link>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Mindprints" value={all.length} hint={`${all.filter((x) => x.mp.demo).length} demo`} />
         <Stat label="Evidence signals" value={signals} hint="Across all sources" />
