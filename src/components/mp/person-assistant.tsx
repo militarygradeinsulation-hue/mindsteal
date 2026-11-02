@@ -9,6 +9,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { PromptInput, PromptInputTextarea, PromptInputFooter, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { supabase } from "@/integrations/supabase/client";
+import { readGateToken } from "@/lib/gate-client";
 import { COUNCIL_ROLES, type CouncilRoleId } from "@/lib/mindprint/council-roles";
 import { CouncilPeoplePicker } from "@/lib/mindprint/council-people-picker";
 import type { Mindprint } from "@/lib/mindprint/types";
@@ -112,7 +113,8 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   const rolesRef = useRef(roles); rolesRef.current = roles;
   const transport = useRef(new DefaultChatTransport({ api: "/api/mindprint-chat", headers: async () => {
     const { data } = await supabase.auth.getSession();
-    return { Authorization: `Bearer ${data.session?.access_token ?? ""}` };
+    const gate = readGateToken();
+    return { ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}), ...(gate ? { "x-mp-gate": gate } : {}) };
   }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, councilRoles: councilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
