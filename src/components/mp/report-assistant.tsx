@@ -8,6 +8,7 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { readGateToken } from "@/lib/gate-client";
 import { sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
+import { COUNCIL_ROLES, type CouncilRoleId } from "@/lib/mindprint/council-roles";
 import type { ReportChatMode, ReportChatScope } from "@/lib/mindprint/report-chat-context";
 
 const MODE_OPTIONS: { id: ReportChatMode; label: string; description: string }[] = [
@@ -104,6 +105,12 @@ function ReportChatConversation({
   const mindsetRef = useRef(mindset);
   mindsetRef.current = mindset;
   const [input, setInput] = useState("");
+  const [councilOpen, setCouncilOpen] = useState(false);
+  const [councilRoles, setCouncilRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
+  const councilRef = useRef(councilRoles);
+  councilRef.current = councilRoles;
+  const councilEnabledRef = useRef(councilOpen);
+  councilEnabledRef.current = councilOpen;
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -117,6 +124,7 @@ function ReportChatConversation({
       scope, reportId, token: scope === "paid" ? token : undefined,
       mode: modeRef.current,
       mindset: mindsetRef.current,
+      councilRoles: councilEnabledRef.current ? councilRef.current : [],
     }),
   }), [scope, reportId, token]);
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({
@@ -156,6 +164,8 @@ function ReportChatConversation({
         </button>)}
       </div>
       <p className="text-[11px] leading-5 text-white/65">{MODE_OPTIONS.find(x => x.id === mode)?.description}</p>
+      <button type="button" aria-expanded={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-[#a16b47] p-2 text-left text-xs text-[#f4c19e]">Intelligence Council · {councilOpen ? "Hide specialists" : "Choose up to 5 specialists"}</button>
+      {councilOpen && <div className="max-h-44 overflow-y-auto rounded border border-[#49352a] p-2"><p className="mb-2 text-[11px] text-white/70">AI perspectives, not real people. {councilRoles.length}/5 selected. Each challenges and builds on the others.</p><div className="grid grid-cols-2 gap-1.5">{COUNCIL_ROLES.map(role => <button key={role.id} type="button" aria-pressed={councilRoles.includes(role.id)} onClick={() => setCouncilRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] leading-4 " + (councilRoles.includes(role.id) ? "border-[#e2a277] bg-[#382217] text-white" : "border-[#49352a] text-white/70")}>{role.title}</button>)}</div></div>}
     </div>
 
     <Conversation className="min-h-0 flex-1">
