@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { COUNCIL_ROLES, validCouncilRoles } from "./council-roles";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -119,7 +120,7 @@ export async function getReportChatMetadata(request: Request): Promise<Response>
 
 export async function handleReportChat(request: Request): Promise<Response> {
   if (Number(request.headers.get("content-length") || 0) > 32000) return response("Conversation is too long.", 413);
-  let body: { scope?: unknown; reportId?: unknown; token?: unknown; mode?: unknown; mindset?: unknown; messages?: unknown };
+  let body: { scope?: unknown; reportId?: unknown; token?: unknown; mode?: unknown; mindset?: unknown; councilRoles?: unknown; messages?: unknown };
   try { body = await request.json(); } catch { return response("Invalid chat request.", 400); }
   if (JSON.stringify(body).length > 32000) return response("Conversation is too long.", 413);
   const scope = body.scope === "paid" ? "paid" : body.scope === "vault" ? "vault" : null;
@@ -128,6 +129,8 @@ export async function handleReportChat(request: Request): Promise<Response> {
   if (!scope || !isReportChatMode(body.mode) || !reportId) return response("Choose a valid report and question mode.", 400);
   const mode: ReportChatMode = body.mode;
   const mindset = body.mindset === "subject" ? "subject" : "joseph";
+  const councilRoles = validCouncilRoles(body.councilRoles);
+  const councilPrompt = councilRoles.length ? "\n\nINTELLIGENCE COUNCIL: Simulate the following professional expert perspectives, clearly labeled as AI role simulations rather than actual people: " + COUNCIL_ROLES.filter(role => councilRoles.includes(role.id)).map(role => role.title + " (" + role.focus + ")").join("; ") + ". Each specialist contributes a distinct actionable insight, respectfully critiques another idea, and collaborates on a unified prioritized recommendation. Do not invent research, quotes, source evidence, or financial figures. Ground subject-specific assertions in the authorized report and distinguish brainstorm assumptions from facts. Keep the response concise and structured." : "";
   const messages = safeMessages(body.messages);
   if (!messages.length) return response("Send a text question about this report.", 400);
   const incoming = messages[messages.length - 1];
@@ -162,7 +165,7 @@ export async function handleReportChat(request: Request): Promise<Response> {
     model: provider.responses("openai/gpt-6-astra"),
     abortSignal: request.signal,
     maxOutputTokens: 1500,
-    system: reportChatSystemPrompt(mode) +
+    system: reportChatSystemPrompt(mode) + councilPrompt +
       (mindset === "joseph" ? `\n\nTHINKING LENS: Joseph Toney. Approach as a direct, systems-oriented business investigator. Trace people, decisions, handoffs, process friction, financial consequences and root causes. Use ethical elicitation: tentative observations instead of constant interrogation, open prompts, attentive reflection, and respectful clarification. Do not invent facts or fake shared experiences. Separate observed evidence, inference, and questions to verify. This is Joseph-inspired analysis, not an impersonation.` : `\n\nTHINKING LENS: Scanned subject. Offer an explicitly hypothetical first-person-neutral simulation of how this subject might frame a professional problem based ONLY on their cited communication, priorities, decisions and trust signals in the report. Never claim access to their thoughts or speak as if you are them. Quote or reference evidence and its confidence; when missing say unknown. Use tentative observations, open questions and reflective listening without deceptive elicitation or pressure.`) +
       "\n\nCurrent subject: " + access.context.subject +
       "\nOnly the following report is authorized: " + access.context.reportId,
