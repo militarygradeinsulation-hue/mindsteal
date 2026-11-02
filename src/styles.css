@@ -712,3 +712,36 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .ms-report #thinking .ms-report-signal-card { margin-bottom: 2mm; }
   .ms-report .ms-report-section:has(.ms-report-evidence-grid) { margin-top: 6mm!important; }
 }
+
+/* Print-only labels prevent chart axes from being the sole source of facts. */
+.ms-report-chart-print-data,
+.ms-report-graph-print-index { display: none; }
+@media print {
+  .ms-report .ms-report-chart-print-data {
+    display: grid!important;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 1.5mm 4mm;
+    margin-top: 2.5mm;
+    font-size: 9pt;
+  }
+  .ms-report .ms-report-chart-print-row {
+    display: flex;
+    min-width: 0;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2mm;
+    border-bottom: 1px solid #555;
+    padding: 1mm 0;
+    overflow-wrap: anywhere;
+  }
+  .ms-report .ms-report-chart-print-row strong { white-space: nowrap; font-size: 8.5pt; }
+  .ms-report .ms-report-graph-print-index {
+    display: grid!important;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 1.5mm 4mm;
+    margin-top: 2mm;
+    font-size: 9pt;
+  }
+  .ms-report .ms-report-graph-print-index > div { display: flex; justify-content: space-between; gap: 2mm; border-bottom: 1px solid #555; padding: 1mm 0; }
+  .ms-report .ms-report-graph-print-index strong { white-space: nowrap; }
+}
