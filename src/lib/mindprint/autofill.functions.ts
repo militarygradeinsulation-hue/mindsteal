@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedProfileWebSources } from "./public-source-discovery";
-import { selectResearchDocuments, publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
+import { publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
+import { triagePublicSources } from "./auto-source-triage";
 import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
@@ -13,7 +14,7 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -43,6 +44,31 @@ async function search(query: string, ring: { keys: string[]; i: number }, limit:
     try { const j = JSON.parse(text); return (j?.data?.web ?? j?.data ?? []) as Hit[]; } catch { return []; }
   }
   return { failed: 402 };
+}
+
+/** Bounded Firecrawl server extraction for high-quality public source candidates. */
+async function retrievePublicResearchText(url: string, ring: { keys: string[]; i: number }): Promise<string | null> {
+  if (!publicResearchUrl(url) || new URL(url).protocol !== "https:" || !ring.keys.length) return null;
+  for (let attempt = 0; attempt < ring.keys.length; attempt++) {
+    const key = ring.keys[(ring.i + attempt) % ring.keys.length];
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 11000);
+    try {
+      const response = await fetch(FC + "/scrape", {
+        method: "POST", signal: controller.signal,
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true, timeout: 9000 }),
+      });
+      if (response.status === 402) continue;
+      if (!response.ok) return null;
+      const data = await response.json() as { data?: { markdown?: string }; markdown?: string };
+      const body = (data.data?.markdown ?? data.markdown ?? "").trim();
+      return body.length >= 120 ? body.slice(0, 14000) : null;
+    } catch {
+      // Continue only as far as the configured key ring allows.
+    } finally { clearTimeout(timeout); }
+  }
+  return null;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -251,39 +277,39 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       ...identityResults.flatMap(r => Array.isArray(r) ? r : []),
       ...results.flatMap(r => Array.isArray(r) ? r : []),
     ];
-    const research = selectResearchDocuments(allHits, data.url, searchName, company, 22);
-    // Ambiguous social and editorial search results stay separately reviewable.
-    const socialCandidates = toPublicResearchCandidates([
-      ...googleHits.map(h => ({ ...h, provider: "google" as const })),
-      ...results.flatMap(r => Array.isArray(r) ? r.map(h => ({ ...h, provider: "firecrawl" as const })) : []),
-    ], 24, searchName);
-    const webCandidates: SearchCandidate[] = research.pending
+    // Auto-retrieve and attach strongly attributed public pages. Ambiguous
+    // and inaccessible links are not loaded into the person's Mindprint.
+    const triage = await triagePublicSources({
+      hits: allHits, linkedinUrl: data.url, name: searchName, company,
+      retrieve: pageUrl => retrievePublicResearchText(pageUrl, ring),
+      budget: 12, maxDocs: 22, concurrency: 4,
+    });
+    const candidates: SearchCandidate[] = triage.review
       .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))
-      .slice(0, 24).map(h => ({
+      .map(h => ({
         url: publicResearchUrl(h.url)!,
-        title: (h.title || "Public professional page").slice(0, 160),
+        title: (h.title || "Uncertain public page").slice(0, 160),
         snippet: (h.description || "").slice(0, 300),
         platform: platformForPublicUrl(h.url) || "Web",
         provider: "firecrawl" as const,
         identityStatus: "unverified" as const,
       }));
-    const seenCandidates = new Set<string>();
-    const candidates = [...socialCandidates, ...webCandidates].filter(h => {
-      if (seenCandidates.has(h.url)) return false;
-      seenCandidates.add(h.url);
-      return true;
-    }).slice(0, 30);
-    const docs = research.analyzed.map(d => ({
+    const docs = triage.accepted.map(d => ({
       url: d.url, title: d.title, text: d.text,
       attribution: d.attribution, score: d.score,
     }));
     const stats = {
-      discovered: research.checked,
+      discovered: triage.examined,
       attributed: docs.length,
       forReview: candidates.length,
       analyzed: docs.length,
       queries: queries.length + identityQueries.length + 2,
+      autoAdded: triage.autoAdded,
+      excluded: triage.excluded,
+      retrieved: triage.retrieved,
+      inaccessible: triage.inaccessible,
     };
+    console.log("[autofill] automatic source triage", JSON.stringify(stats));
     // Retain actual excerpts when structured synthesis is unavailable. Source
     // titles disclose how the page was associated with the subject.
     const asSource = (doc: ResearchDocument): AutofillSource => ({
@@ -298,11 +324,11 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         doc.attribution === "name_and_url" ? "article" : "website",
       excerpts: [fallbackResearchExcerpt(doc)],
     });
-    const attributedSources = research.analyzed.map(asSource);
+    const attributedSources = triage.accepted.map(asSource);
     const concise = (): AutofillResult => ({
       ok: true, name: searchName, role: parts[1] || "", company,
       headline: own?.title || "", about: "", posts: [],
-      searched: research.checked, dossier: null, photoUrl: null,
+      searched: triage.examined, dossier: null, photoUrl: null,
       sources: attributedSources, candidates, researchStats: stats,
     });
     if (!docs.length || !aiKey) return concise();
@@ -373,11 +399,12 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       // professional webpages, even if the structured AI model omits them.
       // Keep every corroborated source even when AI source selection omits it.
       // Each fallback is literal retrieved text with its attribution label.
-      for (const attributed of attributedSources) {
+      for (const [index, attributed] of attributedSources.entries()) {
+        if (irrelevant.has(index)) continue;
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
-      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: research.checked, dossier, photoUrl, candidates, researchStats: stats };
+      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier, photoUrl, candidates, researchStats: stats };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
       return concise();

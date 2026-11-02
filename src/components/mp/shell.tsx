@@ -91,17 +91,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="lg:pl-60">
-          <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/70 bg-black/95 px-4 py-3 backdrop-blur-md md:px-8 no-print">
+          <header className="ms-app-header sticky top-0 z-20 flex min-w-0 items-center gap-3 border-b border-white/70 bg-black/95 px-4 py-3 backdrop-blur-md md:px-8 no-print">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
             <div className="lg:hidden"><Logo small /></div>
-            <button onClick={() => setOpen(true)} className="ms-field ml-auto flex min-w-0 w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
+            <button onClick={() => setOpen(true)} className="ms-app-search ms-field ml-auto flex min-w-0 w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
               <Search className="h-4 w-4 shrink-0" /><span className="truncate">Search people, companies, signals…</span>
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
             {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}
             <Link to="/scan" className="ms-action ms-action-primary ml-auto hidden px-3 py-1.5 md:inline-flex">New Mindprint</Link>
           </header>
-          <main className="mx-auto max-w-[1400px] px-4 py-8 md:px-8">{children}</main>
+          <main className="ms-app-main mx-auto w-full max-w-[1400px] min-w-0 px-4 py-6 md:px-8 md:py-8">{children}</main>
         </div>
         <Palette open={open} setOpen={setOpen} />
       </div>
