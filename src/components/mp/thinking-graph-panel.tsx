@@ -71,5 +71,16 @@ export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model 
         {detail.layer !== "root" && <p className="mt-4 text-xs text-fg-dim">These are working hypotheses based on observable evidence. Interview examples and observed decisions can confirm or challenge them.</p>}
       </section>
     </div>
+    {model.friction.some(x => x.claim.evidence.length > 0) && <div className="mt-5 border-t border-line pt-4">
+      <h3 className="font-medium">Situational friction to test</h3>
+      <p className="mt-1 text-xs text-fg-muted">Conditional workplace examples based on communication samples. Not emotional triggers, diagnoses or predictions about personal life.</p>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">{model.friction.filter(x => x.claim.evidence.length > 0).slice(0, 3).map(item => <article key={item.label} className="rounded border border-line p-3 text-xs">
+        <div className="font-medium text-amber">{item.label}</div>
+        <p className="mt-2 text-fg-muted">Scenario: {item.example}</p>
+        <p className="mt-2 text-fg-muted">Possible friction: {item.why}</p>
+        <p className="mt-2 text-fg">Better approach: {item.alternative}</p>
+        <p className="mt-3 font-mono text-[10px] text-fg-dim">{item.claim.evidence.length} observed signal(s) · needs real-world validation</p>
+      </article>)}</div>
+    </div>}
   </Panel>;
 }
