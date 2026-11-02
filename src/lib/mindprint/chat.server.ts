@@ -86,7 +86,9 @@ export async function handleMindprintChat(request: Request): Promise<Response> {
   if (!key) return new Response("The assistant is not configured.", { status: 401 });
   const run = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   const provider = createOpenAI({ baseURL: "https://ai.gateway.lovable.dev/v1", apiKey: key, headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" }, fetch: run.fetch });
-  const modelHistory = await convertToModelMessages(history);
+  // Persist complete conversation history, but only send a short working window.
+  // Relevant long-term notes and source snippets arrive separately through councilBrief.
+  const modelHistory = await convertToModelMessages(history.slice(-8));
   const result = streamText({
     model: provider.responses("openai/gpt-6-astra"),
     abortSignal: request.signal,
