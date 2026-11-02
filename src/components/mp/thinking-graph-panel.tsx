@@ -6,6 +6,7 @@ import { layout } from "@/lib/mindprint/graph";
 import { GraphCanvas, type CanvasHandle } from "./graph-canvas";
 import { Panel } from "./kit";
 import { Minus, Plus, ScanSearch, Network } from "lucide-react";
+import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
 
 const groups: { id: ThinkingLayer; name: string }[] = [
   { id: "thinking", name: "How they think" },
@@ -59,7 +60,7 @@ export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model 
         {detail.citations.length > 0 && <div className="mt-4 space-y-3">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Why this node exists</div>
           {detail.citations.map((c, i) => <div key={c.key + i} className="break-words border-l-2 border-amber/50 pl-3 text-xs leading-5">
-            <p className="text-fg-muted">“{c.excerpt}”</p>
+            <p className="ms-report-evidence-text text-fg-muted">“{readableReportEvidence(c.excerpt)}”</p>
             {c.url?.startsWith("https://") ? <a className="mt-1 inline-block break-all text-amber underline" target="_blank" rel="noreferrer" href={c.url}>{c.source}</a> : <p className="mt-1 text-fg-dim">{c.source}</p>}
           </div>)}
         </div>}
