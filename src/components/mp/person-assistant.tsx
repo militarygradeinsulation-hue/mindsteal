@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { readGateToken } from "@/lib/gate-client";
 import { COUNCIL_ROLES, type CouncilRoleId } from "@/lib/mindprint/council-roles";
 import { CouncilPeoplePicker } from "@/lib/mindprint/council-people-picker";
+import { CouncilContextUpload, useCouncilContextFiles } from "./council-context-upload";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
 import { readLocalConversation, saveLocalConversation, sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
@@ -172,6 +173,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
   mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const context = useCouncilContextFiles();
   const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
   const [councilOpen, setCouncilOpen] = useState(defaultCouncil);
   const [councilExpanded, setCouncilExpanded] = useState(false);
@@ -191,7 +193,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
     } catch { /* A missing optional account session must not block gate-only users. */ }
     return headers;
-  }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, councilRoles: councilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
+  }, body: () => ({ contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, councilRoles: councilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
     const ask = [...all].reverse().find((m) => m.role === "user");
@@ -236,16 +238,18 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       </div>
     </div>
     <Conversation className="min-h-0 flex-1 [&>div]:overscroll-contain" initial="instant" resize="instant" aria-label="AI conversation replies" data-testid="ai-reading-area"><ConversationContent className="gap-5 px-4 py-5 sm:px-5">
-      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea. Use Edit members to choose perspectives; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
+      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea or upload context. Use Edit members to choose perspectives; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
         {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index} className="text-base leading-7 [overflow-wrap:anywhere]">{part.text}</MessageResponse> : null)}
       </MessageContent></Message>)}
-      {status === "submitted" && <div className="text-sm text-fg-muted"><Shimmer>Reviewing evidence…</Shimmer></div>}
+      {status === "submitted" && <div className="text-sm text-fg-muted"><Shimmer>Reviewing evidence and attached context…</Shimmer></div>}
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
     </ConversationContent><ConversationScrollButton aria-label="Jump to latest response" /></Conversation>
-    <div className="shrink-0 border-t border-line p-2 sm:p-3" data-testid="compact-chat-composer"><PromptInput className="relative border-line-strong bg-panel-2" onSubmit={({ text }) => {
+    <div className="shrink-0 border-t border-line p-2 sm:p-3" data-testid="compact-chat-composer">
+      <CouncilContextUpload context={context} disabled={busy} />
+      <PromptInput className="relative border-line-strong bg-panel-2" onSubmit={({ text }) => {
       const value = text.trim();
-      if (!value || busy) return;
+      if (!value || busy || context.readingRef.current) return;
       if (value.length > 2500) { toast.error("Keep your question under 2,500 characters."); return; }
       // Hide settings, not participants. Reclaim the keyboard space for the reply on phones.
       setCouncilExpanded(false);
@@ -253,8 +257,8 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if (window.matchMedia("(pointer: coarse)").matches) textarea.current?.blur();
       void sendMessage({ text: value });
     }}>
-      <PromptInputTextarea ref={textarea} rows={1} className="min-h-12 max-h-24 resize-none py-3 pr-14 text-base" maxLength={2500} aria-label="Message to Mindprint" placeholder={councilOpen ? "Ask your council…" : "Ask about this person…"} disabled={busy} />
-      <PromptInputFooter className="absolute right-1 bottom-1 w-auto justify-end p-0"><PromptInputSubmit className="size-10" aria-label={busy ? "Stop response" : "Send message"} status={status} onStop={stop} disabled={status === "submitted"} /></PromptInputFooter>
+      <PromptInputTextarea ref={textarea} rows={1} className="min-h-12 max-h-24 resize-none py-3 pr-14 text-base" maxLength={2500} aria-label="Message to Mindprint" placeholder={context.files.length ? "Ask about your attached context…" : councilOpen ? "Ask your council…" : "Ask about this person…"} disabled={busy || context.reading} />
+      <PromptInputFooter className="absolute right-1 bottom-1 w-auto justify-end p-0"><PromptInputSubmit className="size-10" aria-label={busy ? "Stop response" : "Send message"} status={status} onStop={stop} disabled={status === "submitted" || context.reading} /></PromptInputFooter>
     </PromptInput><p className="mt-1 text-[10px] text-fg-dim">Evidence-based AI perspectives, not people's actual participation.</p></div>
   </div>;
 }
