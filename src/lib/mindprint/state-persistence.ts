@@ -1,10 +1,11 @@
+import { sanitizeCouncilMemories } from "./council-memory";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
 import { mergeReports } from "./reports";
 import { sanitizeRelationships } from "./graph";
 import { mergeCompanyWorkspaces, sanitizeCompanyWorkspaces } from "./company";
 
-const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "memories", "relationships"] as const;
+const LIST_KEYS = ["mindprints", "notes", "comments", "audit", "queue", "lenses", "playbooks", "reports", "shares", "integrations", "reminders", "memories", "councilMemories", "relationships"] as const;
 
 function mergeById<T>(remote: T[] = [], local: T[] = []): T[] {
   const out = new Map<string, T>();
@@ -38,6 +39,7 @@ export function hydrateSavedState(value: unknown): AppState {
     settings: { ...SEED_STATE.settings, ...saved.settings },
     mindprints: (saved.mindprints ?? []).filter(m => !m.demo),
     notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
+    councilMemories: sanitizeCouncilMemories(saved.councilMemories),
     relationships: sanitizeRelationships(saved.relationships),
     companyWorkspaces: sanitizeCompanyWorkspaces(saved.companyWorkspaces),
   };
@@ -52,6 +54,7 @@ export function mergeSavedState(value: unknown, local: AppState): AppState {
   next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];
   next.settings = { ...local.settings, ...(raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : {}) };
+  next.councilMemories = sanitizeCouncilMemories(next.councilMemories).slice(-120);
   next.relationships = sanitizeRelationships(next.relationships);
   next.companyWorkspaces = mergeCompanyWorkspaces(remote.companyWorkspaces, local.companyWorkspaces);
   next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
