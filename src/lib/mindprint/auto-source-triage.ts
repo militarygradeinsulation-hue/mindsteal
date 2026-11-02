@@ -1,0 +1,125 @@
+/**
+ * Automatic public source triage.
+ *
+ * 1. Search widely.
+ * 2. Retrieve readable content for candidate pages without useful page text.
+ * 3. Add only pages with independent identity corroboration.
+ * 4. Exclude inaccessible, irrelevant and duplicate URLs from the active queue.
+ * 5. Leave a small optional review list for readable but ambiguous matches.
+ *
+ * This is identity attribution, NOT psychological verification. A professional
+ * biography is not necessarily authored by its subject.
+ */
+import {
+  classifyResearchHit, publicResearchUrl, type ResearchDocument, type ResearchHit,
+} from "./research-attribution";
+import { citesExactLinkedInProfile, linkedInProfileSlug } from "./public-source-discovery";
+import { resultMentionsFullName } from "./google-public-search.server";
+
+export type FetchPublicText = (url: string) => Promise<string | null>;
+export type SourceTriage = {
+  accepted: ResearchDocument[];
+  review: ResearchHit[];
+  examined: number;
+  autoAdded: number;
+  retrieved: number;
+  excluded: number;
+  inaccessible: number;
+  ambiguous: number;
+  attempted: number;
+};
+
+const canonical = (input: string): string | null => {
+  const url = publicResearchUrl(input);
+  if (!url) return null;
+  const u = new URL(url);
+  if (u.protocol !== "https:") return null;
+  u.pathname = u.pathname.replace(/\/+$/, "") || "/";
+  return u.toString();
+};
+const adequate = (text?: string) => (text ?? "").trim().length >= 120;
+const supportsCandidate = (hit: ResearchHit, name: string, linkedinUrl: string) =>
+  resultMentionsFullName(hit, name) ||
+  citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl) ||
+  (linkedInProfileSlug(hit.url) !== null && linkedInProfileSlug(hit.url) === linkedInProfileSlug(linkedinUrl));
+
+/** Bounded parallel fetch with no single-source failure aborting the scan. */
+async function collectPages(
+  hits: ResearchHit[], retrieve: FetchPublicText, concurrency: number,
+): Promise<Array<{ hit: ResearchHit; body: string | null }>> {
+  const output: Array<{ hit: ResearchHit; body: string | null }> = new Array(hits.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(concurrency, hits.length) }, async () => {
+    for (;;) {
+      const i = next++;
+      if (i >= hits.length) return;
+      let body: string | null = null;
+      try { body = await retrieve(hits[i].url); } catch { /* blocked pages are not imported */ }
+      output[i] = { hit: hits[i], body: adequate(body || "") ? body : null };
+    }
+  }));
+  return output;
+}
+
+export async function triagePublicSources(args: {
+  hits: ResearchHit[]; linkedinUrl: string; name: string; company: string;
+  retrieve: FetchPublicText; budget?: number; maxDocs?: number; concurrency?: number;
+}): Promise<SourceTriage> {
+  const { linkedinUrl, name, company, retrieve } = args;
+  const budget = Math.min(Math.max(0, args.budget ?? 12), 20);
+  const concurrency = Math.min(Math.max(1, args.concurrency ?? 4), 5);
+  const maxDocs = Math.min(Math.max(1, args.maxDocs ?? 22), 50);
+  const distinct = new Map<string, ResearchHit>();
+  for (const hit of args.hits) {
+    const url = canonical(hit.url);
+    if (!url) continue;
+    const previous = distinct.get(url);
+    if (!previous || (hit.markdown?.length ?? 0) > (previous.markdown?.length ?? 0))
+      distinct.set(url, { ...hit, url });
+  }
+
+  const resolved = [...distinct.values()];
+  // Content that the search provider already scraped can be considered
+  // immediately; a search snippet on its own should not be treated as a
+  // readable page. No automatic source is added without a real page extract.
+  const ready = resolved.filter(hit => adequate(hit.markdown));
+  const needsFetch = resolved.filter(hit =>
+    !adequate(hit.markdown) && supportsCandidate(hit, name, linkedinUrl)
+  ).slice(0, budget);
+  const downloaded = await collectPages(needsFetch, retrieve, concurrency);
+  const accessible = downloaded.flatMap(({ hit, body }) =>
+    body ? [{ ...hit, markdown: body, description: hit.description }] : []);
+  const fetched = new Set(downloaded.map(x => x.hit.url));
+  const fetchedOk = new Set(accessible.map(x => x.url));
+
+  // A fresh extraction outranks a duplicate snippet from the search index.
+  const bodies = new Map<string, ResearchHit>();
+  for (const hit of [...ready, ...accessible]) {
+    const doc = bodies.get(hit.url);
+    if (!doc || (hit.markdown?.length ?? 0) > (doc.markdown?.length ?? 0))
+      bodies.set(hit.url, hit);
+  }
+
+  const accepted: ResearchDocument[] = [], review: ResearchHit[] = [];
+  const sorted = [...bodies.values()];
+  for (const hit of sorted) {
+    const match = classifyResearchHit(hit, linkedinUrl, name, company);
+    if (match) accepted.push(match);
+    else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
+  }
+  accepted.sort((a, b) => b.score - a.score || b.text.length - a.text.length);
+  const selected = accepted.slice(0, maxDocs);
+  const selectedUrls = new Set(selected.map(x => canonical(x.url)));
+  const remainingReview = review
+    .filter(x => !selectedUrls.has(canonical(x.url)))
+    .slice(0, 8);
+  const inaccessible = downloaded.length - fetchedOk.size;
+  return {
+    accepted: selected, review: remainingReview,
+    examined: resolved.length, autoAdded: selected.length,
+    retrieved: fetchedOk.size, attempted: fetched.size,
+    inaccessible,
+    ambiguous: remainingReview.length,
+    excluded: Math.max(0, resolved.length - selected.length - remainingReview.length),
+  };
+}
