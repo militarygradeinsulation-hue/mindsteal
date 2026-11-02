@@ -12,7 +12,8 @@ async function readPdf(file: File, signal?: AbortSignal) {
   const data = await file.arrayBuffer();
   if (signal?.aborted) throw new Error("Context upload cancelled.");
   if (!new TextDecoder().decode(data.slice(0, 1024)).includes("%PDF-")) throw new Error("This file is not a valid PDF.");
-  const task = pdfjs.getDocument({ data, isEvalSupported: false });
+  // Text extraction only; do not initialize a viewer, scripting manager or PDF actions.
+  const task = pdfjs.getDocument({ data });
   let interrupted = false;
   const cancel = () => { interrupted = true; void task.destroy().catch(() => {}); };
   signal?.addEventListener("abort", cancel, { once: true });
