@@ -1,6 +1,6 @@
 import { linkScanToMember } from "@/lib/mindprint/company-intake";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { addReviewedSource, hasVerifiedText, reviewSourceType, samePublicUrl } from "@/lib/mindprint/source-candidate-review";
 import type { SearchCandidate } from "@/lib/mindprint/google-public-search.server";
@@ -12,7 +12,8 @@ import { extractEvidence } from "@/lib/mindprint/extract";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
-import { autofillFromLinkedIn, type AutofillResult } from "@/lib/mindprint/autofill.functions";
+import { autofillFromLinkedIn, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
+import { selectScanDocuments } from "@/lib/mindprint/scan-document-selection";
 import { processPortrait } from "@/lib/mindprint/portrait";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 import OptionWheel from "@/components/ui/option-wheel";
 
 export const Route = createFileRoute("/_app/scan")({
-  validateSearch: (s: Record<string, unknown>): { sample?: number; companyWorkspace?: string; companyMember?: string; companyReturn?: "companies" | "company-mindprint" } => ({ companyReturn: s.companyReturn === "company-mindprint" ? "company-mindprint" : s.companyReturn === "companies" ? "companies" : undefined, sample: s.sample ? Number(s.sample) : undefined, companyWorkspace: typeof s.companyWorkspace === "string" ? s.companyWorkspace : undefined, companyMember: typeof s.companyMember === "string" ? s.companyMember : undefined }),
+  validateSearch: (s: Record<string, unknown>): { existing?: string; sample?: number; companyWorkspace?: string; companyMember?: string; companyReturn?: "companies" | "company-mindprint" } => ({ existing: typeof s.existing === "string" ? s.existing.slice(0, 140) : undefined, companyReturn: s.companyReturn === "company-mindprint" ? "company-mindprint" : s.companyReturn === "companies" ? "companies" : undefined, sample: s.sample ? Number(s.sample) : undefined, companyWorkspace: typeof s.companyWorkspace === "string" ? s.companyWorkspace : undefined, companyMember: typeof s.companyMember === "string" ? s.companyMember : undefined }),
   head: () => ({
     meta: [
       { title: "New Scan — MINDPRINT" },
@@ -41,12 +42,13 @@ const STAGES = ANALYSIS_PIPELINE_STAGES;
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {
-  const { sample, companyWorkspace, companyMember, companyReturn } = Route.useSearch();
+  const { sample, existing, companyWorkspace, companyMember, companyReturn } = Route.useSearch();
   const workspaces = useStore(s => s.companyWorkspaces);
   const contextWorkspace = workspaces?.find(w => w.id === companyWorkspace && !w.deletedAt);
   const contextMember = contextWorkspace?.members.find(m => m.id === companyMember);
   const navigate = useNavigate();
   const all = useStore((s) => s.mindprints);
+  const targetMp = existing ? all.find(m => m.id === existing && !m.demo) : undefined;
   const integrations = useStore((s) => s.integrations);
   const aboutDefault = useStore((s) => s.settings.aboutMe);
   const connected = useMemo(() => new Set(integrations.filter((i) => i.status === "demo_connected").map((i) => i.id)), [integrations]);
@@ -68,6 +70,7 @@ function Scan() {
     if (!contextMember.name.startsWith("Pending scan · ")) setName(contextMember.name); setRole(contextMember.role); setCompany(contextWorkspace.name); if (contextMember.linkedinUrl) setUrl(contextMember.linkedinUrl);
   }, [contextMember?.id, contextWorkspace?.id]);
   const autofill = useServerFn(autofillFromLinkedIn);
+  const retrieveCandidate = useServerFn(fetchPublicCandidateText);
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -78,6 +81,18 @@ function Scan() {
   const [verified, setVerified] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [focusedSourceUrl, setFocusedSourceUrl] = useState<string | null>(null);
+  const [retrievingUrl, setRetrievingUrl] = useState<string | null>(null);
+  const [retrievalMessage, setRetrievalMessage] = useState("");
+  const candidateRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!targetMp) return;
+    setName(targetMp.subject.name);
+    setRole(targetMp.subject.role === "Role not provided" ? "" : targetMp.subject.role);
+    setCompany(targetMp.subject.company === "Company not provided" ? "" : targetMp.subject.company);
+    setUrl(targetMp.subject.linkedinUrl ?? "");
+    setGoal(targetMp.goal);
+    setDepth(targetMp.depth);
+  }, [targetMp?.id]);
 
   const visibleCandidates = (filled?.candidates ?? []).filter(c => !dismissed.includes(c.url));
 
@@ -91,12 +106,30 @@ function Scan() {
     setFocusedSourceUrl(null);
   }, [focusedSourceUrl, expansions]);
 
+  async function retrieveText(candidate: SearchCandidate) {
+    setRetrievingUrl(candidate.url);
+    setRetrievalMessage("");
+    try {
+      const result = await retrieveCandidate({ data: { url: candidate.url } });
+      if (candidateRef.current !== candidate.url) return;
+      if (result.ok) setReviewText(current => current.trim() ? current : result.text);
+      setRetrievalMessage(result.ok
+        ? "Page text retrieved. Verify that it belongs to the subject, then add it."
+        : result.error || "Could not retrieve text. Open the page and paste it manually.");
+    } catch {
+      if (candidateRef.current === candidate.url)
+        setRetrievalMessage("Public text could not be retrieved. Open the source and paste it.");
+    } finally { setRetrievingUrl(x => x === candidate.url ? null : x); }
+  }
   function openCandidate(candidate: SearchCandidate) {
+    candidateRef.current = candidate.url;
     const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));
     setReviewCandidate(candidate);
     setReviewType(existing?.type ?? reviewSourceType(candidate.platform));
     setReviewText(existing?.text ?? "");
     setVerified(false);
+    setRetrievalMessage("");
+    if (!existing?.text.trim()) void retrieveText(candidate);
   }
 
   function saveReviewedCandidate() {
@@ -112,6 +145,7 @@ function Scan() {
     const sourceUrl = reviewCandidate.url;
     setExpansions(updated);
     setReviewCandidate(null);
+    candidateRef.current = null;
     setReviewText("");
     setVerified(false);
     setFocusedSourceUrl(sourceUrl);
@@ -132,16 +166,25 @@ function Scan() {
     if (!/linkedin\.com\/in\//i.test(target)) { toast.error("Paste a LinkedIn profile link (linkedin.com/in/…)."); return; }
     setFilling(true); setFilled(null);
     try {
-      const r = await autofill({ data: { url: target.trim() } });
+      const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim() } });
       setFilled(r);
       if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
       if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
       if (r.photoUrl) { setPhotoUrl(r.photoUrl); setPhotoSource("linkedin_public"); }
       const li = r.sources.filter((s) => s.kind === "linkedin");
-      setProfile([r.headline, r.about, ...li.flatMap((s) => s.excerpts)].filter(Boolean).join("\n\n"));
-      setPosts(r.posts.join("\n\n"));
-      setExpansions(r.sources.filter((s) => s.kind !== "linkedin").map((s) => ({ type: s.kind as SourceType, name: s.title.slice(0, 80), url: s.url, text: s.excerpts.join("\n\n") })));
-      toast.success(`Filled from ${r.sources.length} public source(s). Review, then run the analysis.`);
+      const foundProfile = [r.headline, r.about, ...li.flatMap(s => s.excerpts)].filter(Boolean).join("\n\n");
+      if (foundProfile.trim()) setProfile(x => x.trim() ? x : foundProfile);
+      if (r.posts.length) setPosts(x => x.trim() ? x : r.posts.join("\n\n"));
+      const newSources = r.sources.filter(x => x.kind !== "linkedin" && x.excerpts.some(t => t.trim()))
+        .map(x => ({ type: x.kind as SourceType, name: x.title.slice(0, 80), url: x.url, text: x.excerpts.join("\n\n") }));
+      setExpansions(current => {
+        const merged = [...current];
+        for (const source of newSources)
+          if (!merged.some(x => x.url && samePublicUrl(x.url, source.url))) merged.push(source);
+        return merged;
+      });
+      if (!r.sources.length) toast.info((r.candidates?.length ?? 0) + " possible matches, but no attributable text. Review and add a source.");
+      else toast.success(r.sources.length + " source(s) ready. Review and analyze.");
     } catch { toast.error("Autofill failed. Try again or paste the profile text."); }
     finally { setFilling(false); }
   }
@@ -160,7 +203,9 @@ function Scan() {
 
   async function run() {
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
-    if (dup && !dupDecision) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
+    if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
+    if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
+    if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
     setRunning(true); setLog([]);
     const ctx = { connected };
     const results = [
@@ -170,18 +215,12 @@ function Scan() {
       ...uploads.map((u) => ADAPTERS[3].ingest({ text: u.text, name: u.name }, ctx)),
       ...expansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url }, ctx)),
     ];
-    const docs: SourceDocument[] = results.flatMap((r) => r.documents);
-    const msgs = results.map((r) => r.message).filter(Boolean);
-    const limit = depth === "Quick Scan" ? 3 : depth === "Deep Scan" ? 12 : 999;
-    // Prioritize explicitly reviewed sources over the optional bulk of post snippets.
-    // Otherwise a Deep Scan with many posts could silently discard the just-added source.
-    const primary = results.slice(0, 2).flatMap(r => r.documents);
-    const reviewed = results.slice(3 + uploads.length).flatMap(r => r.documents);
-    const remaining = results.slice(2, 3 + uploads.length).flatMap(r => r.documents);
-    const used = [...primary, ...reviewed, ...remaining].slice(0, limit);
+    const msgs = results.map(r => r.message).filter(Boolean);
+    const { selected: used, discovered, deferred } = selectScanDocuments(results, uploads.length, depth);
+    if (!used.length) { setRunning(false); toast.error("No readable content. Add a source before analyzing."); return; }
     const evidence = extractEvidence(used);
     const lines = [
-      `${used.length} source document(s) accepted${docs.length > used.length ? ` (${docs.length - used.length} deferred by ${depth})` : ""}.`,
+      `${used.length} of ${discovered} readable text source(s) accepted${deferred ? ` (${deferred} deferred)` : ""}.`,
       ...msgs,
       `Text normalized into ${used.reduce((s, d) => s + d.text.split(/[.!?]/).length, 0)} segments.`,
       `${evidence.length} evidence signals extracted.`,
@@ -205,18 +244,26 @@ function Scan() {
       const r = linkScanToMember(s, companyWorkspace, companyMember, mp, new Date().toISOString());
       companyLinked = r.linked; return r.state;
     };
-    if (dup && dupDecision === "merge") {
-      id = dup.id;
+    if (targetMp || (dup && dupDecision === "merge")) {
+      id = targetMp?.id ?? dup!.id;
       setState((s) => linkCompany({ ...s, mindprints: s.mindprints.map((m) => {
-        if (m.id !== dup.id) return m;
+        if (m.id !== id) return m;
         // Never overwrite an existing portrait — especially an uploaded one — during refresh.
         const keepPhoto = m.subject.photoUrl && (m.subject.photoSource === "uploaded" || !photoUrl);
         const subject = keepPhoto ? m.subject : { ...m.subject, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) };
-        const merged = { ...m, subject, ...(filled?.dossier ? { dossier: filled.dossier } : {}), sources: [...m.sources, ...used], evidence: [...m.evidence, ...evidence], updatedAt: new Date().toISOString() };
+        const known = new Set(m.sources.map(x => x.url ? "url:" + x.url.toLowerCase().replace(/\/+$/, "") : "text:" + x.type + ":" + x.text.trim()));
+        const newDocs = used.filter(x => {
+          const key = x.url ? "url:" + x.url.toLowerCase().replace(/\/+$/, "") : "text:" + x.type + ":" + x.text.trim();
+          if (known.has(key)) return false;
+          known.add(key); return true;
+        });
+        const merged = { ...m, subject: { ...subject, name: name.trim() || m.subject.name, role: role.trim() || m.subject.role, company: company.trim() || m.subject.company },
+          ...(filled?.dossier ? { dossier: filled.dossier } : {}),
+          sources: [...m.sources, ...newDocs], evidence: [...m.evidence, ...extractEvidence(newDocs)], updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
-      }) }, dup.id));
-      audit("Merged new sources into Mindprint", dup.subject.name);
+      }) }, id));
+      audit("Merged new sources into Mindprint", targetMp?.subject.name ?? dup?.subject.name);
     } else {
       id = uid("mp");
       const mp: Mindprint = {
@@ -228,7 +275,7 @@ function Scan() {
       audit("Created Mindprint", mp.subject.name);
     }
     setStage(STAGES.length);
-    toast.success(evidence.length ? "Mindprint saved." : "Saved with no evidence — add content to generate a model.");
+    toast.success(used.length + " source(s) submitted. " + (evidence.length ? "Evidence signals extracted." : "Source text saved; no categorized signals yet."));
     if (companyWorkspace && companyMember) {
       audit(companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", name);
       toast.info(companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
@@ -268,10 +315,11 @@ function Scan() {
 
   return (
     <div>
-      <PageHeader eyebrow="New Scan" title="Create a Mindprint" description="Only what you provide or what an authorized connector retrieves is analyzed. Nothing is fabricated when a source is unavailable."
+      <PageHeader eyebrow="New Scan" title={targetMp ? "Add Sources to Mindprint" : "Create a Mindprint"} description="Research matches are not evidence until attributable public content is reviewed and added."
 />
+      {targetMp && <div className="mb-6 rounded border border-amber/50 p-3 text-sm">Updating <strong>{targetMp.subject.name}</strong>. Existing sources and evidence are preserved.</div>}
       {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
-      <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { setReviewCandidate(null); setVerified(false); } }}>
+      <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { candidateRef.current = null; setReviewCandidate(null); setVerified(false); setRetrievalMessage(""); } }}>
         <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-xl overflow-y-auto bg-panel p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Review and add public source</DialogTitle>
@@ -284,6 +332,11 @@ function Scan() {
               <a href={reviewCandidate.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-2 break-all text-amber underline">
                 <ExternalLink className="h-3.5 w-3.5 shrink-0" /> Open source in a new tab
               </a>
+              <button type="button" disabled={retrievingUrl === reviewCandidate.url}
+                className={cn(btnGhost, "mt-3 min-h-10 text-xs")} onClick={() => void retrieveText(reviewCandidate)}>
+                {retrievingUrl === reviewCandidate.url ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {retrievingUrl === reviewCandidate.url ? "Retrieving…" : "Retrieve page text"}
+              </button>
               {reviewCandidate.snippet && <p className="mt-2 break-words text-fg-muted">Search snippet (not saved as evidence): {reviewCandidate.snippet}</p>}
             </div>
             <label className="block text-xs text-fg-muted">Type of source
@@ -300,7 +353,9 @@ function Scan() {
               <input type="checkbox" className="mt-1" checked={verified} onChange={e => setVerified(e.target.checked)}/>
               <span>I checked the original source and confirmed it belongs to the person being scanned. I have permission or a legitimate basis to use this public text.</span>
             </label>
-            <p className="text-xs text-fg-muted">{reviewText.trim().length} characters · Minimum 30 · Text will be placed into Public-source expansion, not silently submitted.</p>
+            {retrievingUrl === reviewCandidate.url && <p className="flex items-center gap-2 text-xs text-amber"><Loader2 className="h-4 w-4 animate-spin" /> Fetching readable public page content…</p>}
+            {retrievalMessage && <p aria-live="polite" className="text-xs leading-5 text-amber">{retrievalMessage}</p>}
+            <p className="text-xs text-fg-muted">{reviewText.trim().length} characters · Minimum 30 · Confirm attribution before adding.</p>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className={cn(btnGhost, "min-h-10")} onClick={() => setReviewCandidate(null)}>Cancel</button>
               <button type="button" className={cn(btnPrimary, "min-h-10")} disabled={!verified || !hasVerifiedText(reviewText)}
@@ -326,7 +381,7 @@ function Scan() {
             {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
             {!!filled?.candidates?.length && <div className="mt-3 rounded-sm border border-line p-3 text-xs">
               <div className="eyebrow mb-2 text-amber">Possible public profiles · Verify before use ({visibleCandidates.length})</div>
-              <p className="mb-3 leading-5 text-fg-muted">Search results are suggestions only. Open and verify the actual person's account before you add attributable text. Search snippets alone are not analyzed.</p>
+              <p className="mb-3 leading-5 text-fg-muted">Review automatically tries to retrieve public page text. Confirm identity, then Add Verified Source. Search snippets alone are not analyzed.</p>
               {visibleCandidates.length === 0 ? <p className="text-fg-muted">No candidates left to review.</p> :
                 <ul className="space-y-3">{visibleCandidates.map(candidate => {
                   const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));
@@ -428,8 +483,12 @@ function Scan() {
              </div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
-            <button className={cn(btnPrimary, "mt-4 w-full")} onClick={run}>{hasContent ? "Run analysis" : "Save without evidence"}</button>
-            {!hasContent && <p className="mt-2 text-xs text-fg-dim">No content yet. A Mindprint can be saved, but no model will be generated until evidence is added.</p>}
+            <p className="mt-3 text-xs text-fg-muted">{expansions.filter(x => x.text.trim()).length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · {(filled?.candidates ?? []).length} public candidate(s) to review</p>
+            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || !hasContent} onClick={run}>
+              {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
+            </button>
+            {!hasContent && <p className="mt-2 text-xs text-amber">No readable text ready. Review and add a public source to produce an evidence-backed scan.</p>}
           </Panel>
 
           <Panel title="Batch scan queue" eyebrow="Upgrade">

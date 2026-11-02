@@ -56,6 +56,11 @@ function Profile() {
   const m = model;
 
   const rescan = () => {
+    if (!mp.sources.length) {
+      toast.info("This profile has no readable source documents yet. Add sources to research before rescanning.");
+      navigate({ to: "/scan", search: { existing: mp.id } });
+      return;
+    }
     update(mp.id, (x) => ({ ...x, snapshots: [...x.snapshots, { id: uid("snap"), date: x.updatedAt, ...snapshotOf(x, buildModel(x)) }], updatedAt: new Date().toISOString(), evidence: extractEvidence(x.sources) }));
     audit("Rescanned Mindprint", mp.subject.name); toast.success("Rescanned. Previous state saved to scan history.");
   };
@@ -97,6 +102,7 @@ function Profile() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link to="/scan" search={{ existing: mp.id }} className={btnGhost}><Upload className="h-4 w-4" />Add Sources</Link>
           <button className={btnGhost} onClick={rescan}><RefreshCw className="h-4 w-4" />Rescan</button>
           <Link to="/prep" search={{ mp: mp.id }} className={btnGhost}><CalendarCheck className="h-4 w-4" />Brief</Link>
           <Link to="/messages" search={{ mp: mp.id }} className={btnGhost}><MessageSquareText className="h-4 w-4" />Message Lab</Link>
@@ -121,7 +127,7 @@ function Profile() {
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} /></div>}
 
       {m.evidenceCount === 0 ? (
-        <div className="mt-6"><Empty title="Insufficient evidence">Add posts, a profile export or public sources, then rescan. <button className="text-amber underline" onClick={() => setTranscript(true)}>Add content now</button></Empty></div>
+        <div className="mt-6"><Empty title="Insufficient evidence">This saved profile has no attributable evidence yet. Found web links must be reviewed before they become sources. <Link to="/scan" search={{ existing: mp.id }} className="text-amber underline">Research and add sources to this Mindprint</Link></Empty></div>
       ) : (
         <Tabs defaultValue="model" className="mt-6">
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
