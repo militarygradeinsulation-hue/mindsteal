@@ -56,7 +56,7 @@ function Scan() {
   const [name, setName] = useState(""); const [role, setRole] = useState(""); const [company, setCompany] = useState("");
   const [url, setUrl] = useState(""); const [profile, setProfile] = useState(""); const [posts, setPosts] = useState("");
   const [uploads, setUploads] = useState<{ name: string; text: string }[]>([]);
-  const [expansions, setExpansions] = useState<{ type: SourceType; name: string; url: string; text: string }[]>([]);
+  const [expansions, setExpansions] = useState<{ type: SourceType; name: string; url: string; text: string; auto?: boolean }[]>([]);
   const [goal, setGoal] = useState<Goal>("Sell"); const [depth, setDepth] = useState<Depth>("Deep Scan");
   const [about, setAbout] = useState(aboutDefault);
   const [running, setRunning] = useState(false); const [stage, setStage] = useState(-1); const [log, setLog] = useState<string[]>([]);
@@ -176,15 +176,15 @@ function Scan() {
       if (foundProfile.trim()) setProfile(x => x.trim() ? x : foundProfile);
       if (r.posts.length) setPosts(x => x.trim() ? x : r.posts.join("\n\n"));
       const newSources = r.sources.filter(x => x.kind !== "linkedin" && x.excerpts.some(t => t.trim()))
-        .map(x => ({ type: x.kind as SourceType, name: x.title.slice(0, 80), url: x.url, text: x.excerpts.join("\n\n") }));
+        .map(x => ({ type: x.kind as SourceType, name: x.title.slice(0, 80), url: x.url, text: x.excerpts.join("\n\n"), auto: true }));
       setExpansions(current => {
         const merged = [...current];
         for (const source of newSources)
           if (!merged.some(x => x.url && samePublicUrl(x.url, source.url))) merged.push(source);
         return merged;
       });
-      if (!r.sources.length) toast.info((r.candidates?.length ?? 0) + " possible matches, but no attributable text. Review and add a source.");
-      else toast.success(r.sources.length + " source(s) ready. Review and analyze.");
+      if (!r.sources.length) toast.info("No strongly corroborated readable source found. You can add a known page or profile text.");
+      else toast.success(r.sources.length + " corroborated source(s) added automatically. Ready to analyze.");
     } catch { toast.error("Autofill failed. Try again or paste the profile text."); }
     finally { setFilling(false); }
   }
@@ -213,7 +213,7 @@ function Scan() {
       ADAPTERS[1].ingest({ text: profile, url }, ctx),
       ADAPTERS[2].ingest({ text: posts }, ctx),
       ...uploads.map((u) => ADAPTERS[3].ingest({ text: u.text, name: u.name }, ctx)),
-      ...expansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url }, ctx)),
+      ...expansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url, observationType: e.auto ? "observed" : "user_provided" }, ctx)),
     ];
     const msgs = results.map(r => r.message).filter(Boolean);
     const { selected: used, discovered, deferred } = selectScanDocuments(results, uploads.length, depth);
@@ -315,7 +315,7 @@ function Scan() {
 
   return (
     <div>
-      <PageHeader eyebrow="New Scan" title={targetMp ? "Add Sources to Mindprint" : "Create a Mindprint"} description="Research matches are not evidence until attributable public content is reviewed and added."
+      <PageHeader eyebrow="New Scan" title={targetMp ? "Update Mindprint Research" : "Create a Mindprint"} description="Corroborated public pages are retrieved and attached automatically. Only uncertain identities remain optional."
 />
       {targetMp && <div className="mb-6 rounded border border-amber/50 p-3 text-sm">Updating <strong>{targetMp.subject.name}</strong>. Existing sources and evidence are preserved.</div>}
       {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
@@ -377,15 +377,15 @@ function Scan() {
                 <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
                 {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[["Pages examined", filled.researchStats.discovered],
-                    ["Attributable sources", filled.researchStats.attributed],
-                    ["Need review", filled.researchStats.forReview],
-                    ["Research tracks", filled.researchStats.queries]].map(([label, count]) =>
+                    ["Automatically added", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
+                    ["Filtered out", filled.researchStats.excluded ?? 0],
+                    ["Optional review", filled.researchStats.forReview]].map(([label, count]) =>
                     <div key={label} className="rounded border border-line p-2">
                       <div className="text-fg-muted">{label}</div>
                       <div className="mt-1 font-mono text-lg text-fg">{count}</div>
                     </div>)}
                 </div>}
-                <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) with attributable excerpts prepared for this scan.</div>
+                <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) already attached. No need to open each result or confirm every page.</div>
                 {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">Detailed AI synthesis is unavailable or insufficient. Retrieved source text is still available for analysis; the system will not invent missing findings.</p>}
                 <ul className="space-y-2">{filled.sources.map((source, i) => <li key={source.url + i} className="min-w-0 break-words">
                   <a href={source.url} target="_blank" rel="noreferrer" className="text-fg-muted underline hover:text-amber">{source.title}</a>
@@ -395,9 +395,9 @@ function Scan() {
               </div>
             )}
             {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
-            {!!filled?.candidates?.length && <div className="mt-3 rounded-sm border border-line p-3 text-xs">
-              <div className="eyebrow mb-2 text-amber">Public sources to verify · Profiles and articles ({visibleCandidates.length})</div>
-              <p className="mb-3 leading-5 text-fg-muted">These additional profiles and web articles may belong to someone with the same name. Review them before adding evidence. Search snippets are not treated as verified.</p>
+            {visibleCandidates.length > 0 && <details className="mt-3 rounded-sm border border-line p-3 text-xs">
+              <summary className="cursor-pointer font-mono text-xs text-amber">Optional: {visibleCandidates.length} uncertain identity match(es), not added</summary>
+              <p className="my-3 leading-5 text-fg-muted">These matches do not have enough corroboration to attach automatically. They are excluded from the scan unless you explicitly verify them.</p>
               {visibleCandidates.length === 0 ? <p className="text-fg-muted">No candidates left to review.</p> :
                 <ul className="space-y-3">{visibleCandidates.map(candidate => {
                   const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));
@@ -420,7 +420,7 @@ function Scan() {
                     </div>
                   </li>;
                 })}</ul>}
-            </div>}
+            </details>}
           </Panel>
 
           <Panel title="Subject" eyebrow="02">
@@ -499,7 +499,7 @@ function Scan() {
              </div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
-            <p className="mt-3 text-xs text-fg-muted">{expansions.filter(x => x.text.trim()).length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · {(filled?.candidates ?? []).length} public candidate(s) to review</p>
+            <p className="mt-3 text-xs text-fg-muted">{expansions.filter(x => x.text.trim()).length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
             <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || !hasContent} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
