@@ -10,6 +10,7 @@ import { PromptInput, PromptInputTextarea, PromptInputFooter, PromptInputSubmit 
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNCIL_ROLES, type CouncilRoleId } from "@/lib/mindprint/council-roles";
+import { CouncilPeoplePicker } from "@/lib/mindprint/council-people-picker";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
 import { readLocalConversation, saveLocalConversation, sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
@@ -89,7 +90,7 @@ export function PersonAssistant({ mp }: { mp: Mindprint }) {
     return () => { active = false; };
   }, [open, userId, mp.id]);
   return <div className="no-print fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
-    {open && <section className="mb-3 flex h-[min(650px,calc(100dvh-110px))] w-[min(410px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-line-strong bg-panel shadow-2xl" aria-label={`Ask about ${mp.subject.name}`}>
+    {open && <section className="mb-3 flex h-[min(760px,calc(100dvh-110px))] w-[min(490px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-line-strong bg-panel shadow-2xl" aria-label={`Ask about ${mp.subject.name}`}>
       <header className="flex shrink-0 items-center gap-3 border-b border-line bg-panel-2 px-4 py-3"><span className="flex size-9 items-center justify-center border border-amber/40 text-amber"><Fingerprint className="size-5" /></span><div className="min-w-0 flex-1"><div className="font-mono text-xs uppercase text-amber">MINDPRINT / Analyst</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div><Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close assistant"><X className="size-4" /></Button></header>
       <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => setOpen(false)}>
         {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} />}
@@ -104,13 +105,15 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
   const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
   const [councilOpen, setCouncilOpen] = useState(false);
   const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
+  const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
+  const peopleRef = useRef(selectedPeople); peopleRef.current = selectedPeople;
   const mindsetRef = useRef(mindset); mindsetRef.current = mindset;
   const councilRef = useRef(councilOpen); councilRef.current = councilOpen;
   const rolesRef = useRef(roles); rolesRef.current = roles;
   const transport = useRef(new DefaultChatTransport({ api: "/api/mindprint-chat", headers: async () => {
     const { data } = await supabase.auth.getSession();
     return { Authorization: `Bearer ${data.session?.access_token ?? ""}` };
-  }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, councilRoles: councilRef.current ? rolesRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
+  }, body: () => ({ memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, councilRoles: councilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
     const ask = [...all].reverse().find((m) => m.role === "user");
@@ -132,7 +135,8 @@ function Chat({ mp, initial }: { mp: Mindprint; initial: UIMessage[] }) {
     <div className="shrink-0 border-b border-line px-4 py-2 text-xs space-y-2">
       <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
       <button type="button" aria-expanded={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-amber/40 p-2 text-left text-amber">Intelligence Council: {councilOpen ? "On" : "Off"} · Choose up to five specialists</button>
-      {councilOpen && <div className="max-h-40 overflow-y-auto grid grid-cols-2 gap-1">{COUNCIL_ROLES.map(role => <button type="button" key={role.id} aria-pressed={roles.includes(role.id)} onClick={() => setRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] " + (roles.includes(role.id) ? "border-amber bg-amber/10 text-amber" : "border-line text-fg-muted")}>{role.title}</button>)}</div>}
+      {councilOpen && <div className="max-h-36 overflow-y-auto grid grid-cols-2 gap-1">{COUNCIL_ROLES.map(role => <button type="button" key={role.id} aria-pressed={roles.includes(role.id)} disabled={!roles.includes(role.id) && roles.length + selectedPeople.length >= 5} onClick={() => setRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length + selectedPeople.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] " + (roles.includes(role.id) ? "border-amber bg-amber/10 text-amber" : "border-line text-fg-muted")}>{role.title}</button>)}</div>}
+      {councilOpen && <CouncilPeoplePicker roles={roles} selectedIds={selectedPeople} onChange={setSelectedPeople} excludeId={mp.id} />}
     </div>
     <div className="shrink-0 border-b border-line px-4 py-2 text-xs">
       <button className="font-mono uppercase text-amber hover:underline" onClick={() => setShowMem((v) => !v)} aria-expanded={showMem}>Memory library ({memories.length}) {showMem ? "▴" : "▾"}</button>
