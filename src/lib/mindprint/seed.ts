@@ -120,6 +120,7 @@ export const SEED_STATE: AppState = {
   ],
   reminders: [],
   memories: [],
+  councilMemories: [],
   relationships: [],
   companyWorkspaces: [],
   folders: [],
