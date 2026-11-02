@@ -56,6 +56,7 @@ export async function googleProfessionalSearch(name: string, company: string, li
   const identity = name && !/profile holder|profile identity/i.test(name) ? '"' + name.slice(0, 90) + '"' : '"' + linkedInSlug + '"';
   const co = company && company.length < 90 ? '"' + company.replace(/"/g, "") + '"' : "";
   const queries = [
+    "site:linkedin.com/in/ " + linkedInSlug,
     '"linkedin.com/in/' + linkedInSlug + '" -site:linkedin.com',
     identity + " " + co + " (site:facebook.com OR site:instagram.com OR site:youtube.com OR site:x.com)",
     identity + " " + co + " (site:github.com OR site:medium.com OR site:substack.com OR site:tiktok.com)",
