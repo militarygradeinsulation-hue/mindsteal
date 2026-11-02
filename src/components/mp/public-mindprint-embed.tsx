@@ -132,7 +132,7 @@ function DetailedReport({ preview, map, saved, saveMessage, standalone = false }
     <section className="space-y-5" aria-label="Your professional thinking and working-style quick report">
       <div className="border border-[#9a6546] bg-[#17110e] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[.14em] text-[#e1a87d]">Mindprint by Aetheris / Quick Intelligence Report</span>
+          <span className="font-mono text-[10px] uppercase tracking-[.14em] text-[#e1a87d]">{standalone ? "Mindprint / Quick Intelligence Report" : "Mindprint by Aetheris / Quick Intelligence Report"}</span>
           <span className="border border-[#78553c] px-2 py-1 font-mono text-[10px] uppercase text-white/65">{preview.coverage === "report_ready" ? "Evidence-backed" : "Limited coverage"}</span>
         </div>
         <h2 className="mt-5 font-semibold text-3xl leading-tight text-white">{preview.name}</h2>
@@ -223,10 +223,17 @@ function DetailedReport({ preview, map, saved, saveMessage, standalone = false }
   );
 }
 
-export function PublicMindprintEmbed({ standalone = false, initialMode = "paste" }: {
-  standalone?: boolean; initialMode?: "paste" | "url";
+export function PublicMindprintEmbed({ standalone = false, initialMode = "paste", initialUrl = "" }: {
+  standalone?: boolean; initialMode?: "paste" | "url"; initialUrl?: string;
 } = {}) {
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(() => {
+    try {
+      const parsed = new URL(initialUrl);
+      const host = parsed.hostname.toLowerCase();
+      return parsed.protocol === "https:" && (host === "linkedin.com" || host === "www.linkedin.com")
+        && /^\/in\/[a-z0-9_-]+\/?$/i.test(parsed.pathname) ? parsed.toString() : "";
+    } catch { return ""; }
+  });
   const [inputMode, setInputMode] = useState<"paste" | "url">(initialMode);
   const [consent, setConsent] = useState(false);
   const [profileText, setProfileText] = useState("");
@@ -287,7 +294,7 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
       // Completion signal only. Never transmit the name, profile URL, source text,
       // citations, report body or cloud vault data to the embedding website.
       const supported = (result.map?.nodes ?? []).filter(n => n.evidenceCount > 0).length;
-      if (supported && result.preview.evidenceCount > 0 && window.parent !== window) {
+      if (!standalone && supported && result.preview.evidenceCount > 0 && window.parent !== window) {
         window.parent.postMessage(
           { type: "aetheris:mindprint-completed", version: 1 },
           "https://aetheris-research.lovable.app",
@@ -382,7 +389,7 @@ export function PublicMindprintEmbed({ standalone = false, initialMode = "paste"
               )}
               <label className="flex items-start gap-3 text-xs leading-6 text-white/70">
                 <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#dba47b]" />
-                <span>I own this profile or have permission to analyze its professional content and to save source-backed findings in Aetheris's research intake.</span>
+                <span>I own this profile or have permission to analyze its professional content and save source-backed findings {standalone ? "in this research system." : "in Aetheris's research intake."}</span>
               </label>
               {inputMode === "url" && <button type="button" onClick={() => setPasteOpen(v => !v)}
                 className="text-left text-xs text-[#e8b58f] underline underline-offset-4">
