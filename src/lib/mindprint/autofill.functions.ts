@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedProfileWebSources } from "./public-source-discovery";
-import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, type SearchCandidate } from "./google-public-search.server";
+import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, identityNameUsable, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
@@ -141,15 +141,17 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   .validator((d) => z.object({
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
+    name: z.string().trim().max(120).optional(),
+    company: z.string().trim().max(120).optional(),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use this scan. Public previews are available on the homepage.");
-    return runPublicSourceEnrichment(data.url);
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company });
   });
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
-export async function runPublicSourceEnrichment(inputUrl: string): Promise<AutofillResult> {
+export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}): Promise<AutofillResult> {
     const data = { url: inputUrl };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
     if (!ring.keys.length && !googleSourceSearchConfigured()) { console.error("[autofill] public search has no provider configured"); return empty("Public search is not currently available."); }
@@ -178,8 +180,10 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     const own = exactProfileHit; // Never build identity from a namesake search result.
     // Pull a company hint from the LinkedIn title, e.g. "Jane Doe - CEO - Acme | LinkedIn".
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "").split(/\s[-–|]\s/).map((s) => s.trim()).filter(Boolean);
-    const person = own && parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : "Profile holder";
-    const company = parts.length > 2 ? parts[parts.length - 1] : parts[1] ?? "";
+    const fromProfile = own && parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : "";
+    // The saved profile name is a search hint, not proof of account identity.
+    const person = fromProfile || (identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "Profile holder");
+    const company = parts.length > 2 ? parts[parts.length - 1] : parts[1] ?? hint.company?.trim() ?? "";
     // Search for other *public* pages explicitly linking this exact profile.
     // A name-only match is never enough to attach a page to a person.
     const identityQueries = [
@@ -212,9 +216,9 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
         candidates: toPublicResearchCandidates(googleHits.map(h => ({ ...h, provider: "google" as const })), 12, person),
       };
     };
-    if (!aiKey) return limitedProfile() ?? empty("Full public-source enrichment is not currently available.");
+    // Candidate discovery must work even when the AI enrichment service is unavailable.
     // Do not run broad name-based social searches from the generic fallback label.
-    if (person === "Profile holder") return limitedProfile() ?? empty("Could not establish a matching public LinkedIn identity. Paste the person\'s name and verified source text.");
+    if (person === "Profile holder") return limitedProfile() ?? empty("Could not establish a public profile name. Add the person\'s name and verified source text.");
     const q = `"${person}"`;
 
     // Round 2: fan out across the web in parallel.
@@ -246,7 +250,17 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
     // NEVER send their text to the psychology model unless the page explicitly
     // links to this exact LinkedIn profile (or comes from the exact profile URL).
     // This prevents namesakes and similarly branded pages contaminating the scan.
-    if (!docs.length) return limitedProfile() ?? empty("No public information was found for this profile. Paste your professional text instead.");
+    // Candidate-only discovery is still useful; do not mark the scan as having evidence.
+    // The reviewer can fetch a candidate's actual public page and confirm its identity.
+    const reviewOnly = (): AutofillResult => ({
+      ok: true, name: person === "Profile holder" ? "" : person,
+      role: parts[1] || "", company,
+      headline: "", about: "", posts: [],
+      sources: [], searched: liHits.length + results.length,
+      dossier: null, photoUrl: null, candidates,
+    });
+    if (!docs.length) return limitedProfile() ?? reviewOnly();
+    if (!aiKey) return limitedProfile() ?? reviewOnly();
 
     try {
       const t1 = Date.now();
@@ -320,3 +334,43 @@ export async function runPublicSourceEnrichment(inputUrl: string): Promise<Autof
       return limitedProfile() ?? empty("The source analysis did not complete.", docs.length);
     }
   }
+
+
+/**
+ * Bounded one-click public page extraction. Retrieval is performed by Firecrawl,
+ * not by making arbitrary direct server requests to user supplied URLs.
+ * Returned text is unverified until the reviewer confirms identity and authorship.
+ */
+export type CandidateTextResult = { ok: boolean; text: string; error?: string };
+export const fetchPublicCandidateText = createServerFn({ method: "POST" })
+  .validator((d) => z.object({ url: z.string().trim().url().max(700) }).parse(d))
+  .handler(async ({ data }): Promise<CandidateTextResult> => {
+    const { getGateUser } = await import("../gate.server");
+    if (!(await getGateUser())) return { ok: false, text: "", error: "Unlock Mindprint before retrieving source content." };
+    if (!platformForPublicUrl(data.url)) return { ok: false, text: "", error: "Review supports only recognized public social and professional profile URLs." };
+    const safe = new URL(data.url);
+    if (safe.protocol !== "https:" || safe.username || safe.password || safe.port)
+      return { ok: false, text: "", error: "A public HTTPS profile URL is required." };
+    const ring = keyRing();
+    if (!ring.keys.length) return { ok: false, text: "", error: "Automatic page retrieval is unavailable. Open the source and paste its attributable text." };
+    for (let i = 0; i < ring.keys.length; i++) {
+      const ctrl = new AbortController();
+      const timeout = setTimeout(() => ctrl.abort(), 14000);
+      try {
+        const response = await fetch(FC + "/scrape", {
+          method: "POST", signal: ctrl.signal,
+          headers: { Authorization: "Bearer " + ring.keys[i], "Content-Type": "application/json" },
+          body: JSON.stringify({ url: safe.href, formats: ["markdown"], onlyMainContent: true, timeout: 12000 }),
+        });
+        if (response.status === 402 && i < ring.keys.length - 1) continue;
+        if (!response.ok) return { ok: false, text: "", error: "This page could not be retrieved (" + response.status + "). Open it and paste the relevant text instead." };
+        const payload = await response.json() as { data?: { markdown?: string }; markdown?: string };
+        const body = (payload.data?.markdown ?? payload.markdown ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 12000);
+        if (body.length < 60) return { ok: false, text: "", error: "The page did not provide enough readable public text. You can still paste it manually." };
+        return { ok: true, text: body };
+      } catch (e) {
+        if (i === ring.keys.length - 1) return { ok: false, text: "", error: "The public page retrieval timed out or was blocked. Open the original source and paste its text." };
+      } finally { clearTimeout(timeout); }
+    }
+    return { ok: false, text: "", error: "Public source retrieval is currently unavailable." };
+  });
