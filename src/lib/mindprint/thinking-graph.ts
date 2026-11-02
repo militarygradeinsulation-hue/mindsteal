@@ -9,7 +9,7 @@ import type { Claim, Model } from "./model";
 import type { DossierTrait, Cited } from "./dossier";
 import type { Graph, GraphNode, GraphEdge } from "./graph";
 
-export type ThinkingLayer = "thinking" | "decisions" | "trust" | "drivers" | "friction";
+export type ThinkingLayer = "thinking" | "decisions" | "trust" | "drivers" | "friction" | "hypotheses" | "situations";
 export type ThinkingCitation = { excerpt: string; source: string; url?: string; key: string };
 export type ThinkingDetail = {
   id: string; layer: ThinkingLayer | "root"; label: string; interpretation: string;
@@ -95,6 +95,19 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   (mp.dossier?.psychology.pressurePoints ?? []).slice(0, 2)
     .forEach((x, i) => fromTrait("friction", "work-context:" + i, x));
 
+  // Deeper professional-priority hypotheses must be supported by independent
+  // sources, not a single headline recycled into several AI conclusions.
+  (mp.dossier?.inferences ?? []).filter(f => f.basis !== "direct" && f.claim.trim() &&
+    !/health|trauma|diagnos|religion|politic|sex life|family status|ethnic|sexual orientation|vulnerability/i.test(f.category + " " + f.claim))
+    .filter(f => new Set(citationsFromDossier(f.supporting).map(sourceKey)).size >= 2)
+    .slice(0, 4).forEach((f, i) => make("hypotheses", "cited-inference:" + i, f.category,
+      f.claim + " Alternative explanations and real-world decisions should be checked. " +
+      (f.reasoning || "") + (f.wouldChangeIf ? " Would change if: " + f.wouldChangeIf : ""),
+      citationsFromDossier(f.supporting), Math.min(65, f.probability), f.wouldChangeIf));
+  model.timing.filter(c => c.evidence.length).slice(0, 3)
+    .forEach(c => fromClaim("situations", c.key, c.label,
+      c, "A relevant publicly described professional event. It does not establish a personal trigger or predict private life events."));
+
   // Use only a bounded number of grounded observations, keeping the graph readable.
   // Add cross-connections only where the same excerpt is cited by both nodes.
   const sharedEvidence: Record<string, string[]> = {};
@@ -116,10 +129,11 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   ].filter(([category]) => (coverage.get(category as typeof model.coverage[number]["category"]) || 0) === 0)
     .map(([, question]) => question).slice(0, 4);
 
+  const strongest = [...selected].sort((a, b) => b.sourceCount - a.sourceCount || b.evidenceCount - a.evidenceCount).slice(0, 3);
   details[rootId] = {
     id: rootId, layer: "root", label: "Thinking Core",
-    interpretation: selected.length
-      ? "A network of repeated professional signals. The strongest pattern is not necessarily the deepest belief: inspect each citation, compare contexts, then test hypotheses in conversation."
+    interpretation: strongest.length
+      ? "Strongest observed themes: " + strongest.map(x => x.label).join(", ") + ". These clues may explain part of the person\u2019s professional operating style, but are not a verified account of their private identity. Select each node for the evidence, then test competing explanations."
       : "No attributable evidence supports a thinking model yet. Add authorized writing, decisions or meeting examples.",
     evidenceCount: selected.reduce((sum, item) => sum + item.evidenceCount, 0),
     sourceCount: new Set(selected.flatMap(item => item.citations.map(sourceKey))).size,
