@@ -399,7 +399,8 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       // professional webpages, even if the structured AI model omits them.
       // Keep every corroborated source even when AI source selection omits it.
       // Each fallback is literal retrieved text with its attribution label.
-      for (const attributed of attributedSources) {
+      for (const [index, attributed] of attributedSources.entries()) {
+        if (irrelevant.has(index)) continue;
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
