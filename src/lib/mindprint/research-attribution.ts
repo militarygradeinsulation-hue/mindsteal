@@ -120,5 +120,5 @@ export function selectResearchDocuments(
 export function fallbackResearchExcerpt(doc: ResearchDocument): string {
   // This is a literal segment of retrieved material, never LLM-generated
   // or presented as a direct quotation from the person.
-  return doc.text.slice(0, 2200).trim();
+  return doc.text.slice(0, 5500).trim();
 }
