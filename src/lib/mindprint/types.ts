@@ -1,3 +1,4 @@
+import type { CouncilMemory } from "./council-memory";
 import type { ProfessionalDecisionCase } from "./decision-evidence-lab";
 // MINDPRINT data model. Mirrors the planned database tables so the local
 // demo store can be swapped for a real backend without changing the UI.
@@ -155,6 +156,7 @@ export interface AppState {
   integrations: Integration[];
   reminders: PrepReminder[];
   memories: PersonMemory[];
+  councilMemories: CouncilMemory[];
   relationships: Relationship[];
   companyWorkspaces: CompanyWorkspace[];
   folders: string[];
