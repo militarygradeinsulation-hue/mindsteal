@@ -1,7 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Fingerprint, X } from "lucide-react";
+import { Fingerprint, Maximize2, Minimize2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Conversation, ConversationContent, ConversationScrollButton, ConversationEmptyState } from "@/components/ai-elements/conversation";
@@ -41,6 +41,9 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
   mp: Mindprint; embedded?: boolean; defaultCouncil?: boolean; allowSubjectLens?: boolean;
 }) {
   const [open, setOpen] = useState(embedded);
+  const [readingExpanded, setReadingExpanded] = useState(false);
+  const readingContainer = useRef<HTMLDivElement>(null);
+  const readingPanel = useRef<HTMLElement>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [initial, setInitial] = useState<UIMessage[]>([]);
@@ -56,7 +59,6 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
         if (active) setUserId(data.user?.id ?? null);
       }).catch(() => { if (active) setUserId(null); });
     } catch {
-      // Access-code users still have a working local conversation without Supabase auth.
       if (active) setUserId(null);
     }
     return () => { active = false; unsubscribe(); };
@@ -89,24 +91,93 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
     } catch { fallback(); }
     return () => { active = false; };
   }, [open, userId, mp.id]);
-  return <div className={embedded ? "no-print flex h-full min-h-0 min-w-0 flex-col" : "no-print fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6"}>
-    {open && <section className={embedded ? "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-line-strong bg-panel" : "mb-3 flex h-[min(760px,calc(100dvh-110px))] w-[min(490px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-line-strong bg-panel shadow-2xl"} aria-label={embedded ? "Intelligence Council conversation" : `Ask about ${mp.subject.name}`}>
-      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-panel-2 px-4 py-3"><span className="flex size-9 items-center justify-center border border-amber/40 text-amber"><Fingerprint className="size-5" /></span><div className="min-w-0 flex-1"><div className="font-mono text-xs uppercase text-amber">{embedded ? "MINDPRINT / Intelligence Council" : "MINDPRINT / Analyst"}</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div>{!embedded && <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close assistant"><X className="size-4" /></Button>}</header>
-      <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => embedded ? window.location.reload() : setOpen(false)}>
-        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} />}
+
+  useEffect(() => {
+    if (!readingExpanded || !open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousRootOverflow = document.documentElement.style.overflow;
+    const container = readingContainer.current;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    // Fit the visible iPhone viewport, including when its software keyboard opens.
+    const viewport = window.visualViewport;
+    const resize = () => {
+      if (!container) return;
+      container.style.height = `${viewport?.height ?? window.innerHeight}px`;
+      container.style.top = `${viewport?.offsetTop ?? 0}px`;
+    };
+    resize();
+    viewport?.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", resize);
+    window.addEventListener("resize", resize);
+    readingPanel.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); setReadingExpanded(false); return; }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(readingPanel.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], textarea:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]'
+      ) ?? []).filter(element => element.getClientRects().length > 0);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) { event.preventDefault(); return; }
+      const atPanel = document.activeElement === readingPanel.current;
+      if (event.shiftKey && (document.activeElement === first || atPanel)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || atPanel)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousRootOverflow;
+      viewport?.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", resize);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("keydown", onKeyDown);
+      if (container) { container.style.removeProperty("height"); container.style.removeProperty("top"); }
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [readingExpanded, open]);
+
+  const close = () => { setReadingExpanded(false); setOpen(false); };
+  // Change layout in place: do not remount Chat or restart a stream when expanding.
+  const outerClass = readingExpanded
+    ? "no-print fixed inset-x-0 top-0 z-[100] flex h-[100dvh] min-h-0 min-w-0 flex-col bg-panel pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+    : embedded ? "no-print flex h-full min-h-0 min-w-0 flex-col" : "no-print fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6";
+  const panelClass = embedded || readingExpanded
+    ? "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-line-strong bg-panel"
+    : "mb-3 flex h-[min(840px,calc(100dvh-92px))] w-[min(490px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-line-strong bg-panel shadow-2xl";
+  return <div ref={readingContainer} className={outerClass} data-reading-expanded={readingExpanded}>
+    {open && <section ref={readingPanel} tabIndex={-1} className={panelClass}
+      role={readingExpanded ? "dialog" : undefined} aria-modal={readingExpanded || undefined}
+      aria-label={embedded ? "Intelligence Council conversation" : `Ask about ${mp.subject.name}`}>
+      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-3 py-2 sm:px-4">
+        <span className="flex size-8 shrink-0 items-center justify-center border border-amber/40 text-amber"><Fingerprint className="size-4" /></span>
+        <div className="min-w-0 flex-1"><div className="truncate font-mono text-[11px] uppercase text-amber">{embedded ? "MINDPRINT / Intelligence Council" : "MINDPRINT / Analyst"}</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div>
+        <button type="button" aria-label={readingExpanded ? "Exit expanded reading" : "Expand AI reading area"} aria-pressed={readingExpanded}
+          onClick={() => setReadingExpanded(value => !value)} className="flex min-h-10 shrink-0 items-center gap-1.5 border border-amber/40 px-2 text-xs text-amber hover:bg-amber/10">
+          {readingExpanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          <span>{readingExpanded ? "Exit reading" : "Expand"}</span>
+        </button>
+        {!embedded && <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="Close assistant"><X className="size-4" /></Button>}
+      </header>
+      <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => embedded ? window.location.reload() : close()}>
+        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} />}
       </AssistantErrorBoundary>
     </section>}
-    {!embedded && <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>}
+    {!embedded && !readingExpanded && <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>}
   </div>;
 }
 
-function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true }: { mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean }) {
+function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false }: {
+  mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean;
+}) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
   const [councilOpen, setCouncilOpen] = useState(defaultCouncil);
-  const [councilExpanded, setCouncilExpanded] = useState(true);
+  const [councilExpanded, setCouncilExpanded] = useState(false);
   const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
+  const [showMem, setShowMem] = useState(false);
   const peopleRef = useRef(selectedPeople); peopleRef.current = selectedPeople;
   const mindsetRef = useRef(mindset); mindsetRef.current = mindset;
   const councilRef = useRef(councilOpen); councilRef.current = councilOpen;
@@ -128,53 +199,62 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true }: 
     if (!ask || !learned) return;
     setState((st) => ({ ...st, memories: [...(st.memories ?? []), { id: uid("mem"), mindprintId: mp.id, at: new Date().toISOString(), ask: textOf(ask).slice(0, 300), learned: learned.replace(/\s+/g, " ").slice(0, 500) }].slice(-1000) }));
   }, onError: (err) => toast.error(err.message || "The assistant could not answer.") });
+  useEffect(() => { saveLocalConversation(mp.id, messages); }, [messages, mp.id]);
   useEffect(() => {
-    // Persistence is best effort; never let limited Safari storage unmount the page.
-    saveLocalConversation(mp.id, messages);
-  }, [messages, mp.id]);
+    if (readingExpanded) { setCouncilExpanded(false); setShowMem(false); }
+  }, [readingExpanded]);
   const busy = status === "submitted" || status === "streaming";
   const allMemories = useStore((st) => st.memories);
   const memories = useMemo(() => (allMemories ?? []).filter((entry) => entry.mindprintId === mp.id), [allMemories, mp.id]);
-  const [showMem, setShowMem] = useState(false);
   return <div className="flex min-h-0 flex-1 flex-col">
-    {/* Bound the entire settings area, not just each nested list, on small screens. */}
-    <div className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain border-b border-line">
-      <fieldset disabled={busy} className="min-w-0 space-y-2 border-b border-line px-4 py-2 text-xs disabled:opacity-70">
+    {/* One compact toolbar replaces the permanently expanded roster. Council stays active. */}
+    {!readingExpanded && <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-xs">
+      <button type="button" aria-expanded={councilExpanded} onClick={() => { setCouncilExpanded(v => !v); setShowMem(false); }}
+        className="min-h-9 min-w-0 text-left text-amber hover:underline">
+        {councilExpanded ? "Done editing" : councilOpen ? `Council ${roles.length + selectedPeople.length}/5 · Edit members` : "Thinking lens & council"}
+      </button>
+      <button type="button" className="min-h-9 shrink-0 text-fg-muted hover:text-amber" onClick={() => { setShowMem(v => !v); setCouncilExpanded(false); }} aria-expanded={showMem}>Memory ({memories.length})</button>
+    </div>}
+    {/* This drawer never takes the majority of the reading space. Hidden, not remounted. */}
+    <div hidden={readingExpanded || (!councilExpanded && !showMem)} className="max-h-[28%] shrink-0 overflow-y-auto overscroll-contain border-b border-line sm:max-h-[35%]" data-testid="council-settings-drawer">
+      <fieldset hidden={!councilExpanded} disabled={busy} className="min-w-0 space-y-2 px-3 py-2 text-xs disabled:opacity-70">
         <button type="button" role="switch" disabled={!allowSubjectLens} aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
         <button type="button" role="switch" aria-checked={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-amber/40 p-2 text-left text-amber">Intelligence Council: {councilOpen ? "On" : "Off"} / {roles.length + selectedPeople.length} of 5 perspectives</button>
-        {councilOpen && <button type="button" aria-expanded={councilExpanded} onClick={() => setCouncilExpanded(v => !v)} className="text-amber hover:underline">{councilExpanded ? "Hide council controls (council stays on)" : "Edit council members"}</button>}
-        {councilOpen && councilExpanded && <>
-          <p className="text-[11px] text-fg-muted">AI specialist roles and saved people share five seats.</p>
+        {councilOpen && <>
+          <p className="text-[11px] text-fg-muted">AI specialist roles and saved people share five seats. Hide these controls to read; the council stays on.</p>
           <div className="grid grid-cols-2 gap-1">{COUNCIL_ROLES.map(role => <button type="button" key={role.id} aria-pressed={roles.includes(role.id)} disabled={!roles.includes(role.id) && roles.length + selectedPeople.length >= 5} onClick={() => setRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length + selectedPeople.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] disabled:opacity-50 " + (roles.includes(role.id) ? "border-amber bg-amber/10 text-amber" : "border-line text-fg-muted")}>{role.title}</button>)}</div>
           {roles.length > 0 && <button type="button" onClick={() => setRoles([])} className="text-[11px] text-amber hover:underline">Clear AI specialists to use saved people only</button>}
           <CouncilPeoplePicker roles={roles} selectedIds={selectedPeople} onChange={setSelectedPeople} excludeId={mp.id} disabled={busy} />
         </>}
       </fieldset>
-      <div className="px-4 py-2 text-xs">
-        <button type="button" className="font-mono uppercase text-amber hover:underline" onClick={() => setShowMem((v) => !v)} aria-expanded={showMem}>Memory library ({memories.length}) {showMem ? "▴" : "▾"}</button>
-        {showMem && <ul className="mt-2 space-y-2">
+      <div hidden={!showMem} className="px-3 py-2 text-xs">
+        <ul className="space-y-2">
           {!memories.length && <li className="text-fg-muted">Nothing yet. Each question you ask about {mp.subject.name} is remembered here.</li>}
           {[...memories].reverse().map((m) => <li key={m.id} className="flex gap-2 rounded-sm border border-line p-2"><div className="w-0 min-w-0 flex-1"><div className="text-fg-dim">{new Date(m.at).toLocaleDateString()} · You asked: {m.ask}</div><div className="mt-1 line-clamp-3 text-fg-muted">{m.learned}</div></div><button type="button" aria-label="Delete memory" className="self-start text-fg-dim hover:text-danger" onClick={() => setState((st) => ({ ...st, memories: (st.memories ?? []).filter((x) => x.id !== m.id) }))}><X className="size-3" /></button></li>)}
           <li className="text-[10px] text-fg-dim">Memories are notes from your chats, not facts about the person.</li>
-        </ul>}
+        </ul>
       </div>
     </div>
-    <Conversation className="min-h-0 flex-1"><ConversationContent className="gap-4 p-4">
-      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea. Selected perspectives will explore it together; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
+    <Conversation className="min-h-0 flex-1 [&>div]:overscroll-contain" initial="instant" resize="instant" aria-label="AI conversation replies" data-testid="ai-reading-area"><ConversationContent className="gap-5 px-4 py-5 sm:px-5">
+      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea. Use Edit members to choose perspectives; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
-        {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null)}
+        {message.parts.map((part, index) => part.type === "text" ? <MessageResponse className="text-base leading-7 [overflow-wrap:anywhere]">{part.text}</MessageResponse> : null)}
       </MessageContent></Message>)}
       {status === "submitted" && <div className="text-sm text-fg-muted"><Shimmer>Reviewing evidence…</Shimmer></div>}
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
-    </ConversationContent><ConversationScrollButton /></Conversation>
-    <div className="shrink-0 border-t border-line p-3"><PromptInput className="border-line-strong bg-panel-2" onSubmit={({ text }) => {
+    </ConversationContent><ConversationScrollButton aria-label="Jump to latest response" /></Conversation>
+    <div className="shrink-0 border-t border-line p-2 sm:p-3" data-testid="compact-chat-composer"><PromptInput className="relative border-line-strong bg-panel-2" onSubmit={({ text }) => {
       const value = text.trim();
       if (!value || busy) return;
       if (value.length > 2500) { toast.error("Keep your question under 2,500 characters."); return; }
+      // Hide settings, not participants. Reclaim the keyboard space for the reply on phones.
+      setCouncilExpanded(false);
+      setShowMem(false);
+      if (window.matchMedia("(pointer: coarse)").matches) textarea.current?.blur();
       void sendMessage({ text: value });
     }}>
-      <PromptInputTextarea ref={textarea} maxLength={2500} placeholder={councilOpen ? "Describe your idea for the council…" : "Ask about this person's evidence…"} disabled={busy} />
-      <PromptInputFooter className="justify-end"><PromptInputSubmit status={status} onStop={stop} disabled={status === "submitted"} /></PromptInputFooter>
-    </PromptInput><p className="mt-2 text-[10px] text-fg-dim">Answers are hypotheses grounded in cited professional evidence.</p></div>
+      <PromptInputTextarea ref={textarea} rows={1} className="min-h-12 max-h-24 resize-none py-3 pr-14 text-base" maxLength={2500} aria-label="Message to Mindprint" placeholder={councilOpen ? "Ask your council…" : "Ask about this person…"} disabled={busy} />
+      <PromptInputFooter className="absolute right-1 bottom-1 w-auto justify-end p-0"><PromptInputSubmit className="size-10" aria-label={busy ? "Stop response" : "Send message"} status={status} onStop={stop} disabled={status === "submitted"} /></PromptInputFooter>
+    </PromptInput><p className="mt-1 text-[10px] text-fg-dim">Evidence-based AI perspectives, not people's actual participation.</p></div>
   </div>;
 }
