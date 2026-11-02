@@ -238,7 +238,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
     <Conversation className="min-h-0 flex-1 [&>div]:overscroll-contain" initial="instant" resize="instant" aria-label="AI conversation replies" data-testid="ai-reading-area"><ConversationContent className="gap-5 px-4 py-5 sm:px-5">
       {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea. Use Edit members to choose perspectives; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
-        {message.parts.map((part, index) => part.type === "text" ? <MessageResponse className="text-base leading-7 [overflow-wrap:anywhere]">{part.text}</MessageResponse> : null)}
+        {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index} className="text-base leading-7 [overflow-wrap:anywhere]">{part.text}</MessageResponse> : null)}
       </MessageContent></Message>)}
       {status === "submitted" && <div className="text-sm text-fg-muted"><Shimmer>Reviewing evidence…</Shimmer></div>}
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
