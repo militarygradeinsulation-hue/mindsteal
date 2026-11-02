@@ -1,0 +1,73 @@
+import { useMemo, useRef, useState } from "react";
+import type { Mindprint } from "@/lib/mindprint/types";
+import type { Model } from "@/lib/mindprint/model";
+import { buildThinkingGraph, type ThinkingLayer } from "@/lib/mindprint/thinking-graph";
+import { layout } from "@/lib/mindprint/graph";
+import { GraphCanvas, type CanvasHandle } from "./graph-canvas";
+import { Panel } from "./kit";
+import { Minus, Plus, ScanSearch, Network } from "lucide-react";
+
+const groups: { id: ThinkingLayer; name: string }[] = [
+  { id: "thinking", name: "How they think" },
+  { id: "decisions", name: "Decisions" },
+  { id: "trust", name: "Trust" },
+  { id: "drivers", name: "Expressed drivers" },
+  { id: "friction", name: "Workplace friction" },
+];
+
+export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model }) {
+  const result = useMemo(() => buildThinkingGraph(mp, model), [mp, model]);
+  const pos = useMemo(() => layout(result.graph, 200), [result.graph]);
+  const canvas = useRef<CanvasHandle>(null);
+  const root = "core:" + mp.id;
+  const [selection, setSelection] = useState(root);
+  const [layer, setLayer] = useState<ThinkingLayer | "all">("all");
+  const visible = useMemo(() => new Set(result.graph.nodes
+    .filter(n => n.id === root || layer === "all" || result.details[n.id]?.layer === layer)
+    .map(n => n.id)), [result, layer, root]);
+  const selected = visible.has(selection) ? selection : root;
+  const detail = result.details[selected] || result.details[root];
+  const crossLinks = result.graph.edges.filter(e => e.id.startsWith("shared:")).length;
+
+  return <Panel eyebrow="Thinking architecture / Evidence network" title="Thinking Core Graph">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-2xl text-sm leading-6 text-fg-muted">
+        Explore how observable professional signals overlap. The center organizes the model; connections between outer nodes mean they cite the same material, not that one trait causes another.
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.zoomBy(1.25)} aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
+        <button type="button" className="rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.zoomBy(0.8)} aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
+        <button type="button" className="inline-flex items-center gap-2 rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.fit()}><ScanSearch className="h-4 w-4" /> Fit graph</button>
+      </div>
+    </div>
+    <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter thinking domains">
+      <button type="button" onClick={() => setLayer("all")} aria-pressed={layer === "all"} className={"rounded border px-3 py-1.5 text-xs " + (layer === "all" ? "border-amber text-amber" : "border-line text-fg-muted")}>All patterns</button>
+      {groups.map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
+    </div>
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
+      <div className="min-w-0">
+        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} />
+        <p className="mt-2 font-mono text-[11px] text-fg-dim">{result.graph.nodes.length - 1} evidence-backed patterns · {crossLinks} shared-citation links · Tap a node to inspect</p>
+      </div>
+      <section className="min-w-0 rounded border border-line bg-panel p-4" aria-live="polite">
+        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber"><Network className="h-4 w-4" /> {detail.layer === "root" ? "Core overview" : detail.layer}</div>
+        <h3 className="mt-2 text-lg font-semibold">{detail.label}</h3>
+        <p className="mt-3 text-sm leading-6 text-fg-muted">{detail.interpretation}</p>
+        {detail.layer !== "root" && <p className="mt-3 text-xs text-fg-dim">{detail.evidenceCount} distinct excerpts · {detail.sourceCount} sources · Model confidence {detail.confidence ?? "Unrated"} / 100 (not personality certainty)</p>}
+        {detail.citations.length > 0 && <div className="mt-4 space-y-3">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Why this node exists</div>
+          {detail.citations.map((c, i) => <div key={c.key + i} className="break-words border-l-2 border-amber/50 pl-3 text-xs leading-5">
+            <p className="text-fg-muted">“{c.excerpt}”</p>
+            {c.url?.startsWith("https://") ? <a className="mt-1 inline-block break-all text-amber underline" target="_blank" rel="noreferrer" href={c.url}>{c.source}</a> : <p className="mt-1 text-fg-dim">{c.source}</p>}
+          </div>)}
+        </div>}
+        {detail.whatWouldChange && <p className="mt-3 text-xs text-fg-muted">What could change this interpretation: {detail.whatWouldChange}</p>}
+        {selected === root && result.unknowns.length > 0 && <div className="mt-5">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Questions that unlock deeper understanding</div>
+          <ul className="mt-2 list-disc space-y-2 pl-5 text-xs leading-5 text-fg-muted">{result.unknowns.map(x => <li key={x}>{x}</li>)}</ul>
+        </div>}
+        {detail.layer !== "root" && <p className="mt-4 text-xs text-fg-dim">These are working hypotheses based on observable evidence. Interview examples and observed decisions can confirm or challenge them.</p>}
+      </section>
+    </div>
+  </Panel>;
+}
