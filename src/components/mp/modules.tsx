@@ -34,6 +34,11 @@ function SignalChart({ title, description, rows, unit = "score", percent = true 
         </BarChart>
       </ResponsiveContainer>
     </div>
+    <div className="ms-report-chart-print-data" aria-label={title + " full chart labels and values"}>
+      {data.map((row, index) => <div key={row.name + index} className="ms-report-chart-print-row">
+        <span>{row.name}</span><strong>{row.value} {unit}</strong>
+      </div>)}
+    </div>
     <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">View chart data</summary><table className="mt-2 w-full text-left"><caption className="sr-only">{title}</caption><thead><tr><th scope="col" className="py-1">Signal</th><th scope="col" className="py-1 text-right">{unit}</th></tr></thead><tbody>{data.map((r, i) => <tr key={`${r.name}-${i}`} className="border-t border-line"><th scope="row" className="py-1 font-normal">{r.name}</th><td className="py-1 text-right font-mono">{r.value}</td></tr>)}</tbody></table></details>
   </figure>;
 }
