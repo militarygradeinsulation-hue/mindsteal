@@ -104,7 +104,7 @@ export async function triagePublicSources(args: {
   const sorted = [...bodies.values()];
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
-    if (match) accepted.push(match);
+    if (match?.score && match.score >= 70) accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
   }
   accepted.sort((a, b) => b.score - a.score || b.text.length - a.text.length);
