@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedProfileWebSources } from "./public-source-discovery";
-import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, identityNameUsable, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
+import { selectResearchDocuments, publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
+import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
@@ -12,6 +13,7 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -82,8 +84,8 @@ type Raw = {
 };
 
 async function extract(docs: { url: string; title: string; text: string }[], url: string, apiKey: string): Promise<Raw> {
-  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\n${d.text.slice(0, 3500)}`).join("\n\n");
-  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the person behind this LinkedIn URL: ${url}.
+  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\n${d.text.slice(0, 5100)}`).join("\n\n");
+  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the person behind this LinkedIn URL: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
 Fill EVERY field you can support from the sources:
@@ -183,7 +185,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const fromProfile = own && parts[0] && norm(parts[0]).split(" ").length <= 5 ? parts[0] : "";
     // The saved profile name is a search hint, not proof of account identity.
     const person = fromProfile || (identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "Profile holder");
-    const company = parts.length > 2 ? parts[parts.length - 1] : parts[1] ?? hint.company?.trim() ?? "";
+    const company = hint.company?.trim() || (parts.length > 2 ? parts[parts.length - 1] : "");
     // Search for other *public* pages explicitly linking this exact profile.
     // A name-only match is never enough to attach a page to a person.
     const identityQueries = [
@@ -216,10 +218,13 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         candidates: toPublicResearchCandidates(googleHits.map(h => ({ ...h, provider: "google" as const })), 12, person),
       };
     };
-    // Candidate discovery must work even when the AI enrichment service is unavailable.
-    // Do not run broad name-based social searches from the generic fallback label.
-    if (person === "Profile holder") return limitedProfile() ?? empty("Could not establish a public profile name. Add the person\'s name and verified source text.");
-    const q = `"${person}"`;
+    // Do not stop discovery merely because LinkedIn has blocked its
+    // public title. A supplied name is a SEARCH HINT, never proof of identity.
+    const searchName = identityNameUsable(person) ? person :
+      (identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "");
+    if (!searchName) return limitedProfile() ??
+      empty("LinkedIn did not expose a full name. Add the subject's full name and run research again.");
+    const q = `"${searchName}"`;
 
     // Round 2: fan out across the web in parallel.
     const queries: [string, number, boolean][] = [
