@@ -374,14 +374,30 @@ function Scan() {
             <p className="mt-2 text-xs text-fg-dim">Searches public pages about this person and fills in everything below. Only quotes that exist in a real source are kept, each linked to where it came from.</p>
             {filled?.ok && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
-                <div className="eyebrow mb-2 text-amber">Sources used ({filled.sources.length} of {filled.searched} pages checked)</div>
-                <ul className="space-y-1">{filled.sources.map((s) => <li key={s.url} className="truncate"><a href={s.url} target="_blank" rel="noreferrer" className="text-fg-muted hover:text-amber">{s.title}</a> <span className="text-fg-dim">· {s.excerpts.length} quote(s)</span></li>)}</ul>
+                <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
+                {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[["Pages examined", filled.researchStats.discovered],
+                    ["Attributable sources", filled.researchStats.attributed],
+                    ["Need review", filled.researchStats.forReview],
+                    ["Research tracks", filled.researchStats.queries]].map(([label, count]) =>
+                    <div key={label} className="rounded border border-line p-2">
+                      <div className="text-fg-muted">{label}</div>
+                      <div className="mt-1 font-mono text-lg text-fg">{count}</div>
+                    </div>)}
+                </div>}
+                <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) with attributable excerpts prepared for this scan.</div>
+                {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">Detailed AI synthesis is unavailable or insufficient. Retrieved source text is still available for analysis; the system will not invent missing findings.</p>}
+                <ul className="space-y-2">{filled.sources.map((source, i) => <li key={source.url + i} className="min-w-0 break-words">
+                  <a href={source.url} target="_blank" rel="noreferrer" className="text-fg-muted underline hover:text-amber">{source.title}</a>
+                  <span className="ml-2 text-fg-dim">· {source.excerpts.length} attributable passage(s)</span>
+                </li>)}</ul>
+                {!filled.sources.length && <p className="text-fg-muted">No corroborated page text was obtained yet. Review a candidate or provide a source directly.</p>}
               </div>
             )}
             {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
             {!!filled?.candidates?.length && <div className="mt-3 rounded-sm border border-line p-3 text-xs">
-              <div className="eyebrow mb-2 text-amber">Possible public profiles · Verify before use ({visibleCandidates.length})</div>
-              <p className="mb-3 leading-5 text-fg-muted">Review automatically tries to retrieve public page text. Confirm identity, then Add Verified Source. Search snippets alone are not analyzed.</p>
+              <div className="eyebrow mb-2 text-amber">Public sources to verify · Profiles and articles ({visibleCandidates.length})</div>
+              <p className="mb-3 leading-5 text-fg-muted">These additional profiles and web articles may belong to someone with the same name. Review them before adding evidence. Search snippets are not treated as verified.</p>
               {visibleCandidates.length === 0 ? <p className="text-fg-muted">No candidates left to review.</p> :
                 <ul className="space-y-3">{visibleCandidates.map(candidate => {
                   const existing = expansions.find(x => samePublicUrl(x.url, candidate.url));

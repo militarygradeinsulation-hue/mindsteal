@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { classifyResearchHit, selectResearchDocuments, publicResearchUrl, fallbackResearchExcerpt } from "./research-attribution";
+
+const linkedin = "https://www.linkedin.com/in/sibel-terhaar";
+const name = "Sibel Terhaar", company = "Example Editorial";
+const summary = "Sibel Terhaar writes for Example Editorial about community initiatives, books and public speaking. Her documented contributions include editorial articles and interviews.";
+const original = {
+  url: "https://www.linkedin.com/in/sibel-terhaar",
+  title: "Sibel Terhaar - Author - Example Editorial | LinkedIn",
+  description: "Sibel Terhaar is a motivational author and writer featured in public interviews and professional publications.",
+};
+const companyArticle = {
+  url: "https://publisher.example.com/authors/sibel-terhaar",
+  title: "Sibel Terhaar - Example Editorial author biography",
+  description: summary,
+  markdown: "# Sibel Terhaar at Example Editorial\n" + summary + "\nRecent releases and interviews cover public events and published work.",
+};
+describe("broader research attribution and safety", () => {
+  it("does not require a third-party page to link to LinkedIn when independent name and company corroboration exists", () => {
+    const doc = classifyResearchHit(companyArticle, linkedin, name, company);
+    expect(doc?.attribution).toBe("name_and_company");
+    expect(doc?.text).toContain("documented contributions");
+    expect(fallbackResearchExcerpt(doc!)).toContain("Sibel Terhaar");
+  });
+  it("recovers an exact-name author page without employer details and labels it a lower-strength URL match", () => {
+    const doc = classifyResearchHit(companyArticle, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
+    expect(doc?.score).toBeLessThan(70);
+  });
+  it("does not accept a similarly named editorial slug as the same person", () => {
+    const near = { ...companyArticle, url: "https://publisher.example.com/authors/sibel-terhaard" };
+    expect(classifyResearchHit(near, linkedin, name, "")).toBeNull();
+  });
+  it("does not mistake a name-only result for attributable evidence", () => {
+    const result = selectResearchDocuments([{
+      url: "https://other.example.com/event", title: "Sibel Terhaar",
+      description: "Sibel Terhaar spoke about a different organization and local event. " +
+        "More details, interviews and a public program appear in the festival listing."
+    }], linkedin, name, company);
+    expect(result.analyzed).toHaveLength(0);
+    expect(result.pending).toHaveLength(1);
+  });
+  it("uses an exact LinkedIn slug even if the public title lacks a company name", () => {
+    const doc = classifyResearchHit(original, linkedin, "", "");
+    expect(doc?.attribution).toBe("exact_linkedin");
+  });
+  it("uses explicit hyperlinks to the exact public profile rather than same-name links", () => {
+    const relevant = {
+      url: "https://organization.example.org/speakers",
+      title: "Conference speaker information",
+      markdown: "Speaker details: LinkedIn https://www.linkedin.com/in/sibel-terhaar. " +
+        "The public speaker record contains conference and workshop summaries and verified links to interviews.",
+    };
+    const unrelated = { ...relevant, url: "https://organization.example.org/other",
+      markdown: relevant.markdown.replace("sibel-terhaar", "sibel-another") };
+    const selection = selectResearchDocuments([unrelated, relevant], linkedin, name, company);
+    expect(selection.analyzed.map(x => x.url)).toEqual([relevant.url]);
+    expect(selection.pending).toHaveLength(1);
+  });
+  it("prioritizes exact and profile-linked sources before name-and-company context", () => {
+    const selection = selectResearchDocuments([companyArticle, original], linkedin, name, company);
+    expect(selection.analyzed.map(x => x.attribution)).toEqual(["exact_linkedin", "name_and_company"]);
+  });
+  it("rejects localhost, metadata endpoints, credentials and javascript URLs", () => {
+    for (const url of [
+      "http://127.0.0.1/", "http://169.254.169.254/latest", "http://localhost:3000",
+      "https://user:password@example.com/profile", "javascript:alert(1)", "http://192.168.0.1",
+    ]) expect(publicResearchUrl(url)).toBeNull();
+  });
+  it("deduplicates a publisher page and gives an honest breadth count", () => {
+    const dup = { ...companyArticle, title: "Syndicated listing" };
+    const result = selectResearchDocuments([companyArticle, dup, original], linkedin, name, company);
+    expect(result.analyzed).toHaveLength(2);
+    expect(result.checked).toBe(2);
+  });
+});
