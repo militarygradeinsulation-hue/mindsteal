@@ -62,7 +62,7 @@ describe("Council release interface contracts", () => {
   });
   it.each(["person-assistant", "report-assistant"])("bounds %s controls without hiding the composer", name => {
     const component = source("../../components/mp/" + name + ".tsx");
-    expect(component).toContain("max-h-[42%]");
+    expect(component).toContain(name === "person-assistant" ? "max-h-[28%]" : "max-h-[42%]");
     expect(component).toContain("overflow-y-auto overscroll-contain");
     expect(component).toContain("councilExpanded");
     expect(component).toContain("council stays on");
@@ -75,5 +75,43 @@ describe("Council release interface contracts", () => {
   });
   it("does not hydrate a different report with the previous report's chat", () => {
     expect(source("../../components/mp/report-assistant.tsx")).toContain("initial.identity !== identity");
+  });
+});
+
+describe("Mobile reading-first Council", () => {
+  const chat = source("../../components/mp/person-assistant.tsx");
+  const workspace = source("../../components/mp/council-workspace.tsx");
+  it("starts with member controls collapsed without disabling the council", () => {
+    expect(chat).toContain("[councilExpanded, setCouncilExpanded] = useState(false)");
+    expect(chat).toContain("[councilOpen, setCouncilOpen] = useState(defaultCouncil)");
+    expect(chat).toContain("councilRoles: councilRef.current ? rolesRef.current : []");
+    expect(chat).toContain("hidden={readingExpanded || (!councilExpanded && !showMem)}");
+  });
+  it("expands the same mounted chat and supports keyboard and safe-area handling", () => {
+    expect(chat).toContain("Expand AI reading area");
+    expect(chat).toContain("Exit expanded reading");
+    expect(chat).toContain("window.visualViewport");
+    expect(chat).toContain("env(safe-area-inset-bottom)");
+    expect(chat).toContain('event.key === "Escape"');
+    expect(chat).toContain("document.body.style.overflow = previousBodyOverflow");
+    expect(chat).toContain("previousFocus.focus({ preventScroll: true })");
+    expect(chat).not.toContain("key={readingExpanded");
+  });
+  it("collapses controls on send while retaining the selected people", () => {
+    const submit = chat.slice(chat.indexOf("onSubmit={({ text })"));
+    expect(submit).toContain("setCouncilExpanded(false)");
+    expect(submit).toContain("setShowMem(false)");
+    expect(submit).not.toContain("setSelectedPeople([])");
+    expect(submit).not.toContain("setRoles([])");
+    expect(submit).toContain("textarea.current?.blur()");
+  });
+  it("gives replies more space instead of a large empty composer and introduction", () => {
+    expect(chat).toContain("min-h-12 max-h-24");
+    expect(chat).toContain('rows={1}');
+    expect(chat).toContain("text-base leading-7");
+    expect(chat).toContain('aria-label="Jump to latest response"');
+    expect(workspace).toContain("h-[calc(100dvh-8rem)]");
+    expect(workspace).not.toContain("100dvh-270px");
+    expect(workspace).toContain("<details");
   });
 });
