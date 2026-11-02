@@ -6,7 +6,7 @@
 import { citesExactLinkedInProfile, linkedInProfileSlug, normalizedPassage } from "./public-source-discovery";
 
 export type ResearchHit = { url: string; title?: string; description?: string; markdown?: string };
-export type ResearchAttribution = "exact_linkedin" | "links_exact_linkedin" | "name_and_company";
+export type ResearchAttribution = "exact_linkedin" | "links_exact_linkedin" | "name_and_company" | "name_and_url";
 export type ResearchDocument = {
   url: string; title: string; text: string; attribution: ResearchAttribution; score: number;
 };
@@ -46,6 +46,16 @@ function textOf(h: ResearchHit) {
   const parts = [h.description, h.markdown].filter(Boolean);
   return parts.join("\n\n").replace(/\r\n?/g, "\n").trim().slice(0, 16000);
 }
+function nameInPublicPath(url: string, name: string): boolean {
+  if (!usableProfessionalName(name)) return false;
+  try {
+    const expected = norm(name);
+    return new URL(url).pathname.split("/").some(segment => {
+      try { return norm(decodeURIComponent(segment)) === expected; }
+      catch { return false; }
+    });
+  } catch { return false; }
+}
 function profileMatch(candidateUrl: string, linkedInUrl: string): boolean {
   const a = linkedInProfileSlug(candidateUrl), b = linkedInProfileSlug(linkedInUrl);
   return !!a && a === b;
@@ -75,6 +85,17 @@ export function classifyResearchHit(
     text.length >= 170
   ) {
     attribution = "name_and_company"; score = 70;
+  } else if (
+    // A personal or editorial page with the exact full name in its title
+    // AND URL path is a useful, lower-confidence professional source even
+    // when LinkedIn publishes no current employer. Do not treat it as
+    // verified authorship or a privately disclosed psychological fact.
+    usableProfessionalName(name) &&
+    phrase(title, name) && nameInPublicPath(url, name) &&
+    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader/i.test(title + " " + url) &&
+    text.length >= 170
+  ) {
+    attribution = "name_and_url"; score = 60;
   } else return null;
   return { url, title, text, attribution, score };
 }
