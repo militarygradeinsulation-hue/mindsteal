@@ -13,6 +13,8 @@ const groups: { id: ThinkingLayer; name: string }[] = [
   { id: "trust", name: "Trust" },
   { id: "drivers", name: "Expressed drivers" },
   { id: "friction", name: "Workplace friction" },
+  { id: "hypotheses", name: "Deeper hypotheses" },
+  { id: "situations", name: "Work events" },
 ];
 
 export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model }) {
