@@ -1,0 +1,4 @@
+MINDPRINT release marker: council-context-20261102-v1
+Feature: Council chat context uploads.
+Formats: PDF, TXT, Markdown, CSV, JSON.
+This marker contains no workspace, user, document, credential or environment data.
