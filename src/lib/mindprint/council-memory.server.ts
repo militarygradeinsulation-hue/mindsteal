@@ -1,5 +1,5 @@
 import { getGateUser } from "../gate.server";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
 import type { Mindprint } from "./types";
 import { retrieveCouncilEvidence, sanitizeCouncilMemories, selectCouncilMemories } from "./council-memory";
 
@@ -7,6 +7,7 @@ import { retrieveCouncilEvidence, sanitizeCouncilMemories, selectCouncilMemories
 export async function councilMemoryBrief(question: string): Promise<string> {
   const owner = await getGateUser();
   if (!owner) return "";
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("mindprint_vault")
     .select("state").eq("id", owner).maybeSingle();
   if (error || !data?.state) return "";
