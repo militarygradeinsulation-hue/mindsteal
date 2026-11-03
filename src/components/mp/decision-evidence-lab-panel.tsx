@@ -75,7 +75,7 @@ function deleteCase(mpId: string, caseId: string) {
   }));
   audit("Deleted professional decision case", mpId);
 }
-export function DecisionEvidenceLabPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
+export function DecisionEvidenceLabPanel({ mp, model, expanded = false, readOnly = false }: { mp: Mindprint; model: Model; expanded?: boolean; readOnly?: boolean }) {
   const lab = useMemo(() => buildDecisionLab(mp, model), [mp, model]);
   const [tab, setTab] = useState<Tab>("Hypothesis stress test");
   const [form, setForm] = useState<CaseFields>(empty);
@@ -92,6 +92,7 @@ export function DecisionEvidenceLabPanel({ mp, model, expanded = false }: { mp: 
     setTab("Decision ledger");
   };
   const save = () => {
+    if (readOnly) return;
     if (!authorized) { setMessage("Confirm that you are authorized to record this professional decision."); return; }
     if (!form.title.trim() || !form.decision.trim()) {
       setMessage("Add a decision title and what actually happened."); return;
@@ -154,11 +155,11 @@ export function DecisionEvidenceLabPanel({ mp, model, expanded = false }: { mp: 
       {!!lab.cases.length && <div className="space-y-3">{lab.cases.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c => <article className="rounded border border-line p-3" key={c.id}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0"><h3 className="font-medium">{c.title}</h3><p className="font-mono text-[11px] text-fg-muted">{c.date || "Date not recorded"} · User-entered professional decision</p></div>
-          <div className="no-print flex gap-2">
+          {!readOnly && <div className="no-print flex gap-2">
             <button type="button" className="rounded border border-line px-2 py-1 text-xs text-amber" onClick={() => { load(c); setMessage(""); }}>Edit</button>
             <button type="button" className="rounded border border-line px-2 py-1 text-xs text-fg-muted" aria-label={"Delete " + c.title}
               onClick={() => { if (window.confirm("Delete this decision record?")) { deleteCase(mp.id, c.id); if (editId===c.id) reset(); } }}><Trash2 className="h-3.5 w-3.5"/></button>
-          </div>
+          </div>}
         </div>
         <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
           {[["Context",c.situation],["Alternatives",c.alternatives],["Constraints",c.constraints],["Reason documented",c.reason],["Actual decision",c.decision],["Observed outcome",c.outcome]]
@@ -167,7 +168,7 @@ export function DecisionEvidenceLabPanel({ mp, model, expanded = false }: { mp: 
         <DecisionTrace record={c} />
         {!!c.evidenceUrl && <a className="mt-3 block break-all text-xs text-amber underline" href={c.evidenceUrl} target="_blank" rel="noreferrer">Open user supplied source reference</a>}
       </article>)}</div>}
-      <form className="no-print mt-5 space-y-3 border-t border-line pt-4" onSubmit={e=>{e.preventDefault();save();}}>
+      {!readOnly && <form className="no-print mt-5 space-y-3 border-t border-line pt-4" onSubmit={e=>{e.preventDefault();save();}}>
         <div className="flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-sm font-medium"><Plus className="h-4 w-4 text-amber"/>{editId ? "Edit professional decision" : "Record professional decision"}</h3>
           {!!editId && <button type="button" className="text-xs text-amber underline" onClick={reset}>Cancel edit</button>}
@@ -185,7 +186,7 @@ export function DecisionEvidenceLabPanel({ mp, model, expanded = false }: { mp: 
         </label>
         <button className="inline-flex items-center gap-2 rounded border border-amber px-3 py-2 text-xs text-amber hover:bg-amber/10" type="submit"><ShieldCheck className="h-4 w-4"/>{editId ? "Save changes" : "Add decision to casebook"}</button>
         {message && <p aria-live="polite" className="text-xs text-fg-muted">{message}</p>}
-      </form>
+      </form>}
     </section>}
     {(expanded || tab === "Source independence") && <section role="tabpanel" className="mt-4">${expanded && <h3 className="mb-3 text-lg font-medium">Source independence</h3>}
       <p className="mb-4 text-xs leading-5 text-fg-muted">Publisher domain and identical cited text create potential source families. Multiple websites quoting the same passage do not count as independent evidence. Groups are heuristic, not verified syndication networks.</p>
