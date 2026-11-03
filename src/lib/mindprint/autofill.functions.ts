@@ -171,6 +171,19 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
   return JSON.parse(out) as Raw;
 }
 
+/** Research a known professional even when no LinkedIn URL exists. */
+export const autoResearchPerson = createServerFn({ method: "POST" })
+  .validator((d) => z.object({
+    url: z.string().trim().max(500).optional().default(""),
+    name: z.string().trim().min(5).max(120),
+    company: z.string().trim().max(120).optional().default(""),
+  }).parse(d))
+  .handler(async ({ data }): Promise<AutofillResult> => {
+    const { getGateUser } = await import("../gate.server");
+    if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company });
+  });
+
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   .validator((d) => z.object({
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
@@ -410,8 +423,10 @@ export const fetchPublicCandidateText = createServerFn({ method: "POST" })
     const safe = new URL(data.url);
     if (safe.protocol !== "https:" || safe.username || safe.password || safe.port)
       return { ok: false, text: "", error: "A public HTTPS profile URL is required." };
+    const viaCrawl = await aetherisCrawlText(safe.href);
+    if (viaCrawl) return { ok: true, text: viaCrawl.slice(0, 12000) };
     const ring = keyRing();
-    if (!ring.keys.length) return { ok: false, text: "", error: "Automatic page retrieval is unavailable. Open the source and paste its attributable text." };
+    if (!ring.keys.length) return { ok: false, text: "", error: "Aetheris Crawl could not retrieve this page and Firecrawl is not configured. Open the source and paste attributable text." };
     for (let i = 0; i < ring.keys.length; i++) {
       const ctrl = new AbortController();
       const timeout = setTimeout(() => ctrl.abort(), 14000);
