@@ -49,6 +49,14 @@ export function publicSharePerson(person: Mindprint): Mindprint {
   return {
     ...person,
     aboutMe: undefined,
+    assignee: undefined,
+    folder: undefined,
+    tags: [],
+    favorite: false,
+    pinned: false,
+    crmStatus: "not_synced",
+    stakeholderRole: "Unassigned",
+    stakeholderRoleSource: undefined,
     decisionCases: [],
     sources: person.sources.filter(s => sourceIds.has(s.id)),
     evidence: person.evidence.filter(e => sourceIds.has(e.sourceId)),
@@ -58,7 +66,7 @@ export function publicSharePerson(person: Mindprint): Mindprint {
 
 /** Server-only lookup. An anonymous visitor presents a 256-bit capability
  * token, not a Mindprint ID or gate cookie. No other vault fields are returned. */
-export const readSharedIntelReport = createServerFn({ method: "GET" })
+export const readSharedIntelReport = createServerFn({ method: "POST" })
   .inputValidator((d: { token: string }) => ({ token: z.string().max(340).parse(d.token) }))
   .handler(async ({ data }) => {
     const owner = ownerFromShareToken(data.token);
