@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pdfFileName, reportPdfFile, reportPrintUrl } from "./report-mobile-export";
+import { pdfFileName, reportPdfFile, reportPdfBytes, reportPrintUrl } from "./report-mobile-export";
 
 describe("installed app report exports", () => {
   it("uses a separate printable URL without losing the report identifier", () => {
@@ -12,6 +12,32 @@ describe("installed app report exports", () => {
     expect(file.type).toBe("application/pdf");
     expect(file.name).toBe("mindprint-Example-Subject.pdf");
     expect(file.size).toBeGreaterThan(300);
+  });
+
+  it("creates multiple readable pages with distinct headings and line spacing", () => {
+    const bytes = reportPdfBytes([
+      { kind: "title", text: "Quick Mindprint Summary" },
+      { kind: "heading", text: "Decision Patterns" },
+      ...Array.from({ length: 110 }, (_, i) => ({
+        kind: "body" as const,
+        text: "Evidence " + i + ": This section explains observed professional material with enough words to wrap and still be readable on paper.",
+      })),
+    ], "Example Subject");
+    const pdf = new TextDecoder().decode(bytes);
+    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+    expect(pdf).toContain("/BaseFont /Helvetica-Bold");
+    expect(pdf).toContain("Quick Mindprint Summary");
+    expect(pdf).toContain("Decision Patterns");
+    expect(Number(pdf.match(/\\/Count (\\d+)/)?.[1])).toBeGreaterThan(1);
+    const match = pdf.match(/startxref\\n(\\d+)\\n/);
+    expect(match).not.toBeNull();
+    expect(pdf.slice(Number(match![1]), Number(match![1]) + 4)).toBe("xref");
+  });
+  it("keeps punctuation escaped within valid PDF literals", () => {
+    const bytes = reportPdfBytes([{ kind: "body", text: 'ROI (measured) \\ validated \\ "verified"' }], "A & B");
+    const pdf = new TextDecoder().decode(bytes);
+    expect(pdf).toContain("ROI \\\\(measured\\\\)");
+    expect(pdf).toContain("endstream");
   });
   it("safe filenames do not include traversal characters", () => {
     expect(pdfFileName("../Some / Person")).not.toContain("../");
