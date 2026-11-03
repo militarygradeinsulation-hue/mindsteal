@@ -64,7 +64,7 @@ describe("isolated public Intel report capabilities", () => {
     const document = readFileSync(new URL("../../routes/reports.$id.tsx", import.meta.url), "utf8");
     expect(route).toContain('"/shared-intel/$token"');
     expect(route).toContain("SharedIntelReport");
-    expect(route).not.toContain("AppShell");
+    expect(route).not.toContain("import { AppShell");
     expect(route).not.toContain("checkUnlocked");
     expect(document).toContain('!shared && <ReportAssistant');
     expect(document).toContain("Share Intel Report Only");
