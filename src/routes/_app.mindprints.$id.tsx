@@ -55,6 +55,7 @@ function Profile() {
   const [researching, setResearching] = useState(false);
   const research = useServerFn(autoResearchPerson);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
+  const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
@@ -140,6 +141,7 @@ function Profile() {
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>
+              <button className={cn(btnGhost, "justify-center")} onClick={() => latestIntelReport ? navigate({ to: "/reports/$id", params: { id: latestIntelReport.id } }) : report("intel")} title="Open the Intel report to create a private, expiring report-only link"><Share2 className="h-4 w-4 shrink-0" />Share Intel Report</button>
             </div>
           </div>
         </div>
