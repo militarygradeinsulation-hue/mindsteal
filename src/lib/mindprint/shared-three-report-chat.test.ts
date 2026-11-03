@@ -38,6 +38,13 @@ describe("shared report three-view and simulated subject chat", () => {
     expect(chat).toContain('scope === "shared" && (councilRoles.length || personIds.length');
     expect(chat).toContain("publicSharePerson(approved.person)");
   });
+  it("uses the same token-scoped identity to initialize shared chat and render its conversation", () => {
+    const ui = read("../../components/mp/report-assistant.tsx");
+    expect(ui).toContain('const identity = scope + ":" + reportId + (scope === "shared" ? ":" + token?.slice(-12) : "");');
+    expect(ui).toContain('setInitial({ identity, messages: readHistory(scope, reportId, token) });');
+    expect(ui).toContain("initial.identity !== identity");
+    expect(ui).not.toContain('setInitial({ identity: scope + ":" + reportId,');
+  });
   it("uses a labeled, first-person report simulation and session-only conversations", () => {
     const chat = read("./report-chat.server.ts");
     const ui = read("../../components/mp/report-assistant.tsx");
