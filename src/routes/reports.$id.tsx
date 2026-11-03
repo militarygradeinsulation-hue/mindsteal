@@ -182,6 +182,7 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
   const rep = shared?.report ?? localReport;
   const mp = shared?.mp ?? localMp;
   const about = useStore((s) => s.settings.aboutMe);
+  const currentShares = useStore((state) => state.shares);
   // Never invoke print while the installed app is still hydrating the report.
   // This includes the complete Intel appendix and print-only chart data.
   const autoPrintStarted = useRef(false);
@@ -270,7 +271,7 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not revoke access."); }
     finally { setShareBusy(false); }
   };
-  const reportShares = useStore((state) => state.shares).filter(s => s.reportId === id && !s.revokedAt);
+  const reportShares = currentShares.filter(s => s.reportId === id && !s.revokedAt);
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
