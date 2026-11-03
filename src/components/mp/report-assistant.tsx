@@ -76,7 +76,7 @@ export function ReportChatPanel({
 }) {
   const identity = scope + ":" + reportId + (scope === "shared" ? ":" + token?.slice(-12) : "");
   const [initial, setInitial] = useState<{ identity: string; messages: UIMessage[] } | null>(null);
-  useEffect(() => { setInitial({ identity: scope + ":" + reportId, messages: readHistory(scope, reportId, token) }); }, [scope, reportId, token]);
+  useEffect(() => { setInitial({ identity, messages: readHistory(scope, reportId, token) }); }, [identity, scope, reportId, token]);
   return <section className="flex h-full min-h-0 flex-col overflow-hidden bg-[#080808] text-white" aria-label={"Ask this report about " + subject}>
     <header className="flex shrink-0 items-center gap-3 border-b border-[#6b442e] bg-[#111] px-4 py-4">
       <div className="flex size-10 shrink-0 items-center justify-center border border-[#a16b47] text-[#e2a277]"><FileQuestion className="size-5" /></div>
