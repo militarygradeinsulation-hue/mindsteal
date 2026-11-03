@@ -63,6 +63,21 @@ function ReportHeading({ n, t, active, paused, onListen }: { n: string; t: strin
   </div>;
 }
 
+/** Disclosures live throughout nested report components. Open every one before
+ * reading/printing the Intel Report; do not change interaction in normal reports. */
+function IntelDetailsExpander() {
+  useEffect(() => {
+    const expand = () => document.querySelectorAll<HTMLDetailsElement>(".ms-intel-report .ms-report-body details").forEach(node => { node.open = true; });
+    expand();
+    const observer = new MutationObserver(() => expand());
+    const root = document.querySelector(".ms-intel-report .ms-report-body");
+    if (root) observer.observe(root, { childList: true, subtree: true });
+    window.addEventListener("beforeprint", expand);
+    return () => { observer.disconnect(); window.removeEventListener("beforeprint", expand); };
+  }, []);
+  return null;
+}
+
 function speechParts(text: string) {
   const sentences = text.replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
   const parts: string[] = [];
@@ -207,6 +222,7 @@ function Report() {
             <button type="button" className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
           </>}
         </div>
+        {intel && <IntelDetailsExpander />}
         {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">Intel Report includes all research chapters, source evidence, expanded reasoning, charts and available subpages. Use Print / Save PDF or Open Print View for the full visual layout. Save Text PDF exports readable text only.</p>}
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
