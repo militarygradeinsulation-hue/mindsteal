@@ -1054,3 +1054,73 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     border-left: 2px solid #9d6335 !important;
   }
 }
+
+
+/* Intel print is a designed intelligence dossier, not DOM text extraction.
+   Native PDF printing retains SVG charts, proof cards, borders and sources.
+   This editorial paper palette avoids an ink-heavy black background. */
+@media print {
+  .ms-intel-report .ms-report-body {
+    font-family: Arial, Helvetica, sans-serif !important;
+  }
+  .ms-intel-report .ms-report-body .ms-report-page {
+    border-top: 4px solid #8b5026 !important;
+    background: #ffffff !important;
+  }
+  .ms-intel-report .ms-report-body .ms-report-heading {
+    display: flex !important;
+    align-items: baseline !important;
+    gap: 4mm !important;
+    border-bottom: 1.5px solid #8b5026 !important;
+    margin-top: 5mm !important;
+    margin-bottom: 5mm !important;
+    padding-bottom: 2mm !important;
+    break-after: avoid-page !important;
+  }
+  .ms-intel-report .ms-report-body .ms-report-heading h2 {
+    color: #24201d !important;
+    font-weight: 650 !important;
+    letter-spacing: -.02em !important;
+  }
+  .ms-intel-report .ms-report-body :where(.ms-surface,.ms-report-evidence-card,.ms-report-signal-card,.ms-report-interpretation,.ms-recess) {
+    background: #faf8f5 !important;
+    border: 1px solid #d8cdc2 !important;
+    border-radius: 3px !important;
+    padding: 3mm !important;
+    box-shadow: none !important;
+  }
+  .ms-intel-report .ms-report-body .ms-intel-why {
+    border-left: 2px solid #8b5026 !important;
+    background: #fbf8f4 !important;
+    margin: 3mm 0 !important;
+    padding: 3mm !important;
+  }
+  .ms-intel-report .ms-report-body :where(.eyebrow,.ms-eyebrow) {
+    color: #86502b !important;
+    font-weight: 700 !important;
+    letter-spacing: .12em !important;
+  }
+  .ms-intel-report .ms-report-body :where(svg,.recharts-wrapper,.ms-report-chart,.ms-report-graph) {
+    visibility: visible !important;
+    opacity: 1 !important;
+    break-inside: avoid-page !important;
+  }
+  .ms-intel-report .ms-report-body :where(.recharts-responsive-container,.recharts-surface) {
+    display: block !important;
+    overflow: visible !important;
+    max-width: 100% !important;
+  }
+  .ms-intel-report .ms-report-body :where(.ms-report-chart,.ms-report-graph) {
+    margin: 3mm 0 5mm !important;
+  }
+  .ms-intel-report .ms-report-body .ms-report-chart-print-data,
+  .ms-intel-report .ms-report-body .ms-report-graph-print-index {
+    background: #f8f5f1 !important;
+    padding: 2mm !important;
+    border: 1px solid #e5d9ca !important;
+    font-size: 8.5pt !important;
+  }
+  .ms-intel-report .ms-report-body :where(.ms-report-chart figcaption,.ms-report-evidence-card > div:first-child) {
+    break-after: avoid-page !important;
+  }
+}

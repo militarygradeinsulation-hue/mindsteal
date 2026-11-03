@@ -47,8 +47,10 @@ describe("Intel Report exhaustive view and print", () => {
   it("keeps native visual printing and a separately labeled text-only PDF fallback", () => {
     const source = read("../../routes/reports.$id.tsx");
     const css = read("../../styles.css");
-    expect(source).toContain("Open Print View");
-    expect(source).toContain("Save Reading PDF");
+    expect(source).toContain("Open Browser Print View");
+    expect(source).toContain("Save Visual PDF / Print");
+    expect(source).toContain("Text-only PDF (no charts)");
+    expect(source).toContain("saveVisualPdf");
     expect(source).toContain("printPage");
     expect(css).toContain(".ms-intel-report .ms-intel-why");
     expect(css).toContain("@media print");
