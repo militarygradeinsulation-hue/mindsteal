@@ -296,6 +296,7 @@ function Report() {
             <div className="mt-4 eyebrow mb-1">Blind spots</div><ul className="text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul>
             <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>
           {intel && <>
+            <QuickReportBody mp={mp} />
             <section className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>
             <section className="ms-report-section"><H n="12b" t="Priorities and Professional Focus" /><M.PrioritySignals m={m} /></section>
             <section className="ms-report-section"><H n="12c" t="Friction & Working Differences" /><M.FrictionMap m={m} /></section>
