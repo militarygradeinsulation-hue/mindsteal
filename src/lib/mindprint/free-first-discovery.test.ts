@@ -95,7 +95,7 @@ describe("free first professional source discovery", () => {
     expect(profile).toContain("autoResearchPerson");
     expect(profile).toContain("Auto Research · Web-wide");
     expect(scan).toContain("autoResearchPerson");
-    expect(scan).toContain("LinkedIn is optional");
+    expect(scan).toContain("Paste a LinkedIn profile link to start searching");
     expect(server).toContain("discoverFreeProfessionalSources(person, company)");
     expect(server).toContain("const inexpensive = await aetherisCrawlText(url)");
   });
