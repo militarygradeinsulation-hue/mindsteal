@@ -18,6 +18,7 @@ const method = [
   "Method: Meet -> Investigate -> Fix -> Recover -> Earn the Partnership. Forensic categories: vocabulary friction, brand contradictions, conversion drop-offs, follow-up failures, system disconnects, operational waste, growth ceilings.",
   "Evidence handling: findings cite verifiable records, and recommendations include accountable owners, baseline measurements and practical implementation order. A hypothesis or modeled leak is not a verified financial result.",
   "Research lens: psychology and decisions matter because communication, handoffs and ownership determine whether processes and systems actually produce value.",
+  "Founder-authored operator progression: Demonstrate -> Diagnose -> Arm -> Operate -> Investigate -> Sustain. This describes the forensic operating system; the shorter website journey Meet -> Investigate -> Fix -> Recover -> Earn the Partnership describes the commercial relationship. Do not confuse them.",
 ];
 
 const portfolio = [
