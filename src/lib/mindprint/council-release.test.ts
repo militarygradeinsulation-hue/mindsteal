@@ -84,7 +84,8 @@ describe("Mobile reading-first Council", () => {
   it("starts with member controls collapsed without disabling the council", () => {
     expect(chat).toContain("[councilExpanded, setCouncilExpanded] = useState(false)");
     expect(chat).toContain("[councilOpen, setCouncilOpen] = useState(defaultCouncil)");
-    expect(chat).toContain("councilRoles: councilRef.current ? rolesRef.current : []");
+    expect(chat).toContain("councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : []");
+    expect(chat).toContain("autoCouncil: councilRef.current && autoCouncilRef.current");
     expect(chat).toContain("hidden={readingExpanded || (!councilExpanded && !showMem)}");
   });
   it("expands the same mounted chat and supports keyboard and safe-area handling", () => {
