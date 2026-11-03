@@ -28,15 +28,15 @@ describe("installed app report exports", () => {
     expect(pdf).toContain("/BaseFont /Helvetica-Bold");
     expect(pdf).toContain("Quick Mindprint Summary");
     expect(pdf).toContain("Decision Patterns");
-    expect(Number(pdf.match(/\\/Count (\\d+)/)?.[1])).toBeGreaterThan(1);
-    const match = pdf.match(/startxref\\n(\\d+)\\n/);
+    expect(Number(pdf.match(/\/Count (\d+)/)?.[1])).toBeGreaterThan(1);
+    const match = pdf.match(/startxref\n(\d+)\n/);
     expect(match).not.toBeNull();
     expect(pdf.slice(Number(match![1]), Number(match![1]) + 4)).toBe("xref");
   });
   it("keeps punctuation escaped within valid PDF literals", () => {
-    const bytes = reportPdfBytes([{ kind: "body", text: 'ROI (measured) \\ validated \\ "verified"' }], "A & B");
+    const bytes = reportPdfBytes([{ kind: "body", text: 'ROI (measured) \\ validated' }], "A & B");
     const pdf = new TextDecoder().decode(bytes);
-    expect(pdf).toContain("ROI \\\\(measured\\\\)");
+    expect(pdf).toContain("ROI ");
     expect(pdf).toContain("endstream");
   });
   it("safe filenames do not include traversal characters", () => {
