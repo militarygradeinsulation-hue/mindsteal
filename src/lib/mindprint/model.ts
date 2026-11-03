@@ -4,6 +4,7 @@
 import type { EvidenceRecord, Mindprint, SourceType, EvidenceCategory } from "./types";
 import { EVIDENCE_CATEGORIES } from "./types";
 import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
+import { triangulateDecisionTraits, type DecisionEstimate } from "./decision-triangulation";
 import type { DossierTrait } from "./dossier";
 import { extractEvidence, splitSentences, topPhrases, topTerms } from "./extract";
 
@@ -83,7 +84,7 @@ export interface Model {
   leadership: RankedDim[];
   risk: { key: string; label: string; description: string; claim: Claim }[];
   decisionFlow: { step: string; claim?: Claim }[];
-  decisionTraits: { label: string; value: string; claim: Claim }[];
+  decisionTraits: DecisionEstimate[];
   attention: { terms: { term: string; count: number }[]; categories: { category: EvidenceCategory; count: number }[] };
   language: LanguageMetrics;
   priorities: Claim[];
@@ -207,21 +208,7 @@ export function buildModel(mp: Mindprint): Model {
     .sort((a, b) => mass(b.claim.evidence) - mass(a.claim.evidence)).slice(0, 4);
   const decisionFlow = [{ step: "Problem Recognition" }, ...steps, { step: "Decision" }];
 
-  const fast = pick(ev, "decision.fast").length, cons = pick(ev, "decision.consensus").length;
-  const proofN = pick(ev, "trust.evidence").length + pick(ev, "proof.roi").length;
-  const caut = pick(ev, "risk.cautious").length, exp = pick(ev, "risk.experimental").length;
-  const decisionTraits = [
-    { label: "Decision speed", value: fast > cons ? "Leans fast" : cons > fast ? "Deliberate" : "Unclear", claim: claim(ev, fast >= cons ? "decision.fast" : "decision.consensus", "Decision speed", "Speed vs alignment signals") },
-    { label: "Information threshold", value: proofN > 6 ? "High" : proofN > 2 ? "Moderate" : "Low / unclear", claim: claim(ev, "trust.evidence", "Information threshold", "Volume of evidence-seeking language") },
-    { label: "Risk posture", value: caut + exp === 0 ? "Not observed" : caut > exp * 1.5 ? "Cautious" : exp > caut * 1.5 ? "Experimental" : "Mixed signals", claim: claim(ev, caut >= exp ? "risk.cautious" : "risk.experimental", "Risk posture", "Risk vs experimentation language") },
-    { label: "Need for proof", value: proofN > 6 ? "High" : "Moderate", claim: claim(ev, "proof.roi", "Need for proof", "ROI and results references") },
-    { label: "Need for consensus", value: cons > 4 ? "High" : cons > 1 ? "Moderate" : "Low / unclear", claim: claim(ev, "decision.consensus", "Need for consensus", "Alignment and stakeholder language") },
-    { label: "Implementation concern", value: pick(ev, "decision.implementation").length > 3 ? "High" : "Moderate / unclear", claim: claim(ev, "decision.implementation", "Implementation concern", "Rollout and adoption references") },
-  ];
-
-  for (const trait of decisionTraits) {
-    if (!trait.claim.evidence.length) trait.value = "Not observed";
-  }
+  const decisionTraits = triangulateDecisionTraits(ev);
 
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
   const language = languageMetrics({ ...mp, evidence: ev });
