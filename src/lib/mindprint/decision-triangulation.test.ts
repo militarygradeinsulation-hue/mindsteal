@@ -38,7 +38,7 @@ describe("decision missing-information triangulation", () => {
     const traits = triangulateDecisionTraits([]);
     expect(traits).toHaveLength(6);
     for (const trait of traits) {
-      expect(trait.value).toBe("Insufficient evidence");
+      expect(trait.value).toBe("Not observed");
       expect(trait.supportScore).toBe(0);
       expect(trait.claim.evidence).toHaveLength(0);
     }
