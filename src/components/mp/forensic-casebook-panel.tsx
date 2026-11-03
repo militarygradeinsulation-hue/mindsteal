@@ -121,7 +121,7 @@ export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Min
           onChange={e => setSelected(e.target.value)}>
           <option value="all">All evidence</option>
           {data.hypotheses.map(h => <option key={h.id} value={h.id}>{h.label}</option>)}
-        </select>
+        </select>}
       </div>
       <div className="min-w-0 overflow-x-auto rounded border border-line">
         <table className="w-full min-w-[660px] text-left text-xs">
