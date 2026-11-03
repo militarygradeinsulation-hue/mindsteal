@@ -36,7 +36,7 @@ function Reports() {
   };
   return (
     <div>
-      <PageHeader eyebrow="Reporting" title="Intelligence Reports" description="Every saved version opens in the unified Aetheris design. Previous evidence and report identifiers remain unchanged." actions={<><select className={inputCls + " w-full sm:w-56"} value={sel || all[0]?.mp.id || ""} onChange={(e) => setSel(e.target.value)} aria-label="Mindprint">{all.map(({ mp }) => <option key={mp.id} value={mp.id}>{mp.subject.name}</option>)}</select><button className={btnPrimary} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "quick")}>Quick Report</button><button className={btnGhost} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "full")}>Full Report</button></>} />
+      <PageHeader eyebrow="Reporting" title="Intelligence Reports" description="Every saved version opens in the unified Aetheris design. Previous evidence and report identifiers remain unchanged." actions={<><select className={inputCls + " w-full sm:w-56"} value={sel || all[0]?.mp.id || ""} onChange={(e) => setSel(e.target.value)} aria-label="Mindprint">{all.map(({ mp }) => <option key={mp.id} value={mp.id}>{mp.subject.name}</option>)}</select><button className={btnPrimary} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "quick")}>Quick Report</button><button className={btnGhost} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "full")}>Full Report</button><button className={btnGhost} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "intel")}>Intel Report</button></>} />
       <Panel title="Version history" eyebrow="MINDPRINT / INTELLIGENCE ARCHIVE">
         <div className="space-y-2">
           {reports.map((r) => {
@@ -46,7 +46,7 @@ function Reports() {
               <div key={r.id} className="flex flex-wrap items-center gap-3 border border-white/50 bg-black px-4 py-3 font-mono text-xs transition-colors hover:bg-[#111] hover:border-white">
                 <FileText className="h-4 w-4 text-amber" />
                 <Link to="/reports/$id" params={{ id: r.id }} className="font-medium hover:text-amber">{x.mp.subject.name} — v{r.version}</Link>
-                <span className="border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber">{reportFormat(r) === "quick" ? "Quick Report" : "Full Report"}</span>
+                <span className="border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber">{reportFormat(r) === "quick" ? "Quick Report" : reportFormat(r) === "intel" ? "Intel Report" : "Full Report"}</span>
                 <span className="font-mono text-xs text-fg-dim">{(r.updatedAt ?? r.createdAt).slice(0, 16).replace("T", " ")} UTC</span>
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                   <a href={vaultAskReportUrl(r.id, "")} className="inline-flex items-center gap-1 border border-[#9e6945] px-2 py-1 text-xs text-[#e2a277] hover:bg-[#28190f]" aria-label={"Ask this report about " + x.mp.subject.name}><FileQuestion className="h-3.5 w-3.5" />Ask This Report</a>
