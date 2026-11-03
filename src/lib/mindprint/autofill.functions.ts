@@ -198,7 +198,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
 export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}): Promise<AutofillResult> {
-    const data = { url: /^linkedin\\.com\\/in\\//i.test(inputUrl.trim()) || /^www\\.linkedin\\.com\\/in\\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
+    const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
     if (!ring.keys.length && !freeDiscoveryConfigured()) return empty(
       "No public discovery provider is configured. Add a Brave Search API key or an existing Google search configuration. Aetheris Crawl can extract pages once discovered.");
