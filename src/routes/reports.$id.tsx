@@ -63,6 +63,21 @@ function ReportHeading({ n, t, active, paused, onListen }: { n: string; t: strin
   </div>;
 }
 
+/** Disclosures live throughout nested report components. Open every one before
+ * reading/printing the Intel Report; do not change interaction in normal reports. */
+function IntelDetailsExpander() {
+  useEffect(() => {
+    const expand = () => document.querySelectorAll<HTMLDetailsElement>(".ms-intel-report .ms-report-body details").forEach(node => { node.open = true; });
+    expand();
+    const observer = new MutationObserver(() => expand());
+    const root = document.querySelector(".ms-intel-report .ms-report-body");
+    if (root) observer.observe(root, { childList: true, subtree: true });
+    window.addEventListener("beforeprint", expand);
+    return () => { observer.disconnect(); window.removeEventListener("beforeprint", expand); };
+  }, []);
+  return null;
+}
+
 function speechParts(text: string) {
   const sentences = text.replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
   const parts: string[] = [];
@@ -80,7 +95,7 @@ function speechParts(text: string) {
 
 function Report() {
   const { id } = Route.useParams();
-  useEffect(() => { hydrateStore(); autoPrint(); }, []);
+  useEffect(() => { hydrateStore(); }, []);
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
@@ -144,6 +159,17 @@ function Report() {
   const rep = useStore((s) => s.reports.find((r) => r.id === id));
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
   const about = useStore((s) => s.settings.aboutMe);
+  // Never invoke print while the installed app is still hydrating the report.
+  // This includes the complete Intel appendix and print-only chart data.
+  const autoPrintStarted = useRef(false);
+  useEffect(() => {
+    if (!rep || !mp || autoPrintStarted.current || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("print") !== "1") return;
+    autoPrintStarted.current = true;
+    const timer = window.setTimeout(() => autoPrint(), 550);
+    return () => window.clearTimeout(timer);
+  }, [rep, mp]);
+
   // Report evidence lives in the access-code owner's vault. Flush the latest
   // version before opening the assistant so it cannot answer from stale data.
   const openAskReport = useCallback(async () => {
@@ -187,11 +213,12 @@ function Report() {
   const why = whyEngine(m, mp, mp.aboutMe ?? about);
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
   const quick = reportFormat(rep) === "quick";
+  const intel = reportFormat(rep) === "intel";
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
-    <ExplainProvider>
-      <div className="ms-report min-h-screen bg-black text-white">
+    <ExplainProvider expanded={intel}>
+      <div className={cn("ms-report min-h-screen bg-black text-white", intel && "ms-intel-report")}>
         <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
@@ -200,15 +227,17 @@ function Report() {
           <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
           {installed ? <>
             <a className={btnGhost} href={typeof window !== "undefined" ? reportPrintUrl(window.location.href) : "#"} target="_blank" rel="noopener noreferrer" aria-label="Open printable report in browser"><Printer className="h-4 w-4" />Open Print View</a>
-            <button type="button" className={btnPrimary} disabled={pdfSaving} onClick={() => { void savePdf(); }}><Download className="h-4 w-4" />{pdfSaving ? "Preparing…" : "Save PDF"}</button>
+            <button type="button" className={btnPrimary} disabled={pdfSaving} onClick={() => { void savePdf(); }}><Download className="h-4 w-4" />{pdfSaving ? "Preparing…" : intel ? "Save Text PDF" : "Save PDF"}</button>
           </> : <>
-            <button type="button" className={btnGhost} onClick={() => { void savePdf(); }} disabled={pdfSaving}><Download className="h-4 w-4" />Save PDF</button>
+            <button type="button" className={btnGhost} onClick={() => { void savePdf(); }} disabled={pdfSaving}><Download className="h-4 w-4" />{intel ? "Save Text PDF" : "Save PDF"}</button>
             <button type="button" className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
           </>}
         </div>
+        {intel && <IntelDetailsExpander />}
+        {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">Intel Report includes all research chapters, source evidence, expanded reasoning, charts and available subpages. Use Print / Save PDF or Open Print View for the full visual layout. Save Text PDF exports readable text only.</p>}
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
-            <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
+            <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : intel ? "MINDPRINT / INTEL REPORT · COMPLETE EVIDENCE EDITION" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
             <div>
               <div className="eyebrow">Subject</div>
               <div className="mt-3 flex flex-wrap items-end gap-5">
@@ -247,9 +276,9 @@ function Report() {
           {quick ? <QuickReportBody mp={mp} /> : <>
           <section className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
           {mp.dossier && <section className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
-          <section className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} /></section>
-          <section className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} /></section>
-          <section className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} /></section>
+          <section className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} expanded={intel} /></section>
+          <section className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
+          <section className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} /></section>
 
           {m.evidenceCount > 0 && <section className="ms-report-section">
             <H n="01c" t="Evidence Visualization" />
@@ -277,6 +306,16 @@ function Report() {
           <section className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
             <div className="mt-4 eyebrow mb-1">Blind spots</div><ul className="text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul>
             <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>
+          {intel && <>
+            <QuickReportBody mp={mp} />
+            <section className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>
+            <section className="ms-report-section"><H n="12b" t="Priorities and Professional Focus" /><M.PrioritySignals m={m} /></section>
+            <section className="ms-report-section"><H n="12c" t="Friction & Working Differences" /><M.FrictionMap m={m} /></section>
+            <section className="ms-report-section"><H n="12d" t="Risk, Change & Implementation" /><M.RiskChange m={m} /></section>
+            <section className="ms-report-section"><H n="12e" t="Leadership & Collaboration Signals" /><M.LeadershipSignals m={m} /></section>
+            <section className="ms-report-section"><H n="12f" t="Contradictions and Alternative Explanations" /><M.ContradictionEngine m={m} /></section>
+            <section className="ms-report-section"><H n="12g" t="Proof Preferences" /><M.ProofPreferences m={m} /></section>
+          </>}
           <section className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
           </>}
         </div>

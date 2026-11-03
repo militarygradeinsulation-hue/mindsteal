@@ -34,7 +34,7 @@ export type AnalysisPipelineSummary = {
   name: string;
   depth: string;
   goal: string;
-  format: "Quick" | "Full";
+  format: "Quick" | "Full" | "Intel";
   sourceCount: number;
   evidenceCount: number;
   sourceTypeCount: number;
@@ -66,7 +66,7 @@ export function analysisPipelineSummary(
   const textSegments = sources.reduce((n, s) => n + s.text.split(/[.!?\n]+/).filter(x => x.trim().length > 0).length, 0);
   const availableThinking = model.thinking.filter(d => d.claim.evidence.length > 0).length;
   const contradictions = model.contradictions.length;
-  const format = report.format === "quick" ? "Quick" : "Full";
+  const format = report.format === "quick" ? "Quick" : report.format === "intel" ? "Intel" : "Full";
   const details: { purpose: string; result: string; status: PipelineStatus }[] = [
     {
       purpose: "Identify the person and accept available professional source material.",

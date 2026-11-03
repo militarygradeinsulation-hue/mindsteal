@@ -18,7 +18,7 @@ const groups: { id: ThinkingLayer; name: string }[] = [
   { id: "situations", name: "Work events" },
 ];
 
-export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model }) {
+export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
   const result = useMemo(() => buildThinkingGraph(mp, model), [mp, model]);
   const pos = useMemo(() => layout(result.graph, 200), [result.graph]);
   const canvas = useRef<CanvasHandle>(null);
@@ -78,10 +78,29 @@ export function ThinkingGraphPanel({ mp, model }: { mp: Mindprint; model: Model 
         {detail.layer !== "root" && <p className="mt-4 text-xs text-fg-dim">These are working hypotheses based on observable evidence. Interview examples and observed decisions can confirm or challenge them.</p>}
       </section>
     </div>
+    {expanded && <section className="ms-intel-graph-details mt-7 border-t border-line pt-5" aria-label="Every thinking graph node and cited rationale">
+      <h3 className="mb-2 text-lg font-medium">Complete node-by-node reasoning and evidence</h3>
+      <p className="mb-4 text-xs leading-5 text-fg-muted">All node details are printed below the graph, including source citations, alternative explanations and unknowns. Links mean common source passages, not proven causation.</p>
+      <div className="space-y-4">{result.graph.nodes.filter(node => node.id !== root).map(node => {
+        const entry = result.details[node.id];
+        if (!entry) return null;
+        return <article key={node.id} className="rounded border border-line p-3">
+          <div className="text-[10px] font-mono uppercase text-amber">{entry.layer} · {entry.evidenceCount} cited passages · {entry.sourceCount} sources</div>
+          <h4 className="mt-1 text-sm font-semibold">{entry.label}</h4>
+          <p className="mt-2 text-sm leading-5 text-fg-muted">{entry.interpretation}</p>
+          {entry.confidence != null && <p className="mt-1 text-xs text-fg-dim">Evidence confidence: {entry.confidence}/100 — not personality certainty.</p>}
+          {entry.citations.map((citation, i) => <div key={citation.key + ":" + i} className="mt-2 border-l-2 border-amber/40 pl-2 text-xs leading-5">
+            <p className="whitespace-pre-wrap break-words">“{readableReportEvidence(citation.excerpt)}”</p>
+            {citation.url?.startsWith("https://") ? <a href={citation.url} target="_blank" rel="noreferrer" className="break-all text-amber underline">{citation.source}</a> : <span className="text-fg-dim">{citation.source}</span>}
+          </div>)}
+          {entry.whatWouldChange && <p className="mt-2 text-xs text-fg-muted">Could change this interpretation: {entry.whatWouldChange}</p>}
+        </article>;
+      })}</div>
+    </section>}
     {model.friction.some(x => x.claim.evidence.length > 0) && <div className="mt-5 border-t border-line pt-4">
       <h3 className="font-medium">Situational friction to test</h3>
       <p className="mt-1 text-xs text-fg-muted">Conditional workplace examples based on communication samples. Not emotional triggers, diagnoses or predictions about personal life.</p>
-      <div className="mt-3 grid gap-3 md:grid-cols-3">{model.friction.filter(x => x.claim.evidence.length > 0).slice(0, 3).map(item => <article key={item.label} className="rounded border border-line p-3 text-xs">
+      <div className="mt-3 grid gap-3 md:grid-cols-3">{model.friction.filter(x => x.claim.evidence.length > 0).slice(0, expanded ? undefined : 3).map(item => <article key={item.label} className="rounded border border-line p-3 text-xs">
         <div className="font-medium text-amber">{item.label}</div>
         <p className="mt-2 text-fg-muted">Scenario: {item.example}</p>
         <p className="mt-2 text-fg-muted">Possible friction: {item.why}</p>

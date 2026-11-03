@@ -75,7 +75,7 @@ function deleteCase(mpId: string, caseId: string) {
   }));
   audit("Deleted professional decision case", mpId);
 }
-export function DecisionEvidenceLabPanel({ mp, model }: { mp: Mindprint; model: Model }) {
+export function DecisionEvidenceLabPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
   const lab = useMemo(() => buildDecisionLab(mp, model), [mp, model]);
   const [tab, setTab] = useState<Tab>("Hypothesis stress test");
   const [form, setForm] = useState<CaseFields>(empty);
@@ -134,7 +134,7 @@ export function DecisionEvidenceLabPanel({ mp, model }: { mp: Mindprint; model: 
         onClick={() => setTab(name)}
         className={"rounded border px-3 py-2 text-xs " + (tab===name ? "border-amber text-amber" : "border-line text-fg-muted hover:text-fg")}>{name}</button>)}
     </div>
-    {tab === "Hypothesis stress test" && <section role="tabpanel" className="mt-4">
+    {(expanded || tab === "Hypothesis stress test") && <section role="tabpanel" className="mt-4">${expanded && <h3 className="mb-3 text-lg font-medium">Hypothesis stress test</h3>}
       <p className="mb-4 text-xs leading-5 text-fg-muted">Research principle: look for explanations besides personality, and ask what would prove the preferred explanation wrong. A matched phrase does not establish a cause.</p>
       <div className="grid gap-3 md:grid-cols-2">{lab.challenges.map(h => <article className="rounded border border-line p-4" key={h.id}>
         <h3 className="text-sm font-medium text-amber">{h.statement}</h3>
@@ -149,7 +149,7 @@ export function DecisionEvidenceLabPanel({ mp, model }: { mp: Mindprint; model: 
         </div>
       </article>)}</div>
     </section>}
-    {tab === "Decision ledger" && <section role="tabpanel" className="mt-4">
+    {(expanded || tab === "Decision ledger") && <section role="tabpanel" className="mt-4">${expanded && <h3 className="mb-3 text-lg font-medium">Decision ledger</h3>}
       <p className="mb-3 text-xs leading-5 text-fg-muted">Voluntarily record an authorized professional decision, the contemporaneous reasons, alternative options, and what happened later. Source links are references, not automatically verified proof. Do not upload sensitive personal details.</p>
       {!!lab.cases.length && <div className="space-y-3">{lab.cases.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c => <article className="rounded border border-line p-3" key={c.id}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -187,7 +187,7 @@ export function DecisionEvidenceLabPanel({ mp, model }: { mp: Mindprint; model: 
         {message && <p aria-live="polite" className="text-xs text-fg-muted">{message}</p>}
       </form>
     </section>}
-    {tab === "Source independence" && <section role="tabpanel" className="mt-4">
+    {(expanded || tab === "Source independence") && <section role="tabpanel" className="mt-4">${expanded && <h3 className="mb-3 text-lg font-medium">Source independence</h3>}
       <p className="mb-4 text-xs leading-5 text-fg-muted">Publisher domain and identical cited text create potential source families. Multiple websites quoting the same passage do not count as independent evidence. Groups are heuristic, not verified syndication networks.</p>
       <div className="space-y-3">{lab.sourceFamilies.map(f => <article key={f.id} className="rounded border border-line p-3">
         <div className="flex flex-wrap justify-between gap-2"><h3 className="text-sm font-medium text-amber">{f.label}</h3>
@@ -198,7 +198,7 @@ export function DecisionEvidenceLabPanel({ mp, model }: { mp: Mindprint; model: 
       </article>)}</div>
       {!lab.sourceFamilies.length && <p className="text-xs text-fg-muted">No source families. Add authorized source material to start reviewing independence.</p>}
     </section>}
-    {tab === "Missing evidence" && <section role="tabpanel" className="mt-4">
+    {(expanded || tab === "Missing evidence") && <section role="tabpanel" className="mt-4">${expanded && <h3 className="mb-3 text-lg font-medium">Missing evidence</h3>}
       <p className="mb-3 text-xs leading-5 text-fg-muted">The highest-value next investigation is often the one that can overturn the current explanation, rather than one more quote that agrees with it.</p>
       <div className="space-y-3">{lab.informationGaps.map((g,i)=><article className="rounded border border-line p-4" key={g.id}>
         <div className="flex items-start justify-between gap-2"><h3 className="text-sm font-medium">{i+1}. {g.title}</h3><span className="font-mono text-[10px] text-amber">{g.value} priority</span></div>

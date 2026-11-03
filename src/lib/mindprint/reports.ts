@@ -35,9 +35,9 @@ export function mergeReports(remote: ReportVersion[], local: ReportVersion[]): R
   return [...reports.values()];
 }
 
-export type ReportFormat = "quick" | "full";
+export type ReportFormat = "quick" | "full" | "intel";
 /** Missing/legacy format always renders the Full Report. */
-export const reportFormat = (r: Pick<ReportVersion, "format">): ReportFormat => r.format === "quick" ? "quick" : "full";
+export const reportFormat = (r: Pick<ReportVersion, "format">): ReportFormat => r.format === "quick" ? "quick" : r.format === "intel" ? "intel" : "full";
 
 /** Append a new report version; never mutates or replaces prior reports or Mindprints. */
 export function addReportVersion(state: AppState, input: { id: string; mindprintId: string; format: ReportFormat; now: string; overall: number; evidenceCount: number }): AppState {
