@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion } from "lucide-react";
+import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
@@ -28,6 +28,7 @@ import { SCORING } from "@/lib/mindprint/scoring";
 import { getState, hydrateStore, useStore } from "@/lib/mindprint/store";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { cn, printPage, autoPrint } from "@/lib/utils";
+import { isInstalledApp, reportPrintUrl, reportTextFromElement, saveReportPdf } from "@/lib/mindprint/report-mobile-export";
 
 export const Route = createFileRoute("/reports/$id")({
   beforeLoad: async ({ location }) => {
@@ -88,6 +89,22 @@ function Report() {
   const askOpening = useRef(false);
   const autoAskId = useRef<string | null>(null);
   const session = useRef(0);
+  const [pdfSaving, setPdfSaving] = useState(false);
+  const installed = typeof window !== "undefined" && isInstalledApp();
+  const savePdf = async () => {
+    if (pdfSaving) return;
+    const report = document.querySelector<HTMLElement>(".ms-report-body");
+    if (!report) { toast.error("Report content is not ready yet."); return; }
+    const reportText = reportTextFromElement(report);
+    if (!reportText) { toast.error("Report content is empty."); return; }
+    setPdfSaving(true);
+    try {
+      const result = await saveReportPdf(reportText, mp?.subject.name ?? "Report");
+      if (result === "downloaded") toast.success("PDF download started. Check Files or Downloads.");
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Could not save PDF. Try Open Print View.");
+    } finally { setPdfSaving(false); }
+  };
   useEffect(() => () => { session.current += 1; window.speechSynthesis?.cancel(); }, [id]);
   const stop = () => { session.current += 1; window.speechSynthesis?.cancel(); setReading(null); setPaused(false); };
   const listen = (section: HTMLElement, key: string) => {
@@ -181,7 +198,13 @@ function Report() {
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
           <button type="button" className={btnGhost} disabled={!!regenerating} aria-busy={regenerating === id} title="Rebuild this report from saved evidence" onClick={() => { stop(); void regenerate(id); }}><RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />{regenerating ? "Regenerating…" : "Regenerate"}</button>
           <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
-          <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
+          {installed ? <>
+            <a className={btnGhost} href={typeof window !== "undefined" ? reportPrintUrl(window.location.href) : "#"} target="_blank" rel="noopener noreferrer" aria-label="Open printable report in browser"><Printer className="h-4 w-4" />Open Print View</a>
+            <button type="button" className={btnPrimary} disabled={pdfSaving} onClick={() => { void savePdf(); }}><Download className="h-4 w-4" />{pdfSaving ? "Preparing…" : "Save PDF"}</button>
+          </> : <>
+            <button type="button" className={btnGhost} onClick={() => { void savePdf(); }} disabled={pdfSaving}><Download className="h-4 w-4" />Save PDF</button>
+            <button type="button" className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
+          </>}
         </div>
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
