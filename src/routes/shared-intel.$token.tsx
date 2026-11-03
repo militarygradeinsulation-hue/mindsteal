@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { registerSharedReportView } from "@/lib/mindprint/report-view-notifications.functions";
 import { ReportChatPanel } from "@/components/mp/report-assistant";
 import type { ReportFormat } from "@/lib/mindprint/reports";
 import { readSharedIntelReport } from "@/lib/mindprint/report-share.functions";
@@ -32,6 +33,24 @@ function Shared() {
   const [format, setFormat] = useState<ReportFormat>("intel");
   const [chatOpen, setChatOpen] = useState(false);
   const { token } = Route.useParams();
+  useEffect(() => {
+    if (!data || typeof window === "undefined") return;
+    // Count a real client-side opening, not crawler metadata or server rendering.
+    // Only an opaque session ID is used; do not collect an IP, name or device fingerprint.
+    const storageKey = "mindprint:report-view:" + token.slice(-20);
+    let visitorSession = "";
+    try {
+      visitorSession = window.sessionStorage.getItem(storageKey) ?? "";
+      if (!visitorSession) {
+        visitorSession = window.crypto.randomUUID().replace(/-/g, "");
+        window.sessionStorage.setItem(storageKey, visitorSession);
+      }
+    } catch { visitorSession = window.crypto.randomUUID().replace(/-/g, ""); }
+    void registerSharedReportView({ data: { token, visitorSession } }).catch(() => {
+      // Tracking errors must never block reading a legitimately shared report.
+    });
+  }, [data, token]);
+
   if (!data) return <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
     <div className="max-w-md border border-[#8b5026] p-8 text-center">
       <h1 className="text-2xl font-semibold">Report unavailable</h1>
