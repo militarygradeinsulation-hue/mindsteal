@@ -366,12 +366,12 @@ function Scan() {
       </Dialog>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <Panel title="Start with a LinkedIn link" eyebrow="01">
+          <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input className={inputCls} placeholder="https://www.linkedin.com/in/…" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runAutofill(); }} aria-label="LinkedIn URL" />
-              <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Autofill"}</button>
+              <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runAutofill(); }} aria-label="Optional LinkedIn URL" />
+              <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
-            <p className="mt-2 text-xs text-fg-dim">Searches public pages about this person and fills in everything below. Only quotes that exist in a real source are kept, each linked to where it came from.</p>
+            <p className="mt-2 text-xs text-fg-dim">Searches public biographies, professional interviews, articles, company websites and other corroborated sources. LinkedIn is optional; enter a full name and company below when available.</p>
             {filled?.ok && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
                 <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
