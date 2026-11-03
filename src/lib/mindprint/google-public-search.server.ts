@@ -10,7 +10,7 @@ import type { PublicSearchHit } from "./public-source-discovery";
 
 export type SearchCandidate = {
   url: string; title: string; snippet: string; platform: string;
-  provider: "google" | "firecrawl"; identityStatus: "unverified";
+  provider: "google" | "firecrawl" | "brave"; identityStatus: "unverified";
 };
 type GoogleResponse = {
   items?: Array<{ link?: string; title?: string; snippet?: string }>;
@@ -52,7 +52,7 @@ export function resultMentionsFullName(hit: Pick<PublicSearchHit, "title" | "des
   return haystack.includes(query);
 }
 export function toPublicResearchCandidates(
-  hits: Array<PublicSearchHit & { provider?: "google" | "firecrawl" }>, limit = 12, fullName?: string,
+  hits: Array<PublicSearchHit & { provider?: "google" | "firecrawl" | "brave" }>, limit = 12, fullName?: string,
 ): SearchCandidate[] {
   const output: SearchCandidate[] = [], seen = new Set<string>();
   if (fullName !== undefined && !identityNameUsable(fullName)) return [];
