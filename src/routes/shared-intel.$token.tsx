@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { ReportChatPanel } from "@/components/mp/report-assistant";
+import type { ReportFormat } from "@/lib/mindprint/reports";
 import { readSharedIntelReport } from "@/lib/mindprint/report-share.functions";
 import { SharedIntelReport } from "./reports.$id";
 
@@ -26,11 +29,33 @@ export const Route = createFileRoute("/shared-intel/$token")({
 
 function Shared() {
   const data = Route.useLoaderData();
+  const [format, setFormat] = useState<ReportFormat>("intel");
+  const [chatOpen, setChatOpen] = useState(false);
+  const { token } = Route.useParams();
   if (!data) return <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
     <div className="max-w-md border border-[#8b5026] p-8 text-center">
       <h1 className="text-2xl font-semibold">Report unavailable</h1>
       <p className="mt-3 text-sm text-white/70">This link has expired, was revoked, or is invalid. Request a new Intel Report link from the sender.</p>
     </div>
   </main>;
-  return <div className="ms-shared-intel"><SharedIntelReport report={data.report} mp={data.mp} /></div>;
+  return <div className="ms-shared-intel min-h-screen bg-black text-white">
+    <nav className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#8b5026] bg-[#111] px-3 py-3 sm:px-6" aria-label="Shared report views">
+      <div className="flex flex-wrap items-center gap-2">
+        {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
+          aria-pressed={format === view} onClick={() => setFormat(view)}
+          className={"min-h-10 border px-3 py-2 font-mono text-xs uppercase tracking-wider " +
+            (format === view ? "border-[#e1a16f] bg-[#3b2719] text-white" : "border-[#594333] text-white/75")}>
+          {view === "quick" ? "Quick Report" : view === "full" ? "Full Report" : "Intel Report"}
+        </button>)}
+      </div>
+      <button type="button" onClick={() => setChatOpen(true)} className="min-h-10 border border-[#e1a16f] bg-[#e1a16f] px-4 py-2 font-mono text-xs font-semibold uppercase text-black">Ask This Report</button>
+    </nav>
+    <div className="no-print border-b border-[#5b3d29] px-4 py-2 text-xs text-white/65">
+      Report-only access · No Mindprint login required · Ask This Report is an AI simulation of {data.mp.subject.name}, not the person's live participation
+    </div>
+    <SharedIntelReport report={data.report} mp={data.mp} format={format} />
+    {chatOpen && <div className="no-print fixed inset-2 z-[90] overflow-hidden border border-[#a16b47] bg-black shadow-2xl sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(760px,calc(100dvh-50px))] sm:w-[min(560px,calc(100vw-40px))]">
+      <ReportChatPanel scope="shared" reportId={data.report.id} subject={data.mp.subject.name} token={token} onClose={() => setChatOpen(false)} />
+    </div>}
+  </div>;
 }

@@ -71,7 +71,7 @@ describe("Council release interface contracts", () => {
   });
   it("retains private-vault authorization and blocks paid-link access to saved people", () => {
     expect(source("./council-participants.server.ts")).toContain('.eq("id", owner)');
-    expect(source("./report-chat.server.ts")).toContain('scope === "paid" && personIds.length');
+    expect(source("./report-chat.server.ts")).toContain('scope !== "vault" && personIds.length');
   });
   it("does not hydrate a different report with the previous report's chat", () => {
     expect(source("../../components/mp/report-assistant.tsx")).toContain("initial.identity !== identity");

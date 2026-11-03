@@ -35,22 +35,22 @@ const SUGGESTIONS: Record<ReportChatMode, string[]> = {
     "What additional information is needed to build a useful personal decision scenario?",
   ],
 };
-function chatKey(scope: ReportChatScope, reportId: string) {
-  return "mindprint:ask-report:" + scope + ":" + reportId;
+function chatKey(scope: ReportChatScope, reportId: string, token?: string) {
+  return "mindprint:ask-report:" + scope + ":" + reportId + (scope === "shared" ? ":" + (token?.slice(-16) ?? "") : "");
 }
 function browserStore(scope: ReportChatScope): Storage | null {
   try {
     if (typeof window === "undefined") return null;
-    return scope === "paid" ? window.sessionStorage : window.localStorage;
+    return scope === "paid" || scope === "shared" ? window.sessionStorage : window.localStorage;
   } catch { return null; }
 }
-function readHistory(scope: ReportChatScope, reportId: string): UIMessage[] {
+function readHistory(scope: ReportChatScope, reportId: string, token?: string): UIMessage[] {
   try {
-    return sanitizeChatMessages(JSON.parse(browserStore(scope)?.getItem(chatKey(scope, reportId)) ?? "[]"));
+    return sanitizeChatMessages(JSON.parse(browserStore(scope)?.getItem(chatKey(scope, reportId, token)) ?? "[]"));
   } catch { return []; }
 }
-function saveHistory(scope: ReportChatScope, reportId: string, messages: UIMessage[]) {
-  try { browserStore(scope)?.setItem(chatKey(scope, reportId), JSON.stringify(sanitizeChatMessages(messages))); }
+function saveHistory(scope: ReportChatScope, reportId: string, messages: UIMessage[], token?: string) {
+  try { browserStore(scope)?.setItem(chatKey(scope, reportId, token), JSON.stringify(sanitizeChatMessages(messages))); }
   catch { /* Storage may be disabled on mobile or in private browsing. */ }
 }
 class ReportChatBoundary extends Component<{ children: ReactNode; onClose?: () => void }, { failed: boolean }> {
@@ -74,9 +74,9 @@ export function ReportChatPanel({
   scope: ReportChatScope; reportId: string; subject: string;
   token?: string; onClose?: () => void;
 }) {
-  const identity = scope + ":" + reportId;
+  const identity = scope + ":" + reportId + (scope === "shared" ? ":" + token?.slice(-12) : "");
   const [initial, setInitial] = useState<{ identity: string; messages: UIMessage[] } | null>(null);
-  useEffect(() => { setInitial({ identity: scope + ":" + reportId, messages: readHistory(scope, reportId) }); }, [scope, reportId]);
+  useEffect(() => { setInitial({ identity: scope + ":" + reportId, messages: readHistory(scope, reportId, token) }); }, [scope, reportId, token]);
   return <section className="flex h-full min-h-0 flex-col overflow-hidden bg-[#080808] text-white" aria-label={"Ask this report about " + subject}>
     <header className="flex shrink-0 items-center gap-3 border-b border-[#6b442e] bg-[#111] px-4 py-4">
       <div className="flex size-10 shrink-0 items-center justify-center border border-[#a16b47] text-[#e2a277]"><FileQuestion className="size-5" /></div>
@@ -99,7 +99,7 @@ function ReportChatConversation({
   token?: string; initial: UIMessage[];
 }) {
   const [mode, setMode] = useState<ReportChatMode>("report");
-  const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
+  const [mindset, setMindset] = useState<"joseph" | "subject">(scope === "shared" ? "subject" : "joseph");
   const mindsetRef = useRef(mindset);
   mindsetRef.current = mindset;
   const [input, setInput] = useState("");
@@ -123,7 +123,7 @@ function ReportChatConversation({
       return gate ? { "x-mp-gate": gate } : {};
     },
     body: () => ({
-      scope, reportId, token: scope === "paid" ? token : undefined,
+      scope, reportId, token: scope === "paid" || scope === "shared" ? token : undefined,
       mode: modeRef.current,
       mindset: mindsetRef.current,
       councilRoles: councilEnabledRef.current ? councilRef.current : [],
@@ -131,12 +131,12 @@ function ReportChatConversation({
     }),
   }), [scope, reportId, token]);
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({
-    id: "ask-report:" + scope + ":" + reportId,
+    id: "ask-report:" + scope + ":" + reportId + (scope === "shared" ? ":" + token?.slice(-16) : ""),
     messages: initial,
     transport,
   });
   const busy = status === "submitted" || status === "streaming";
-  useEffect(() => { saveHistory(scope, reportId, messages); }, [scope, reportId, messages]);
+  useEffect(() => { saveHistory(scope, reportId, messages, token); }, [scope, reportId, messages, token]);
   const ask = (question: string) => {
     const value = question.trim();
     if (!value || busy || value.length > 2500) return;
@@ -146,18 +146,18 @@ function ReportChatConversation({
   const clear = () => {
     stop();
     setMessages([]);
-    saveHistory(scope, reportId, []);
+    saveHistory(scope, reportId, [], token);
     setInput("");
     inputRef.current?.focus();
   };
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain border-b border-[#3d2c22]">
       <fieldset disabled={busy} className="min-w-0 space-y-2 px-4 py-3 disabled:opacity-70">
-        <div className="flex items-center justify-between gap-2 rounded border border-[#6b442e] p-2 text-xs">
+        {scope === "shared" ? <p className="rounded border border-[#6b442e] p-3 text-xs leading-5 text-white/80">Conversation with a Mindprint AI simulation of {subject}, grounded in this report’s professional evidence. This is not the actual person or a live connection.</p> : <div className="flex items-center justify-between gap-2 rounded border border-[#6b442e] p-2 text-xs">
           <span className="font-mono text-[#e2a277]">THINKING LENS</span>
           <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="rounded border border-[#a16b47] px-3 py-2 text-white hover:bg-[#382217]">{mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Question mode">
+        </div>}
+        {scope !== "shared" && <><div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Question mode">
           {MODE_OPTIONS.map(option => <button key={option.id} type="button" role="tab"
             aria-selected={mode === option.id} title={option.description} onClick={() => setMode(option.id)}
             className={"min-w-0 border px-2 py-2 text-center font-mono text-[10px] uppercase leading-4 transition-colors sm:text-[11px] " +
@@ -173,17 +173,17 @@ function ReportChatConversation({
           <div className="grid grid-cols-2 gap-1.5">{COUNCIL_ROLES.map(role => <button key={role.id} type="button" aria-pressed={councilRoles.includes(role.id)} disabled={!councilRoles.includes(role.id) && councilRoles.length + councilPeople.length >= 5} onClick={() => setCouncilRoles(prev => prev.includes(role.id) ? prev.filter(id => id !== role.id) : prev.length + councilPeople.length < 5 ? [...prev, role.id] : prev)} className={"border p-2 text-left text-[11px] leading-4 disabled:opacity-50 " + (councilRoles.includes(role.id) ? "border-[#e2a277] bg-[#382217] text-white" : "border-[#49352a] text-white/70")}>{role.title}</button>)}</div>
           {councilRoles.length > 0 && <button type="button" onClick={() => setCouncilRoles([])} className="text-[11px] text-[#f4c19e] hover:underline">Clear AI specialists</button>}
           {scope === "vault" && <CouncilPeoplePicker roles={councilRoles} selectedIds={councilPeople} onChange={setCouncilPeople} disabled={busy} />}
-        </div>}
+        </div>}</>}
       </fieldset>
     </div>
     <Conversation className="min-h-0 flex-1">
       <ConversationContent className="gap-4 p-4">
         {!messages.length && <>
           <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Ask about " + subject}
-            description={councilOpen ? "Describe your idea. The selected perspectives will explore it together, grounded in available evidence." : "Grounded in this person's report, with citations and explicit uncertainty."}
+            description={scope === "shared" ? "Explore your professional perspective in a natural, first-person AI conversation. Its answers are hypotheses based on the report, not your actual beliefs." : councilOpen ? "Describe your idea. The selected perspectives will explore it together, grounded in available evidence." : "Grounded in this person's report, with citations and explicit uncertainty."}
             icon={<FileQuestion className="size-8 text-[#e2a277]" />} />
           <div className="grid gap-2">
-            {SUGGESTIONS[mode].map(question => <button key={question} type="button" onClick={() => ask(question)}
+            {(scope === "shared" ? ["What strengths and blind spots should I consider based on this report?", "How might I approach a difficult decision?", "Challenge one of my assumptions based on my professional record."] : SUGGESTIONS[mode]).map(question => <button key={question} type="button" onClick={() => ask(question)}
               className="border border-[#543b2b] bg-[#12100f] p-3 text-left text-xs leading-5 text-white/85 transition-colors hover:border-[#df9c71] hover:bg-[#211710]">
               {question}
             </button>)}
@@ -205,7 +205,7 @@ function ReportChatConversation({
     <div className="shrink-0 space-y-2 border-t border-[#604331] bg-[#0d0b0a] p-3">
       <form onSubmit={event => { event.preventDefault(); ask(input); }} className="flex items-end gap-2">
         <textarea ref={inputRef} rows={2} maxLength={2500} aria-label="Question about this report"
-          placeholder={councilOpen ? "Describe your idea for the council…" : mode === "life" ? "What life decision or scenario should we explore?" : mode === "business" ? "Ask a business forecasting question…" : "Ask a question about this report…"}
+          placeholder={scope === "shared" ? "Talk with your Mindprint perspective…" : councilOpen ? "Describe your idea for the council…" : mode === "life" ? "What life decision or scenario should we explore?" : mode === "business" ? "Ask a business forecasting question…" : "Ask a question about this report…"}
           value={input} onChange={event => setInput(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); ask(input); } }}
           className="min-h-14 min-w-0 flex-1 resize-none border border-[#6b442e] bg-[#171310] p-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#d39266]" />
@@ -213,7 +213,7 @@ function ReportChatConversation({
           : <Button type="submit" disabled={!input.trim()} className="h-14 shrink-0 bg-[#c7814f] px-4 text-black hover:bg-[#e3a777]" aria-label="Send question"><ArrowUp size={18} /></Button>}
       </form>
       <div className="flex items-center justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-1 text-[10px] leading-4 text-white/60"><ShieldCheck size={12} className="shrink-0 text-[#d39266]" />Scenarios are conditional, not predictions or diagnoses.</p>
+        <p className="flex min-w-0 items-center gap-1 text-[10px] leading-4 text-white/60"><ShieldCheck size={12} className="shrink-0 text-[#d39266]" />Simulated professional perspective · not verified private thoughts.</p>
         {messages.length > 0 && <button type="button" onClick={clear} className="flex shrink-0 items-center gap-1 text-[10px] text-[#dba47d] hover:underline"><RotateCcw size={12} />Clear</button>}
       </div>
     </div>

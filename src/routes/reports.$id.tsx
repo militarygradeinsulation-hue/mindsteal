@@ -16,7 +16,7 @@ import { QuickReportBody } from "@/components/mp/quick-report";
 import { ReportAssistant } from "@/components/mp/report-assistant";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
-import { reportFormat } from "@/lib/mindprint/reports";
+import { reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 import { saveVault } from "@/lib/mindprint/vault.functions";
 import { checkUnlocked } from "@/lib/gate.functions";
@@ -102,8 +102,8 @@ function Report() {
 
 /** Reuses exactly the same Intel presentation, but has NO private shell,
  * no gate unlock, no assistant, no report list or editing actions. */
-export function SharedIntelReport({ report, mp }: { report: ReportVersion; mp: Mindprint }) {
-  return <ReportDocument id={report.id} shared={{ report, mp }} />;
+export function SharedIntelReport({ report, mp, format = "intel" }: { report: ReportVersion; mp: Mindprint; format?: ReportFormat }) {
+  return <ReportDocument id={report.id} shared={{ report: { ...report, format }, mp }} />;
 }
 
 function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportVersion; mp: Mindprint } }) {
