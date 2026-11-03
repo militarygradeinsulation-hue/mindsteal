@@ -4,7 +4,7 @@ import type { DossierTrait } from "./dossier";
 
 /** Report chats use only the selected report's saved material, never the whole vault. */
 export type ReportChatMode = "report" | "business" | "life";
-export type ReportChatScope = "vault" | "paid";
+export type ReportChatScope = "vault" | "paid" | "shared";
 export type ReportChatContext = {
   reportId: string;
   subject: string;
