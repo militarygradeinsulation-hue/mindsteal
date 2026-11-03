@@ -86,8 +86,8 @@ export function DecisionArchitecture({ m }: { m: Model }) {
   return (
     <Panel id="decision" eyebrow="03" title="Decision Architecture">
       <ArchitectureInsights items={m.decisionInsights} />
-      <SignalChart title="Decision evidence support" description="Heuristic support for triangulated interpretation, on a 0–100 scale. Not a calibrated probability or measurement of decision quality." rows={m.decisionTraits.filter((d) => d.claim.evidence.length).map((d) => ({ name: d.label, value: d.claim.confidence.score }))} />
-      {!m.decisionInsights.length && !m.decisionTraits.some((d) => d.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported decision patterns yet. Add an interview or meeting transcript describing how they evaluate options, or rescan for additional sources.</p>}
+      <SignalChart title="Decision evidence support" description="Heuristic support for triangulated interpretation, on a 0–100 scale. Not a calibrated probability or measurement of decision quality." rows={m.decisionTraits.filter((d) => d.supportScore > 0).map((d) => ({ name: d.label, value: d.supportScore }))} />
+      {!m.decisionInsights.length && !m.decisionTraits.some((d) => d.supportScore > 0) && <p className="mb-4 text-sm text-fg-muted">No supported decision patterns yet. Add an interview or meeting transcript describing how they evaluate options, or rescan for additional sources.</p>}
       <p className="mb-4 text-xs text-fg-muted">Triangulated hypotheses combine observed professional statements across decision, trust, proof, communication and execution signals. Confidence numbers measure evidence support, not the probability someone will act a particular way.</p>
       {m.decisionFlow.length > 2 && <div className="flex flex-wrap items-center gap-2">
         {m.decisionFlow.map((s, i) => (
@@ -108,10 +108,11 @@ export function DecisionArchitecture({ m }: { m: Model }) {
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2"><span className="text-base font-medium">{d.value}</span><WhyButton claim={d.claim} /></div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">
               <span className="rounded-sm border border-amber/30 px-1.5 py-0.5 text-amber">{d.basis === "triangulated" ? "Triangulated" : d.basis === "direct" ? "Direct signal" : "Unknown"}</span>
-              <span>{d.claim.evidence.length} passages · {d.independentSources} source(s)</span>
+              <span>{d.claim.evidence.length} extracted passages · {d.dossierCitations.length} scan citations · {d.independentSources} source(s)</span>
               {d.supportScore > 0 && <span>{d.supportScore}/100 evidence support</span>}
             </div>
             <p className="mt-2 text-xs leading-5 text-fg-muted">{d.rationale}</p>
+            {d.dossierCitations.length > 0 && <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">Cited scan evidence ({d.dossierCitations.length})</summary><ul className="mt-1 space-y-2">{d.dossierCitations.map((c, i) => <li key={`${d.label}-${i}`} className="border-l border-amber/40 pl-2"><span className="break-words">“{readableReportEvidence(c.text)}”</span> <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber underline">Source</a></li>)}</ul></details>}
             <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">How to verify</summary><p className="mt-1">{d.validationQuestion}</p></details>
           </div>
         ))}
