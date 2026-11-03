@@ -35,8 +35,8 @@ const SUGGESTIONS: Record<ReportChatMode, string[]> = {
     "What additional information is needed to build a useful personal decision scenario?",
   ],
 };
-function chatKey(scope: ReportChatScope, reportId: string) {
-  return "mindprint:ask-report:" + scope + ":" + reportId;
+function chatKey(scope: ReportChatScope, reportId: string, token?: string) {
+  return "mindprint:ask-report:" + scope + ":" + reportId + (scope === "shared" ? ":" + (token?.slice(-16) ?? "") : "");
 }
 function browserStore(scope: ReportChatScope): Storage | null {
   try {
@@ -44,13 +44,13 @@ function browserStore(scope: ReportChatScope): Storage | null {
     return scope === "paid" || scope === "shared" ? window.sessionStorage : window.localStorage;
   } catch { return null; }
 }
-function readHistory(scope: ReportChatScope, reportId: string): UIMessage[] {
+function readHistory(scope: ReportChatScope, reportId: string, token?: string): UIMessage[] {
   try {
-    return sanitizeChatMessages(JSON.parse(browserStore(scope)?.getItem(chatKey(scope, reportId)) ?? "[]"));
+    return sanitizeChatMessages(JSON.parse(browserStore(scope)?.getItem(chatKey(scope, reportId, token)) ?? "[]"));
   } catch { return []; }
 }
-function saveHistory(scope: ReportChatScope, reportId: string, messages: UIMessage[]) {
-  try { browserStore(scope)?.setItem(chatKey(scope, reportId), JSON.stringify(sanitizeChatMessages(messages))); }
+function saveHistory(scope: ReportChatScope, reportId: string, messages: UIMessage[], token?: string) {
+  try { browserStore(scope)?.setItem(chatKey(scope, reportId, token), JSON.stringify(sanitizeChatMessages(messages))); }
   catch { /* Storage may be disabled on mobile or in private browsing. */ }
 }
 class ReportChatBoundary extends Component<{ children: ReactNode; onClose?: () => void }, { failed: boolean }> {
@@ -76,7 +76,7 @@ export function ReportChatPanel({
 }) {
   const identity = scope + ":" + reportId + (scope === "shared" ? ":" + token?.slice(-12) : "");
   const [initial, setInitial] = useState<{ identity: string; messages: UIMessage[] } | null>(null);
-  useEffect(() => { setInitial({ identity: scope + ":" + reportId, messages: readHistory(scope, reportId) }); }, [scope, reportId]);
+  useEffect(() => { setInitial({ identity: scope + ":" + reportId, messages: readHistory(scope, reportId, token) }); }, [scope, reportId, token]);
   return <section className="flex h-full min-h-0 flex-col overflow-hidden bg-[#080808] text-white" aria-label={"Ask this report about " + subject}>
     <header className="flex shrink-0 items-center gap-3 border-b border-[#6b442e] bg-[#111] px-4 py-4">
       <div className="flex size-10 shrink-0 items-center justify-center border border-[#a16b47] text-[#e2a277]"><FileQuestion className="size-5" /></div>
@@ -131,12 +131,12 @@ function ReportChatConversation({
     }),
   }), [scope, reportId, token]);
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({
-    id: "ask-report:" + scope + ":" + reportId,
+    id: "ask-report:" + scope + ":" + reportId + (scope === "shared" ? ":" + token?.slice(-16) : ""),
     messages: initial,
     transport,
   });
   const busy = status === "submitted" || status === "streaming";
-  useEffect(() => { saveHistory(scope, reportId, messages); }, [scope, reportId, messages]);
+  useEffect(() => { saveHistory(scope, reportId, messages, token); }, [scope, reportId, messages, token]);
   const ask = (question: string) => {
     const value = question.trim();
     if (!value || busy || value.length > 2500) return;
@@ -146,7 +146,7 @@ function ReportChatConversation({
   const clear = () => {
     stop();
     setMessages([]);
-    saveHistory(scope, reportId, []);
+    saveHistory(scope, reportId, [], token);
     setInput("");
     inputRef.current?.focus();
   };
