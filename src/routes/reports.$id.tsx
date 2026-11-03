@@ -28,7 +28,7 @@ import { SCORING } from "@/lib/mindprint/scoring";
 import { getState, hydrateStore, useStore } from "@/lib/mindprint/store";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { cn, printPage, autoPrint } from "@/lib/utils";
-import { isInstalledApp, reportPrintUrl, reportTextFromElement, saveReportPdf } from "@/lib/mindprint/report-mobile-export";
+import { isInstalledApp, reportPrintUrl, reportBlocksFromElement, saveReportPdf } from "@/lib/mindprint/report-mobile-export";
 
 export const Route = createFileRoute("/reports/$id")({
   beforeLoad: async ({ location }) => {
@@ -110,11 +110,11 @@ function Report() {
     if (pdfSaving) return;
     const report = document.querySelector<HTMLElement>(".ms-report-body");
     if (!report) { toast.error("Report content is not ready yet."); return; }
-    const reportText = reportTextFromElement(report);
-    if (!reportText) { toast.error("Report content is empty."); return; }
+    const reportBlocks = reportBlocksFromElement(report);
+    if (!reportBlocks) { toast.error("Report content is empty."); return; }
     setPdfSaving(true);
     try {
-      const result = await saveReportPdf(reportText, mp?.subject.name ?? "Report");
+      const result = await saveReportPdf(reportBlocks, mp?.subject.name ?? "Report");
       if (result === "downloaded") toast.success("PDF download started. Check Files or Downloads.");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Could not save PDF. Try Open Print View.");
@@ -218,7 +218,7 @@ function Report() {
 
   return (
     <ExplainProvider expanded={intel}>
-      <div className={cn("ms-report min-h-screen bg-black text-white", intel && "ms-intel-report")}>
+      <div className={cn("ms-report min-h-screen bg-black text-white", intel ? "ms-intel-report" : quick ? "ms-quick-report" : "ms-full-report")}>
         <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
@@ -227,14 +227,14 @@ function Report() {
           <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
           {installed ? <>
             <a className={btnGhost} href={typeof window !== "undefined" ? reportPrintUrl(window.location.href) : "#"} target="_blank" rel="noopener noreferrer" aria-label="Open printable report in browser"><Printer className="h-4 w-4" />Open Print View</a>
-            <button type="button" className={btnPrimary} disabled={pdfSaving} onClick={() => { void savePdf(); }}><Download className="h-4 w-4" />{pdfSaving ? "Preparing…" : intel ? "Save Text PDF" : "Save PDF"}</button>
+            <button type="button" className={btnPrimary} disabled={pdfSaving} onClick={() => { void savePdf(); }}><Download className="h-4 w-4" />{pdfSaving ? "Preparing…" : intel ? "Save Reading PDF" : "Save PDF"}</button>
           </> : <>
-            <button type="button" className={btnGhost} onClick={() => { void savePdf(); }} disabled={pdfSaving}><Download className="h-4 w-4" />{intel ? "Save Text PDF" : "Save PDF"}</button>
+            <button type="button" className={btnGhost} onClick={() => { void savePdf(); }} disabled={pdfSaving}><Download className="h-4 w-4" />{intel ? "Save Reading PDF" : "Save PDF"}</button>
             <button type="button" className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
           </>}
         </div>
         {intel && <IntelDetailsExpander />}
-        {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">Intel Report includes all research chapters, source evidence, expanded reasoning, charts and available subpages. Use Print / Save PDF or Open Print View for the full visual layout. Save Text PDF exports readable text only.</p>}
+        {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">Intel Report includes all research chapters, source evidence, expanded reasoning, charts and available subpages. Use Print / Save PDF or Open Print View for the full visual layout. Save Reading PDF exports readable text only.</p>}
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
             <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : intel ? "MINDPRINT / INTEL REPORT · COMPLETE EVIDENCE EDITION" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
