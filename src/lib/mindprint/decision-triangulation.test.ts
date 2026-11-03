@@ -57,4 +57,19 @@ describe("decision missing-information triangulation", () => {
     expect(traits.find(t => t.label === "Risk posture")?.value).toContain("Mixed");
     expect(traits.find(t => t.label === "Risk posture")?.claim.contradicting.length).toBeGreaterThan(0);
   });
+  it("uses cited dossier interpretations only as a cautious fallback", () => {
+    const dossier = {
+      psychology: { decisionStyle: [{
+        label: "Risk evaluation", explanation: "Risk evaluation and caution appear in documented statements.",
+        confidence: 80, evidence: [{ text: "We run a limited pilot before committing the whole organization.", sourceUrl: "https://example.com/pilot" }],
+      }] },
+    } as unknown as import("./dossier").Dossier;
+    const trait = triangulateDecisionTraits([], dossier).find(t => t.label === "Risk posture")!;
+    expect(trait.basis).toBe("triangulated");
+    expect(trait.value).toContain("Possible");
+    expect(trait.dossierCitations).toHaveLength(1);
+    expect(trait.claim.evidence).toHaveLength(0);
+    expect(trait.supportScore).toBeLessThanOrEqual(55);
+  });
+
 });
