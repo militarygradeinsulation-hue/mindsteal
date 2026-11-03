@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { SEED_STATE } from "./seed";
+import type { AppState, Mindprint, ReportVersion } from "./types";
+import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson } from "./report-share-policy";
+
+const person = {
+  id: "person_1", demo: false, subject: { name: "Example Professional", role: "Advisor", company: "Example Co.", headline: "Advisor" },
+  aboutMe: "Private owner context", assignee: "Private internal owner", folder: "Client folder", favorite: true, pinned: true,
+  tags: ["private"], crmStatus: "synced", stakeholderRole: "Champion",
+  sources: [
+    { id: "source_public", type: "article", text: "Public interview", observationType: "observed" },
+    { id: "source_private", type: "meeting_notes", text: "Private meeting", observationType: "user_provided" },
+  ],
+  evidence: [
+    { id: "ev_public", sourceId: "source_public", rawExcerpt: "Professional public work" },
+    { id: "ev_private", sourceId: "source_private", rawExcerpt: "Private meeting details" },
+  ],
+  snapshots: [{ id: "private" }], decisionCases: [{ id: "private_case" }],
+} as unknown as Mindprint;
+const intel = { id: "report_1", mindprintId: person.id, format: "intel", version: 1 } as ReportVersion;
+const makeState = (token: string, overrides: Record<string, unknown> = {}): AppState => ({
+  ...SEED_STATE, mindprints: [person], reports: [intel],
+  shares: [{ id: "link_1", token, reportId: intel.id, mindprintId: person.id,
+    createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(), ...overrides }],
+});
+
+describe("isolated public Intel report capabilities", () => {
+  it("issues high entropy token with a stable owner hint and rejects malformed tokens", () => {
+    const first = makeReportShareToken("owner");
+    const second = makeReportShareToken("owner");
+    expect(first).not.toBe(second);
+    expect(first.split(".")[1]).toHaveLength(43);
+    expect(ownerFromShareToken(first)).toBe("owner");
+    expect(ownerFromShareToken(first.slice(0, -2))).toBeNull();
+    expect(ownerFromShareToken("owner.report_1")).toBeNull();
+  });
+  it("accepts only matching saved Intel version and the full secret", () => {
+    const token = makeReportShareToken("owner");
+    expect(findShare(makeState(token), token)?.report.id).toBe(intel.id);
+    expect(findShare(makeState(token), makeReportShareToken("owner"))).toBeNull();
+    expect(findShare(makeState(token, { reportId: "somebody_else" }), token)).toBeNull();
+    expect(findShare({ ...makeState(token), reports: [{ ...intel, format: "quick" }] }, token)).toBeNull();
+    expect(findShare({ ...makeState(token), mindprints: [] }, token)).toBeNull();
+  });
+  it("denies expired and revoked links", () => {
+    const token = makeReportShareToken("owner");
+    expect(findShare(makeState(token, { expiresAt: new Date(Date.now() - 1000).toISOString() }), token)).toBeNull();
+    expect(findShare(makeState(token, { revokedAt: new Date().toISOString() }), token)).toBeNull();
+  });
+  it("exports professional report data without unrelated owner or meeting details", () => {
+    const sanitized = publicSharePerson(person);
+    expect(sanitized.subject.name).toBe(person.subject.name);
+    expect(sanitized.evidence.map(e => e.id)).toEqual(["ev_public"]);
+    expect(sanitized.sources.map(s => s.id)).toEqual(["source_public"]);
+    expect(sanitized.decisionCases).toEqual([]);
+    expect(sanitized.snapshots).toEqual([]);
+    expect(sanitized.aboutMe).toBeUndefined();
+    expect(sanitized.assignee).toBeUndefined();
+    expect(sanitized.tags).toEqual([]);
+  });
+  it("public route never loads app shell, workspace gate, or a report assistant", () => {
+    const route = readFileSync(new URL("../../routes/shared-intel.$token.tsx", import.meta.url), "utf8");
+    const document = readFileSync(new URL("../../routes/reports.$id.tsx", import.meta.url), "utf8");
+    expect(route).toContain('"/shared-intel/$token"');
+    expect(route).toContain("SharedIntelReport");
+    expect(route).not.toContain("AppShell");
+    expect(route).not.toContain("checkUnlocked");
+    expect(document).toContain('!shared && <ReportAssistant');
+    expect(document).toContain("Share Intel Report Only");
+  });
+});
