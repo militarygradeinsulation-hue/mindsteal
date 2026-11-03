@@ -5,6 +5,8 @@ import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getGateUser } from "../gate.server";
+import { asState, findShare, ownerFromShareToken, publicSharePerson } from "./report-share-policy";
+import { buildPersonaBrief, subjectRoleplayInstructions } from "./persona-chat";
 import {
   buildPaidReportChatContext, buildVaultReportChatContext,
   findVaultReport, isReportChatMode, reportChatSystemPrompt,
@@ -27,7 +29,7 @@ const paidId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const vaultId = /^[a-z0-9_-]{1,120}$/i;
 const accessToken = /^[a-f0-9]{64}$/i;
 
-type Access = { scope: ReportChatScope; context: ReportChatContext; owner: string };
+type Access = { scope: ReportChatScope; context: ReportChatContext; owner: string; persona?: ReturnType<typeof buildPersonaBrief> };
 
 async function resolveAccess(scope: ReportChatScope, reportId: string, token?: string): Promise<Access | null> {
   if (scope === "paid") {
@@ -42,6 +44,24 @@ async function resolveAccess(scope: ReportChatScope, reportId: string, token?: s
     return {
       scope, owner: "paid:" + reportId + ":" + digest(token),
       context: buildPaidReportChatContext(reportId, data.report_html, data.preview),
+    };
+  }
+
+  if (scope === "shared") {
+    if (!token || token.length > 340 || !vaultId.test(reportId)) return null;
+    const ownerId = ownerFromShareToken(token);
+    if (!ownerId) return null;
+    const { data, error } = await supabaseAdmin.from("mindprint_vault")
+      .select("state").eq("id", ownerId).maybeSingle();
+    if (error) throw new Error("Shared report lookup failed.");
+    const state = asState(data?.state);
+    const approved = state ? findShare(state, token) : null;
+    if (!approved || approved.report.id !== reportId) return null;
+    const person = publicSharePerson(approved.person);
+    return {
+      scope, owner: "shared:" + digest(token),
+      context: buildVaultReportChatContext(approved.report, person),
+      persona: buildPersonaBrief(person, ""),
     };
   }
 
