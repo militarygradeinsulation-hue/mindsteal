@@ -107,11 +107,10 @@ function Profile() {
     } finally { setResearching(false); }
   };
   const share = () => {
-    const token = uid("brf");
-    setState((s) => ({ ...s, shares: [...s.shares, { token, mindprintId: mp.id, createdAt: new Date().toISOString() }] }));
-    const link = `${window.location.origin}/brief/${token}`;
-    navigator.clipboard?.writeText(link).catch(() => {});
-    audit("Created read-only briefing link", mp.subject.name); toast.success("Read-only briefing link copied.", { description: link });
+    // Old local-only /brief links were not accessible to external recipients.
+    // Only the server-backed Intel share can be sent outside the workspace.
+    if (latestIntelReport) navigate({ to: "/reports/$id", params: { id: latestIntelReport.id } });
+    else report("intel");
   };
   const report = (format: ReportFormat = "full") => {
     const rid = uid("rep");
@@ -159,7 +158,7 @@ function Profile() {
             <Link to="/prep" search={{ mp: mp.id }} className={btnGhost}><CalendarCheck className="h-4 w-4" />Brief</Link>
             <Link to="/messages" search={{ mp: mp.id }} className={btnGhost}><MessageSquareText className="h-4 w-4" />Message Lab</Link>
             <Link to="/simulator" search={{ mp: mp.id }} className={btnGhost}><Theater className="h-4 w-4" />Simulate</Link>
-            <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
+            <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share Intel Report</button>
             <button className={btnGhost} onClick={() => setHtmlDialog(true)}><FileText className="h-4 w-4" />Export HTML</button>
             <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting</button>
             <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge Model</button>
