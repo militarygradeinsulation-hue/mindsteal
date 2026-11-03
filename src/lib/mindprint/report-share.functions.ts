@@ -18,7 +18,7 @@ export function ownerFromShareToken(token: string): string | null {
   if (!tokenPattern.test(token)) return null;
   try {
     const owner = Buffer.from(token.split(".")[0], "base64url").toString("utf8");
-    return owner && owner.length <= 120 && !/[\\u0000-\\u001f]/.test(owner) ? owner : null;
+    return owner && owner.length <= 120 && Array.from(owner).every(c => c.charCodeAt(0) >= 32) ? owner : null;
   } catch { return null; }
 }
 const active = (s: ReportShare) => !s.revokedAt && Date.parse(s.expiresAt) > Date.now();
