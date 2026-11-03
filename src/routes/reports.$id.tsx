@@ -95,7 +95,7 @@ function speechParts(text: string) {
 
 function Report() {
   const { id } = Route.useParams();
-  useEffect(() => { hydrateStore(); autoPrint(); }, []);
+  useEffect(() => { hydrateStore(); }, []);
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
@@ -159,6 +159,17 @@ function Report() {
   const rep = useStore((s) => s.reports.find((r) => r.id === id));
   const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
   const about = useStore((s) => s.settings.aboutMe);
+  // Never invoke print while the installed app is still hydrating the report.
+  // This includes the complete Intel appendix and print-only chart data.
+  const autoPrintStarted = useRef(false);
+  useEffect(() => {
+    if (!rep || !mp || autoPrintStarted.current || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("print") !== "1") return;
+    autoPrintStarted.current = true;
+    const timer = window.setTimeout(() => autoPrint(), 550);
+    return () => window.clearTimeout(timer);
+  }, [rep, mp]);
+
   // Report evidence lives in the access-code owner's vault. Flush the latest
   // version before opening the assistant so it cannot answer from stale data.
   const openAskReport = useCallback(async () => {
