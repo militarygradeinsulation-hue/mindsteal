@@ -26,7 +26,7 @@ describe("free first professional source discovery", () => {
           description: "Professional listing" },
         { url: "https://www.linkedin.com/in/another-adam-pintar/", title: "Another Adam Pintar | LinkedIn" },
       ] } }),
-    })) as typeof fetch;
+    })) as unknown as typeof fetch;
     const match = await resolveLinkedInPublicIdentity("https://www.linkedin.com/in/adam-pintar/");
     expect(match.name).toBe("Adam Pintar");
     expect(match.profileHit?.url).toContain("/in/adam-pintar/");
