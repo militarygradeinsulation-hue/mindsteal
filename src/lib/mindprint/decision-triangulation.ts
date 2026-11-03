@@ -1,5 +1,6 @@
 import type { EvidenceRecord } from "./types";
 import type { Claim } from "./model";
+import type { Dossier, Cited } from "./dossier";
 import { scoreClaim } from "./scoring";
 
 /**
@@ -18,16 +19,18 @@ export type DecisionEstimate = {
   /** Evidence support score, not a probability. */
   supportScore: number;
   validationQuestion: string;
+  /** Cited scan interpretations, kept distinct from direct observed source records. */
+  dossierCitations: Cited[];
 };
 
 type Option = { value: string; keys: string[] };
 type Def = {
-  label: string; direct: string[]; options: Option[]; question: string;
+  label: string; direct: string[]; options: Option[]; question: string; dossierTerms: RegExp;
 };
 
 const DEFS: Def[] = [
   {
-    label: "Decision speed", direct: ["decision.fast", "decision.consensus"],
+    label: "Decision speed", direct: ["decision.fast", "decision.consensus"], dossierTerms: /decision speed|pace|quick|fast|deliberat|urgency|rapid/i,
     options: [
       { value: "Speed-oriented", keys: ["decision.fast", "proof.speed", "exec.focus", "comm.decisive"] },
       { value: "Deliberate / staged", keys: ["decision.consensus", "proof.pilot", "proof.roadmap", "risk.cautious"] },
@@ -35,7 +38,7 @@ const DEFS: Def[] = [
     question: "How quickly do they normally approve a decision when the evidence is incomplete?",
   },
   {
-    label: "Information threshold", direct: ["trust.evidence", "proof.technical"],
+    label: "Information threshold", direct: ["trust.evidence", "proof.technical"], dossierTerms: /information|evidence|data|analyt|research|detail|metric/i,
     options: [
       { value: "Evidence-intensive", keys: ["trust.evidence", "proof.technical", "proof.roi", "comm.data", "think.analytical"] },
       { value: "Context-led", keys: ["trust.context", "trust.rapport", "comm.story", "think.people"] },
@@ -43,7 +46,7 @@ const DEFS: Def[] = [
     question: "What minimum evidence would they need before choosing an option?",
   },
   {
-    label: "Risk posture", direct: ["risk.cautious", "risk.experimental"],
+    label: "Risk posture", direct: ["risk.cautious", "risk.experimental"], dossierTerms: /risk|cautio|uncertain|experiment|pilot|safety/i,
     options: [
       { value: "Risk-managed", keys: ["risk.cautious", "proof.pilot", "proof.technical", "trust.consistency"] },
       { value: "Experiment-led", keys: ["risk.experimental", "change.positive", "comm.exploratory", "proof.speed"] },
@@ -51,7 +54,7 @@ const DEFS: Def[] = [
     question: "When a pilot fails, do they usually stop, redesign the test, or scale anyway?",
   },
   {
-    label: "Need for proof", direct: ["proof.roi", "trust.evidence"],
+    label: "Need for proof", direct: ["proof.roi", "trust.evidence"], dossierTerms: /proof|validat|roi|case stud|demo|result|reference/i,
     options: [
       { value: "Demonstration-led", keys: ["proof.roi", "proof.case", "proof.demo", "proof.pilot", "trust.evidence"] },
       { value: "Expertise / relationship-led", keys: ["trust.expertise", "trust.social", "trust.rapport", "trust.context"] },
@@ -59,7 +62,7 @@ const DEFS: Def[] = [
     question: "Would a measured pilot, customer reference, or expert recommendation carry the most weight?",
   },
   {
-    label: "Need for consensus", direct: ["decision.consensus"],
+    label: "Need for consensus", direct: ["decision.consensus"], dossierTerms: /consensus|align|stakeholder|collaborat|approval|team/i,
     options: [
       { value: "Alignment-oriented", keys: ["decision.consensus", "comm.collective", "lead.team", "trust.authority"] },
       { value: "Independent ownership", keys: ["comm.individual", "lead.accountability", "comm.decisive", "lead.autonomy"] },
@@ -67,7 +70,7 @@ const DEFS: Def[] = [
     question: "Whose agreement is actually required before they proceed?",
   },
   {
-    label: "Implementation concern", direct: ["decision.implementation"],
+    label: "Implementation concern", direct: ["decision.implementation"], dossierTerms: /implement|execution|rollout|adoption|delivery|operat|migration/i,
     options: [
       { value: "Implementation-focused", keys: ["decision.implementation", "think.operational", "exec.process", "proof.roadmap", "proof.pilot"] },
       { value: "Vision-first", keys: ["think.strategic", "think.conceptual", "change.positive"] },
@@ -94,7 +97,7 @@ function weighted(rows: EvidenceRecord[], keys: string[]): { evidence: EvidenceR
 }
 const numberSources = (rows: EvidenceRecord[]) => new Set(rows.map(e => e.sourceId)).size;
 
-export function triangulateDecisionTraits(evidence: EvidenceRecord[]): DecisionEstimate[] {
+export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: Dossier): DecisionEstimate[] {
   const records = dedupe(evidence);
   return DEFS.map(def => {
     const scored = def.options.map(option => ({ option, ...weighted(records, option.keys) }));
@@ -107,18 +110,26 @@ export function triangulateDecisionTraits(evidence: EvidenceRecord[]): DecisionE
     const opposing = other.evidence.length;
     const close = opposing > 0 && (other.evidence.length + other.families * 0.5) >=
       (best.evidence.length + best.families * 0.5) * 0.8;
-    const basis: DecisionEstimate["basis"] = !any ? "insufficient" : direct ? "direct" : "triangulated";
+    const citedTraits = dossier?.psychology?.decisionStyle ?? [];
+    const relevantTraits = citedTraits.filter(trait => def.dossierTerms.test(trait.label + " " + trait.explanation));
+    const dossierCitations = relevantTraits.flatMap(trait => trait.evidence ?? []).filter(cite => {
+      try { return cite.text.trim().length >= 12 && ["https:", "http:"].includes(new URL(cite.sourceUrl).protocol); }
+      catch { return false; }
+    }).filter((cite, idx, all) => all.findIndex(x => x.sourceUrl === cite.sourceUrl && x.text === cite.text) === idx).slice(0, 3);
+    const dossierOnly = !any && dossierCitations.length > 0;
+    const basis: DecisionEstimate["basis"] = dossierOnly ? "triangulated" : !any ? "insufficient" : direct ? "direct" : "triangulated";
     const support = scoreClaim(best.evidence, other.evidence);
     const ceiling = corroborated ? direct ? 85 : 72 : 48;
-    const score = any ? Math.max(12, Math.min(ceiling, Math.round(support.score))) : 0;
+    const score = any ? Math.max(12, Math.min(ceiling, Math.round(support.score))) :
+      dossierOnly ? Math.min(55, 30 + new Set(dossierCitations.map(x => x.sourceUrl)).size * 8) : 0;
     support.score = score;
     support.label = score >= 62 ? "Strong" : score >= 40 ? "Moderate" : "Emerging";
-    const rationale = !any
+    const rationale = dossierOnly ? "A cited scan interpretation suggests this topic, but no matching independent decision signals were extracted. Review the citation and verify directly." : !any
       ? "No usable decision-related source passages were found."
       : (close ? "Competing signals appear in the evidence; this is a mixed working hypothesis. " : "") +
         (corroborated ? "Corroborated across independent saved sources and signal families." :
           "Indirect or limited source coverage; verify before acting.");
-    const value = !any ? "Insufficient evidence" : close ? "Mixed / context-dependent" :
+    const value = dossierOnly ? "Possible: " + relevantTraits[0].label.slice(0, 65) : !any ? "Insufficient evidence" : close ? "Mixed / context-dependent" :
       (corroborated ? "Likely " : "Possible ") + best.option.value.toLowerCase();
     return {
       label: def.label, value, basis, rationale, claim: {
@@ -127,7 +138,7 @@ export function triangulateDecisionTraits(evidence: EvidenceRecord[]): DecisionE
         statement: rationale + " Candidate: " + value + " (not a measured personal trait).",
         evidence: best.evidence.slice(0, 8), contradicting: other.evidence.slice(0, 6), confidence: support,
       },
-      independentSources: sources, supportScore: score, validationQuestion: def.question,
+      independentSources: sources || new Set(dossierCitations.map(x => x.sourceUrl)).size, supportScore: score, validationQuestion: def.question, dossierCitations,
     };
   });
 }
