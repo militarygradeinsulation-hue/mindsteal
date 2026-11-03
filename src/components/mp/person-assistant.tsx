@@ -177,7 +177,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const context = useCouncilContextFiles();
-  const [mindset, setMindset] = useState<"joseph" | "subject">("joseph");
+  const [mindset, setMindset] = useState<"joseph" | "subject">(allowSubjectLens && !defaultCouncil ? "subject" : "joseph");
   const [councilOpen, setCouncilOpen] = useState(defaultCouncil);
   const [councilExpanded, setCouncilExpanded] = useState(false);
   const [autoCouncil, setAutoCouncil] = useState(defaultCouncil);
@@ -227,10 +227,18 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       </button>
       <button type="button" className="min-h-9 shrink-0 text-fg-muted hover:text-amber" onClick={() => { setShowMem(v => !v); setCouncilExpanded(false); }} aria-expanded={showMem}>Memory ({councilOpen ? councilMemories.length : memories.length})</button>
     </div>}
+    {allowSubjectLens && !councilOpen && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-panel-2 px-3 py-2 text-xs" data-testid="subject-conversation-mode">
+      <span className="min-w-0 text-fg-muted">{mindset === "subject" ? <><span className="font-semibold text-amber">Conversation with {mp.subject.name}</span> <span className="text-fg-dim">· Mindprint AI simulation based on saved professional evidence</span></> : "Joseph's investigative lens · evidence analyst"}</span>
+      <button type="button" role="switch" aria-checked={mindset === "subject"} disabled={busy}
+        onClick={() => setMindset(v => v === "subject" ? "joseph" : "subject")}
+        className="min-h-9 shrink-0 border border-amber/40 px-2 text-amber disabled:opacity-50">
+        {mindset === "subject" ? "Use analyst" : "Talk as person"}
+      </button>
+    </div>}
     {/* This drawer never takes the majority of the reading space. Hidden, not remounted. */}
     <div hidden={readingExpanded || (!councilExpanded && !showMem)} className="max-h-[28%] shrink-0 overflow-y-auto overscroll-contain border-b border-line sm:max-h-[35%]" data-testid="council-settings-drawer">
       <fieldset hidden={!councilExpanded} disabled={busy} className="min-w-0 space-y-2 px-3 py-2 text-xs disabled:opacity-70">
-        <button type="button" role="switch" disabled={!allowSubjectLens} aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
+        <button type="button" role="switch" disabled={!allowSubjectLens} aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="w-full border border-amber/40 p-2 text-left text-amber">Thinking lens: {mindset === "joseph" ? "Joseph / analyst" : `Conversation as ${mp.subject.name}`}</button>
         <button type="button" role="switch" aria-checked={councilOpen} onClick={() => setCouncilOpen(v => !v)} className="w-full border border-amber/40 p-2 text-left text-amber">Intelligence Council: {councilOpen ? "On" : "Off"} / {roles.length + selectedPeople.length} of 5 perspectives</button>
         {councilOpen && <>
           <button type="button" role="switch" aria-checked={autoCouncil} onClick={() => setAutoCouncil(value => !value)}
@@ -262,7 +270,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       </div>
     </div>
     <Conversation className="min-h-0 flex-1 [&>div]:overscroll-contain" initial="instant" resize="instant" aria-label="AI conversation replies" data-testid="ai-reading-area"><ConversationContent className="gap-5 px-4 py-5 sm:px-5">
-      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea or upload context. Use Edit members to choose perspectives; real-person views are simulations, not attributed opinions." : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
+      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea or upload context. Use Edit members to choose perspectives." : mindset === "subject" ? `Start a direct, evidence-grounded conversation in ${mp.subject.name}\u0027s professional perspective.` : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
         {message.parts.map((part, index) => part.type === "text" ? message.role === "assistant" && councilOpen && defaultCouncil ? <CouncilSpeakerResponse key={index} text={part.text} /> : <MessageResponse key={index} className="text-base leading-7 [overflow-wrap:anywhere]">{part.text}</MessageResponse> : null)}
       </MessageContent>{message.role === "assistant" && <AssistantMessageActions text={textOf(message)} messageId={message.id} label={councilOpen ? "Intelligence Council" : mp.subject.name} disabled={busy && message.id === messages[messages.length - 1]?.id} />}</Message>)}
@@ -281,7 +289,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if (window.matchMedia("(pointer: coarse)").matches) textarea.current?.blur();
       void sendMessage({ text: value });
     }}>
-      <PromptInputTextarea ref={textarea} rows={1} className="min-h-12 max-h-24 resize-none py-3 pr-14 text-base" maxLength={2500} aria-label="Message to Mindprint" placeholder={context.files.length ? "Ask about your attached context…" : councilOpen ? autoCouncil ? "Ask anything · experts switch automatically…" : "Ask your council…" : "Ask about this person…"} disabled={busy || context.reading} />
+      <PromptInputTextarea ref={textarea} rows={1} className="min-h-12 max-h-24 resize-none py-3 pr-14 text-base" maxLength={2500} aria-label="Message to Mindprint" placeholder={context.files.length ? "Ask about your attached context…" : councilOpen ? autoCouncil ? "Ask anything · experts switch automatically…" : "Ask your council…" : mindset === "subject" ? `Talk with ${mp.subject.name}…` : "Ask about this person…"} disabled={busy || context.reading} />
       <PromptInputFooter className="absolute right-1 bottom-1 w-auto justify-end p-0"><PromptInputSubmit className="size-10" aria-label={busy ? "Stop response" : "Send message"} status={status} onStop={stop} disabled={status === "submitted" || context.reading} /></PromptInputFooter>
     </PromptInput><p className="mt-1 text-[10px] text-fg-dim">Evidence-based AI perspectives, not people's actual participation.</p></div>
   </div>;
