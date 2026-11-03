@@ -60,7 +60,7 @@ export function buildVaultReportChatContext(report: ReportVersion, mp: Mindprint
     }));
   const content = {
     report: {
-      id: report.id, version: report.version, format: report.format === "quick" ? "quick" : "full",
+      id: report.id, version: report.version, format: report.format === "quick" ? "quick" : report.format === "intel" ? "intel" : "full",
       createdAt: report.createdAt, lastRegeneratedAt: report.updatedAt ?? null,
       limitation: "This report interprets sampled professional material. It does not measure personality, diagnose a condition, or predict an individual's future.",
     },
