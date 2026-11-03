@@ -202,9 +202,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
     if (!ring.keys.length && !freeDiscoveryConfigured()) return empty(
       "No public discovery provider is configured. Add a Brave Search API key or an existing Google search configuration. Aetheris Crawl can extract pages once discovered.");
-    const m = data.url.match(/linkedin\\.com\\/in\\/([^/?#]+)/i);
+    const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
     const slug = m ? decodeURIComponent(m[1]) : "";
-    const slugName = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\\d+/g, "").trim();
+    const slugName = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim();
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const person = suppliedName || (identityNameUsable(slugName) ? slugName : "");
     const company = (hint.company ?? "").trim();
@@ -220,15 +220,15 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       try {
         const u = new URL(value);
         return ["www.linkedin.com","linkedin.com"].includes(u.hostname.toLowerCase())
-          ? u.pathname.replace(/\\/$/, "").toLowerCase() : "";
+          ? u.pathname.replace(/\/$/, "").toLowerCase() : "";
       } catch { return ""; }
     };
     const exactProfileHit = slug
       ? free.hits.find(h => h.url && profileKey(h.url) === profileKey(data.url))
       : undefined;
     const own = exactProfileHit;
-    const parts = (own?.title ?? "").replace(/\\|\\s*LinkedIn.*/i, "")
-      .split(/\\s[-–|]\\s/).map(v => v.trim()).filter(Boolean);
+    const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "")
+      .split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const searchName = person;
     const linkedSources = slug
       ? linkedProfileWebSources(free.hits, data.url, 5)
