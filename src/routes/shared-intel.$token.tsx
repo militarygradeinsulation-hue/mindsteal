@@ -32,5 +32,5 @@ function Shared() {
       <p className="mt-3 text-sm text-white/70">This link has expired, was revoked, or is invalid. Request a new Intel Report link from the sender.</p>
     </div>
   </main>;
-  return <div referrerPolicy="no-referrer" className="ms-shared-intel"><SharedIntelReport report={data.report} mp={data.mp} /></div>;
+  return <div className="ms-shared-intel"><SharedIntelReport report={data.report} mp={data.mp} /></div>;
 }
