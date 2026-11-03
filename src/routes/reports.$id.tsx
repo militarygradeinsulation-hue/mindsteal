@@ -366,7 +366,7 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
           {mp.dossier && <section className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
           <section className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} expanded={intel} /></section>
           <section className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
-          <section className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} /></section>
+          <section className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} readOnly={!!shared} /></section>
 
           {m.evidenceCount > 0 && <section className="ms-report-section">
             <H n="01c" t="Evidence Visualization" />
