@@ -163,7 +163,7 @@ function Scan() {
   }
 
   async function runAutofill(target = url) {
-    if (!/linkedin\.com\/in\//i.test(target)) { toast.error("Paste a LinkedIn profile link (linkedin.com/in/…)."); return; }
+    if (!/linkedin\.com\/in\//i.test(target) && name.trim().split(/\s+/).length < 2) { toast.error("Paste a LinkedIn profile URL or enter the person’s full name."); return; }
     setFilling(true); setFilled(null);
     try {
       const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim() } });
@@ -368,10 +368,10 @@ function Scan() {
         <div className="space-y-6 xl:col-span-2">
           <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runAutofill(); }} aria-label="Optional LinkedIn URL" />
+              <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!filling) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
               <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
-            <p className="mt-2 text-xs text-fg-dim">Searches public biographies, professional interviews, articles, company websites and other corroborated sources. LinkedIn is optional; enter a full name and company below when available.</p>
+            <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
             {filled?.ok && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
                 <div className="eyebrow mb-2 text-amber">Professional research coverage</div>

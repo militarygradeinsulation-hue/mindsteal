@@ -91,3 +91,37 @@ export async function discoverFreeProfessionalSources(name: string, company: str
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
   return { hits, requests: queries.length, provider };
 }
+
+/** Bootstrap identity from the exact LinkedIn URL before broad web search.
+ * A profile path alone is not proof of a legal name or employer.
+ * Keep unresolved identity separate rather than silently guessing. */
+export async function resolveLinkedInPublicIdentity(profileUrl: string): Promise<{
+  name: string; company: string; profileHit: Hit | null;
+}> {
+  let target: URL;
+  try { target = new URL(profileUrl); } catch { return { name: "", company: "", profileHit: null }; }
+  const slug = /^\/in\/([a-z0-9._-]{3,100})\/?$/i.exec(target.pathname)?.[1] ?? "";
+  if (!["linkedin.com", "www.linkedin.com"].includes(target.hostname.toLowerCase()) || !slug)
+    return { name: "", company: "", profileHit: null };
+  const normalizeProfile = (url: string) => {
+    try {
+      const u = new URL(url);
+      return ["linkedin.com", "www.linkedin.com"].includes(u.hostname.toLowerCase()) ?
+        u.pathname.replace(/\/$/, "").toLowerCase() : "";
+    } catch { return ""; }
+  };
+  const targetPath = normalizeProfile(profileUrl);
+  const query = 'site:linkedin.com/in/ "' + slug.replace(/[-_]/g, " ") + '"';
+  const results = process.env["BRAVE_SEARCH_API_KEY"] ? await brave(query) : await google(query);
+  const hit = results.find(h => normalizeProfile(h.url) === targetPath) ?? null;
+  if (!hit) return { name: "", company: "", profileHit: null };
+  // Search headlines vary. The first segment is usable only if it is a
+  // distinct full name, not an organization, generic title, or URL slug.
+  const title = (hit.title ?? "").replace(/\s*\|\s*LinkedIn.*$/i, "").trim();
+  const parts = title.split(/\s[-–|]\s/).map(p => p.trim()).filter(Boolean);
+  const candidate = parts[0] ?? "";
+  const name = usableProfessionalName(candidate) && candidate.split(/\s+/).length <= 5 &&
+    !/^(profile|linkedin|member|professional|company|jobs|owner)$/i.test(candidate) ? candidate : "";
+  // Treat company as unknown until a separate public source establishes it.
+  return { name, company: "", profileHit: hit };
+}

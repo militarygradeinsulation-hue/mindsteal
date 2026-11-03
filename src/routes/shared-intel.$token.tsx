@@ -39,12 +39,12 @@ function Shared() {
     </div>
   </main>;
   return <div className="ms-shared-intel min-h-screen bg-black text-white">
-    <nav className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#8b5026] bg-[#111] px-3 py-3 sm:px-6" aria-label="Shared report views">
-      <div className="flex flex-wrap items-center gap-2">
+    <nav className="no-print sticky top-0 z-[70] flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#e1a16f] bg-[#111] px-3 py-3 shadow-lg sm:px-6" aria-label="Shared report views">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose Quick, Full or Intel report">
         {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
-          aria-pressed={format === view} onClick={() => setFormat(view)}
+          aria-pressed={format === view} onClick={() => { setFormat(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}
           className={"min-h-10 border px-3 py-2 font-mono text-xs uppercase tracking-wider " +
-            (format === view ? "border-[#e1a16f] bg-[#3b2719] text-white" : "border-[#594333] text-white/75")}>
+            (format === view ? "border-[#e1a16f] bg-[#e1a16f] font-semibold text-black" : "border-[#8b5026] text-white")}>
           {view === "quick" ? "Quick Report" : view === "full" ? "Full Report" : "Intel Report"}
         </button>)}
       </div>

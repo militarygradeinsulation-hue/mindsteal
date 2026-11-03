@@ -186,9 +186,11 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
     };
     next();
   };
+  const [ownerView, setOwnerView] = useState<ReportFormat | null>(null);
   const localReport = useStore((s) => s.reports.find((r) => r.id === id));
   const localMp = useStore((s) => s.mindprints.find((m) => m.id === localReport?.mindprintId));
-  const rep = shared?.report ?? localReport;
+  const baseReport = shared?.report ?? localReport;
+  const rep = baseReport && !shared && ownerView ? { ...baseReport, format: ownerView } : baseReport;
   const mp = shared?.mp ?? localMp;
   const about = useStore((s) => s.settings.aboutMe);
   const currentShares = useStore((state) => state.shares);
@@ -287,6 +289,15 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
     <ExplainProvider expanded={intel}>
       <div className={cn("ms-report min-h-screen bg-black text-white", intel ? "ms-intel-report" : quick ? "ms-quick-report" : "ms-full-report")}>
         {shared ? <div className="ms-report-toolbar no-print flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3"><span className="font-mono text-xs text-amber">MINDPRINT / SHARED INTEL REPORT · READ ONLY</span><button type="button" className={btnPrimary} onClick={saveVisualPdf}><Printer className="h-4 w-4"/>Print / Save PDF</button></div> : <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
+          <div className="flex w-full flex-wrap items-center gap-2 border-b border-line pb-2 sm:w-auto sm:border-b-0 sm:pb-0" role="group" aria-label="Report views">
+            {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
+              onClick={() => { setOwnerView(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+              aria-pressed={reportFormat(rep) === view}
+              className={cn("min-h-10 border px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wide",
+                reportFormat(rep) === view ? "border-[#e1a16f] bg-[#e1a16f] text-black" : "border-[#8b5026] bg-panel text-white")}>
+              {view === "quick" ? "Quick" : view === "full" ? "Full" : "Intel"} Report
+            </button>)}
+          </div>
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>

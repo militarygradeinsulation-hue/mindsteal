@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { discoveryQueries, discoverFreeProfessionalSources } from "./free-first-discovery.server";
+import { discoveryQueries, discoverFreeProfessionalSources, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
 import { aetherisCrawlText, aetherisCrawlConfigured } from "./aetheris-crawl.server";
 import { readFileSync } from "node:fs";
 
@@ -18,6 +18,30 @@ afterEach(() => {
   globalThis.fetch = oldFetch;
 });
 describe("free first professional source discovery", () => {
+  it("identifies an exact LinkedIn public profile and uses it to start wider research", async () => {
+    process.env["BRAVE_SEARCH_API_KEY"] = "test-key";
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true, json: async () => ({ web: { results: [
+        { url: "https://www.linkedin.com/in/adam-pintar/", title: "Adam Pintar - Creative Director | LinkedIn",
+          description: "Professional listing" },
+        { url: "https://www.linkedin.com/in/another-adam-pintar/", title: "Another Adam Pintar | LinkedIn" },
+      ] } }),
+    })) as unknown as typeof fetch;
+    const match = await resolveLinkedInPublicIdentity("https://www.linkedin.com/in/adam-pintar/");
+    expect(match.name).toBe("Adam Pintar");
+    expect(match.profileHit?.url).toContain("/in/adam-pintar/");
+    const invalid = await resolveLinkedInPublicIdentity("https://example.com/in/adam-pintar");
+    expect(invalid.profileHit).toBeNull();
+  });
+  it("pasting LinkedIn automatically invokes the same public web research", () => {
+    const scan = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
+    const server = readFileSync(new URL("./autofill.functions.ts", import.meta.url), "utf8");
+    expect(scan).toContain("onPaste={(e) =>");
+    expect(scan).toContain("runAutofill(pasted)");
+    expect(server).toContain("resolveLinkedInPublicIdentity(data.url)");
+    expect(server).toContain("discoverFreeProfessionalSources(person, company)");
+  });
+
   it("builds four broad non-LinkedIn-gated professional queries", () => {
     const q = discoveryQueries("Adam Pintar", "Indianapolis Indians");
     expect(q).toHaveLength(4);
@@ -71,7 +95,7 @@ describe("free first professional source discovery", () => {
     expect(profile).toContain("autoResearchPerson");
     expect(profile).toContain("Auto Research · Web-wide");
     expect(scan).toContain("autoResearchPerson");
-    expect(scan).toContain("LinkedIn is optional");
+    expect(scan).toContain("Paste a LinkedIn profile link to start searching");
     expect(server).toContain("discoverFreeProfessionalSources(person, company)");
     expect(server).toContain("const inexpensive = await aetherisCrawlText(url)");
   });
