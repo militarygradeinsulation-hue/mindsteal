@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getGateUser } from "../gate.server";
 import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
 import { reportFormat } from "./reports";
+const safeId = z.string().min(1).max(140);
 
 /** Server-only lookup. An anonymous visitor presents a 256-bit capability
  * token, not a Mindprint ID or gate cookie. No other vault fields are returned. */
