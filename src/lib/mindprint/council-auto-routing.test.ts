@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { selectAutoCouncilSpeakers, autoCouncilPrompt } from "./council-auto-routing";
-import { splitCouncilSpeakers } from "../../components/mp/council-speaker-response";
+import { splitCouncilSpeakers } from "./council-speaker-parser";
 
 describe("adaptive council speakers", () => {
   it("routes SaaS product questions to product leadership instead of marketers", () => {
