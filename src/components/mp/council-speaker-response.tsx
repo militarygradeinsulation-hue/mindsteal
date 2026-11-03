@@ -1,22 +1,6 @@
 import { MessageResponse } from "@/components/ai-elements/message";
 
-export interface SpeakerTurn {
-  speaker: string;
-  kind: "specialist" | "summary";
-  content: string;
-}
-
-/** Split persisted Markdown messages into visual chat voices, preserving the raw export. */
-export function splitCouncilSpeakers(text: string): SpeakerTurn[] {
-  const header = /^###\s+(.{2,110}?)\s+·\s+AI\s+(specialist|summary)\s*$/gim;
-  const hits = [...text.matchAll(header)];
-  if (!hits.length) return [];
-  return hits.map((hit, i) => {
-    const start = (hit.index ?? 0) + hit[0].length;
-    const end = i + 1 < hits.length ? (hits[i + 1].index ?? text.length) : text.length;
-    return { speaker: hit[1].trim(), kind: hit[2].toLowerCase() === "summary" ? "summary" : "specialist", content: text.slice(start, end).trim() };
-  });
-}
+import { splitCouncilSpeakers } from "@/lib/mindprint/council-speaker-parser";
 
 export function CouncilSpeakerResponse({ text }: { text: string }) {
   const parts = splitCouncilSpeakers(text);
