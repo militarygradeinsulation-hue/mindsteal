@@ -27,6 +27,16 @@ describe("shared report three-view and simulated subject chat", () => {
     expect(document).toContain('report: { ...report, format }');
     expect(shared).not.toContain("getGateUser");
   });
+  it("keeps Quick, Full and Intel selectors visible at the top for both owner and shared reports", () => {
+    const shared = read("../../routes/shared-intel.$token.tsx");
+    const owner = read("../../routes/reports.$id.tsx");
+    expect(shared).toContain('sticky top-0');
+    expect(shared).toContain('aria-label="Choose Quick, Full or Intel report"');
+    expect(shared).toContain('format={format}');
+    expect(owner).toContain('aria-label="Report views"');
+    expect(owner).toContain('setOwnerView(view)');
+    expect(owner).toContain('format: ownerView');
+  });
   it("shows Ask This Report while preventing access to the workspace Council", () => {
     const shared = read("../../routes/shared-intel.$token.tsx");
     const chat = read("./report-chat.server.ts");
