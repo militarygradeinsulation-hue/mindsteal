@@ -125,8 +125,7 @@ function Report() {
   const saveVisualPdf = () => {
     document.querySelectorAll<HTMLDetailsElement>(".ms-intel-report .ms-report-body details")
       .forEach(node => { node.open = true; });
-    // Wait for expanded explanations and chart layout before opening native PDF.
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => printPage()));
+    // Installed iOS PWAs are inconsistent about window.print(). Open a fresh\n    // printable route from the actual tap, before the browser blocks popups.\n    if (installed) {\n      const opened = window.open(reportPrintUrl(window.location.href), "_blank", "noopener,noreferrer");\n      if (!opened) toast.info("Open Browser Print View, then use Share / Print to save the visual PDF.");\n      return;\n    }\n    // Let charts and expanded details finish layout before invoking the native\n    // print-to-PDF renderer, which retains SVG, borders and semantic page styles.\n    window.requestAnimationFrame(() => window.requestAnimationFrame(() => printPage()));
   };
   useEffect(() => () => { session.current += 1; window.speechSynthesis?.cancel(); }, [id]);
   const stop = () => { session.current += 1; window.speechSynthesis?.cancel(); setReading(null); setPaused(false); };
