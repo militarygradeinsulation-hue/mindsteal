@@ -13,7 +13,7 @@ import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/m
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
-import { autofillFromLinkedIn } from "@/lib/mindprint/autofill.functions";
+import { autoResearchPerson } from "@/lib/mindprint/autofill.functions";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
