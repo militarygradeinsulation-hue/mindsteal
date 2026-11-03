@@ -106,12 +106,12 @@ function Report() {
   const session = useRef(0);
   const [pdfSaving, setPdfSaving] = useState(false);
   const installed = typeof window !== "undefined" && isInstalledApp();
-  const savePdf = async () => {
+  const saveReadingPdf = async () => {
     if (pdfSaving) return;
     const report = document.querySelector<HTMLElement>(".ms-report-body");
     if (!report) { toast.error("Report content is not ready yet."); return; }
     const reportBlocks = reportBlocksFromElement(report);
-    if (!reportBlocks) { toast.error("Report content is empty."); return; }
+    if (!reportBlocks.length) { toast.error("Report content is empty."); return; }
     setPdfSaving(true);
     try {
       const result = await saveReportPdf(reportBlocks, mp?.subject.name ?? "Report");
@@ -119,6 +119,14 @@ function Report() {
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Could not save PDF. Try Open Print View.");
     } finally { setPdfSaving(false); }
+  };
+  /** The screenshot-style/native PDF must be produced by the browser print
+   * renderer. The lightweight reading PDF loses all SVG charts and panels. */
+  const saveVisualPdf = () => {
+    document.querySelectorAll<HTMLDetailsElement>(".ms-intel-report .ms-report-body details")
+      .forEach(node => { node.open = true; });
+    // Wait for expanded explanations and chart layout before opening native PDF.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => printPage()));
   };
   useEffect(() => () => { session.current += 1; window.speechSynthesis?.cancel(); }, [id]);
   const stop = () => { session.current += 1; window.speechSynthesis?.cancel(); setReading(null); setPaused(false); };
@@ -225,16 +233,24 @@ function Report() {
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
           <button type="button" className={btnGhost} disabled={!!regenerating} aria-busy={regenerating === id} title="Rebuild this report from saved evidence" onClick={() => { stop(); void regenerate(id); }}><RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />{regenerating ? "Regenerating…" : "Regenerate"}</button>
           <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
-          {installed ? <>
-            <a className={btnGhost} href={typeof window !== "undefined" ? reportPrintUrl(window.location.href) : "#"} target="_blank" rel="noopener noreferrer" aria-label="Open printable report in browser"><Printer className="h-4 w-4" />Open Print View</a>
-            <button type="button" className={btnPrimary} disabled={pdfSaving} onClick={() => { void savePdf(); }}><Download className="h-4 w-4" />{pdfSaving ? "Preparing…" : intel ? "Save Reading PDF" : "Save PDF"}</button>
-          </> : <>
-            <button type="button" className={btnGhost} onClick={() => { void savePdf(); }} disabled={pdfSaving}><Download className="h-4 w-4" />{intel ? "Save Reading PDF" : "Save PDF"}</button>
-            <button type="button" className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print / Save PDF</button>
-          </>}
+          <button type="button" className={btnPrimary} onClick={saveVisualPdf}>
+            <Printer className="h-4 w-4" />Save Visual PDF / Print
+          </button>
+          {installed && <a className={btnGhost} href={typeof window !== "undefined" ? reportPrintUrl(window.location.href) : "#"} target="_blank" rel="noopener noreferrer" aria-label="Open full visual report print view">
+            <Printer className="h-4 w-4" />Open Browser Print View
+          </a>}
+          <details className="no-print relative border border-line px-3 py-2 text-sm">
+            <summary className="cursor-pointer">Other export options</summary>
+            <div className="mt-3 flex flex-col gap-2">
+              <button type="button" className={btnGhost} disabled={pdfSaving} onClick={() => { void saveReadingPdf(); }}>
+                <Download className="h-4 w-4" />{pdfSaving ? "Preparing…" : "Text-only PDF (no charts)"}
+              </button>
+              <span className="max-w-xs text-xs text-fg-muted">Text-only is for searchable reading or accessibility. Choose Save Visual PDF / Print for the designed report.</span>
+            </div>
+          </details>
         </div>
         {intel && <IntelDetailsExpander />}
-        {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">Intel Report includes all research chapters, source evidence, expanded reasoning, charts and available subpages. Use Print / Save PDF or Open Print View for the full visual layout. Save Reading PDF exports readable text only.</p>}
+        {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">To download the designed Intel Report with charts, evidence cards and expanded WHY explanations, choose <strong>Save Visual PDF / Print</strong>, then select Save as PDF. On iPhone: use the print preview Share option to save to Files. Text-only PDF is an optional separate export without graphics.</p>}
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
             <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : intel ? "MINDPRINT / INTEL REPORT · COMPLETE EVIDENCE EDITION" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
