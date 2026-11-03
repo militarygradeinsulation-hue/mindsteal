@@ -26,6 +26,7 @@ export interface CouncilSpeaker {
   relevance: number;
 }
 export function selectAutoCouncilSpeakers(question: string, max = 3): CouncilSpeaker[] {
+  if (max <= 0) return [];
   const q = question.toLowerCase().slice(0, 2500);
   const ranking = COUNCIL_ROLES.map((role, order) => ({
     role, order,
