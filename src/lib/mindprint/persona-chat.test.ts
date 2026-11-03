@@ -52,7 +52,7 @@ describe("source-grounded person conversation mode", () => {
     const instructions = subjectRoleplayInstructions("Jane Example", buildPersonaBrief(sample(), "pilot"));
     expect(instructions).toContain("FIRST-PERSON");
     expect(instructions).toContain("Never prepend every turn");
-    expect(instructions).toContain("one thoughtful follow-up");
+    expect(instructions).toContain("ONE thoughtful follow-up");
     expect(instructions).toContain("do not say you are literally");
   });
   it("defaults the person panel to subject conversation but keeps the Council as Joseph", () => {
