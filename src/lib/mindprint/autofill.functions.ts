@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { discoverFreeProfessionalSources, freeDiscoveryConfigured } from "./free-first-discovery.server";
+import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
 import { aetherisCrawlText } from "./aetheris-crawl.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
@@ -198,7 +198,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
 export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}): Promise<AutofillResult> {
-    const data = { url: inputUrl };
+    const data = { url: /^linkedin\\.com\\/in\\//i.test(inputUrl.trim()) || /^www\\.linkedin\\.com\\/in\\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
     if (!ring.keys.length && !freeDiscoveryConfigured()) return empty(
       "No public discovery provider is configured. Add a Brave Search API key or an existing Google search configuration. Aetheris Crawl can extract pages once discovered.");
@@ -206,15 +206,18 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const slug = m ? decodeURIComponent(m[1]) : "";
     const slugName = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim();
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
-    const person = suppliedName || (identityNameUsable(slugName) ? slugName : "");
-    const company = (hint.company ?? "").trim();
-    if (!identityNameUsable(person)) return empty("Enter the person's full name, and ideally their company, to search across public sources.");
+    // Resolve the exact LinkedIn public listing before assuming a slug is a
+    // name. This one cheap search also powers web-wide research automatically.
+    const identity = slug ? await resolveLinkedInPublicIdentity(data.url) : null;
+    const person = suppliedName || identity?.name || (identityNameUsable(slugName) ? slugName : "");
+    const company = (hint.company ?? "").trim() || identity?.company || "";
+    if (!identityNameUsable(person)) return empty("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.");
 
     const t0 = Date.now();
     // Search general public sources first. LinkedIn is one candidate, not a
     // mandatory identity gate, and ordinary web discovery does not use Firecrawl.
     const free = await discoverFreeProfessionalSources(person, company);
-    const liHits: Hit[] = [];
+    const liHits: Hit[] = identity?.profileHit ? [identity.profileHit] : [];
     const googleHits = free.hits;
     const profileKey = (value: string) => {
       try {
@@ -223,9 +226,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
           ? u.pathname.replace(/\/$/, "").toLowerCase() : "";
       } catch { return ""; }
     };
-    const exactProfileHit = slug
+    const exactProfileHit = identity?.profileHit ?? (slug
       ? free.hits.find(h => h.url && profileKey(h.url) === profileKey(data.url))
-      : undefined;
+      : undefined);
     const own = exactProfileHit;
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "")
       .split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
