@@ -175,7 +175,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
 export const autoResearchPerson = createServerFn({ method: "POST" })
   .validator((d) => z.object({
     url: z.string().trim().max(500).optional().default(""),
-    name: z.string().trim().min(5).max(120),
+    name: z.string().trim().max(120).optional().default(""),
     company: z.string().trim().max(120).optional().default(""),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
