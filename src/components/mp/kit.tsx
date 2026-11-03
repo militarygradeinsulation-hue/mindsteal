@@ -162,13 +162,18 @@ export function ExplainProvider({ children, expanded = false }: { children: Reac
 export function WhyButton({ claim, label = "Why?" }: { claim: Claim; label?: string }) {
   const open = useExplain();
   const intel = useContext(IntelReportCtx);
-  if (intel) return <details open className="ms-intel-why my-2 min-w-0 rounded-sm border border-amber/30 p-3 text-xs">
-    <summary className="cursor-pointer font-mono uppercase text-amber">{label} · {claim.label}</summary>
-    <p className="mt-2 leading-5 text-fg-muted">{claim.statement}</p>
-    <p className="mt-2 font-mono text-[11px] text-fg-dim">Evidence support: {claim.confidence.score}/100 · {claim.evidence.length} supporting records · {claim.contradicting.length} contradicting records · {claim.confidence.sourceBreadth} source types. Evidence strength is not a behavioral probability.</p>
-    <div className="mt-2 space-y-2">{claim.evidence.length ? claim.evidence.map((e, i) => <EvidenceCard key={e.id + ":" + i} e={e} />) : <p className="text-fg-muted">No direct observed evidence supports this interpretation.</p>}</div>
-    {claim.contradicting.length > 0 && <div className="mt-3 space-y-2"><strong className="text-danger">Contradicting evidence</strong>{claim.contradicting.map((e, i) => <EvidenceCard key={e.id + ":" + i} e={e} />)}</div>}
-  </details>;
+  // Inline-only markup is deliberate: WhyButton appears inside <span> controls,
+  // table cells and chart captions. A block <details> would break SSR hydration.
+  if (intel) return <span className="ms-intel-why my-2 min-w-0 max-w-full rounded-sm border border-amber/30 p-3 text-xs">
+    <span className="block font-mono uppercase text-amber">{label} · {claim.label}</span>
+    <span className="mt-2 block leading-5 text-fg-muted">{claim.statement}</span>
+    <span className="mt-2 block font-mono text-[11px] text-fg-dim">Evidence support: {claim.confidence.score}/100 · {claim.evidence.length} supporting records · {claim.contradicting.length} contradicting records · {claim.confidence.sourceBreadth} source types. Not a calibrated behavioral probability.</span>
+    {claim.evidence.length ? claim.evidence.map((e, i) => <span key={e.id + ":" + i} className="mt-2 block border-l-2 border-amber/40 pl-2 leading-5">
+      <span className="block whitespace-pre-wrap break-words">“{readableReportEvidence(e.rawExcerpt)}”</span>
+      <span className="block text-fg-dim">{e.sourceUrl ? <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="break-all text-amber underline">{e.sourceName}</a> : e.sourceName} · {e.observationType}</span>
+    </span>) : <span className="mt-2 block text-fg-muted">No direct observed evidence supports this interpretation.</span>}
+    {claim.contradicting.length > 0 && <span className="mt-3 block"><span className="font-semibold text-danger">Contradicting evidence</span>{claim.contradicting.map((e, i) => <span key={e.id + ":" + i} className="mt-1 block border-l-2 border-danger/40 pl-2">“{readableReportEvidence(e.rawExcerpt)}” · {e.sourceName}</span>)}</span>}
+  </span>;
   return (
     <button type="button" onClick={() => open(claim)} className="inline-flex items-center gap-1 rounded-sm px-1 font-mono text-[10.5px] uppercase tracking-wider text-amber/80 hover:bg-amber/10 hover:text-amber">
       <HelpCircle className="h-3 w-3" />{label}
