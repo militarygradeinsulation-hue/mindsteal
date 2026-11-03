@@ -1,4 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import type { Mindprint, ReportVersion } from "@/lib/mindprint/types";
+import { createIntelReportLink, revokeIntelReportLink } from "@/lib/mindprint/report-share.functions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -95,7 +97,17 @@ function speechParts(text: string) {
 
 function Report() {
   const { id } = Route.useParams();
-  useEffect(() => { hydrateStore(); }, []);
+  return <ReportDocument id={id} />;
+}
+
+/** Reuses exactly the same Intel presentation, but has NO private shell,
+ * no gate unlock, no assistant, no report list or editing actions. */
+export function SharedIntelReport({ report, mp }: { report: ReportVersion; mp: Mindprint }) {
+  return <ReportDocument id={report.id} shared={{ report, mp }} />;
+}
+
+function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportVersion; mp: Mindprint } }) {
+  useEffect(() => { if (!shared) hydrateStore(); }, [shared]);
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
@@ -105,6 +117,8 @@ function Report() {
   const autoAskId = useRef<string | null>(null);
   const session = useRef(0);
   const [pdfSaving, setPdfSaving] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareDays, setShareDays] = useState(7);
   const installed = typeof window !== "undefined" && isInstalledApp();
   const saveReadingPdf = async () => {
     if (pdfSaving) return;
@@ -163,8 +177,10 @@ function Report() {
     };
     next();
   };
-  const rep = useStore((s) => s.reports.find((r) => r.id === id));
-  const mp = useStore((s) => s.mindprints.find((m) => m.id === rep?.mindprintId));
+  const localReport = useStore((s) => s.reports.find((r) => r.id === id));
+  const localMp = useStore((s) => s.mindprints.find((m) => m.id === localReport?.mindprintId));
+  const rep = shared?.report ?? localReport;
+  const mp = shared?.mp ?? localMp;
   const about = useStore((s) => s.settings.aboutMe);
   // Never invoke print while the installed app is still hydrating the report.
   // This includes the complete Intel appendix and print-only chart data.
@@ -196,11 +212,11 @@ function Report() {
   }, []);
   // A link printed inside the PDF reopens the same report and its chat.
   useEffect(() => {
-    if (!rep || !mp || autoAskId.current === id || typeof window === "undefined") return;
+    if (shared || !rep || !mp || autoAskId.current === id || typeof window === "undefined") return;
     if (new URLSearchParams(window.location.search).get("ask") !== "1") return;
     autoAskId.current = id;
     void openAskReport();
-  }, [id, rep, mp, openAskReport]);
+  }, [id, rep, mp, openAskReport, shared]);
   const m = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
   // Existing saved reports retain their original record/version IDs. This
   // renderer applies the current Aetheris visual system when they are opened.
@@ -217,16 +233,50 @@ function Report() {
   }, [mp]);
 
   if (!rep || !mp || !m) return <div className="p-10 text-center">Report not found or still loading. <Link to="/reports" className="text-amber underline">Reports</Link></div>;
-  const why = whyEngine(m, mp, mp.aboutMe ?? about);
+  const why = whyEngine(m, mp, shared ? "" : (mp.aboutMe ?? about));
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
   const quick = reportFormat(rep) === "quick";
   const intel = reportFormat(rep) === "intel";
+  const issueShare = async () => {
+    if (shareBusy || !rep || !mp || shared || !intel) return;
+    setShareBusy(true);
+    try {
+      // Ensure the report exists on the owner's cloud vault before issuing
+      // the capability link. The server independently verifies ownership.
+      const synced = await saveVault({ data: { state: getState() } });
+      if (!synced.ok) throw new Error("Could not save your report to the cloud.");
+      const link = await createIntelReportLink({ data: { reportId: rep.id, days: shareDays } });
+      const shareUrl = window.location.origin + "/shared-intel/" + encodeURIComponent(link.token);
+      // Reflect the server-side share into the local store, preventing the
+      // ordinary debounced vault sync from inadvertently dropping this link.
+      const { setState } = await import("@/lib/mindprint/store");
+      setState(state => ({ ...state, shares: [...state.shares, link] }));
+      try { await navigator.clipboard.writeText(shareUrl); }
+      catch { window.prompt("Copy this private report link:", shareUrl); }
+      toast.success("Intel Report link created", { description: "Copied. Expires " + new Date(link.expiresAt).toLocaleDateString() });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create report link.");
+    } finally { setShareBusy(false); }
+  };
+  const revokeShare = async (shareId: string) => {
+    setShareBusy(true);
+    try {
+      const result = await revokeIntelReportLink({ data: { id: shareId } });
+      if (!result.ok) throw new Error("Link could not be found.");
+      const at = new Date().toISOString();
+      const { setState } = await import("@/lib/mindprint/store");
+      setState(state => ({ ...state, shares: state.shares.map(s => s.id === shareId ? { ...s, revokedAt: at, updatedAt: at } : s) }));
+      toast.success("Access revoked");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not revoke access."); }
+    finally { setShareBusy(false); }
+  };
+  const reportShares = useStore((state) => state.shares).filter(s => s.reportId === id && !s.revokedAt);
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
     <ExplainProvider expanded={intel}>
       <div className={cn("ms-report min-h-screen bg-black text-white", intel ? "ms-intel-report" : quick ? "ms-quick-report" : "ms-full-report")}>
-        <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
+        {shared ? <div className="ms-report-toolbar no-print flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3"><span className="font-mono text-xs text-amber">MINDPRINT / SHARED INTEL REPORT · READ ONLY</span><button type="button" className={btnPrimary} onClick={saveVisualPdf}><Printer className="h-4 w-4"/>Print / Save PDF</button></div> : <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
@@ -247,7 +297,19 @@ function Report() {
               <span className="max-w-xs text-xs text-fg-muted">Text-only is for searchable reading or accessibility. Choose Save Visual PDF / Print for the designed report.</span>
             </div>
           </details>
-        </div>
+          {intel && <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Link expiration" className="border border-line bg-panel px-2 py-2 text-xs" value={shareDays} onChange={e => setShareDays(Number(e.target.value))}>
+              <option value={1}>1-day link</option><option value={7}>7-day link</option><option value={30}>30-day link</option>
+            </select>
+            <button type="button" className={btnGhost} onClick={() => void issueShare()} disabled={shareBusy}><FileQuestion className="h-4 w-4" />{shareBusy ? "Creating…" : "Share Intel Report Only"}</button>
+            {reportShares.length > 0 && <details className="relative text-xs"><summary className="cursor-pointer border border-line px-3 py-2">Manage shared links ({reportShares.length})</summary>
+              <div className="absolute right-0 top-full z-20 mt-1 max-h-64 w-72 overflow-auto border border-line bg-black p-3 shadow-xl">{reportShares.map(link => <div key={link.id || link.token} className="flex items-center justify-between gap-2 border-b border-line py-2">
+                <span className="text-fg-muted">{new Date(link.expiresAt ?? link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : Date.parse(link.expiresAt ?? "") < Date.now() ? "Expired" : "Active"}</span>
+                <button className="text-amber underline disabled:opacity-50" disabled={shareBusy || !!link.revokedAt} onClick={() => link.id && void revokeShare(link.id)}>Revoke</button>
+              </div>)}</div>
+            </details>}
+          </div>}
+        </div>}
         {intel && <IntelDetailsExpander />}
         {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">To download the designed Intel Report with charts, evidence cards and expanded WHY explanations, choose <strong>Save Visual PDF / Print</strong>, then select Save as PDF. On iPhone: use the print preview Share option to save to Files. Text-only PDF is an optional separate export without graphics.</p>}
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
@@ -275,13 +337,14 @@ function Report() {
               </div>
               {mp.demo && <div className="mt-4 font-mono text-xs text-amber">DEMO · SYNTHETIC SUBJECT</div>}
             </div>
-            <div className="border border-[#b47850] bg-[#160e09] p-4">
+            {!shared && <div className="border border-[#b47850] bg-[#160e09] p-4">
               <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#e2a277]">Interactive companion / Ask This Report</div>
               <a href={vaultAskReportUrl(rep.id)} className="mt-2 inline-flex items-center gap-2 break-all text-sm font-semibold text-white underline decoration-[#e2a277] underline-offset-4">
                 <FileQuestion className="h-4 w-4 shrink-0" />Open the report analyst and scenario planner
               </a>
               <p className="mt-2 text-xs leading-5 text-white/70">Ask about the cited evidence, professional working-style hypotheses, or conditional life and business scenarios. Private workspace access required. This link stays clickable in your saved PDF.</p>
-            </div>
+            </div>}
+            {shared && <p className="border-l-2 border-amber pl-3 text-xs text-fg-muted">This is a read-only, time-limited Intel Report. The link does not provide access to Mindprint, other profiles, or private workspace tools.</p>}
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
             {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
@@ -334,7 +397,7 @@ function Report() {
           <section className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
           </>}
         </div>
-        <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />
+        {!shared && <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />}
       </div>
     </ExplainProvider>
   );
