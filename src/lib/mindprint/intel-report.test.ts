@@ -48,7 +48,7 @@ describe("Intel Report exhaustive view and print", () => {
     const source = read("../../routes/reports.$id.tsx");
     const css = read("../../styles.css");
     expect(source).toContain("Open Print View");
-    expect(source).toContain("Save Text PDF");
+    expect(source).toContain("Save Reading PDF");
     expect(source).toContain("printPage");
     expect(css).toContain(".ms-intel-report .ms-intel-why");
     expect(css).toContain("@media print");
