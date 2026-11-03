@@ -100,14 +100,14 @@ export async function resolveLinkedInPublicIdentity(profileUrl: string): Promise
 }> {
   let target: URL;
   try { target = new URL(profileUrl); } catch { return { name: "", company: "", profileHit: null }; }
-  const slug = /^\\/in\\/([a-z0-9._-]{3,100})\\/?$/i.exec(target.pathname)?.[1] ?? "";
+  const slug = /^\/in\/([a-z0-9._-]{3,100})\/?$/i.exec(target.pathname)?.[1] ?? "";
   if (!["linkedin.com", "www.linkedin.com"].includes(target.hostname.toLowerCase()) || !slug)
     return { name: "", company: "", profileHit: null };
   const normalizeProfile = (url: string) => {
     try {
       const u = new URL(url);
       return ["linkedin.com", "www.linkedin.com"].includes(u.hostname.toLowerCase()) ?
-        u.pathname.replace(/\\/$/, "").toLowerCase() : "";
+        u.pathname.replace(/\/$/, "").toLowerCase() : "";
     } catch { return ""; }
   };
   const targetPath = normalizeProfile(profileUrl);
@@ -117,10 +117,10 @@ export async function resolveLinkedInPublicIdentity(profileUrl: string): Promise
   if (!hit) return { name: "", company: "", profileHit: null };
   // Search headlines vary. The first segment is usable only if it is a
   // distinct full name, not an organization, generic title, or URL slug.
-  const title = (hit.title ?? "").replace(/\\s*\\|\\s*LinkedIn.*$/i, "").trim();
-  const parts = title.split(/\\s[-–|]\\s/).map(p => p.trim()).filter(Boolean);
+  const title = (hit.title ?? "").replace(/\s*\|\s*LinkedIn.*$/i, "").trim();
+  const parts = title.split(/\s[-–|]\s/).map(p => p.trim()).filter(Boolean);
   const candidate = parts[0] ?? "";
-  const name = usableProfessionalName(candidate) && candidate.split(/\\s+/).length <= 5 &&
+  const name = usableProfessionalName(candidate) && candidate.split(/\s+/).length <= 5 &&
     !/^(profile|linkedin|member|professional|company|jobs|owner)$/i.test(candidate) ? candidate : "";
   // Treat company as unknown until a separate public source establishes it.
   return { name, company: "", profileHit: hit };
