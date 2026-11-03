@@ -828,3 +828,75 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .ms-app-header .ms-app-search { padding: 8px; }
   .ms-app-header .ms-app-search span { font-size: 11px; }
 }
+
+
+/* Complete Intel Report: readable on mobile and properly paginated on paper.
+   Keep the existing Full / Quick report appearances unchanged. */
+.ms-intel-report .ms-intel-why {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ms-intel-report .ms-report-section {
+  scroll-margin-top: 96px;
+}
+.ms-intel-report .ms-intel-why > summary {
+  line-height: 1.5;
+}
+@media print {
+  .ms-intel-report {
+    background: #fff !important;
+    color: #161616 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .ms-intel-report .ms-report-body {
+    padding: 0 !important;
+    max-width: none !important;
+    background: #fff !important;
+  }
+  .ms-intel-report .ms-report-page,
+  .ms-intel-report .ms-report-section,
+  .ms-intel-report .ms-surface,
+  .ms-intel-report .ms-report-evidence-card,
+  .ms-intel-report .ms-intel-why,
+  .ms-intel-report .ms-report-interpretation {
+    background: #fff !important;
+    color: #161616 !important;
+    border-color: #c7c7c7 !important;
+    box-shadow: none !important;
+  }
+  .ms-intel-report .ms-report-body :where(p, li, blockquote, span, h1, h2, h3, h4, figcaption, th, td, pre, summary, strong, label) {
+    color: #161616 !important;
+    text-shadow: none !important;
+  }
+  .ms-intel-report .ms-report-body a {
+    color: #743e14 !important;
+    text-decoration: underline;
+  }
+  .ms-intel-report .ms-intel-why {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    margin: 3mm 0 !important;
+    padding: 3mm !important;
+  }
+  .ms-intel-report .ms-intel-why summary,
+  .ms-intel-report .ms-report-section h3 {
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
+  .ms-intel-report details[open] > :not(summary) { display: block; }
+  .ms-intel-report .ms-report-section table {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 8pt !important;
+    table-layout: fixed;
+  }
+  .ms-intel-report .ms-report-section td,
+  .ms-intel-report .ms-report-section th {
+    overflow-wrap: anywhere !important;
+    padding: 1.5mm !important;
+  }
+  .ms-intel-report .ms-report-section .overflow-x-auto {
+    overflow: visible !important;
+  }
+}
