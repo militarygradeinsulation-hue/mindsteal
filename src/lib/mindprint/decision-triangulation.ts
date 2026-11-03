@@ -129,7 +129,7 @@ export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: 
       : (close ? "Competing signals appear in the evidence; this is a mixed working hypothesis. " : "") +
         (corroborated ? "Corroborated across independent saved sources and signal families." :
           "Indirect or limited source coverage; verify before acting.");
-    const value = dossierOnly ? "Possible: " + relevantTraits[0].label.slice(0, 65) : !any ? "Insufficient evidence" : close ? "Mixed / context-dependent" :
+    const value = dossierOnly ? "Possible: " + relevantTraits[0].label.slice(0, 65) : !any ? "Not observed" : close ? "Mixed / context-dependent" :
       (corroborated ? "Likely " : "Possible ") + best.option.value.toLowerCase();
     return {
       label: def.label, value, basis, rationale, claim: {
