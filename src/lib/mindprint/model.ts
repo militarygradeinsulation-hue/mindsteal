@@ -208,7 +208,7 @@ export function buildModel(mp: Mindprint): Model {
     .sort((a, b) => mass(b.claim.evidence) - mass(a.claim.evidence)).slice(0, 4);
   const decisionFlow = [{ step: "Problem Recognition" }, ...steps, { step: "Decision" }];
 
-  const decisionTraits = triangulateDecisionTraits(ev);
+  const decisionTraits = triangulateDecisionTraits(ev, mp.dossier);
 
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
   const language = languageMetrics({ ...mp, evidence: ev });
