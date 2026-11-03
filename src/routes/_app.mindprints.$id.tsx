@@ -55,6 +55,7 @@ function Profile() {
   const [researching, setResearching] = useState(false);
   const research = useServerFn(autoResearchPerson);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
+  const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
@@ -106,11 +107,10 @@ function Profile() {
     } finally { setResearching(false); }
   };
   const share = () => {
-    const token = uid("brf");
-    setState((s) => ({ ...s, shares: [...s.shares, { token, mindprintId: mp.id, createdAt: new Date().toISOString() }] }));
-    const link = `${window.location.origin}/brief/${token}`;
-    navigator.clipboard?.writeText(link).catch(() => {});
-    audit("Created read-only briefing link", mp.subject.name); toast.success("Read-only briefing link copied.", { description: link });
+    // Old local-only /brief links were not accessible to external recipients.
+    // Only the server-backed Intel share can be sent outside the workspace.
+    if (latestIntelReport) navigate({ to: "/reports/$id", params: { id: latestIntelReport.id } });
+    else report("intel");
   };
   const report = (format: ReportFormat = "full") => {
     const rid = uid("rep");
@@ -140,6 +140,7 @@ function Profile() {
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>
+              <button className={cn(btnGhost, "justify-center")} onClick={() => latestIntelReport ? navigate({ to: "/reports/$id", params: { id: latestIntelReport.id } }) : report("intel")} title="Open the Intel report to create a private, expiring report-only link"><Share2 className="h-4 w-4 shrink-0" />Share Intel Report</button>
             </div>
           </div>
         </div>
@@ -157,7 +158,7 @@ function Profile() {
             <Link to="/prep" search={{ mp: mp.id }} className={btnGhost}><CalendarCheck className="h-4 w-4" />Brief</Link>
             <Link to="/messages" search={{ mp: mp.id }} className={btnGhost}><MessageSquareText className="h-4 w-4" />Message Lab</Link>
             <Link to="/simulator" search={{ mp: mp.id }} className={btnGhost}><Theater className="h-4 w-4" />Simulate</Link>
-            <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share</button>
+            <button className={btnGhost} onClick={share}><Share2 className="h-4 w-4" />Share Intel Report</button>
             <button className={btnGhost} onClick={() => setHtmlDialog(true)}><FileText className="h-4 w-4" />Export HTML</button>
             <button className={btnGhost} onClick={() => setTranscript(true)}><Upload className="h-4 w-4" />Post-meeting</button>
             <button className={btnGhost} onClick={() => setChallenge(true)}><ShieldQuestion className="h-4 w-4" />Challenge Model</button>
