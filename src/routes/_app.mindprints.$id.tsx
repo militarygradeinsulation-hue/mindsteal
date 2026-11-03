@@ -13,7 +13,7 @@ import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/m
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
-import { autofillFromLinkedIn } from "@/lib/mindprint/autofill.functions";
+import { autoResearchPerson } from "@/lib/mindprint/autofill.functions";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
@@ -53,23 +53,21 @@ function Profile() {
   const [transcript, setTranscript] = useState(false);
   const [htmlDialog, setHtmlDialog] = useState(false);
   const [researching, setResearching] = useState(false);
-  const research = useServerFn(autofillFromLinkedIn);
+  const research = useServerFn(autoResearchPerson);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
   const rescan = async () => {
     if (researching) return;
-    if (!mp.subject.linkedinUrl) {
-      if (!mp.sources.length) { navigate({ to: "/scan", search: { existing: mp.id } }); return; }
-      update(mp.id, (x) => ({ ...x, snapshots: [...x.snapshots, { id: uid("snap"), date: x.updatedAt, ...snapshotOf(x, buildModel(x)) }], updatedAt: new Date().toISOString(), evidence: extractEvidence(x.sources) }));
-      toast.success("Reanalyzed existing evidence. Add a LinkedIn URL to enable public research.");
+    if (!mp.subject.name || mp.subject.name.trim().split(/\s+/).length < 2) {
+      toast.error("Add a full name so Mindprint can identify public sources accurately.");
       return;
     }
     setResearching(true);
     try {
       const result = await research({ data: {
-        url: mp.subject.linkedinUrl,
+        url: mp.subject.linkedinUrl || "",
         name: mp.subject.name,
         company: mp.subject.company === "Company not provided" ? "" : mp.subject.company,
       } });
@@ -90,7 +88,7 @@ function Profile() {
         known.add(key); return true;
       });
       if (!additions.length && !result.dossier) {
-        toast.info("Research complete. No new corroborated sources found; uncertain results were excluded.");
+        toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.");
         return;
       }
       update(mp.id, current => ({
@@ -102,7 +100,7 @@ function Profile() {
         snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
       }));
       audit("Automatically researched saved Mindprint", mp.subject.name);
-      toast.success(additions.length + " new public source(s) added. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.");
+      toast.success(additions.length + " new public source(s) added from the open web. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.");
     } catch {
       toast.error("Could not complete public research. Existing evidence is unchanged.");
     } finally { setResearching(false); }
@@ -148,7 +146,7 @@ function Profile() {
         <div className="ms-profile-research-actions mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <button className={cn(btnPrimary, "justify-center")} disabled={researching} onClick={() => void rescan()}>
             {researching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}
-            {researching ? "Researching…" : "Auto Research"}
+            {researching ? "Searching public sources…" : "Auto Research · Web-wide"}
           </button>
           <Link to="/scan" search={{ existing: mp.id }} className={cn(btnGhost, "justify-center")}><Upload className="h-4 w-4 shrink-0" />Add Own Sources</Link>
         </div>
