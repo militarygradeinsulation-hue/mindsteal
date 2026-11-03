@@ -53,7 +53,7 @@ describe("source-grounded person conversation mode", () => {
     expect(instructions).toContain("FIRST-PERSON");
     expect(instructions).toContain("Never prepend every turn");
     expect(instructions).toContain("ONE thoughtful follow-up");
-    expect(instructions).toContain("do not say you are literally");
+    expect(instructions).toContain("Do not say you are literally");
   });
   it("defaults the person panel to subject conversation but keeps the Council as Joseph", () => {
     const ui = readFileSync(new URL("../../components/mp/person-assistant.tsx", import.meta.url), "utf8");
