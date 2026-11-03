@@ -113,11 +113,13 @@ export function Spectrum({ left, right, position, claim }: { left: string; right
 
 // ---------- Explain drawer (global) ----------
 const ExplainCtx = createContext<(c: Claim) => void>(() => {});
+const IntelReportCtx = createContext(false);
 export const useExplain = () => useContext(ExplainCtx);
 
-export function ExplainProvider({ children }: { children: ReactNode }) {
+export function ExplainProvider({ children, expanded = false }: { children: ReactNode; expanded?: boolean }) {
   const [claim, setClaim] = useState<Claim | null>(null);
   return (
+    <IntelReportCtx.Provider value={expanded}>
     <ExplainCtx.Provider value={setClaim}>
       {children}
       <Sheet open={!!claim} onOpenChange={(o) => !o && setClaim(null)}>
@@ -153,11 +155,20 @@ export function ExplainProvider({ children }: { children: ReactNode }) {
         </SheetContent>
       </Sheet>
     </ExplainCtx.Provider>
+    </IntelReportCtx.Provider>
   );
 }
 
 export function WhyButton({ claim, label = "Why?" }: { claim: Claim; label?: string }) {
   const open = useExplain();
+  const intel = useContext(IntelReportCtx);
+  if (intel) return <details open className="ms-intel-why my-2 min-w-0 rounded-sm border border-amber/30 p-3 text-xs">
+    <summary className="cursor-pointer font-mono uppercase text-amber">{label} · {claim.label}</summary>
+    <p className="mt-2 leading-5 text-fg-muted">{claim.statement}</p>
+    <p className="mt-2 font-mono text-[11px] text-fg-dim">Evidence support: {claim.confidence.score}/100 · {claim.evidence.length} supporting records · {claim.contradicting.length} contradicting records · {claim.confidence.sourceBreadth} source types. Evidence strength is not a behavioral probability.</p>
+    <div className="mt-2 space-y-2">{claim.evidence.length ? claim.evidence.map((e, i) => <EvidenceCard key={e.id + ":" + i} e={e} />) : <p className="text-fg-muted">No direct observed evidence supports this interpretation.</p>}</div>
+    {claim.contradicting.length > 0 && <div className="mt-3 space-y-2"><strong className="text-danger">Contradicting evidence</strong>{claim.contradicting.map((e, i) => <EvidenceCard key={e.id + ":" + i} e={e} />)}</div>}
+  </details>;
   return (
     <button type="button" onClick={() => open(claim)} className="inline-flex items-center gap-1 rounded-sm px-1 font-mono text-[10.5px] uppercase tracking-wider text-amber/80 hover:bg-amber/10 hover:text-amber">
       <HelpCircle className="h-3 w-3" />{label}
