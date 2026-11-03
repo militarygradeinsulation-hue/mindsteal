@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pdfFileName, reportPdfFile, reportPdfBytes, reportPrintUrl } from "./report-mobile-export";
+import { pdfFileName, reportPdfFile, reportPdfBytes, reportPrintUrl, reportBlocksFromElement } from "./report-mobile-export";
 
 describe("installed app report exports", () => {
   it("uses a separate printable URL without losing the report identifier", () => {
@@ -14,6 +14,22 @@ describe("installed app report exports", () => {
     expect(file.size).toBeGreaterThan(300);
   });
 
+  it("preserves distinct report headings and paragraphs instead of flattening text", () => {
+    const txt = (value: string) => ({ nodeType: 3, nodeValue: value });
+    const element = (tagName: string, ...childNodes: unknown[]): unknown => ({
+      nodeType: 1, tagName, childNodes, matches: () => false,
+    });
+    const root = element("DIV",
+      element("H1", txt("MINDPRINT / QUICK REPORT")),
+      element("H2", txt("Decision patterns")),
+      element("P", txt("Observed evidence supports a staged pilot.")),
+      element("P", txt("Confidence is limited by two sources.")),
+    ) as HTMLElement;
+    const blocks = reportBlocksFromElement(root);
+    expect(blocks.map(block => block.kind)).toEqual(["title", "heading", "body", "body"]);
+    expect(blocks[2].text).toBe("Observed evidence supports a staged pilot.");
+    expect(blocks[3].text).toBe("Confidence is limited by two sources.");
+  });
   it("creates multiple readable pages with distinct headings and line spacing", () => {
     const bytes = reportPdfBytes([
       { kind: "title", text: "Quick Mindprint Summary" },
