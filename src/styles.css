@@ -900,3 +900,157 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     overflow: visible !important;
   }
 }
+
+
+/* Unified paper contract. Last in cascade to override the old all-black
+   print themes across Quick, Full and Intel reports without affecting screen. */
+@media print {
+  @page { size: letter portrait; margin: 15mm 14mm; }
+  html:has(.ms-report), body:has(.ms-report) {
+    color-scheme: light !important;
+    background: #fff !important;
+    color: #151719 !important;
+  }
+  .ms-report, .ms-report .ms-report-body {
+    background: #fff !important;
+    color: #151719 !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .ms-report .ms-report-body :where(h1,h2,h3,h4,p,li,blockquote,span,div,summary,td,th,a,pre,strong,small,label) {
+    color: #151719 !important;
+    text-shadow: none !important;
+  }
+  .ms-report .ms-report-body :where(.text-fg-muted,.text-fg-dim) {
+    color: #4a4e55 !important;
+  }
+  .ms-report .ms-report-body :where(.text-amber,.eyebrow) {
+    color: #7e4b22 !important;
+  }
+  .ms-report .ms-report-body :where(a) {
+    color: #7e4b22 !important;
+    text-decoration: underline !important;
+    overflow-wrap: anywhere !important;
+  }
+  .ms-report .ms-report-body :where(p,li,blockquote) {
+    font-size: 10pt !important;
+    line-height: 1.5 !important;
+    overflow-wrap: anywhere !important;
+    break-inside: auto !important;
+    orphans: 3;
+    widows: 3;
+  }
+  .ms-report .ms-report-body :where(h1,h2,h3,h4) {
+    line-height: 1.22 !important;
+    overflow-wrap: anywhere !important;
+    break-after: avoid-page !important;
+    page-break-after: avoid !important;
+  }
+  .ms-report .ms-report-body :where(h1) { font-size: 24pt !important; }
+  .ms-report .ms-report-body :where(h2) { font-size: 17pt !important; }
+  .ms-report .ms-report-body :where(h3) { font-size: 13pt !important; }
+  .ms-report .ms-report-body :where(h4) { font-size: 11pt !important; }
+  .ms-report .ms-report-body :where(.ms-report-page,.ms-report-section,.ms-report-pipeline-page,.ms-surface,.ms-recess,.ms-panel,.ms-report-evidence-card,.ms-report-interpretation) {
+    background: #fff !important;
+    color: #151719 !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+    filter: none !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+  .ms-report .ms-report-body .ms-report-page {
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 9mm 4mm !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  .ms-report .ms-report-body .ms-report-pipeline-page {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 8mm 4mm !important;
+    break-before: auto !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  .ms-report .ms-report-body .ms-report-section {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 0 6mm !important;
+    padding: 0 !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    height: auto !important;
+  }
+  .ms-report .ms-report-body .ms-report-heading {
+    margin: 3mm 0 4mm !important;
+    border-bottom: 1px solid #9d6335 !important;
+    padding-bottom: 2mm !important;
+  }
+  .ms-report .ms-report-body .ms-report-section :where(article,.ms-surface) {
+    border-color: #d1d5db !important;
+    padding: 3mm !important;
+    margin-bottom: 3mm !important;
+    background: #fff !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  .ms-report .ms-report-body :where(.grid,.ms-report-evidence-grid) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+  .ms-report .ms-report-body :where(.overflow-x-auto,.overflow-hidden,.overflow-y-auto) {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .ms-report .ms-report-body :where(svg,canvas,.recharts-wrapper,.ms-dither-chart,.ms-report-chart) {
+    max-width: 100% !important;
+    break-inside: avoid-page !important;
+    page-break-inside: avoid !important;
+  }
+  .ms-report .ms-report-body :where(table) {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+  }
+  .ms-report .ms-report-body :where(td,th) {
+    padding: 2mm !important;
+    overflow-wrap: anywhere !important;
+    font-size: 9pt !important;
+  }
+  .ms-report .ms-report-body :where(pre,code) {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+  }
+  .ms-report .ms-report-body .ms-intel-why { break-inside: auto !important; }
+  .ms-report .ms-report-body details { display: block !important; }
+  .ms-report .ms-report-body details > :not(summary) { display: block !important; }
+  .ms-report .no-print, .ms-report .ms-report-toolbar { display: none !important; }
+  .ms-report .ms-report-body .ms-report-chart-print-data,
+  .ms-report .ms-report-body .ms-report-graph-print-index { color: #151719 !important; }
+  .ms-report .ms-report-body .ms-report-chart-print-row {
+    border-bottom-color: #d1d5db !important;
+  }
+}
+
+/* Quick is a readable brief, not a miniature dashboard. */
+@media print {
+  .ms-quick-report .ms-report-body :where(.ms-report-page h1) {
+    font-size: 26pt !important;
+  }
+  .ms-quick-report .ms-report-body .ms-report-section article {
+    padding: 3mm 4mm !important;
+    border-left: 2px solid #9d6335 !important;
+  }
+}
