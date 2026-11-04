@@ -3,7 +3,7 @@ import { discoverProfessionalSources } from "./professional-source-search.server
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
-import { exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
+import { completeTruncatedName, exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
 import { readDossierResponse, normalizeDossierResponse } from "./dossier-response.server";
 import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
@@ -214,6 +214,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         if (names.length === 1) identityName = names[0]!;
       }
     }
+    if (!suppliedName && identityName) identityName = completeTruncatedName(identityName, slug);
     identityName ||= identityNameUsable(slugName) ? slugName : "";
     // A LinkedIn slug such as lisa-a-broderick must not force searches for
     // the exact phrase "Lisa A Broderick" when authored bios use "Lisa Broderick".

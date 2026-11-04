@@ -20,6 +20,21 @@ export function exactProfileName(title = "", text = ""): string {
   return "";
 }
 
+/** LinkedIn shows logged-out visitors "Joseph T.". Complete the surname from
+ * the submitted handle only when the handle literally contains the first name
+ * followed by a surname starting with that initial (thejosephtoney → Toney). */
+export function completeTruncatedName(name: string, slug: string): string {
+  const m = /^([\p{L}][\p{L}'’-]+)\s+([\p{L}])\.?$/u.exec(name.trim());
+  if (!m || !slug) return name;
+  const first = m[1]!, initial = m[2]!.toLowerCase();
+  const handle = slug.toLowerCase().replace(/-[0-9a-f]{5,}$/, "").replace(/[^a-z]/g, "");
+  const at = handle.indexOf(first.toLowerCase());
+  if (at < 0) return name;
+  const rest = handle.slice(at + first.length);
+  if (rest.length < 2 || rest[0] !== initial) return name;
+  return first + " " + rest[0]!.toUpperCase() + rest.slice(1);
+}
+
 /** The exact profile can contain education/career sections in its middle. */
 export function sourceTextForExtraction(text: string, attribution?: string): string {
   if (attribution === "exact_linkedin") return text.slice(0, 24000);
