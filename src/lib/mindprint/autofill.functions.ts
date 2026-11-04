@@ -3,7 +3,7 @@ import { discoverProfessionalSources } from "./professional-source-search.server
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
-import { exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
+import { exactProfileName, fullProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
 import { readDossierResponse, normalizeDossierResponse } from "./dossier-response.server";
 import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
@@ -158,7 +158,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     let identityQueries = 0;
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
-    let identityName = suppliedName || exactProfileName(directProfile?.title, directProfile?.markdown) || "";
+    let identityName = suppliedName || fullProfileName(exactProfileName(directProfile?.title, directProfile?.markdown), slug) || "";
     // Search may expose the exact profile when direct retrieval fails, even
     // on a rescan with a known name. It also resolves compact handles. Accept
     // only the submitted profile and retain a usable supplied identity.
@@ -167,7 +167,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       const exactSearch = await search('site:linkedin.com/in/ "' + slug + '"', ring, 5, true);
       if (Array.isArray(exactSearch)) {
         exactIdentityHit = exactSearch.find(hit => linkedInProfileSlug(hit.url) === slug) ?? exactIdentityHit;
-        if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown);
+        if (!identityNameUsable(identityName)) identityName = fullProfileName(exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown), slug);
       }
     }
     identityName ||= identityNameUsable(slugName) ? slugName : "";
@@ -243,7 +243,12 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
           // Reuse the bounded attempt above instead of fetching a failed
           // profile twice in the same scan.
           profileAttemptCountedByTriage = true;
-          return Promise.resolve(directProfile?.markdown ?? null);
+          // When LinkedIn blocks the page, keep the public search-index
+          // preview of this exact profile, clearly labelled as such.
+          const preview = exactListing && (exactListing.description ?? "").trim().length >= 60
+            ? "Public search-index preview of this exact LinkedIn profile (not the full page).\nTitle: " +
+              (exactListing.title ?? "") + "\n" + exactListing.description!.trim() : null;
+          return Promise.resolve(directProfile?.markdown ?? preview);
         }
         return retrievePublicResearchText(pageUrl, ring);
       },
@@ -382,7 +387,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
-      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: stats };
+      return { ok: true, name: (x.name && fullProfileName(x.name, slug)) || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: stats };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
       return concise();

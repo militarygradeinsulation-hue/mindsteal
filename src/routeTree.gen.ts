@@ -29,6 +29,7 @@ import { Route as AppCouncilRouteImport } from './routes/_app.council'
 import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
 import { Route as AppExtensionRouteImport } from './routes/_app.extension'
 import { Route as AppIntegrationsRouteImport } from './routes/_app.integrations'
+import { Route as AppLeadsRouteImport } from './routes/_app.leads'
 import { Route as AppMapRouteImport } from './routes/_app.map'
 import { Route as AppMessagesRouteImport } from './routes/_app.messages'
 import { Route as AppOverviewRouteImport } from './routes/_app.overview'
@@ -155,6 +156,11 @@ const AppExtensionRoute = AppExtensionRouteImport.update({
 const AppIntegrationsRoute = AppIntegrationsRouteImport.update({
   id: '/integrations',
   path: '/integrations',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLeadsRoute = AppLeadsRouteImport.update({
+  id: '/leads',
+  path: '/leads',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMapRoute = AppMapRouteImport.update({
@@ -313,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
   '/integrations': typeof AppIntegrationsRoute
+  '/leads': typeof AppLeadsRoute
   '/map': typeof AppMapRoute
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
@@ -361,6 +368,7 @@ export interface FileRoutesByTo {
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
   '/integrations': typeof AppIntegrationsRoute
+  '/leads': typeof AppLeadsRoute
   '/map': typeof AppMapRoute
   '/messages': typeof AppMessagesRoute
   '/overview': typeof AppOverviewRoute
@@ -411,6 +419,7 @@ export interface FileRoutesById {
   '/_app/evidence': typeof AppEvidenceRoute
   '/_app/extension': typeof AppExtensionRoute
   '/_app/integrations': typeof AppIntegrationsRoute
+  '/_app/leads': typeof AppLeadsRoute
   '/_app/map': typeof AppMapRoute
   '/_app/messages': typeof AppMessagesRoute
   '/_app/overview': typeof AppOverviewRoute
@@ -461,6 +470,7 @@ export interface FileRouteTypes {
     | '/evidence'
     | '/extension'
     | '/integrations'
+    | '/leads'
     | '/map'
     | '/messages'
     | '/overview'
@@ -509,6 +519,7 @@ export interface FileRouteTypes {
     | '/evidence'
     | '/extension'
     | '/integrations'
+    | '/leads'
     | '/map'
     | '/messages'
     | '/overview'
@@ -558,6 +569,7 @@ export interface FileRouteTypes {
     | '/_app/evidence'
     | '/_app/extension'
     | '/_app/integrations'
+    | '/_app/leads'
     | '/_app/map'
     | '/_app/messages'
     | '/_app/overview'
@@ -756,6 +768,13 @@ declare module '@tanstack/react-router' {
       path: '/integrations'
       fullPath: '/integrations'
       preLoaderRoute: typeof AppIntegrationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/leads': {
+      id: '/_app/leads'
+      path: '/leads'
+      fullPath: '/leads'
+      preLoaderRoute: typeof AppLeadsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/map': {
@@ -958,6 +977,7 @@ interface AppRouteChildren {
   AppEvidenceRoute: typeof AppEvidenceRoute
   AppExtensionRoute: typeof AppExtensionRoute
   AppIntegrationsRoute: typeof AppIntegrationsRoute
+  AppLeadsRoute: typeof AppLeadsRoute
   AppMapRoute: typeof AppMapRoute
   AppMessagesRoute: typeof AppMessagesRoute
   AppOverviewRoute: typeof AppOverviewRoute
@@ -982,6 +1002,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEvidenceRoute: AppEvidenceRoute,
   AppExtensionRoute: AppExtensionRoute,
   AppIntegrationsRoute: AppIntegrationsRoute,
+  AppLeadsRoute: AppLeadsRoute,
   AppMapRoute: AppMapRoute,
   AppMessagesRoute: AppMessagesRoute,
   AppOverviewRoute: AppOverviewRoute,

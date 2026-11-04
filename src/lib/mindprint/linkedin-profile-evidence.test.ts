@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
+import { exactProfileName, fullProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
 
 describe("exact LinkedIn profile evidence", () => {
   it("uses only the exact page's displayed title or main heading for identity", () => {
@@ -13,6 +13,16 @@ describe("exact LinkedIn profile evidence", () => {
     for (const title of ["Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"]) {
       expect(exactProfileName(title)).toBe("");
     }
+  });
+
+  it("rebuilds a shortened signed-out surname only from the submitted handle", () => {
+    expect(fullProfileName("Joseph T.", "thejosephtoney")).toBe("Joseph Toney");
+    expect(fullProfileName("Joseph T.", "josephtoney")).toBe("Joseph Toney");
+    expect(fullProfileName("Jane E.", "jane-example-1a2b3c4d")).toBe("Jane Example");
+    expect(fullProfileName("Joseph T.", "jtoney")).toBe("");
+    expect(fullProfileName("Joseph T.", "josephmahoney")).toBe("");
+    expect(fullProfileName("Joseph T.", "bigjosephtoney")).toBe("");
+    expect(fullProfileName("Jane Example", "whatever")).toBe("Jane Example");
   });
 
   it("retains the middle of a long exact profile within the existing 24k bound", () => {

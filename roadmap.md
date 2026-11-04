@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [x] Pasting only a LinkedIn link resolves the person via public search again
+- [ ] Sync project to GitHub main b3c403d (PR #106) — blocked: commit not reachable; GitHub not connected to this project
 - [x] Collaboration intelligence: evidence-backed pairs, scenarios, authorized company links; 84 tests and desktop/mobile owner checks passed
 - [ ] Collaboration release: request publication and verify production serves the updated comparison screen
 - [x] Release blocker: required company collections, explicit store merge wiring and malformed-state tests

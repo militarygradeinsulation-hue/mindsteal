@@ -20,6 +20,37 @@ export function exactProfileName(title = "", text = ""): string {
   return "";
 }
 
+const HANDLE_PREFIXES = new Set(["", "the", "its", "im", "iam", "mr", "mrs", "ms", "dr", "real", "hey", "hi", "just", "official"]);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Signed-out LinkedIn shows surnames shortened ("Joseph T."). Rebuild the full
+ * name only when the submitted profile handle itself contains the shown first
+ * name followed by a surname starting with the shown initial
+ * (thejosephtoney + "Joseph T." -> "Joseph Toney"). Otherwise an abbreviated
+ * name is not a usable research identity and "" is returned.
+ */
+export function fullProfileName(name: string, slug: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const last = words[words.length - 1] ?? "";
+  if (words.length < 2 || !/^\p{L}\.?$/u.test(last)) return name.trim();
+  const initial = last.charAt(0).toLowerCase();
+  const first = words[0].toLowerCase().replace(/[^a-z]/g, "");
+  const handle = slug.toLowerCase().replace(/-[0-9a-f]{5,}$/i, "").replace(/\d+/g, "");
+  if (first.length < 2 || !handle) return "";
+  const tokens = handle.split(/[-_.]+/).filter(Boolean);
+  if (tokens.length > 1) {
+    const i = tokens.indexOf(first);
+    const surname = i >= 0 ? tokens.slice(i + 1).find(t => t.length > 1 && t.startsWith(initial)) : undefined;
+    return surname ? cap(words[0]) + " " + cap(surname) : "";
+  }
+  const compact = tokens[0] ?? "";
+  const at = compact.indexOf(first);
+  if (at < 0 || !HANDLE_PREFIXES.has(compact.slice(0, at))) return "";
+  const rest = compact.slice(at + first.length);
+  return rest.length > 1 && rest.startsWith(initial) ? cap(words[0]) + " " + cap(rest) : "";
+}
+
 /** The exact profile can contain education/career sections in its middle. */
 export function sourceTextForExtraction(text: string, attribution?: string): string {
   if (attribution === "exact_linkedin") return text.slice(0, 24000);
