@@ -121,7 +121,7 @@ async function resolveShowcasePortrait(linkedinUrl: string | undefined): Promise
 export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const rows = await Promise.all(HOMEPAGE_SHOWCASE.map(async item => {
-    const fallback = { id: item.id, url: homepageShowcaseUrl(item.token), name: "Mindprint report", headline: "", photoUrl: "" };
+    const fallback = { id: item.id, url: homepageShowcaseUrl(item.token), name: "Mindprint report", headline: "", photoUrl: "", fallbackPhotoUrl: "" };
     const owner = ownerFromShareToken(item.token);
     if (!owner) return fallback;
     try {
@@ -132,11 +132,15 @@ export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).ha
       const match = state && findShare(state, item.token);
       if (!match) return fallback;
       const subject = publicSharePerson(match.person).subject;
+      const savedPhoto = homepagePortraitUrl(subject.photoUrl);
+      const verifiedPhoto = verifiedExamplePortrait(subject.name, subject.company, subject.headline);
+      const primaryPhoto = savedPhoto || verifiedPhoto || await resolveShowcasePortrait(subject.linkedinUrl);
       return {
         ...fallback,
         name: subject.name || fallback.name,
         headline: [subject.role, subject.company].filter(Boolean).join(" · ").slice(0, 180),
-        photoUrl: homepagePortraitUrl(subject.photoUrl) || verifiedExamplePortrait(subject.name, subject.company, subject.headline) || await resolveShowcasePortrait(subject.linkedinUrl),
+        photoUrl: primaryPhoto,
+        fallbackPhotoUrl: savedPhoto && verifiedPhoto !== savedPhoto ? verifiedPhoto : "",
       };
     } catch { return fallback; }
   }));
