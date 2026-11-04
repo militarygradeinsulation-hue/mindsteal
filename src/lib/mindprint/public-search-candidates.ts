@@ -35,7 +35,14 @@ export function platformForPublicUrl(value: string): string | null {
 export function identityNameUsable(name: string): boolean {
   const clean = name.normalize("NFKC").replace(/\s+/g, " ").trim();
   if (!clean || /^(profile holder|unknown|linkedin member|private profile|user)$/i.test(clean)) return false;
-  return clean.split(" ").filter(Boolean).length >= 2 && clean.length >= 5;
+  const words = clean.split(" ").filter(Boolean);
+  if (words.length < 2 || clean.length < 5) return false;
+  // Search engines often abbreviate a hidden surname as "Joseph T.". That is
+  // not enough identity to launch broad research. Middle initials are fine
+  // when a substantive surname follows (e.g. "Jane A. Example").
+  const last = words.at(-1)?.replace(/\./g, "") ?? "";
+  if (last.length <= 1) return false;
+  return true;
 }
 function normalizedIdentity(text: string): string {
   return text.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
