@@ -5,6 +5,9 @@ import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
+import { readDossierResponse, normalizeDossierResponse } from "./dossier-response.server";
+import { factualDossier } from "./professional-facts";
+import { mergeDossierBackground } from "./dossier-merge";
 import {
   createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary,
   searchPublicResearch as search, readableResearchPage as readablePage,
@@ -102,27 +105,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
     console.error(`AI gateway [${r.status}]: ${t.slice(0, 500)}`);
     throw new Error(r.status === 402 ? "AI credits are used up. Add credits in Settings → Plans & credits." : r.status === 429 ? "Too many requests right now. Try again in a minute." : `AI analysis failed (${r.status}).`);
   }
-  const reader = r.body.getReader(); const dec = new TextDecoder();
-  let buf = "", out = "", refused = false, failed = false;
-  for (;;) {
-    const { done, value } = await reader.read(); if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (!line.startsWith("data:")) continue;
-      const d = line.slice(5).trim(); if (!d || d === "[DONE]") continue;
-      try {
-        const ev = JSON.parse(d);
-        if (ev.type === "response.output_text.delta") out += ev.delta;
-        else if (ev.type === "response.refusal.delta") refused = true;
-        else if (ev.type === "error" || ev.type === "response.failed") failed = true;
-      } catch { /* partial frame */ }
-    }
-  }
-  if (failed) throw new Error("AI analysis failed.");
-  if (refused || !out) throw new Error("The AI couldn't analyze these sources.");
-  return JSON.parse(out) as Raw;
+  return normalizeDossierResponse(await readDossierResponse(r), docs.length) as Raw;
 }
 
 /** Research a known professional even when no LinkedIn URL exists. */
@@ -199,7 +182,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         ok: true, name: "", role: "", company, headline: "", about: "", posts: [],
         sources: [{ url: data.url, title: "Public LinkedIn excerpt: " + (profile?.title || "LinkedIn profile"),
           kind: "linkedin", excerpts: [text.slice(0, 24000)] }],
-        searched: 1, dossier: null, photoUrl: null, candidates: [],
+        searched: 1, dossier: factualDossier([{ url: data.url, title: profile.title, text }]), photoUrl: null, candidates: [],
         researchStats: { discovered: 1, attributed: 1, forReview: 0, analyzed: 0,
           queries: identityQueries, autoAdded: 1, excluded: 0, attempted: 1,
           retrieved: Number(!!directProfile), inaccessible: Number(!directProfile), extractorConfigured: true,
@@ -322,10 +305,14 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       excerpts: [fallbackResearchExcerpt(doc)],
     });
     const attributedSources = triage.accepted.map(asSource);
+    // Literal fallback is limited to the exact submitted profile. Broader
+    // biographies still use the historical attributed AI extraction path.
+    const exactFactDocs = slug ? docs.filter(doc => linkedInProfileSlug(doc.url) === slug) : [];
+    const recoveredDossier = factualDossier(exactFactDocs);
     const concise = async (): Promise<AutofillResult> => ({
       ok: true, name: searchName, role: parts[1] || "", company,
       headline: own?.title || "", about: "", posts: [],
-      searched: triage.examined, dossier: null, photoUrl: await photoPromise,
+      searched: triage.examined, dossier: recoveredDossier, photoUrl: await photoPromise,
       sources: attributedSources, candidates, researchStats: stats,
     });
     if (!docs.length || !aiKey) return concise();
@@ -392,6 +379,11 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         }).sort((a, b) => b.probability - a.probability),
         mindset: x.mindset,
       };
+      const subject = { name: searchName, linkedinUrl: data.url };
+      const supportedRecovery = factualDossier(exactFactDocs.filter(doc => !irrelevant.has(docs.indexOf(doc))));
+      const completeDossier = mergeDossierBackground(supportedRecovery, dossier, {
+        previousSubject: subject, incomingSubject: subject,
+      }) ?? dossier;
       // AI source selection may omit the true profile even when public search
       // returned it. Retain the attributed snippet; never synthesize one.
       // Preserve the verified LinkedIn excerpt AND separately attributable
@@ -403,7 +395,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
-      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier, photoUrl, candidates, researchStats: stats };
+      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: stats };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
       return concise();

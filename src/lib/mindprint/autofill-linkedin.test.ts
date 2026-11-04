@@ -42,6 +42,57 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("LinkedIn enrichment regression", () => {
+  it.each(["402", "403", "refused", "incomplete", "truncated"])("keeps literal profile background when AI synthesis is %s", async failure => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-ai-key");
+    vi.mocked(readPublicPageFallback).mockResolvedValue(`# Jane Example
+## Education
+### Example University
+MSc Operations
+2013 - 2015
+## Experience
+### Founder & CEO
+Example Company
+2020 - Present`);
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      if (failure === "402" || failure === "403") return response({}, Number(failure));
+      const event = failure === "refused" ? { type: "response.refusal.delta", delta: "Unable to provide synthesis" }
+        : failure === "incomplete" ? { type: "response.incomplete" }
+        : { type: "response.output_text.delta", delta: '{"education":[' };
+      return new Response("data: " + JSON.stringify(event), { headers: { "Content-Type": "text/event-stream" } });
+    }));
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.ok).toBe(true);
+    expect(result.dossier?.education).toEqual([{ school: "Example University", detail: "MSc Operations", years: "2013 - 2015", sourceUrl: url }]);
+    expect(result.dossier?.career).toEqual([{ organization: "Example Company", title: "Founder & CEO", years: "2020 - Present", sourceUrl: url }]);
+    expect(result.dossier?.businesses).toEqual([{ name: "Example Company", relationship: "Founder & CEO", description: "", url: "", sourceUrl: url }]);
+    expect(result.dossier?.mbti).toBeNull();
+    expect(result.dossier?.inferences).toEqual([]);
+  });
+
+  it("preserves AI biography from a completed-only response despite malformed interpretive fields", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-ai-key");
+    vi.mocked(readPublicPageFallback).mockResolvedValue("# Jane Example\n" +
+      "Jane Example studied Operations at Example University and worked as Director at Example Company. Jane founded Example Venture. ".repeat(3));
+    const extracted = {
+      name: "Jane Example", summary: "AI extracted profile facts.",
+      education: [{ school: "Example University", detail: "Operations", years: "", source: 0 }],
+      career: [{ organization: "Example Company", title: "Director", years: "", source: 0 }],
+      businesses: [{ name: "Example Venture", relationship: "Founder", description: "", url: "", source: 0 }],
+      psychology: { workingStyle: null, motivators: "invalid optional field" }, mbti: null,
+      sources: [{ index: 0, kind: "linkedin", excerpts: null }],
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("data: " + JSON.stringify({
+      type: "response.completed", response: { status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(extracted) }] }] },
+    }), { headers: { "Content-Type": "text/event-stream" } })));
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.dossier?.summary).toBe("AI extracted profile facts.");
+    expect(result.dossier?.education[0]).toMatchObject({ school: "Example University", sourceUrl: url });
+    expect(result.dossier?.career[0]).toMatchObject({ organization: "Example Company", title: "Director", sourceUrl: url });
+    expect(result.dossier?.businesses[0]).toMatchObject({ name: "Example Venture", relationship: "Founder", sourceUrl: url });
+    expect(result.dossier?.psychology.workingStyle).toEqual([]);
+    expect(result.dossier?.mbti).toBeNull();
+  });
+
   it("retains24k candidate text through managed fallback while preserving the workspace gate", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
     const fetchMock = vi.fn(async (target: string, init?: RequestInit) => {
@@ -66,7 +117,7 @@ describe("LinkedIn enrichment regression", () => {
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(true);
     expect(result.name).toBe("");
-    expect(result.dossier).toBeNull();
+    expect(result.dossier?.education).toEqual([{ school: "Example University", detail: "MSc Operations", years: "2015", sourceUrl: url }]);
     expect(result.sources[0]).toMatchObject({ url, kind: "linkedin", excerpts: [plain.slice(0, 24000).trim()] });
     expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 1, inaccessible: 0, analyzed: 0 });
     expect(discoverFreeProfessionalSources).not.toHaveBeenCalled();

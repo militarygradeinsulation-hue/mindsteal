@@ -1,0 +1,6 @@
+Mindprint profile background recovery — 2026-11-04
+
+Preserves cited Education, Career and Businesses during partial refreshes.
+Recovers explicit background sections from saved exact-profile source text.
+Preserves the historical dossier schema reviewed against versions 78–92.
+Does not bypass upstream LinkedIn provider restrictions or fabricate missing history.

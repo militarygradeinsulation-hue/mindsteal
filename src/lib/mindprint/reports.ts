@@ -1,6 +1,7 @@
 import type { AppState, EvidenceRecord, ReportVersion } from "./types";
 import { extractEvidence } from "./extract";
 import { buildModel, snapshotOf } from "./model";
+import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 
 /** Rebuild a saved report atomically; the report's URL and source material survive. */
 export function regenerateReport(state: AppState, reportId: string, now: string, snapshotId: string): AppState {
@@ -14,8 +15,8 @@ export function regenerateReport(state: AppState, reportId: string, now: string,
     const previous = records.get(key);
     records.set(key, previous ? { ...previous, signals: [...new Set([...previous.signals, ...e.signals])] } : e);
   }
-  const rebuilt = { ...mp, evidence: [...records.values()], updatedAt: now,
-    snapshots: [...mp.snapshots, { id: snapshotId, date: mp.updatedAt, ...snapshotOf(mp, buildModel(mp)) }] };
+  const rebuilt = withRecoveredProfessionalFacts({ ...mp, evidence: [...records.values()], updatedAt: now,
+    snapshots: [...mp.snapshots, { id: snapshotId, date: mp.updatedAt, ...snapshotOf(mp, buildModel(mp)) }] });
   const model = buildModel(rebuilt);
   const version = Math.max(0, ...state.reports.filter((r) => r.mindprintId === mp.id).map((r) => r.version)) + 1;
   return { ...state,
