@@ -15,6 +15,12 @@ export function discoveryQueries(name: string, company: string): string[] {
     person + org + " professional career company",
     person + org + " education university school degree alumni",
     person + org + " professional experience employment work history",
+    person + " published articles essays writing research",
+    person + " speaking conferences podcasts transcript",
+    person + " school university alumni career background",
+    person + " nonprofit board advisor leadership projects",
+    person + " news interview press company history",
+    person + " books publications lectures presentations",
   ];
 }
 type Hit = PublicSearchHit & { provider?: "brave" | "google" };
@@ -67,7 +73,7 @@ async function google(query: string): Promise<Hit[]> {
   } catch { return []; }
   finally { clearTimeout(timer); }
 }
-/** Four general web searches, Brave first and Google only if necessary. */
+/** Broad professional research lanes, with bounded public-source discovery. */
 export async function discoverFreeProfessionalSources(name: string, company: string): Promise<{
   hits: Hit[]; requests: number; provider: "brave" | "google" | "none";
 }> {
@@ -75,7 +81,7 @@ export async function discoverFreeProfessionalSources(name: string, company: str
   if (!queries.length) return { hits: [], requests: 0, provider: "none" };
   const key = name.toLowerCase().trim() + "|" + company.toLowerCase().trim();
   const saved = cache.get(key);
-  if (saved && Date.now() - saved.time < 24 * 60 * 60 * 1000) {
+  if (saved && Date.now() - saved.time < 15 * 60 * 1000) {
     return { hits: saved.hits, requests: 0, provider: saved.hits[0]?.provider ?? "none" };
   }
   const isBrave = !!process.env["BRAVE_SEARCH_API_KEY"];
@@ -93,7 +99,7 @@ export async function discoverFreeProfessionalSources(name: string, company: str
     const safe = safeHit(hit);
     if (safe && !found.has(safe.url)) found.set(safe.url, safe);
   }
-  const hits = [...found.values()].slice(0, 55);
+  const hits = [...found.values()].slice(0, 110);
   // Never cache a temporary upstream outage for a full day.
   if (hits.length) cache.set(key, { time: Date.now(), hits });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
