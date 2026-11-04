@@ -29,6 +29,7 @@ function Unlock() {
   const [code, setCode] = useState("");
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   // Already signed in via the saved token (cookie-blocking browsers)? Skip the form.
   useEffect(() => {
@@ -40,10 +41,19 @@ function Unlock() {
     e.preventDefault();
     setBusy(true);
     setError(false);
-    const res = await unlock({ data: { code: code.trim() } });
-    setBusy(false);
-    if (res.ok) { writeGateToken(res.token); await router.navigate({ href: next }); }
-    else { setError(true); setCode(""); }
+    setProblem(null);
+    try {
+      const res = await unlock({ data: { code: code.trim() } });
+      if (res.ok) {
+        writeGateToken(res.token);
+        try { await router.navigate({ href: next }); }
+        catch { window.location.assign(next); }
+      } else { setError(true); setCode(""); }
+    } catch (err) {
+      setProblem(err instanceof Error && err.message ? err.message : "Couldn't reach MINDPRINT.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -64,6 +74,11 @@ function Unlock() {
           className="w-full rounded-md border border-input bg-background px-4 py-3 font-mono text-lg tracking-[0.5em] text-foreground outline-none focus:border-primary"
         />
         {error && <p className="text-sm text-destructive">Incorrect code.</p>}
+        {problem && (
+          <p role="alert" className="text-sm text-destructive">
+            Connection problem — reload the page and try again. ({problem.slice(0, 140)})
+          </p>
+        )}
         <button disabled={busy || !code} className="w-full rounded-md bg-primary py-3 font-medium text-primary-foreground disabled:opacity-50">
           {busy ? "Checking…" : "Unlock"}
         </button>
