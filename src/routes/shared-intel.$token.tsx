@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { registerSharedReportView } from "@/lib/mindprint/report-view-notifications.functions";
+import { useEffect, useRef, useState } from "react";
+import { registerSharedReportView, suppressSharedReportOwnView } from "@/lib/mindprint/report-view-notifications.functions";
 import { ReportChatPanel } from "@/components/mp/report-assistant";
 import type { ReportFormat } from "@/lib/mindprint/reports";
 import { readSharedIntelReport } from "@/lib/mindprint/report-share.functions";
@@ -33,10 +33,10 @@ function Shared() {
   const [format, setFormat] = useState<ReportFormat>("intel");
   const [chatOpen, setChatOpen] = useState(false);
   const { token } = Route.useParams();
-  useEffect(() => {
-    if (!data || typeof window === "undefined") return;
-    // Count a real client-side opening, not crawler metadata or server rendering.
-    // Only an opaque session ID is used; do not collect an IP, name or device fingerprint.
+  const [ownerMarked, setOwnerMarked] = useState(false);
+  const ownerMarkedRef = useRef(false);
+  const tapState = useRef({ count: 0, last: 0 });
+  const viewSession = () => {
     const storageKey = "mindprint:report-view:" + token.slice(-20);
     let visitorSession = "";
     try {
@@ -46,9 +46,36 @@ function Shared() {
         window.sessionStorage.setItem(storageKey, visitorSession);
       }
     } catch { visitorSession = window.crypto.randomUUID().replace(/-/g, ""); }
-    void registerSharedReportView({ data: { token, visitorSession } }).catch(() => {
-      // Tracking errors must never block reading a legitimately shared report.
-    });
+    return visitorSession;
+  };
+  const markOwnView = () => {
+    const now = Date.now();
+    const old = tapState.current;
+    tapState.current = { count: now - old.last <= 2500 ? old.count + 1 : 1, last: now };
+    if (tapState.current.count < 3 || ownerMarkedRef.current) return;
+    ownerMarkedRef.current = true;
+    setOwnerMarked(true);
+    try { window.sessionStorage.setItem("mindprint:own-view:" + token.slice(-20), "1"); } catch { /* Browser storage can be unavailable. */ }
+    // Retract only the current anonymous browser session, never another person's view.
+    void suppressSharedReportOwnView({ data: { token, visitorSession: viewSession() } }).catch(() => {});
+  };
+  useEffect(() => {
+    if (!data || typeof window === "undefined") return;
+    const markKey = "mindprint:own-view:" + token.slice(-20);
+    try {
+      if (window.sessionStorage.getItem(markKey) === "1") {
+        ownerMarkedRef.current = true;
+        setOwnerMarked(true);
+      }
+    } catch { /* Session storage is optional. */ }
+    // Give the sender a chance to mark their own visit before recording it.
+    // Authenticated owner views are excluded independently on the server.
+    const timer = window.setTimeout(() => {
+      if (ownerMarkedRef.current) return;
+      try { if (window.sessionStorage.getItem(markKey) === "1") return; } catch { /* Continue. */ }
+      void registerSharedReportView({ data: { token, visitorSession: viewSession() } }).catch(() => {});
+    }, 12000);
+    return () => window.clearTimeout(timer);
   }, [data, token]);
 
   if (!data) return <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
@@ -86,7 +113,7 @@ function Shared() {
     <div className="no-print border-b border-[#5b3d29] px-4 py-2 text-xs text-white/65">
       Report-only access · Anonymous link openings are counted and shown to the sender · No Mindprint login required · Ask This Report is an AI simulation of {data.mp.subject.name}, not the person's live participation
     </div>
-    <SharedIntelReport report={data.report} mp={data.mp} format={format} />
+    <SharedIntelReport report={data.report} mp={data.mp} format={format} onBrandTap={markOwnView} ownerMarked={ownerMarked} />
     {chatOpen && <div className="no-print fixed inset-2 z-[90] overflow-hidden border border-[#a16b47] bg-black shadow-2xl sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(760px,calc(100dvh-50px))] sm:w-[min(560px,calc(100vw-40px))]">
       <ReportChatPanel scope="shared" reportId={data.report.id} subject={data.mp.subject.name} token={token} onClose={() => setChatOpen(false)} />
     </div>}
