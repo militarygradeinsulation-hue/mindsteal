@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
-import { aetherisCrawlText } from "./aetheris-crawl.server";
+import { aetherisCrawlConfigured, aetherisCrawlText } from "./aetheris-crawl.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
@@ -16,7 +16,7 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; extractorConfigured?: boolean; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -308,6 +308,8 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       excluded: triage.excluded,
       retrieved: triage.retrieved,
       inaccessible: triage.inaccessible,
+      attempted: triage.attempted,
+      extractorConfigured: aetherisCrawlConfigured() || ring.keys.length > 0,
     };
     console.log("[autofill] automatic source triage", JSON.stringify(stats));
     // Retain actual excerpts when structured synthesis is unavailable. Source

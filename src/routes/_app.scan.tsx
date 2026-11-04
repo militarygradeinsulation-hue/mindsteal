@@ -387,7 +387,7 @@ function Scan() {
                 {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[["Pages examined", filled.researchStats.discovered],
                     ["Automatically added", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
-                    ["Filtered out", filled.researchStats.excluded ?? 0],
+                    ["Not attached", filled.researchStats.excluded ?? 0],
                     ["Optional review", filled.researchStats.forReview]].map(([label, count]) =>
                     <div key={label} className="rounded border border-line p-2">
                       <div className="text-fg-muted">{label}</div>
@@ -395,7 +395,19 @@ function Scan() {
                     </div>)}
                 </div>}
                 <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) already attached. No need to open each result or confirm every page.</div>
-                {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">Detailed AI synthesis is unavailable or insufficient. Retrieved source text is still available for analysis; the system will not invent missing findings.</p>}
+                {!filled.sources.length && <div className="mb-3 border border-amber/50 bg-amber/5 p-3 leading-5 text-amber">
+                  <strong className="block font-semibold">No readable, identity-matched sources were attached.</strong>
+                  <p className="mt-1 text-fg-muted">Mindprint found search results, but a result preview is not a full page scrape. The system cannot analyze it as a verified record.</p>
+                  <p className="mt-2 text-fg-muted">Pages fetched: {filled.researchStats?.retrieved ?? 0} of {filled.researchStats?.attempted ?? 0} attempted.
+                    {(filled.researchStats?.inaccessible ?? 0) > 0 && <> {filled.researchStats?.inaccessible} page(s) could not be read.</>}
+                  </p>
+                  {filled.researchStats?.extractorConfigured === false &&
+                    <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Aetheris Crawl or Firecrawl before automatic source retrieval can work.</p>}
+                  <p className="mt-2">Add the correct employer/company for stronger identity matching, review a candidate below, or paste the person's actual public professional text. Blocked or private LinkedIn pages cannot be bypassed.</p>
+                </div>}
+                {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">{filled.sources.length
+                  ? "Detailed AI synthesis is unavailable or insufficient. Retrieved source text remains available for analysis."
+                  : "Detailed AI synthesis cannot run without readable sources. No personality claims or career facts have been invented."}</p>}
                 <ul className="space-y-2">{filled.sources.map((source, i) => <li key={source.url + i} className="min-w-0 break-words">
                   <a href={source.url} target="_blank" rel="noreferrer" className="text-fg-muted underline hover:text-amber">{source.title}</a>
                   <span className="ml-2 text-fg-dim">· {source.excerpts.length} attributable passage(s)</span>

@@ -66,6 +66,42 @@ describe("automatic source research", () => {
     expect(out.autoAdded).toBe(0);
     expect(out.ambiguous).toBe(1);
   });
+  it("prioritizes an exact submitted LinkedIn profile when the crawl budget is tight", async () => {
+    const visited: string[] = [];
+    const unrelatedFirst = Array.from({ length: 8 }, (_, i) =>
+      hit({ url: "https://portfolio.example.com/team/amy-termarsch-" + i, markdown: undefined }));
+    const exact = hit({ url: linkedin, title: "Amy TerMarsch - LinkedIn", markdown: undefined });
+    await triagePublicSources({
+      hits: [...unrelatedFirst, exact], linkedinUrl: linkedin, name, company: employer,
+      budget: 1, retrieve: async url => { visited.push(url); return null; },
+    });
+    expect(visited).toEqual([linkedin]);
+  });
+  it("accepts a full-name biography when an independent exact LinkedIn listing corroborates the name", async () => {
+    const bioText = ("Amy TerMarsch has described her professional design projects and work history. ").repeat(4);
+    const result = await triagePublicSources({
+      hits: [
+        hit({ url: linkedin, title: "Amy TerMarsch - LinkedIn", markdown: undefined }),
+        hit({ url: "https://portfolio.example.com/bio/amy-termarsch",
+          title: "Amy TerMarsch professional biography", description: "Amy TerMarsch's professional bio",
+          markdown: bioText }),
+      ],
+      linkedinUrl: linkedin, name, company: "",
+      retrieve: async () => null,
+    });
+    expect(result.accepted).toHaveLength(1);
+    expect(result.accepted[0].attribution).toBe("name_and_url");
+  });
+  it("keeps a same-name biography in review when exact profile identity is not corroborated", async () => {
+    const bioText = ("Amy TerMarsch has described her professional design projects and work history. ").repeat(4);
+    const result = await triagePublicSources({
+      hits: [hit({ url: "https://portfolio.example.com/bio/amy-termarsch",
+        title: "Amy TerMarsch professional biography", markdown: bioText })],
+      linkedinUrl: linkedin, name, company: "", retrieve: async () => null,
+    });
+    expect(result.accepted).toHaveLength(0);
+    expect(result.review).toHaveLength(1);
+  });
   it("deduplicates URLs and keeps manual review bounded", async () => {
     const out = await triagePublicSources({
       hits: [hit(), hit({ url: "https://portfolio.example.com/team/amy-termarsch/" })],

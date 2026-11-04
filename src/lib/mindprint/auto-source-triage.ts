@@ -83,9 +83,19 @@ export async function triagePublicSources(args: {
   // immediately; a search snippet on its own should not be treated as a
   // readable page. No automatic source is added without a real page extract.
   const ready = resolved.filter(hit => adequate(hit.markdown));
+  // Search engines do not rank for identity confidence. Always try the exact
+  // submitted profile and corroborated biographies before unrelated mentions.
+  const scoreCandidate = (hit: ResearchHit): number => {
+    const exact = linkedInProfileSlug(linkedinUrl);
+    const profile = linkedInProfileSlug(hit.url);
+    if (exact && profile === exact) return 100;
+    if (citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl)) return 90;
+    if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return 60;
+    return 10;
+  };
   const needsFetch = resolved.filter(hit =>
     !adequate(hit.markdown) && supportsCandidate(hit, name, linkedinUrl)
-  ).slice(0, budget);
+  ).sort((a, b) => scoreCandidate(b) - scoreCandidate(a)).slice(0, budget);
   const downloaded = await collectPages(needsFetch, retrieve, concurrency);
   const accessible = downloaded.flatMap(({ hit, body }) =>
     body ? [{ ...hit, markdown: body, description: hit.description }] : []);
@@ -101,6 +111,14 @@ export async function triagePublicSources(args: {
   }
 
   const accepted: ResearchDocument[] = [], review: ResearchHit[] = [];
+  // A search listing for the exact supplied LinkedIn URL can corroborate the
+  // professional's public name. Together with a separate biography whose
+  // title AND path match that name, this supports importing contextual
+  // background (not claiming that the subject authored the page).
+  const confirmedProfileName = !!linkedInProfileSlug(linkedinUrl) && resolved.some(hit =>
+    linkedInProfileSlug(hit.url) === linkedInProfileSlug(linkedinUrl) &&
+    resultMentionsFullName({ title: hit.title || "", description: hit.description || "" }, name)
+  );
   const sorted = [...bodies.values()];
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
@@ -109,7 +127,8 @@ export async function triagePublicSources(args: {
     // A name in an unrelated directory footer and an employer somewhere in
     // a long page do not establish authorship. Require the subject in title
     // for employer-corroborated automatic inclusion.
-    if (match && (direct || (match.attribution === "name_and_company" && titleNameMatch)))
+    if (match && (direct || (match.attribution === "name_and_company" && titleNameMatch) ||
+        (match.attribution === "name_and_url" && confirmedProfileName && titleNameMatch)))
       accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
   }
