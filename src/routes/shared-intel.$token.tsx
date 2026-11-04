@@ -58,6 +58,20 @@ function Shared() {
     </div>
   </main>;
   return <div className="ms-shared-intel min-h-screen bg-black text-white">
+    <div className="no-print border-b border-[#8b5026] bg-[#16100c] px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Aetheris Technology · Business Forensics</div>
+          <p className="mt-1 text-sm font-semibold text-white">What is your company losing through its people, processes, and systems?</p>
+          <p className="mt-1 text-xs leading-relaxed text-white/70">I study how your company operates as one connected system, identify where value slips away, and show you how I would help recover it.</p>
+        </div>
+        <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer"
+          aria-label="Discover how Aetheris Technology can help your company"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center border border-[#e1a16f] bg-[#e1a16f] px-4 py-3 text-center font-mono text-xs font-bold uppercase tracking-wide text-black hover:bg-[#f3be8e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          See how I can help your company ↗
+        </a>
+      </div>
+    </div>
     <nav className="no-print sticky top-0 z-[70] flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#e1a16f] bg-[#111] px-3 py-3 shadow-lg sm:px-6" aria-label="Shared report views">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose Quick, Full or Intel report">
         {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
