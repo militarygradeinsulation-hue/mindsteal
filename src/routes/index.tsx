@@ -9,6 +9,7 @@ import OptionWheel from "@/components/ui/option-wheel";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { NOTEBOOK_RESEARCH_SOURCES, researchSourceSummary } from "@/lib/mindprint/research/work-life-sources";
 import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.functions";
+import { PUBLIC_EXAMPLES, type PublicExample } from "@/lib/mindprint/public-examples";
 
 export const Route = createFileRoute("/")({
   loader: () => getHomepageMindprintShowcase(),
@@ -92,6 +93,34 @@ function FeaturedReportCard({ person, index }: {
       </span>
     </div>
   </a>;
+}
+
+
+/** Curated, sourced public-figure examples. Keep distinct from real shared scans:
+ * never attach a public figure's portrait to an unrelated private report. */
+function ExampleThumbnail({ person }: { person: PublicExample }) {
+  const [failed, setFailed] = useState(false);
+  return <Link to="/examples/$slug" params={{ slug: person.slug }}
+    aria-label={"View educational Mindprint example for " + person.name}
+    className="group flex min-w-0 flex-col overflow-hidden border border-[#553b2c] bg-[#080808] transition-all hover:border-[#e1a16f] hover:bg-[#17110d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1a16f]">
+    <div className="relative aspect-[4/3] overflow-hidden bg-[#1d1814]">
+      {!failed ? <img src={person.portrait} alt={person.name} loading="lazy" referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]" />
+      : <div className="flex h-full items-center justify-center font-display text-5xl text-[#e1a16f]" aria-label={person.name}>
+          {person.name.split(" ").map(part => part[0]).join("")}
+        </div>}
+      <span className="absolute bottom-2 left-2 bg-black/85 px-2 py-1 font-mono text-[9px] uppercase tracking-[.1em] text-[#e1a16f]">Public example</span>
+    </div>
+    <div className="flex flex-1 flex-col p-3 sm:p-4">
+      <span className="font-mono text-[10px] uppercase tracking-wide text-[#e1a16f]">{person.category}</span>
+      <h3 className="mt-2 text-base font-semibold leading-snug text-white sm:text-lg">{person.name}</h3>
+      <p className="mt-2 flex-1 text-xs leading-5 text-white/60">{person.headline}</p>
+      <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-[#e1a16f]">
+        View example <ArrowRight size={14} />
+      </span>
+    </div>
+  </Link>;
 }
 
 function Landing() {
@@ -180,6 +209,20 @@ function Landing() {
             {featuredReports.map((person, index) => <FeaturedReportCard key={person.id} person={person} index={index} />)}
           </div>
           <p className="mt-4 text-xs leading-5 text-white/55">These shared reports contain evidence-based professional interpretations, not psychological diagnoses. Report owners may revoke a link at any time.</p>
+        </section>
+        <section aria-labelledby="public-examples-restored-heading" className="border-b border-[color:var(--accent-border)] bg-[#0c0b0a] px-4 py-6 sm:px-6 md:px-8 md:py-9">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">See more examples</p>
+              <h2 id="public-examples-restored-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Public Figure Examples</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Explore four illustrated Mindprint examples with the original portrait thumbnails, career background, evidence lenses and source references.</p>
+            </div>
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-white/55">4 illustrated examples</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+            {PUBLIC_EXAMPLES.map(person => <ExampleThumbnail key={person.slug} person={person} />)}
+          </div>
+          <p className="mt-4 text-xs leading-5 text-white/55">These public-source educational examples are not personal endorsements or private psychological profiles.</p>
         </section>
         <Link to="/council" className="flex min-w-0 items-center justify-between gap-3 border-b border-[color:var(--accent-border)] bg-[#17110d] px-4 py-4 text-white hover:bg-[#24180f] md:px-8">
           <span className="min-w-0"><span className="block font-semibold text-[#e2a277]">Intelligence Council</span><span className="mt-1 block text-xs text-white/75">Brainstorm with up to five perspectives. Open your private workspace.</span></span>
