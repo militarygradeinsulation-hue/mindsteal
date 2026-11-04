@@ -4,7 +4,7 @@ import type { PublicPreview } from "@/lib/mindprint/public-report";
 import type { QuickMindmap } from "@/lib/mindprint/embed-mindmap";
 import { PublicQuickMindmap } from "@/components/mp/public-quick-mindmap";
 
-type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; error?: string };
+type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; leadCaptured?: boolean; error?: string };
 const ENDPOINT = "/api/public/mindprint";
 
 async function jsonResponse<T>(response: Response): Promise<T> {
@@ -26,6 +26,10 @@ export function PublicScanFunnel() {
   const [saveMessage,setSaveMessage] = useState("");
   const [saved,setSaved] = useState(false);
   const [email,setEmail] = useState("");
+  const [fullName,setFullName] = useState("");
+  const [company,setCompany] = useState("");
+  const [phone,setPhone] = useState("");
+  const [leadSubmitted,setLeadSubmitted] = useState(false);
   const [buying,setBuying] = useState(false);
   const [paymentEnabled,setPaymentEnabled] = useState(false);
   const [error,setError] = useState("");
@@ -74,6 +78,8 @@ export function PublicScanFunnel() {
   async function startScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!permission) {setError("Please confirm this is your profile or you have permission to scan it.");return;}
+    if(fullName.trim().length<2) {setError("Enter your full name.");return;}
+    if(!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) {setError("Enter a valid email address.");return;}
     if(inputMode==="paste" && profileText.trim().length<16) {
       setError("Paste a short LinkedIn contact summary: name, title and company (16+ characters).");return;
     }
@@ -87,12 +93,22 @@ export function PublicScanFunnel() {
             url: inputMode==="url" ? url.trim() : "",
             consent:permission,
             profileText:inputMode==="paste"||showPaste ? profileText.trim()||undefined : undefined,
+            fullName: fullName.trim(),
+            email: email.trim(),
+            company: company.trim() || undefined,
+            phone: phone.trim() || undefined,
           }),
         })
       );
       if(!r.preview) throw new Error("No report preview was returned.");
-      setPreview(r.preview);
-      setMap(r.map ?? null);
+      if (r.leadCaptured) {
+        setLeadSubmitted(true);
+        setPreview(null);
+        setMap(null);
+      } else {
+        setPreview(r.preview);
+        setMap(r.map ?? null);
+      }
       setSaved(Boolean(r.saved));
       setSaveMessage(r.saveMessage ?? "");
       setPaymentEnabled(Boolean(r.checkoutReady && r.preview.unlockEligible));
@@ -132,8 +148,38 @@ export function PublicScanFunnel() {
       <div className="flex flex-col">
         <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Quick paste or LinkedIn URL</span></div>
         <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h1>
-        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Paste a short LinkedIn contact summary or use the profile URL. Mindprint builds a free, source-labeled preview. Short contact details can identify a professional role, but deeper thinking insights require direct examples of the person's words. A $20 deeper report is available only when enough evidence exists.</p>
-        <form onSubmit={startScan} className="mt-8 space-y-4">
+        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your contact information and LinkedIn details. Mindprint researches the public professional footprint and saves the scan for Aetheris to review. Your detailed results are not displayed publicly.</p>
+        {leadSubmitted ? <div className="mt-8 space-y-5 border border-[#8b5d3d] bg-[#15100d] p-5">
+          <CheckCircle2 size={28} className="text-[#d39266]"/>
+          <h2 className="text-2xl font-bold">Your Mindprint is queued for review.</h2>
+          <p className="text-sm leading-7 text-white/80">We saved your information and research request. Connect with us to see the results and discuss what the profile reveals.</p>
+          <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noreferrer noopener"
+            className="ms-action ms-action-primary inline-flex min-h-12 items-center justify-center px-5">
+            Connect with us to see the results <ArrowRight size={16}/>
+          </a>
+        </div> : <form onSubmit={startScan} className="mt-8 space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="public-full-name" className="block font-mono text-xs uppercase tracking-wider text-white">Full name *</label>
+              <input id="public-full-name" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)}
+                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="Jane Smith"/>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="public-lead-email" className="block font-mono text-xs uppercase tracking-wider text-white">Email *</label>
+              <input id="public-lead-email" required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}
+                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="jane@company.com"/>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="public-company" className="block font-mono text-xs uppercase tracking-wider text-white">Company</label>
+              <input id="public-company" autoComplete="organization" value={company} onChange={e=>setCompany(e.target.value)}
+                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="Acme Manufacturing"/>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="public-phone" className="block font-mono text-xs uppercase tracking-wider text-white">Phone</label>
+              <input id="public-phone" type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)}
+                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="(555) 555-5555"/>
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mindprint input method">
             <button type="button" aria-pressed={inputMode==="paste"}
               onClick={()=>{setInputMode("paste");setError("");}}
@@ -181,12 +227,12 @@ export function PublicScanFunnel() {
           {inputMode==="url" && !showPaste && <button type="button"
             className="text-left text-xs text-[#d9a17b] underline underline-offset-4"
             onClick={()=>setShowPaste(true)}>Add professional writing for better evidence</button>}
-          {scanning && <p aria-live="polite" className="flex items-center gap-2 text-sm text-[#d9a17b]"><LoaderCircle size={16} className="animate-spin"/> Checking attributable public sources and building your preview. No fabricated data.</p>}
-        </form>
+          {scanning && <p aria-live="polite" className="flex items-center gap-2 text-sm text-[#d9a17b]"><LoaderCircle size={16} className="animate-spin"/> Saving your request and checking attributable public sources. No fabricated data.</p>}
+        </form>}
         <div className="mt-7 grid gap-3 border-t border-[color:var(--accent-border)] pt-5 text-xs text-fg-muted sm:grid-cols-3">
-          <span><strong className="block text-sm text-white">01</strong> Paste contact or URL</span>
-          <span><strong className="block text-sm text-white">02</strong> Review verified evidence</span>
-          <span><strong className="block text-sm text-white">03</strong> Unlock full report if supported</span>
+          <span><strong className="block text-sm text-white">01</strong> Submit contact + profile</span>
+          <span><strong className="block text-sm text-white">02</strong> Aetheris reviews the scan</span>
+          <span><strong className="block text-sm text-white">03</strong> Connect to see the results</span>
         </div>
       </div>
 
