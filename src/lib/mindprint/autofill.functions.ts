@@ -202,7 +202,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
 export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}, creatorCode?: string): Promise<AutofillResult> {
-    if (creatorScanProtected(inputUrl, hint.name) && !creatorScanAuthorized(creatorCode))
+    if (creatorScanProtected(inputUrl, hint.name) && !(await creatorScanAuthorized(creatorCode)))
       return empty(CREATOR_DENIAL_MESSAGE);
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
