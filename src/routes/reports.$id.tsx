@@ -254,8 +254,9 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
   const quick = reportFormat(rep) === "quick";
   const intel = reportFormat(rep) === "intel";
+  const canShareReport = !shared && !!baseReport && reportFormat(baseReport) === "intel";
   const issueShare = async () => {
-    if (shareBusy || !rep || !mp || shared || !intel) return;
+    if (shareBusy || !rep || !mp || !canShareReport) return;
     setShareBusy(true);
     try {
       // Ensure the report exists on the owner's cloud vault before issuing
@@ -279,6 +280,11 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create report link.");
     } finally { setShareBusy(false); }
+  };
+  const copyVisibleShareUrl = async () => {
+    if (!manualShareUrl) return;
+    if (await copyReportLink(manualShareUrl)) toast.success("Report link copied");
+    else toast.info("Select the visible link and choose Copy. Clipboard access is blocked in this browser.");
   };
   const copyExistingShare = async (token: string) => {
     const url = sharedReportUrl(window.location.origin, token);
@@ -345,7 +351,7 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
               <span className="max-w-xs text-xs text-fg-muted">Text-only is for searchable reading or accessibility. Choose Save Visual PDF / Print for the designed report.</span>
             </div>
           </details>
-          {intel && <div className="flex flex-wrap items-center gap-2">
+          {canShareReport && <div className="flex w-full flex-wrap items-center gap-2">
             <select aria-label="Link expiration" className="border border-line bg-panel px-2 py-2 text-xs" value={shareDays} onChange={e => setShareDays(Number(e.target.value))}>
               <option value={1}>1-day link</option><option value={7}>7-day link</option><option value={30}>30-day link</option>
             </select>
@@ -365,7 +371,7 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" className={btnPrimary} onClick={() => void copyExistingShare(link.token)}>Copy Link</button>
-                      <a href={sharedReportUrl(typeof window !== "undefined" ? window.location.origin : "https://businessforensics.tech", link.token)} target="_blank" rel="noopener noreferrer" className={btnGhost}>Open</a>
+                      <a href={"/shared-intel/" + encodeURIComponent(link.token)} target="_blank" rel="noopener noreferrer" className={btnGhost}>Open</a>
                     </div>
                     {!active && <p className="mt-2 text-fg-muted">This older link can be copied for reference, but it no longer grants report access. Create a new share link to send.</p>}
                   </div>;
@@ -378,7 +384,7 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
                 onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()}
                 className="w-full min-w-0 border border-line bg-black px-2 py-3 font-mono text-xs text-white" />
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className={btnPrimary} onClick={() => void copyExistingShare(manualShareUrl.split("/shared-intel/").at(-1) ?? "")}>Copy Link Again</button>
+                <button type="button" className={btnPrimary} onClick={() => void copyVisibleShareUrl()}>Copy Link Again</button>
                 <button type="button" className={btnGhost} onClick={() => setManualShareUrl("")}>Hide Link</button>
               </div>
               <p className="text-xs text-fg-muted">If your device blocks automatic copying, press and hold the link above to copy it manually. Your link remains available in Manage shared links.</p>
