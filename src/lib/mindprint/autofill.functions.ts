@@ -177,15 +177,23 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     let identityName = suppliedName || exactProfileName(directProfile?.title, directProfile?.markdown) || "";
-    // Search may expose the exact profile when direct retrieval fails, even
-    // on a rescan with a known name. It also resolves compact handles. Accept
-    // only the submitted profile and retain a usable supplied identity.
+    // Search the exact submitted LinkedIn URL as a web query. This recreates
+    // the reliable "paste the LinkedIn URL into Google" behavior without
+    // depending on LinkedIn allowing its profile page to be scraped.
     if (slug && (!directProfile || !identityNameUsable(identityName)) && publicResearchSearchConfigured(ring)) {
+      const canonicalProfile = "https://www.linkedin.com/in/" + slug;
       identityQueries++;
-      const exactSearch = await search('site:linkedin.com/in/ "' + slug + '"', ring, 5, true);
-      if (Array.isArray(exactSearch)) {
+      let exactSearch = await search('"' + canonicalProfile + '"', ring, 5, true);
+      exactIdentityHit = exactSearch.find(hit => linkedInProfileSlug(hit.url) === slug) ?? exactIdentityHit;
+      if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown || exactIdentityHit?.description);
+      // Search engines occasionally omit the protocol form. Keep the older
+      // site query only as a fallback when the pasted-URL query returns no
+      // exact LinkedIn result or usable displayed name.
+      if (!exactIdentityHit || !identityNameUsable(identityName)) {
+        identityQueries++;
+        exactSearch = await search('site:linkedin.com/in/ "' + slug + '"', ring, 5, true);
         exactIdentityHit = exactSearch.find(hit => linkedInProfileSlug(hit.url) === slug) ?? exactIdentityHit;
-        if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown);
+        if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown || exactIdentityHit?.description);
       }
     }
     // Opaque handles can still be resolved without guessing when an external
@@ -197,12 +205,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       // Recreate the reliable "paste the LinkedIn URL into web search" flow:
       // search the exact canonical URL first, then the domain/path form. This
       // does not depend on LinkedIn allowing its page to be scraped.
-      const canonicalProfile = "https://www.linkedin.com/in/" + slug;
-      let referenceSearch = await search('"' + canonicalProfile + '"', ring, 8, true);
-      if (!referenceSearch.length) {
-        identityQueries++;
-        referenceSearch = await search('"linkedin.com/in/' + slug + '"', ring, 8, true);
-      }
+      let referenceSearch = await search('"linkedin.com/in/' + slug + '"', ring, 8, true);
       if (Array.isArray(referenceSearch)) {
         const names = Array.from(new Set(referenceSearch
           .map(hit => nameFromExactLinkedInReference(hit, slug))
