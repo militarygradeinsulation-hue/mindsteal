@@ -67,14 +67,26 @@ function officialProfileMatches(url: string | null | undefined, expectedHandle: 
 }
 
 export function verifiedExamplePortraitSources(
-  name: string, company: string, headline = "", linkedinUrl?: string | null,
+  name: string, company: string, headline = "", linkedinUrl?: string | null, featuredId?: string,
 ): string[] {
   const normalized = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const canonical = normalized === "codie a sanchez" ? "codie sanchez" : normalized;
   const example = PUBLIC_EXAMPLES.find(person => person.name.toLowerCase() === canonical);
   const verifiedContext = exampleOrganizations[canonical];
+  // The owner selected these exact report slots and the actual report subject
+  // has the exact expected public-figure name. This is a narrow identity match,
+  // not a fuzzy match against arbitrary shared reports.
+  const expectedSlotName: Record<string, string> = {
+    "featured-01": "alex hormozi",
+    "featured-02": "codie sanchez",
+    "featured-03": "gary vaynerchuk",
+    "featured-04": "justin welsh",
+  };
+  const featuredIdentityMatches = !!featuredId && expectedSlotName[featuredId] === canonical;
   if (!example || !verifiedContext ||
-      !(verifiedContext.test(company + " " + headline) || officialProfileMatches(linkedinUrl, officialLinkedInHandles[canonical]))) {
+      !(verifiedContext.test(company + " " + headline)
+        || officialProfileMatches(linkedinUrl, officialLinkedInHandles[canonical])
+        || featuredIdentityMatches)) {
     return [];
   }
   return [...new Set([homepagePortraitUrl(example.portrait), homepagePortraitUrl(example.portraitFallback)].filter(Boolean))];
