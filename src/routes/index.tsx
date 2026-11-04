@@ -8,9 +8,10 @@ import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public
 import OptionWheel from "@/components/ui/option-wheel";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { NOTEBOOK_RESEARCH_SOURCES, researchSourceSummary } from "@/lib/mindprint/research/work-life-sources";
-import { PUBLIC_EXAMPLES, type PublicExample } from "@/lib/mindprint/public-examples";
+import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.functions";
 
 export const Route = createFileRoute("/")({
+  loader: () => getHomepageMindprintShowcase(),
   head: () => ({
     meta: [
       { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
@@ -63,34 +64,38 @@ const WHEEL_COPY = [
   "Open the proof behind every supported hypothesis.",
 ];
 
-function ExampleThumbnail({ person }: { person: PublicExample }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <Link to="/examples/$slug" params={{ slug: person.slug }}
-      aria-label={"View illustrative Mindprint example for " + person.name}
-      className="group flex min-w-0 flex-col overflow-hidden border border-[#553b2c] bg-[#080808] transition-all hover:border-[#e1a16f] hover:bg-[#17110d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1a16f]">
-      <div className="relative aspect-[4/3] overflow-hidden bg-[#1d1814]">
-        {failed ? (
-          <div className="flex h-full items-center justify-center font-display text-5xl text-[#e1a16f]" aria-label={person.name}>
-            {person.name.split(" ").map(part => part[0]).join("")}
-          </div>
-        ) : <img src={person.portrait} alt={person.name} loading="lazy" referrerPolicy="no-referrer"
-          onError={() => setFailed(true)} className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]" />}
-        <span className="absolute bottom-2 left-2 bg-black/85 px-2 py-1 font-mono text-[9px] uppercase tracking-[.1em] text-[#e1a16f]">Public example</span>
-      </div>
-      <div className="flex flex-1 flex-col p-3 sm:p-4">
-        <span className="font-mono text-[10px] uppercase tracking-wide text-[#e1a16f]">{person.category}</span>
-        <h3 className="mt-2 text-base font-semibold leading-snug text-white sm:text-lg">{person.name}</h3>
-        <p className="mt-2 flex-1 text-xs leading-5 text-white/60">{person.headline}</p>
-        <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-[#e1a16f]">
-          View example <ArrowRight size={14} />
-        </span>
-      </div>
-    </Link>
-  );
+function FeaturedReportCard({ person, index }: {
+  person: { id: string; url: string; name: string; headline: string; photoUrl: string };
+  index: number;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  return <a href={person.url} rel="noreferrer" aria-label={"Read the Mindprint Intel report for " + person.name}
+    className="group flex min-w-0 flex-col overflow-hidden border border-[#553b2c] bg-[#080808] transition-all hover:border-[#e1a16f] hover:bg-[#17110d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1a16f]">
+    <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[#1d1814]">
+      {person.photoUrl && !imageFailed
+        ? <img src={person.photoUrl} alt={person.name} loading="lazy" referrerPolicy="no-referrer"
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]" />
+        : <span className="font-display text-5xl text-[#e1a16f]" aria-hidden="true">
+            {person.name === "Mindprint report" ? String(index + 1).padStart(2, "0") : person.name.split(" ").map(part => part[0]).slice(0, 2).join("")}
+          </span>}
+      <span className="absolute bottom-2 left-2 bg-black/85 px-2 py-1 font-mono text-[9px] uppercase tracking-[.1em] text-[#e1a16f]">Full Intel report</span>
+    </div>
+    <div className="flex flex-1 flex-col p-3 sm:p-4">
+      <span className="font-mono text-[10px] uppercase tracking-wide text-[#e1a16f]">Mindprint / {String(index + 1).padStart(2, "0")}</span>
+      <h3 className="mt-2 text-base font-semibold leading-snug text-white sm:text-lg">
+        {person.name === "Mindprint report" ? "Explore Mindprint " + String(index + 1).padStart(2, "0") : person.name}
+      </h3>
+      <p className="mt-2 flex-1 text-xs leading-5 text-white/60">{person.headline || "Explore an intelligence report and the evidence behind it."}</p>
+      <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-[#e1a16f]">
+        Open full report <ArrowRight size={14} />
+      </span>
+    </div>
+  </a>;
 }
 
 function Landing() {
+  const featuredReports = Route.useLoaderData();
   const [lens, setLens] = useState(0);
   const [output, setOutput] = useState(0);
   const navigationRef = useRef<HTMLDetailsElement>(null);
@@ -166,15 +171,15 @@ function Landing() {
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">See the intelligence first</p>
-              <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Explore Example Mindprints</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Click a person to explore a public-source example: professional background, documented experience, six evidence lenses and direct source links.</p>
+              <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Explore Real Mindprints</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Select a person to open their shared Mindprint intelligence report. Explore the Quick, Full and Intel views without a login or a view limit.</p>
             </div>
-            <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-white/55">4 profiles · Illustrative examples</span>
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-white/55">4 reports · Unlimited viewing</span>
           </div>
           <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-            {PUBLIC_EXAMPLES.map(person => <ExampleThumbnail key={person.slug} person={person} />)}
+            {featuredReports.map((person, index) => <FeaturedReportCard key={person.id} person={person} index={index} />)}
           </div>
-          <p className="mt-4 text-xs leading-5 text-white/55">These educational walkthroughs analyze selected public statements and career records. They are not personal endorsements, psychological tests, or comprehensive private Mindprint scans.</p>
+          <p className="mt-4 text-xs leading-5 text-white/55">These shared reports contain evidence-based professional interpretations, not psychological diagnoses. Report owners may revoke a link at any time.</p>
         </section>
         <Link to="/council" className="flex min-w-0 items-center justify-between gap-3 border-b border-[color:var(--accent-border)] bg-[#17110d] px-4 py-4 text-white hover:bg-[#24180f] md:px-8">
           <span className="min-w-0"><span className="block font-semibold text-[#e2a277]">Intelligence Council</span><span className="mt-1 block text-xs text-white/75">Brainstorm with up to five perspectives. Open your private workspace.</span></span>
