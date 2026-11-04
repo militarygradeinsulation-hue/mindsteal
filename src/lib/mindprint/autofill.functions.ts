@@ -212,7 +212,10 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     // Resolve the exact LinkedIn public listing before assuming a slug is a
     // name. This one cheap search also powers web-wide research automatically.
     const identity = slug ? await resolveLinkedInPublicIdentity(data.url) : null;
-    const person = suppliedName || identity?.name || (identityNameUsable(slugName) ? slugName : "");
+    const identityName = suppliedName || identity?.name || (identityNameUsable(slugName) ? slugName : "");
+    // A LinkedIn slug such as lisa-a-broderick must not force searches for
+    // the exact phrase "Lisa A Broderick" when authored bios use "Lisa Broderick".
+    const person = simplifySlugDerivedName(identityName);
     const company = (hint.company ?? "").trim() || identity?.company || "";
     if (!identityNameUsable(person)) return empty("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.");
 
