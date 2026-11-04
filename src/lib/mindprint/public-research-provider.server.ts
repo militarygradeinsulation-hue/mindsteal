@@ -129,9 +129,13 @@ function errorText(payload: unknown): string {
     .filter((value): value is string => typeof value === "string")
     .join(" ").slice(0, 4000).replace(/[_-]+/g, " ").toLowerCase();
 }
-function failureReason(status: number, payload: unknown, profile: boolean, targetStatus: boolean): PublicResearchFailureReason {
+function failureReason(status: number, payload: unknown, profile: boolean, targetStatus: boolean, operation: "search" | "scrape" = "search"): PublicResearchFailureReason {
   const details = errorText(payload);
   if (/enrichment.*(?:not enabled|disabled|not available|not allowed|unavailable|not supported)/i.test(details)) return "profile_enrichment_disabled";
+  // Firecrawl routes LinkedIn person profiles through optional third-party
+  // enrichment providers that require separate terms. That blocks only the
+  // profile page, never the key's ordinary web search and page reads.
+  if (/third party data terms|accept (?:the )?.*terms|terms required|datalegion|requires? action/.test(details)) return "profile_enrichment_disabled";
   if (profile && (status === 404 || /profile not found|person not found/.test(details))) return "profile_not_found";
   if (status === 402 || /payment required|credit limit|(?:insufficient|exhausted|out of|no remaining).*(?:credits?|quota)|(?:credits?|quota).*(?:exhausted|exceeded)/.test(details)) return "quota_exhausted";
   if (status === 429 || /rate limit|too many requests/.test(details)) return "rate_limited";
@@ -139,7 +143,10 @@ function failureReason(status: number, payload: unknown, profile: boolean, targe
   if (status === 403) {
     const targetBlocked = targetStatus ||
       /robots|blocked|forbidden url|url not allowed|unsupported site|site not supported|do not support this site|does not support this site|not supported for (?:this )?site|cannot scrape|cannot crawl|linkedin/.test(details);
-    return targetBlocked ? "blocked" : "authentication";
+    // A bad key is reported as 401. A page read refused with 403 is a
+    // site-level block unless the provider explicitly blames the key.
+    const keyBlamed = /api key|token|unauthori[sz]ed|authentication/.test(details);
+    return targetBlocked || (operation === "scrape" && !keyBlamed) ? "blocked" : "authentication";
   }
   if (status === 999) return "blocked";
   return "upstream_error";
