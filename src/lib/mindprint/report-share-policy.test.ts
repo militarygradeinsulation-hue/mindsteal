@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { SEED_STATE } from "./seed";
 import type { AppState, Mindprint, ReportVersion } from "./types";
 import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
+import { HOMEPAGE_SHOWCASE, isPermanentHomepageReport, homepageShowcaseUrl } from "./homepage-showcase";
 
 const person = {
   id: "person_1", demo: false, subject: { name: "Example Professional", role: "Advisor", company: "Example Co.", headline: "Advisor" },
@@ -55,6 +56,20 @@ describe("isolated public Intel report capabilities", () => {
     expect(findShare(makeState(token, { reportId: "somebody_else" }), token)).toBeNull();
     expect(findShare({ ...makeState(token), reports: [{ ...intel, format: "quick" }] }, token)).toBeNull();
     expect(findShare({ ...makeState(token), mindprints: [] }, token)).toBeNull();
+  });
+  it("allows unlimited, non-expiring access only for four explicitly featured links", () => {
+    expect(HOMEPAGE_SHOWCASE).toHaveLength(4);
+    for (const item of HOMEPAGE_SHOWCASE) {
+      expect(ownerFromShareToken(item.token)).toBe("owner");
+      expect(isPermanentHomepageReport(item.token)).toBe(true);
+      expect(homepageShowcaseUrl(item.token)).toContain("/shared-intel/");
+      const state = makeState(item.token, { expiresAt: "2020-01-01T00:00:00Z", viewCount: 999999 });
+      expect(findShare(state, item.token)?.person.subject.name).toBe("Example Professional");
+      expect(findShare(makeState(item.token, { revokedAt: new Date().toISOString() }), item.token)).toBeNull();
+    }
+    const temporary = makeReportShareToken("owner");
+    expect(isPermanentHomepageReport(temporary)).toBe(false);
+    expect(findShare(makeState(temporary, { expiresAt: "2020-01-01T00:00:00Z" }), temporary)).toBeNull();
   });
   it("denies expired and revoked links", () => {
     const token = makeReportShareToken("owner");
