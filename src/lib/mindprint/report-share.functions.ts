@@ -133,7 +133,7 @@ export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).ha
       if (!match) return fallback;
       const subject = publicSharePerson(match.person).subject;
       const savedPhoto = homepagePortraitUrl(subject.photoUrl);
-      const knownPhotos = verifiedExamplePortraitSources(subject.name, subject.company, subject.headline, subject.linkedinUrl);
+      const knownPhotos = verifiedExamplePortraitSources(subject.name, subject.company, subject.headline, subject.linkedinUrl, item.id);
       const discoveredPhoto = savedPhoto || knownPhotos.length ? "" : await resolveShowcasePortrait(subject.linkedinUrl);
       // The four public report cards retain their original saved photos but can
       // cycle through the verified editorial portraits when a source breaks.
