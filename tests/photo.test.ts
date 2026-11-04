@@ -7,7 +7,7 @@ import type { Mindprint, Subject } from '../src/lib/mindprint/types';
 const VALID = 'https://media.licdn.com/dms/image/v2/D4E03AQHabc123/profile-displayphoto-shrink_400_400/profile-displayphoto-shrink_400_400/0/1699999999?e=1735689600&v=beta&t=xyz';
 
 test('linkedinSlug extracts only exact /in/ profile slugs', () => {
-  assert.equal(linkedinSlug('https://www.linkedin.com/in/thejosephtoney'), 'thejosephtoney');
+  assert.equal(linkedinSlug('https://www.linkedin.com/in/compacthandle'), 'compacthandle');
   assert.equal(linkedinSlug('https://linkedin.com/in/jane-doe-1a2b3c/'), 'jane-doe-1a2b3c');
   assert.equal(linkedinSlug('https://www.linkedin.com/company/acme'), null);
   assert.equal(linkedinSlug('https://example.com/in/trick'), null);
@@ -36,8 +36,8 @@ test('extractMetaImage reads og:image then twitter:image', () => {
 });
 
 test('photoFromProfileHtml accepts the exact profile and rejects mismatches', () => {
-  const profile = 'https://www.linkedin.com/in/thejosephtoney/';
-  const good = `<meta property="og:url" content="https://www.linkedin.com/in/thejosephtoney/"><meta property="og:image" content="${VALID}">`;
+  const profile = 'https://www.linkedin.com/in/compacthandle/';
+  const good = `<meta property="og:url" content="https://www.linkedin.com/in/compacthandle/"><meta property="og:image" content="${VALID}">`;
   assert.equal(photoFromProfileHtml(good, profile), VALID);
   // og:url points at a different person — never show the wrong face
   const wrong = `<meta property="og:url" content="https://www.linkedin.com/in/someone-else/"><meta property="og:image" content="${VALID}">`;
