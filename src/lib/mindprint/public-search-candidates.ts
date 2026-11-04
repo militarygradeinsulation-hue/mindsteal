@@ -14,6 +14,7 @@ const social = new Map([
   ["facebook.com", "Facebook"], ["instagram.com", "Instagram"], ["youtube.com", "YouTube"],
   ["x.com", "X"], ["twitter.com", "X"], ["tiktok.com", "TikTok"],
   ["github.com", "GitHub"], ["medium.com", "Medium"], ["substack.com", "Substack"],
+  ["linkedin.com", "LinkedIn"],
 ]);
 export function platformForPublicUrl(value: string): string | null {
   try {
@@ -38,7 +39,8 @@ export function identityNameUsable(name: string): boolean {
   return clean.split(" ").filter(Boolean).length >= 2 && clean.length >= 5;
 }
 function normalizedIdentity(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  // Initial punctuation is not identity. "T.C." and "TC" must match.
+  return text.normalize("NFKC").toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
 }
 export function resultMentionsFullName(hit: Pick<PublicSearchHit, "title" | "description">, person: string): boolean {
   if (!identityNameUsable(person)) return false;
