@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyResearchHit, selectResearchDocuments, publicResearchUrl, fallbackResearchExcerpt } from "./research-attribution";
+import { classifyResearchHit, selectResearchDocuments, publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName } from "./research-attribution";
 
 const linkedin = "https://www.linkedin.com/in/sibel-terhaar";
 const name = "Sibel Terhaar", company = "Example Editorial";
@@ -72,5 +72,25 @@ describe("broader research attribution and safety", () => {
     const result = selectResearchDocuments([companyArticle, dup, original], linkedin, name, company);
     expect(result.analyzed).toHaveLength(2);
     expect(result.checked).toBe(2);
+  });
+});
+describe("simplifySlugDerivedName", () => {
+  it("drops a bare middle initial that ordinary prose never includes", () => {
+    expect(simplifySlugDerivedName("lisa a broderick")).toBe("lisa broderick");
+  });
+  it("drops a trailing professional credential", () => {
+    expect(simplifySlugDerivedName("lisa broderick mba")).toBe("lisa broderick");
+  });
+  it("drops a middle initial and a trailing credential together", () => {
+    expect(simplifySlugDerivedName("john q public esq")).toBe("john public");
+  });
+  it("leaves a genuine middle name alone", () => {
+    expect(simplifySlugDerivedName("lisa marie broderick")).toBe("lisa marie broderick");
+  });
+  it("leaves a plain two-token name alone", () => {
+    expect(simplifySlugDerivedName("lisa broderick")).toBe("lisa broderick");
+  });
+  it("never collapses to fewer than two tokens", () => {
+    expect(simplifySlugDerivedName("madonna")).toBe("madonna");
   });
 });
