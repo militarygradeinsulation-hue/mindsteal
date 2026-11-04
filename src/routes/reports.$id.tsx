@@ -366,7 +366,7 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
                   const active = !expired && !link.revokedAt;
                   return <div key={link.id || link.token} className="border-b border-line py-3">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-fg-muted">Created {new Date(link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : expired ? "Expired" : "Active until " + new Date(link.expiresAt).toLocaleDateString()}</span>
+                      <span className="text-fg-muted">Created {new Date(link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : expired ? "Expired" : "Active until " + new Date(link.expiresAt ?? link.createdAt).toLocaleDateString()}</span>
                       {active && <button type="button" className="text-amber underline disabled:opacity-50" disabled={shareBusy} onClick={() => link.id && void revokeShare(link.id)}>Revoke</button>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
