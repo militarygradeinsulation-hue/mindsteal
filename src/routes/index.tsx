@@ -115,6 +115,25 @@ function Landing() {
       </header>
 
       <main className="mx-auto max-w-[1240px] border-x border-[color:var(--accent-border)]">
+        <section aria-label="Aetheris business research and Mindprint actions" className="border-b border-[#8b5026] bg-[#16100c] px-4 py-5 sm:px-6 md:px-8">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Aetheris Technology · Business Forensics</p>
+              <h2 className="mt-2 text-xl font-semibold leading-snug text-white sm:text-2xl">What is your company losing through its people, processes, and systems?</h2>
+              <p className="mt-2 text-sm leading-6 text-white/75">I study your company as one connected system, identify where value slips away, and show how I can help recover it—without another unnecessary subscription or tool.</p>
+            </div>
+            <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:shrink-0 lg:flex-col">
+              <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer"
+                className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#e1a16f] bg-[#e1a16f] px-5 py-3 text-center font-mono text-xs font-bold uppercase tracking-wide text-black transition-colors hover:bg-[#f3be8e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                See how I can help your company <ArrowRight size={16} aria-hidden="true" />
+              </a>
+              <a href="#try-mindprint"
+                className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#8b5026] px-5 py-3 text-center font-mono text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#312117] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                Create a Mindprint <ArrowDown size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </section>
         <Link to="/council" className="flex min-w-0 items-center justify-between gap-3 border-b border-[color:var(--accent-border)] bg-[#17110d] px-4 py-4 text-white hover:bg-[#24180f] md:px-8">
           <span className="min-w-0"><span className="block font-semibold text-[#e2a277]">Intelligence Council</span><span className="mt-1 block text-xs text-white/75">Brainstorm with up to five perspectives. Open your private workspace.</span></span>
           <ArrowRight size={20} className="shrink-0 text-[#e2a277]" aria-hidden="true" />
