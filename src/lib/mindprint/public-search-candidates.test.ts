@@ -29,7 +29,8 @@ describe("public profile candidates", () => {
     expect(candidates[0]).toMatchObject({ provider: "firecrawl", identityStatus: "unverified" });
   });
   it("hides generic profile-holder search noise and unrelated product posts", () => {
-    expect(identityNameUsable("Profile holder")).toBe(false);\n    expect(identityNameUsable("Joseph T.")).toBe(false);
+    expect(identityNameUsable("Profile holder")).toBe(false);
+    expect(identityNameUsable("Joseph T.")).toBe(false);
     expect(identityNameUsable("Jane A. Example")).toBe(true);
 
     expect(resultMentionsFullName({ title: "Low Profile Ketch Board Holder", description: "For kayaking" }, "Joseph Toney")).toBe(false);
