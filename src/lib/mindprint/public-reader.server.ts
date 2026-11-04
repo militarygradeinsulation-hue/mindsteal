@@ -9,7 +9,7 @@ import { linkedInProfileSlug } from "./public-source-discovery";
  * the fallback does not attempt to defeat access restrictions.
  */
 const blockedHosts = [
-  "linkedin.com", "facebook.com", "instagram.com", "tiktok.com",
+  "facebook.com", "instagram.com", "tiktok.com",
   "x.com", "twitter.com", "accounts.google.com", "login.microsoftonline.com",
 ];
 export function publicReaderEligible(input: string): boolean {
