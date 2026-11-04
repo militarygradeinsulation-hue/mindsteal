@@ -57,6 +57,27 @@ export const createIntelReportLink = createServerFn({ method: "POST" })
     return share;
   });
 
+/** Rehydrate historical share links from the owner's authoritative cloud vault.
+ * A stale device must never prevent the owner from copying an existing link. */
+export const listIntelReportLinks = createServerFn({ method: "POST" })
+  .inputValidator((d: { reportId: string }) => ({
+    reportId: safeId.parse(d.reportId),
+  }))
+  .handler(async ({ data }) => {
+    const owner = await getGateUser();
+    if (!owner) throw new Error("Unlock Mindprint to view your report links.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin.from("mindprint_vault")
+      .select("state").eq("id", owner).maybeSingle();
+    if (error || !row?.state) return [];
+    const state = asState(row.state);
+    if (!state) return [];
+    const report = state.reports.find(r => r.id === data.reportId && reportFormat(r) === "intel");
+    if (!report) return [];
+    return shares(state).filter(s => s.reportId === report.id && s.mindprintId === report.mindprintId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  });
+
 export const revokeIntelReportLink = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => ({ id: safeId.parse(d.id) }))
   .handler(async ({ data }) => {
