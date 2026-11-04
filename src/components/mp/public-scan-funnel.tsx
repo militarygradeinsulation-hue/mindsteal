@@ -127,6 +127,10 @@ export function PublicScanFunnel() {
   }
 
   return <section id="try-mindprint" className="border-b border-[color:var(--accent-border)] bg-[#080808] p-5 sm:p-7 md:p-10" aria-labelledby="self-scan-heading">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-[#65452f] p-3">
+      <span className="font-mono text-xs uppercase tracking-wider text-[#d39266]">Creator scan access</span>
+      <input type="password" inputMode="numeric" autoComplete="off" aria-label="Creator access code" placeholder="Access code" value={creatorCode} onChange={e=>setCreatorCode(e.target.value)} className="min-h-10 w-36 border border-[#65452f] bg-black px-3 text-white" />
+    </div>
     <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
       <span className="ms-stencil-label">MINDPRINT SOFTWARE BY AETHERIS / PUBLIC INTELLIGENCE</span>
       <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.08em] text-fg-muted"><ShieldCheck size={15}/> Source-aware analysis</span>
