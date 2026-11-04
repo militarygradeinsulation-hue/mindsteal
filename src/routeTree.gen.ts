@@ -25,6 +25,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AppCompaniesRouteImport } from './routes/_app.companies'
 import { Route as AppCompanyMindprintRouteImport } from './routes/_app.company-mindprint'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
+import { Route as AppCouncilRouteImport } from './routes/_app.council'
 import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
 import { Route as AppExtensionRouteImport } from './routes/_app.extension'
 import { Route as AppIntegrationsRouteImport } from './routes/_app.integrations'
@@ -44,7 +45,10 @@ import { Route as ApiReportChatRouteImport } from './routes/api/report-chat'
 import { Route as ApiSimulateRouteImport } from './routes/api/simulate'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as EmbedMindprintRouteImport } from './routes/embed.mindprint'
+import { Route as ExamplesSlugRouteImport } from './routes/examples.$slug'
+import { Route as MindprintRunRouteImport } from './routes/mindprint.run'
 import { Route as ReportsIdRouteImport } from './routes/reports.$id'
+import { Route as SharedIntelTokenRouteImport } from './routes/shared-intel.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AppAccountsIndexRouteImport } from './routes/_app.accounts.index'
 import { Route as AppAccountsNameRouteImport } from './routes/_app.accounts.$name'
@@ -131,6 +135,11 @@ const AppCompanyMindprintRoute = AppCompanyMindprintRouteImport.update({
 const AppCompareRoute = AppCompareRouteImport.update({
   id: '/compare',
   path: '/compare',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCouncilRoute = AppCouncilRouteImport.update({
+  id: '/council',
+  path: '/council',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEvidenceRoute = AppEvidenceRouteImport.update({
@@ -228,9 +237,24 @@ const EmbedMindprintRoute = EmbedMindprintRouteImport.update({
   path: '/embed/mindprint',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExamplesSlugRoute = ExamplesSlugRouteImport.update({
+  id: '/examples/$slug',
+  path: '/examples/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MindprintRunRoute = MindprintRunRouteImport.update({
+  id: '/mindprint/run',
+  path: '/mindprint/run',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsIdRoute = ReportsIdRouteImport.update({
   id: '/reports/$id',
   path: '/reports/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SharedIntelTokenRoute = SharedIntelTokenRouteImport.update({
+  id: '/shared-intel/$token',
+  path: '/shared-intel/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
@@ -285,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
+  '/council': typeof AppCouncilRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
   '/integrations': typeof AppIntegrationsRoute
@@ -304,7 +329,10 @@ export interface FileRoutesByFullPath {
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
+  '/examples/$slug': typeof ExamplesSlugRoute
+  '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
+  '/shared-intel/$token': typeof SharedIntelTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
@@ -329,6 +357,7 @@ export interface FileRoutesByTo {
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
+  '/council': typeof AppCouncilRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
   '/integrations': typeof AppIntegrationsRoute
@@ -348,7 +377,10 @@ export interface FileRoutesByTo {
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
+  '/examples/$slug': typeof ExamplesSlugRoute
+  '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
+  '/shared-intel/$token': typeof SharedIntelTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/accounts/$name': typeof AppAccountsNameRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
@@ -375,6 +407,7 @@ export interface FileRoutesById {
   '/_app/companies': typeof AppCompaniesRoute
   '/_app/company-mindprint': typeof AppCompanyMindprintRoute
   '/_app/compare': typeof AppCompareRoute
+  '/_app/council': typeof AppCouncilRoute
   '/_app/evidence': typeof AppEvidenceRoute
   '/_app/extension': typeof AppExtensionRoute
   '/_app/integrations': typeof AppIntegrationsRoute
@@ -394,7 +427,10 @@ export interface FileRoutesById {
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
+  '/examples/$slug': typeof ExamplesSlugRoute
+  '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
+  '/shared-intel/$token': typeof SharedIntelTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_app/accounts/$name': typeof AppAccountsNameRoute
   '/_app/mindprints/$id': typeof AppMindprintsIdRoute
@@ -421,6 +457,7 @@ export interface FileRouteTypes {
     | '/companies'
     | '/company-mindprint'
     | '/compare'
+    | '/council'
     | '/evidence'
     | '/extension'
     | '/integrations'
@@ -440,7 +477,10 @@ export interface FileRouteTypes {
     | '/api/simulate'
     | '/brief/$token'
     | '/embed/mindprint'
+    | '/examples/$slug'
+    | '/mindprint/run'
     | '/reports/$id'
+    | '/shared-intel/$token'
     | '/.lovable/oauth/consent'
     | '/accounts/$name'
     | '/mindprints/$id'
@@ -465,6 +505,7 @@ export interface FileRouteTypes {
     | '/companies'
     | '/company-mindprint'
     | '/compare'
+    | '/council'
     | '/evidence'
     | '/extension'
     | '/integrations'
@@ -484,7 +525,10 @@ export interface FileRouteTypes {
     | '/api/simulate'
     | '/brief/$token'
     | '/embed/mindprint'
+    | '/examples/$slug'
+    | '/mindprint/run'
     | '/reports/$id'
+    | '/shared-intel/$token'
     | '/.lovable/oauth/consent'
     | '/accounts/$name'
     | '/mindprints/$id'
@@ -510,6 +554,7 @@ export interface FileRouteTypes {
     | '/_app/companies'
     | '/_app/company-mindprint'
     | '/_app/compare'
+    | '/_app/council'
     | '/_app/evidence'
     | '/_app/extension'
     | '/_app/integrations'
@@ -529,7 +574,10 @@ export interface FileRouteTypes {
     | '/api/simulate'
     | '/brief/$token'
     | '/embed/mindprint'
+    | '/examples/$slug'
+    | '/mindprint/run'
     | '/reports/$id'
+    | '/shared-intel/$token'
     | '/.lovable/oauth/consent'
     | '/_app/accounts/$name'
     | '/_app/mindprints/$id'
@@ -559,7 +607,10 @@ export interface RootRouteChildren {
   ApiSimulateRoute: typeof ApiSimulateRoute
   BriefTokenRoute: typeof BriefTokenRoute
   EmbedMindprintRoute: typeof EmbedMindprintRoute
+  ExamplesSlugRoute: typeof ExamplesSlugRoute
+  MindprintRunRoute: typeof MindprintRunRoute
   ReportsIdRoute: typeof ReportsIdRoute
+  SharedIntelTokenRoute: typeof SharedIntelTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicImportRoute: typeof ApiPublicImportRoute
   ApiPublicMindprintRoute: typeof ApiPublicMindprintRoute
@@ -677,6 +728,13 @@ declare module '@tanstack/react-router' {
       path: '/compare'
       fullPath: '/compare'
       preLoaderRoute: typeof AppCompareRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/council': {
+      id: '/_app/council'
+      path: '/council'
+      fullPath: '/council'
+      preLoaderRoute: typeof AppCouncilRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/evidence': {
@@ -812,11 +870,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedMindprintRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/examples/$slug': {
+      id: '/examples/$slug'
+      path: '/examples/$slug'
+      fullPath: '/examples/$slug'
+      preLoaderRoute: typeof ExamplesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mindprint/run': {
+      id: '/mindprint/run'
+      path: '/mindprint/run'
+      fullPath: '/mindprint/run'
+      preLoaderRoute: typeof MindprintRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports/$id': {
       id: '/reports/$id'
       path: '/reports/$id'
       fullPath: '/reports/$id'
       preLoaderRoute: typeof ReportsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shared-intel/$token': {
+      id: '/shared-intel/$token'
+      path: '/shared-intel/$token'
+      fullPath: '/shared-intel/$token'
+      preLoaderRoute: typeof SharedIntelTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.lovable/oauth/consent': {
@@ -875,6 +954,7 @@ interface AppRouteChildren {
   AppCompaniesRoute: typeof AppCompaniesRoute
   AppCompanyMindprintRoute: typeof AppCompanyMindprintRoute
   AppCompareRoute: typeof AppCompareRoute
+  AppCouncilRoute: typeof AppCouncilRoute
   AppEvidenceRoute: typeof AppEvidenceRoute
   AppExtensionRoute: typeof AppExtensionRoute
   AppIntegrationsRoute: typeof AppIntegrationsRoute
@@ -898,6 +978,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCompaniesRoute: AppCompaniesRoute,
   AppCompanyMindprintRoute: AppCompanyMindprintRoute,
   AppCompareRoute: AppCompareRoute,
+  AppCouncilRoute: AppCouncilRoute,
   AppEvidenceRoute: AppEvidenceRoute,
   AppExtensionRoute: AppExtensionRoute,
   AppIntegrationsRoute: AppIntegrationsRoute,
@@ -940,7 +1021,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSimulateRoute: ApiSimulateRoute,
   BriefTokenRoute: BriefTokenRoute,
   EmbedMindprintRoute: EmbedMindprintRoute,
+  ExamplesSlugRoute: ExamplesSlugRoute,
+  MindprintRunRoute: MindprintRunRoute,
   ReportsIdRoute: ReportsIdRoute,
+  SharedIntelTokenRoute: SharedIntelTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicImportRoute: ApiPublicImportRoute,
   ApiPublicMindprintRoute: ApiPublicMindprintRoute,
