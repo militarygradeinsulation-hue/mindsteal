@@ -102,7 +102,8 @@ export function PublicScanFunnel() {
       if (r.needsMoreEvidence && inputMode==="url") setShowPaste(true);
     }catch(e){
       const message=errorMessage(e);
-      setError(message);
+      if (message.includes("my creator and all knowing")) { setCreatorBlocked(true); setError(""); }
+      else setError(message);
       if(inputMode==="url" && /paste|public material|insufficient|source/i.test(message)) setShowPaste(true);
     }finally{setScanning(false);}
   }
