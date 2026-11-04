@@ -66,16 +66,17 @@ const WHEEL_COPY = [
 ];
 
 function FeaturedReportCard({ person, index }: {
-  person: { id: string; url: string; name: string; headline: string; photoUrl: string };
+  person: { id: string; url: string; name: string; headline: string; photoUrl: string; fallbackPhotoUrl: string };
   index: number;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [usingFallback, setUsingFallback] = useState(false);
   return <a href={person.url} rel="noreferrer" aria-label={"Read the Mindprint Intel report for " + person.name}
     className="group flex min-w-0 flex-col overflow-hidden border border-[#553b2c] bg-[#080808] transition-all hover:border-[#e1a16f] hover:bg-[#17110d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1a16f]">
     <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[#1d1814]">
-      {person.photoUrl && !imageFailed
-        ? <img src={person.photoUrl} alt={person.name} loading="lazy" referrerPolicy="no-referrer"
-            onError={() => setImageFailed(true)}
+      {(usingFallback ? person.fallbackPhotoUrl : person.photoUrl) && !imageFailed
+        ? <img src={usingFallback ? person.fallbackPhotoUrl : person.photoUrl} alt={person.name} loading="lazy" referrerPolicy="no-referrer"
+            onError={() => person.fallbackPhotoUrl && !usingFallback ? setUsingFallback(true) : setImageFailed(true)}
             className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]" />
         : <span className="font-display text-5xl text-[#e1a16f]" aria-hidden="true">
             {person.name === "Mindprint report" ? String(index + 1).padStart(2, "0") : person.name.split(" ").map(part => part[0]).slice(0, 2).join("")}
@@ -99,13 +100,14 @@ function FeaturedReportCard({ person, index }: {
 /** Curated, sourced public-figure examples. Keep distinct from real shared scans:
  * never attach a public figure's portrait to an unrelated private report. */
 function ExampleThumbnail({ person }: { person: PublicExample }) {
-  const [failed, setFailed] = useState(false);
+  const [imageIndex, setImageIndex] = useState(0);
+  const imageSources = [person.portrait, person.portraitFallback].filter((x): x is string => !!x);
   return <Link to="/examples/$slug" params={{ slug: person.slug }}
     aria-label={"View educational Mindprint example for " + person.name}
     className="group flex min-w-0 flex-col overflow-hidden border border-[#553b2c] bg-[#080808] transition-all hover:border-[#e1a16f] hover:bg-[#17110d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1a16f]">
     <div className="relative aspect-[4/3] overflow-hidden bg-[#1d1814]">
-      {!failed ? <img src={person.portrait} alt={person.name} loading="lazy" referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
+      {imageIndex < imageSources.length ? <img src={imageSources[imageIndex]} alt={person.name} loading="lazy" referrerPolicy="no-referrer"
+        onError={() => setImageIndex(index => index + 1)}
         className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]" />
       : <div className="flex h-full items-center justify-center font-display text-5xl text-[#e1a16f]" aria-label={person.name}>
           {person.name.split(" ").map(part => part[0]).join("")}
