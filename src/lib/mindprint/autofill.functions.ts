@@ -343,7 +343,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         ? "Name + author page URL match (review attribution): "
         : doc.attribution === "links_exact_linkedin"
           ? "Exact-profile-linked page: " : "Public LinkedIn excerpt: ") + doc.title,
-      kind: doc.attribution === "exact_linkedin" ? "linkedin" :
+      kind: doc.attribution === "exact_linkedin" || doc.attribution === "linkedin_post" ? "linkedin" :
         doc.attribution === "name_and_company" ? "company_bio" :
         doc.attribution === "name_and_url" ? "article" : "website",
       excerpts: [fallbackResearchExcerpt(doc)],

@@ -84,6 +84,40 @@ describe("automatic source research", () => {
     expect(out.inaccessible).toBe(1);
   });
 
+  it("keeps exact-account LinkedIn post search excerpts when the post page is blocked", async () => {
+    const post: ResearchHit = {
+      url: "https://www.linkedin.com/posts/amy-termarsch_manufacturing-ai-activity-123",
+      title: "Design Operations Update | Amy TerMarsch posted",
+      description: "Amy TerMarsch shares how her team evaluates projects and client design tradeoffs at Amy Elizabeth Designs.",
+    };
+    const out = await triagePublicSources({
+      hits: [post], linkedinUrl: linkedin, name, company: employer,
+      retrieve: async () => null,
+    });
+    expect(out.accepted).toHaveLength(1);
+    expect(out.accepted[0]).toMatchObject({ attribution: "linkedin_post", evidenceClass: "search_excerpt" });
+    expect(out.searchExcerpts).toBe(1);
+  });
+
+  it("retains a short third-party factual snippet after exact profile identity is confirmed", async () => {
+    const exact: ResearchHit = {
+      url: linkedin,
+      title: "Amy TerMarsch - Founder & Designer @ Amy Elizabeth Designs",
+      description: "Amy TerMarsch is founder of Amy Elizabeth Designs.",
+    };
+    const directory: ResearchHit = {
+      url: "https://directory.example.com/amy",
+      title: "Amy Elizabeth Designs Information",
+      description: "Amy TerMarsch Founder and Designer at Amy Elizabeth Designs.",
+    };
+    const out = await triagePublicSources({
+      hits: [exact, directory], linkedinUrl: linkedin, name, company: employer,
+      retrieve: async () => null,
+    });
+    expect(out.accepted.some(doc => doc.url.includes("directory.example.com") &&
+      doc.attribution === "name_and_company" && doc.evidenceClass === "search_excerpt")).toBe(true);
+  });
+
   it("prioritizes an exact submitted LinkedIn profile when the crawl budget is tight", async () => {
     const visited: string[] = [];
     const unrelatedFirst = Array.from({ length: 8 }, (_, i) =>

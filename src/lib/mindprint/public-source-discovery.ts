@@ -29,6 +29,17 @@ export function linkedInProfileSlug(value: string): string | null {
   } catch { return null; }
 }
 
+export function linkedInPostBelongsToProfile(candidateUrl: string, profileUrl: string): boolean {
+  const target = linkedInProfileSlug(profileUrl);
+  if (!target) return false;
+  try {
+    const raw = candidateUrl.trim();
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
+    if (!["linkedin.com", "www.linkedin.com"].includes(u.hostname.toLowerCase()) || u.port) return false;
+    return u.pathname.toLowerCase().startsWith("/posts/" + target + "_");
+  } catch { return false; }
+}
+
 export function citesExactLinkedInProfile(text: string, url: string): boolean {
   const target = linkedInProfileSlug(url);
   if (!target || !text) return false;

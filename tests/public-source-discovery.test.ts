@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   linkedInProfileSlug,
+  linkedInPostBelongsToProfile,
   citesExactLinkedInProfile,
   linkedProfileWebSources,
   distinctEvidencePassages,
@@ -16,6 +17,16 @@ describe("public professional source discovery", () => {
     expect(linkedInProfileSlug("https://linkedin.com.evil.example/in/compacthandle")).toBe(null);
     expect(linkedInProfileSlug("javascript:alert(1)")).toBe(null);
     expect(linkedInProfileSlug("https://linkedin.com/company/aetheris")).toBe(null);
+  });
+  it("recognizes posts authored from the exact submitted LinkedIn profile slug", () => {
+    expect(linkedInPostBelongsToProfile(
+      "https://www.linkedin.com/posts/compacthandle_manufacturing-ai-activity-123",
+      profile,
+    )).toBe(true);
+    expect(linkedInPostBelongsToProfile(
+      "https://www.linkedin.com/posts/anotherhandle_manufacturing-ai-activity-123",
+      profile,
+    )).toBe(false);
   });
   it("requires an exact published LinkedIn URL, not just the name or a namesake", () => {
     expect(citesExactLinkedInProfile("Jane Example is a business owner.", profile)).toBe(false);

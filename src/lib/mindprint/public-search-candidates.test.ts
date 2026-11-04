@@ -6,6 +6,7 @@ describe("public profile candidates", () => {
     expect(platformForPublicUrl("https://www.facebook.com/example")).toBe("Facebook");
     expect(platformForPublicUrl("https://m.facebook.com/example")).toBe("Facebook");
     expect(platformForPublicUrl("https://github.com/example")).toBe("GitHub");
+    expect(platformForPublicUrl("https://www.linkedin.com/posts/claytontcwhite_example")).toBe("LinkedIn");
     expect(platformForPublicUrl("https://facebook.com.evil.example/path")).toBeNull();
     expect(platformForPublicUrl("http://facebook.com/example")).toBeNull();
     expect(platformForPublicUrl("javascript:alert(1)")).toBeNull();
@@ -42,6 +43,12 @@ describe("public profile candidates", () => {
     expect(candidates).toHaveLength(1);
     expect(candidates[0].platform).toBe("Instagram");
     expect(candidates[0].identityStatus).toBe("unverified");
+  });
+  it("treats punctuated and compact professional initials as the same identity", () => {
+    expect(resultMentionsFullName(
+      { title: "mfr.io Information", description: "Clayton TC White Co-Founder - Head of Partnerships" },
+      "Clayton T.C. White",
+    )).toBe(true);
   });
   it("requires an exact full-name token match rather than partial names", () => {
     expect(resultMentionsFullName({ title: "Jane Example - Innovation", description: "" }, "Jane Example")).toBe(true);
