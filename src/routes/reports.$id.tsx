@@ -1,6 +1,8 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import type { Mindprint, ReportVersion } from "@/lib/mindprint/types";
-import { createIntelReportLink, revokeIntelReportLink } from "@/lib/mindprint/report-share.functions";
+import type { ReportShare } from "@/lib/mindprint/report-share-policy";
+import { copyReportLink, sharedReportUrl } from "@/lib/mindprint/share-clipboard";
+import { createIntelReportLink, listIntelReportLinks, revokeIntelReportLink } from "@/lib/mindprint/report-share.functions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -119,6 +121,9 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
   const [pdfSaving, setPdfSaving] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [shareDays, setShareDays] = useState(7);
+  const [cloudShares, setCloudShares] = useState<ReportShare[]>([]);
+  const [manualShareUrl, setManualShareUrl] = useState("");
+  const [linksLoading, setLinksLoading] = useState(false);
   const installed = typeof window !== "undefined" && isInstalledApp();
   const saveReadingPdf = async () => {
     if (pdfSaving) return;
@@ -258,17 +263,37 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
       const synced = await saveVault({ data: { state: getState() } });
       if (!synced.ok) throw new Error("Could not save your report to the cloud.");
       const link = await createIntelReportLink({ data: { reportId: rep.id, days: shareDays } });
-      const shareUrl = window.location.origin + "/shared-intel/" + encodeURIComponent(link.token);
+      const shareUrl = sharedReportUrl(window.location.origin, link.token);
       // Reflect the server-side share into the local store, preventing the
       // ordinary debounced vault sync from inadvertently dropping this link.
       const { setState } = await import("@/lib/mindprint/store");
       setState(state => ({ ...state, shares: [...state.shares, link] }));
-      try { await navigator.clipboard.writeText(shareUrl); }
-      catch { window.prompt("Copy this private report link:", shareUrl); }
-      toast.success("Intel Report link created", { description: "Copied. Expires " + new Date(link.expiresAt).toLocaleDateString() });
+      setCloudShares(current => [link, ...current.filter(item => item.id !== link.id)]);
+      setManualShareUrl(shareUrl);
+      // Programmatic copying after an async network call may lose the browser's
+      // user gesture. Keep a visible, selectable URL and an explicit Copy button.
+      const copied = await copyReportLink(shareUrl);
+      toast.success(copied ? "Report link created and copied" : "Report link created", {
+        description: copied ? "You can copy it again below at any time." : "Tap Copy Link below, or select the URL manually.",
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create report link.");
     } finally { setShareBusy(false); }
+  };
+  const copyExistingShare = async (token: string) => {
+    const url = sharedReportUrl(window.location.origin, token);
+    setManualShareUrl(url);
+    if (await copyReportLink(url)) toast.success("Report link copied");
+    else toast.info("Select the visible link and choose Copy. Clipboard access is blocked in this browser.");
+  };
+  const refreshSavedLinks = async () => {
+    if (linksLoading || shared) return;
+    setLinksLoading(true);
+    try {
+      const links = await listIntelReportLinks({ data: { reportId: id } });
+      setCloudShares(links);
+    } catch { toast.error("Could not load saved report links. Your existing links have not been deleted."); }
+    finally { setLinksLoading(false); }
   };
   const revokeShare = async (shareId: string) => {
     setShareBusy(true);
@@ -278,11 +303,13 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
       const at = new Date().toISOString();
       const { setState } = await import("@/lib/mindprint/store");
       setState(state => ({ ...state, shares: state.shares.map(s => s.id === shareId ? { ...s, revokedAt: at, updatedAt: at } : s) }));
+      setCloudShares(current => current.map(s => s.id === shareId ? { ...s, revokedAt: at } : s));
       toast.success("Access revoked");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not revoke access."); }
     finally { setShareBusy(false); }
   };
-  const reportShares = currentShares.filter(s => s.reportId === id && !s.revokedAt);
+  const reportShares = [...cloudShares, ...currentShares.filter(s => s.reportId === id && !cloudShares.some(saved => saved.id === s.id))]
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
