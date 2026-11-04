@@ -214,6 +214,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         if (names.length === 1) identityName = names[0]!;
       }
     }
+    if (!suppliedName && identityName) identityName = completeTruncatedName(identityName, slug);
     identityName ||= identityNameUsable(slugName) ? slugName : "";
     // A LinkedIn slug such as lisa-a-broderick must not force searches for
     // the exact phrase "Lisa A Broderick" when authored bios use "Lisa Broderick".
