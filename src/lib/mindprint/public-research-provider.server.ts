@@ -160,6 +160,12 @@ function recordFailure(
   if (keyFailure && ["authentication", "quota_exhausted", "rate_limited"].includes(reason)) key.unavailable = true;
 }
 
+const PAGE_LEVEL_FAILURES: PublicResearchFailureReason[] = ["blocked", "profile_enrichment_disabled", "profile_not_found"];
+function pageLevelFailure(state: PublicResearchProviderState): boolean {
+  const last = state.diagnostics[state.diagnostics.length - 1];
+  return !!last && last.outcome === "failure" && !!last.reason && PAGE_LEVEL_FAILURES.includes(last.reason);
+}
+
 async function firecrawlRequest(
   state: PublicResearchProviderState, key: ConfiguredKey, operation: "search" | "scrape",
   body: JsonObject, profile: boolean,
@@ -178,21 +184,21 @@ async function firecrawlRequest(
     try { payload = JSON.parse(text); }
     catch {
       if (!response.ok) {
-        recordFailure(state, key, operation, failureReason(response.status, text, profile, false), response.status, undefined, true);
+        recordFailure(state, key, operation, failureReason(response.status, text, profile, false, operation), response.status, undefined, true);
       } else recordFailure(state, key, operation, "invalid_response", response.status);
       return null;
     }
     const upstreamProvider = providerId(payload);
     const target = pageStatus(payload);
     if (!response.ok || explicitFailure(payload)) {
-      recordFailure(state, key, operation, failureReason(response.status, payload, profile, false), response.status, upstreamProvider, true);
+      recordFailure(state, key, operation, failureReason(response.status, payload, profile, false, operation), response.status, upstreamProvider, true);
       return null;
     }
     // Firecrawl can return HTTP200 while reporting a blocked, missing or
     // redirected target in metadata. Cached304 content still needs validation.
     if (metadataFailure(payload) || (target !== undefined && !validPageStatus(target))) {
       const status = target ?? response.status;
-      recordFailure(state, key, operation, failureReason(status, metadataFailure(payload) ? metadataOf(payload) : payload, profile, true), status, upstreamProvider);
+      recordFailure(state, key, operation, failureReason(status, metadataFailure(payload) ? metadataOf(payload) : payload, profile, true, operation), status, upstreamProvider);
       return null;
     }
     return { payload, status: response.status, upstreamProvider };
@@ -249,7 +255,11 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
     const result = await firecrawlRequest(state, key, "scrape", {
       url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
     }, !!linkedInProfileSlug(safe));
-    if (!result) continue;
+    if (!result) {
+      // The page itself refused; another key would only spend more credits.
+      if (pageLevelFailure(state)) return null;
+      continue;
+    }
     const root = object(result.payload);
     const data = object(root?.data) ?? root;
     if (!data || typeof data.markdown !== "string") {
