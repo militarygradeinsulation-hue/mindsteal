@@ -35,7 +35,7 @@ export async function aetherisCrawlText(url: string): Promise<string | null> {
     const result = await res.json() as CrawlOutput;
     if (!result.success || typeof result.markdown !== "string") return null;
     const text = result.markdown.trim();
-    return text.length >= 120 ? text.slice(0, 14000) : null;
+    return text.length >= 120 ? text.slice(0, 24000) : null;
   } catch { return null; }
   finally { clearTimeout(timeout); }
 }

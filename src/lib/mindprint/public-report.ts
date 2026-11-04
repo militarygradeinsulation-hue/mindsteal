@@ -5,6 +5,7 @@ import { citesExactLinkedInProfile, distinctEvidencePassages, normalizedPassage 
 import { buildModel } from "./model";
 import { meetingBrief } from "./generators";
 import { ANALYSIS_PIPELINE_STAGES } from "./analysis-pipeline";
+import { researchProviderNotices } from "./public-research-notices";
 
 export const PRICE_CENTS = 2000;
 export const PREVIEW_EXPIRY_HOURS = 48;
@@ -24,7 +25,7 @@ export function normalizeLinkedIn(value: string): string | null {
     const u = new URL(/^https?:\/\//i.test(value.trim()) ? value.trim() : "https://" + value.trim());
     if (!["https:", "http:"].includes(u.protocol) || !["linkedin.com", "www.linkedin.com"].includes(u.hostname.toLowerCase()) || u.username || u.password || u.port) return null;
     const m = /^\/in\/([a-z0-9][a-z0-9._-]{2,100})\/?$/i.exec(u.pathname);
-    return m ? "https://www.linkedin.com/in/" + m[1] : null;
+    return m ? "https://www.linkedin.com/in/" + m[1].toLowerCase() : null;
   } catch { return null; }
 }
 /** Require attributable public material from the EXACT provided profile, not a namesake. */
@@ -32,8 +33,10 @@ export function hasMatchingLinkedInSource(url: string, result: Pick<AutofillResu
   const normalized = normalizeLinkedIn(url);
   return !!normalized && result.sources.some(s =>
     (normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20)) ||
-    (s.title.startsWith("Public website linked to this profile:") &&
-     citesExactLinkedInProfile(s.excerpts.join("\n"), normalized))
+    // Source titles are display copy and changed when automatic triage was
+    // introduced. Verify the actual exact-profile link so a renamed title
+    // cannot discard an otherwise attributable professional biography.
+    citesExactLinkedInProfile(s.excerpts.join("\n"), normalized)
   );
 }
 export function escapeHtml(x: string): string {
@@ -128,6 +131,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
   }
   const coverage: PublicPreview["coverage"] =
     !mp.sources.length ? "not_retrieved" : unlockEligible ? "report_ready" : "limited";
+  const retrievalNotices = researchProviderNotices(data);
   const nextStep = coverage === "not_retrieved"
     ? "LinkedIn restricts some public profile content. We also searched for websites explicitly linking to your profile. Paste your About section or professional posts to get meaningful source-backed insights."
     : coverage === "limited"
@@ -139,7 +143,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     sourceCount: mp.sources.length, evidenceCount: m.evidenceCount,
     distinctPassages, analyzedWords,
     confidence: m.evidenceCount ? m.overall.label : "Insufficient evidence",
-    highlights, coverage, unlockEligible, nextStep,
+    highlights, coverage, unlockEligible, nextStep: [...retrievalNotices, nextStep].join(" "),
     limitation: "Professional communication hypotheses from available public or clearly labeled user-provided text. A LinkedIn URL is not a connected account or verified identity; this is not a psychological assessment.",
     createdAt: at,
   };
@@ -215,6 +219,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     h("Source record"),
     ...mp.sources.map(s => p(s.name + (s.url ? " · " + s.url : "") + "\n" + brief(s.text, 580))),
     h("Research limitations"),
+    ...retrievalNotices.map(p),
     p("The report identifies sampled professional language patterns, not stable personal traits. Public profiles cannot establish motives, workplace performance, mental health, purchasing behavior, or future choices. Confirm identity and ask the subject directly. Do not use the report as the sole basis for employment or other consequential decisions."),
     "<p style='font-size:12px;color:#9c8c81;margin-top:30px'>Mindprint Software by Aetheris · One-time full report · $20</p></div>"
   ];

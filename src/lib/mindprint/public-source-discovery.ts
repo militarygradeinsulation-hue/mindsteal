@@ -34,7 +34,11 @@ export function citesExactLinkedInProfile(text: string, url: string): boolean {
   if (!target || !text) return false;
   // Extract URLs in Markdown, HTML, or plain website copy. Only exact
   // linkedin.com/in/<slug> links count. A name match alone does not.
-  const links = text.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-z0-9][a-z0-9._-]{2,100}(?:\/?(?:\?[^\s"'<>)]*)?)/gi) ?? [];
+  // A bare link may appear in prose, but never extract a LinkedIn-shaped
+  // substring from a different hostname, URL path, or user-info section.
+  // Keep the entire URL token. Stopping at a profile-shaped prefix would
+  // incorrectly accept encoded/different handles and extra path segments.
+  const links = text.match(/(?<![a-z0-9._\/@:-])(?:https?:\/\/)?(?:www\.)?linkedin\.com\/[^\s"'<>()[\]{}]+/gi) ?? [];
   return links.some(candidate => linkedInProfileSlug(candidate.replace(/[),.;]+$/, "")) === target);
 }
 

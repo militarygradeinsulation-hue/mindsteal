@@ -99,6 +99,7 @@ describe("free first professional source discovery", () => {
     expect(scan).toContain("autoResearchPerson");
     expect(scan).toContain("Paste a LinkedIn profile link to start searching");
     expect(server).toContain("discoverFreeProfessionalSources(person, company)");
-    expect(server).toContain("const inexpensive = await aetherisCrawlText(url)");
+    const providers = readFileSync(new URL("./public-research-provider.server.ts", import.meta.url), "utf8");
+    expect(providers).toContain("const inexpensive = await aetherisCrawlText(url)");
   });
 });

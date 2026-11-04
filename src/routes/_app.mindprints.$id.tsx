@@ -12,6 +12,8 @@ import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
+import { mergeResearchSources } from "@/lib/mindprint/source-refresh";
+import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson } from "@/lib/mindprint/autofill.functions";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
@@ -72,7 +74,8 @@ function Profile() {
         name: mp.subject.name,
         company: mp.subject.company === "Company not provided" ? "" : mp.subject.company,
       } });
-      if (!result.ok) { toast.error(result.error || "Automatic research is unavailable."); return; }
+      const providerNotice = researchProviderNotices(result, { includeProvider: true }).join(" ");
+      if (!result.ok) { toast.error(result.error || "Automatic research is unavailable.", { description: providerNotice || undefined }); return; }
       // Ingest already corroborated text as observed public research.
       // Ambiguous candidates are excluded; there is no per-result confirmation.
       const extracted = result.sources.flatMap(source =>
@@ -82,26 +85,28 @@ function Profile() {
           observationType: "observed",
         }, { connected: new Set<string>() }).documents
       );
-      const known = new Set(mp.sources.filter(s => s.url).map(s => s.url!.toLowerCase().replace(/\/+$/, "")));
-      const additions = extracted.filter(doc => {
-        const key = doc.url?.toLowerCase().replace(/\/+$/, "");
-        if (!key || known.has(key)) return false;
-        known.add(key); return true;
+      let added = 0;
+      let refreshed = 0;
+      update(mp.id, current => {
+        const merged = mergeResearchSources(current.sources, current.evidence, extracted);
+        added = merged.added;
+        refreshed = merged.refreshed;
+        if (!added && !refreshed && !result.dossier) return current;
+        return {
+          ...current,
+          sources: merged.sources,
+          evidence: merged.evidence,
+          ...(result.dossier ? { dossier: result.dossier } : {}),
+          updatedAt: new Date().toISOString(),
+          snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
+        };
       });
-      if (!additions.length && !result.dossier) {
-        toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.");
+      if (!added && !refreshed && !result.dossier) {
+        toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;
       }
-      update(mp.id, current => ({
-        ...current,
-        sources: [...current.sources, ...additions],
-        evidence: [...current.evidence, ...extractEvidence(additions)],
-        ...(result.dossier ? { dossier: result.dossier } : {}),
-        updatedAt: new Date().toISOString(),
-        snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
-      }));
       audit("Automatically researched saved Mindprint", mp.subject.name);
-      toast.success(additions.length + " new public source(s) added from the open web. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.");
+      toast.success(added + " new public source(s) added, " + refreshed + " saved source(s) refreshed. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.", { description: providerNotice || undefined });
     } catch {
       toast.error("Could not complete public research. Existing evidence is unchanged.");
     } finally { setResearching(false); }

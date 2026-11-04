@@ -1,0 +1,216 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./aetheris-crawl.server", () => ({ aetherisCrawlText: vi.fn() }));
+vi.mock("./public-reader.server", async importOriginal => ({
+  ...await importOriginal<typeof import("./public-reader.server")>(), readPublicPageFallback: vi.fn(),
+}));
+import { aetherisCrawlText } from "./aetheris-crawl.server";
+import { readPublicPageFallback } from "./public-reader.server";
+import { exactProfileName } from "./linkedin-profile-evidence";
+import {
+  createPublicResearchProviderState, publicResearchProviderSummary, publicResearchSearchConfigured,
+  retrievePublicResearchPage, retrievePublicResearchText, searchPublicResearch,
+} from "./public-research-provider.server";
+
+const profileUrl = "https://www.linkedin.com/in/jane-example";
+const publicUrl = "https://example.org/team/jane-example";
+const markdown = "# Jane Example\nJane Example leads operations and studied at Example University.\n" +
+  "Documented professional career history and public published work. ".repeat(450);
+const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
+  status, headers: { "Content-Type": "application/json" },
+});
+const page = () => json({ success: true, data: { markdown, metadata: { title: "Jane Example | LinkedIn", statusCode: 200 } } });
+const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Authorization");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(name, "");
+  vi.mocked(aetherisCrawlText).mockResolvedValue(null);
+  vi.mocked(readPublicPageFallback).mockResolvedValue(null);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected provider request"); }));
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+describe("shared public research provider", () => {
+  it("uses the Lovable-managed direct connection when no personal key exists", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/scrape");
+      expect(authorization(init)).toBe("Bearer managed-test-secret");
+      expect(JSON.parse(String(init?.body)).url).toBe(profileUrl);
+      expect(init?.signal).toBeDefined();
+      return page();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState();
+    expect(publicResearchSearchConfigured(state)).toBe(true);
+    const result = await retrievePublicResearchPage(profileUrl, state);
+    expect(result?.markdown).toBe(markdown.slice(0, 24000));
+    expect(publicResearchProviderSummary(state)).toMatchObject({ attempted: 1, succeeded: 1, routesUsed: ["lovable_managed"], failures: {} });
+    expect(JSON.stringify(state)).not.toContain("managed-test-secret");
+  });
+
+  it.each([402, 429, 401])("falls back after personal status%s and skips that unavailable key for the rest of this scan", async status => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const calls: Array<string | null> = [];
+    vi.stubGlobal("fetch", vi.fn(async (_endpoint: string, init?: RequestInit) => {
+      const header = authorization(init); calls.push(header);
+      return header === "Bearer personal-test-secret" ? json({ error: "Provider unavailable" }, status) : page();
+    }));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchText(profileUrl, state)).toContain("Example University");
+    expect(await retrievePublicResearchText(publicUrl, state)).toContain("Example University");
+    expect(calls).toEqual(["Bearer personal-test-secret", "Bearer managed-test-secret", "Bearer managed-test-secret"]);
+    expect(publicResearchProviderSummary(state).routesUsed).toEqual(["personal", "lovable_managed"]);
+  });
+
+  it("keeps the preferred personal key first and avoids managed calls after a personal success", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const fetchMock = vi.fn(async (_endpoint: string, init?: RequestInit) => {
+      expect(authorization(init)).toBe("Bearer preferred-test-secret");
+      return page();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(publicResearchProviderSummary(state).routesUsed).toEqual(["personal"]);
+  });
+
+  it("does not call paid providers when an earlier public reader supplied valid text", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.mocked(readPublicPageFallback).mockResolvedValue(markdown);
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchText(profileUrl, state)).toBe(markdown.slice(0, 24000));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(publicResearchProviderSummary(state).attempted).toBe(0);
+  });
+
+  it("bounds a managed quota failure across later scrape and search attempts", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "No credits: managed-test-secret", code: "INSUFFICIENT_CREDITS" }, 402)));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(await retrievePublicResearchPage(publicUrl, state)).toBeNull();
+    expect(await searchPublicResearch("Jane Example", state, 5, true)).toEqual([]);
+    expect(fetch).toHaveBeenCalledOnce();
+    const summary = publicResearchProviderSummary(state);
+    expect(summary).toMatchObject({ attempted: 1, succeeded: 0, failures: { quota_exhausted: 1 } });
+    expect(JSON.stringify(summary)).not.toContain("managed-test-secret");
+  });
+
+  it.each(["structured", "plain text"])("does not disable a managed key after an enrichment-only403 (%s)", async format => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const message = "Enrichment is not enabled for person profiles on this team";
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      if (endpoint.endsWith("/search")) return json({ data: { web: [{ url: publicUrl, title: "Jane Example biography" }] } });
+      if (JSON.parse(String(init?.body)).url === profileUrl) return format === "structured"
+        ? json({ success: false, error: { code: "ENRICHMENT_NOT_ENABLED", message } }, 403)
+        : new Response(message, { status: 403 });
+      return page();
+    }));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(await searchPublicResearch("Jane Example", state, 5, false)).toHaveLength(1);
+    expect(await retrievePublicResearchPage(publicUrl, state)).not.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(publicResearchProviderSummary(state)).toMatchObject({ succeeded: 2, failures: { profile_enrichment_disabled: 1 } });
+  });
+
+  it.each([301, 403, 404, 429, 500, 999])("rejects metadata target status%s without disabling unrelated requests", async statusCode => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => endpoint.endsWith("/scrape")
+      ? json({ success: true, data: { markdown, metadata: { statusCode, provider: { id: "profile-enrichment", creditsCost: 1, steps: [] } } } })
+      : json({ data: { web: [] } })));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(await searchPublicResearch("Jane Example", state, 5, true)).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const summary = publicResearchProviderSummary(state);
+    expect(summary.diagnostics[0]).toMatchObject({ outcome: "failure", status: statusCode, upstreamProvider: "profile-enrichment" });
+    expect(summary.succeeded).toBe(1);
+  });
+
+  it("accepts readable cached304 content and retains only a safe nested provider id", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ data: { markdown, metadata: {
+      title: "Jane Example - Director | LinkedIn", statusCode: 304,
+      provider: { id: "profile-enrichment", creditsCost: 3, steps: [{ token: "private-provider-record" }] },
+    } } })));
+    const state = createPublicResearchProviderState();
+    const result = await retrievePublicResearchPage(profileUrl, state);
+    expect(result?.upstreamProvider).toBe("profile-enrichment");
+    expect(result?.title).toBe("Jane Example - Director | LinkedIn — Provider record: profile-enrichment");
+    expect(exactProfileName(result?.title, result?.markdown)).toBe("Jane Example");
+    expect(result?.markdown).toBe(markdown.slice(0, 24000));
+    const summary = publicResearchProviderSummary(state);
+    expect(summary.succeeded).toBe(1);
+    expect(JSON.stringify(summary)).not.toContain("private-provider-record");
+    expect(JSON.stringify(summary)).not.toContain("creditsCost");
+  });
+
+  it("rejects a success:false body even when HTTP200 includes valid-looking markdown", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ success: false, code: "INSUFFICIENT_CREDITS", data: { markdown } })));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(await searchPublicResearch("Jane Example", state, 5, true)).toEqual([]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(publicResearchProviderSummary(state).failures).toEqual({ quota_exhausted: 1 });
+  });
+
+  it("rejects authwall/error content carried only in a successful response's title", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ data: { markdown, metadata: { title: "Access Denied", statusCode: 200 } } })));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(publicResearchProviderSummary(state).failures).toEqual({ unreadable_content: 1 });
+  });
+
+  it("does not promote failed per-hit search scrape metadata into evidence", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ data: { web: [
+      { url: profileUrl, title: "Jane Example | LinkedIn", markdown, metadata: { statusCode: 403 } },
+      { url: publicUrl, title: "Jane Example biography", markdown, metadata: { statusCode: 200, provider: { id: "web-scrape" } } },
+      { url: publicUrl + "/blocked", title: "Jane Example biography", markdown, metadata: { error: "Page could not be fetched", statusCode: 200 } },
+    ] } })));
+    const results = await searchPublicResearch("Jane Example", createPublicResearchProviderState(), 5, true);
+    expect(results[0].markdown).toBe("");
+    expect(results[1].markdown).toBe(markdown);
+    expect(results[1].title).toBe("Jane Example biography — Provider record: web-scrape");
+    expect(results[2].markdown).toBe("");
+  });
+
+  it("rejects metadata.error even when both HTTP and target status say200", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ data: { markdown, metadata: { statusCode: 200, error: "Page could not be fetched" } } })));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(publicResearchProviderSummary(state).succeeded).toBe(0);
+  });
+
+  it("falls back on malformed personal responses and keeps source validation in the managed path", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async (_endpoint: string, init?: RequestInit) => authorization(init) === "Bearer personal-test-secret"
+      ? new Response("not JSON") : page()));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).not.toBeNull();
+    expect(publicResearchProviderSummary(state)).toMatchObject({ attempted: 2, succeeded: 1, failures: { invalid_response: 1 } });
+  });
+
+  it("rejects ineligible targets before any retrieval and does not treat an AI-only key as scraping", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "ai-only-test-secret");
+    const state = createPublicResearchProviderState();
+    expect(publicResearchSearchConfigured(state)).toBe(false);
+    for (const url of ["http://example.org/profile", "https://localhost/profile", "https://127.0.0.1/profile", "https://user:password@example.org/profile"]) {
+      expect(await retrievePublicResearchPage(url, state)).toBeNull();
+    }
+    expect(aetherisCrawlText).not.toHaveBeenCalled();
+    expect(readPublicPageFallback).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

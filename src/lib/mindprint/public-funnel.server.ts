@@ -93,11 +93,12 @@ async function reserveQuota(request: Request, url: string, mode: ScanMode): Prom
   return { allowed: true };
 }
 /** No LinkedIn data was read; never build an inferred identity from name search hits. */
-function referenceOnly(url: string): AutofillResult {
+function referenceOnly(url: string, researchStats?: AutofillResult["researchStats"]): AutofillResult {
   return {
     ok: true, name: "Profile identity not verified", role: "Not established", company: "Not established",
     headline: "LinkedIn URL saved as a reference; profile text not retrieved",
     about: "", posts: [], searched: 0, dossier: null, photoUrl: null, sources: [],
+    ...(researchStats ? { researchStats } : {}),
   };
 }
 function fallbackFromText(url: string, text: string): AutofillResult {
@@ -160,7 +161,7 @@ export async function publicScan(request: Request): Promise<Response> {
       try {
         const found = await runPublicSourceEnrichment(url!);
         result = found.ok && hasMatchingLinkedInSource(url!, found)
-          ? found : referenceOnly(url!);
+          ? found : referenceOnly(url!, found.researchStats);
       } catch (e) {
         console.error("[public scan] source lookup unavailable", e instanceof Error ? e.message : "unknown error");
         result = referenceOnly(url!);

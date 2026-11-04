@@ -9,6 +9,8 @@ import { Check, Loader2, Upload, AlertTriangle, Plus, X, ExternalLink } from "lu
 import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/mp/kit";
 import { ADAPTERS, EXPANSION_TYPES, readUpload } from "@/lib/mindprint/adapters";
 import { extractEvidence } from "@/lib/mindprint/extract";
+import { autofillTargetKey, mergeAutofillText, mergeAutomaticExpansions, mergeResearchSources, type AutofillText } from "@/lib/mindprint/source-refresh";
+import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
@@ -55,7 +57,10 @@ function Scan() {
   const connected = useMemo(() => new Set(integrations.filter((i) => i.status === "demo_connected").map((i) => i.id)), [integrations]);
 
   const [name, setName] = useState(""); const [role, setRole] = useState(""); const [company, setCompany] = useState("");
-  const [url, setUrl] = useState(""); const [profile, setProfile] = useState(""); const [posts, setPosts] = useState("");
+  const [url, setUrl] = useState("");
+  const [profileDraft, setProfileDraft] = useState<AutofillText>({ text: "", auto: false });
+  const [postsDraft, setPostsDraft] = useState<AutofillText>({ text: "", auto: false });
+  const profile = profileDraft.text; const posts = postsDraft.text;
   const [uploads, setUploads] = useState<{ name: string; text: string }[]>([]);
   const [expansions, setExpansions] = useState<{ type: SourceType; name: string; url: string; text: string; auto?: boolean }[]>([]);
   const [goal, setGoal] = useState<Goal>("Sell"); const [depth, setDepth] = useState<Depth>("Deep Scan");
@@ -86,6 +91,7 @@ function Scan() {
   const [retrievingUrl, setRetrievingUrl] = useState<string | null>(null);
   const [retrievalMessage, setRetrievalMessage] = useState("");
   const candidateRef = useRef<string | null>(null);
+  const lastSuccessfulAutofillTarget = useRef<string | null>(null);
   useEffect(() => {
     if (!targetMp) return;
     setName(targetMp.subject.name);
@@ -175,16 +181,14 @@ function Scan() {
       if (r.photoUrl) { setPhotoUrl(r.photoUrl); setPhotoSource("linkedin_public"); }
       const li = r.sources.filter((s) => s.kind === "linkedin");
       const foundProfile = [r.headline, r.about, ...li.flatMap(s => s.excerpts)].filter(Boolean).join("\n\n");
-      if (foundProfile.trim()) setProfile(x => x.trim() ? x : foundProfile);
-      if (r.posts.length) setPosts(x => x.trim() ? x : r.posts.join("\n\n"));
+      const sourceKey = autofillTargetKey(target || li[0]?.url || "", r.name || name, r.company || company);
+      const targetChanged = lastSuccessfulAutofillTarget.current !== null && lastSuccessfulAutofillTarget.current !== sourceKey;
+      setProfileDraft(current => mergeAutofillText(current, foundProfile, sourceKey));
+      setPostsDraft(current => mergeAutofillText(current, r.posts.join("\n\n"), sourceKey));
       const newSources = r.sources.filter(x => x.kind !== "linkedin" && x.excerpts.some(t => t.trim()))
         .map(x => ({ type: x.kind as SourceType, name: x.title.slice(0, 80), url: x.url, text: x.excerpts.join("\n\n"), auto: true }));
-      setExpansions(current => {
-        const merged = [...current];
-        for (const source of newSources)
-          if (!merged.some(x => x.url && samePublicUrl(x.url, source.url))) merged.push(source);
-        return merged;
-      });
+      setExpansions(current => mergeAutomaticExpansions(current, newSources, targetChanged));
+      lastSuccessfulAutofillTarget.current = sourceKey;
       if (!r.sources.length) toast.info("No strongly corroborated readable source found. You can add a known page or profile text.");
       else toast.success(r.sources.length + " corroborated source(s) added automatically. Ready to analyze.");
     } catch { toast.error("Autofill failed. Try again or paste the profile text."); }
@@ -210,10 +214,18 @@ function Scan() {
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
     setRunning(true); setLog([]);
     const ctx = { connected };
+    const ingestedPosts = ADAPTERS[2].ingest({ text: posts }, ctx);
+    const postSources = postsDraft.auto ? {
+      ...ingestedPosts,
+      documents: ingestedPosts.documents.map(source => ({ ...source, name: source.name.replace("Pasted", "Public"), observationType: "observed" as const })),
+      message: ingestedPosts.documents.length ? "Public posts ingested as observed." : "",
+    } : ingestedPosts;
     const results = [
       ADAPTERS[0].ingest({ url }, ctx),
-      ADAPTERS[1].ingest({ text: profile, url }, ctx),
-      ADAPTERS[2].ingest({ text: posts }, ctx),
+      profileDraft.auto
+        ? ADAPTERS[6].ingest({ text: profile, url, type: "linkedin_manual", observationType: "observed", name: "Public LinkedIn profile" }, ctx)
+        : ADAPTERS[1].ingest({ text: profile, url }, ctx),
+      postSources,
       ...uploads.map((u) => ADAPTERS[3].ingest({ text: u.text, name: u.name }, ctx)),
       ...expansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url, observationType: e.auto ? "observed" : "user_provided" }, ctx)),
     ];
@@ -260,15 +272,10 @@ function Scan() {
         // Never overwrite an existing portrait — especially an uploaded one — during refresh.
         const keepPhoto = m.subject.photoUrl && (m.subject.photoSource === "uploaded" || !savedPortrait);
         const subject = keepPhoto ? m.subject : { ...m.subject, ...(savedPortrait ? { photoUrl: savedPortrait, photoSource: photoSource ?? "linkedin_public" } : {}) };
-        const known = new Set(m.sources.map(x => x.url ? "url:" + x.url.toLowerCase().replace(/\/+$/, "") : "text:" + x.type + ":" + x.text.trim()));
-        const newDocs = used.filter(x => {
-          const key = x.url ? "url:" + x.url.toLowerCase().replace(/\/+$/, "") : "text:" + x.type + ":" + x.text.trim();
-          if (known.has(key)) return false;
-          known.add(key); return true;
-        });
+        const refreshed = mergeResearchSources(m.sources, m.evidence, used);
         const merged = { ...m, subject: { ...subject, name: name.trim() || m.subject.name, role: role.trim() || m.subject.role, company: company.trim() || m.subject.company },
           ...(filled?.dossier ? { dossier: filled.dossier } : {}),
-          sources: [...m.sources, ...newDocs], evidence: [...m.evidence, ...extractEvidence(newDocs)], updatedAt: new Date().toISOString() };
+          sources: refreshed.sources, evidence: refreshed.evidence, updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
       }) }, id));
@@ -384,6 +391,8 @@ function Scan() {
             {filled?.ok && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
                 <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
+                {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
+                  <p key={notice} className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{notice}</p>)}
                 {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[["Pages examined", filled.researchStats.discovered],
                     ["Automatically added", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
@@ -415,7 +424,10 @@ function Scan() {
                 {!filled.sources.length && <p className="text-fg-muted">No corroborated page text was obtained yet. Review a candidate or provide a source directly.</p>}
               </div>
             )}
-            {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
+            {filled && !filled.ok && <div className="mt-2 space-y-2 text-xs text-gold-2">
+              <p>{filled.error}</p>
+              {researchProviderNotices(filled, { includeProvider: true }).map(notice => <p key={notice}>{notice}</p>)}
+            </div>}
             {visibleCandidates.length > 0 && <details className="mt-3 rounded-sm border border-line p-3 text-xs">
               <summary className="cursor-pointer font-mono text-xs text-amber">Optional: {visibleCandidates.length} uncertain identity match(es), not added</summary>
               <p className="my-3 leading-5 text-fg-muted">These matches do not have enough corroboration to attach automatically. They are excluded from the scan unless you explicitly verify them.</p>
@@ -473,9 +485,9 @@ function Scan() {
 
           <Panel title="Evidence sources" eyebrow="03">
             <label className="eyebrow mb-1.5 block">Profile text / About section</label>
-            <textarea className={cn(inputCls, "min-h-28")} value={profile} onChange={(e) => setProfile(e.target.value)} placeholder="Paste headline, About section and experience…" />
+            <textarea className={cn(inputCls, "min-h-28")} value={profile} onChange={(e) => setProfileDraft({ text: e.target.value, auto: false })} placeholder="Paste headline, About section and experience…" />
             <label className="eyebrow mb-1.5 mt-4 block">Posts & comments (separate with a blank line)</label>
-            <textarea className={cn(inputCls, "min-h-28")} value={posts} onChange={(e) => setPosts(e.target.value)} placeholder="Paste recent posts or comments…" />
+            <textarea className={cn(inputCls, "min-h-28")} value={posts} onChange={(e) => setPostsDraft({ text: e.target.value, auto: false })} placeholder="Paste recent posts or comments…" />
             <div className="mt-4">
               <label className={cn(btnGhost, "cursor-pointer")}><Upload className="h-4 w-4" />Upload PDF / TXT / CSV / JSON<input type="file" multiple accept=".pdf,.txt,.csv,.json" className="hidden" onChange={(e) => onUpload(e.target.files)} /></label>
               <div className="mt-2 flex flex-wrap gap-2">{uploads.map((u, i) => <span key={i} className="flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs">{u.name}<button aria-label="Remove" onClick={() => setUploads((x) => x.filter((_, j) => j !== i))}><X className="h-3 w-3" /></button></span>)}</div>
@@ -491,8 +503,8 @@ function Scan() {
               {expansions.map((ex, i) => (
                 <div key={i} data-public-source-card className="rounded-sm border border-line p-3">
                   <div className="mb-2 flex items-center justify-between"><span className="eyebrow text-amber">{ex.name}</span><button aria-label="Remove source" onClick={() => setExpansions((x) => x.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button></div>
-                  <input className={inputCls} placeholder="Source URL (optional)" value={ex.url} onChange={(e) => setExpansions((x) => x.map((y, j) => j === i ? { ...y, url: e.target.value } : y))} />
-                  <textarea data-public-source-url={ex.url} className={cn(inputCls, "mt-2 min-h-20")} placeholder="Paste verified source text (search snippets alone are not enough)" value={ex.text} onChange={(e) => setExpansions((x) => x.map((y, j) => j === i ? { ...y, text: e.target.value } : y))} />
+                  <input className={inputCls} placeholder="Source URL (optional)" value={ex.url} onChange={(e) => setExpansions((x) => x.map((y, j) => j === i ? { ...y, url: e.target.value, auto: false } : y))} />
+                  <textarea data-public-source-url={ex.url} className={cn(inputCls, "mt-2 min-h-20")} placeholder="Paste verified source text (search snippets alone are not enough)" value={ex.text} onChange={(e) => setExpansions((x) => x.map((y, j) => j === i ? { ...y, text: e.target.value, auto: false } : y))} />
                 </div>
               ))}
             </div>

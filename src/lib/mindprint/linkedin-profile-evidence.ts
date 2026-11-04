@@ -1,0 +1,27 @@
+/** Resolve a displayed name only from the exact profile's title or main heading.
+ * A compact URL handle and arbitrary mentions in page prose are not identities. */
+export function exactProfileName(title = "", text = ""): string {
+  const prefix = text.slice(0, 6000);
+  const headings = [
+    title,
+    /^Title:\s*(.+)$/im.exec(prefix)?.[1] ?? "",
+    /^#\s+(.+)$/m.exec(prefix)?.[1] ?? "",
+    /^([^\n]+)\n={3,}\s*$/m.exec(prefix)?.[1] ?? "",
+  ];
+  for (const heading of headings) {
+    const name = heading.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/\*\*|__/g, "").replace(/\s*\|\s*LinkedIn.*$/i, "")
+      .split(/\s[-–—|]\s/)[0].trim();
+    const words = name.split(/\s+/);
+    if (words.length < 2 || words.length > 5 || name.length < 5 ||
+        /\b(?:linkedin|login|sign\s+in|sign\s+up|log\s+in|join\s+now|join\s+linkedin|experience|education|public\s+profile|page\s+not\s+found|security\s+verification|people\s+also\s+viewed|access\s+denied|just\s+a\s+moment|too\s+many\s+requests|service\s+unavailable|bad\s+gateway|internal\s+server\s+error|request\s+blocked|not\s+found|rate\s+limit|forbidden)\b/i.test(name)) continue;
+    if (words.every(word => /^[\p{L}\p{M}][\p{L}\p{M}.'’\-]*$/u.test(word))) return name;
+  }
+  return "";
+}
+
+/** The exact profile can contain education/career sections in its middle. */
+export function sourceTextForExtraction(text: string, attribution?: string): string {
+  if (attribution === "exact_linkedin") return text.slice(0, 24000);
+  return text.length <= 10500 ? text : text.slice(0, 5400) + "\n\n[Later portions of same source]\n" + text.slice(-5000);
+}
