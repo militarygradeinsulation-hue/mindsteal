@@ -8,6 +8,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { useStore, hydrateStore } from "@/lib/mindprint/store";
 import { ExplainProvider } from "./kit";
 import { cn } from "@/lib/utils";
+import { ReportViewBell } from "./report-view-bell";
 
 export const NAV = [
   { to: "/overview", label: "Overview", icon: LayoutGrid },
@@ -99,6 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Search className="h-4 w-4 shrink-0" /><span className="truncate">Search people, companies, signals…</span>
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
+            <ReportViewBell />
             <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 sm:ml-2">Council</span></Link>
             {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}
             <Link to="/scan" className="ms-action ms-action-primary ml-auto hidden px-3 py-1.5 md:inline-flex">New Mindprint</Link>
