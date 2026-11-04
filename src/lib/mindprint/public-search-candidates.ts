@@ -1,19 +1,14 @@
 /**
- * Optional Google-backed professional footprint discovery.
- * Google Custom Search JSON API is only usable by existing customers and
- * is scheduled for discontinuation 2027-01-01. Keep provider optional.
- *
- * Results are unverified identity CANDIDATES, never automatically behavioral
- * evidence. Other search providers can be substituted without schema changes.
+ * Pure helpers for professional public-search candidates.
+ * Results remain unverified identity leads until a source is attributed.
+ * Network discovery uses the server-only Firecrawl/Lovable provider chain.
  */
 import type { PublicSearchHit } from "./public-source-discovery";
 
 export type SearchCandidate = {
   url: string; title: string; snippet: string; platform: string;
+  /** Legacy provider labels remain readable in saved data. New discovery uses Firecrawl. */
   provider: "google" | "firecrawl" | "brave"; identityStatus: "unverified";
-};
-type GoogleResponse = {
-  items?: Array<{ link?: string; title?: string; snippet?: string }>;
 };
 const social = new Map([
   ["facebook.com", "Facebook"], ["instagram.com", "Instagram"], ["youtube.com", "YouTube"],
@@ -71,41 +66,4 @@ export function toPublicResearchCandidates(
     if (output.length >= limit) break;
   }
   return output;
-}
-export function googleSourceSearchConfigured() {
-  return !!(process.env["GOOGLE_SEARCH_API_KEY"] && process.env["GOOGLE_SEARCH_ENGINE_ID"]);
-}
-export async function googleProfessionalSearch(name: string, company: string, linkedInSlug: string): Promise<PublicSearchHit[]> {
-  const key = process.env["GOOGLE_SEARCH_API_KEY"], cx = process.env["GOOGLE_SEARCH_ENGINE_ID"];
-  if (!key || !cx || !linkedInSlug || linkedInSlug.length > 120) return [];
-  const identity = name && !/profile holder|profile identity/i.test(name) ? '"' + name.slice(0, 90) + '"' : '"' + linkedInSlug + '"';
-  const co = company && company.length < 90 ? '"' + company.replace(/"/g, "") + '"' : "";
-  const queries = [
-    "site:linkedin.com/in/ " + linkedInSlug,
-    '"linkedin.com/in/' + linkedInSlug + '" -site:linkedin.com',
-    identity + " " + co + " (site:facebook.com OR site:instagram.com OR site:youtube.com OR site:x.com)",
-    identity + " " + co + " (site:github.com OR site:medium.com OR site:substack.com OR site:tiktok.com)",
-  ];
-  const hits: PublicSearchHit[] = [];
-  const results = await Promise.allSettled(queries.map(async q => {
-    const url = new URL("https://www.googleapis.com/customsearch/v1");
-    url.searchParams.set("key", key);
-    url.searchParams.set("cx", cx);
-    url.searchParams.set("q", q);
-    url.searchParams.set("num", "6");
-    url.searchParams.set("safe", "active");
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 9000);
-    try {
-      const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("Google public search unavailable (" + response.status + ")");
-      const data = await response.json() as GoogleResponse;
-      return (data.items ?? []).flatMap(item => item.link && /^https:\/\//.test(item.link)
-        ? [{ url: item.link, title: item.title || "", description: item.snippet || "" }]
-        : []);
-    } finally { clearTimeout(timeout); }
-  }));
-  for (const result of results) if (result.status === "fulfilled") hits.push(...result.value);
-  else console.warn("[public research] optional Google discovery unavailable:", String(result.reason).slice(0, 120));
-  return hits;
 }

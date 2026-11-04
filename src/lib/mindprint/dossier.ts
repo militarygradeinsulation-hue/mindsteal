@@ -13,6 +13,8 @@ export type MindsetProfile = {
 };
 
 export interface Dossier {
+  /** Literal background recovery did not run a new interpretive analysis. */
+  synthesisStatus?: "facts_only";
   inferences?: Inference[];
   mindset?: MindsetProfile;
   generatedAt: string;

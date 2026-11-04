@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mergeDossierBackground, sameDossierSubject, type DossierMergeIdentity } from "./dossier-merge";
+import { factualDossier } from "./professional-facts";
 import type { Dossier } from "./dossier";
 
 const profileUrl = "https://www.linkedin.com/in/jane-example";
@@ -141,6 +142,61 @@ describe("dossier background refresh", () => {
     expect(mergeDossierBackground(previous, null, identity)).toBe(previous);
     expect(mergeDossierBackground(previous, undefined, identity)).toBe(previous);
     expect(mergeDossierBackground(undefined, dossier(), identity)).toEqual(dossier());
+  });
+
+  it("preserves existing analysis and its generation date when only factual extraction succeeds", () => {
+    const previous = prior();
+    previous.generatedAt = "2026-10-01T09:00:00Z";
+    previous.summary = "Existing supported professional summary.";
+    previous.location = "Example City";
+    previous.topics = ["Operations"];
+    previous.links = [{ platform: "Website", url: bioUrl, note: "Verified biography" }];
+    const cited = { text: "I review documented results before deciding.", sourceUrl: bioUrl };
+    previous.psychology = { ...previous.psychology, overview: "Existing supported analysis", workingStyle: [
+      { label: "Reviews evidence", explanation: "Uses documented results.", confidence: 55, evidence: [cited] },
+    ] };
+    previous.mbti = { type: "INTJ", confidence: 30, letters: [], caveat: "Existing tentative estimate." };
+    previous.inferences = [{ category: "Decision process", claim: "Reviews results", probability: 55, reasoning: "Explicitly stated.",
+      chain: ["Reviews documented results"], supporting: [cited], contradicting: [], wouldChangeIf: "Contrary evidence", basis: "direct" }];
+    previous.mindset = { coreBeliefs: ["Review evidence"], mentalModels: [], valuesHierarchy: [], vocabulary: [],
+      communicationRules: [], decisionHeuristics: [], persuadedBy: [], turnedOffBy: [] };
+    const incoming = factualDossier([{ url: profileUrl, text: "## Education\nSchool: Additional University\nDegree: MSc Operations\nYears: 2020–2022" }], "2026-11-04T12:00:00Z")!;
+    expect(incoming.synthesisStatus).toBe("facts_only");
+    const merged = mergeDossierBackground(previous, incoming, identity)!;
+    expect(merged.education.some(row => row.school === "Additional University")).toBe(true);
+    expect(merged.education.some(row => row.school === "Example University")).toBe(true);
+    expect(merged.summary).toBe(previous.summary);
+    expect(merged.location).toBe(previous.location);
+    expect(merged.topics).toEqual(previous.topics);
+    expect(merged.psychology).toEqual(previous.psychology);
+    expect(merged.mbti).toEqual(previous.mbti);
+    expect(merged.inferences).toEqual(previous.inferences);
+    expect(merged.mindset).toEqual(previous.mindset);
+    expect(merged.links).toEqual(expect.arrayContaining([...previous.links, ...incoming.links]));
+    expect(merged.generatedAt).toBe(previous.generatedAt);
+    expect(merged.synthesisStatus).toBeUndefined();
+  });
+
+  it("does not retain old analysis when an unmarked AI dossier is successfully refreshed", () => {
+    const previous = dossier({ summary: "Previous analysis", generatedAt: "2026-10-01T09:00:00Z", topics: ["Old topic"] });
+    previous.psychology.overview = "Previous interpretation";
+    const incoming = dossier({ summary: "New analysis", generatedAt: "2026-11-04T12:00:00Z", topics: [] });
+    const merged = mergeDossierBackground(previous, incoming, identity)!;
+    expect(merged.summary).toBe(incoming.summary);
+    expect(merged.psychology).toEqual(incoming.psychology);
+    expect(merged.topics).toEqual([]);
+    expect(merged.generatedAt).toBe(incoming.generatedAt);
+    expect(merged.synthesisStatus).toBeUndefined();
+  });
+
+  it("retains the facts-only marker until a full synthesis replaces it", () => {
+    const previous = dossier({ synthesisStatus: "facts_only", summary: "" });
+    const incoming = dossier({ synthesisStatus: "facts_only", summary: "", education: prior().education });
+    const merged = mergeDossierBackground(previous, incoming, identity)!;
+    expect(merged.synthesisStatus).toBe("facts_only");
+    expect(merged.education).toEqual(incoming.education);
+    expect(mergeDossierBackground(merged, dossier(), identity)?.synthesisStatus).toBeUndefined();
+    expect(mergeDossierBackground(undefined, incoming, identity)?.synthesisStatus).toBe("facts_only");
   });
 
   it("does not transfer prior facts to another explicit LinkedIn profile with the same name", () => {

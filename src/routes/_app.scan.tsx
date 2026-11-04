@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { addReviewedSource, hasVerifiedText, reviewSourceType, samePublicUrl } from "@/lib/mindprint/source-candidate-review";
-import type { SearchCandidate } from "@/lib/mindprint/google-public-search.server";
+import type { SearchCandidate } from "@/lib/mindprint/public-search-candidates";
 import { toast } from "sonner";
 import { Check, Loader2, Upload, AlertTriangle, Plus, X, ExternalLink } from "lucide-react";
 import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/mp/kit";
@@ -417,7 +417,7 @@ function Scan() {
                     {(filled.researchStats?.inaccessible ?? 0) > 0 && <> {filled.researchStats?.inaccessible} page(s) could not be read.</>}
                   </p>
                   {filled.researchStats?.extractorConfigured === false &&
-                    <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Aetheris Crawl or Firecrawl before automatic source retrieval can work.</p>}
+                    <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Firecrawl or the Lovable-managed Firecrawl connection before automatic source retrieval can work.</p>}
                   <p className="mt-2">Add the correct employer/company for stronger identity matching, review a candidate below, or paste the person's actual public professional text. Blocked or private LinkedIn pages cannot be bypassed.</p>
                 </div>}
                 {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">{filled.sources.length

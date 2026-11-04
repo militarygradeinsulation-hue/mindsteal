@@ -84,3 +84,18 @@ Use #80/#88 as the historical reference for the genuine ordinary-scan path, but 
 The remaining repair must make the historical dossier-generation contract reliable on the newest branch: confirm real factual source text reaches synthesis, preserve valid facts when optional analysis fields fail or a later scan is sparse, and show whether generation failed versus found no facts. A test that merely proves source text was retained does not prove that Education, Career and Businesses were populated.
 
 Evidence came from read-only Lovable `list_edits`, `get_diff` and `read_file` calls against the exact commits above, plus GitHub pull-request metadata and path-specific commit history. No historical runtime credentials, database records, or successful structured-dossier outputs were available from this comparison.
+
+## Repair implemented after this review
+
+The repair preserves the historical dossier schema and factual field mappings, then fixes the paths that could discard or omit the structured background:
+
+- Accept complete AI responses and final stream frames; validate optional analysis separately from valid background rows.
+- Recover literal Education and Experience sections from the exact submitted or saved LinkedIn profile when synthesis is unavailable.
+- Rebuild background fields in saved profile/report views and persist them when a report is regenerated.
+- Preserve cited background and existing analysis through a partial same-person refresh. Facts-only recovery does not replace a previous completed interpretation.
+
+The owner's subsequent instruction was to remove every scraper except Firecrawl or Lovable. The repair therefore also removes the Aetheris crawler adapter, Jina public reader, Brave/Google discovery implementations and the direct LinkedIn photo request. The active discovery, page and portrait paths share the existing Firecrawl/Lovable credential chain. The twelve professional discovery lanes and attribution checks are retained, and an exhausted credential is skipped for the rest of that scan. Pure validation and candidate helpers remain without network access. Legacy search-provider labels remain readable in saved data but cannot activate the removed providers.
+
+The tables above describe the historical `dc70405` baseline, not the new provider policy. Current setup is documented in `docs/firecrawl-lovable-research.md`.
+
+This repair does not change the upstream Firecrawl team's LinkedIn enrichment entitlement. The observed live request returned HTTP403, “Enrichment is not enabled for person profiles on this team.” Recovered fields require literal retrieved or previously saved evidence; missing upstream sections are not fabricated.

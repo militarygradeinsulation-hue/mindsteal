@@ -60,7 +60,8 @@ function mergeRows<T extends { sourceUrl: string }>(
 }
 
 /** Preserve cited professional facts omitted by a partial same-person refresh.
- * This does not infer new facts or merge old psychological interpretations.
+ * Full synthesis replaces prior analysis; an explicit factual fallback keeps
+ * the existing analysis and its original date instead of blanking it.
  */
 export function mergeDossierBackground(
   previous: Dossier | null | undefined,
@@ -95,8 +96,20 @@ export function mergeDossierBackground(
     const key = row.sourceUrl.replace(/\/+$/, "");
     if (!sources.has(key)) sources.set(key, { url: row.sourceUrl, title: new URL(row.sourceUrl).hostname, kind: "" });
   }
+  const factsOnly = incoming.synthesisStatus === "facts_only";
+  const analysis = factsOnly ? previous : incoming;
+  const links = new Map<string, Dossier["links"][number]>();
+  if (factsOnly) {
+    for (const link of [...(previous.links ?? []), ...(incoming.links ?? [])]) {
+      const url = citationUrl(link?.url);
+      if (!url) continue;
+      const key = url.replace(/\/+$/, "");
+      if (!links.has(key)) links.set(key, link);
+    }
+  }
   return {
-    ...incoming,
+    ...analysis,
+    links: factsOnly ? [...links.values()] : incoming.links,
     education, career, businesses,
     sources: [...sources.values()],
     searchedPages: Math.max(previous.searchedPages || 0, incoming.searchedPages || 0, sources.size),

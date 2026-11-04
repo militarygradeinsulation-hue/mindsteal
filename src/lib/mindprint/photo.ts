@@ -3,17 +3,11 @@
  * Only the exact public linkedin.com/in/<slug> profile is ever consulted, and only
  * HTTPS media.licdn.com profile-displayphoto URLs are accepted as portraits.
  */
+import { linkedInProfileSlug } from "./public-source-discovery";
 
 /** Extract the /in/<slug> from an exact LinkedIn profile URL. */
 export function linkedinSlug(url: string): string | null {
-  const m = url.match(/linkedin\.com\/in\/([^/?#]+)/i);
-  if (!m) return null;
-  try {
-    const slug = decodeURIComponent(m[1]).trim();
-    return /^[A-Za-z0-9][A-Za-z0-9\-_%]{1,99}$/.test(slug) ? slug : null;
-  } catch {
-    return null;
-  }
+  return linkedInProfileSlug(url);
 }
 
 /** Accept only real LinkedIn member headshots served from LinkedIn's media CDN. */
@@ -24,7 +18,7 @@ export function isValidLinkedInPhotoUrl(url: string): boolean {
   } catch {
     return false;
   }
-  if (u.protocol !== "https:") return false;
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return false;
   if (u.hostname !== "media.licdn.com") return false;
   if (!u.pathname.startsWith("/dms/image/")) return false;
   // Member headshots live under profile-displayphoto*; company logos, banners and
@@ -57,7 +51,7 @@ export function photoFromProfileHtml(html: string, profileUrl: string): string |
   const slug = linkedinSlug(profileUrl);
   if (!slug) return null;
   const ogUrl = metaContent(html, "og:url");
-  if (ogUrl && !ogUrl.toLowerCase().includes(`/in/${slug.toLowerCase()}`)) return null;
+  if (ogUrl && linkedinSlug(ogUrl) !== slug) return null;
   const img = extractMetaImage(html);
   return img && isValidLinkedInPhotoUrl(img) ? img : null;
 }

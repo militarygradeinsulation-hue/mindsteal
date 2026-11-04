@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ aetheris: vi.fn(), reader: vi.fn(), discovery: vi.fn() }));
+const mocks = vi.hoisted(() => ({ discovery: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
     inputValidator: (validate: (input: unknown) => unknown) => ({
@@ -10,10 +10,6 @@ vi.mock("@tanstack/react-start", () => ({
   }),
 }));
 vi.mock("./autofill.functions", () => ({ runPublicSourceEnrichment: mocks.discovery }));
-vi.mock("./aetheris-crawl.server", () => ({ aetherisCrawlText: mocks.aetheris }));
-vi.mock("./public-reader.server", async importOriginal => ({
-  ...await importOriginal<typeof import("./public-reader.server")>(), readPublicPageFallback: mocks.reader,
-}));
 
 const approvedUrls = [
   "https://www.acquisition.com/about-alex-hormozi-acquisition",
@@ -32,8 +28,6 @@ beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
   for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
-  mocks.aetheris.mockResolvedValue(null);
-  mocks.reader.mockResolvedValue(null);
   mocks.discovery.mockResolvedValue({ sources: [], dossier: null, searched: 0 });
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected network call"); }));
 });
@@ -81,7 +75,6 @@ describe("public example provider fallback", () => {
     const { readPublicExampleMindprint } = await import("./public-example-report.functions");
     await expect(readPublicExampleMindprint({ data: { slug: "https://unapproved.example/profile" } })).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
-    expect(mocks.aetheris).not.toHaveBeenCalled();
     expect(mocks.discovery).not.toHaveBeenCalled();
   });
 });

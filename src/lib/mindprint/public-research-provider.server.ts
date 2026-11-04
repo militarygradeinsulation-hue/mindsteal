@@ -1,12 +1,14 @@
-import { aetherisCrawlText } from "./aetheris-crawl.server";
-import { readPublicPageFallback, validReaderText } from "./public-reader.server";
+import { validPublicPageText } from "./public-page-validation";
 import { publicResearchUrl } from "./research-attribution";
 import { linkedInProfileSlug } from "./public-source-discovery";
+import { isValidLinkedInPhotoUrl } from "./photo";
 
 export type PublicResearchHit = {
   url: string; title?: string; description?: string; markdown?: string;
   /** Safe provider identifier returned by Firecrawl, never an authorship claim. */
   upstreamProvider?: string;
+  /** Validated exact-profile portrait metadata, never a separate page request. */
+  photoUrl?: string;
 };
 export type PublicResearchRoute = "personal" | "lovable_managed";
 export type PublicResearchFailureReason =
@@ -20,7 +22,7 @@ export type PublicResearchDiagnostic = {
 };
 export type PublicResearchProviderState = { diagnostics: PublicResearchDiagnostic[] };
 export type PublicResearchProviderSummary = {
-  /** Firecrawl transport attempts; Aetheris/reader counts remain in scan retrieval stats. */
+  /** Firecrawl transport attempts; scan retrieval stats count the requested pages. */
   attempted: number; succeeded: number; routesUsed: PublicResearchRoute[];
   failures: Partial<Record<PublicResearchFailureReason, number>>;
   diagnostics: PublicResearchDiagnostic[];
@@ -52,6 +54,9 @@ export function createPublicResearchProviderState(): PublicResearchProviderState
 export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
   return !!credentials.get(state)?.length;
 }
+export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
+  return !!credentials.get(state)?.some(key => !key.unavailable);
+}
 
 export function publicResearchProviderSummary(state: PublicResearchProviderState): PublicResearchProviderSummary {
   const diagnostics = state.diagnostics.map(item => ({ ...item }));
@@ -65,8 +70,8 @@ export function publicResearchProviderSummary(state: PublicResearchProviderState
 }
 
 export const readableResearchPage = (hit: PublicResearchHit): boolean =>
-  !!hit.markdown && validReaderText(hit.markdown, 120) &&
-  validReaderText((hit.title ? "Title: " + hit.title + "\n" : "") + hit.markdown, 120);
+  !!hit.markdown && validPublicPageText(hit.markdown, 120) &&
+  validPublicPageText((hit.title ? "Title: " + hit.title + "\n" : "") + hit.markdown, 120);
 
 type JsonObject = Record<string, unknown>;
 const object = (value: unknown): JsonObject | null => value !== null && typeof value === "object" && !Array.isArray(value)
@@ -99,6 +104,21 @@ function explicitFailure(payload: unknown): boolean {
   return root?.success === false || object(root?.data)?.success === false;
 }
 const metadataFailure = (payload: unknown): boolean => !!metadataOf(payload)?.error;
+function profilePhoto(payload: unknown, profileUrl: string): string | undefined {
+  const target = linkedInProfileSlug(profileUrl);
+  if (!target || explicitFailure(payload) || metadataFailure(payload)) return undefined;
+  const status = pageStatus(payload);
+  if (status !== undefined && !validPageStatus(status)) return undefined;
+  const metadata = metadataOf(payload);
+  const declaredUrl = string(metadata?.ogUrl ?? metadata?.["og:url"]).trim();
+  if (declaredUrl && linkedInProfileSlug(declaredUrl) !== target) return undefined;
+  const root = object(payload);
+  const body = string(object(root?.data)?.markdown ?? root?.markdown);
+  const title = string(metadata?.title);
+  if (!validPublicPageText((title ? "Title: " + title + "\n" : "") + body, 0)) return undefined;
+  const image = publicResearchUrl(string(metadata?.ogImage ?? metadata?.["og:image"]));
+  return image && isValidLinkedInPhotoUrl(image) ? image : undefined;
+}
 /** Inspect provider failure fields only. Never store or return their raw text. */
 function errorText(payload: unknown): string {
   if (typeof payload === "string") return payload.slice(0, 4000);
@@ -179,6 +199,7 @@ function normalizedHit(raw: unknown): PublicResearchHit | null {
     url: value.url, title: string(value.title), description: string(value.description),
     markdown: explicitFailure(value) || metadataFailure(value) || (target !== undefined && !validPageStatus(target)) ? "" : string(value.markdown),
     ...(providerId(value) ? { upstreamProvider: providerId(value) } : {}),
+    ...(profilePhoto(value, value.url) ? { photoUrl: profilePhoto(value, value.url) } : {}),
   };
   if (hit.markdown && !readableResearchPage(hit)) hit.markdown = "";
   hit.title = provenanceTitle(hit.title, hit.upstreamProvider);
@@ -212,10 +233,6 @@ export async function searchPublicResearch(
 export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   const safe = publicResearchUrl(url);
   if (!safe || new URL(safe).protocol !== "https:") return null;
-  const inexpensive = await aetherisCrawlText(url).catch(() => null);
-  if (inexpensive && validReaderText(inexpensive, 120)) return { url, markdown: inexpensive.slice(0, 24000) };
-  const freeReader = await readPublicPageFallback(url).catch(() => null);
-  if (freeReader && validReaderText(freeReader, 120)) return { url, markdown: freeReader.slice(0, 24000) };
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
@@ -229,7 +246,8 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
       continue;
     }
     const page: PublicResearchHit = { url, title: string(metadataOf(root)?.title), markdown: data.markdown.trim(),
-      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) };
+      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}),
+      ...(profilePhoto(root, safe) ? { photoUrl: profilePhoto(root, safe) } : {}) };
     if (!readableResearchPage(page)) {
       recordFailure(state, key, "scrape", "unreadable_content", result.status, result.upstreamProvider);
       continue;
@@ -243,4 +261,27 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
 
 export async function retrievePublicResearchText(url: string, state: PublicResearchProviderState): Promise<string | null> {
   return (await retrievePublicResearchPage(url, state))?.markdown ?? null;
+}
+
+/** Explicit portrait lookup uses the same Firecrawl transports. Metadata-only
+ * success is allowed here without promoting a thin page into text evidence. */
+export async function retrievePublicResearchPhoto(url: string, state: PublicResearchProviderState): Promise<string | null> {
+  const safe = publicResearchUrl(url);
+  if (!safe || !safe.startsWith("https:") || !linkedInProfileSlug(safe)) return null;
+  for (const key of credentials.get(state) ?? []) {
+    if (key.unavailable) continue;
+    const result = await firecrawlRequest(state, key, "scrape", {
+      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
+    }, true);
+    if (!result) continue;
+    const photoUrl = profilePhoto(result.payload, safe);
+    if (!photoUrl) {
+      recordFailure(state, key, "scrape", "unreadable_content", result.status, result.upstreamProvider);
+      continue;
+    }
+    state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "scrape", outcome: "success", status: result.status,
+      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
+    return photoUrl;
+  }
+  return null;
 }

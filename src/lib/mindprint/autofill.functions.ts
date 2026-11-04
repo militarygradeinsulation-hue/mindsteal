@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
+import { discoverProfessionalSources } from "./professional-source-search.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
-import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
 import { readDossierResponse, normalizeDossierResponse } from "./dossier-response.server";
@@ -16,7 +15,7 @@ import {
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
-import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
+import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./public-search-candidates";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
@@ -31,6 +30,11 @@ export type AutofillResult = {
 };
 
 const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null, photoUrl: null });
+
+/** All inputs must already refer to the submitted exact profile. */
+const richestProfilePage = (...pages: (Hit | null | undefined)[]): Hit | undefined =>
+  pages.reduce<Hit | undefined>((best, page) => page && readablePage(page) &&
+    (page.markdown!.length > (best?.markdown?.length ?? -1)) ? page : best, undefined);
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const str = { type: "string" } as const;
@@ -137,100 +141,88 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}, providerState?: PublicResearchProviderState): Promise<AutofillResult> {
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
+    const extractorConfigured = publicResearchSearchConfigured(ring);
     const slug = linkedInProfileSlug(data.url) ?? "";
     const providerFailure = (error: string, attempted = 0, queries = 0): AutofillResult => ({
       ...empty(error), researchStats: { discovered: 0, attributed: 0, forReview: 0, analyzed: 0, queries,
-        attempted, retrieved: 0, inaccessible: attempted, extractorConfigured: true,
+        attempted, retrieved: 0, inaccessible: attempted, extractorConfigured,
         providerSummary: publicResearchProviderSummary(ring) },
     });
-    if (!slug && !publicResearchSearchConfigured(ring) && !freeDiscoveryConfigured()) return providerFailure(
-      "No public discovery provider is configured. Add a Brave Search API key or an existing Google search configuration. Aetheris Crawl can extract pages once discovered.");
+    if (!extractorConfigured) return providerFailure(
+      "Connect Firecrawl or Lovable's Firecrawl connection to scan public sources.");
     // Fetch the submitted profile independently of search indexing and before
     // requiring a full name. Handles such as /in/thejosephtoney are not names.
     if (slug) data.url = "https://www.linkedin.com/in/" + slug;
-    const [directProfile, identity] = await Promise.all([
-      slug ? retrievePublicResearchPage(data.url, ring) : Promise.resolve(null),
-      slug ? resolveLinkedInPublicIdentity(data.url).catch(() => null) : Promise.resolve(null),
-    ]);
-    let exactIdentityHit: Hit | null = identity?.profileHit ?? null;
+    const directProfile = slug ? await retrievePublicResearchPage(data.url, ring) : null;
+    let exactIdentityHit: Hit | null = null;
     let identityQueries = 0;
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
-    let identityName = suppliedName || exactProfileName(directProfile?.title, directProfile?.markdown) || identity?.name || "";
-    // A Firecrawl-only installation must also be able to resolve a compact
-    // handle. Accept only the exact submitted profile, never a similar name.
-    if (slug && !identityNameUsable(identityName) && publicResearchSearchConfigured(ring)) {
+    let identityName = suppliedName || exactProfileName(directProfile?.title, directProfile?.markdown) || "";
+    // Search may expose the exact profile when direct retrieval fails, even
+    // on a rescan with a known name. It also resolves compact handles. Accept
+    // only the submitted profile and retain a usable supplied identity.
+    if (slug && (!directProfile || !identityNameUsable(identityName)) && publicResearchSearchConfigured(ring)) {
       identityQueries++;
       const exactSearch = await search('site:linkedin.com/in/ "' + slug + '"', ring, 5, true);
       if (Array.isArray(exactSearch)) {
         exactIdentityHit = exactSearch.find(hit => linkedInProfileSlug(hit.url) === slug) ?? exactIdentityHit;
-        identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown);
+        if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown);
       }
     }
     identityName ||= identityNameUsable(slugName) ? slugName : "";
     // A LinkedIn slug such as lisa-a-broderick must not force searches for
     // the exact phrase "Lisa A Broderick" when authored bios use "Lisa Broderick".
     const person = simplifySlugDerivedName(identityName);
-    const company = (hint.company ?? "").trim() || identity?.company || "";
+    const company = (hint.company ?? "").trim();
+    // An exact identity search may return the full profile after direct
+    // retrieval returned a preview. Preserve that body even without a name.
+    const resolvedProfile = richestProfilePage(directProfile, exactIdentityHit);
     if (!identityNameUsable(person)) {
       // The exact page is attributable even when it lacks a parsable title or
       // H1. Keep that evidence without inventing a name or broadening research
       // to another person; a later user-supplied name can unlock discovery.
-      const profile = directProfile ?? exactIdentityHit;
+      const profile = resolvedProfile;
       const text = profile?.markdown?.trim() ?? "";
       if (slug && profile && readablePage(profile)) return {
         ok: true, name: "", role: "", company, headline: "", about: "", posts: [],
         sources: [{ url: data.url, title: "Public LinkedIn excerpt: " + (profile?.title || "LinkedIn profile"),
           kind: "linkedin", excerpts: [text.slice(0, 24000)] }],
-        searched: 1, dossier: factualDossier([{ url: data.url, title: profile.title, text }]), photoUrl: null, candidates: [],
+        searched: 1, dossier: factualDossier([{ url: data.url, title: profile.title, text }]),
+        photoUrl: profile.photoUrl ?? directProfile?.photoUrl ?? exactIdentityHit?.photoUrl ?? null, candidates: [],
         researchStats: { discovered: 1, attributed: 1, forReview: 0, analyzed: 0,
           queries: identityQueries, autoAdded: 1, excluded: 0, attempted: 1,
-          retrieved: Number(!!directProfile), inaccessible: Number(!directProfile), extractorConfigured: true,
+          retrieved: Number(!!directProfile), inaccessible: Number(!directProfile), extractorConfigured,
           providerSummary: publicResearchProviderSummary(ring) },
       };
       return providerFailure("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.", Number(!!slug), identityQueries);
     }
 
-    const photoPromise = slug ? fetchLinkedInPhoto(data.url).catch(() => null) : Promise.resolve(null);
     const t0 = Date.now();
-    // Search general public sources first. LinkedIn is one candidate, not a
-    // mandatory identity gate, and ordinary web discovery does not use Firecrawl.
-    const free = await discoverFreeProfessionalSources(person, company).catch(() => ({
+    // Use the same Firecrawl/Lovable credential state for discovery and reads.
+    // Search results are leads; identity corroboration still gates evidence.
+    const discovery = await discoverProfessionalSources(person, company, ring).catch(() => ({
       hits: [], requests: 0, provider: "none" as const,
     }));
-    const exactListing = exactIdentityHit ?? (slug ? free.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined);
+    const exactListing = exactIdentityHit ?? (slug ? discovery.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined);
+    const profilePage = richestProfilePage(resolvedProfile, exactListing);
     const profileHit: Hit | undefined = slug ? {
-      ...exactListing, ...directProfile, url: data.url,
-      title: directProfile?.title || exactListing?.title || exactProfileName("", directProfile?.markdown) || "LinkedIn profile",
+      ...(profilePage ?? exactListing), url: data.url,
+      title: profilePage?.title || exactProfileName(exactListing?.title, profilePage?.markdown) || "LinkedIn profile",
       // Do not prepend a stale search snippet to a complete retrieved body.
-      description: directProfile ? "" : exactListing?.description,
+      description: profilePage ? "" : exactListing?.description,
     } : undefined;
     const liHits: Hit[] = profileHit ? [profileHit] : [];
-    const googleHits = free.hits;
     const own = profileHit;
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "")
       .split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const searchName = person;
-    const q = '"' + searchName.replace(/"/g, "") + '"';
-
-    // Round 2: comprehensive professional discovery. Distinct search lanes
-    // prevent the scan from silently shrinking to just LinkedIn and a few
-    // profile-linked websites. Discovery does not establish authorship.
-    const context = company ? ' "' + company.replace(/"/g, "") + '"' : "";
-    // Paid search is a fallback for inadequate free discovery, never the default.
-    // Search results are leads; expensive extraction is still targeted per URL.
-    const queries: [string, number, boolean][] = free.hits.some(h => (h.markdown || "").trim().length >= 120) || !publicResearchSearchConfigured(ring) ? [] : [
-      [q + context + " professional biography education employment", 6, true],
-      [q + context + " interview experience university leadership", 6, true],
-    ];
-    const results = await Promise.all(queries.map(([qq, limit, scrape]) => search(qq, ring, limit, scrape)));
-    console.log("[autofill] free-first discovery " + (Date.now() - t0) + "ms, free=" + free.hits.length + ", firecrawlQueries=" + queries.length);
+    console.log("[autofill] Firecrawl/Lovable discovery " + (Date.now() - t0) + "ms, hits=" + discovery.hits.length + ", queries=" + discovery.requests);
     const allHits = [
       ...liHits,
-      ...googleHits,
-      ...results.flatMap(r => Array.isArray(r) ? r : []),
+      ...discovery.hits,
     ].map(hit => {
-      // Keep the richest validated exact-profile body. A reader can return a
+      // Keep the richest validated exact-profile body. A provider can return a
       // short preview while a search scrape has the complete career history.
       // Rejected login/error pages remain inaccessible candidates.
       if (directProfile && linkedInProfileSlug(hit.url) === slug) {
@@ -264,7 +256,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         title: (h.title || "Uncertain public page").slice(0, 160),
         snippet: (h.description || "").slice(0, 300),
         platform: platformForPublicUrl(h.url) || "Web",
-        provider: free.provider === "google" ? "google" as const : "brave" as const,
+        provider: "firecrawl" as const,
         identityStatus: "unverified" as const,
       }));
     const docs = triage.accepted.map(d => ({
@@ -276,17 +268,13 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       attributed: docs.length,
       forReview: candidates.length,
       analyzed: docs.length,
-      queries: queries.length + free.requests + identityQueries,
+      queries: discovery.requests + identityQueries,
       autoAdded: triage.autoAdded,
       excluded: triage.excluded,
       retrieved: triage.retrieved + Number(!!directProfile && !profileAttemptCountedByTriage),
       inaccessible: triage.inaccessible + Number(!!slug && !directProfile && !profileAttemptCountedByTriage),
       attempted: triage.attempted + Number(!!slug && !profileAttemptCountedByTriage),
-      // Aetheris Crawl and Firecrawl are optional paid stages, but retrievePublicResearchText()
-      // always falls back to the free, unconfigured public-page reader — extraction is never
-      // actually unavailable, so reporting it as unconfigured misleads whoever is debugging a
-      // zero-source scan into chasing the wrong fix.
-      extractorConfigured: true,
+      extractorConfigured,
       providerSummary: publicResearchProviderSummary(ring),
     };
     console.log("[autofill] automatic source triage", JSON.stringify(stats));
@@ -309,22 +297,21 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     // biographies still use the historical attributed AI extraction path.
     const exactFactDocs = slug ? docs.filter(doc => linkedInProfileSlug(doc.url) === slug) : [];
     const recoveredDossier = factualDossier(exactFactDocs);
-    const concise = async (): Promise<AutofillResult> => ({
+    // Reuse validated profile metadata already returned by the allowed provider.
+    // A scan never performs a second page request just to look for a headshot.
+    const photoUrl = directProfile?.photoUrl ?? exactListing?.photoUrl ??
+      (slug ? allHits.find(hit => linkedInProfileSlug(hit.url) === slug && hit.photoUrl)?.photoUrl : null) ?? null;
+    const concise = (): AutofillResult => ({
       ok: true, name: searchName, role: parts[1] || "", company,
       headline: own?.title || "", about: "", posts: [],
-      searched: triage.examined, dossier: recoveredDossier, photoUrl: await photoPromise,
+      searched: triage.examined, dossier: recoveredDossier, photoUrl,
       sources: attributedSources, candidates, researchStats: stats,
     });
     if (!docs.length || !aiKey) return concise();
 
     try {
       const t1 = Date.now();
-      // Fetch the exact public profile's headshot in parallel with the AI pass.
-      // One bounded HTTPS metadata read; no extra Firecrawl or AI cost. Non-fatal.
-      const [x, photoUrl] = await Promise.all([
-        extract(docs.slice(0, 22), data.url, aiKey),
-        photoPromise,
-      ]);
+      const x = await extract(docs.slice(0, 22), data.url, aiKey);
       console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");

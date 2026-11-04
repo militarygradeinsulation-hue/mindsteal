@@ -1,4 +1,4 @@
-# Mindprint Thinking Core Graph and Google discovery
+# Mindprint Thinking Core Graph and public discovery
 
 ## What this adds
 
@@ -6,17 +6,16 @@
 * Nodes for evidence-backed thinking, decision, trust, expressed priorities, and professional friction.
 * A "Why this node exists" view that quotes actual sources, shows the number of distinct sources, and describes what is unknown.
 * Connectors between nodes when they cite the **same actual excerpt**. These links indicate shared evidence, not causality.
-* Expanded professional social discovery with an optional Google provider and Firecrawl. Possible Facebook, Instagram, X, YouTube, GitHub, Medium, TikTok, and Substack results are displayed as **unverified candidates** and are not ingested automatically.
-* A fix to the existing source-enrichment path: arbitrary name search hits are never sent to the behavioral extraction model. Only the exact LinkedIn URL and independently found pages explicitly linking that URL may be analyzed. User-supplied documents can still be added deliberately.
+* Professional public-source discovery through the shared Firecrawl/Lovable connection. Possible Facebook, Instagram, X, YouTube, GitHub, Medium, TikTok, and Substack results are displayed as **unverified candidates** until attribution is established.
+* Source enrichment requires retrieved text and identity corroboration: the exact LinkedIn profile, a page explicitly linking that profile, or a supported name/company or name/author-page match. A biography about a person does not establish authorship. User-supplied documents can still be added deliberately.
 
-## Google configuration (existing customers only)
+## Provider configuration
 
-Add server-side secrets, **never client-side or to a tracked .env file**:
-
-* `GOOGLE_SEARCH_API_KEY` - existing Google Programmable Search JSON API key
-* `GOOGLE_SEARCH_ENGINE_ID` - matching Programmable Search Engine ID
-
-If not configured, Google discovery is skipped and existing Firecrawl search still works. As of November 2026, Google has closed the JSON API to new customers and existing users must migrate by January 1, 2027. See [Google's official notice](https://developers.google.com/custom-search/v1/overview). Do not purchase a new subscription assuming this API will be available. Implement an alternative full-web-search provider before that date.
+Follow [Firecrawl and Lovable research setup](firecrawl-lovable-research.md). The
+server uses personal Firecrawl credentials and this project's Lovable-managed
+Firecrawl connection. The existing Lovable AI key supports structured analysis.
+The pure candidate/name/platform helpers live in `public-search-candidates.ts`
+and contain no provider requests or secrets.
 
 Search results are unverified leads. A reviewer must open the page, establish correct identity, and paste attributable material into the source editor. Do not use private Facebook information or infer mental health, family status, trauma, protected attributes or hidden emotional vulnerabilities from public snippets.
 
@@ -33,4 +32,4 @@ Do not automatically predict a person's private life events or represent psychol
 
 ## Verification
 
-Run `bun install --frozen-lockfile && bunx vitest run src/lib/mindprint/thinking-graph.test.ts src/lib/mindprint/google-public-search.test.ts && bun run build && bunx tsc --noEmit`.
+Run `bun install --frozen-lockfile && bunx vitest run src/lib/mindprint/thinking-graph.test.ts src/lib/mindprint/public-search-candidates.test.ts && bun run build && bunx tsc --noEmit`.

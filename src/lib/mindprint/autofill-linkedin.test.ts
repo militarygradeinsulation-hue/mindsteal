@@ -3,21 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({ validator: () => ({ handler: (fn: unknown) => fn }) }),
 }));
-vi.mock("./free-first-discovery.server", () => ({
-  discoverFreeProfessionalSources: vi.fn(), freeDiscoveryConfigured: vi.fn(), resolveLinkedInPublicIdentity: vi.fn(),
-}));
-vi.mock("./aetheris-crawl.server", () => ({ aetherisCrawlText: vi.fn() }));
-vi.mock("./photo.functions", () => ({ fetchLinkedInPhoto: vi.fn(async () => null) }));
+vi.mock("./professional-source-search.server", () => ({ discoverProfessionalSources: vi.fn() }));
 vi.mock("../gate.server", () => ({ getGateUser: vi.fn(async () => "owner") }));
-vi.mock("./public-reader.server", async importOriginal => ({
-  ...await importOriginal<typeof import("./public-reader.server")>(), readPublicPageFallback: vi.fn(),
-}));
 
 import { runPublicSourceEnrichment, fetchPublicCandidateText } from "./autofill.functions";
 import { getGateUser } from "../gate.server";
-import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
-import { aetherisCrawlText } from "./aetheris-crawl.server";
-import { readPublicPageFallback } from "./public-reader.server";
+import { discoverProfessionalSources } from "./professional-source-search.server";
 
 const url = "https://www.linkedin.com/in/thejaneexample";
 const body = "# Jane Example\nJane Example leads operations and mentors new managers.\n" +
@@ -31,20 +22,44 @@ const response = (data: unknown, status = 200) => new Response(JSON.stringify(da
 beforeEach(() => {
   vi.clearAllMocks();
   for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
-  vi.mocked(freeDiscoveryConfigured).mockReturnValue(false);
-  vi.mocked(discoverFreeProfessionalSources).mockResolvedValue({ hits: [], requests: 0, provider: "none" });
-  vi.mocked(resolveLinkedInPublicIdentity).mockResolvedValue({ name: "", company: "", profileHit: null });
-  vi.mocked(aetherisCrawlText).mockResolvedValue(null);
-  vi.mocked(readPublicPageFallback).mockResolvedValue(null);
+  vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-key");
+  vi.mocked(discoverProfessionalSources).mockResolvedValue({ hits: [], requests: 0, provider: "firecrawl" });
   vi.mocked(getGateUser).mockResolvedValue("owner");
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected network call"); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("LinkedIn enrichment regression", () => {
+  it("ignores removed provider credentials and makes no request without Firecrawl or Lovable", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "");
+    vi.stubEnv("BRAVE_SEARCH_API_KEY", "removed-brave-key");
+    vi.stubEnv("GOOGLE_SEARCH_API_KEY", "removed-google-key");
+    vi.stubEnv("GOOGLE_SEARCH_ENGINE_ID", "removed-google-engine");
+    vi.stubEnv("AETHERIS_CRAWL_URL", "https://removed-crawler.example.org");
+    vi.stubEnv("AETHERIS_CRAWL_API_KEY", "removed-crawler-key");
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Firecrawl or Lovable");
+    expect(result.researchStats).toMatchObject({ extractorConfigured: false, attempted: 0, queries: 0 });
+    expect(discoverProfessionalSources).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reuses the allowed provider's exact-profile photo without another scrape", async () => {
+    const photoUrl = "https://media.licdn.com/dms/image/v2/D4E03AQExample/profile-displayphoto-shrink_400_400/profile.jpg";
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => {
+      expect(target).toBe("https://api.firecrawl.dev/v2/scrape");
+      return response({ data: { markdown: body, metadata: { ogImage: photoUrl } } });
+    }));
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.photoUrl).toBe(photoUrl);
+    expect(result.dossier?.education[0].school).toBe("Example University");
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it.each(["402", "403", "refused", "incomplete", "truncated"])("keeps literal profile background when AI synthesis is %s", async failure => {
     vi.stubEnv("LOVABLE_API_KEY", "test-ai-key");
-    vi.mocked(readPublicPageFallback).mockResolvedValue(`# Jane Example
+    const profile = `# Jane Example
 ## Education
 ### Example University
 MSc Operations
@@ -52,8 +67,10 @@ MSc Operations
 ## Experience
 ### Founder & CEO
 Example Company
-2020 - Present`);
-    vi.stubGlobal("fetch", vi.fn(async () => {
+2020 - Present`;
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => {
+      if (target === "https://api.firecrawl.dev/v2/scrape") return response({ data: { markdown: profile } });
+      expect(target).toBe("https://ai.gateway.lovable.dev/v1/responses");
       if (failure === "402" || failure === "403") return response({}, Number(failure));
       const event = failure === "refused" ? { type: "response.refusal.delta", delta: "Unable to provide synthesis" }
         : failure === "incomplete" ? { type: "response.incomplete" }
@@ -71,8 +88,8 @@ Example Company
 
   it("preserves AI biography from a completed-only response despite malformed interpretive fields", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "test-ai-key");
-    vi.mocked(readPublicPageFallback).mockResolvedValue("# Jane Example\n" +
-      "Jane Example studied Operations at Example University and worked as Director at Example Company. Jane founded Example Venture. ".repeat(3));
+    const profile = "# Jane Example\n" +
+      "Jane Example studied Operations at Example University and worked as Director at Example Company. Jane founded Example Venture. ".repeat(3);
     const extracted = {
       name: "Jane Example", summary: "AI extracted profile facts.",
       education: [{ school: "Example University", detail: "Operations", years: "", source: 0 }],
@@ -81,9 +98,13 @@ Example Company
       psychology: { workingStyle: null, motivators: "invalid optional field" }, mbti: null,
       sources: [{ index: 0, kind: "linkedin", excerpts: null }],
     };
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("data: " + JSON.stringify({
-      type: "response.completed", response: { status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(extracted) }] }] },
-    }), { headers: { "Content-Type": "text/event-stream" } })));
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => {
+      if (target === "https://api.firecrawl.dev/v2/scrape") return response({ data: { markdown: profile } });
+      expect(target).toBe("https://ai.gateway.lovable.dev/v1/responses");
+      return new Response("data: " + JSON.stringify({
+        type: "response.completed", response: { status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(extracted) }] }] },
+      }), { headers: { "Content-Type": "text/event-stream" } });
+    }));
     const result = await runPublicSourceEnrichment(url);
     expect(result.dossier?.summary).toBe("AI extracted profile facts.");
     expect(result.dossier?.education[0]).toMatchObject({ school: "Example University", sourceUrl: url });
@@ -94,6 +115,7 @@ Example Company
   });
 
   it("retains24k candidate text through managed fallback while preserving the workspace gate", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
     const fetchMock = vi.fn(async (target: string, init?: RequestInit) => {
       expect(target).toBe("https://api.firecrawl.dev/v2/scrape");
@@ -113,21 +135,26 @@ Example Company
 
   it("preserves a retrieved exact profile with no title or H1 without guessing an identity", async () => {
     const plain = body.replace("# Jane Example\n", "");
-    vi.mocked(readPublicPageFallback).mockResolvedValue(plain);
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => target.endsWith("/scrape")
+      ? response({ data: { markdown: plain } }) : response({ data: { web: [] } })));
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(true);
     expect(result.name).toBe("");
     expect(result.dossier?.education).toEqual([{ school: "Example University", detail: "MSc Operations", years: "2015", sourceUrl: url }]);
     expect(result.sources[0]).toMatchObject({ url, kind: "linkedin", excerpts: [plain.slice(0, 24000).trim()] });
     expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 1, inaccessible: 0, analyzed: 0 });
-    expect(discoverFreeProfessionalSources).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(discoverProfessionalSources).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("retrieves a compact handle before the name gate with no search provider", async () => {
-    vi.mocked(readPublicPageFallback).mockResolvedValue(body);
+  it("retrieves a compact handle before requiring a name or broad discovery", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      expect(target).toBe("https://api.firecrawl.dev/v2/scrape");
+      expect(JSON.parse(String(init?.body)).url).toBe(url);
+      return response({ data: { markdown: body } });
+    }));
     const result = await runPublicSourceEnrichment(url);
-    expect(readPublicPageFallback).toHaveBeenCalledWith(url);
+    expect(fetch).toHaveBeenCalledOnce();
     expect(result.ok).toBe(true);
     expect(result.name).toBe("Jane Example");
     expect(result.sources[0].url).toBe(url);
@@ -137,6 +164,7 @@ Example Company
 
   it("uses Firecrawl metadata on the submitted profile and survives failed search lanes", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
+    vi.mocked(discoverProfessionalSources).mockRejectedValueOnce(new Error("Search provider unavailable"));
     const fetchMock = vi.fn(async (target: string, init?: RequestInit) => {
       expect(init?.signal).toBeDefined();
       if (target.endsWith("/scrape")) {
@@ -153,12 +181,12 @@ Example Company
     expect(fetchMock.mock.calls.filter(([target]) => target.endsWith("/scrape"))).toHaveLength(1);
   });
 
-  it("retains a richer exact-profile search scrape when the public reader returns only a short preview", async () => {
+  it("retains richer exact-profile content when the first Firecrawl response is only a preview", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
-    vi.mocked(readPublicPageFallback).mockResolvedValue("# Jane Example\n" + "Jane Example leads operations. ".repeat(6));
-    vi.stubGlobal("fetch", vi.fn(async () => response({ data: { web: [{
+    vi.stubGlobal("fetch", vi.fn(async () => response({ data: { markdown: "# Jane Example\n" + "Jane Example leads operations. ".repeat(6) } })));
+    vi.mocked(discoverProfessionalSources).mockResolvedValueOnce({ hits: [{
       url, title: "Jane Example - Director | LinkedIn", description: "An older search snippet.", markdown: body,
-    }] } })));
+    }], requests: 1, provider: "firecrawl" });
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(true);
     expect(result.sources).toHaveLength(1);
@@ -182,7 +210,38 @@ Example Company
     expect(result.sources).toHaveLength(1);
     expect(result.sources[0].url).toBe(url);
     expect(result.sources[0].excerpts[0]).toBe(body.slice(0, 24000));
-    expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 0, inaccessible: 1, queries: 3 });
+    expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 0, inaccessible: 1, queries: 1 });
+  });
+
+  it.each([true, false])("keeps the full exact-identity search body after a headerless preview (resolved name: %s)", async resolvedName => {
+    const full = resolvedName ? body : body.replace("# Jane Example\n", "");
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => target.endsWith("/scrape")
+      ? response({ data: { markdown: "Professional operations and service experience. ".repeat(6) } })
+      : response({ data: { web: [{ url, title: resolvedName ? "Jane Example | LinkedIn" : "", markdown: full }] } })));
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.ok).toBe(true);
+    expect(result.name).toBe(resolvedName ? "Jane Example" : "");
+    expect(result.sources[0].excerpts[0]).toBe(full.slice(0, 24000).trim());
+    expect(result.dossier?.education).toEqual([{ school: "Example University", detail: "MSc Operations", years: "2015", sourceUrl: url }]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("requests an exact-profile search body after direct retrieval fails on a known-name rescan", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
+      expect(target).toBe("https://api.firecrawl.dev/v2/search");
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        query: 'site:linkedin.com/in/ "thejaneexample"',
+        scrapeOptions: { formats: ["markdown"] },
+      });
+      return response({ data: { web: [{ url, title: "Jane A Example | LinkedIn", markdown: body }] } });
+    }));
+    const result = await runPublicSourceEnrichment(url, { name: "Jane Example", company: "Example Company" });
+    expect(result.ok).toBe(true);
+    expect(result.name).toBe("Jane Example");
+    expect(result.dossier?.education[0]).toMatchObject({ school: "Example University", sourceUrl: url });
+    expect(result.sources[0].excerpts[0]).toBe(body.slice(0, 24000).trim());
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("does not use a different profile's title to resolve an opaque handle", async () => {
@@ -192,15 +251,20 @@ Example Company
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(false);
     expect(result.sources).toEqual([]);
-    expect(discoverFreeProfessionalSources).not.toHaveBeenCalled();
+    expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 
-  it.each(["LinkedIn Login, Sign in | LinkedIn", "Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"])("rejects extractor error title %s and continues to the public reader", async title => {
-    vi.mocked(aetherisCrawlText).mockResolvedValue("Title: " + title + "\n" + "Enter your password and sign in or try again later. ".repeat(20));
-    vi.mocked(readPublicPageFallback).mockResolvedValue(body);
+  it.each(["LinkedIn Login, Sign in | LinkedIn", "Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"])("rejects error title %s and continues to the Lovable-managed connection", async title => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      expect(target).toBe("https://api.firecrawl.dev/v2/scrape");
+      const managed = new Headers(init?.headers).get("Authorization") === "Bearer managed-test-key";
+      return response({ data: { markdown: managed ? body : "Enter your password and sign in or try again later. ".repeat(20),
+        metadata: { title: managed ? "Jane Example | LinkedIn" : title } } });
+    }));
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(true);
-    expect(readPublicPageFallback).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(result.sources[0].excerpts[0]).not.toContain("Enter your password");
   });
 
@@ -216,9 +280,9 @@ Example Company
 
   it("preserves the full profile before selected AI quotes and includes its middle in the AI request", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "test-ai-key");
-    vi.mocked(readPublicPageFallback).mockResolvedValue(body);
     const quote = "Jane Example leads operations and mentors new managers.";
     vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      if (target === "https://api.firecrawl.dev/v2/scrape") return response({ data: { markdown: body } });
       expect(target).toBe("https://ai.gateway.lovable.dev/v1/responses");
       const request = JSON.parse(String(init?.body));
       expect(request.input).toContain("Education: Example University");

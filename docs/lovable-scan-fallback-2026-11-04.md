@@ -1,5 +1,7 @@
 # Lovable scanning fallback — November 4, 2026
 
+This is the historical PR #101 review. Its runtime-order description predates the owner's subsequent instruction to use only Firecrawl or Lovable. The Aetheris crawler, public reader and Brave/Google discovery paths have since been removed by the PR #102 repair. See [current Firecrawl/Lovable setup](firecrawl-lovable-research.md) for the active configuration.
+
 ## Purpose
 
 Use the project's existing Lovable-managed scanning allowance when personally supplied Firecrawl API keys cannot serve a request, while retaining useful public evidence and accurately reporting unavailable LinkedIn data. Code changes are prepared through GitHub as a follow-up to the LinkedIn ingestion review in PR #101.
@@ -66,4 +68,4 @@ Regression tests use synthetic provider responses, including personal-key exhaus
 
 The final combined local run passed **475 tests across 73 files**. This follow-up adds 30 cases to the previously verified 445-test ingestion repair. The focused suites verify managed-only example retrieval, the manual candidate's authorization gate and full 24,000-character capture, provider metadata/provenance, and accurate private/public availability notices. `git diff --check` passes. The pull request's Checks tab records the production build and type-check result for its final commit.
 
-The live diagnostic proves that the managed connection exists and that its current LinkedIn request is blocked by enrichment configuration. It does not prove that this repair is deployed or that a complete LinkedIn record is obtainable. PR #101 must be merged and published separately; existing reports need a new research pass to collect newly available source text.
+The live diagnostic proves that the managed connection exists and that its LinkedIn request was blocked by enrichment configuration. PR #101 was subsequently merged and published, with its diagnostic visible in the live application. That publication does not establish that a complete LinkedIn record is obtainable. PR #102 additionally recovers explicit background fields from already saved exact-profile text; source sections never captured still require a successful provider response or supplied content.

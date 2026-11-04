@@ -171,7 +171,7 @@ export function factualDossier(docs: ProfessionalFactDocument[], generatedAt = n
   if (!facts.education.length && !facts.career.length && !facts.businesses.length) return null;
   const cited = new Set([...facts.education, ...facts.career, ...facts.businesses].map(item => item.sourceUrl));
   return {
-    generatedAt, summary: "", location: "", ...facts,
+    generatedAt, synthesisStatus: "facts_only", summary: "", location: "", ...facts,
     links: [...cited].filter(url => linkedInProfileSlug(url)).map(url => ({ platform: "LinkedIn", url, note: "Provided profile source" })), topics: [],
     psychology: { overview: "", motivators: [], workingStyle: [], decisionStyle: [], pressurePoints: [], howToEngage: [] },
     mbti: null, inferences: [], sources: docs.flatMap(doc => {

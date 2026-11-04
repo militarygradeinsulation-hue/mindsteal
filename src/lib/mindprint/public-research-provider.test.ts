@@ -1,15 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./aetheris-crawl.server", () => ({ aetherisCrawlText: vi.fn() }));
-vi.mock("./public-reader.server", async importOriginal => ({
-  ...await importOriginal<typeof import("./public-reader.server")>(), readPublicPageFallback: vi.fn(),
-}));
-import { aetherisCrawlText } from "./aetheris-crawl.server";
-import { readPublicPageFallback } from "./public-reader.server";
 import { exactProfileName } from "./linkedin-profile-evidence";
 import {
-  createPublicResearchProviderState, publicResearchProviderSummary, publicResearchSearchConfigured,
-  retrievePublicResearchPage, retrievePublicResearchText, searchPublicResearch,
+  createPublicResearchProviderState, publicResearchProviderSummary, publicResearchSearchConfigured, publicResearchSearchAvailable,
+  retrievePublicResearchPage, retrievePublicResearchText, retrievePublicResearchPhoto, searchPublicResearch,
 } from "./public-research-provider.server";
 
 const profileUrl = "https://www.linkedin.com/in/jane-example";
@@ -25,13 +19,31 @@ const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Au
 beforeEach(() => {
   vi.clearAllMocks();
   for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(name, "");
-  vi.mocked(aetherisCrawlText).mockResolvedValue(null);
-  vi.mocked(readPublicPageFallback).mockResolvedValue(null);
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected provider request"); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("shared public research provider", () => {
+  it("sends every configured search/scrape attempt only to Firecrawl, including the Lovable-managed route", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const requested: string[] = [];
+    const keys: Array<string | null> = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      requested.push(endpoint); keys.push(authorization(init));
+      expect(new URL(endpoint).origin).toBe("https://api.firecrawl.dev");
+      return json({ code: "INSUFFICIENT_CREDITS" }, 402);
+    }));
+    await retrievePublicResearchPage(profileUrl, createPublicResearchProviderState());
+    await searchPublicResearch("Jane Example", createPublicResearchProviderState(), 5, true);
+    expect(requested).toEqual([
+      ...Array(3).fill("https://api.firecrawl.dev/v2/scrape"),
+      ...Array(3).fill("https://api.firecrawl.dev/v2/search"),
+    ]);
+    expect(keys).toEqual(Array(2).fill(["Bearer preferred-test-secret", "Bearer personal-test-secret", "Bearer managed-test-secret"]).flat());
+  });
+
   it("uses the Lovable-managed direct connection when no personal key exists", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
@@ -80,11 +92,10 @@ describe("shared public research provider", () => {
     expect(publicResearchProviderSummary(state).routesUsed).toEqual(["personal"]);
   });
 
-  it("does not call paid providers when an earlier public reader supplied valid text", async () => {
-    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
-    vi.mocked(readPublicPageFallback).mockResolvedValue(markdown);
+  it("makes no retrieval request when neither Firecrawl credential route is configured", async () => {
     const state = createPublicResearchProviderState();
-    expect(await retrievePublicResearchText(profileUrl, state)).toBe(markdown.slice(0, 24000));
+    expect(await retrievePublicResearchText(profileUrl, state)).toBeNull();
+    expect(await searchPublicResearch("Jane Example", state, 5, true)).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
     expect(publicResearchProviderSummary(state).attempted).toBe(0);
   });
@@ -93,13 +104,53 @@ describe("shared public research provider", () => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     vi.stubGlobal("fetch", vi.fn(async () => json({ error: "No credits: managed-test-secret", code: "INSUFFICIENT_CREDITS" }, 402)));
     const state = createPublicResearchProviderState();
+    expect(publicResearchSearchAvailable(state)).toBe(true);
     expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
     expect(await retrievePublicResearchPage(publicUrl, state)).toBeNull();
     expect(await searchPublicResearch("Jane Example", state, 5, true)).toEqual([]);
     expect(fetch).toHaveBeenCalledOnce();
+    expect(publicResearchSearchConfigured(state)).toBe(true);
+    expect(publicResearchSearchAvailable(state)).toBe(false);
     const summary = publicResearchProviderSummary(state);
     expect(summary).toMatchObject({ attempted: 1, succeeded: 0, failures: { quota_exhausted: 1 } });
     expect(JSON.stringify(summary)).not.toContain("managed-test-secret");
+  });
+
+  it("returns exact-profile photo metadata from the same successful Firecrawl page scrape", async () => {
+    const photoUrl = "https://media.licdn.com/dms/image/example/profile-displayphoto-shrink_800_800/0/123";
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ data: { markdown, metadata: { ogUrl: profileUrl, ogImage: photoUrl } } })));
+    const result = await retrievePublicResearchPage(profileUrl, createPublicResearchProviderState());
+    expect(result?.photoUrl).toBe(photoUrl);
+    expect(result?.markdown).toBe(markdown.slice(0, 24000));
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("uses Firecrawl for explicit photo lookup even when the result has metadata without readable page text", async () => {
+    const photoUrl = "https://media.licdn.com/dms/image/example/profile-displayphoto-shrink_800_800/0/123";
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/scrape");
+      expect(JSON.parse(String(init?.body)).url).toBe(profileUrl);
+      return json({ data: { metadata: { "og:url": profileUrl, "og:image": photoUrl } } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPhoto(profileUrl, state)).toBe(photoUrl);
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { "og:url": "https://www.linkedin.com/in/different-person", "og:image": "https://media.licdn.com/dms/image/example/profile-displayphoto/0/123" },
+    { "og:url": profileUrl, "og:image": "https://127.0.0.1/private" },
+    { "og:url": profileUrl, "og:image": "https://user:password@media.licdn.com/dms/image/example/profile-displayphoto/0/123" },
+    { "og:url": profileUrl, "og:image": "https://media.licdn.com/dms/image/example/company-logo/0/123" },
+    { "og:url": profileUrl, "og:image": "https://media.licdn.com/dms/image/example/profile-displayphoto/0/123", title: "LinkedIn Login, Sign in | LinkedIn" },
+  ])("rejects mismatched, unsafe, logo or authwall photo metadata %#", async metadata => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ data: { metadata } })));
+    expect(await retrievePublicResearchPhoto(profileUrl, createPublicResearchProviderState())).toBeNull();
   });
 
   it.each(["structured", "plain text"])("does not disable a managed key after an enrichment-only403 (%s)", async format => {
@@ -209,8 +260,6 @@ describe("shared public research provider", () => {
     for (const url of ["http://example.org/profile", "https://localhost/profile", "https://127.0.0.1/profile", "https://user:password@example.org/profile"]) {
       expect(await retrievePublicResearchPage(url, state)).toBeNull();
     }
-    expect(aetherisCrawlText).not.toHaveBeenCalled();
-    expect(readPublicPageFallback).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
 });
