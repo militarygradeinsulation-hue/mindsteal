@@ -24,7 +24,7 @@ export function normalizeLinkedIn(value: string): string | null {
     const u = new URL(/^https?:\/\//i.test(value.trim()) ? value.trim() : "https://" + value.trim());
     if (!["https:", "http:"].includes(u.protocol) || !["linkedin.com", "www.linkedin.com"].includes(u.hostname.toLowerCase()) || u.username || u.password || u.port) return null;
     const m = /^\/in\/([a-z0-9][a-z0-9._-]{2,100})\/?$/i.exec(u.pathname);
-    return m ? "https://www.linkedin.com/in/" + m[1] : null;
+    return m ? "https://www.linkedin.com/in/" + m[1].toLowerCase() : null;
   } catch { return null; }
 }
 /** Require attributable public material from the EXACT provided profile, not a namesake. */
@@ -32,8 +32,10 @@ export function hasMatchingLinkedInSource(url: string, result: Pick<AutofillResu
   const normalized = normalizeLinkedIn(url);
   return !!normalized && result.sources.some(s =>
     (normalizeLinkedIn(s.url) === normalized && s.excerpts.some(t => t.trim().length >= 20)) ||
-    (s.title.startsWith("Public website linked to this profile:") &&
-     citesExactLinkedInProfile(s.excerpts.join("\n"), normalized))
+    // Source titles are display copy and changed when automatic triage was
+    // introduced. Verify the actual exact-profile link so a renamed title
+    // cannot discard an otherwise attributable professional biography.
+    citesExactLinkedInProfile(s.excerpts.join("\n"), normalized)
   );
 }
 export function escapeHtml(x: string): string {

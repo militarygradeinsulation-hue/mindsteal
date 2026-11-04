@@ -5,8 +5,8 @@ import { linkedInProfileSlug } from "./public-source-discovery";
  * Independent, bounded fallback for public professional articles and bios.
  * Jina Reader converts already-public HTML pages to markdown over HTTPS.
  * We never send a person's pasted profile text, cookies, passwords or tokens.
- * LinkedIn and login-only/social-network pages are deliberately excluded;
- * the fallback does not attempt to defeat access restrictions.
+ * Only public LinkedIn profiles are eligible; login-only/social-network pages
+ * are excluded and the fallback does not attempt to defeat access restrictions.
  */
 const blockedHosts = [
   "facebook.com", "instagram.com", "tiktok.com",
@@ -28,13 +28,24 @@ export function publicReaderEligible(input: string): boolean {
     return true;
   } catch { return false; }
 }
-export function validReaderText(text: string): boolean {
+export function validReaderText(text: string, minimumLength = 170): boolean {
   const trimmed = text.trim();
-  if (trimmed.length < 170) return false;
+  if (trimmed.length < minimumLength) return false;
   // Authentication walls, crawl failures and reader error pages are not evidence.
-  const prefix = trimmed.slice(0, 500).toLowerCase();
+  const prefix = trimmed.slice(0, 1200).toLowerCase();
   if (/^(?:error|403 forbidden|404 not found|429 too many requests|access denied|just a moment)/i.test(prefix)) return false;
-  if (/(?:status code:\s*(?:401|403|404|429|500)|captcha verification|javascript is required to sign in|could not fetch|source is not accessible)/i.test(prefix)) return false;
+  if (/(?:status code:\s*(?:401|403|404|429|5\d\d|999)|captcha verification|javascript is required to sign in|could not fetch|source is not accessible)/i.test(prefix)) return false;
+  // Readers can return HTTP 200 with a rendered sign-in page. Such a page
+  // must not stop escalation to another provider or become profile evidence.
+  const headings = [
+    /^title:\s*(.+)$/im.exec(prefix)?.[1],
+    /^#{1,6}\s+(.+)$/m.exec(prefix)?.[1],
+    /^([^\n]+)\n[=-]{3,}\s*$/m.exec(prefix)?.[1],
+  ].filter((value): value is string => !!value);
+  if (headings.some(title => /^(?:error\b|access denied\b|just a moment\b|too many requests\b|service unavailable\b|temporarily unavailable\b|internal server error\b|bad gateway\b|gateway timeout\b|(?:page|profile) not found\b|forbidden\b|(?:401|403|404|429|5\d\d|999)\b)/i.test(title))) return false;
+  if (headings.some(title => /^(?:(?:log[ -]?in|sign[ -]?(?:in|up)|join now|join linkedin|security verification)\b|linkedin\b.*\b(?:log[ -]?in|sign[ -]?(?:in|up)|join now|authwall)\b)/i.test(title))) return false;
+  if (/^(?:warning|error):[^\n]*\b(?:401|403|404|429|5\d\d|999)\b/im.test(prefix)) return false;
+  if (/^url source:\s*https?:\/\/(?:www\.)?linkedin\.com\/(?:authwall|login|uas\/login|checkpoint|signup)(?:[/?#]|$)/im.test(prefix)) return false;
   return true;
 }
 

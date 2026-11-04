@@ -63,7 +63,7 @@ export function publicResearchUrl(value: string): string | null {
 }
 function textOf(h: ResearchHit) {
   const parts = [h.description, h.markdown].filter(Boolean);
-  return parts.join("\n\n").replace(/\r\n?/g, "\n").trim().slice(0, 16000);
+  return parts.join("\n\n").replace(/\r\n?/g, "\n").trim().slice(0, 24000);
 }
 function nameInPublicPath(url: string, name: string): boolean {
   if (!usableProfessionalName(name)) return false;
@@ -141,5 +141,5 @@ export function fallbackResearchExcerpt(doc: ResearchDocument): string {
   // fragment. LinkedIn career, education and publication sections frequently
   // appear below the fold, after long articles or activity. Preserve literal
   // page material and its URL; never create an inferred source statement.
-  return doc.text.slice(0, 22000).trim();
+  return doc.text.slice(0, 24000).trim();
 }
