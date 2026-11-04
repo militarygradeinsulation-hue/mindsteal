@@ -387,7 +387,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
-      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: stats };
+      return { ok: true, name: (x.name && fullProfileName(x.name, slug)) || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: stats };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
       return concise();
