@@ -21,3 +21,17 @@ export function isPermanentHomepageReport(token: string): boolean {
 export function homepageShowcaseUrl(token: string): string {
   return "https://businessforensics.tech/shared-intel/" + encodeURIComponent(token);
 }
+
+/** Preserve analyst-uploaded portraits (stored as bounded data URLs) as well as
+ * trusted HTTPS sources. Do not expose arbitrary URI schemes as image sources. */
+export function homepagePortraitUrl(value: string | null | undefined): string {
+  const url = value?.trim() ?? "";
+  if (!url) return "";
+  if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url) && url.length <= 300_000) return url;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password ? url : "";
+  } catch {
+    return "";
+  }
+}
