@@ -24,6 +24,8 @@ export function discoveryQueries(name: string, company: string): string[] {
     person + " nonprofit board advisor leadership projects",
     person + " news interview press company history",
     person + " books publications lectures presentations",
+    person + org + " site:linkedin.com/posts",
+    person + org + " (site:youtube.com OR site:instagram.com OR site:medium.com OR site:substack.com OR site:x.com)",
   ];
 }
 
@@ -127,7 +129,7 @@ export async function discoverProfessionalSources(
     const previous = found.get(safe.url);
     if (!previous || (safe.markdown?.length ?? 0) > (previous.markdown?.length ?? 0)) found.set(safe.url, safe);
   }
-  const hits = [...found.values()].slice(0, 110);
+  const hits = [...found.values()].slice(0, 130);
   // Do not turn an upstream outage or empty response into a cached blank scan.
   if (hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
