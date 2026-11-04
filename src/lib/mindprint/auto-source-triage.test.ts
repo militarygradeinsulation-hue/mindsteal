@@ -107,8 +107,9 @@ describe("automatic source research", () => {
       linkedinUrl: linkedin, name, company: "",
       retrieve: async () => null,
     });
-    expect(result.accepted).toHaveLength(1);
-    expect(result.accepted[0].attribution).toBe("name_and_url");
+    expect(result.accepted).toHaveLength(2);
+    expect(result.accepted.some(doc => doc.attribution === "name_and_url" && doc.evidenceClass === "page")).toBe(true);
+    expect(result.accepted.some(doc => doc.attribution === "exact_linkedin" && doc.evidenceClass === "search_excerpt")).toBe(true);
   });
   it("keeps a same-name biography in review when exact profile identity is not corroborated", async () => {
     const bioText = ("Amy TerMarsch has described her professional design projects and work history. ").repeat(4);
