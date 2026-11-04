@@ -9,6 +9,7 @@ import { confidenceLabel } from "@/lib/mindprint/scoring";
 import { useStore } from "@/lib/mindprint/store";
 import { HelpCircle } from "lucide-react";
 import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
+import { withRecoveredProfessionalFacts } from "@/lib/mindprint/dossier-recovery";
 
 export function Panel({ title, eyebrow, action, children, className, id }: { title?: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
@@ -210,7 +211,8 @@ export function EvidenceCard({ e, subject }: { e: EvidenceRecord; subject?: stri
 }
 
 export function useMindprint(id: string) {
-  const mp = useStore((s) => s.mindprints.find((m) => m.id === id));
+  const saved = useStore((s) => s.mindprints.find((m) => m.id === id));
+  const mp = useMemo(() => saved ? withRecoveredProfessionalFacts(saved) : undefined, [saved]);
   const model = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
   return { mp, model };
 }

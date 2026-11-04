@@ -110,7 +110,7 @@ export const SEED_STATE: AppState = {
     { id: "pipedrive", name: "Pipedrive", category: "CRM", description: "Attach meeting briefs to deals.", status: "not_connected" },
     { id: "apollo", name: "Apollo", category: "Enrichment", description: "B2B firmographic enrichment (tagged as enrichment, not observation).", status: "not_connected" },
     { id: "clay", name: "Clay", category: "Enrichment", description: "Waterfall enrichment for company context.", status: "not_connected" },
-    { id: "firecrawl", name: "Firecrawl / Apify", category: "Public web", description: "Compliant retrieval of public bios, articles and transcripts.", status: "not_connected" },
+    { id: "firecrawl", name: "Firecrawl / Lovable", category: "Public web", description: "Public bios, articles and transcripts through Firecrawl and the Lovable-managed connection.", status: "not_connected" },
     { id: "linkedin", name: "LinkedIn (authorized)", category: "Source", description: "Authorized profile access when available. Otherwise paste content manually.", status: "not_connected" },
     { id: "gmail", name: "Gmail", category: "Workflow", description: "Draft adapted messages from Message Lab.", status: "not_connected" },
     { id: "gcal", name: "Google Calendar", category: "Workflow", description: "Prep reminders linked to meetings.", status: "not_connected" },

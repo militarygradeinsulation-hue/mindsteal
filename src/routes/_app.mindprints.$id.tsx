@@ -13,6 +13,7 @@ import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/m
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { mergeResearchSources } from "@/lib/mindprint/source-refresh";
+import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson } from "@/lib/mindprint/autofill.functions";
@@ -87,7 +88,9 @@ function Profile() {
       );
       let added = 0;
       let refreshed = 0;
+      let targetChanged = false;
       update(mp.id, current => {
+        if (!sameDossierSubject(current.subject, mp.subject)) { targetChanged = true; return current; }
         const merged = mergeResearchSources(current.sources, current.evidence, extracted);
         added = merged.added;
         refreshed = merged.refreshed;
@@ -96,11 +99,12 @@ function Profile() {
           ...current,
           sources: merged.sources,
           evidence: merged.evidence,
-          ...(result.dossier ? { dossier: result.dossier } : {}),
+          dossier: mergeDossierBackground(current.dossier, result.dossier, { previousSubject: current.subject, incomingSubject: mp.subject }),
           updatedAt: new Date().toISOString(),
           snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
         };
       });
+      if (targetChanged) { toast.info("The saved person changed during research. Run research again for the current person."); return; }
       if (!added && !refreshed && !result.dossier) {
         toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;

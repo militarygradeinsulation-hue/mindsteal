@@ -14,7 +14,7 @@ import {
   classifyResearchHit, publicResearchUrl, type ResearchDocument, type ResearchHit,
 } from "./research-attribution";
 import { citesExactLinkedInProfile, linkedInProfileSlug } from "./public-source-discovery";
-import { resultMentionsFullName } from "./google-public-search.server";
+import { resultMentionsFullName } from "./public-search-candidates";
 
 export type FetchPublicText = (url: string) => Promise<string | null>;
 export type SourceTriage = {

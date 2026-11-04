@@ -26,6 +26,7 @@ import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
 import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
 import { buildModel } from "@/lib/mindprint/model";
+import { withRecoveredProfessionalFacts } from "@/lib/mindprint/dossier-recovery";
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
@@ -196,7 +197,8 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const localMp = useStore((s) => s.mindprints.find((m) => m.id === localReport?.mindprintId));
   const baseReport = shared?.report ?? localReport;
   const rep = baseReport && !shared && ownerView ? { ...baseReport, format: ownerView } : baseReport;
-  const mp = shared?.mp ?? localMp;
+  const savedMp = shared?.mp ?? localMp;
+  const mp = useMemo(() => savedMp ? withRecoveredProfessionalFacts(savedMp) : undefined, [savedMp]);
   const about = useStore((s) => s.settings.aboutMe);
   const currentShares = useStore((state) => state.shares);
   // Never invoke print while the installed app is still hydrating the report.

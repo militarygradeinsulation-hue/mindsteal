@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, toPublicResearchCandidates } from "./google-public-search.server";
+import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, toPublicResearchCandidates } from "./public-search-candidates";
 
-describe("Google public profile candidates", () => {
+describe("public profile candidates", () => {
   it("recognizes public social sites but not lookalike hostnames or unsafe URLs", () => {
     expect(platformForPublicUrl("https://www.facebook.com/example")).toBe("Facebook");
     expect(platformForPublicUrl("https://m.facebook.com/example")).toBe("Facebook");
@@ -21,6 +21,12 @@ describe("Google public profile candidates", () => {
       provider: "google", platform: "Facebook", identityStatus: "unverified",
     });
     expect(candidates[0]).not.toHaveProperty("verified");
+  });
+  it("labels new provider-neutral hits as Firecrawl while preserving legacy saved labels", () => {
+    const candidates = toPublicResearchCandidates([
+      { url: "https://github.com/jane-example", title: "Jane Example", description: "Professional projects" },
+    ]);
+    expect(candidates[0]).toMatchObject({ provider: "firecrawl", identityStatus: "unverified" });
   });
   it("hides generic profile-holder search noise and unrelated product posts", () => {
     expect(identityNameUsable("Profile holder")).toBe(false);

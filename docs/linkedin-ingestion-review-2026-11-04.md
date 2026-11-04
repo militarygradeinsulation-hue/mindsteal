@@ -1,5 +1,7 @@
 # LinkedIn ingestion review — November 4, 2026
 
+Historical baseline review. The later PR #102 repair removes non-Firecrawl/Lovable provider paths; see [current provider setup](firecrawl-lovable-research.md) and [the versions 78–92 restoration review](restoration-history-2026-11-04.md). References to old adapters below document the original findings.
+
 ## Scope and conclusion
 
 Repository: `militarygradeinsulation-hue/mindsteal` (Mindprint).

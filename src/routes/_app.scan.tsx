@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { addReviewedSource, hasVerifiedText, reviewSourceType, samePublicUrl } from "@/lib/mindprint/source-candidate-review";
-import type { SearchCandidate } from "@/lib/mindprint/google-public-search.server";
+import type { SearchCandidate } from "@/lib/mindprint/public-search-candidates";
 import { toast } from "sonner";
 import { Check, Loader2, Upload, AlertTriangle, Plus, X, ExternalLink } from "lucide-react";
 import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/mp/kit";
@@ -11,6 +11,7 @@ import { ADAPTERS, EXPANSION_TYPES, readUpload } from "@/lib/mindprint/adapters"
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { autofillTargetKey, mergeAutofillText, mergeAutomaticExpansions, mergeResearchSources, type AutofillText } from "@/lib/mindprint/source-refresh";
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
+import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
@@ -210,6 +211,11 @@ function Scan() {
   async function run() {
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
+    const mergeTarget = targetMp || (dupDecision === "merge" ? dup : undefined);
+    if (mergeTarget && !sameDossierSubject(mergeTarget.subject, { name, linkedinUrl: url })) {
+      toast.error("This scan identifies a different person. Create a separate Mindprint for their research.");
+      return;
+    }
     if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
     setRunning(true); setLog([]);
@@ -274,7 +280,7 @@ function Scan() {
         const subject = keepPhoto ? m.subject : { ...m.subject, ...(savedPortrait ? { photoUrl: savedPortrait, photoSource: photoSource ?? "linkedin_public" } : {}) };
         const refreshed = mergeResearchSources(m.sources, m.evidence, used);
         const merged = { ...m, subject: { ...subject, name: name.trim() || m.subject.name, role: role.trim() || m.subject.role, company: company.trim() || m.subject.company },
-          ...(filled?.dossier ? { dossier: filled.dossier } : {}),
+          dossier: mergeDossierBackground(m.dossier, filled?.dossier, { previousSubject: m.subject, incomingSubject: { name, linkedinUrl: url } }),
           sources: refreshed.sources, evidence: refreshed.evidence, updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
@@ -411,7 +417,7 @@ function Scan() {
                     {(filled.researchStats?.inaccessible ?? 0) > 0 && <> {filled.researchStats?.inaccessible} page(s) could not be read.</>}
                   </p>
                   {filled.researchStats?.extractorConfigured === false &&
-                    <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Aetheris Crawl or Firecrawl before automatic source retrieval can work.</p>}
+                    <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Firecrawl or the Lovable-managed Firecrawl connection before automatic source retrieval can work.</p>}
                   <p className="mt-2">Add the correct employer/company for stronger identity matching, review a candidate below, or paste the person's actual public professional text. Blocked or private LinkedIn pages cannot be bypassed.</p>
                 </div>}
                 {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">{filled.sources.length

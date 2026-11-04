@@ -75,11 +75,11 @@ describe("homepage Mindprint portraits", () => {
     expect(library).toContain('mp.subject.photoSource === "uploaded"');
   });
 
-  it("attempts automatic exact-profile photo retrieval on all scan paths", () => {
+  it("reuses exact-profile photos returned by the configured scanning connections", () => {
     const scan = readFileSync(new URL("./autofill.functions.ts", import.meta.url), "utf8");
-    expect(scan).toContain("const photoPromise = slug ? fetchLinkedInPhoto(data.url)");
-    expect(scan).toContain("photoUrl: await photoPromise");
-    expect(scan).toContain("        photoPromise,");
+    expect(scan).toContain("const photoUrl = directProfile?.photoUrl ?? exactListing?.photoUrl");
+    expect(scan).not.toContain("fetchLinkedInPhoto(");
+    expect(scan).not.toContain("photoPromise");
     const scanPage = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
     expect(scanPage).toContain("const discoveredPhoto = !photoUrl");
     expect(scanPage).toContain("const savedPortrait = photoUrl || discoveredPhoto");

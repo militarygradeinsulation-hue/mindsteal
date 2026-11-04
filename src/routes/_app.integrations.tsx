@@ -24,7 +24,9 @@ export const Route = createFileRoute("/_app/integrations")({
 });
 
 function Integrations() {
-  const list = useStore((s) => s.integrations);
+  const stored = useStore((s) => s.integrations);
+  // Saved connector cards can predate the current provider configuration.
+  const list = stored.map(i => i.id === "firecrawl" ? { ...i, name: "Firecrawl / Lovable", description: "Public bios, articles and transcripts through Firecrawl and the Lovable-managed connection." } : i);
   const all = useAllModels();
   const [open, setOpen] = useState<Integration | null>(null);
   const getReadiness = useServerFn(publicStorefrontReadiness);

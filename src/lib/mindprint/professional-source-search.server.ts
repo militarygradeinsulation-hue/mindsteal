@@ -1,0 +1,79 @@
+import { publicResearchUrl, usableProfessionalName } from "./research-attribution";
+import {
+  publicResearchSearchAvailable, searchPublicResearch,
+  type PublicResearchHit, type PublicResearchProviderState,
+} from "./public-research-provider.server";
+
+/** Discovery is not evidence. Only later content retrieval and independent
+ * identity corroboration may promote a search result into a Mindprint. */
+const clean = (value: string) => value.replace(/["<>\\]/g, " ").trim().slice(0, 120);
+export function discoveryQueries(name: string, company: string): string[] {
+  if (!usableProfessionalName(name)) return [];
+  const person = '"' + clean(name) + '"';
+  const org = company && !/not provided|unknown/i.test(company) ? ' "' + clean(company) + '"' : "";
+  return [
+    person + org + " biography profile leadership team",
+    person + org + " interview podcast speaking",
+    person + org + " article publication author project",
+    person + org + " professional career company",
+    person + org + " education university school degree alumni",
+    person + org + " professional experience employment work history",
+    person + " published articles essays writing research",
+    person + " speaking conferences podcasts transcript",
+    person + " school university alumni career background",
+    person + " nonprofit board advisor leadership projects",
+    person + " news interview press company history",
+    person + " books publications lectures presentations",
+  ];
+}
+
+const safeHit = (raw: PublicResearchHit): PublicResearchHit | null => {
+  const url = publicResearchUrl(raw.url);
+  if (!url || !url.startsWith("https://")) return null;
+  return { ...raw, url, title: (raw.title ?? "").slice(0, 170),
+    description: (raw.description ?? "").slice(0, 480),
+    ...(raw.markdown ? { markdown: raw.markdown.slice(0, 24000) } : {}) };
+};
+const cache = new Map<string, { time: number; hits: PublicResearchHit[] }>();
+
+/** Keep every professional research lane on the shared Firecrawl/Lovable
+ * credential chain. Search finds candidates; triage retrieves relevant pages. */
+export async function discoverProfessionalSources(
+  name: string, company: string, state: PublicResearchProviderState,
+): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
+  const queries = discoveryQueries(name, company);
+  if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
+  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim();
+  const saved = cache.get(cacheKey);
+  if (saved && Date.now() - saved.time < 15 * 60 * 1000) {
+    return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };
+  }
+
+  const rounds: PublicResearchHit[][] = new Array(queries.length);
+  let next = 0, requests = 0;
+  await Promise.all(Array.from({ length: Math.min(4, queries.length) }, async () => {
+    for (;;) {
+      // A failed allowance/authentication is remembered by the shared state.
+      // Stop scheduling queries once every permitted credential is unavailable.
+      if (!publicResearchSearchAvailable(state)) return;
+      const index = next++;
+      if (index >= queries.length) return;
+      requests++;
+      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, false); }
+      catch { rounds[index] = []; }
+    }
+  }));
+
+  const found = new Map<string, PublicResearchHit>();
+  for (const hit of rounds.flatMap(hits => hits ?? [])) {
+    const safe = safeHit(hit);
+    if (!safe) continue;
+    const previous = found.get(safe.url);
+    if (!previous || (safe.markdown?.length ?? 0) > (previous.markdown?.length ?? 0)) found.set(safe.url, safe);
+  }
+  const hits = [...found.values()].slice(0, 110);
+  // Do not turn an upstream outage or empty response into a cached blank scan.
+  if (hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
+  if (cache.size > 100) cache.delete(cache.keys().next().value!);
+  return { hits, requests, provider: "firecrawl" };
+}
