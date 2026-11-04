@@ -198,6 +198,21 @@ function Landing() {
             </div>
           </div>
         </section>
+        <section aria-label="Mindprint owner Joseph Toney" className="border-b border-[#8b5026] bg-black">
+          <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noopener noreferrer"
+            aria-label="Meet Mindprint creator Joseph Toney on LinkedIn"
+            title="View Joseph Toney on LinkedIn"
+            className="group block w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#e1a16f]">
+            <img src="/owner-architect-banner.svg" alt="The Architect. I answer the: Why Me, Why Them, Why Now. This isn't feel-good consulting. Cry or let's fix it."
+              width={1125} height={390} loading="eager"
+              className="block h-auto w-full object-contain transition-opacity group-hover:opacity-90"/>
+          </a>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-8">
+            <div className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">The Creator · Joseph Toney · Owner of Mindprint</div>
+            <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-2 text-xs text-white/75 underline underline-offset-4 hover:text-[#e1a16f]">Connect with Joseph on LinkedIn <ArrowRight size={14} aria-hidden="true"/></a>
+          </div>
+        </section>
         <section aria-labelledby="public-examples-heading" className="border-b border-[color:var(--accent-border)] bg-[#0c0b0a] px-4 py-6 sm:px-6 md:px-8 md:py-9">
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
