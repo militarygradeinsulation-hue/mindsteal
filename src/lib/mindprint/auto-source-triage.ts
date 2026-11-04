@@ -83,9 +83,22 @@ export async function triagePublicSources(args: {
   // immediately; a search snippet on its own should not be treated as a
   // readable page. No automatic source is added without a real page extract.
   const ready = resolved.filter(hit => adequate(hit.markdown));
+  // Fetch the strongest identity matches first. Generic result ordering can
+  // otherwise spend the entire budget on unrelated pages before the exact
+  // profile or an employer-corroborated biography is attempted.
   const needsFetch = resolved.filter(hit =>
     !adequate(hit.markdown) && supportsCandidate(hit, name, linkedinUrl)
-  ).slice(0, budget);
+  ).sort((a, b) => {
+    const priority = (hit: ResearchHit) => {
+      const sameProfile = linkedInProfileSlug(hit.url) !== null &&
+        linkedInProfileSlug(hit.url) === linkedInProfileSlug(linkedinUrl);
+      if (sameProfile) return 4;
+      if (citesExactLinkedInProfile((hit.description ?? "") + "\n" + (hit.markdown ?? ""), linkedinUrl)) return 3;
+      if (resultMentionsFullName({ title: hit.title ?? "", description: "" }, name)) return 2;
+      return 1;
+    };
+    return priority(b) - priority(a);
+  }).slice(0, budget);
   const downloaded = await collectPages(needsFetch, retrieve, concurrency);
   const accessible = downloaded.flatMap(({ hit, body }) =>
     body ? [{ ...hit, markdown: body, description: hit.description }] : []);
