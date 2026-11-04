@@ -4,7 +4,8 @@ import { z } from "zod";
 import { getGateUser } from "../gate.server";
 import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
 import { reportFormat } from "./reports";
-import { HOMEPAGE_SHOWCASE, homepageShowcaseUrl } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepageShowcaseUrl, homepagePortraitUrl } from "./homepage-showcase";
+import { fetchLinkedInPhoto } from "./photo.functions";
 const safeId = z.string().min(1).max(140);
 
 /** Server-only lookup. An anonymous visitor presents a 256-bit capability
@@ -101,6 +102,20 @@ export const revokeIntelReportLink = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// A bounded server-side cache avoids re-fetching LinkedIn metadata for every
+// visitor when a legacy Mindprint has no saved portrait.
+const showcasePortraitCache = new Map<string, { url: string; until: number }>();
+async function resolveShowcasePortrait(linkedinUrl: string | undefined): Promise<string> {
+  if (!linkedinUrl) return "";
+  const now = Date.now();
+  const cached = showcasePortraitCache.get(linkedinUrl);
+  if (cached && cached.until > now) return cached.url;
+  const photoUrl = homepagePortraitUrl(await fetchLinkedInPhoto(linkedinUrl).catch(() => null));
+  if (showcasePortraitCache.size >= 100) showcasePortraitCache.delete(showcasePortraitCache.keys().next().value!);
+  showcasePortraitCache.set(linkedinUrl, { url: photoUrl, until: now + (photoUrl ? 24 : 1) * 60 * 60 * 1000 });
+  return photoUrl;
+}
+
 /** Only owner-approved public showcase reports are summarized here.
  * All lookups still validate the exact capability and revocation state. */
 export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).handler(async () => {
@@ -121,7 +136,7 @@ export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).ha
         ...fallback,
         name: subject.name || fallback.name,
         headline: [subject.role, subject.company].filter(Boolean).join(" · ").slice(0, 180),
-        photoUrl: subject.photoUrl?.startsWith("https://") ? subject.photoUrl : "",
+        photoUrl: homepagePortraitUrl(subject.photoUrl) || await resolveShowcasePortrait(subject.linkedinUrl),
       };
     } catch { return fallback; }
   }));
