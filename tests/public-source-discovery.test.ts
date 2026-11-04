@@ -7,27 +7,27 @@ import {
   normalizedPassage,
 } from "../src/lib/mindprint/public-source-discovery";
 
-const profile = "https://www.linkedin.com/in/thejosephtoney";
+const profile = "https://www.linkedin.com/in/compacthandle";
 
 describe("public professional source discovery", () => {
   it("canonicalizes the exact LinkedIn profile and rejects impersonator hosts", () => {
-    expect(linkedInProfileSlug(profile + "/?utm_source=x")).toBe("thejosephtoney");
-    expect(linkedInProfileSlug("linkedin.com/in/thejosephtoney")).toBe("thejosephtoney");
-    expect(linkedInProfileSlug("https://linkedin.com.evil.example/in/thejosephtoney")).toBe(null);
+    expect(linkedInProfileSlug(profile + "/?utm_source=x")).toBe("compacthandle");
+    expect(linkedInProfileSlug("linkedin.com/in/compacthandle")).toBe("compacthandle");
+    expect(linkedInProfileSlug("https://linkedin.com.evil.example/in/compacthandle")).toBe(null);
     expect(linkedInProfileSlug("javascript:alert(1)")).toBe(null);
     expect(linkedInProfileSlug("https://linkedin.com/company/aetheris")).toBe(null);
   });
   it("requires an exact published LinkedIn URL, not just the name or a namesake", () => {
     expect(citesExactLinkedInProfile("Joseph Toney is a business owner.", profile)).toBe(false);
-    expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/thejosephtoney.", profile)).toBe(true);
-    expect(citesExactLinkedInProfile('<a href="https://www.linkedin.com/in/thejosephtoney/">Profile</a>', profile)).toBe(true);
-    expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/thejosephtoney-2", profile)).toBe(false);
+    expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/compacthandle.", profile)).toBe(true);
+    expect(citesExactLinkedInProfile('<a href="https://www.linkedin.com/in/compacthandle/">Profile</a>', profile)).toBe(true);
+    expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/compacthandle-2", profile)).toBe(false);
     expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/joseph-toney", profile)).toBe(false);
   });
   it("adds pages explicitly linked to the exact profile, never generic name-only search hits", () => {
     const text = "Joseph Toney is the founder of Aetheris Technology and builds business systems for professional teams. " +
       "His public work includes organizational diagnostics, operations, and technology modernization. " +
-      "Professional LinkedIn profile: https://www.linkedin.com/in/thejosephtoney. " +
+      "Professional LinkedIn profile: https://www.linkedin.com/in/compacthandle. " +
       "The team works across operational handoffs and decision mapping.";
     const sources = linkedProfileWebSources([
       { url:"https://example.org/about",title:"About Joseph",markdown:text },
