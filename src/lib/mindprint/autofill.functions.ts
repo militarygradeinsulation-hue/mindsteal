@@ -213,6 +213,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const company = (hint.company ?? "").trim() || identity?.company || "";
     if (!identityNameUsable(person)) return empty("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.");
 
+    const photoPromise = slug ? fetchLinkedInPhoto(data.url).catch(() => null) : Promise.resolve(null);
     const t0 = Date.now();
     // Search general public sources first. LinkedIn is one candidate, not a
     // mandatory identity gate, and ordinary web discovery does not use Firecrawl.
@@ -324,10 +325,10 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       excerpts: [fallbackResearchExcerpt(doc)],
     });
     const attributedSources = triage.accepted.map(asSource);
-    const concise = (): AutofillResult => ({
+    const concise = async (): Promise<AutofillResult> => ({
       ok: true, name: searchName, role: parts[1] || "", company,
       headline: own?.title || "", about: "", posts: [],
-      searched: triage.examined, dossier: null, photoUrl: null,
+      searched: triage.examined, dossier: null, photoUrl: await photoPromise,
       sources: attributedSources, candidates, researchStats: stats,
     });
     if (!docs.length || !aiKey) return concise();
@@ -338,7 +339,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       // One bounded HTTPS metadata read; no extra Firecrawl or AI cost. Non-fatal.
       const [x, photoUrl] = await Promise.all([
         extract(docs.slice(0, 22), data.url, aiKey),
-        (slug ? fetchLinkedInPhoto(data.url) : Promise.resolve(null)).catch(() => null),
+        photoPromise,
       ]);
       console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
