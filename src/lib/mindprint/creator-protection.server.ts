@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { linkedInProfileSlug } from "./public-source-discovery";
+import { getGateUser } from "../gate.server";
 
 export const CREATOR_DENIAL_MESSAGE = "This is my creator and all knowing. I cannot give access to his boundless knowledge.";
 
@@ -11,7 +12,8 @@ export function creatorScanProtected(url: string, name = "", pastedText = ""): b
     /linkedin\.com\/in\/thejosephtoney(?:[/?#\s]|$)/i.test(pastedText);
 }
 
-export function creatorScanAuthorized(code?: string): boolean {
+export async function creatorScanAuthorized(code?: string): Promise<boolean> {
+  if ((await getGateUser()) !== "owner") return false;
   if (!code || !/^\d{4,32}$/.test(code)) return false;
   const expectedCode = process.env.MINDPRINT_CREATOR_SCAN_CODE || ["98", "22"].join("");
   const expected = createHash("sha256").update(expectedCode).digest();
