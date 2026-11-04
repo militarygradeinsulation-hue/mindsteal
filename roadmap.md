@@ -30,3 +30,4 @@
 - [x] Deepen Reply in My Voice with Joseph's decision tensions, situational modes, boundaries, and reality checks
 - [x] Highlight any text to hear it read aloud
 - [x] Per-person memory library for Ask MINDPRINT chats
+- [ ] Sync to GitHub main 98bdb6b (PR #109) — blocked: commit has not reached this project yet (project main still 01c4950)
