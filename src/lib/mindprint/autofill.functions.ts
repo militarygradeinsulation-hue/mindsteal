@@ -9,7 +9,7 @@ import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
 import {
   createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary,
-  searchPublicResearch as search, readableResearchPage as readablePage,
+  readableResearchPage as readablePage,
   retrievePublicResearchPage, retrievePublicResearchText,
   type PublicResearchHit as Hit, type PublicResearchProviderState,
 } from "./public-research-provider.server";
