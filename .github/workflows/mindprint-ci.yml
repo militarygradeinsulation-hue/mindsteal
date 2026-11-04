@@ -32,7 +32,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import urllib.request
-          urls = ["https://r.jina.ai/https://example.com/", "https://businessforensics.tech/"]
+          urls = ["https://r.jina.ai/https://example.com/", "https://r.jina.ai/https://www.linkedin.com/in/lisa-a-broderick/", "https://businessforensics.tech/"]
           for url in urls:
             try:
               with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"MindprintSmoke/1.0"}),timeout=18) as response:
