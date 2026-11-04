@@ -59,7 +59,7 @@ export async function discoverProfessionalSources(
       const index = next++;
       if (index >= queries.length) return;
       requests++;
-      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, false); }
+      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, true); }
       catch { rounds[index] = []; }
     }
   }));
