@@ -30,7 +30,12 @@ const SUFFIX_TOKENS = new Set(["mba", "cpa", "phd", "md", "esq", "jr", "sr", "ii
  * that just says "Lisa Broderick" — silently starving both discovery and triage. Drop a lone
  * middle-position single letter and any known suffix token; keep a real middle name as-is. */
 export function simplifySlugDerivedName(value: string): string {
-  const tokens = value.trim().split(/\s+/).filter(Boolean);
+  let tokens = value.trim().split(/\s+/).filter(Boolean);
+  // A separated marketing prefix such as "the-joseph-toney" is not part of
+  // the person's name. Remove it only when the remaining slug already has
+  // at least two explicit tokens; never split a compact handle like
+  // "thejosephtoney" into a guessed identity.
+  if (tokens.length >= 3 && tokens[0]?.toLowerCase() === "the") tokens = tokens.slice(1);
   if (tokens.length < 3) return tokens.join(" ");
   const kept = tokens.filter((t, i) => {
     const isEdge = i === 0 || i === tokens.length - 1;
