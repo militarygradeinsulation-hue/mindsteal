@@ -106,7 +106,7 @@ async function buildExample(slug: string): Promise<PublicExampleReport | null> {
     overall: model.overall.score, evidenceCount: model.evidenceCount,
   };
   return {
-    mp, report, retrieved: sources.length, attempted: specs.length,
+    mp, report, retrieved: sources.length, attempted: Math.max(sources.length, specs.length + (discovery?.searched ?? 0)),
     limitations: [
       ...(discovery?.dossier ? [] : ["The detailed investigative dossier could not be generated from public sources; the report uses the verified text signal model."]),
       ...(sources.length === 0 ? ["No readable page text was retrieved; the full report cannot yet be generated."] : []),
