@@ -10,6 +10,7 @@ import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escap
 import { paidAskReportUrl } from "./report-chat-context";
 import { savePublicMindprint, type PublicMindmapSave } from "./public-auto-save.server";
 import { parseContactPaste } from "./contact-paste";
+import { creatorScanProtected, creatorScanAuthorized, CREATOR_DENIAL_MESSAGE } from "./creator-protection.server";
 import { expandPublicMindprint } from "./public-expanded-intelligence";
 import { quotaDecision, quotaMessage, quotaRetrySeconds, type QuotaReason, type ScanMode } from "./public-scan-quota";
 
@@ -33,6 +34,7 @@ const scanInput = z.object({
   url: z.string().trim().max(500).optional().default(""),
   consent: z.literal(true),
   profileText: z.string().trim().max(10000).optional(),
+  creatorCode: z.string().max(32).optional(),
 });
 const checkoutInput = z.object({ id: uuid, email: emailAddress });
 function deliveryReady() {
@@ -127,6 +129,8 @@ export async function publicScan(request: Request): Promise<Response> {
   if (v.data.url && !url) return failure("Use a LinkedIn profile URL such as linkedin.com/in/username.", 422);
   if (!url && !contact.valid) return failure("Paste at least 16 characters of contact details (such as a name and job title), or enter a LinkedIn URL.", 422);
   if (suppliedText && suppliedText.length < 16) return failure("Please paste at least 16 characters of professional contact information.", 422);
+  if (creatorScanProtected(url || "", contact.name || "", suppliedText) && !creatorScanAuthorized(v.data.creatorCode))
+    return Response.json({ error: CREATOR_DENIAL_MESSAGE, code: "CREATOR_PROTECTED" }, { status: 403, headers: jsonHeaders });
   try {
     // Paste-only contacts are rate limited using a one-way digest, not a fabricated LinkedIn URL.
     const quotaIdentity = url || "provided:" + await digest(suppliedText.toLowerCase());
@@ -158,7 +162,7 @@ export async function publicScan(request: Request): Promise<Response> {
       result = fallbackFromText(url || "", suppliedText);
     } else {
       try {
-        const found = await runPublicSourceEnrichment(url!);
+        const found = await runPublicSourceEnrichment(url!, {}, v.data.creatorCode);
         result = found.ok && hasMatchingLinkedInSource(url!, found)
           ? found : referenceOnly(url!);
       } catch (e) {
