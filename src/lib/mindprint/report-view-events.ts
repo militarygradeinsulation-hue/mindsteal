@@ -30,3 +30,11 @@ export function preserveServerViews(incoming: ReportShare[], remote: ReportShare
   });
   return [...combined, ...remote.filter(share => !incoming.some(item => item.id === share.id))];
 }
+
+export function removeSelfMarkedView(share: ReportShare, viewerKey: string): ReportShare {
+  const original = share.viewEvents ?? [];
+  const kept = original.filter(event => event.viewerKey !== viewerKey);
+  const removed = original.length - kept.length;
+  if (!removed) return share;
+  return { ...share, viewEvents: kept, viewCount: Math.max(0, (share.viewCount ?? original.length) - removed), lastViewedAt: kept.at(-1)?.at };
+}
