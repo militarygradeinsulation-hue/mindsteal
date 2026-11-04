@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getGateUser } from "../gate.server";
 import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
 import { reportFormat } from "./reports";
-import { HOMEPAGE_SHOWCASE, homepageShowcaseUrl, homepagePortraitUrl, verifiedExamplePortrait } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepageShowcaseUrl, homepagePortraitUrl, verifiedExamplePortraitSources } from "./homepage-showcase";
 import { fetchLinkedInPhoto } from "./photo.functions";
 const safeId = z.string().min(1).max(140);
 
@@ -121,7 +121,7 @@ async function resolveShowcasePortrait(linkedinUrl: string | undefined): Promise
 export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const rows = await Promise.all(HOMEPAGE_SHOWCASE.map(async item => {
-    const fallback = { id: item.id, url: homepageShowcaseUrl(item.token), name: "Mindprint report", headline: "", photoUrl: "", fallbackPhotoUrl: "" };
+    const fallback = { id: item.id, url: homepageShowcaseUrl(item.token), name: "Mindprint report", headline: "", photoUrl: "", fallbackPhotoUrl: "", portraitSources: [] as string[] };
     const owner = ownerFromShareToken(item.token);
     if (!owner) return fallback;
     try {
@@ -133,14 +133,19 @@ export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).ha
       if (!match) return fallback;
       const subject = publicSharePerson(match.person).subject;
       const savedPhoto = homepagePortraitUrl(subject.photoUrl);
-      const verifiedPhoto = verifiedExamplePortrait(subject.name, subject.company, subject.headline);
-      const primaryPhoto = savedPhoto || verifiedPhoto || await resolveShowcasePortrait(subject.linkedinUrl);
+      const knownPhotos = verifiedExamplePortraitSources(subject.name, subject.company, subject.headline, subject.linkedinUrl);
+      const discoveredPhoto = savedPhoto || knownPhotos.length ? "" : await resolveShowcasePortrait(subject.linkedinUrl);
+      // The four public report cards retain their original saved photos but can
+      // cycle through the verified editorial portraits when a source breaks.
+      // Never attach a public-figure photo to a different, unverified identity.
+      const photos = [...new Set([savedPhoto, ...knownPhotos, discoveredPhoto].filter(Boolean))];
       return {
         ...fallback,
         name: subject.name || fallback.name,
         headline: [subject.role, subject.company].filter(Boolean).join(" · ").slice(0, 180),
-        photoUrl: primaryPhoto,
-        fallbackPhotoUrl: savedPhoto && verifiedPhoto !== savedPhoto ? verifiedPhoto : "",
+        photoUrl: photos[0] || "",
+        fallbackPhotoUrl: photos[1] || "",
+        portraitSources: photos,
       };
     } catch { return fallback; }
   }));
