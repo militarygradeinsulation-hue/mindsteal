@@ -9,6 +9,7 @@ export type ResearchHit = { url: string; title?: string; description?: string; m
 export type ResearchAttribution = "exact_linkedin" | "links_exact_linkedin" | "name_and_company" | "name_and_url";
 export type ResearchDocument = {
   url: string; title: string; text: string; attribution: ResearchAttribution; score: number;
+  evidenceClass?: "page" | "search_excerpt";
 };
 export type ResearchSelection = {
   analyzed: ResearchDocument[]; pending: ResearchHit[];
@@ -121,7 +122,7 @@ export function classifyResearchHit(
   ) {
     attribution = "name_and_url"; score = 60;
   } else return null;
-  return { url, title, text, attribution, score };
+  return { url, title, text, attribution, score, evidenceClass: "page" };
 }
 export function selectResearchDocuments(
   hits: ResearchHit[], linkedInUrl: string, name: string, company: string, maxDocs = 22,

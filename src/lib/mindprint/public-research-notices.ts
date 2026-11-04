@@ -24,6 +24,9 @@ export function researchProviderNotices(
   } else if (!result.sources.length && summary.failures.rate_limited) {
     notices.push("Scanning is temporarily rate-limited. Try again later or add professional source text.");
   }
+  if ((result.researchStats?.searchExcerpts ?? 0) > 0) {
+    notices.push("Some blocked pages were retained as attributable search excerpts. They support factual identity and professional background only, not behavioral or personality claims.");
+  }
   if (options.includeProvider && summary.diagnostics.some(item =>
     item.route === "lovable_managed" && item.outcome === "success")) {
     notices.push("Lovable's scanning connection was used for this research.");
