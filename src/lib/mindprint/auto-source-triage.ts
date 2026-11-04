@@ -111,6 +111,14 @@ export async function triagePublicSources(args: {
   }
 
   const accepted: ResearchDocument[] = [], review: ResearchHit[] = [];
+  // A search listing for the exact supplied LinkedIn URL can corroborate the
+  // professional's public name. Together with a separate biography whose
+  // title AND path match that name, this supports importing contextual
+  // background (not claiming that the subject authored the page).
+  const confirmedProfileName = !!linkedInProfileSlug(linkedinUrl) && resolved.some(hit =>
+    linkedInProfileSlug(hit.url) === linkedInProfileSlug(linkedinUrl) &&
+    resultMentionsFullName({ title: hit.title || "", description: hit.description || "" }, name)
+  );
   const sorted = [...bodies.values()];
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
@@ -119,7 +127,8 @@ export async function triagePublicSources(args: {
     // A name in an unrelated directory footer and an employer somewhere in
     // a long page do not establish authorship. Require the subject in title
     // for employer-corroborated automatic inclusion.
-    if (match && (direct || (match.attribution === "name_and_company" && titleNameMatch)))
+    if (match && (direct || (match.attribution === "name_and_company" && titleNameMatch) ||
+        (match.attribution === "name_and_url" && confirmedProfileName && titleNameMatch)))
       accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
   }
