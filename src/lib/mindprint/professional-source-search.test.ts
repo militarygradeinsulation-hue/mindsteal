@@ -40,7 +40,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     expect(result).toMatchObject({ requests: 12, provider: "firecrawl" });
     expect(result.hits).toHaveLength(1);
     expect(peak).toBe(4);
-    for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, false]);
+    for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
   });
 
   it("keeps the richest bounded body and provider provenance while discarding unsafe URLs", async () => {
