@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutGrid, ScanLine, Users, Building2, ChartNoAxesCombined, CalendarCheck, MessageSquareText, Theater, Database,
-  FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon,
+  FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon, Inbox,
 } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useStore, hydrateStore } from "@/lib/mindprint/store";
@@ -15,6 +15,7 @@ export const NAV = [
   { to: "/council", label: "Intelligence Council", icon: Users },
   { to: "/scan", label: "New Scan", icon: ScanLine },
   { to: "/mindprints", label: "Mindprints", icon: Users },
+  { to: "/leads", label: "Public Leads", icon: Inbox },
   { to: "/accounts", label: "Accounts", icon: Building2 },
   { to: "/companies", label: "Company Mindprint", icon: Building2 },
   { to: "/compare", label: "Visual Intelligence", icon: ChartNoAxesCombined },

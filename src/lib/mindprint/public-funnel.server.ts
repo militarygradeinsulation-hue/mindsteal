@@ -33,6 +33,10 @@ const scanInput = z.object({
   url: z.string().trim().max(500).optional().default(""),
   consent: z.literal(true),
   profileText: z.string().trim().max(10000).optional(),
+  fullName: z.string().trim().min(2).max(120).optional(),
+  email: emailAddress.optional(),
+  company: z.string().trim().max(160).optional(),
+  phone: z.string().trim().max(60).optional(),
 });
 const checkoutInput = z.object({ id: uuid, email: emailAddress });
 function deliveryReady() {
@@ -122,13 +126,32 @@ export async function publicScan(request: Request): Promise<Response> {
   if (!v.success) return failure("Provide an authorized LinkedIn URL or contact summary and confirm permission.", 422);
   const suppliedText = v.data.profileText?.trim() || "";
   const contact = parseContactPaste(suppliedText);
+  const leadName = v.data.fullName?.trim() || contact.name || "";
+  const leadCompany = v.data.company?.trim() || contact.company || "";
+  const leadEmail = v.data.email?.trim().toLowerCase() || "";
+  const leadPhone = v.data.phone?.trim() || "";
   const url = v.data.url
     ? normalizeLinkedIn(v.data.url)
     : contact.linkedinUrl;
   if (v.data.url && !url) return failure("Use a LinkedIn profile URL such as linkedin.com/in/username.", 422);
   if (!url && !contact.valid) return failure("Paste at least 16 characters of contact details (such as a name and job title), or enter a LinkedIn URL.", 422);
   if (suppliedText && suppliedText.length < 16) return failure("Please paste at least 16 characters of professional contact information.", 422);
+  let leadId: string | null = null;
   try {
+    if (leadEmail && leadName) {
+      const inserted = await supabaseAdmin.from("mindprint_public_leads").insert({
+        full_name: leadName,
+        email: leadEmail,
+        company: leadCompany || null,
+        phone: leadPhone || null,
+        linkedin_url: url || null,
+        input_mode: url ? "url" : "paste",
+        profile_text: suppliedText || null,
+        scan_status: "submitted",
+      }).select("id").single();
+      if (inserted.error || !inserted.data?.id) throw new Error("Lead intake could not be saved.");
+      leadId = inserted.data.id;
+    }
     // Paste-only contacts are rate limited using a one-way digest, not a fabricated LinkedIn URL.
     const quotaIdentity = url || "provided:" + await digest(suppliedText.toLowerCase());
     const quotaMode: ScanMode = suppliedText ? "provided_text" : "public_lookup";
@@ -159,7 +182,7 @@ export async function publicScan(request: Request): Promise<Response> {
       result = fallbackFromText(url || "", suppliedText);
     } else {
       try {
-        const found = await runPublicSourceEnrichment(url!);
+        const found = await runPublicSourceEnrichment(url!, { name: leadName, company: leadCompany });
         result = found.ok && hasMatchingLinkedInSource(url!, found)
           ? found : referenceOnly(url!, found.researchStats);
       } catch (e) {
@@ -171,6 +194,15 @@ export async function publicScan(request: Request): Promise<Response> {
     const now = new Date().toISOString();
     const report = createPublicReport(id, url || "", result, now);
     const intelligence = expandPublicMindprint(url || "", result, now);
+    if (leadId) {
+      const leadUpdate = await supabaseAdmin.from("mindprint_public_leads").update({
+        updated_at: now,
+        scan_status: report.preview.unlockEligible ? "completed" : "limited",
+        scan_preview: report.preview,
+        source_count: report.preview.sourceCount,
+      }).eq("id", leadId);
+      if (leadUpdate.error) console.error("mindprint lead result update", leadUpdate.error);
+    }
     // The public homepage and third-party embed share exactly one source-aware
     // scan flow. The server (never the browser) saves reviewed-flagged records
     // to the owner's existing cloud Mindprint vault.
@@ -205,6 +237,7 @@ export async function publicScan(request: Request): Promise<Response> {
         map: savedMindprint?.map ?? null,
         saved: savedMindprint?.saved ?? false,
         saveMessage: savedMindprint?.saveMessage ?? "Preview generated; no save was confirmed.",
+        leadCaptured: Boolean(leadId),
       });
     }
     const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
@@ -217,10 +250,22 @@ export async function publicScan(request: Request): Promise<Response> {
     }
     return ok({ preview: report.preview, intelligence, checkoutReady: deliveryReady(), priceCents: PRICE_CENTS,
       map: savedMindprint?.map ?? null, saved: savedMindprint?.saved ?? false,
-      saveMessage: savedMindprint?.saveMessage ?? "Preview generated; no save was confirmed." });
+      saveMessage: savedMindprint?.saveMessage ?? "Preview generated; no save was confirmed.",
+      leadCaptured: Boolean(leadId) });
   } catch (e) {
     console.error("public scan", e);
-    return failure("The scan could not be completed. Please try again.", 503);
+    if (leadId) {
+      try {
+        await supabaseAdmin.from("mindprint_public_leads").update({
+          updated_at: new Date().toISOString(),
+          scan_status: "failed",
+          notes: "Automatic scan did not complete; lead retained for manual review.",
+        }).eq("id", leadId);
+      } catch { /* lead already captured; do not mask the scan failure */ }
+    }
+    return failure(leadId
+      ? "Your information was saved for review, but the automatic scan did not complete. Connect with us and we will review it manually."
+      : "The scan could not be completed. Please try again.", 503);
   }
 }
 async function stripe(path: string, init?: RequestInit): Promise<CheckoutSession> {

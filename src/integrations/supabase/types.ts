@@ -59,6 +59,60 @@ export type Database = {
         }
         Relationships: []
       }
+      mindprint_public_leads: {
+        Row: {
+          id: string
+          created_at: string
+          updated_at: string
+          status: string
+          full_name: string
+          email: string
+          company: string | null
+          phone: string | null
+          linkedin_url: string | null
+          input_mode: string
+          profile_text: string | null
+          scan_status: string
+          scan_preview: Json | null
+          source_count: number | null
+          notes: string | null
+        }
+        Insert: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          status?: string
+          full_name: string
+          email: string
+          company?: string | null
+          phone?: string | null
+          linkedin_url?: string | null
+          input_mode: string
+          profile_text?: string | null
+          scan_status?: string
+          scan_preview?: Json | null
+          source_count?: number | null
+          notes?: string | null
+        }
+        Update: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          status?: string
+          full_name?: string
+          email?: string
+          company?: string | null
+          phone?: string | null
+          linkedin_url?: string | null
+          input_mode?: string
+          profile_text?: string | null
+          scan_status?: string
+          scan_preview?: Json | null
+          source_count?: number | null
+          notes?: string | null
+        }
+        Relationships: []
+      }
       mindprint_public_orders: {
         Row: {
           access_token_hash: string | null
