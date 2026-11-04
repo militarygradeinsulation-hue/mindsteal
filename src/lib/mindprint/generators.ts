@@ -7,6 +7,14 @@ import { splitSentences } from "./extract";
 const lean = (m: Model, key: string) => m.spectrum.find((s) => s.key === key)?.position ?? 50;
 const topProof = (m: Model, n = 3) => m.proof.filter((p) => p.strength > 0).slice(0, n).map((p) => p.label);
 const topic = (m: Model, i = 0) => m.attention.terms[i]?.term ?? "their recent focus";
+// Decision traits read "Likely/Possible <option>" (or "Not observed" / "Mixed").
+// Only an evidenced, non-mixed lean toward the option triggers adaptation.
+const traitLeans = (m: Model, label: string, option: RegExp) => {
+  const value = m.decisionTraits.find((d) => d.label === label)?.value ?? "";
+  return /^(likely|possible)\s/i.test(value) && option.test(value);
+};
+export const leansRiskManaged = (m: Model) => traitLeans(m, "Risk posture", /risk-managed|cautio/i);
+export const leansImplementationFocused = (m: Model) => traitLeans(m, "Implementation concern", /implementation-focused|rollout|implement/i);
 
 export interface StrategyItem { title: string; items: string[]; claim?: Claim }
 
@@ -21,7 +29,7 @@ export function goalStrategy(goal: Goal, m: Model, mp: Mindprint): StrategyItem[
       { title: "Meeting opening", items: [data ? `Open with one quantified result relevant to ${topic(m)}.` : `Open with the customer problem in a short story, then the result.`, concise ? "State the purpose and time box in the first 30 seconds." : "Give context before the ask."], claim: m.spectrum[3].claim },
       { title: "Discovery questions", items: [`What does success look like for ${pri?.label.toLowerCase() ?? "this initiative"} in the next two quarters?`, "Who owns the rollout on your side, and what has derailed past implementations?", "Which metric would you use to decide whether a pilot worked?"], claim: pri },
       { title: "Proof format", items: [`Lead with: ${proof}.`, "Bring a customer reference willing to take a call."], claim: m.proof[0]?.claim },
-      { title: "Likely objections", items: [risk?.value === "Cautious" ? "Implementation risk and disruption to current operations." : "Whether this is strategic enough to prioritize now.", "Unclear ownership of outcomes on the vendor side.", data ? "Missing or soft ROI numbers." : "Lack of alignment with team priorities."], claim: risk?.claim },
+      { title: "Likely objections", items: [leansRiskManaged(m) ? "Implementation risk and disruption to current operations." : "Whether this is strategic enough to prioritize now.", "Unclear ownership of outcomes on the vendor side.", data ? "Missing or soft ROI numbers." : "Lack of alignment with team priorities."], claim: risk?.claim },
       { title: "Next-step style", items: [m.proof.find((p) => p.key === "proof.pilot" && p.strength > 40) ? "Propose a scoped pilot with pre-agreed success metrics." : "Propose a working session with their operators.", "Confirm owner, date and the decision metric before leaving."] },
     ],
     Recruit: [
@@ -178,7 +186,7 @@ export function meetingBrief(m: Model, mp: Mindprint, aboutMe: string) {
       "Who else needs to be comfortable before this moves forward?",
     ],
     opening: m.timing[0] ? `Acknowledge the ${m.timing[0].label.toLowerCase()} and connect it to a specific priority.` : `Open with their recurring theme: ${topic(m)}.`,
-    objections: [m.decisionTraits[2].value === "Cautious" ? "Implementation risk" : "Strategic priority", "Ownership and accountability", data ? "ROI evidence quality" : "Team alignment"],
+    objections: [leansRiskManaged(m) ? "Implementation risk" : "Strategic priority", "Ownership and accountability", data ? "ROI evidence quality" : "Team alignment"],
     nextStep: m.proof.find((p) => p.key === "proof.pilot")?.strength ? "Scoped pilot with a pre-agreed success metric and named owners." : "Follow-up working session with the people who would use it.",
     aboutMe,
   };
@@ -196,7 +204,7 @@ export function simulateReply(userText: string, m: Model, mp: Mindprint, c: SimC
   if (data && !hasNum) { replies.push(c.skepticism > 60 ? "That's a claim. Where's the number?" : "Can you put a number on that?"); flags.push("no-evidence"); coaching.push("No quantified evidence — this counterpart's observed pattern favors data."); }
   if ((concise || c.brevity > 60) && words > 60) { replies.push(c.timePressure > 60 ? "I have five minutes. Bottom line?" : "Let's tighten this up — what's the headline?"); flags.push("too-long"); coaching.push(`Message was ${words} words; observed average sentence length is ${m.language.avgSentenceLength}.`); }
   if (/revolution|game.?chang|cutting.?edge|transform|AI-powered/i.test(userText) && m.friction.some((f) => f.label === "Excessive hype")) { replies.push("I've heard 'transformation' from every vendor this year. What actually changes on Monday?"); flags.push("hype"); coaching.push("Hype language triggered friction."); }
-  if (/rollout|implement|week|owner|own/i.test(userText) && m.decisionTraits[5].value === "High") { replies.push("Good — who on your side owns it when it breaks?"); coaching.push("Good cue: implementation ownership is a recurring concern."); }
+  if (/rollout|implement|week|owner|own/i.test(userText) && leansImplementationFocused(m)) { replies.push("Good — who on your side owns it when it breaks?"); coaching.push("Good cue: implementation ownership is a recurring concern."); }
   if (/\?/.test(userText)) coaching.push("Asking a question keeps discovery open — good.");
   if (c.technicalDepth > 60 && m.thinking.find((t) => t.key === "think.systems")?.strength) replies.push("Walk me through the architecture. What are the failure modes?");
   if (!replies.length) {
