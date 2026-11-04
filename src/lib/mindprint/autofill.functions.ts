@@ -319,6 +319,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         }
         return retrievePublicResearchText(pageUrl, ring);
       },
+      // Firecrawl refuses every LinkedIn page; the exact profile above is
+      // reused, other LinkedIn posts keep only their search preview.
+      skipRetrieval: pageUrl => isLinkedInHost(pageUrl) && !(slug && linkedInProfileSlug(pageUrl) === slug),
       budget: 20, maxDocs: 35, concurrency: 4,
     });
     const candidates: SearchCandidate[] = triage.review
