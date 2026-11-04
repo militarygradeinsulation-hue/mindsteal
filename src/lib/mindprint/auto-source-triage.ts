@@ -148,8 +148,15 @@ export async function triagePublicSources(args: {
     if (!url || acceptedUrls.has(url)) continue;
     const snippet = [hit.title, hit.description].filter(Boolean).join("\n").replace(/\s+/g, " ").trim();
     if (snippet.length < 55) continue;
-    const match = classifyResearchHit({ ...hit, markdown: snippet }, linkedinUrl, name, company);
+    let match = classifyResearchHit({ ...hit, markdown: snippet }, linkedinUrl, name, company);
     const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
+    const compact = (value: string) => value.toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const factualDirectoryMatch = !match && confirmedProfileName && resultMentionsFullName(hit, name) &&
+      !!company && compact(snippet).includes(compact(company));
+    if (factualDirectoryMatch) match = {
+      url, title: (hit.title || url).slice(0, 170), text: snippet.slice(0, 1200),
+      attribution: "name_and_company", score: 40, evidenceClass: "search_excerpt",
+    };
     const direct = match?.attribution === "exact_linkedin" || match?.attribution === "linkedin_post" || match?.attribution === "links_exact_linkedin";
     const strongContext = match?.attribution === "name_and_company" && (titleNameMatch || confirmedProfileName);
     if (!match || (!direct && !strongContext)) continue;
