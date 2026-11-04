@@ -271,7 +271,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         ? googleProfessionalSearch(person, company, slug).catch(() => ({ hits: [], requests: 0 }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0 }),
     ]);
-    const googleHits = [...googleSeed.hits, ...googleNamed.hits];
+    const googleHits: Hit[] = [...googleSeed.hits, ...googleNamed.hits].map(hit => ({ ...hit }));
     const googleUrls = new Set(googleHits.map(hit => publicResearchUrl(hit.url)).filter(Boolean));
     const exactListing = exactIdentityHit ??
       (slug ? googleHits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined) ??
