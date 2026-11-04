@@ -16,6 +16,7 @@ import {
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
 import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./public-search-candidates";
+import { googleProfessionalSearch, googleSourceSearchConfigured } from "./google-public-search.server";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
@@ -177,7 +178,14 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     let identityQueries = 0;
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
-    let identityName = suppliedName || exactProfileName(directProfile?.title, directProfile?.markdown) || "";
+    const googleSeed = slug && googleSourceSearchConfigured()
+      ? await googleProfessionalSearch(suppliedName || slugName, hint.company ?? "", slug).catch(() => ({ hits: [], requests: 0 }))
+      : { hits: [] as Hit[], requests: 0 };
+    const googleExact = slug ? googleSeed.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined;
+    exactIdentityHit = googleExact ?? exactIdentityHit;
+    let identityName = suppliedName ||
+      exactProfileName(directProfile?.title, directProfile?.markdown) ||
+      exactProfileName(googleExact?.title, googleExact?.description) || "";
     // Search the exact submitted LinkedIn URL as a web query. This recreates
     // the reliable "paste the LinkedIn URL into Google" behavior without
     // depending on LinkedIn allowing its profile page to be scraped.
@@ -255,10 +263,19 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const t0 = Date.now();
     // Use the same Firecrawl/Lovable credential state for discovery and reads.
     // Search results are leads; identity corroboration still gates evidence.
-    const discovery = await discoverProfessionalSources(person, company, ring).catch(() => ({
-      hits: [], requests: 0, provider: "none" as const,
-    }));
-    const exactListing = exactIdentityHit ?? (slug ? discovery.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined);
+    const [discovery, googleNamed] = await Promise.all([
+      discoverProfessionalSources(person, company, ring).catch(() => ({
+        hits: [], requests: 0, provider: "none" as const,
+      })),
+      googleSourceSearchConfigured()
+        ? googleProfessionalSearch(person, company, slug).catch(() => ({ hits: [], requests: 0 }))
+        : Promise.resolve({ hits: [] as Hit[], requests: 0 }),
+    ]);
+    const googleHits: Hit[] = [...googleSeed.hits, ...googleNamed.hits].map(hit => ({ ...hit }));
+    const googleUrls = new Set(googleHits.map(hit => publicResearchUrl(hit.url)).filter(Boolean));
+    const exactListing = exactIdentityHit ??
+      (slug ? googleHits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined) ??
+      (slug ? discovery.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined);
     const profilePage = richestProfilePage(resolvedProfile, exactListing);
     const profileHit: Hit | undefined = slug ? {
       ...(profilePage ?? exactListing), url: data.url,
@@ -271,9 +288,10 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "")
       .split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const searchName = person;
-    console.log("[autofill] Firecrawl/Lovable discovery " + (Date.now() - t0) + "ms, hits=" + discovery.hits.length + ", queries=" + discovery.requests);
+    console.log("[autofill] discovery " + (Date.now() - t0) + "ms, firecrawlHits=" + discovery.hits.length + ", googleHits=" + googleHits.length + ", queries=" + (discovery.requests + googleSeed.requests + googleNamed.requests));
     const allHits = [
       ...liHits,
+      ...googleHits,
       ...discovery.hits,
     ].map(hit => {
       // Keep the richest validated exact-profile body. A provider can return a
@@ -310,7 +328,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         title: (h.title || "Uncertain public page").slice(0, 160),
         snippet: (h.description || "").slice(0, 300),
         platform: platformForPublicUrl(h.url) || "Web",
-        provider: "firecrawl" as const,
+        provider: googleUrls.has(publicResearchUrl(h.url)) ? "google" as const : "firecrawl" as const,
         identityStatus: "unverified" as const,
       }));
     const docs = triage.accepted.map(d => ({
@@ -323,7 +341,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       attributed: docs.length,
       forReview: candidates.length,
       analyzed: docs.length,
-      queries: discovery.requests + identityQueries,
+      queries: discovery.requests + googleSeed.requests + googleNamed.requests + identityQueries,
       autoAdded: triage.autoAdded,
       excluded: triage.excluded,
       retrieved: triage.retrieved + Number(!!directProfile && !profileAttemptCountedByTriage),
