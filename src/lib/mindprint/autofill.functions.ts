@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
-import { aetherisCrawlConfigured, aetherisCrawlText } from "./aetheris-crawl.server";
+import { aetherisCrawlText } from "./aetheris-crawl.server";
 import { readPublicPageFallback } from "./public-reader.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedProfileWebSources } from "./public-source-discovery";
-import { publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
+import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
 import { googleProfessionalSearch, toPublicResearchCandidates, googleSourceSearchConfigured, identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
 
@@ -207,7 +207,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       "No public discovery provider is configured. Add a Brave Search API key or an existing Google search configuration. Aetheris Crawl can extract pages once discovered.");
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
     const slug = m ? decodeURIComponent(m[1]) : "";
-    const slugName = slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim();
+    const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     // Resolve the exact LinkedIn public listing before assuming a slug is a
     // name. This one cheap search also powers web-wide research automatically.
@@ -312,7 +312,11 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       retrieved: triage.retrieved,
       inaccessible: triage.inaccessible,
       attempted: triage.attempted,
-      extractorConfigured: aetherisCrawlConfigured() || ring.keys.length > 0,
+      // Aetheris Crawl and Firecrawl are optional paid stages, but retrievePublicResearchText()
+      // always falls back to the free, unconfigured public-page reader — extraction is never
+      // actually unavailable, so reporting it as unconfigured misleads whoever is debugging a
+      // zero-source scan into chasing the wrong fix.
+      extractorConfigured: true,
     };
     console.log("[autofill] automatic source triage", JSON.stringify(stats));
     // Retain actual excerpts when structured synthesis is unavailable. Source

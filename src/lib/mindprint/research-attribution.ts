@@ -20,6 +20,25 @@ export function usableProfessionalName(value: string): boolean {
   const v = norm(value);
   return v.length > 4 && v.split(" ").length >= 2 && !ignored.has(v) && !/^[0-9]+$/.test(v);
 }
+// Credential/suffix tokens LinkedIn slugs sometimes carry (e.g. "lisa-broderick-mba").
+const SUFFIX_TOKENS = new Set(["mba", "cpa", "phd", "md", "esq", "jr", "sr", "ii", "iii", "iv", "pe", "cfa", "pmp", "cissp", "rn", "dds", "dvm", "cfp", "cpc", "shrm", "cisa", "cism"]);
+/** A name derived from a URL slug (not typed by a user or read from a page's own displayed
+ * title) is the least trustworthy identity source we have, yet it is used verbatim as a quoted
+ * search phrase AND as a required substring for every corroboration check downstream. A bare
+ * middle initial or trailing credential picked up from the slug ("lisa-a-broderick",
+ * "lisa-broderick-mba") then makes that exact-phrase requirement fail against ordinary prose
+ * that just says "Lisa Broderick" — silently starving both discovery and triage. Drop a lone
+ * middle-position single letter and any known suffix token; keep a real middle name as-is. */
+export function simplifySlugDerivedName(value: string): string {
+  const tokens = value.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 3) return tokens.join(" ");
+  const kept = tokens.filter((t, i) => {
+    const isEdge = i === 0 || i === tokens.length - 1;
+    const suffix = SUFFIX_TOKENS.has(t.toLowerCase());
+    return isEdge ? !suffix : t.length > 1 && !suffix;
+  });
+  return (kept.length >= 2 ? kept : tokens).join(" ");
+}
 export function usableCompany(value: string): boolean {
   const v = norm(value);
   return v.length >= 4 && !ignored.has(v) &&
