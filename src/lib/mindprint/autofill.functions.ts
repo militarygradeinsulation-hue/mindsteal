@@ -4,6 +4,7 @@ import { aetherisCrawlText } from "./aetheris-crawl.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
+import { evidenceOnlyDossier, explicitProfessionalBackground } from "./explicit-background";
 import { linkedProfileWebSources } from "./public-source-discovery";
 import { publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
@@ -200,6 +201,10 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}): Promise<AutofillResult> {
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
+    // Independent of the AI gateway and source-extraction outcomes.
+    const photoPromise = /linkedin\.com\/in\//i.test(data.url)
+      ? fetchLinkedInPhoto(data.url).catch(() => null)
+      : Promise.resolve(null);
     if (!ring.keys.length && !freeDiscoveryConfigured()) return empty(
       "No public discovery provider is configured. Add a Brave Search API key or an existing Google search configuration. Aetheris Crawl can extract pages once discovered.");
     const m = data.url.match(/linkedin\.com\/in\/([^/?#]+)/i);
@@ -324,10 +329,11 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       excerpts: [fallbackResearchExcerpt(doc)],
     });
     const attributedSources = triage.accepted.map(asSource);
-    const concise = (): AutofillResult => ({
+    const concise = async (): Promise<AutofillResult> => ({
       ok: true, name: searchName, role: parts[1] || "", company,
       headline: own?.title || "", about: "", posts: [],
-      searched: triage.examined, dossier: null, photoUrl: null,
+      searched: triage.examined, dossier: docs.length ? evidenceOnlyDossier(docs, data.url) : null,
+      photoUrl: await photoPromise,
       sources: attributedSources, candidates, researchStats: stats,
     });
     if (!docs.length || !aiKey) return concise();
@@ -338,7 +344,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       // One bounded HTTPS metadata read; no extra Firecrawl or AI cost. Non-fatal.
       const [x, photoUrl] = await Promise.all([
         extract(docs.slice(0, 22), data.url, aiKey),
-        (slug ? fetchLinkedInPhoto(data.url) : Promise.resolve(null)).catch(() => null),
+        photoPromise,
       ]);
       console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
@@ -369,11 +375,14 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       const evCount = letters.reduce((s, l) => s + l.evidence.length, 0);
       const mbtiConf = letters.length === 4 ? Math.round(Math.min(x.mbti.confidence, ...letters.map((l) => l.confidence), 30 + evCount * 5, 75)) : 0;
 
+      const background = explicitProfessionalBackground(docs);
+      const supported = (value: string, index: number) => !!docs[index] && !!value.trim() &&
+        norm(docs[index].text).includes(norm(value));
       const dossier: Dossier = {
         generatedAt: new Date().toISOString(),
         summary: x.summary, location: x.location,
-        education: x.education.filter((e) => e.school && !irrelevant.has(e.source)).map((e) => ({ school: e.school, detail: e.detail, years: e.years, sourceUrl: urlOf(e.source) })),
-        career: x.career.filter((c) => c.organization && !irrelevant.has(c.source)).map((c) => ({ organization: c.organization, title: c.title, years: c.years, sourceUrl: urlOf(c.source) })),
+        education: [...x.education.filter((e) => !irrelevant.has(e.source) && supported(e.school, e.source)).map((e) => ({ school: e.school, detail: supported(e.detail, e.source) ? e.detail : "", years: supported(e.years, e.source) ? e.years : "", sourceUrl: urlOf(e.source) })), ...background.education].filter((e, i, arr) => arr.findIndex(x => norm(x.school) === norm(e.school)) === i),
+        career: [...x.career.filter((c) => !irrelevant.has(c.source) && supported(c.organization, c.source)).map((c) => ({ organization: c.organization, title: supported(c.title, c.source) ? c.title : "", years: supported(c.years, c.source) ? c.years : "", sourceUrl: urlOf(c.source) })), ...background.career].filter((c, i, arr) => arr.findIndex(x => norm(x.organization + x.title) === norm(c.organization + c.title)) === i),
         businesses: x.businesses.filter((b) => b.name && !irrelevant.has(b.source)).map((b) => ({ name: b.name, relationship: b.relationship, description: b.description, url: linkOk(b.url) ? b.url : "", sourceUrl: urlOf(b.source) })),
         links: [...(slug ? [{ platform: "LinkedIn", url: data.url, note: "Provided" }] : []), ...x.links.filter((l) => linkOk(l.url) && !/linkedin\.com\/in\//i.test(l.url))],
         topics: x.topics.slice(0, 12),
