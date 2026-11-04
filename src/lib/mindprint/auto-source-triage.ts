@@ -27,6 +27,7 @@ export type SourceTriage = {
   inaccessible: number;
   ambiguous: number;
   attempted: number;
+  searchExcerpts: number;
 };
 
 const canonical = (input: string): string | null => {
@@ -80,8 +81,8 @@ export async function triagePublicSources(args: {
 
   const resolved = [...distinct.values()];
   // Content that the search provider already scraped can be considered
-  // immediately; a search snippet on its own should not be treated as a
-  // readable page. No automatic source is added without a real page extract.
+  // immediately. Search-result snippets remain lower-confidence factual
+  // evidence and are used only as a fallback when a second page fetch fails.
   const ready = resolved.filter(hit => adequate(hit.markdown));
   // Search engines do not rank for identity confidence. Always try the exact
   // submitted profile and corroborated biographies before unrelated mentions.
@@ -111,6 +112,8 @@ export async function triagePublicSources(args: {
   }
 
   const accepted: ResearchDocument[] = [], review: ResearchHit[] = [];
+  const searchExcerptDocs: ResearchDocument[] = [];
+  const failedFetchHits = downloaded.filter(({ body }) => !body).map(({ hit }) => hit);
   // A search listing for the exact supplied LinkedIn URL can corroborate the
   // professional's public name. Together with a separate biography whose
   // title AND path match that name, this supports importing contextual
@@ -132,7 +135,31 @@ export async function triagePublicSources(args: {
       accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
   }
-  accepted.sort((a, b) => b.score - a.score || b.text.length - a.text.length);
+
+  // If a page itself is blocked, retain a strongly attributed search excerpt
+  // instead of collapsing the scan to zero. These excerpts are factual
+  // discovery evidence only; downstream behavioral synthesis must not treat
+  // them as authored page text.
+  const acceptedUrls = new Set(accepted.map(doc => canonical(doc.url)));
+  for (const hit of failedFetchHits) {
+    const url = canonical(hit.url);
+    if (!url || acceptedUrls.has(url)) continue;
+    const snippet = [hit.title, hit.description].filter(Boolean).join("\n").replace(/\s+/g, " ").trim();
+    if (snippet.length < 55) continue;
+    const match = classifyResearchHit({ ...hit, markdown: snippet }, linkedinUrl, name, company);
+    const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
+    const direct = match?.attribution === "exact_linkedin" || match?.attribution === "links_exact_linkedin";
+    const strongContext = match?.attribution === "name_and_company" && titleNameMatch;
+    if (!match || (!direct && !strongContext)) continue;
+    const excerpt = { ...match, text: snippet.slice(0, 1200), score: Math.min(match.score, 55), evidenceClass: "search_excerpt" as const };
+    searchExcerptDocs.push(excerpt);
+    accepted.push(excerpt);
+    acceptedUrls.add(url);
+  }
+
+  accepted.sort((a, b) =>
+    (a.evidenceClass === "search_excerpt" ? 1 : 0) - (b.evidenceClass === "search_excerpt" ? 1 : 0) ||
+    b.score - a.score || b.text.length - a.text.length);
   const selected = accepted.slice(0, maxDocs);
   const selectedUrls = new Set(selected.map(x => canonical(x.url)));
   const remainingReview = review
@@ -145,6 +172,7 @@ export async function triagePublicSources(args: {
     retrieved: fetchedOk.size, attempted: fetched.size,
     inaccessible,
     ambiguous: remainingReview.length,
+    searchExcerpts: selected.filter(doc => doc.evidenceClass === "search_excerpt").length,
     excluded: Math.max(0, resolved.length - selected.length - remainingReview.length),
   };
 }
