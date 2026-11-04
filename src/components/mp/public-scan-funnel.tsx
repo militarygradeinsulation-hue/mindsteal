@@ -17,6 +17,7 @@ function errorMessage(e: unknown) { return e instanceof Error ? e.message : "Som
 export function PublicScanFunnel() {
   const [url,setUrl] = useState("");
   const [creatorCode,setCreatorCode] = useState("");
+  const [creatorBlocked,setCreatorBlocked] = useState(false);
   const [inputMode,setInputMode] = useState<"paste"|"url">("paste");
   const [permission,setPermission] = useState(false);
   const [profileText,setProfileText] = useState("");
@@ -88,6 +89,7 @@ export function PublicScanFunnel() {
             url: inputMode==="url" ? url.trim() : "",
             consent:permission,
             profileText:inputMode==="paste"||showPaste ? profileText.trim()||undefined : undefined,
+            creatorCode:creatorCode||undefined,
           }),
         })
       );
