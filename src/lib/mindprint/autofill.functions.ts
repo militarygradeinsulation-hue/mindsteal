@@ -285,7 +285,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const triage = await triagePublicSources({
       hits: allHits, linkedinUrl: data.url, name: searchName, company,
       retrieve: pageUrl => retrievePublicResearchText(pageUrl, ring),
-      budget: 12, maxDocs: 22, concurrency: 4,
+      budget: 20, maxDocs: 35, concurrency: 4,
     });
     const candidates: SearchCandidate[] = triage.review
       .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))
