@@ -36,21 +36,50 @@ export function homepagePortraitUrl(value: string | null | undefined): string {
   }
 }
 
-// An exact name PLUS corroborated professional context avoids showing a public
-// figure's face on a different person's report with a similar name.
+// A portrait must be associated with a verified identity, not just a similar
+// display name. Curated sources are also the same portraits used by the original
+// example cards; source 2 is kept for browsers rejecting hotlinked primary photos.
 import { PUBLIC_EXAMPLES } from "./public-examples";
 
 const exampleOrganizations: Record<string, RegExp> = {
-  "alex hormozi": /acquisition(?:\.com)?|gym launch/i,
+  "alex hormozi": /acquisition(?:\\.com)?|gym launch/i,
   "codie sanchez": /contrarian thinking|main street hold|contrarian thinking capital/i,
   "gary vaynerchuk": /vaynerx|vaynermedia|veefriends|wine library/i,
   "justin welsh": /justin welsh|solopreneur|independent business|solo business|the saturday essay/i,
 };
 
-export function verifiedExamplePortrait(name: string, company: string, headline = ""): string {
-  const normalized = name.trim().toLowerCase().replace(/\s+/g, " ");
-  const example = PUBLIC_EXAMPLES.find(person => person.name.toLowerCase() === normalized);
-  const verifiedContext = exampleOrganizations[normalized];
-  if (!example || !verifiedContext || !verifiedContext.test(company + " " + headline)) return "";
-  return homepagePortraitUrl(example.portrait);
+// Two of the owner-selected real reports use a LinkedIn display-name variant or
+// a generic "LinkedIn" organization. Exact official profile handles provide a
+// corroboration path without confusing unrelated people with similar names.
+const officialLinkedInHandles: Record<string, string> = {
+  "codie sanchez": "codiesanchez",
+  "justin welsh": "justinwelsh",
+};
+
+function officialProfileMatches(url: string | null | undefined, expectedHandle: string | undefined): boolean {
+  if (!url || !expectedHandle) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:"
+      && ["www.linkedin.com", "linkedin.com"].includes(parsed.hostname.toLowerCase())
+      && parsed.pathname.replace(/\\/$/, "").toLowerCase() === "/in/" + expectedHandle;
+  } catch { return false; }
+}
+
+export function verifiedExamplePortraitSources(
+  name: string, company: string, headline = "", linkedinUrl?: string | null,
+): string[] {
+  const normalized = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const canonical = normalized === "codie a sanchez" ? "codie sanchez" : normalized;
+  const example = PUBLIC_EXAMPLES.find(person => person.name.toLowerCase() === canonical);
+  const verifiedContext = exampleOrganizations[canonical];
+  if (!example || !verifiedContext ||
+      !(verifiedContext.test(company + " " + headline) || officialProfileMatches(linkedinUrl, officialLinkedInHandles[canonical]))) {
+    return [];
+  }
+  return [...new Set([homepagePortraitUrl(example.portrait), homepagePortraitUrl(example.portraitFallback)].filter(Boolean))];
+}
+
+export function verifiedExamplePortrait(name: string, company: string, headline = "", linkedinUrl?: string | null): string {
+  return verifiedExamplePortraitSources(name, company, headline, linkedinUrl)[0] || "";
 }
