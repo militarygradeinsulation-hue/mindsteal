@@ -18,24 +18,24 @@ describe("public professional source discovery", () => {
     expect(linkedInProfileSlug("https://linkedin.com/company/aetheris")).toBe(null);
   });
   it("requires an exact published LinkedIn URL, not just the name or a namesake", () => {
-    expect(citesExactLinkedInProfile("Joseph Toney is a business owner.", profile)).toBe(false);
+    expect(citesExactLinkedInProfile("Jane Example is a business owner.", profile)).toBe(false);
     expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/compacthandle.", profile)).toBe(true);
     expect(citesExactLinkedInProfile('<a href="https://www.linkedin.com/in/compacthandle/">Profile</a>', profile)).toBe(true);
     expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/compacthandle-2", profile)).toBe(false);
-    expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/joseph-toney", profile)).toBe(false);
+    expect(citesExactLinkedInProfile("LinkedIn: linkedin.com/in/jane-example", profile)).toBe(false);
   });
   it("adds pages explicitly linked to the exact profile, never generic name-only search hits", () => {
-    const text = "Joseph Toney is the founder of Aetheris Technology and builds business systems for professional teams. " +
+    const text = "Jane Example is the founder of Aetheris Technology and builds business systems for professional teams. " +
       "His public work includes organizational diagnostics, operations, and technology modernization. " +
       "Professional LinkedIn profile: https://www.linkedin.com/in/compacthandle. " +
       "The team works across operational handoffs and decision mapping.";
     const sources = linkedProfileWebSources([
-      { url:"https://example.org/about",title:"About Joseph",markdown:text },
+      { url:"https://example.org/about",title:"About Jane",markdown:text },
       { url:"https://example.org/about",title:"Duplicate",markdown:text },
       { url:"https://another.example/team",title:"Wrong person",markdown:
-        "Joseph Toney provides operations advice. Find Joseph at linkedin.com/in/another-joseph-profile. " + "Other text ".repeat(30) },
+        "Jane Example provides operations advice. Find Joseph at linkedin.com/in/another-jane-profile. " + "Other text ".repeat(30) },
       { url:"https://example.org/no-link",title:"Name only",markdown:
-        "Joseph Toney provides operations advice, but this site does not reference a LinkedIn profile. ".repeat(3) },
+        "Jane Example provides operations advice, but this site does not reference a LinkedIn profile. ".repeat(3) },
     ],profile);
     expect(sources).toHaveLength(1);
     expect(sources[0].url).toBe("https://example.org/about");
