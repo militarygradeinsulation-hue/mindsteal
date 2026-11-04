@@ -154,7 +154,7 @@ async function firecrawlRequest(
   body: JsonObject, profile: boolean,
 ): Promise<{ payload: unknown; status: number; upstreamProvider?: string } | null> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), operation === "search" ? 32000 : 11000);
+  const timer = setTimeout(() => abort.abort(), operation === "search" ? 50000 : 11000);
   try {
     const response = await fetch(FIRECRAWL + "/" + operation, {
       method: "POST", signal: abort.signal,
@@ -212,8 +212,8 @@ export async function searchPublicResearch(
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "search", {
-      query, limit, timeout: 30000,
-      ...(scrape ? { scrapeOptions: { formats: ["markdown"], onlyMainContent: true } } : {}),
+      query, limit, timeout: 45000,
+      ...(scrape ? { scrapeOptions: { formats: [{ type: "markdown" }], onlyMainContent: true } } : {}),
     }, false);
     if (!result) continue;
     const root = object(result.payload);
