@@ -5,7 +5,7 @@ import { getPublicExample } from "./public-examples";
 import { fromEnrichment } from "./public-report";
 import { buildModel } from "./model";
 import type { ReportVersion, Mindprint } from "./types";
-import type { AutofillSource, AutofillResult } from "./autofill.functions";
+import { runPublicSourceEnrichment, type AutofillSource, type AutofillResult } from "./autofill.functions";
 
 type SourceSpec = { url: string; title: string; kind: AutofillSource["kind"] };
 const SOURCE_SETS: Record<string, SourceSpec[]> = {
@@ -71,13 +71,24 @@ async function buildExample(slug: string): Promise<PublicExampleReport | null> {
   const profile = getPublicExample(slug);
   const specs = SOURCE_SETS[slug];
   if (!profile || !specs) return null;
-  const fetched = await Promise.allSettled(specs.map(spec => fetchSource(spec)));
-  const sources = fetched.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+  const [discovery, fetched] = await Promise.all([
+    runPublicSourceEnrichment("", { name: profile.name, company: profile.company }).catch(() => null),
+    Promise.allSettled(specs.map(spec => fetchSource(spec))),
+  ]);
+  const direct = fetched.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+  const sourceSet = new Map<string, AutofillSource>();
+  // Public discovery can find authored interviews and articles beyond the small
+  // editorial seed list, while every included item retains its source URL.
+  for (const source of [...(discovery?.sources ?? []), ...direct]) {
+    if (!source.excerpts.some(x => x.trim().length > 30)) continue;
+    sourceSet.set(source.url, source);
+  }
+  const sources = [...sourceSet.values()].slice(0, 22);
   const now = new Date().toISOString();
   const enrichment: AutofillResult = {
     ok: true, name: profile.name, role: profile.headline, company: profile.company,
     headline: profile.headline, about: "", posts: [], sources, searched: specs.length,
-    dossier: null, photoUrl: profile.portrait,
+    dossier: discovery?.dossier ?? null, photoUrl: profile.portrait,
   };
   const mp = fromEnrichment("", enrichment, now);
   // The public report is generated with the actual same extraction and scoring
@@ -97,6 +108,7 @@ async function buildExample(slug: string): Promise<PublicExampleReport | null> {
   return {
     mp, report, retrieved: sources.length, attempted: specs.length,
     limitations: [
+      ...(discovery?.dossier ? [] : ["The detailed investigative dossier could not be generated from public sources; the report uses the verified text signal model."]),
       ...(sources.length === 0 ? ["No readable page text was retrieved; the full report cannot yet be generated."] : []),
       ...(sources.length < specs.length ? [String(specs.length - sources.length) + " of the selected public pages were inaccessible."] : []),
       "This is a public-source professional communication analysis, not a private psychological assessment or an endorsement.",
