@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { getGateUser } from "../gate.server";
 import { asState, findShare, ownerFromShareToken, shares } from "./report-share-policy";
-import { recordReportView, unseenReportViews } from "./report-view-events";
+import { recordReportView, unseenReportViews, removeSelfMarkedView } from "./report-view-events";
 
 const sessionPattern = /^[a-zA-Z0-9_-]{16,96}$/;
 
