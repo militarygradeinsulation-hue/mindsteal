@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, verifiedExamplePortrait } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, verifiedExamplePortrait, verifiedExamplePortraitSources } from "./homepage-showcase";
 import { PUBLIC_EXAMPLES } from "./public-examples";
 
 describe("homepage Mindprint portraits", () => {
@@ -33,12 +33,31 @@ describe("homepage Mindprint portraits", () => {
     expect(verifiedExamplePortrait("Different person", "Acquisition.com")).toBe("");
   });
 
-  it("renders the public-figure thumbnails separately from real report cards", () => {
+  it("shows exactly one featured report grid, removing the duplicate examples", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
+    expect(route).toContain("Explore Real Mindprints");
     expect(route).toContain("FeaturedReportCard");
-    expect(route).toContain("ExampleThumbnail");
-    expect(route).toContain("PUBLIC_EXAMPLES.map");
     expect(route).toContain("featuredReports.map");
+    expect(route).not.toContain("Public Figure Examples");
+    expect(route).not.toContain("ExampleThumbnail");
+    expect(route).not.toContain("PUBLIC_EXAMPLES.map");
+    expect(route).toContain("setImageIndex(i => i + 1)");
+  });
+
+  it("gives all four exact featured identities verified portrait fallbacks", () => {
+    const identities = [
+      ["Alex Hormozi", "featured-01"],
+      ["Codie A. Sanchez", "featured-02"],
+      ["Gary Vaynerchuk", "featured-03"],
+      ["Justin Welsh", "featured-04"],
+    ] as const;
+    for (let i = 0; i < identities.length; i++) {
+      const [name, id] = identities[i];
+      const sources = verifiedExamplePortraitSources(name, "LinkedIn", "", undefined, id);
+      expect(sources).toEqual([PUBLIC_EXAMPLES[i].portrait, PUBLIC_EXAMPLES[i].portraitFallback]);
+    }
+    expect(verifiedExamplePortraitSources("Different Person", "LinkedIn", "", undefined, "featured-02")).toEqual([]);
+    expect(verifiedExamplePortraitSources("Codie A. Sanchez", "LinkedIn", "", undefined, "featured-03")).toEqual([]);
   });
 
   it("gives all four examples a backup face thumbnail", () => {
