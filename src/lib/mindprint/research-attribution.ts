@@ -3,10 +3,10 @@
  * Search broadly, analyze only sources with sufficient identity corroboration.
  * This module does NOT infer anyone's health, private mental state, or motives.
  */
-import { citesExactLinkedInProfile, linkedInProfileSlug, normalizedPassage } from "./public-source-discovery";
+import { citesExactLinkedInProfile, linkedInPostBelongsToProfile, linkedInProfileSlug, normalizedPassage } from "./public-source-discovery";
 
 export type ResearchHit = { url: string; title?: string; description?: string; markdown?: string };
-export type ResearchAttribution = "exact_linkedin" | "links_exact_linkedin" | "name_and_company" | "name_and_url";
+export type ResearchAttribution = "exact_linkedin" | "linkedin_post" | "links_exact_linkedin" | "name_and_company" | "name_and_url";
 export type ResearchDocument = {
   url: string; title: string; text: string; attribution: ResearchAttribution; score: number;
   evidenceClass?: "page" | "search_excerpt";
@@ -16,7 +16,7 @@ export type ResearchSelection = {
   checked: number; rejected: number;
 };
 const ignored = new Set(["profile holder", "linkedin member", "unknown", "unknown company", "company not provided"]);
-const norm = (s: string) => normalizedPassage(s).replace(/\s+/g, " ").trim();
+const norm = (s: string) => normalizedPassage(s.replace(/\./g, "")).replace(/\s+/g, " ").trim();
 export function usableProfessionalName(value: string): boolean {
   const v = norm(value);
   return v.length > 4 && v.split(" ").length >= 2 && !ignored.has(v) && !/^[0-9]+$/.test(v);
@@ -97,6 +97,8 @@ export function classifyResearchHit(
   let score: number;
   if (profileMatch(url, linkedInUrl)) {
     attribution = "exact_linkedin"; score = 100;
+  } else if (linkedInPostBelongsToProfile(url, linkedInUrl)) {
+    attribution = "linkedin_post"; score = 95;
   } else if (citesExactLinkedInProfile(text, linkedInUrl)) {
     attribution = "links_exact_linkedin"; score = 90;
   } else if (
