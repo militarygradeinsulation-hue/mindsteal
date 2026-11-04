@@ -13,7 +13,7 @@
 import {
   classifyResearchHit, publicResearchUrl, type ResearchDocument, type ResearchHit,
 } from "./research-attribution";
-import { citesExactLinkedInProfile, linkedInProfileSlug } from "./public-source-discovery";
+import { citesExactLinkedInProfile, linkedInPostBelongsToProfile, linkedInProfileSlug } from "./public-source-discovery";
 import { resultMentionsFullName } from "./public-search-candidates";
 
 export type FetchPublicText = (url: string) => Promise<string | null>;
@@ -41,6 +41,7 @@ const canonical = (input: string): string | null => {
 const adequate = (text?: string) => (text ?? "").trim().length >= 120;
 const supportsCandidate = (hit: ResearchHit, name: string, linkedinUrl: string) =>
   resultMentionsFullName(hit, name) ||
+  linkedInPostBelongsToProfile(hit.url, linkedinUrl) ||
   citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl) ||
   (linkedInProfileSlug(hit.url) !== null && linkedInProfileSlug(hit.url) === linkedInProfileSlug(linkedinUrl));
 
@@ -90,6 +91,7 @@ export async function triagePublicSources(args: {
     const exact = linkedInProfileSlug(linkedinUrl);
     const profile = linkedInProfileSlug(hit.url);
     if (exact && profile === exact) return 100;
+    if (linkedInPostBelongsToProfile(hit.url, linkedinUrl)) return 95;
     if (citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl)) return 90;
     if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return 60;
     return 10;
@@ -126,7 +128,7 @@ export async function triagePublicSources(args: {
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
     const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
-    const direct = match?.attribution === "exact_linkedin" || match?.attribution === "links_exact_linkedin";
+    const direct = match?.attribution === "exact_linkedin" || match?.attribution === "linkedin_post" || match?.attribution === "links_exact_linkedin";
     // A name in an unrelated directory footer and an employer somewhere in
     // a long page do not establish authorship. Require the subject in title
     // for employer-corroborated automatic inclusion.
@@ -148,8 +150,8 @@ export async function triagePublicSources(args: {
     if (snippet.length < 55) continue;
     const match = classifyResearchHit({ ...hit, markdown: snippet }, linkedinUrl, name, company);
     const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
-    const direct = match?.attribution === "exact_linkedin" || match?.attribution === "links_exact_linkedin";
-    const strongContext = match?.attribution === "name_and_company" && titleNameMatch;
+    const direct = match?.attribution === "exact_linkedin" || match?.attribution === "linkedin_post" || match?.attribution === "links_exact_linkedin";
+    const strongContext = match?.attribution === "name_and_company" && (titleNameMatch || confirmedProfileName);
     if (!match || (!direct && !strongContext)) continue;
     const excerpt = { ...match, text: snippet.slice(0, 1200), score: Math.min(match.score, 55), evidenceClass: "search_excerpt" as const };
     searchExcerptDocs.push(excerpt);
