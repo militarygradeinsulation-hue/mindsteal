@@ -71,3 +71,24 @@ export const markReportViewsRead = createServerFn({ method: "POST" })
       .update({ state: next as never, updated_at: now }).eq("id", owner);
     return { ok: !updateError };
   });
+
+export const suppressSharedReportOwnView = createServerFn({ method: "POST" })
+  .inputValidator((raw: { token: string; visitorSession: string }) => z.object({
+    token: z.string().min(45).max(340), visitorSession: z.string().regex(sessionPattern),
+  }).parse(raw))
+  .handler(async ({ data }) => {
+    const owner = ownerFromShareToken(data.token);
+    if (!owner) return { ok: false };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin.from("mindprint_vault").select("state").eq("id", owner).maybeSingle();
+    if (error || !row?.state) return { ok: false };
+    const state = asState(row.state);
+    const match = state ? findShare(state, data.token) : null;
+    if (!state || !match) return { ok: false };
+    const viewerKey = createHash("sha256").update(data.token + ":" + data.visitorSession).digest("hex").slice(0, 24);
+    const corrected = removeSelfMarkedView(match.share, viewerKey);
+    if (corrected === match.share) return { ok: true };
+    const next = { ...state, shares: shares(state).map(s => s.id === match.share.id ? corrected : s) };
+    const { error: saveError } = await supabaseAdmin.from("mindprint_vault").update({ state: next as never, updated_at: new Date().toISOString() }).eq("id", owner);
+    return { ok: !saveError };
+  });
