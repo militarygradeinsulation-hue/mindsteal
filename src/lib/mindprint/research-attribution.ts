@@ -65,12 +65,17 @@ function textOf(h: ResearchHit) {
   const parts = [h.description, h.markdown].filter(Boolean);
   return parts.join("\n\n").replace(/\r\n?/g, "\n").trim().slice(0, 16000);
 }
+// A real author/bio URL segment is rarely the bare name alone ("/team/lisa-broderick-ceo",
+// "/authors/lisa-broderick-phd") — require the name as a token-bounded substring of the
+// segment, not an exact match of the whole segment, while still rejecting a name merely
+// buried inside an unrelated long slug via the same space-padded boundary check used
+// elsewhere in this file.
 function nameInPublicPath(url: string, name: string): boolean {
   if (!usableProfessionalName(name)) return false;
   try {
-    const expected = norm(name);
+    const expected = " " + norm(name) + " ";
     return new URL(url).pathname.split("/").some(segment => {
-      try { return norm(decodeURIComponent(segment)) === expected; }
+      try { return (" " + norm(decodeURIComponent(segment)) + " ").includes(expected); }
       catch { return false; }
     });
   } catch { return false; }
@@ -78,6 +83,15 @@ function nameInPublicPath(url: string, name: string): boolean {
 function profileMatch(candidateUrl: string, linkedInUrl: string): boolean {
   const a = linkedInProfileSlug(candidateUrl), b = linkedInProfileSlug(linkedInUrl);
   return !!a && a === b;
+}
+// LinkedIn is adversarial to automated retrieval: an authwall, login prompt or bot-check page
+// can be long enough and clean enough to otherwise pass as "readable" text. The exact submitted
+// URL alone is not proof the retrieved text is real profile content — require the resolved name
+// to actually appear in it, and reject known sign-in/authwall copy outright.
+const LINKEDIN_BLOCK_PATTERN = /sign in to linkedin|join linkedin|log in to linkedin|new to linkedin\?|authwall|checkpoint\/challenge|verify you.?re a human|welcome back/i;
+function looksLikeRealLinkedInContent(text: string, title: string, name: string): boolean {
+  if (LINKEDIN_BLOCK_PATTERN.test((title + " " + text).slice(0, 600))) return false;
+  return !usableProfessionalName(name) || phrase(title, name) || phrase(text.slice(0, 1200), name);
 }
 export function classifyResearchHit(
   hit: ResearchHit, linkedInUrl: string, name: string, company: string,
@@ -89,7 +103,7 @@ export function classifyResearchHit(
   if (text.length < 55) return null;
   let attribution: ResearchAttribution;
   let score: number;
-  if (profileMatch(url, linkedInUrl)) {
+  if (profileMatch(url, linkedInUrl) && looksLikeRealLinkedInContent(text, title, name)) {
     attribution = "exact_linkedin"; score = 100;
   } else if (citesExactLinkedInProfile(text, linkedInUrl)) {
     attribution = "links_exact_linkedin"; score = 90;
@@ -111,7 +125,7 @@ export function classifyResearchHit(
     // verified authorship or a privately disclosed psychological fact.
     usableProfessionalName(name) &&
     phrase(title, name) && nameInPublicPath(url, name) &&
-    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader/i.test(title + " " + url) &&
+    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader|staff|people|faculty|directory|contributor|guest|press|news|speakers?/i.test(title + " " + url) &&
     text.length >= 170
   ) {
     attribution = "name_and_url"; score = 60;

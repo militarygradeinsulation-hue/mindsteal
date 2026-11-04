@@ -20,6 +20,10 @@ describe("independent public article reader", () => {
     expect(validReaderText("403 Forbidden " + "cannot access page ".repeat(30))).toBe(false);
     expect(validReaderText("A professional biography with career and education information. ".repeat(8))).toBe(true);
   });
+  it("rejects LinkedIn's own authwall/login-prompt copy even when it is long and otherwise clean", () => {
+    expect(validReaderText("Sign in to LinkedIn to view this profile. " + "Join LinkedIn today to connect with professionals. ".repeat(6))).toBe(false);
+    expect(validReaderText("New to LinkedIn? Join now. " + "Welcome back, log in to continue. ".repeat(6))).toBe(false);
+  });
   it("fetches only via a fixed upstream and returns readable extracted markdown", async () => {
     const mock = vi.fn(async (url: string | URL) => {
       expect(String(url)).toBe("https://r.jina.ai/https://example.org/team/lisa-broderick");

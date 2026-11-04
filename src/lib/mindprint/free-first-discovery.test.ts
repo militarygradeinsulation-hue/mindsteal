@@ -33,6 +33,37 @@ describe("free first professional source discovery", () => {
     const invalid = await resolveLinkedInPublicIdentity("https://example.com/in/adam-pintar");
     expect(invalid.profileHit).toBeNull();
   });
+  it("extracts a company from the same trusted confirmed-profile title used for the name, 'at Company' format", async () => {
+    process.env["BRAVE_SEARCH_API_KEY"] = "test-key";
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true, json: async () => ({ web: { results: [
+        { url: "https://www.linkedin.com/in/lisa-broderick/", title: "Lisa Broderick - Marketing Director at XYZ Inc. | LinkedIn" },
+      ] } }),
+    })) as unknown as typeof fetch;
+    const match = await resolveLinkedInPublicIdentity("https://www.linkedin.com/in/lisa-broderick/");
+    expect(match.name).toBe("Lisa Broderick");
+    expect(match.company).toBe("XYZ Inc");
+  });
+  it("extracts a company from the same trusted confirmed-profile title used for the name, dash-separated format", async () => {
+    process.env["BRAVE_SEARCH_API_KEY"] = "test-key";
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true, json: async () => ({ web: { results: [
+        { url: "https://www.linkedin.com/in/lisa-broderick/", title: "Lisa Broderick - CEO - Acme Corp | LinkedIn" },
+      ] } }),
+    })) as unknown as typeof fetch;
+    const match = await resolveLinkedInPublicIdentity("https://www.linkedin.com/in/lisa-broderick/");
+    expect(match.company).toBe("Acme Corp");
+  });
+  it("leaves company blank rather than mistaking a bare role title for one", async () => {
+    process.env["BRAVE_SEARCH_API_KEY"] = "test-key";
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true, json: async () => ({ web: { results: [
+        { url: "https://www.linkedin.com/in/lisa-broderick/", title: "Lisa Broderick - Freelance Writer | LinkedIn" },
+      ] } }),
+    })) as unknown as typeof fetch;
+    const match = await resolveLinkedInPublicIdentity("https://www.linkedin.com/in/lisa-broderick/");
+    expect(match.company).toBe("");
+  });
   it("pasting LinkedIn automatically invokes the same public web research", () => {
     const scan = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
     const server = readFileSync(new URL("./autofill.functions.ts", import.meta.url), "utf8");

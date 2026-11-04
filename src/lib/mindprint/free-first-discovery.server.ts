@@ -1,5 +1,5 @@
 import type { PublicSearchHit } from "./public-source-discovery";
-import { publicResearchUrl, usableProfessionalName } from "./research-attribution";
+import { publicResearchUrl, usableProfessionalName, usableCompany } from "./research-attribution";
 
 /** Discovery is not evidence. Only later content retrieval and independent
  * identity corroboration may promote a search result into a Mindprint. */
@@ -139,6 +139,14 @@ export async function resolveLinkedInPublicIdentity(profileUrl: string): Promise
   const candidate = parts[0] ?? "";
   const name = usableProfessionalName(candidate) && candidate.split(/\s+/).length <= 5 &&
     !/^(profile|linkedin|member|professional|company|jobs|owner)$/i.test(candidate) ? candidate : "";
-  // Treat company as unknown until a separate public source establishes it.
-  return { name, company: "", profileHit: hit };
+  // The same confirmed-exact-profile title already trusted for the name above often also
+  // carries a company ("Name - Title at Company" or "Name - Title - Company"). Extracting it
+  // here is no less trustworthy than the name extraction just above; leaving it unconditionally
+  // blank forced every downstream name_and_company corroboration check to fail whenever the
+  // visitor didn't separately type a company by hand.
+  const rest = parts.slice(1).join(" - ");
+  const afterAt = /\bat\s+(.+)$/i.exec(rest)?.[1];
+  const companyCandidate = (afterAt ?? parts[2] ?? "").replace(/\.$/, "").trim();
+  const company = usableCompany(companyCandidate) ? companyCandidate : "";
+  return { name, company, profileHit: hit };
 }

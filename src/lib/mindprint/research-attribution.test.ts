@@ -73,6 +73,43 @@ describe("broader research attribution and safety", () => {
     expect(result.analyzed).toHaveLength(2);
     expect(result.checked).toBe(2);
   });
+  it("never grants the exact LinkedIn URL top confidence from authwall/login-prompt text, leaving it for review instead", () => {
+    const blocked = {
+      url: linkedin, title: "Sibel Terhaar | LinkedIn",
+      description: "Sign in to LinkedIn to view Sibel Terhaar's full profile. Join LinkedIn today to connect with professionals worldwide and grow your network across industries and roles everywhere.",
+    };
+    const result = selectResearchDocuments([blocked], linkedin, name, company);
+    expect(result.analyzed).toHaveLength(0);
+    expect(result.pending).toHaveLength(1);
+  });
+  it("never grants the exact LinkedIn URL top confidence when the retrieved text never mentions the resolved name", () => {
+    const empty = {
+      url: linkedin, title: "LinkedIn",
+      description: "Welcome to the professional network trusted by millions of members across every industry and region around the world today.",
+    };
+    const result = selectResearchDocuments([empty], linkedin, name, company);
+    expect(result.analyzed).toHaveLength(0);
+  });
+  it("accepts a name that appears as part of a longer URL path segment, not just an exact segment match", () => {
+    const authorPage = {
+      url: "https://publisher.example.com/authors/sibel-terhaar-phd",
+      title: "Sibel Terhaar - Author biography",
+      markdown: "Sibel Terhaar is a published author covering community initiatives and public speaking engagements. " +
+        "Recent work includes editorial pieces, interviews and ongoing contributions to regional publications.",
+    };
+    const doc = classifyResearchHit(authorPage, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
+  });
+  it("recognizes additional professional-context keywords such as staff/directory pages", () => {
+    const staffPage = {
+      url: "https://organization.example.org/staff/sibel-terhaar",
+      title: "Sibel Terhaar - Staff Directory Listing",
+      markdown: "Sibel Terhaar joined the organization to lead community initiatives and has spoken at several public events, " +
+        "contributing to multiple published pieces and ongoing editorial projects throughout the year.",
+    };
+    const doc = classifyResearchHit(staffPage, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
+  });
 });
 describe("simplifySlugDerivedName", () => {
   it("drops a bare middle initial that ordinary prose never includes", () => {

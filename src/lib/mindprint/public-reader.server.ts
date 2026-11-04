@@ -35,6 +35,9 @@ export function validReaderText(text: string): boolean {
   const prefix = trimmed.slice(0, 500).toLowerCase();
   if (/^(?:error|403 forbidden|404 not found|429 too many requests|access denied|just a moment)/i.test(prefix)) return false;
   if (/(?:status code:\s*(?:401|403|404|429|500)|captcha verification|javascript is required to sign in|could not fetch|source is not accessible)/i.test(prefix)) return false;
+  // LinkedIn's own authwall/login-prompt page is often long and clean enough to otherwise
+  // pass as readable text; it is not profile content.
+  if (/sign in to linkedin|join linkedin|log in to linkedin|new to linkedin\?|authwall|checkpoint\/challenge/i.test(prefix)) return false;
   return true;
 }
 
