@@ -106,3 +106,7 @@ The review branch fetches the submitted exact profile before requiring a name; r
 The consistent source-text allowance is 24,000 characters per captured document. This repairs avoidable truncation; it cannot recover sections a provider never returns. Broad discovery remains conditional on a usable identity, and source attribution still rejects unrelated people.
 
 The change is prepared for review in GitHub. Merging and publishing are separate deployment steps. Existing incomplete reports need another research pass and report regeneration after deployment, because previously discarded text cannot be reconstructed from saved snippets.
+
+## Follow-up: managed Lovable allowance
+
+After this code review, the user requested the existing Lovable scanning allowance as a fallback. A bounded diagnostic through Lovable found a linked managed Firecrawl connection and an additional live failure: the LinkedIn request returned HTTP 403 because person-profile enrichment is not enabled for that Firecrawl team. See [the managed scanning follow-up](lovable-scan-fallback-2026-11-04.md) for the observed configuration, request result, fallback behavior, and activation limits. This new evidence does not invalidate the reproduced code defects above; provider availability and code-level evidence loss are separate conditions.

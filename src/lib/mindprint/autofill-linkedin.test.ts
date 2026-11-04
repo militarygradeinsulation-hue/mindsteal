@@ -8,11 +8,13 @@ vi.mock("./free-first-discovery.server", () => ({
 }));
 vi.mock("./aetheris-crawl.server", () => ({ aetherisCrawlText: vi.fn() }));
 vi.mock("./photo.functions", () => ({ fetchLinkedInPhoto: vi.fn(async () => null) }));
+vi.mock("../gate.server", () => ({ getGateUser: vi.fn(async () => "owner") }));
 vi.mock("./public-reader.server", async importOriginal => ({
   ...await importOriginal<typeof import("./public-reader.server")>(), readPublicPageFallback: vi.fn(),
 }));
 
-import { runPublicSourceEnrichment } from "./autofill.functions";
+import { runPublicSourceEnrichment, fetchPublicCandidateText } from "./autofill.functions";
+import { getGateUser } from "../gate.server";
 import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
 import { aetherisCrawlText } from "./aetheris-crawl.server";
 import { readPublicPageFallback } from "./public-reader.server";
@@ -34,11 +36,30 @@ beforeEach(() => {
   vi.mocked(resolveLinkedInPublicIdentity).mockResolvedValue({ name: "", company: "", profileHit: null });
   vi.mocked(aetherisCrawlText).mockResolvedValue(null);
   vi.mocked(readPublicPageFallback).mockResolvedValue(null);
+  vi.mocked(getGateUser).mockResolvedValue("owner");
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected network call"); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("LinkedIn enrichment regression", () => {
+  it("retains24k candidate text through managed fallback while preserving the workspace gate", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
+    const fetchMock = vi.fn(async (target: string, init?: RequestInit) => {
+      expect(target).toBe("https://api.firecrawl.dev/v2/scrape");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer managed-test-key");
+      return response({ data: { markdown: body, metadata: { title: "Jane Example biography" } } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await fetchPublicCandidateText({ data: { url: "https://example.org/jane-example" } });
+    expect(result).toEqual({ ok: true, text: body.slice(0, 24000) });
+    expect(result.text.length).toBe(24000);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    vi.mocked(getGateUser).mockResolvedValue(null);
+    const denied = await fetchPublicCandidateText({ data: { url: "https://example.org/jane-example" } });
+    expect(denied.ok).toBe(false);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("preserves a retrieved exact profile with no title or H1 without guessing an identity", async () => {
     const plain = body.replace("# Jane Example\n", "");
     vi.mocked(readPublicPageFallback).mockResolvedValue(plain);
@@ -97,7 +118,7 @@ describe("LinkedIn enrichment regression", () => {
   it("uses only an exact Firecrawl profile hit when direct retrieval has no identity", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
     vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
-      if (target.endsWith("/scrape")) return response({}, 403);
+      if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
       const query = JSON.parse(String(init?.body)).query;
       return response({ data: { web: query.startsWith("site:") ? [
         { url: "https://www.linkedin.com/in/someoneelse", title: "Wrong Person | LinkedIn", markdown: body },
@@ -115,7 +136,7 @@ describe("LinkedIn enrichment regression", () => {
 
   it("does not use a different profile's title to resolve an opaque handle", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
-    vi.stubGlobal("fetch", vi.fn(async (target: string) => target.endsWith("/scrape") ? response({}, 403) :
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => target.endsWith("/scrape") ? response({ error: "Enrichment is not enabled for person profiles on this team" }, 403) :
       response({ data: { web: [{ url: "https://www.linkedin.com/in/someoneelse", title: "Wrong Person | LinkedIn", markdown: body }] } })));
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(false);
@@ -134,7 +155,7 @@ describe("LinkedIn enrichment regression", () => {
 
   it("does not preserve a search result's error page when the failure is only in its title", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
-    vi.stubGlobal("fetch", vi.fn(async (target: string) => target.endsWith("/scrape") ? response({}, 403) :
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => target.endsWith("/scrape") ? response({ error: "Enrichment is not enabled for person profiles on this team" }, 403) :
       response({ data: { web: [{ url, title: "Access Denied", markdown: "Please try again later. ".repeat(20) }] } })));
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(false);

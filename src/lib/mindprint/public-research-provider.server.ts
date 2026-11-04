@@ -1,0 +1,246 @@
+import { aetherisCrawlText } from "./aetheris-crawl.server";
+import { readPublicPageFallback, validReaderText } from "./public-reader.server";
+import { publicResearchUrl } from "./research-attribution";
+import { linkedInProfileSlug } from "./public-source-discovery";
+
+export type PublicResearchHit = {
+  url: string; title?: string; description?: string; markdown?: string;
+  /** Safe provider identifier returned by Firecrawl, never an authorship claim. */
+  upstreamProvider?: string;
+};
+export type PublicResearchRoute = "personal" | "lovable_managed";
+export type PublicResearchFailureReason =
+  | "profile_enrichment_disabled" | "profile_not_found" | "quota_exhausted"
+  | "rate_limited" | "authentication" | "blocked" | "upstream_error"
+  | "invalid_response" | "unreadable_content" | "timeout";
+export type PublicResearchDiagnostic = {
+  provider: "firecrawl"; route: PublicResearchRoute; operation: "search" | "scrape";
+  outcome: "success" | "failure"; status?: number; reason?: PublicResearchFailureReason;
+  upstreamProvider?: string;
+};
+export type PublicResearchProviderState = { diagnostics: PublicResearchDiagnostic[] };
+export type PublicResearchProviderSummary = {
+  /** Firecrawl transport attempts; Aetheris/reader counts remain in scan retrieval stats. */
+  attempted: number; succeeded: number; routesUsed: PublicResearchRoute[];
+  failures: Partial<Record<PublicResearchFailureReason, number>>;
+  diagnostics: PublicResearchDiagnostic[];
+};
+type ConfiguredKey = { secret: string; route: PublicResearchRoute; unavailable: boolean };
+// Public state is safe to summarize/serialize. Credentials never enter it.
+const credentials = new WeakMap<PublicResearchProviderState, ConfiguredKey[]>();
+const FIRECRAWL = "https://api.firecrawl.dev/v2";
+
+export function createPublicResearchProviderState(): PublicResearchProviderState {
+  const state: PublicResearchProviderState = { diagnostics: [] };
+  const seen = new Set<string>();
+  // This project's Lovable connection uses legacy DIRECT mode, with its
+  // managed Firecrawl credential in _1. It is not the Lovable AI gateway.
+  const configured: Array<[string | undefined, PublicResearchRoute]> = [
+    [process.env.FIRECRAWL_API_KEY_2, "personal"],
+    [process.env.FIRECRAWL_API_KEY, "personal"],
+    [process.env.FIRECRAWL_API_KEY_1, "lovable_managed"],
+  ];
+  credentials.set(state, configured.flatMap(([raw, route]) => {
+    const secret = raw?.trim();
+    if (!secret || seen.has(secret)) return [];
+    seen.add(secret);
+    return [{ secret, route, unavailable: false }];
+  }));
+  return state;
+}
+
+export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
+  return !!credentials.get(state)?.length;
+}
+
+export function publicResearchProviderSummary(state: PublicResearchProviderState): PublicResearchProviderSummary {
+  const diagnostics = state.diagnostics.map(item => ({ ...item }));
+  const failures: PublicResearchProviderSummary["failures"] = {};
+  for (const item of diagnostics) if (item.reason) failures[item.reason] = (failures[item.reason] ?? 0) + 1;
+  return {
+    attempted: diagnostics.length,
+    succeeded: diagnostics.filter(item => item.outcome === "success").length,
+    routesUsed: [...new Set(diagnostics.map(item => item.route))], failures, diagnostics,
+  };
+}
+
+export const readableResearchPage = (hit: PublicResearchHit): boolean =>
+  !!hit.markdown && validReaderText(hit.markdown, 120) &&
+  validReaderText((hit.title ? "Title: " + hit.title + "\n" : "") + hit.markdown, 120);
+
+type JsonObject = Record<string, unknown>;
+const object = (value: unknown): JsonObject | null => value !== null && typeof value === "object" && !Array.isArray(value)
+  ? value as JsonObject : null;
+const string = (value: unknown): string => typeof value === "string" ? value : "";
+function metadataOf(payload: unknown): JsonObject | null {
+  const root = object(payload);
+  return object(object(root?.data)?.metadata) ?? object(root?.metadata);
+}
+function providerId(payload: unknown): string | undefined {
+  const provider = metadataOf(payload)?.provider;
+  const value = object(provider)?.id ?? provider;
+  return typeof value === "string" && /^[a-z0-9_.:-]{1,80}$/i.test(value) ? value : undefined;
+}
+function provenanceTitle(title: string | undefined, provider: string | undefined): string | undefined {
+  if (!provider) return title;
+  const label = "Provider record: " + provider;
+  // Triage retains170 title characters. Keep the provenance label inside that
+  // bound while preserving the displayed person's name at the beginning.
+  return title?.trim() ? title.trim().slice(0, 170 - label.length - 3) + " — " + label : label;
+}
+function pageStatus(payload: unknown): number | undefined {
+  const value = metadataOf(payload)?.statusCode;
+  const parsed = typeof value === "number" ? value : typeof value === "string" && /^\d{3}$/.test(value) ? Number(value) : NaN;
+  return Number.isInteger(parsed) && parsed >= 100 && parsed <= 999 ? parsed : undefined;
+}
+const validPageStatus = (status: number) => (status >= 200 && status < 300) || status === 304;
+function explicitFailure(payload: unknown): boolean {
+  const root = object(payload);
+  return root?.success === false || object(root?.data)?.success === false;
+}
+const metadataFailure = (payload: unknown): boolean => !!metadataOf(payload)?.error;
+/** Inspect provider failure fields only. Never store or return their raw text. */
+function errorText(payload: unknown): string {
+  if (typeof payload === "string") return payload.slice(0, 4000);
+  const root = object(payload);
+  const nested = object(root?.error);
+  return [root?.code, root?.error, root?.message, nested?.code, nested?.message,
+    object(root?.data)?.code, object(root?.data)?.error, object(root?.data)?.message]
+    .filter((value): value is string => typeof value === "string")
+    .join(" ").slice(0, 4000).replace(/[_-]+/g, " ").toLowerCase();
+}
+function failureReason(status: number, payload: unknown, profile: boolean, targetStatus: boolean): PublicResearchFailureReason {
+  const details = errorText(payload);
+  if (/enrichment.*(?:not enabled|disabled|not available|not allowed|unavailable|not supported)/i.test(details)) return "profile_enrichment_disabled";
+  if (profile && (status === 404 || /profile not found|person not found/.test(details))) return "profile_not_found";
+  if (status === 402 || /payment required|credit limit|(?:insufficient|exhausted|out of|no remaining).*(?:credits?|quota)|(?:credits?|quota).*(?:exhausted|exceeded)/.test(details)) return "quota_exhausted";
+  if (status === 429 || /rate limit|too many requests/.test(details)) return "rate_limited";
+  if (status === 401 || /invalid (?:api key|token)|unauthori[sz]ed|authentication/.test(details)) return "authentication";
+  if (status === 403) return targetStatus || /robots|blocked|forbidden url|url not allowed/.test(details) ? "blocked" : "authentication";
+  if (status === 999) return "blocked";
+  return "upstream_error";
+}
+function recordFailure(
+  state: PublicResearchProviderState, key: ConfiguredKey, operation: "search" | "scrape",
+  reason: PublicResearchFailureReason, status?: number, upstreamProvider?: string, keyFailure = false,
+) {
+  state.diagnostics.push({ provider: "firecrawl", route: key.route, operation, outcome: "failure",
+    reason, ...(status ? { status } : {}), ...(upstreamProvider ? { upstreamProvider } : {}) });
+  if (keyFailure && ["authentication", "quota_exhausted", "rate_limited"].includes(reason)) key.unavailable = true;
+}
+
+async function firecrawlRequest(
+  state: PublicResearchProviderState, key: ConfiguredKey, operation: "search" | "scrape",
+  body: JsonObject, profile: boolean,
+): Promise<{ payload: unknown; status: number; upstreamProvider?: string } | null> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), operation === "search" ? 32000 : 11000);
+  try {
+    const response = await fetch(FIRECRAWL + "/" + operation, {
+      method: "POST", signal: abort.signal,
+      headers: { Authorization: "Bearer " + key.secret, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    // Error APIs sometimes return plain text instead of the documented JSON.
+    const text = await response.text();
+    let payload: unknown;
+    try { payload = JSON.parse(text); }
+    catch {
+      if (!response.ok) {
+        recordFailure(state, key, operation, failureReason(response.status, text, profile, false), response.status, undefined, true);
+      } else recordFailure(state, key, operation, "invalid_response", response.status);
+      return null;
+    }
+    const upstreamProvider = providerId(payload);
+    const target = pageStatus(payload);
+    if (!response.ok || explicitFailure(payload)) {
+      recordFailure(state, key, operation, failureReason(response.status, payload, profile, false), response.status, upstreamProvider, true);
+      return null;
+    }
+    // Firecrawl can return HTTP200 while reporting a blocked, missing or
+    // redirected target in metadata. Cached304 content still needs validation.
+    if (metadataFailure(payload) || (target !== undefined && !validPageStatus(target))) {
+      const status = target ?? response.status;
+      recordFailure(state, key, operation, failureReason(status, metadataFailure(payload) ? metadataOf(payload) : payload, profile, true), status, upstreamProvider);
+      return null;
+    }
+    return { payload, status: response.status, upstreamProvider };
+  } catch {
+    recordFailure(state, key, operation, abort.signal.aborted ? "timeout" : "upstream_error");
+    return null;
+  } finally { clearTimeout(timer); }
+}
+
+function normalizedHit(raw: unknown): PublicResearchHit | null {
+  const value = object(raw);
+  if (!value || typeof value.url !== "string") return null;
+  const target = pageStatus(value);
+  const hit: PublicResearchHit = {
+    url: value.url, title: string(value.title), description: string(value.description),
+    markdown: explicitFailure(value) || metadataFailure(value) || (target !== undefined && !validPageStatus(target)) ? "" : string(value.markdown),
+    ...(providerId(value) ? { upstreamProvider: providerId(value) } : {}),
+  };
+  if (hit.markdown && !readableResearchPage(hit)) hit.markdown = "";
+  hit.title = provenanceTitle(hit.title, hit.upstreamProvider);
+  return hit;
+}
+
+export async function searchPublicResearch(
+  query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
+): Promise<PublicResearchHit[]> {
+  for (const key of credentials.get(state) ?? []) {
+    if (key.unavailable) continue;
+    const result = await firecrawlRequest(state, key, "search", {
+      query, limit, timeout: 30000,
+      ...(scrape ? { scrapeOptions: { formats: ["markdown"], onlyMainContent: true } } : {}),
+    }, false);
+    if (!result) continue;
+    const root = object(result.payload);
+    const raw = object(root?.data)?.web ?? root?.data;
+    if (!Array.isArray(raw)) {
+      recordFailure(state, key, "search", "invalid_response", result.status, result.upstreamProvider);
+      continue;
+    }
+    const hits = raw.map(normalizedHit).filter((hit): hit is PublicResearchHit => hit !== null);
+    state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "search", outcome: "success", status: result.status,
+      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
+    return hits;
+  }
+  return [];
+}
+
+export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
+  const safe = publicResearchUrl(url);
+  if (!safe || new URL(safe).protocol !== "https:") return null;
+  const inexpensive = await aetherisCrawlText(url).catch(() => null);
+  if (inexpensive && validReaderText(inexpensive, 120)) return { url, markdown: inexpensive.slice(0, 24000) };
+  const freeReader = await readPublicPageFallback(url).catch(() => null);
+  if (freeReader && validReaderText(freeReader, 120)) return { url, markdown: freeReader.slice(0, 24000) };
+  for (const key of credentials.get(state) ?? []) {
+    if (key.unavailable) continue;
+    const result = await firecrawlRequest(state, key, "scrape", {
+      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
+    }, !!linkedInProfileSlug(safe));
+    if (!result) continue;
+    const root = object(result.payload);
+    const data = object(root?.data) ?? root;
+    if (!data || typeof data.markdown !== "string") {
+      recordFailure(state, key, "scrape", "invalid_response", result.status, result.upstreamProvider);
+      continue;
+    }
+    const page: PublicResearchHit = { url, title: string(metadataOf(root)?.title), markdown: data.markdown.trim(),
+      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) };
+    if (!readableResearchPage(page)) {
+      recordFailure(state, key, "scrape", "unreadable_content", result.status, result.upstreamProvider);
+      continue;
+    }
+    state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "scrape", outcome: "success", status: result.status,
+      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
+    return { ...page, title: provenanceTitle(page.title, page.upstreamProvider), markdown: page.markdown!.slice(0, 24000) };
+  }
+  return null;
+}
+
+export async function retrievePublicResearchText(url: string, state: PublicResearchProviderState): Promise<string | null> {
+  return (await retrievePublicResearchPage(url, state))?.markdown ?? null;
+}

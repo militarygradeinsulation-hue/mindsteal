@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { aetherisCrawlText } from "./aetheris-crawl.server";
+import { createPublicResearchProviderState, retrievePublicResearchText } from "./public-research-provider.server";
 import { getPublicExample } from "./public-examples";
 import { fromEnrichment } from "./public-report";
 import { buildModel } from "./model";
@@ -43,37 +43,21 @@ const CACHE_MS = 6 * 60 * 60 * 1000;
 const cache = new Map<string, { expires: number; result: PublicExampleReport | null }>();
 
 /** Fetch only pre-approved HTTPS URLs: never scrape an arbitrary browser-supplied target. */
-async function fetchSource(spec: SourceSpec): Promise<AutofillSource | null> {
-  let text = await aetherisCrawlText(spec.url);
-  if (!text && process.env.FIRECRAWL_API_KEY) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12500);
-    try {
-      const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { Authorization: "Bearer " + process.env.FIRECRAWL_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ url: spec.url, formats: ["markdown"], onlyMainContent: true }),
-      });
-      if (response.ok) {
-        const result = await response.json() as { data?: { markdown?: string }; markdown?: string };
-        text = result.data?.markdown ?? result.markdown ?? null;
-      }
-    } catch { /* inaccessible public pages are explicitly omitted */ }
-    finally { clearTimeout(timer); }
-  }
+async function fetchSource(spec: SourceSpec, providers: ReturnType<typeof createPublicResearchProviderState>): Promise<AutofillSource | null> {
+  const text = await retrievePublicResearchText(spec.url, providers);
   const readable = (text ?? "").replace(/\r\n?/g, "\n").trim();
   if (readable.length < 250) return null;
-  return { url: spec.url, title: spec.title, kind: spec.kind, excerpts: [readable.slice(0, 14000)] };
+  return { url: spec.url, title: spec.title, kind: spec.kind, excerpts: [readable.slice(0, 24000)] };
 }
 
 async function buildExample(slug: string): Promise<PublicExampleReport | null> {
   const profile = getPublicExample(slug);
   const specs = SOURCE_SETS[slug];
   if (!profile || !specs) return null;
+  const providers = createPublicResearchProviderState();
   const [discovery, fetched] = await Promise.all([
-    runPublicSourceEnrichment("", { name: profile.name, company: profile.company }).catch(() => null),
-    Promise.allSettled(specs.map(spec => fetchSource(spec))),
+    runPublicSourceEnrichment("", { name: profile.name, company: profile.company }, providers).catch(() => null),
+    Promise.allSettled(specs.map(spec => fetchSource(spec, providers))),
   ]);
   const direct = fetched.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
   const sourceSet = new Map<string, AutofillSource>();

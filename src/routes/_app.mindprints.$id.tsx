@@ -13,6 +13,7 @@ import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/m
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { mergeResearchSources } from "@/lib/mindprint/source-refresh";
+import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson } from "@/lib/mindprint/autofill.functions";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
@@ -73,7 +74,8 @@ function Profile() {
         name: mp.subject.name,
         company: mp.subject.company === "Company not provided" ? "" : mp.subject.company,
       } });
-      if (!result.ok) { toast.error(result.error || "Automatic research is unavailable."); return; }
+      const providerNotice = researchProviderNotices(result, { includeProvider: true }).join(" ");
+      if (!result.ok) { toast.error(result.error || "Automatic research is unavailable.", { description: providerNotice || undefined }); return; }
       // Ingest already corroborated text as observed public research.
       // Ambiguous candidates are excluded; there is no per-result confirmation.
       const extracted = result.sources.flatMap(source =>
@@ -100,11 +102,11 @@ function Profile() {
         };
       });
       if (!added && !refreshed && !result.dossier) {
-        toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.");
+        toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;
       }
       audit("Automatically researched saved Mindprint", mp.subject.name);
-      toast.success(added + " new public source(s) added, " + refreshed + " saved source(s) refreshed. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.");
+      toast.success(added + " new public source(s) added, " + refreshed + " saved source(s) refreshed. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.", { description: providerNotice || undefined });
     } catch {
       toast.error("Could not complete public research. Existing evidence is unchanged.");
     } finally { setResearching(false); }

@@ -1,12 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
-import { aetherisCrawlText } from "./aetheris-crawl.server";
-import { readPublicPageFallback, validReaderText } from "./public-reader.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
+import {
+  createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary,
+  searchPublicResearch as search, readableResearchPage as readablePage,
+  retrievePublicResearchPage, retrievePublicResearchText,
+  type PublicResearchHit as Hit, type PublicResearchProviderState,
+} from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
 import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./google-public-search.server";
@@ -18,94 +22,12 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; extractorConfigured?: boolean; };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
 
-const FC = "https://api.firecrawl.dev/v2";
 const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null, photoUrl: null });
-
-type Hit = { url: string; title?: string; description?: string; markdown?: string };
-const readablePage = (hit: Hit) => !!hit.markdown && validReaderText(hit.markdown, 120) &&
-  validReaderText((hit.title ? "Title: " + hit.title + "\n" : "") + hit.markdown, 120);
-// Rotates through configured Firecrawl keys: when one runs out of credits (402), the next key takes over automatically.
-function keyRing(): { keys: string[]; i: number } {
-  const keys = [process.env["FIRECRAWL_API_KEY_2"], process.env["FIRECRAWL_API_KEY"], process.env["FIRECRAWL_API_KEY_1"]].filter((k): k is string => !!k);
-  return { keys, i: 0 };
-}
-async function search(query: string, ring: { keys: string[]; i: number }, limit: number, scrape: boolean): Promise<Hit[] | { failed: number }> {
-  // Snapshot the start index: concurrent queries must not advance each other's
-  // attempts past a configured key or keep retrying an exhausted one.
-  const start = ring.i;
-  for (let attempt = 0; attempt < ring.keys.length; attempt++) {
-    const index = (start + attempt) % ring.keys.length;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 32000);
-    try {
-      const r = await fetch(`${FC}/search`, {
-        method: "POST", signal: controller.signal,
-        headers: { Authorization: `Bearer ${ring.keys[index]}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ query, limit, timeout: 30000, ...(scrape ? { scrapeOptions: { formats: ["markdown"], onlyMainContent: true } } : {}) }),
-      });
-      if (!r.ok) {
-        if ([401, 402, 403, 429].includes(r.status) || r.status >= 500) continue;
-        return { failed: r.status };
-      }
-      const j = await r.json();
-      const hits = j?.data?.web ?? j?.data ?? [];
-      ring.i = index;
-      return Array.isArray(hits) ? hits.filter(h => !!h && typeof h.url === "string").map(h => ({
-        url: h.url, title: typeof h.title === "string" ? h.title : "",
-        description: typeof h.description === "string" ? h.description : "",
-        markdown: typeof h.markdown === "string" ? h.markdown : "",
-      })) : [];
-    } catch {
-      // A timeout, network error or malformed response must not discard pages
-      // already obtained from another provider or another search lane.
-    } finally { clearTimeout(timeout); }
-  }
-  return [];
-}
-
-/** Bounded Firecrawl server extraction for high-quality public source candidates. */
-async function retrievePublicResearchPage(url: string, ring: { keys: string[]; i: number }): Promise<Hit | null> {
-  if (!publicResearchUrl(url) || new URL(url).protocol !== "https:") return null;
-  const inexpensive = await aetherisCrawlText(url).catch(() => null);
-  if (inexpensive && validReaderText(inexpensive, 120)) return { url, markdown: inexpensive.slice(0, 24000) };
-  const freeReader = await readPublicPageFallback(url).catch(() => null);
-  if (freeReader && validReaderText(freeReader, 120)) return { url, markdown: freeReader.slice(0, 24000) };
-  if (!ring.keys.length) return null;
-  const start = ring.i;
-  for (let attempt = 0; attempt < ring.keys.length; attempt++) {
-    const index = (start + attempt) % ring.keys.length;
-    const key = ring.keys[index];
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 11000);
-    try {
-      const response = await fetch(FC + "/scrape", {
-        method: "POST", signal: controller.signal,
-        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true, timeout: 9000 }),
-      });
-      if ([401, 402, 403, 429].includes(response.status) || response.status >= 500) continue;
-      if (!response.ok) return null;
-      const data = await response.json() as { data?: { markdown?: string; metadata?: { title?: string } }; markdown?: string; metadata?: { title?: string } };
-      const body = (data.data?.markdown ?? data.markdown ?? "").trim();
-      const rawTitle = data.data?.metadata?.title ?? data.metadata?.title ?? "";
-      const title = typeof rawTitle === "string" ? rawTitle : "";
-      if (!readablePage({ url, title, markdown: body })) return null;
-      ring.i = index;
-      return { url, title, markdown: body.slice(0, 24000) };
-    } catch {
-      // Continue only as far as the configured key ring allows.
-    } finally { clearTimeout(timeout); }
-  }
-  return null;
-}
-async function retrievePublicResearchText(url: string, ring: { keys: string[]; i: number }): Promise<string | null> {
-  return (await retrievePublicResearchPage(url, ring))?.markdown ?? null;
-}
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const str = { type: "string" } as const;
@@ -148,6 +70,7 @@ type Raw = {
 async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
   const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\nATTRIBUTION: ${d.attribution ?? "unverified"}\n${sourceTextForExtraction(d.text, d.attribution)}`).join("\n\n");
   const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
+Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts, but do not treat their prose as the person's authored posts or quotes without explicit authorship evidence.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
 Fill EVERY field you can support from the sources:
@@ -228,11 +151,16 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   });
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
-export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}): Promise<AutofillResult> {
+export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}, providerState?: PublicResearchProviderState): Promise<AutofillResult> {
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
-    const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
+    const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
     const slug = linkedInProfileSlug(data.url) ?? "";
-    if (!slug && !ring.keys.length && !freeDiscoveryConfigured()) return empty(
+    const providerFailure = (error: string, attempted = 0, queries = 0): AutofillResult => ({
+      ...empty(error), researchStats: { discovered: 0, attributed: 0, forReview: 0, analyzed: 0, queries,
+        attempted, retrieved: 0, inaccessible: attempted, extractorConfigured: true,
+        providerSummary: publicResearchProviderSummary(ring) },
+    });
+    if (!slug && !publicResearchSearchConfigured(ring) && !freeDiscoveryConfigured()) return providerFailure(
       "No public discovery provider is configured. Add a Brave Search API key or an existing Google search configuration. Aetheris Crawl can extract pages once discovered.");
     // Fetch the submitted profile independently of search indexing and before
     // requiring a full name. Handles such as /in/thejosephtoney are not names.
@@ -248,7 +176,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     let identityName = suppliedName || exactProfileName(directProfile?.title, directProfile?.markdown) || identity?.name || "";
     // A Firecrawl-only installation must also be able to resolve a compact
     // handle. Accept only the exact submitted profile, never a similar name.
-    if (slug && !identityNameUsable(identityName) && ring.keys.length) {
+    if (slug && !identityNameUsable(identityName) && publicResearchSearchConfigured(ring)) {
       identityQueries++;
       const exactSearch = await search('site:linkedin.com/in/ "' + slug + '"', ring, 5, true);
       if (Array.isArray(exactSearch)) {
@@ -274,9 +202,10 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         searched: 1, dossier: null, photoUrl: null, candidates: [],
         researchStats: { discovered: 1, attributed: 1, forReview: 0, analyzed: 0,
           queries: identityQueries, autoAdded: 1, excluded: 0, attempted: 1,
-          retrieved: Number(!!directProfile), inaccessible: Number(!directProfile), extractorConfigured: true },
+          retrieved: Number(!!directProfile), inaccessible: Number(!directProfile), extractorConfigured: true,
+          providerSummary: publicResearchProviderSummary(ring) },
       };
-      return empty("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.");
+      return providerFailure("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.", Number(!!slug), identityQueries);
     }
 
     const photoPromise = slug ? fetchLinkedInPhoto(data.url).catch(() => null) : Promise.resolve(null);
@@ -307,7 +236,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const context = company ? ' "' + company.replace(/"/g, "") + '"' : "";
     // Paid search is a fallback for inadequate free discovery, never the default.
     // Search results are leads; expensive extraction is still targeted per URL.
-    const queries: [string, number, boolean][] = free.hits.some(h => (h.markdown || "").trim().length >= 120) || !ring.keys.length ? [] : [
+    const queries: [string, number, boolean][] = free.hits.some(h => (h.markdown || "").trim().length >= 120) || !publicResearchSearchConfigured(ring) ? [] : [
       [q + context + " professional biography education employment", 6, true],
       [q + context + " interview experience university leadership", 6, true],
     ];
@@ -375,6 +304,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       // actually unavailable, so reporting it as unconfigured misleads whoever is debugging a
       // zero-source scan into chasing the wrong fix.
       extractorConfigured: true,
+      providerSummary: publicResearchProviderSummary(ring),
     };
     console.log("[autofill] automatic source triage", JSON.stringify(stats));
     // Retain actual excerpts when structured synthesis is unavailable. Source
@@ -482,8 +412,8 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
 
 
 /**
- * Bounded one-click public page extraction. Retrieval is performed by Firecrawl,
- * not by making arbitrary direct server requests to user supplied URLs.
+ * Bounded one-click public page extraction through the shared provider chain.
+ * Personal and Lovable-managed credentials remain on the server.
  * Returned text is unverified until the reviewer confirms identity and authorship.
  */
 export type CandidateTextResult = { ok: boolean; text: string; error?: string };
@@ -496,28 +426,7 @@ export const fetchPublicCandidateText = createServerFn({ method: "POST" })
     const safe = new URL(data.url);
     if (safe.protocol !== "https:" || safe.username || safe.password || safe.port)
       return { ok: false, text: "", error: "A public HTTPS profile URL is required." };
-    const viaCrawl = await aetherisCrawlText(safe.href);
-    if (viaCrawl) return { ok: true, text: viaCrawl.slice(0, 12000) };
-    const ring = keyRing();
-    if (!ring.keys.length) return { ok: false, text: "", error: "Aetheris Crawl could not retrieve this page and Firecrawl is not configured. Open the source and paste attributable text." };
-    for (let i = 0; i < ring.keys.length; i++) {
-      const ctrl = new AbortController();
-      const timeout = setTimeout(() => ctrl.abort(), 14000);
-      try {
-        const response = await fetch(FC + "/scrape", {
-          method: "POST", signal: ctrl.signal,
-          headers: { Authorization: "Bearer " + ring.keys[i], "Content-Type": "application/json" },
-          body: JSON.stringify({ url: safe.href, formats: ["markdown"], onlyMainContent: true, timeout: 12000 }),
-        });
-        if (response.status === 402 && i < ring.keys.length - 1) continue;
-        if (!response.ok) return { ok: false, text: "", error: "This page could not be retrieved (" + response.status + "). Open it and paste the relevant text instead." };
-        const payload = await response.json() as { data?: { markdown?: string }; markdown?: string };
-        const body = (payload.data?.markdown ?? payload.markdown ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 12000);
-        if (body.length < 60) return { ok: false, text: "", error: "The page did not provide enough readable public text. You can still paste it manually." };
-        return { ok: true, text: body };
-      } catch (e) {
-        if (i === ring.keys.length - 1) return { ok: false, text: "", error: "The public page retrieval timed out or was blocked. Open the original source and paste its text." };
-      } finally { clearTimeout(timeout); }
-    }
-    return { ok: false, text: "", error: "Public source retrieval is currently unavailable." };
+    const text = await retrievePublicResearchText(safe.href, createPublicResearchProviderState());
+    return text ? { ok: true, text: text.slice(0, 24000) }
+      : { ok: false, text: "", error: "This public page could not be retrieved from the available providers. Open the original source and paste its attributable text." };
   });

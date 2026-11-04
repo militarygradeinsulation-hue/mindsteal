@@ -10,6 +10,7 @@ import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/
 import { ADAPTERS, EXPANSION_TYPES, readUpload } from "@/lib/mindprint/adapters";
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { autofillTargetKey, mergeAutofillText, mergeAutomaticExpansions, mergeResearchSources, type AutofillText } from "@/lib/mindprint/source-refresh";
+import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
@@ -390,6 +391,8 @@ function Scan() {
             {filled?.ok && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
                 <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
+                {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
+                  <p key={notice} className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{notice}</p>)}
                 {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[["Pages examined", filled.researchStats.discovered],
                     ["Automatically added", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
@@ -421,7 +424,10 @@ function Scan() {
                 {!filled.sources.length && <p className="text-fg-muted">No corroborated page text was obtained yet. Review a candidate or provide a source directly.</p>}
               </div>
             )}
-            {filled && !filled.ok && <p className="mt-2 text-xs text-gold-2">{filled.error}</p>}
+            {filled && !filled.ok && <div className="mt-2 space-y-2 text-xs text-gold-2">
+              <p>{filled.error}</p>
+              {researchProviderNotices(filled, { includeProvider: true }).map(notice => <p key={notice}>{notice}</p>)}
+            </div>}
             {visibleCandidates.length > 0 && <details className="mt-3 rounded-sm border border-line p-3 text-xs">
               <summary className="cursor-pointer font-mono text-xs text-amber">Optional: {visibleCandidates.length} uncertain identity match(es), not added</summary>
               <p className="my-3 leading-5 text-fg-muted">These matches do not have enough corroboration to attach automatically. They are excluded from the scan unless you explicitly verify them.</p>
