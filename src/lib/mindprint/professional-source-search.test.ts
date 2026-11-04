@@ -4,7 +4,7 @@ const provider = vi.hoisted(() => ({ search: vi.fn(), available: vi.fn() }));
 vi.mock("./public-research-provider.server", () => ({
   searchPublicResearch: provider.search, publicResearchSearchAvailable: provider.available,
 }));
-import { discoveryQueries, discoverProfessionalSources } from "./professional-source-search.server";
+import { discoveryQueries, discoverLinkedInFootprint, discoverProfessionalSources, linkedInFootprintQueries } from "./professional-source-search.server";
 import type { PublicResearchProviderState } from "./public-research-provider.server";
 
 const state = (): PublicResearchProviderState => ({ diagnostics: [] });
@@ -16,6 +16,29 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("Firecrawl and Lovable professional discovery", () => {
+  it("searches the exact LinkedIn URL, profile handle, posts, backlinks and handle footprint", () => {
+    const queries = linkedInFootprintQueries("claytontcwhite");
+    expect(queries).toHaveLength(6);
+    expect(queries).toContain('"https://www.linkedin.com/in/claytontcwhite"');
+    expect(queries).toContain('site:linkedin.com/in/ "claytontcwhite"');
+    expect(queries).toContain('site:linkedin.com/posts/ "claytontcwhite"');
+    expect(queries.some(query => query.includes('"linkedin.com/in/claytontcwhite" -site:linkedin.com'))).toBe(true);
+    expect(queries.some(query => query.includes('"claytontcwhite" LinkedIn'))).toBe(true);
+  });
+
+  it("uses the same Lovable/Firecrawl state for LinkedIn footprint discovery", async () => {
+    provider.search.mockResolvedValue([
+      { url: "https://www.linkedin.com/in/claytontcwhite", title: "Clayton T.C. White - Mfr.io | LinkedIn" },
+      { url: "https://www.linkedin.com/posts/claytontcwhite_example-activity-123", title: "Clayton T.C. White posted" },
+    ]);
+    const ring = state();
+    const result = await discoverLinkedInFootprint("claytontcwhite", ring);
+    expect(result).toMatchObject({ requests: 6, provider: "firecrawl" });
+    expect(result.hits.some(hit => hit.url.includes("/in/claytontcwhite"))).toBe(true);
+    expect(result.hits.some(hit => hit.url.includes("/posts/claytontcwhite_"))).toBe(true);
+    for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
+  });
+
   it("preserves all twelve research lanes and requires a usable name", () => {
     const queries = discoveryQueries("Jane Example", "Example Works");
     expect(queries).toHaveLength(12);
