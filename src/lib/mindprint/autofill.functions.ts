@@ -169,7 +169,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     if (!extractorConfigured) return providerFailure(
       "Connect Firecrawl or Lovable's Firecrawl connection to scan public sources.");
     // Fetch the submitted profile independently of search indexing and before
-    // requiring a full name. Handles such as /in/thejosephtoney are not names.
+    // requiring a full name. Compact LinkedIn handles are not names.
     if (slug) data.url = "https://www.linkedin.com/in/" + slug;
     const directProfile = slug ? await retrievePublicResearchPage(data.url, ring) : null;
     let exactIdentityHit: Hit | null = null;
