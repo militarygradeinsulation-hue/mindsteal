@@ -39,7 +39,7 @@ function Compare() {
   const visible = pairs.filter(p => filter === 'all' || (filter === 'shared' ? p.shared.length : filter === 'complementary' ? p.complementary.length : p.contrasts.length));
   const pair = visible.find(p => p.id === chosen) ?? visible[0];
   const matches = available.filter(p => !items.some(s => s.id === p.id) && `${p.subject.name} ${p.subject.role} ${p.subject.company}`.toLowerCase().includes(query.toLowerCase()));
-  const change = (next: string[]) => void navigate({ search: prev => ({ ...prev, ids: next.join(',') }) });
+  const change = (next: string[]) => void navigate({ search: (prev: { ids?: string; company?: string }) => ({ ...prev, ids: next.join(',') }) });
   async function copy() { if (!pair) return; try { await navigator.clipboard.writeText(collaborationBrief(pair, scenario)); toast.success('Collaboration brief copied.'); } catch { toast.error('Copy unavailable; download the brief instead.'); } }
   function download() { if (!pair) return; const url = URL.createObjectURL(new Blob([collaborationBrief(pair, scenario)], { type: 'text/markdown' })); const a = document.createElement('a'); a.href = url; a.download = 'mindprint-collaboration.md'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   return <div className="min-w-0">
