@@ -15,6 +15,10 @@ import {
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
+
+const isLinkedInHost = (url: string): boolean => {
+  try { return /(^|\.)linkedin\.com$/i.test(new URL(url).hostname); } catch { return false; }
+};
 import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./public-search-candidates";
 import { googleProfessionalSearch, googleSourceSearchConfigured } from "./google-public-search.server";
 
