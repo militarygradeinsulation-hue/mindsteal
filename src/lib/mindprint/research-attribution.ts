@@ -41,7 +41,10 @@ export function simplifySlugDerivedName(value: string): string {
   const kept = tokens.filter((t, i) => {
     const isEdge = i === 0 || i === tokens.length - 1;
     const suffix = SUFFIX_TOKENS.has(t.toLowerCase());
-    return isEdge ? !suffix : t.length > 1 && !suffix;
+    // Middle initials ("T.C.", "J") are dropped so authored pages that say
+    // "Clayton White" still match "Clayton T.C. White".
+    const initials = /^(?:\p{L}\.?){1,3}$/u.test(t) && (t.includes(".") || t.length === 1);
+    return isEdge ? !suffix : t.length > 1 && !suffix && !initials;
   });
   return (kept.length >= 2 ? kept : tokens).join(" ");
 }
