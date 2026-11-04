@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { recordReportView, unseenReportViews, preserveServerViews } from "./report-view-events";
 import { readFileSync } from "node:fs";
 import { SEED_STATE } from "./seed";
 import type { AppState, Mindprint, ReportVersion } from "./types";
@@ -26,6 +27,18 @@ const makeState = (token: string, overrides: Record<string, unknown> = {}): AppS
 });
 
 describe("isolated public Intel report capabilities", () => {
+  it("records and deduplicates report-link openings", () => {
+    const token = makeReportShareToken("owner");
+    const firstShare = makeState(token).shares[0];
+    const first = recordReportView(firstShare, "visitor-1", "2026-11-03T13:00:00Z", "view-1");
+    expect(first.recorded).toBe(true);
+    expect(unseenReportViews(first.share)).toBe(1);
+    expect(recordReportView(first.share, "visitor-1", "2026-11-03T13:05:00Z", "view-2").recorded).toBe(false);
+    expect(recordReportView(first.share, "visitor-2", "2026-11-03T13:05:00Z", "view-3").recorded).toBe(true);
+    expect(unseenReportViews({ ...first.share, viewedReadAt: "2026-11-03T13:10:00Z" })).toBe(0);
+    expect(preserveServerViews([firstShare], [first.share])[0].viewCount).toBe(1);
+  });
+
   it("issues high entropy token with a stable owner hint and rejects malformed tokens", () => {
     const first = makeReportShareToken("owner");
     const second = makeReportShareToken("owner");
