@@ -136,7 +136,11 @@ function failureReason(status: number, payload: unknown, profile: boolean, targe
   if (status === 402 || /payment required|credit limit|(?:insufficient|exhausted|out of|no remaining).*(?:credits?|quota)|(?:credits?|quota).*(?:exhausted|exceeded)/.test(details)) return "quota_exhausted";
   if (status === 429 || /rate limit|too many requests/.test(details)) return "rate_limited";
   if (status === 401 || /invalid (?:api key|token)|unauthori[sz]ed|authentication/.test(details)) return "authentication";
-  if (status === 403) return targetStatus || /robots|blocked|forbidden url|url not allowed/.test(details) ? "blocked" : "authentication";
+  if (status === 403) {
+    const targetBlocked = targetStatus ||
+      /robots|blocked|forbidden url|url not allowed|unsupported site|site not supported|do not support this site|does not support this site|not supported for (?:this )?site|cannot scrape|cannot crawl|linkedin/.test(details);
+    return targetBlocked ? "blocked" : "authentication";
+  }
   if (status === 999) return "blocked";
   return "upstream_error";
 }
