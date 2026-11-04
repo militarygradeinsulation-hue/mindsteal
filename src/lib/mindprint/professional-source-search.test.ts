@@ -39,14 +39,16 @@ describe("Firecrawl and Lovable professional discovery", () => {
     for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
   });
 
-  it("preserves all twelve research lanes and requires a usable name", () => {
+  it("preserves all fourteen research lanes and requires a usable name", () => {
     const queries = discoveryQueries("Jane Example", "Example Works");
-    expect(queries).toHaveLength(12);
+    expect(queries).toHaveLength(14);
     expect(queries.every(query => query.includes('"Jane Example"'))).toBe(true);
     expect(queries.some(query => query.includes("education university"))).toBe(true);
     expect(queries.some(query => query.includes("professional experience"))).toBe(true);
     expect(queries.some(query => query.includes("interview podcast"))).toBe(true);
     expect(queries.some(query => query.includes("books publications"))).toBe(true);
+    expect(queries.some(query => query.includes("site:linkedin.com/posts"))).toBe(true);
+    expect(queries.some(query => query.includes("site:youtube.com") && query.includes("site:instagram.com"))).toBe(true);
     expect(discoveryQueries("Profile holder", "Example Works")).toEqual([]);
   });
 
@@ -91,9 +93,9 @@ describe("Firecrawl and Lovable professional discovery", () => {
     const cached = await discoverProfessionalSources("Jane Cache", "Example Works", state());
     expect(cached.requests).toBe(0);
     expect(cached.hits[0].title).toBe("Jane Cache");
-    expect(provider.search).toHaveBeenCalledTimes(12);
+    expect(provider.search).toHaveBeenCalledTimes(14);
     vi.setSystemTime(Date.now() + 16 * 60 * 1000);
-    expect((await discoverProfessionalSources("Jane Cache", "Example Works", state())).requests).toBe(12);
+    expect((await discoverProfessionalSources("Jane Cache", "Example Works", state())).requests).toBe(14);
   });
 
   it("does not cache an empty result or let a single failed lane abort successful lanes", async () => {
@@ -101,9 +103,9 @@ describe("Firecrawl and Lovable professional discovery", () => {
     provider.search.mockRejectedValueOnce(new Error("temporary upstream failure"));
     provider.search.mockResolvedValue([{ url: "https://example.org/jane-retry", title: "Jane Retry" }]);
     const retry = await discoverProfessionalSources("Jane Retry", "Example Works", state());
-    expect(retry.requests).toBe(12);
+    expect(retry.requests).toBe(14);
     expect(retry.hits).toHaveLength(1);
-    expect(provider.search).toHaveBeenCalledTimes(24);
+    expect(provider.search).toHaveBeenCalledTimes(28);
   });
 
   it("stops scheduling additional lanes after the allowed credentials become unavailable", async () => {
@@ -128,14 +130,14 @@ describe("Firecrawl and Lovable professional discovery", () => {
     expect(provider.search).not.toHaveBeenCalled();
   });
 
-  it("bounds broad discovery at 110 distinct candidate URLs", async () => {
+  it("bounds broad discovery at 130 distinct candidate URLs", async () => {
     let round = 0;
     provider.search.mockImplementation(async () => {
       const lane = round++;
       return Array.from({ length: 10 }, (_, index) => ({ url: `https://example.org/jane-breadth/${lane}/${index}` }));
     });
     const result = await discoverProfessionalSources("Jane Breadth", "Example Works", state());
-    expect(result.hits).toHaveLength(110);
-    expect(result.requests).toBe(12);
+    expect(result.hits).toHaveLength(130);
+    expect(result.requests).toBe(14);
   });
 });
