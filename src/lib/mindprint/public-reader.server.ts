@@ -1,4 +1,5 @@
 import { publicResearchUrl } from "./research-attribution";
+import { linkedInProfileSlug } from "./public-source-discovery";
 
 /**
  * Independent, bounded fallback for public professional articles and bios.
@@ -8,7 +9,7 @@ import { publicResearchUrl } from "./research-attribution";
  * the fallback does not attempt to defeat access restrictions.
  */
 const blockedHosts = [
-  "linkedin.com", "facebook.com", "instagram.com", "tiktok.com",
+  "facebook.com", "instagram.com", "tiktok.com",
   "x.com", "twitter.com", "accounts.google.com", "login.microsoftonline.com",
 ];
 export function publicReaderEligible(input: string): boolean {
@@ -17,7 +18,11 @@ export function publicReaderEligible(input: string): boolean {
   try {
     const url = new URL(safe);
     if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
-    if (blockedHosts.some(h => url.hostname.toLowerCase() === h || url.hostname.toLowerCase().endsWith("." + h))) return false;
+    const hostname = url.hostname.toLowerCase();
+    // Public LinkedIn /in/ profiles are permitted through the read-only public
+    // reader, never login, search, messaging, authenticated or private pages.
+    if ((hostname === "linkedin.com" || hostname === "www.linkedin.com") && !linkedInProfileSlug(safe)) return false;
+    if (blockedHosts.some(h => hostname === h || hostname.endsWith("." + h))) return false;
     // Avoid forwarding sensitive query tokens to any third-party reader.
     if ([...url.searchParams.keys()].some(k => /^(?:token|auth|key|secret|session|signature|code|access_token)$/i.test(k))) return false;
     return true;

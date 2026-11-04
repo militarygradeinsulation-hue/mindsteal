@@ -267,9 +267,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const context = company ? ' "' + company.replace(/"/g, "") + '"' : "";
     // Paid search is a fallback for inadequate free discovery, never the default.
     // Search results are leads; expensive extraction is still targeted per URL.
-    const queries: [string, number, boolean][] = free.hits.length >= 5 || !ring.keys.length ? [] : [
-      [q + context + " professional biography interview", 5, false],
-      [q + context + " podcast article leadership", 5, false],
+    const queries: [string, number, boolean][] = free.hits.some(h => (h.markdown || "").trim().length >= 120) || !ring.keys.length ? [] : [
+      [q + context + " professional biography education employment", 6, true],
+      [q + context + " interview experience university leadership", 6, true],
     ];
     const results = await Promise.all(queries.map(([qq, limit, scrape]) => search(qq, ring, limit, scrape)));
     console.log("[autofill] free-first discovery " + (Date.now() - t0) + "ms, free=" + free.hits.length + ", firecrawlQueries=" + queries.length);
