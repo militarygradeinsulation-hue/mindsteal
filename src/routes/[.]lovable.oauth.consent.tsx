@@ -105,7 +105,7 @@ function Consent() {
         </div>
         <p className="text-sm text-foreground">This lets {name} use MINDPRINT as you. It can read the Mindprints and company workspaces linked to your account. It cannot edit or delete anything.</p>
         {scopes.length > 0 && <ul className="space-y-1 text-sm text-muted-foreground">
-          {scopes.map((s) => <li key={s}>• {SCOPE_LABELS[s] ?? `Additional permission requested: ${s}`}</li>)}
+          {scopes.map((s: string) => <li key={s}>• {SCOPE_LABELS[s] ?? `Additional permission requested: ${s}`}</li>)}
         </ul>}
         <p className="text-xs text-muted-foreground">This does not bypass MINDPRINT's permissions. Only the access code linked to your account in Settings is reachable.</p>
         {account && <p className="text-xs text-muted-foreground">Signed in as {account} · <button className="text-primary hover:underline" onClick={switchAccount}>Switch account</button></p>}

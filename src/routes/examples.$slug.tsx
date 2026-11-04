@@ -64,9 +64,9 @@ function PublicExampleReportPage() {
         <h2 className="text-xl font-semibold">Research coverage and source verification</h2>
         <p className="mt-3 text-sm leading-6 text-white/70">These are selected public research sources, not a connected LinkedIn account. Unavailable pages and missing details remain unverified; the report is not a psychological test, private assessment or endorsement.</p>
         <ul className="mt-5 space-y-3">
-          {person.sources.map(item => <li key={item.url}><a className="flex min-h-11 items-center justify-between gap-3 border border-[#61402a] px-4 py-3 text-sm text-[#e1a16f] hover:bg-[#211810]" href={item.url} target="_blank" rel="noopener noreferrer"><span className="break-words">{item.label}</span><ExternalLink size={16} className="shrink-0"/></a></li>)}
+          {person.sources.map((item: NonNullable<ReturnType<typeof getPublicExample>>["sources"][number]) => <li key={item.url}><a className="flex min-h-11 items-center justify-between gap-3 border border-[#61402a] px-4 py-3 text-sm text-[#e1a16f] hover:bg-[#211810]" href={item.url} target="_blank" rel="noopener noreferrer"><span className="break-words">{item.label}</span><ExternalLink size={16} className="shrink-0"/></a></li>)}
         </ul>
-        {result?.limitations.map(item => <p key={item} className="mt-3 text-xs leading-5 text-white/60">{item}</p>)}
+        {result?.limitations.map((item: string) => <p key={item} className="mt-3 text-xs leading-5 text-white/60">{item}</p>)}
         <div className="no-print mt-7 flex flex-col gap-3 sm:flex-row">
           <Link to="/" hash="try-mindprint" className="inline-flex min-h-12 items-center justify-center gap-2 bg-[#e1a16f] px-5 py-3 text-center font-mono text-xs font-semibold uppercase text-black">Create your Mindprint <ArrowRight size={16}/></Link>
           <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#e1a16f] px-5 py-3 text-center font-mono text-xs font-semibold uppercase text-white">Explore Aetheris <ExternalLink size={16}/></a>
