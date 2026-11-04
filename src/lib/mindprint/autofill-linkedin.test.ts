@@ -194,6 +194,29 @@ Example Company
     expect(result.sources[0].excerpts[0]).toContain("Education: Example University");
   });
 
+  it("builds a factual scan from the exact URL search result when LinkedIn itself is blocked", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
+      const query = JSON.parse(String(init?.body)).query;
+      if (query === '"https://www.linkedin.com/in/thejaneexample"') return response({ data: { web: [{
+        url,
+        title: "Jane Example - Co-Founder & Head of Partnerships @ Example Manufacturing",
+        description: "Jane Example is a co-founder and partnership leader at Example Manufacturing, working with industrial manufacturers and buyers across growth partnerships.",
+      }] } });
+      return response({ data: { web: [] } });
+    }));
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.ok).toBe(true);
+    expect(result.name).toBe("Jane Example");
+    expect(result.role).toBe("Co-Founder & Head of Partnerships");
+    expect(result.company).toBe("Example Manufacturing");
+    expect(result.sources).toHaveLength(1);
+    expect(result.sources[0].title).toContain("Search result corroboration");
+    expect(result.sources[0].excerpts[0]).toContain("co-founder and partnership leader");
+    expect(result.researchStats).toMatchObject({ autoAdded: 1, searchExcerpts: 1, retrieved: 0 });
+    expect(result.dossier?.mbti).toBeNull();
+  });
+
   it("uses only an exact Firecrawl profile hit when direct retrieval has no identity", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
     vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
