@@ -61,55 +61,55 @@ export type Database = {
       }
       mindprint_public_leads: {
         Row: {
-          id: string
-          created_at: string
-          updated_at: string
-          status: string
-          full_name: string
-          email: string
           company: string | null
-          phone: string | null
-          linkedin_url: string | null
+          created_at: string
+          email: string
+          full_name: string
+          id: string
           input_mode: string
-          profile_text: string | null
-          scan_status: string
-          scan_preview: Json | null
-          source_count: number | null
+          linkedin_url: string | null
           notes: string | null
+          phone: string | null
+          profile_text: string | null
+          scan_preview: Json | null
+          scan_status: string
+          source_count: number | null
+          status: string
+          updated_at: string
         }
         Insert: {
-          id?: string
-          created_at?: string
-          updated_at?: string
-          status?: string
-          full_name: string
-          email: string
           company?: string | null
-          phone?: string | null
-          linkedin_url?: string | null
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
           input_mode: string
-          profile_text?: string | null
-          scan_status?: string
-          scan_preview?: Json | null
-          source_count?: number | null
+          linkedin_url?: string | null
           notes?: string | null
+          phone?: string | null
+          profile_text?: string | null
+          scan_preview?: Json | null
+          scan_status?: string
+          source_count?: number | null
+          status?: string
+          updated_at?: string
         }
         Update: {
-          id?: string
-          created_at?: string
-          updated_at?: string
-          status?: string
-          full_name?: string
-          email?: string
           company?: string | null
-          phone?: string | null
-          linkedin_url?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
           input_mode?: string
-          profile_text?: string | null
-          scan_status?: string
-          scan_preview?: Json | null
-          source_count?: number | null
+          linkedin_url?: string | null
           notes?: string | null
+          phone?: string | null
+          profile_text?: string | null
+          scan_preview?: Json | null
+          scan_status?: string
+          source_count?: number | null
+          status?: string
+          updated_at?: string
         }
         Relationships: []
       }
