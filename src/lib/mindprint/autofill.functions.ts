@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { discoverFreeProfessionalSources, freeDiscoveryConfigured, resolveLinkedInPublicIdentity } from "./free-first-discovery.server";
 import { aetherisCrawlConfigured, aetherisCrawlText } from "./aetheris-crawl.server";
+import { readPublicPageFallback } from "./public-reader.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
@@ -53,6 +54,8 @@ async function retrievePublicResearchText(url: string, ring: { keys: string[]; i
   if (!publicResearchUrl(url) || new URL(url).protocol !== "https:") return null;
   const inexpensive = await aetherisCrawlText(url);
   if (inexpensive) return inexpensive;
+  const freeReader = await readPublicPageFallback(url);
+  if (freeReader) return freeReader;
   if (!ring.keys.length) return null;
   for (let attempt = 0; attempt < ring.keys.length; attempt++) {
     const key = ring.keys[(ring.i + attempt) % ring.keys.length];
