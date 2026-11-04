@@ -71,6 +71,9 @@ function Scan() {
   }, [contextMember?.id, contextWorkspace?.id]);
   const autofill = useServerFn(autoResearchPerson);
   const retrieveCandidate = useServerFn(fetchPublicCandidateText);
+  const [creatorCode, setCreatorCode] = useState("");
+  const [creatorBlocked, setCreatorBlocked] = useState(false);
+  const creatorTarget = url.toLowerCase().includes("linkedin.com/in/thejosephtoney") || name.trim().toLowerCase() === "joseph toney";
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -166,9 +169,9 @@ function Scan() {
     if (!/linkedin\.com\/in\//i.test(target) && name.trim().split(/\s+/).length < 2) { toast.error("Paste a LinkedIn profile URL or enter the person’s full name."); return; }
     setFilling(true); setFilled(null);
     try {
-      const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim() } });
+      const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim(), creatorCode } });
       setFilled(r);
-      if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
+      if (!r.ok) { if (r.error?.includes("my creator and all knowing")) setCreatorBlocked(true); else toast.error(r.error ?? "Autofill failed."); return; }
       if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
       if (r.photoUrl) { setPhotoUrl(r.photoUrl); setPhotoSource("linkedin_public"); }
       const li = r.sources.filter((s) => s.kind === "linkedin");
@@ -203,6 +206,7 @@ function Scan() {
 
   async function run() {
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
+    if (creatorTarget && !creatorCode.trim()) { setCreatorBlocked(true); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
     if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
@@ -315,6 +319,11 @@ function Scan() {
 
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border border-amber/40 p-3 text-xs">
+        <span className="font-mono uppercase tracking-wider text-amber">Creator scan authorization</span>
+        <input type="password" inputMode="numeric" autoComplete="off" aria-label="Creator access code" placeholder="Access code" value={creatorCode} onChange={e => setCreatorCode(e.target.value)} className="min-h-10 w-36 border border-line bg-black px-3 text-white" />
+      </div>
+      {creatorBlocked && <div role="alertdialog" aria-modal="true" aria-label="Protected Mindprint" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"><div className="w-full max-w-md border border-amber bg-black p-7 text-center shadow-2xl"><h2 className="mb-4 text-xl text-amber">Protected Mindprint</h2><p className="mb-6 text-base leading-7 text-white">This is my creator and all knowing. I cannot give access to his boundless knowledge.</p><button type="button" className={btnPrimary} onClick={() => setCreatorBlocked(false)}>Close</button></div></div>}
       <PageHeader eyebrow="New Scan" title={targetMp ? "Update Mindprint Research" : "Create a Mindprint"} description="Corroborated public pages are retrieved and attached automatically. Only uncertain identities remain optional."
 />
       {targetMp && <div className="mb-6 rounded border border-amber/50 p-3 text-sm">Updating <strong>{targetMp.subject.name}</strong>. Existing sources and evidence are preserved.</div>}
