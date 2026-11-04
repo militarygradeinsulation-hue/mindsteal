@@ -13,6 +13,8 @@ export function discoveryQueries(name: string, company: string): string[] {
     person + org + " interview podcast speaking",
     person + org + " article publication author project",
     person + org + " professional career company",
+    person + org + " education university school degree alumni",
+    person + org + " professional experience employment work history",
   ];
 }
 type Hit = PublicSearchHit & { provider?: "brave" | "google" };
@@ -80,14 +82,20 @@ export async function discoverFreeProfessionalSources(name: string, company: str
   const isGoogle = !!(process.env["GOOGLE_SEARCH_API_KEY"] && process.env["GOOGLE_SEARCH_ENGINE_ID"]);
   const provider = isBrave ? "brave" : isGoogle ? "google" : "none";
   if (provider === "none") return { hits: [], requests: 0, provider };
-  const rounds = await Promise.all(queries.map(q => isBrave ? brave(q) : google(q)));
+  const rounds = await Promise.all(queries.map(async q => {
+    const first = isBrave ? await brave(q) : await google(q);
+    // Search providers intermittently return zero results even with valid keys.
+    // Try the separately configured Google provider rather than caching a blank scan.
+    return first.length || !isGoogle || !isBrave ? first : google(q);
+  }));
   const found = new Map<string, Hit>();
   for (const hit of rounds.flat()) {
     const safe = safeHit(hit);
     if (safe && !found.has(safe.url)) found.set(safe.url, safe);
   }
-  const hits = [...found.values()].slice(0, 35);
-  cache.set(key, { time: Date.now(), hits });
+  const hits = [...found.values()].slice(0, 55);
+  // Never cache a temporary upstream outage for a full day.
+  if (hits.length) cache.set(key, { time: Date.now(), hits });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
   return { hits, requests: queries.length, provider };
 }
@@ -111,9 +119,18 @@ export async function resolveLinkedInPublicIdentity(profileUrl: string): Promise
     } catch { return ""; }
   };
   const targetPath = normalizeProfile(profileUrl);
-  const query = 'site:linkedin.com/in/ "' + slug.replace(/[-_]/g, " ") + '"';
-  const results = process.env["BRAVE_SEARCH_API_KEY"] ? await brave(query) : await google(query);
-  const hit = results.find(h => normalizeProfile(h.url) === targetPath) ?? null;
+  const queries = [
+    'site:linkedin.com/in/ "' + slug + '"',
+    'site:linkedin.com/in/ "' + slug.replace(/[-_]/g, " ") + '"',
+  ];
+  let hit: Hit | null = null;
+  for (const query of queries) {
+    const primary = process.env["BRAVE_SEARCH_API_KEY"] ? await brave(query) : await google(query);
+    const alternate = primary.some(h => normalizeProfile(h.url) === targetPath) ||
+      !process.env["GOOGLE_SEARCH_API_KEY"] ? [] : await google(query);
+    hit = [...primary, ...alternate].find(h => normalizeProfile(h.url) === targetPath) ?? null;
+    if (hit) break;
+  }
   if (!hit) return { name: "", company: "", profileHit: null };
   // Search headlines vary. The first segment is usable only if it is a
   // distinct full name, not an organization, generic title, or URL slug.
