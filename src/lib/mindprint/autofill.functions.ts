@@ -24,7 +24,7 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -96,6 +96,7 @@ async function extract(docs: { url: string; title: string; text: string; attribu
   const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\nATTRIBUTION: ${d.attribution ?? "unverified"}\n${sourceTextForExtraction(d.text, d.attribution)}`).join("\n\n");
   const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
 Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts, but do not treat their prose as the person's authored posts or quotes without explicit authorship evidence.
+Sources labelled "SEARCH_EXCERPT_FACTS_ONLY" are search-result title/snippet text retained because the underlying page was blocked. They may support identity, role, employer, career, education, and other explicit professional facts only. NEVER use them for psychology, MBTI, mindset, communication style, decision style, motivators, pressure points, authored posts, or behavioral quotes.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
 Fill EVERY field you can support from the sources:
@@ -217,7 +218,16 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     // A LinkedIn slug such as lisa-a-broderick must not force searches for
     // the exact phrase "Lisa A Broderick" when authored bios use "Lisa Broderick".
     const person = simplifySlugDerivedName(identityName);
-    const company = (hint.company ?? "").trim();
+    let company = (hint.company ?? "").trim();
+    let titleResolvedRole = "";
+    const identityTitle = (exactIdentityHit?.title || directProfile?.title || "").replace(/\|\s*LinkedIn.*$/i, "");
+    const identityParts = identityTitle.split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
+    const identityTail = identityParts.slice(1).join(" - ");
+    const identityRoleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(identityTail);
+    if (identityRoleCompany) {
+      titleResolvedRole = identityRoleCompany[1]!.trim();
+      if (!company) company = identityRoleCompany[2]!.trim();
+    } else titleResolvedRole = identityTail;
     // An exact identity search may return the full profile after direct
     // retrieval returned a preview. Preserve that body even without a name.
     const resolvedProfile = richestProfilePage(directProfile, exactIdentityHit);
@@ -304,7 +314,8 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       }));
     const docs = triage.accepted.map(d => ({
       url: d.url, title: d.title, text: d.text,
-      attribution: d.attribution, score: d.score,
+      attribution: d.evidenceClass === "search_excerpt" ? "search_excerpt" : d.attribution,
+      sourceAttribution: d.attribution, score: d.score, evidenceClass: d.evidenceClass ?? "page",
     }));
     const stats = {
       discovered: triage.examined,
@@ -317,6 +328,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       retrieved: triage.retrieved + Number(!!directProfile && !profileAttemptCountedByTriage),
       inaccessible: triage.inaccessible + Number(!!slug && !directProfile && !profileAttemptCountedByTriage),
       attempted: triage.attempted + Number(!!slug && !profileAttemptCountedByTriage),
+      searchExcerpts: triage.searchExcerpts,
       extractorConfigured,
       providerSummary: publicResearchProviderSummary(ring),
     };
@@ -325,7 +337,8 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     // titles disclose how the page was associated with the subject.
     const asSource = (doc: ResearchDocument): AutofillSource => ({
       url: doc.url,
-      title: (doc.attribution === "name_and_company"
+      title: (doc.evidenceClass === "search_excerpt" ? "Search result corroboration: " :
+        doc.attribution === "name_and_company"
         ? "Name + company corroborated: " : doc.attribution === "name_and_url"
         ? "Name + author page URL match (review attribution): "
         : doc.attribution === "links_exact_linkedin"
@@ -344,13 +357,18 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     // A scan never performs a second page request just to look for a headshot.
     const photoUrl = directProfile?.photoUrl ?? exactListing?.photoUrl ??
       (slug ? allHits.find(hit => linkedInProfileSlug(hit.url) === slug && hit.photoUrl)?.photoUrl : null) ?? null;
+    const rawRole = parts[1] || titleResolvedRole || "";
+    const roleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(rawRole);
+    const resolvedRole = (roleCompany?.[1] || rawRole).trim();
+    if (!company && roleCompany?.[2]) company = roleCompany[2].trim();
     const concise = (): AutofillResult => ({
-      ok: true, name: searchName, role: parts[1] || "", company,
-      headline: own?.title || "", about: "", posts: [],
+      ok: true, name: searchName, role: resolvedRole, company,
+      headline: own?.title || exactIdentityHit?.title || "", about: "", posts: [],
       searched: triage.examined, dossier: recoveredDossier, photoUrl,
       sources: attributedSources, candidates, researchStats: stats,
     });
-    if (!docs.length || !aiKey) return concise();
+    const fullPageEvidence = docs.filter(doc => doc.evidenceClass !== "search_excerpt");
+    if (!docs.length || !aiKey || !fullPageEvidence.length) return concise();
 
     try {
       const t1 = Date.now();
@@ -358,8 +376,10 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");
-      const inDoc = (q: string, i: number) => q.trim().length > 12 && !!docNorm[i]?.includes(norm(q).slice(0, 120));
-      const real = (q: string) => q.trim().length > 12 && allText.includes(norm(q).slice(0, 120));
+      const behavioralText = docs.filter(d => d.evidenceClass !== "search_excerpt").map(d => norm(d.text)).join(" ");
+      const inDoc = (q: string, i: number) => q.trim().length > 12 &&
+        docs[i]?.evidenceClass !== "search_excerpt" && !!docNorm[i]?.includes(norm(q).slice(0, 120));
+      const real = (q: string) => q.trim().length > 12 && behavioralText.includes(norm(q).slice(0, 120));
       const urlOf = (i: number) => docs[i]?.url ?? "";
       // Verify each quote against its cited source, falling back to any retrieved source.
       const cite = (ev: { text: string; source: number }[]): Cited[] => ev.flatMap((e) => {
@@ -374,11 +394,11 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       const irrelevant = new Set(x.sources.filter((s) => s.kind === "irrelevant").map((s) => s.index));
       const sources: AutofillSource[] = x.sources
         .filter((s) => docs[s.index] && s.kind !== "irrelevant")
-        .map((s) => ({ url: docs[s.index].url, title: asSource(docs[s.index]).title,
-          kind: asSource(docs[s.index]).kind,
+        .map((s) => ({ url: docs[s.index].url, title: asSource({ ...docs[s.index], attribution: docs[s.index].sourceAttribution } as ResearchDocument).title,
+          kind: asSource({ ...docs[s.index], attribution: docs[s.index].sourceAttribution } as ResearchDocument).kind,
           // Keep the full bounded source first; clients retain only the first
           // few excerpts. Selected quotes supplement, never replace, its text.
-          excerpts: [...asSource(docs[s.index]).excerpts, ...s.excerpts.filter((q) => inDoc(q, s.index))] }))
+          excerpts: [...asSource({ ...docs[s.index], attribution: docs[s.index].sourceAttribution } as ResearchDocument).excerpts, ...s.excerpts.filter((q) => inDoc(q, s.index))] }))
         .filter((s) => s.excerpts.length);
 
       const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
