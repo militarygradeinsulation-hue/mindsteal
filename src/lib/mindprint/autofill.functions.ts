@@ -3,7 +3,7 @@ import { discoverProfessionalSources } from "./professional-source-search.server
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
-import { exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
+import { completeTruncatedName, exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
 import { readDossierResponse, normalizeDossierResponse } from "./dossier-response.server";
 import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
