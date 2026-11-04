@@ -15,6 +15,7 @@ import { duplicateOf } from "@/lib/mindprint/generators";
 import { autoResearchPerson, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
 import { selectScanDocuments } from "@/lib/mindprint/scan-document-selection";
 import { processPortrait } from "@/lib/mindprint/portrait";
+import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
@@ -71,6 +72,7 @@ function Scan() {
   }, [contextMember?.id, contextWorkspace?.id]);
   const autofill = useServerFn(autoResearchPerson);
   const retrieveCandidate = useServerFn(fetchPublicCandidateText);
+  const lookupPublicPhoto = useServerFn(findLinkedInPhoto);
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -235,6 +237,13 @@ function Scan() {
       setStage(i); setLog((l) => [...l, lines[i] ?? ""]);
       await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 220 : 420));
     }
+    // A scan can run without the Autofill button. Fill in its exact-profile
+    // portrait before saving, without delaying analysis when a photo exists.
+    const discoveredPhoto = !photoUrl && /linkedin\.com\/in\//i.test(url)
+      ? await lookupPublicPhoto({ data: { url } }).then(result => result.ok ? result.photoUrl : null).catch(() => null)
+      : null;
+    const savedPortrait = photoUrl || discoveredPhoto;
+    if (discoveredPhoto) { setPhotoUrl(discoveredPhoto); setPhotoSource("linkedin_public"); }
     let id: string;
     let companyLinked = false;
     const linkCompany = (s: AppState, scanId: string): AppState => {
@@ -249,8 +258,8 @@ function Scan() {
       setState((s) => linkCompany({ ...s, mindprints: s.mindprints.map((m) => {
         if (m.id !== id) return m;
         // Never overwrite an existing portrait — especially an uploaded one — during refresh.
-        const keepPhoto = m.subject.photoUrl && (m.subject.photoSource === "uploaded" || !photoUrl);
-        const subject = keepPhoto ? m.subject : { ...m.subject, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) };
+        const keepPhoto = m.subject.photoUrl && (m.subject.photoSource === "uploaded" || !savedPortrait);
+        const subject = keepPhoto ? m.subject : { ...m.subject, ...(savedPortrait ? { photoUrl: savedPortrait, photoSource: photoSource ?? "linkedin_public" } : {}) };
         const known = new Set(m.sources.map(x => x.url ? "url:" + x.url.toLowerCase().replace(/\/+$/, "") : "text:" + x.type + ":" + x.text.trim()));
         const newDocs = used.filter(x => {
           const key = x.url ? "url:" + x.url.toLowerCase().replace(/\/+$/, "") : "text:" + x.type + ":" + x.text.trim();
