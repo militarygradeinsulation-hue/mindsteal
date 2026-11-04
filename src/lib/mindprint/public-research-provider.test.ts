@@ -169,6 +169,23 @@ describe("shared public research provider", () => {
     expect(await retrievePublicResearchPhoto(profileUrl, createPublicResearchProviderState())).toBeNull();
   });
 
+  it("does not disable a Firecrawl key when LinkedIn itself is unsupported", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      if (endpoint.endsWith("/search")) return json({ data: { web: [{ url: publicUrl, title: "Jane Example biography" }] } });
+      const body = JSON.parse(String(init?.body));
+      if (body.url === profileUrl) return json({ error: "We do not support this site for scraping" }, 403);
+      return page();
+    }));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(publicResearchSearchAvailable(state)).toBe(true);
+    expect(await searchPublicResearch("Jane Example", state, 5, false)).toHaveLength(1);
+    expect(await retrievePublicResearchPage(publicUrl, state)).not.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(publicResearchProviderSummary(state)).toMatchObject({ succeeded: 2, failures: { blocked: 1 } });
+  });
+
   it.each(["structured", "plain text"])("does not disable a managed key after an enrichment-only403 (%s)", async format => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const message = "Enrichment is not enabled for person profiles on this team";
