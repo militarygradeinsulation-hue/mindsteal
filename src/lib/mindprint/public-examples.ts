@@ -49,11 +49,11 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
   {
     slug: "codie-sanchez", name: "Codie Sanchez", category: "Ownership & investing",
     headline: "Entrepreneur, investor, author · Contrarian Thinking",
-    portrait: "https://s.hdnux.com/photos/01/54/77/47/28572124/3/1920x0.jpg",
+    portrait: "https://s.hdnux.com/photos/01/55/03/47/28588509/3/rawImage.jpg",
     portraitCredit: "Photo: Houston Chronicle",
     introduction: "A public-source demonstration of how a founder communicates business ownership, financial education, and contrarian investing.",
     company: "Contrarian Thinking",
-    education: ["Arizona State University — journalism, according to her official biography."],
+    education: ["Arizona State University — BA (journalism), according to her official biography.", "Georgetown University — MBA; ESADE and Fundação Getúlio Vargas — master’s studies, as stated in Contrarian Thinking’s official press biography."],
     experience: [
       "Began her career in journalism before moving into finance.",
       "Joined Vanguard in 2008, according to her official biography.",
@@ -67,7 +67,7 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
       { lens: "Priorities", observation: "Her public material emphasizes ownership, financial literacy, and smaller established businesses.", evidence: "Codie Sanchez — official about page" },
       { lens: "Contradictions", observation: "This source sample does not establish conflicting dated positions.", evidence: "Additional independent and dated statements needed" },
     ],
-    sources: [{ label: "Official biography — Codie Sanchez", url: "https://codiesanchez.com/about/" }],
+    sources: [{ label: "Official biography — Codie Sanchez", url: "https://codiesanchez.com/about/" }, { label: "Official press biography — Contrarian Thinking", url: "https://www.contrarianthinking.co/press" }],
   },
   {
     slug: "gary-vaynerchuk", name: "Gary Vaynerchuk", category: "Media & attention",
@@ -99,8 +99,8 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
   {
     slug: "justin-welsh", name: "Justin Welsh", category: "Systems & solo business",
     headline: "Solopreneur, educator, creator",
-    portrait: "https://images.indiehackers.com/post-images/cdde66ca92/vOqaQ3DJwYRP8MNEjUOSMger71w1/1c86538f-6823-7d17-1e51-0c137dadf31c.png?ts=1663187804034&w=1200",
-    portraitCredit: "Photo: Indie Hackers",
+    portrait: "https://assets.entrepreneur.com/content/3x2/2000/1665508342-bg-meet-justin.jpg?auto=webp&format=pjeg",
+    portraitCredit: "Photo: Entrepreneur",
     introduction: "A public-source demonstration of how a creator describes a shift from high-growth executive work to a one-person education business.",
     company: "Justin Welsh (independent business)",
     education: [],
