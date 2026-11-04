@@ -137,7 +137,9 @@ export function selectResearchDocuments(
   return { analyzed: analyzed.slice(0, maxDocs), pending, checked: seen.size, rejected };
 }
 export function fallbackResearchExcerpt(doc: ResearchDocument): string {
-  // This is a literal segment of retrieved material, never LLM-generated
-  // or presented as a direct quotation from the person.
-  return doc.text.slice(0, 2200).trim();
+  // Save verified source text instead of an introduction-only 2,200-character
+  // fragment. LinkedIn career, education and publication sections frequently
+  // appear below the fold, after long articles or activity. Preserve literal
+  // page material and its URL; never create an inferred source statement.
+  return doc.text.slice(0, 22000).trim();
 }
