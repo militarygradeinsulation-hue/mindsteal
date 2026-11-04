@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { toast } from "sonner";
-import { Star, Pin, Merge, Trash2 } from "lucide-react";
+import { Star, Pin, Merge, Trash2, ImagePlus, Loader2 } from "lucide-react";
 import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { SubjectAvatar } from "@/components/mp/avatar";
 import { audit, setState, useStore } from "@/lib/mindprint/store";
@@ -26,6 +28,58 @@ function List() {
   const folders = useStore((s) => s.folders);
   const [q, setQ] = useState(""); const [folder, setFolder] = useState("all"); const [tag, setTag] = useState(""); const [favOnly, setFavOnly] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
+  const lookupPhoto = useServerFn(findLinkedInPhoto);
+  const attemptedPortraits = useRef(new Set<string>());
+  const portraitSearchRunning = useRef(false);
+  const [findingPortraits, setFindingPortraits] = useState(false);
+  const fillMissingPortraits = useCallback(async (refresh = false) => {
+    if (portraitSearchRunning.current) return;
+    const candidates = all.map(({ mp }) => mp).filter(mp =>
+      !mp.demo && !!mp.subject.linkedinUrl &&
+      (!mp.subject.photoUrl || (refresh && mp.subject.photoSource === "linkedin_public")) &&
+      (refresh || !attemptedPortraits.current.has(mp.id)));
+    if (!candidates.length) {
+      if (refresh) toast.info("No missing or refreshable LinkedIn photos.");
+      return;
+    }
+    portraitSearchRunning.current = true;
+    setFindingPortraits(true);
+    let added = 0;
+    // Small batches keep the free exact-profile metadata lookups courteous and
+    // avoid a burst of requests when the owner has many saved scans.
+    try {
+      for (let i = 0; i < candidates.length; i += 3) {
+        const batch = await Promise.all(candidates.slice(i, i + 3).map(async mp => {
+          attemptedPortraits.current.add(mp.id);
+          try {
+            const response = await lookupPhoto({ data: { url: mp.subject.linkedinUrl! } });
+            return response.ok ? { id: mp.id, photoUrl: response.photoUrl } : null;
+          } catch { return null; }
+        }));
+        const found = batch.filter((item): item is { id: string; photoUrl: string } => item !== null);
+        if (!found.length) continue;
+        const photos = new Map(found.map(item => [item.id, item.photoUrl]));
+        setState(state => ({ ...state, mindprints: state.mindprints.map(mp => {
+          const replacement = photos.get(mp.id);
+          // Never replace analyst uploads or photos added elsewhere in the meantime.
+          if (!replacement || mp.subject.photoSource === "uploaded" ||
+            (mp.subject.photoUrl && mp.subject.photoSource !== "linkedin_public")) return mp;
+          return { ...mp, subject: { ...mp.subject, photoUrl: replacement, photoSource: "linkedin_public" } };
+        }) }));
+        added += found.length;
+      }
+      if (refresh) toast.success(added ? `Updated ${added} public face photo(s).` : "No additional public face photos were exposed. You can upload photos for these people.");
+      else if (added) toast.success(`Found ${added} missing Mindprint face photo(s).`);
+    } finally {
+      portraitSearchRunning.current = false;
+      setFindingPortraits(false);
+    }
+  }, [all, lookupPhoto]);
+
+  // One automatic attempt per saved person in this library session. Missing
+  // profiles without a public LinkedIn headshot remain initials, never a guessed face.
+  useEffect(() => { void fillMissingPortraits(false); }, [fillMissingPortraits]);
+
   const tags = Array.from(new Set(all.flatMap((x) => x.mp.tags)));
   const rows = useMemo(() => all.filter(({ mp }) =>
     (!q || `${mp.subject.name} ${mp.subject.company} ${mp.tags.join(" ")}`.toLowerCase().includes(q.toLowerCase())) &&
@@ -50,6 +104,7 @@ function List() {
         <select className={cn(inputCls, "w-auto")} value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Folder"><option value="all">All folders</option>{folders.map((f) => <option key={f}>{f}</option>)}</select>
         <select className={cn(inputCls, "w-auto")} value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag"><option value="">All tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
         <button className={cn(btnGhost, favOnly && "border-amber text-amber")} onClick={() => setFavOnly(!favOnly)}><Star className="h-4 w-4" />Favorites</button>
+        <button className={btnGhost} type="button" disabled={findingPortraits} onClick={() => void fillMissingPortraits(true)} title="Look up exact public LinkedIn photos for missing or expired thumbnails; uploaded portraits are preserved">{findingPortraits ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}{findingPortraits ? "Finding face photos…" : "Find / refresh face photos"}</button>
         {sel.length >= 2 && <button className={btnGhost} onClick={merge}><Merge className="h-4 w-4" />Merge {sel.length}</button>}
         {sel.length >= 2 && sel.length <= 4 && <Link to="/compare" search={{ ids: sel.join(",") }} className={btnGhost}>Compare {sel.length}</Link>}
         {sel.length >= 1 && <button className={cn(btnGhost, "text-danger")} onClick={del}><Trash2 className="h-4 w-4" />Delete</button>}
