@@ -350,12 +350,39 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
               <option value={1}>1-day link</option><option value={7}>7-day link</option><option value={30}>30-day link</option>
             </select>
             <button type="button" className={btnGhost} onClick={() => void issueShare()} disabled={shareBusy}><FileQuestion className="h-4 w-4" />{shareBusy ? "Creating…" : "Share Intel Report Only"}</button>
-            {reportShares.length > 0 && <details className="relative text-xs"><summary className="cursor-pointer border border-line px-3 py-2">Manage shared links ({reportShares.length})</summary>
-              <div className="absolute right-0 top-full z-20 mt-1 max-h-64 w-72 overflow-auto border border-line bg-black p-3 shadow-xl">{reportShares.map(link => <div key={link.id || link.token} className="flex items-center justify-between gap-2 border-b border-line py-2">
-                <span className="text-fg-muted">{new Date(link.expiresAt ?? link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : Date.parse(link.expiresAt ?? "") < Date.now() ? "Expired" : "Active"}</span>
-                <button className="text-amber underline disabled:opacity-50" disabled={shareBusy || !!link.revokedAt} onClick={() => link.id && void revokeShare(link.id)}>Revoke</button>
-              </div>)}</div>
-            </details>}
+            <details className="relative w-full text-xs sm:w-auto" onToggle={event => { if (event.currentTarget.open) void refreshSavedLinks(); }}>
+              <summary className="min-h-10 cursor-pointer border border-line px-3 py-2">Manage shared links ({reportShares.length})</summary>
+              <div className="mt-2 max-h-80 w-full min-w-0 overflow-y-auto border border-line bg-black p-3 shadow-xl sm:absolute sm:right-0 sm:top-full sm:z-30 sm:w-[min(440px,calc(100vw-32px))]">
+                <p className="mb-3 text-fg-muted">{linksLoading ? "Loading saved links…" : "Copy any previously created link. Expired or revoked links require a new link."}</p>
+                {!reportShares.length && !linksLoading && <p className="py-3 text-fg-muted">No saved report links yet.</p>}
+                {reportShares.map(link => {
+                  const expired = Date.parse(link.expiresAt ?? "") <= Date.now();
+                  const active = !expired && !link.revokedAt;
+                  return <div key={link.id || link.token} className="border-b border-line py-3">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-fg-muted">Created {new Date(link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : expired ? "Expired" : "Active until " + new Date(link.expiresAt).toLocaleDateString()}</span>
+                      {active && <button type="button" className="text-amber underline disabled:opacity-50" disabled={shareBusy} onClick={() => link.id && void revokeShare(link.id)}>Revoke</button>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className={btnPrimary} onClick={() => void copyExistingShare(link.token)}>Copy Link</button>
+                      <a href={sharedReportUrl(typeof window !== "undefined" ? window.location.origin : "https://businessforensics.tech", link.token)} target="_blank" rel="noopener noreferrer" className={btnGhost}>Open</a>
+                    </div>
+                    {!active && <p className="mt-2 text-fg-muted">This older link can be copied for reference, but it no longer grants report access. Create a new share link to send.</p>}
+                  </div>;
+                })}
+              </div>
+            </details>
+            {manualShareUrl && <div className="w-full min-w-0 space-y-2 border border-[#a16b47] bg-[#100c09] p-3" aria-label="Reusable report share link">
+              <label className="block font-mono text-xs text-amber" htmlFor="share-link-field">Your report link · tap to select</label>
+              <input id="share-link-field" type="text" readOnly value={manualShareUrl}
+                onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()}
+                className="w-full min-w-0 border border-line bg-black px-2 py-3 font-mono text-xs text-white" />
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className={btnPrimary} onClick={() => void copyExistingShare(manualShareUrl.split("/shared-intel/").at(-1) ?? "")}>Copy Link Again</button>
+                <button type="button" className={btnGhost} onClick={() => setManualShareUrl("")}>Hide Link</button>
+              </div>
+              <p className="text-xs text-fg-muted">If your device blocks automatic copying, press and hold the link above to copy it manually. Your link remains available in Manage shared links.</p>
+            </div>}
           </div>}
         </div>}
         {intel && <IntelDetailsExpander />}
