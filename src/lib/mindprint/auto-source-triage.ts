@@ -83,9 +83,19 @@ export async function triagePublicSources(args: {
   // immediately; a search snippet on its own should not be treated as a
   // readable page. No automatic source is added without a real page extract.
   const ready = resolved.filter(hit => adequate(hit.markdown));
+  // Search engines do not rank for identity confidence. Always try the exact
+  // submitted profile and corroborated biographies before unrelated mentions.
+  const scoreCandidate = (hit: ResearchHit): number => {
+    const exact = linkedInProfileSlug(linkedinUrl);
+    const profile = linkedInProfileSlug(hit.url);
+    if (exact && profile === exact) return 100;
+    if (citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl)) return 90;
+    if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return 60;
+    return 10;
+  };
   const needsFetch = resolved.filter(hit =>
     !adequate(hit.markdown) && supportsCandidate(hit, name, linkedinUrl)
-  ).slice(0, budget);
+  ).sort((a, b) => scoreCandidate(b) - scoreCandidate(a)).slice(0, budget);
   const downloaded = await collectPages(needsFetch, retrieve, concurrency);
   const accessible = downloaded.flatMap(({ hit, body }) =>
     body ? [{ ...hit, markdown: body, description: hit.description }] : []);
