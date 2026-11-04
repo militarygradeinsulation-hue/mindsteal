@@ -7,9 +7,12 @@ afterEach(() => { globalThis.fetch = originalFetch; });
 describe("independent public article reader", () => {
   it("permits public professional pages but not private networks, auth links or social login pages", () => {
     expect(publicReaderEligible("https://example.org/team/lisa-broderick")).toBe(true);
+    expect(publicReaderEligible("https://www.linkedin.com/in/lisa-a-broderick/")).toBe(true);
+    expect(publicReaderEligible("https://www.linkedin.com/login")).toBe(false);
+    expect(publicReaderEligible("https://www.linkedin.com/search/results/people")).toBe(false);
     for (const url of [
       "http://example.org/about", "https://127.0.0.1/private", "https://localhost/private",
-      "https://www.linkedin.com/in/person", "https://facebook.com/person",
+      "https://facebook.com/person",
       "https://example.org/?access_token=private", "https://user:pass@example.org/",
     ]) expect(publicReaderEligible(url)).toBe(false);
   });
@@ -26,7 +29,7 @@ describe("independent public article reader", () => {
     const result = await readPublicPageFallback("https://example.org/team/lisa-broderick");
     expect(result).toContain("professional career");
     expect(mock).toHaveBeenCalledTimes(1);
-    expect(await readPublicPageFallback("https://www.linkedin.com/in/lisa-broderick")).toBeNull();
+    expect(await readPublicPageFallback("https://www.linkedin.com/login")).toBeNull();
     expect(mock).toHaveBeenCalledTimes(1);
   });
   it("discards upstream error responses", async () => {
