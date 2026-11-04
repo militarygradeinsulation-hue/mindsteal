@@ -255,7 +255,7 @@ Example Company
       if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
       const query = JSON.parse(String(init?.body)).query;
       if (query.startsWith("site:linkedin.com/in/")) return response({ data: { web: [] } });
-      expect(query).toBe('"linkedin.com/in/thejaneexample"');
+      expect(query).toBe('"https://www.linkedin.com/in/thejaneexample"');
       return response({ data: { web: [{ url: "https://example.org/team/jane-example", title: "Jane Example | Example Company", markdown: bio }] } });
     }));
     const result = await runPublicSourceEnrichment(url);
