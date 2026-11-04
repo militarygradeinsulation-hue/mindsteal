@@ -97,6 +97,10 @@ describe("simplifySlugDerivedName", () => {
   it("drops a middle initial and a trailing credential together", () => {
     expect(simplifySlugDerivedName("john q public esq")).toBe("john public");
   });
+  it("drops a separated marketing the-prefix without splitting compact handles", () => {
+    expect(simplifySlugDerivedName("the joseph toney")).toBe("joseph toney");
+    expect(simplifySlugDerivedName("thejosephtoney")).toBe("thejosephtoney");
+  });
   it("leaves a genuine middle name alone", () => {
     expect(simplifySlugDerivedName("lisa marie broderick")).toBe("lisa marie broderick");
   });

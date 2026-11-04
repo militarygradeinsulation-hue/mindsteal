@@ -144,7 +144,7 @@ Example Company
     expect(result.sources[0]).toMatchObject({ url, kind: "linkedin", excerpts: [plain.slice(0, 24000).trim()] });
     expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 1, inaccessible: 0, analyzed: 0 });
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it("retrieves a compact handle before requiring a name or broad discovery", async () => {
@@ -199,7 +199,7 @@ Example Company
     vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
       if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
       const query = JSON.parse(String(init?.body)).query;
-      return response({ data: { web: query.startsWith("site:") ? [
+      return response({ data: { web: query === '"https://www.linkedin.com/in/thejaneexample"' || query.startsWith("site:") ? [
         { url: "https://www.linkedin.com/in/someoneelse", title: "Wrong Person | LinkedIn", markdown: body },
         { url, title: "Jane Example - Director | LinkedIn", description: "An older search snippet.", markdown: body },
       ] : [] } });
@@ -223,7 +223,7 @@ Example Company
     expect(result.name).toBe(resolvedName ? "Jane Example" : "");
     expect(result.sources[0].excerpts[0]).toBe(full.slice(0, 24000).trim());
     expect(result.dossier?.education).toEqual([{ school: "Example University", detail: "MSc Operations", years: "2015", sourceUrl: url }]);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(resolvedName ? 2 : 4);
   });
 
   it("requests an exact-profile search body after direct retrieval fails on a known-name rescan", async () => {
@@ -231,7 +231,7 @@ Example Company
       if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
       expect(target).toBe("https://api.firecrawl.dev/v2/search");
       expect(JSON.parse(String(init?.body))).toMatchObject({
-        query: 'site:linkedin.com/in/ "thejaneexample"',
+        query: '"https://www.linkedin.com/in/thejaneexample"',
         scrapeOptions: { formats: [{ type: "markdown" }] },
       });
       return response({ data: { web: [{ url, title: "Jane A Example | LinkedIn", markdown: body }] } });
@@ -242,6 +242,49 @@ Example Company
     expect(result.dossier?.education[0]).toMatchObject({ school: "Example University", sourceUrl: url });
     expect(result.sources[0].excerpts[0]).toBe(body.slice(0, 24000).trim());
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("resolves an opaque handle from a public page that links the exact LinkedIn URL", async () => {
+    const bio = "# Jane Example\nJane Example is an operations leader at Example Company.\n[LinkedIn](https://www.linkedin.com/in/thejaneexample)\n" +
+      "Jane Example works across operations and service delivery. ".repeat(8);
+    vi.mocked(discoverProfessionalSources).mockResolvedValueOnce({
+      hits: [{ url: "https://example.org/team/jane-example", title: "Jane Example | Example Company", description: "", markdown: bio }],
+      requests: 1, provider: "firecrawl",
+    });
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
+      const query = JSON.parse(String(init?.body)).query;
+      if (query.startsWith("site:linkedin.com/in/")) return response({ data: { web: [] } });
+      if (query === '"https://www.linkedin.com/in/thejaneexample"' || query === '"linkedin.com/in/thejaneexample"')
+        return response({ data: { web: [{ url: "https://example.org/team/jane-example", title: "Jane Example | Example Company", markdown: bio }] } });
+      return response({ data: { web: [] } });
+    }));
+    const result = await runPublicSourceEnrichment(url);
+    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything());
+    expect(result.ok).toBe(true);
+    expect(result.name).toBe("Jane Example");
+    expect(result.sources.some(source => source.url === "https://example.org/team/jane-example")).toBe(true);
+    expect(result.researchStats?.queries).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps the guardrail when exact-link pages disagree on the person's name", async () => {
+    const jane = "# Jane Example\n[LinkedIn](https://www.linkedin.com/in/thejaneexample)\nJane Example profile.";
+    const janet = "# Janet Example\n[LinkedIn](https://www.linkedin.com/in/thejaneexample)\nJanet Example profile.";
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
+      const query = JSON.parse(String(init?.body)).query;
+      if (query.startsWith("site:linkedin.com/in/")) return response({ data: { web: [] } });
+      if (query === '"https://www.linkedin.com/in/thejaneexample"' || query === '"linkedin.com/in/thejaneexample"')
+        return response({ data: { web: [
+          { url: "https://example.org/jane", title: "Jane Example | Biography", markdown: jane },
+          { url: "https://example.net/janet", title: "Janet Example | Biography", markdown: janet },
+        ] } });
+      return response({ data: { web: [] } });
+    }));
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("reliable full name");
+    expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 
   it("does not use a different profile's title to resolve an opaque handle", async () => {

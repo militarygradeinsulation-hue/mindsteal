@@ -30,6 +30,9 @@ describe("public profile candidates", () => {
   });
   it("hides generic profile-holder search noise and unrelated product posts", () => {
     expect(identityNameUsable("Profile holder")).toBe(false);
+    expect(identityNameUsable("Joseph T.")).toBe(false);
+    expect(identityNameUsable("Jane A. Example")).toBe(true);
+
     expect(resultMentionsFullName({ title: "Low Profile Ketch Board Holder", description: "For kayaking" }, "Joseph Toney")).toBe(false);
     const hits = [
       { url: "https://youtube.com/watch?v=1", title: "Low Profile Ketch Board Holder", description: "Fishing and kayaking" },
