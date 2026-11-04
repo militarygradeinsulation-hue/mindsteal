@@ -35,3 +35,22 @@ export function homepagePortraitUrl(value: string | null | undefined): string {
     return "";
   }
 }
+
+// An exact name PLUS corroborated professional context avoids showing a public
+// figure's face on a different person's report with a similar name.
+import { PUBLIC_EXAMPLES } from "./public-examples";
+
+const exampleOrganizations: Record<string, RegExp> = {
+  "alex hormozi": /acquisition(?:\.com)?|gym launch/i,
+  "codie sanchez": /contrarian thinking|main street hold|contrarian thinking capital/i,
+  "gary vaynerchuk": /vaynerx|vaynermedia|veefriends|wine library/i,
+  "justin welsh": /justin welsh|solopreneur|independent business|solo business|the saturday essay/i,
+};
+
+export function verifiedExamplePortrait(name: string, company: string, headline = ""): string {
+  const normalized = name.trim().toLowerCase().replace(/\s+/g, " ");
+  const example = PUBLIC_EXAMPLES.find(person => person.name.toLowerCase() === normalized);
+  const verifiedContext = exampleOrganizations[normalized];
+  if (!example || !verifiedContext || !verifiedContext.test(company + " " + headline)) return "";
+  return homepagePortraitUrl(example.portrait);
+}
