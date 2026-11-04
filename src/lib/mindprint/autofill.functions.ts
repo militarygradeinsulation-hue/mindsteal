@@ -37,6 +37,24 @@ const richestProfilePage = (...pages: (Hit | null | undefined)[]): Hit | undefin
     (page.markdown!.length > (best?.markdown?.length ?? -1)) ? page : best, undefined);
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const GENERIC_IDENTITY_TITLE_PREFIXES = new Set(["meet", "about", "team", "profile", "speaker", "author", "contact", "our"]);
+function nameFromExactLinkedInReference(hit: Hit, slug: string): string {
+  if (!slug || linkedInProfileSlug(hit.url)) return "";
+  const markdown = hit.markdown?.trim() ?? "";
+  if (!markdown) return "";
+  const linkedInNeedle = "linkedin.com/in/" + slug.toLowerCase();
+  const normalizedLinks = markdown.toLowerCase().replace(/https?:\/\/(?:www\.)?/g, "");
+  if (!normalizedLinks.includes(linkedInNeedle)) return "";
+  const candidate = exactProfileName(hit.title ?? "", "");
+  if (!identityNameUsable(candidate)) return "";
+  const first = candidate.split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (GENERIC_IDENTITY_TITLE_PREFIXES.has(first)) return "";
+  // Require the page body itself to name the same person as its title. The
+  // exact LinkedIn link plus the repeated displayed name is stronger than a
+  // search snippet and avoids turning an arbitrary handle into an identity.
+  if (!(" " + norm(markdown) + " ").includes(" " + norm(candidate) + " ")) return "";
+  return candidate;
+}
 const str = { type: "string" } as const;
 const cited = { type: "array", items: { type: "object", additionalProperties: false, required: ["text", "source"], properties: { text: str, source: { type: "integer" } } } } as const;
 const trait = { type: "array", items: { type: "object", additionalProperties: false, required: ["label", "explanation", "confidence", "evidence"], properties: { label: str, explanation: str, confidence: { type: "integer" }, evidence: cited } } } as const;
@@ -168,6 +186,20 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       if (Array.isArray(exactSearch)) {
         exactIdentityHit = exactSearch.find(hit => linkedInProfileSlug(hit.url) === slug) ?? exactIdentityHit;
         if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown);
+      }
+    }
+    // Opaque handles can still be resolved without guessing when an external
+    // public page literally links to the exact submitted LinkedIn URL and its
+    // title/body agree on one full name. Conflicting names leave the identity
+    // unresolved and the guardrail remains in place.
+    if (slug && !identityNameUsable(identityName) && publicResearchSearchConfigured(ring)) {
+      identityQueries++;
+      const referenceSearch = await search('"linkedin.com/in/' + slug + '"', ring, 8, true);
+      if (Array.isArray(referenceSearch)) {
+        const names = Array.from(new Set(referenceSearch
+          .map(hit => nameFromExactLinkedInReference(hit, slug))
+          .filter(identityNameUsable)));
+        if (names.length === 1) identityName = names[0]!;
       }
     }
     identityName ||= identityNameUsable(slugName) ? slugName : "";
