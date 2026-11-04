@@ -1,4 +1,4 @@
-"""Optional, self-hosted Crawl4AI service for Mindprint's existing Aetheris Crawl client."""
+"""Optional authenticated Crawl4AI adapter for Mindprint's existing server-side crawler."""
 import asyncio
 import ipaddress
 import os
@@ -13,17 +13,18 @@ from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 
 app = FastAPI(title="Mindprint Crawl4AI adapter", docs_url=None, redoc_url=None)
 TOKEN = os.getenv("AETHERIS_CRAWL_API_KEY", "")
-MAX_CONCURRENT = int(os.getenv("CRAWL_MAX_CONCURRENT", "2"))
-CACHE_TTL = int(os.getenv("CRAWL_CACHE_SECONDS", "21600"))
+MAX_CONCURRENT = max(1, min(4, int(os.getenv("CRAWL_MAX_CONCURRENT", "2"))))
+CACHE_TTL = max(60, min(86400, int(os.getenv("CRAWL_CACHE_SECONDS", "21600"))))
 _semaphore = asyncio.Semaphore(MAX_CONCURRENT)
 _cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
-_limit = asyncio.Semaphore(1)
+_cache_lock = asyncio.Lock()
 
 class ScrapeRequest(BaseModel):
     url: str = Field(min_length=12, max_length=2048)
     include_html: bool = False
 
 def public_https(url: str) -> bool:
+    """Reject private/reserved targets; deployment must *also* restrict network egress."""
     try:
         parsed = urlparse(url)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
@@ -54,7 +55,7 @@ async def scrape(payload: ScrapeRequest, authorization: str | None = Header(defa
     if not public_https(payload.url):
         raise HTTPException(status_code=400, detail="Only public HTTPS URLs are allowed")
     now = time.monotonic()
-    async with _limit:
+    async with _cache_lock:
         cached = _cache.get(payload.url)
         if cached and now - cached[0] < CACHE_TTL:
             return {"success": True, "markdown": cached[1], "method": "crawl4ai",
@@ -71,15 +72,18 @@ async def scrape(payload: ScrapeRequest, authorization: str | None = Header(defa
             async with AsyncWebCrawler(config=browser) as crawler:
                 result = await asyncio.wait_for(crawler.arun(url=payload.url, config=config), timeout=25)
             final_url = getattr(result, "url", payload.url)
-            # Reject unexpected cross-host navigation and non-public final destinations.
             if (not public_https(final_url) or
                 urlparse(final_url).hostname != urlparse(payload.url).hostname):
                 raise HTTPException(status_code=422, detail="Redirect rejected")
-            markdown = str(getattr(result, "markdown", "") or "").strip()[:30000]
+            markdown_value = getattr(result, "markdown", "") or ""
+            # Crawl4AI may return a markdown result object rather than a string.
+            if not isinstance(markdown_value, str):
+                markdown_value = getattr(markdown_value, "fit_markdown", "") or getattr(markdown_value, "raw_markdown", "")
+            markdown = str(markdown_value).strip()[:30000]
             if not result.success or len(markdown) < 120:
                 return {"success": False, "markdown": "", "method": "crawl4ai",
                         "cached": False, "cost_units": 0, "error": "Page unavailable or insufficient public text"}
-            async with _limit:
+            async with _cache_lock:
                 _cache[payload.url] = (time.monotonic(), markdown)
                 _cache.move_to_end(payload.url)
                 while len(_cache) > 200:
@@ -88,6 +92,9 @@ async def scrape(payload: ScrapeRequest, authorization: str | None = Header(defa
                     "cached": False, "cost_units": 0}
         except HTTPException:
             raise
-        except (asyncio.TimeoutError, Exception):
+        except asyncio.TimeoutError:
             return {"success": False, "markdown": "", "method": "crawl4ai",
-                    "cached": False, "cost_units": 0, "error": "Crawl failed or timed out"}
+                    "cached": False, "cost_units": 0, "error": "Crawl timed out"}
+        except Exception:
+            return {"success": False, "markdown": "", "method": "crawl4ai",
+                    "cached": False, "cost_units": 0, "error": "Crawl failed"}
