@@ -186,6 +186,33 @@ describe("shared public research provider", () => {
     expect(publicResearchProviderSummary(state)).toMatchObject({ succeeded: 2, failures: { blocked: 1 } });
   });
 
+  it("treats Firecrawl's third-party terms 403 on a LinkedIn profile as a profile block, not a broken key", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    vi.stubGlobal("fetch", vi.fn(async (_endpoint: string, init?: RequestInit) => {
+      if (JSON.parse(String(init?.body)).url === profileUrl) return json({ success: false, code: "THIRD_PARTY_DATA_TERMS_REQUIRED",
+        error: "An organization admin must accept the datalegion provider's terms before this request can run." }, 403);
+      return page();
+    }));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(await retrievePublicResearchPage(publicUrl, state)).not.toBeNull();
+    // One profile attempt (no retry on the second key), then the article read on the first key.
+    expect(vi.mocked(fetch).mock.calls.map(([, init]) => authorization(init))).toEqual(["Bearer personal-test-secret", "Bearer personal-test-secret"]);
+    expect(publicResearchProviderSummary(state).failures).toEqual({ profile_enrichment_disabled: 1 });
+  });
+
+  it("keeps the key usable when an ordinary website refuses a page read with a bare 403", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const blockedUrl = "https://blocked.example.com/bio";
+    vi.stubGlobal("fetch", vi.fn(async (_endpoint: string, init?: RequestInit) =>
+      JSON.parse(String(init?.body)).url === blockedUrl ? json({ success: false, error: "Forbidden" }, 403) : page()));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchPage(blockedUrl, state)).toBeNull();
+    expect(await retrievePublicResearchPage(publicUrl, state)).not.toBeNull();
+    expect(publicResearchProviderSummary(state).failures).toEqual({ blocked: 1 });
+  });
+
   it.each(["structured", "plain text"])("does not disable a managed key after an enrichment-only403 (%s)", async format => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const message = "Enrichment is not enabled for person profiles on this team";
