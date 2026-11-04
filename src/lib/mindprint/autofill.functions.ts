@@ -317,7 +317,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     try {
       const t1 = Date.now();
       const x = await extract(docs.slice(0, 22), data.url, aiKey);
-      console.log("[autofill] ai name=" + JSON.stringify(x.name), `[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
+      console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");
       const inDoc = (q: string, i: number) => q.trim().length > 12 && !!docNorm[i]?.includes(norm(q).slice(0, 120));
