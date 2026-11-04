@@ -243,7 +243,12 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
           // Reuse the bounded attempt above instead of fetching a failed
           // profile twice in the same scan.
           profileAttemptCountedByTriage = true;
-          return Promise.resolve(directProfile?.markdown ?? null);
+          // When LinkedIn blocks the page, keep the public search-index
+          // preview of this exact profile, clearly labelled as such.
+          const preview = exactListing && (exactListing.description ?? "").trim().length >= 60
+            ? "Public search-index preview of this exact LinkedIn profile (not the full page).\nTitle: " +
+              (exactListing.title ?? "") + "\n" + exactListing.description!.trim() : null;
+          return Promise.resolve(directProfile?.markdown ?? preview);
         }
         return retrievePublicResearchText(pageUrl, ring);
       },
