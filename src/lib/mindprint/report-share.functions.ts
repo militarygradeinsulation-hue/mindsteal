@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getGateUser } from "../gate.server";
 import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
 import { reportFormat } from "./reports";
+import { HOMEPAGE_SHOWCASE, homepageShowcaseUrl } from "./homepage-showcase";
 const safeId = z.string().min(1).max(140);
 
 /** Server-only lookup. An anonymous visitor presents a 256-bit capability
@@ -99,3 +100,30 @@ export const revokeIntelReportLink = createServerFn({ method: "POST" })
     if (saveError) throw new Error("Could not revoke the link.");
     return { ok: true };
   });
+
+/** Only owner-approved public showcase reports are summarized here.
+ * All lookups still validate the exact capability and revocation state. */
+export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const rows = await Promise.all(HOMEPAGE_SHOWCASE.map(async item => {
+    const fallback = { id: item.id, url: homepageShowcaseUrl(item.token), name: "Mindprint report", headline: "", photoUrl: "" };
+    const owner = ownerFromShareToken(item.token);
+    if (!owner) return fallback;
+    try {
+      const { data: row, error } = await supabaseAdmin.from("mindprint_vault")
+        .select("state").eq("id", owner).maybeSingle();
+      if (error || !row?.state) return fallback;
+      const state = asState(row.state);
+      const match = state && findShare(state, item.token);
+      if (!match) return fallback;
+      const subject = publicSharePerson(match.person).subject;
+      return {
+        ...fallback,
+        name: subject.name || fallback.name,
+        headline: [subject.role, subject.company].filter(Boolean).join(" · ").slice(0, 180),
+        photoUrl: subject.photoUrl?.startsWith("https://") ? subject.photoUrl : "",
+      };
+    } catch { return fallback; }
+  }));
+  return rows;
+});
