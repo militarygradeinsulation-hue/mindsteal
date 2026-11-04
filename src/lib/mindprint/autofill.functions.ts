@@ -194,7 +194,15 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     // unresolved and the guardrail remains in place.
     if (slug && !identityNameUsable(identityName) && publicResearchSearchConfigured(ring)) {
       identityQueries++;
-      const referenceSearch = await search('"linkedin.com/in/' + slug + '"', ring, 8, true);
+      // Recreate the reliable "paste the LinkedIn URL into web search" flow:
+      // search the exact canonical URL first, then the domain/path form. This
+      // does not depend on LinkedIn allowing its page to be scraped.
+      const canonicalProfile = "https://www.linkedin.com/in/" + slug;
+      let referenceSearch = await search('"' + canonicalProfile + '"', ring, 8, true);
+      if (!referenceSearch.length) {
+        identityQueries++;
+        referenceSearch = await search('"linkedin.com/in/' + slug + '"', ring, 8, true);
+      }
       if (Array.isArray(referenceSearch)) {
         const names = Array.from(new Set(referenceSearch
           .map(hit => nameFromExactLinkedInReference(hit, slug))
