@@ -22,6 +22,19 @@ describe("broader research attribution and safety", () => {
     expect(doc?.text).toContain("documented contributions");
     expect(fallbackResearchExcerpt(doc!)).toContain("Sibel Terhaar");
   });
+  it("preserves professional history that appears beyond a long public-page introduction", () => {
+    const intro = "Public articles and authored posts. ".repeat(95);
+    const tail = "Education: Stanford University\\nExperience: Executive Director at Police2Peace";
+    const doc = classifyResearchHit({
+      url: linkedin, title: "Sibel Terhaar | LinkedIn",
+      markdown: intro + tail,
+    }, linkedin, name, company);
+    expect(doc).not.toBeNull();
+    const saved = fallbackResearchExcerpt(doc!);
+    expect(saved).toContain("Stanford University");
+    expect(saved).toContain("Police2Peace");
+    expect(saved.length).toBeGreaterThan(2200);
+  });
   it("recovers an exact-name author page without employer details and labels it a lower-strength URL match", () => {
     const doc = classifyResearchHit(companyArticle, linkedin, name, "");
     expect(doc?.attribution).toBe("name_and_url");
