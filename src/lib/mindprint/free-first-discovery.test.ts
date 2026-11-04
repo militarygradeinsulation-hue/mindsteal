@@ -42,9 +42,9 @@ describe("free first professional source discovery", () => {
     expect(server).toContain("discoverFreeProfessionalSources(person, company)");
   });
 
-  it("builds six broad non-LinkedIn-gated professional queries", () => {
+  it("builds twelve broad non-LinkedIn-gated professional queries", () => {
     const q = discoveryQueries("Adam Pintar", "Indianapolis Indians");
-    expect(q).toHaveLength(6);
+    expect(q).toHaveLength(12);
     expect(q.some(x => x.includes("interview podcast"))).toBe(true);
     expect(q.some(x => x.includes("professional career"))).toBe(true);
     expect(q.some(x => x.includes("education university"))).toBe(true);
@@ -64,11 +64,11 @@ describe("free first professional source discovery", () => {
     globalThis.fetch = fetchMock as typeof fetch;
     const first = await discoverFreeProfessionalSources("Adam Pintar", "Indianapolis Indians");
     expect(first.hits).toHaveLength(1);
-    expect(first.requests).toBe(6);
+    expect(first.requests).toBe(12);
     const again = await discoverFreeProfessionalSources("Adam Pintar", "Indianapolis Indians");
     expect(again.requests).toBe(0);
     expect(again.hits[0].url).toBe(first.hits[0].url);
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock).toHaveBeenCalledTimes(12);
   });
   it("calls the Aetheris service before paid extraction and uses its real markdown", async () => {
     process.env["AETHERIS_CRAWL_URL"] = "https://crawl.example.org";

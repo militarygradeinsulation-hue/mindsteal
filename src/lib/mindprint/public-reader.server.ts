@@ -53,7 +53,7 @@ export async function readPublicPageFallback(input: string): Promise<string | nu
     });
     if (!response.ok || (Number(response.headers.get("content-length")) || 0) > 400000) return null;
     const text = (await response.text()).slice(0, 40000);
-    return validReaderText(text) ? text.slice(0, 14000) : null;
+    return validReaderText(text) ? text.slice(0, 24000) : null;
   } catch {
     return null;
   } finally { clearTimeout(timeout); }
