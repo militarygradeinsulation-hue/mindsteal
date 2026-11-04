@@ -214,7 +214,7 @@ Example Company
     expect(result.sources[0].title).toContain("Search result corroboration");
     expect(result.sources[0].excerpts[0]).toContain("co-founder and partnership leader");
     expect(result.researchStats).toMatchObject({ autoAdded: 1, searchExcerpts: 1, retrieved: 0 });
-    expect(result.dossier?.mbti).toBeNull();
+    expect(result.dossier).toBeNull();
   });
 
   it("uses only an exact Firecrawl profile hit when direct retrieval has no identity", async () => {
