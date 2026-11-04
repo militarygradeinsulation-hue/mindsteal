@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, verifiedExamplePortrait } from "./homepage-showcase";
 import { PUBLIC_EXAMPLES } from "./public-examples";
 
 describe("homepage Mindprint portraits", () => {
@@ -24,6 +24,15 @@ describe("homepage Mindprint portraits", () => {
     expect(homepagePortraitUrl("data:image/jpeg;base64," + "A".repeat(310_000))).toBe("");
   });
 
+  it("never assigns a public figure's photo to an uncorroborated identity", () => {
+    expect(verifiedExamplePortrait("Alex Hormozi", "Acquisition.com")).toBe(PUBLIC_EXAMPLES[0].portrait);
+    expect(verifiedExamplePortrait("Codie Sanchez", "Contrarian Thinking")).toBe(PUBLIC_EXAMPLES[1].portrait);
+    expect(verifiedExamplePortrait("Gary Vaynerchuk", "VaynerMedia")).toBe(PUBLIC_EXAMPLES[2].portrait);
+    expect(verifiedExamplePortrait("Justin Welsh", "Independent business")).toBe(PUBLIC_EXAMPLES[3].portrait);
+    expect(verifiedExamplePortrait("Codie Sanchez", "Unknown Company")).toBe("");
+    expect(verifiedExamplePortrait("Different person", "Acquisition.com")).toBe("");
+  });
+
   it("renders the public-figure thumbnails separately from real report cards", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
     expect(route).toContain("FeaturedReportCard");
@@ -37,5 +46,8 @@ describe("homepage Mindprint portraits", () => {
     expect(scan).toContain("const photoPromise = slug ? fetchLinkedInPhoto(data.url)");
     expect(scan).toContain("photoUrl: await photoPromise");
     expect(scan).toContain("        photoPromise,");
+    const scanPage = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
+    expect(scanPage).toContain("const discoveredPhoto = !photoUrl");
+    expect(scanPage).toContain("const savedPortrait = photoUrl || discoveredPhoto");
   });
 });
