@@ -1,0 +1,23 @@
+/**
+ * Four owner-selected Intel reports intentionally featured on the public home page.
+ * Their capability URLs are public by design. Do not add arbitrary shared links here:
+ * homepage publication also grants these exact links an expiry exception.
+ * Revocation, report deletion and owner-vault access checks still apply.
+ */
+export const HOMEPAGE_SHOWCASE = [
+  { id: "featured-01", token: "b3duZXI.XOkkyYu5Cuw3_sdeX6zAMiN3vD7uWP3X8q6Dh6pA1-M" },
+  { id: "featured-02", token: "b3duZXI._SWaQWj6_udrvjQG5Z-fpobIX-Ef-jB6kCtQHjscD8g" },
+  { id: "featured-03", token: "b3duZXI.49YOAHG-6GHVsh7KBf6DkQn7XIr9OXyupzN34WjkAbI" },
+  { id: "featured-04", token: "b3duZXI.PAT1Ereym5t2C_35SnyhGT-yQU49QJnF4L8AL5q55OI" },
+] as const;
+
+const permanentTokens = new Set<string>(HOMEPAGE_SHOWCASE.map(item => item.token));
+
+/** Only explicitly featured tokens bypass the usual 1-30 day expiry. */
+export function isPermanentHomepageReport(token: string): boolean {
+  return permanentTokens.has(token);
+}
+
+export function homepageShowcaseUrl(token: string): string {
+  return "https://businessforensics.tech/shared-intel/" + encodeURIComponent(token);
+}
