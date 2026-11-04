@@ -5,9 +5,11 @@ import { reportFormat } from "./reports";
 
 const tokenPattern = /^[A-Za-z0-9_-]{2,220}\.[A-Za-z0-9_-]{43}$/;
 const safeId = z.string().min(1).max(140);
+export type ReportViewEvent = { id: string; at: string; viewerKey: string };
 export type ReportShare = {
   id: string; token: string; reportId: string; mindprintId: string;
   createdAt: string; updatedAt: string; expiresAt: string; revokedAt?: string;
+  viewCount?: number; lastViewedAt?: string; viewedReadAt?: string; viewEvents?: ReportViewEvent[];
 };
 export function makeReportShareToken(owner: string): string {
   return Buffer.from(owner).toString("base64url") + "." + randomBytes(32).toString("base64url");

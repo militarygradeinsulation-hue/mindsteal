@@ -1,3 +1,5 @@
+import { preserveServerViews } from "./report-view-events";
+import { asState, shares } from "./report-share-policy";
 import { createServerFn } from "@tanstack/react-start";
 import { getGateUser } from "../gate.server";
 
@@ -21,7 +23,18 @@ export const saveVault = createServerFn({ method: "POST" })
     const user = await getGateUser();
     if (!user) return { ok: false };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("mindprint_vault").upsert({ id: user, state: data.state as never, updated_at: new Date().toISOString() });
+    // View notifications are written by public recipients on the server.
+    // Client-side vault snapshots may be older; never erase their view history.
+    const { data: remote } = await supabaseAdmin.from("mindprint_vault")
+      .select("state").eq("id", user).maybeSingle();
+    const current = asState(remote?.state);
+    const incoming = asState(data.state);
+    const safeState = current && incoming
+      ? { ...incoming, shares: preserveServerViews(shares(incoming), shares(current)) }
+      : data.state;
+    const { error } = await supabaseAdmin.from("mindprint_vault").upsert({
+      id: user, state: safeState as never, updated_at: new Date().toISOString(),
+    });
     if (error) throw new Error("Could not save work.");
     return { ok: true };
   });

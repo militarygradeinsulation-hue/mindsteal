@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { registerSharedReportView } from "@/lib/mindprint/report-view-notifications.functions";
 import { ReportChatPanel } from "@/components/mp/report-assistant";
 import type { ReportFormat } from "@/lib/mindprint/reports";
 import { readSharedIntelReport } from "@/lib/mindprint/report-share.functions";
@@ -32,6 +33,24 @@ function Shared() {
   const [format, setFormat] = useState<ReportFormat>("intel");
   const [chatOpen, setChatOpen] = useState(false);
   const { token } = Route.useParams();
+  useEffect(() => {
+    if (!data || typeof window === "undefined") return;
+    // Count a real client-side opening, not crawler metadata or server rendering.
+    // Only an opaque session ID is used; do not collect an IP, name or device fingerprint.
+    const storageKey = "mindprint:report-view:" + token.slice(-20);
+    let visitorSession = "";
+    try {
+      visitorSession = window.sessionStorage.getItem(storageKey) ?? "";
+      if (!visitorSession) {
+        visitorSession = window.crypto.randomUUID().replace(/-/g, "");
+        window.sessionStorage.setItem(storageKey, visitorSession);
+      }
+    } catch { visitorSession = window.crypto.randomUUID().replace(/-/g, ""); }
+    void registerSharedReportView({ data: { token, visitorSession } }).catch(() => {
+      // Tracking errors must never block reading a legitimately shared report.
+    });
+  }, [data, token]);
+
   if (!data) return <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
     <div className="max-w-md border border-[#8b5026] p-8 text-center">
       <h1 className="text-2xl font-semibold">Report unavailable</h1>
@@ -51,7 +70,7 @@ function Shared() {
       <button type="button" onClick={() => setChatOpen(true)} className="min-h-10 border border-[#e1a16f] bg-[#e1a16f] px-4 py-2 font-mono text-xs font-semibold uppercase text-black">Ask This Report</button>
     </nav>
     <div className="no-print border-b border-[#5b3d29] px-4 py-2 text-xs text-white/65">
-      Report-only access · No Mindprint login required · Ask This Report is an AI simulation of {data.mp.subject.name}, not the person's live participation
+      Report-only access · Anonymous link openings are counted and shown to the sender · No Mindprint login required · Ask This Report is an AI simulation of {data.mp.subject.name}, not the person's live participation
     </div>
     <SharedIntelReport report={data.report} mp={data.mp} format={format} />
     {chatOpen && <div className="no-print fixed inset-2 z-[90] overflow-hidden border border-[#a16b47] bg-black shadow-2xl sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(760px,calc(100dvh-50px))] sm:w-[min(560px,calc(100vw-40px))]">
