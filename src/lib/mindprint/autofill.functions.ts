@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { fetchLinkedInPhoto } from "./photo.functions";
 import { evidenceOnlyDossier, explicitProfessionalBackground } from "./explicit-background";
+import { creatorScanProtected, creatorScanAuthorized, CREATOR_DENIAL_MESSAGE } from "./creator-protection.server";
 import { linkedProfileWebSources } from "./public-source-discovery";
 import { publicResearchUrl, fallbackResearchExcerpt, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
@@ -178,11 +179,12 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     url: z.string().trim().max(500).optional().default(""),
     name: z.string().trim().max(120).optional().default(""),
     company: z.string().trim().max(120).optional().default(""),
+    creatorCode: z.string().max(32).optional(),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company }, data.creatorCode);
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -190,15 +192,18 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
     name: z.string().trim().max(120).optional(),
     company: z.string().trim().max(120).optional(),
+    creatorCode: z.string().max(32).optional(),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use this scan. Public previews are available on the homepage.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company }, data.creatorCode);
   });
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
-export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}): Promise<AutofillResult> {
+export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}, creatorCode?: string): Promise<AutofillResult> {
+    if (creatorScanProtected(inputUrl, hint.name) && !creatorScanAuthorized(creatorCode))
+      return empty(CREATOR_DENIAL_MESSAGE);
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = keyRing(); const aiKey = process.env["LOVABLE_API_KEY"];
     // Independent of the AI gateway and source-extraction outcomes.
