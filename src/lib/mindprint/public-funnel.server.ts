@@ -129,7 +129,7 @@ export async function publicScan(request: Request): Promise<Response> {
   if (v.data.url && !url) return failure("Use a LinkedIn profile URL such as linkedin.com/in/username.", 422);
   if (!url && !contact.valid) return failure("Paste at least 16 characters of contact details (such as a name and job title), or enter a LinkedIn URL.", 422);
   if (suppliedText && suppliedText.length < 16) return failure("Please paste at least 16 characters of professional contact information.", 422);
-  if (creatorScanProtected(url || "", contact.name || "", suppliedText) && !creatorScanAuthorized(v.data.creatorCode))
+  if (creatorScanProtected(url || "", contact.name || "", suppliedText) && !(await creatorScanAuthorized(v.data.creatorCode)))
     return Response.json({ error: CREATOR_DENIAL_MESSAGE, code: "CREATOR_PROTECTED" }, { status: 403, headers: jsonHeaders });
   try {
     // Paste-only contacts are rate limited using a one-way digest, not a fabricated LinkedIn URL.
