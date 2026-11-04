@@ -44,6 +44,22 @@ describe("shared public research provider", () => {
     expect(keys).toEqual(Array(2).fill(["Bearer preferred-test-secret", "Bearer personal-test-secret", "Bearer managed-test-secret"]).flat());
   });
 
+  it("requests Firecrawl search-result markdown with the current v2 scrapeOptions format", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
+    const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
+      const body = JSON.parse(String(init?.body));
+      expect(body.timeout).toBe(45000);
+      expect(body.scrapeOptions).toEqual({ formats: [{ type: "markdown" }], onlyMainContent: true });
+      return json({ success: true, data: { web: [{ url: publicUrl, title: "Jane Example biography", markdown }] } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const results = await searchPublicResearch("Jane Example", createPublicResearchProviderState(), 5, true);
+    expect(results).toHaveLength(1);
+    expect(results[0].markdown).toBe(markdown);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("uses the Lovable-managed direct connection when no personal key exists", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {

@@ -232,7 +232,7 @@ Example Company
       expect(target).toBe("https://api.firecrawl.dev/v2/search");
       expect(JSON.parse(String(init?.body))).toMatchObject({
         query: 'site:linkedin.com/in/ "thejaneexample"',
-        scrapeOptions: { formats: ["markdown"] },
+        scrapeOptions: { formats: [{ type: "markdown" }] },
       });
       return response({ data: { web: [{ url, title: "Jane A Example | LinkedIn", markdown: body }] } });
     }));
