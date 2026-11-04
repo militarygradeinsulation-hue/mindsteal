@@ -42,7 +42,7 @@ export function homepagePortraitUrl(value: string | null | undefined): string {
 import { PUBLIC_EXAMPLES } from "./public-examples";
 
 const exampleOrganizations: Record<string, RegExp> = {
-  "alex hormozi": /acquisition(?:\\.com)?|gym launch/i,
+  "alex hormozi": /acquisition(?:[.]com)?|gym launch/i,
   "codie sanchez": /contrarian thinking|main street hold|contrarian thinking capital/i,
   "gary vaynerchuk": /vaynerx|vaynermedia|veefriends|wine library/i,
   "justin welsh": /justin welsh|solopreneur|independent business|solo business|the saturday essay/i,
@@ -62,7 +62,7 @@ function officialProfileMatches(url: string | null | undefined, expectedHandle: 
     const parsed = new URL(url);
     return parsed.protocol === "https:"
       && ["www.linkedin.com", "linkedin.com"].includes(parsed.hostname.toLowerCase())
-      && parsed.pathname.replace(/\\/$/, "").toLowerCase() === "/in/" + expectedHandle;
+      && parsed.pathname.replace(new RegExp("/$"), "").toLowerCase() === "/in/" + expectedHandle;
   } catch { return false; }
 }
 
