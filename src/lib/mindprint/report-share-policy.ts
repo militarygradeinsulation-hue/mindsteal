@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { AppState, Mindprint, ReportVersion } from "./types";
 import { reportFormat } from "./reports";
+import { isPermanentHomepageReport } from "./homepage-showcase";
 
 const tokenPattern = /^[A-Za-z0-9_-]{2,220}\.[A-Za-z0-9_-]{43}$/;
 const safeId = z.string().min(1).max(140);
@@ -21,7 +22,7 @@ export function ownerFromShareToken(token: string): string | null {
     return owner && owner.length <= 120 && Array.from(owner).every(c => c.charCodeAt(0) >= 32) ? owner : null;
   } catch { return null; }
 }
-const active = (s: ReportShare) => !s.revokedAt && Date.parse(s.expiresAt) > Date.now();
+const active = (s: ReportShare) => !s.revokedAt && (isPermanentHomepageReport(s.token) || Date.parse(s.expiresAt) > Date.now());
 export const asState = (raw: unknown): AppState | null =>
   raw && typeof raw === "object" && !Array.isArray(raw) && "reports" in raw && "mindprints" in raw
     ? raw as AppState : null;
