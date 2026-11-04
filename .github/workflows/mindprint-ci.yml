@@ -27,6 +27,20 @@ jobs:
           bun-version: latest
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Probe live public reader (diagnostic)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request
+          urls = ["https://r.jina.ai/https://example.com/", "https://businessforensics.tech/"]
+          for url in urls:
+            try:
+              with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"MindprintSmoke/1.0"}),timeout=18) as response:
+                body=response.read(60000)
+                print("LIVE_PROBE",url,"status",response.status,"bytes",len(body),"type",response.headers.get("Content-Type"))
+            except Exception as error:
+              print("LIVE_PROBE",url,"error",str(error)[:200])
+          PY
       - name: Run regression tests
         run: bunx vitest run
       - name: Verify production build
