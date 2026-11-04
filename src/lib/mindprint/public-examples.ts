@@ -49,8 +49,8 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
   {
     slug: "codie-sanchez", name: "Codie Sanchez", category: "Ownership & investing",
     headline: "Entrepreneur, investor, author · Contrarian Thinking",
-    portrait: "https://s.hdnux.com/photos/01/55/03/47/28588509/3/rawImage.jpg",
-    portraitCredit: "Photo: Houston Chronicle",
+    portrait: "https://mastersofscale.com/wp-content/uploads/2024/10/RR_CodieSanchez_colorcutout-800x627.webp",
+    portraitCredit: "Photo: Masters of Scale",
     introduction: "A public-source demonstration of how a founder communicates business ownership, financial education, and contrarian investing.",
     company: "Contrarian Thinking",
     education: ["Arizona State University — BA (journalism), according to her official biography.", "Georgetown University — MBA; ESADE and Fundação Getúlio Vargas — master’s studies, as stated in Contrarian Thinking’s official press biography."],
@@ -99,8 +99,8 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
   {
     slug: "justin-welsh", name: "Justin Welsh", category: "Systems & solo business",
     headline: "Solopreneur, educator, creator",
-    portrait: "https://assets.entrepreneur.com/content/3x2/2000/1665508342-bg-meet-justin.jpg?auto=webp&format=pjeg",
-    portraitCredit: "Photo: Entrepreneur",
+    portrait: "https://personaliposummit.com/assets/speaker-justin-welsh-DYp4Rfnc.jpg",
+    portraitCredit: "Photo: Personal IPO Summit",
     introduction: "A public-source demonstration of how a creator describes a shift from high-growth executive work to a one-person education business.",
     company: "Justin Welsh (independent business)",
     education: [],
