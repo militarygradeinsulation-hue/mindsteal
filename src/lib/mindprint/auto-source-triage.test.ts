@@ -66,6 +66,24 @@ describe("automatic source research", () => {
     expect(out.autoAdded).toBe(0);
     expect(out.ambiguous).toBe(1);
   });
+  it("keeps an exact LinkedIn search excerpt as factual evidence when the page fetch is blocked", async () => {
+    const exactSnippet: ResearchHit = {
+      url: linkedin,
+      title: "Amy TerMarsch - Founder & Designer @ Amy Elizabeth Designs",
+      description: "Amy TerMarsch is the founder and principal designer at Amy Elizabeth Designs, working across residential interiors and client design projects.",
+    };
+    const out = await triagePublicSources({
+      hits: [exactSnippet], linkedinUrl: linkedin, name, company: employer,
+      retrieve: async () => null,
+    });
+    expect(out.accepted).toHaveLength(1);
+    expect(out.accepted[0]).toMatchObject({ attribution: "exact_linkedin", evidenceClass: "search_excerpt" });
+    expect(out.accepted[0].text).toContain("Founder & Designer");
+    expect(out.searchExcerpts).toBe(1);
+    expect(out.retrieved).toBe(0);
+    expect(out.inaccessible).toBe(1);
+  });
+
   it("prioritizes an exact submitted LinkedIn profile when the crawl budget is tight", async () => {
     const visited: string[] = [];
     const unrelatedFirst = Array.from({ length: 8 }, (_, i) =>
