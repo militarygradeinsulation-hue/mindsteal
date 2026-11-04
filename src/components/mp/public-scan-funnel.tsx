@@ -131,6 +131,13 @@ export function PublicScanFunnel() {
       <span className="font-mono text-xs uppercase tracking-wider text-[#d39266]">Creator scan access</span>
       <input type="password" inputMode="numeric" autoComplete="off" aria-label="Creator access code" placeholder="Access code" value={creatorCode} onChange={e=>setCreatorCode(e.target.value)} className="min-h-10 w-36 border border-[#65452f] bg-black px-3 text-white" />
     </div>
+    {creatorBlocked && <div role="alertdialog" aria-modal="true" aria-label="Protected Mindprint" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4">
+      <div className="w-full max-w-md border border-[#d39266] bg-black p-7 text-center">
+        <h2 className="mb-4 text-xl text-[#d39266]">Protected Mindprint</h2>
+        <p className="mb-6 text-base leading-7 text-white">This is my creator and all knowing. I cannot give access to his boundless knowledge.</p>
+        <button type="button" onClick={()=>setCreatorBlocked(false)} className="min-h-11 border border-[#d39266] px-6 text-white">Close</button>
+      </div>
+    </div>}
     <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
       <span className="ms-stencil-label">MINDPRINT SOFTWARE BY AETHERIS / PUBLIC INTELLIGENCE</span>
       <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.08em] text-fg-muted"><ShieldCheck size={15}/> Source-aware analysis</span>
