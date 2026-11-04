@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getGateUser } from "../gate.server";
 import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
 import { reportFormat } from "./reports";
-import { HOMEPAGE_SHOWCASE, homepageShowcaseUrl, homepagePortraitUrl } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepageShowcaseUrl, homepagePortraitUrl, verifiedExamplePortrait } from "./homepage-showcase";
 import { fetchLinkedInPhoto } from "./photo.functions";
 const safeId = z.string().min(1).max(140);
 
@@ -136,7 +136,7 @@ export const getHomepageMindprintShowcase = createServerFn({ method: "GET" }).ha
         ...fallback,
         name: subject.name || fallback.name,
         headline: [subject.role, subject.company].filter(Boolean).join(" · ").slice(0, 180),
-        photoUrl: homepagePortraitUrl(subject.photoUrl) || await resolveShowcasePortrait(subject.linkedinUrl),
+        photoUrl: homepagePortraitUrl(subject.photoUrl) || verifiedExamplePortrait(subject.name, subject.company, subject.headline) || await resolveShowcasePortrait(subject.linkedinUrl),
       };
     } catch { return fallback; }
   }));
