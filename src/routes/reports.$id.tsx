@@ -4,7 +4,7 @@ import type { ReportShare } from "@/lib/mindprint/report-share-policy";
 import { copyReportLink, sharedReportUrl } from "@/lib/mindprint/share-clipboard";
 import { createIntelReportLink, listIntelReportLinks, revokeIntelReportLink } from "@/lib/mindprint/report-share.functions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion, Download } from "lucide-react";
+import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion, Download, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
@@ -125,6 +125,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const [cloudShares, setCloudShares] = useState<ReportShare[]>([]);
   const [manualShareUrl, setManualShareUrl] = useState("");
   const [linksLoading, setLinksLoading] = useState(false);
+  const [toolbarCollapsed, setToolbarCollapsed] = useState(true);
   const installed = typeof window !== "undefined" && isInstalledApp();
   const saveReadingPdf = async () => {
     if (pdfSaving) return;
@@ -324,15 +325,25 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
     <ExplainProvider expanded={intel}>
       <div className={cn("ms-report min-h-screen bg-black text-white", intel ? "ms-intel-report" : quick ? "ms-quick-report" : "ms-full-report")}>
         {shared ? <div className="ms-report-toolbar no-print flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3"><span className="font-mono text-xs text-amber">MINDPRINT / SHARED INTEL REPORT · READ ONLY</span><button type="button" className={btnPrimary} onClick={saveVisualPdf}><Printer className="h-4 w-4"/>Print / Save PDF</button></div> : <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
-          <div className="flex w-full flex-wrap items-center gap-2 border-b border-line pb-2 sm:w-auto sm:border-b-0 sm:pb-0" role="group" aria-label="Report views">
-            {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
-              onClick={() => { setOwnerView(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-              aria-pressed={reportFormat(rep) === view}
-              className={cn("min-h-10 border px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wide",
-                reportFormat(rep) === view ? "border-[#e1a16f] bg-[#e1a16f] text-black" : "border-[#8b5026] bg-panel text-white")}>
-              {view === "quick" ? "Quick" : view === "full" ? "Full" : "Intel"} Report
-            </button>)}
+          <div className="flex w-full items-center gap-2">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2" role="group" aria-label="Report views">
+              {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
+                onClick={() => { setOwnerView(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                aria-pressed={reportFormat(rep) === view}
+                className={cn("min-h-10 border px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wide",
+                  reportFormat(rep) === view ? "border-[#e1a16f] bg-[#e1a16f] text-black" : "border-[#8b5026] bg-panel text-white")}>
+                {view === "quick" ? "Quick" : view === "full" ? "Full" : "Intel"} Report
+              </button>)}
+            </div>
+            <button type="button" className={cn(btnGhost, "shrink-0 px-3")} onClick={() => setToolbarCollapsed(value => !value)}
+              aria-expanded={!toolbarCollapsed} aria-controls="report-toolbar-actions"
+              aria-label={toolbarCollapsed ? "Show report controls" : "Minimize report controls"}
+              title={toolbarCollapsed ? "Show report controls" : "Minimize report controls"}>
+              {toolbarCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+              <span className="hidden sm:inline">{toolbarCollapsed ? "Controls" : "Minimize"}</span>
+            </button>
           </div>
+          {!toolbarCollapsed && <div id="report-toolbar-actions" className="flex w-full flex-wrap items-center gap-2 border-t border-line pt-2">
           <Link to="/reports" className={btnGhost}><ArrowLeft className="h-4 w-4" />Reports</Link>
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
@@ -391,6 +402,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
               </div>
               <p className="text-xs text-fg-muted">If your device blocks automatic copying, press and hold the link above to copy it manually. Your link remains available in Manage shared links.</p>
             </div>}
+          </div>}
           </div>}
         </div>}
         {intel && <IntelDetailsExpander />}
