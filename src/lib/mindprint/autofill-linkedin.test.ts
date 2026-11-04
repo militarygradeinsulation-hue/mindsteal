@@ -244,6 +244,46 @@ Example Company
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("resolves an opaque handle from a public page that links the exact LinkedIn URL", async () => {
+    const bio = "# Jane Example\nJane Example is an operations leader at Example Company.\n[LinkedIn](https://www.linkedin.com/in/thejaneexample)\n" +
+      "Jane Example works across operations and service delivery. ".repeat(8);
+    vi.mocked(discoverProfessionalSources).mockResolvedValueOnce({
+      hits: [{ url: "https://example.org/team/jane-example", title: "Jane Example | Example Company", description: "", markdown: bio }],
+      requests: 1, provider: "firecrawl",
+    });
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
+      const query = JSON.parse(String(init?.body)).query;
+      if (query.startsWith("site:linkedin.com/in/")) return response({ data: { web: [] } });
+      expect(query).toBe('"linkedin.com/in/thejaneexample"');
+      return response({ data: { web: [{ url: "https://example.org/team/jane-example", title: "Jane Example | Example Company", markdown: bio }] } });
+    }));
+    const result = await runPublicSourceEnrichment(url);
+    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything());
+    expect(result.ok).toBe(true);
+    expect(result.name).toBe("Jane Example");
+    expect(result.sources.some(source => source.url === "https://example.org/team/jane-example")).toBe(true);
+    expect(result.researchStats?.queries).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps the guardrail when exact-link pages disagree on the person's name", async () => {
+    const jane = "# Jane Example\n[LinkedIn](https://www.linkedin.com/in/thejaneexample)\nJane Example profile.";
+    const janet = "# Janet Example\n[LinkedIn](https://www.linkedin.com/in/thejaneexample)\nJanet Example profile.";
+    vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
+      if (target.endsWith("/scrape")) return response({ error: "Enrichment is not enabled for person profiles on this team" }, 403);
+      const query = JSON.parse(String(init?.body)).query;
+      if (query.startsWith("site:linkedin.com/in/")) return response({ data: { web: [] } });
+      return response({ data: { web: [
+        { url: "https://example.org/jane", title: "Jane Example | Biography", markdown: jane },
+        { url: "https://example.net/janet", title: "Janet Example | Biography", markdown: janet },
+      ] } });
+    }));
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("reliable full name");
+    expect(discoverProfessionalSources).not.toHaveBeenCalled();
+  });
+
   it("does not use a different profile's title to resolve an opaque handle", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
     vi.stubGlobal("fetch", vi.fn(async (target: string) => target.endsWith("/scrape") ? response({ error: "Enrichment is not enabled for person profiles on this team" }, 403) :
