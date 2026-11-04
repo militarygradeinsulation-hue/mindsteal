@@ -144,7 +144,7 @@ Example Company
     expect(result.sources[0]).toMatchObject({ url, kind: "linkedin", excerpts: [plain.slice(0, 24000).trim()] });
     expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 1, inaccessible: 0, analyzed: 0 });
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it("retrieves a compact handle before requiring a name or broad discovery", async () => {
@@ -223,7 +223,7 @@ Example Company
     expect(result.name).toBe(resolvedName ? "Jane Example" : "");
     expect(result.sources[0].excerpts[0]).toBe(full.slice(0, 24000).trim());
     expect(result.dossier?.education).toEqual([{ school: "Example University", detail: "MSc Operations", years: "2015", sourceUrl: url }]);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(resolvedName ? 2 : 4);
   });
 
   it("requests an exact-profile search body after direct retrieval fails on a known-name rescan", async () => {
