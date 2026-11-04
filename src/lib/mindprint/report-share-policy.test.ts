@@ -3,7 +3,7 @@ import { recordReportView, unseenReportViews, preserveServerViews } from "./repo
 import { readFileSync } from "node:fs";
 import { SEED_STATE } from "./seed";
 import type { AppState, Mindprint, ReportVersion } from "./types";
-import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson } from "./report-share-policy";
+import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
 
 const person = {
   id: "person_1", demo: false, subject: { name: "Example Professional", role: "Advisor", company: "Example Co.", headline: "Advisor" },
@@ -29,7 +29,7 @@ const makeState = (token: string, overrides: Record<string, unknown> = {}): AppS
 describe("isolated public Intel report capabilities", () => {
   it("records and deduplicates report-link openings", () => {
     const token = makeReportShareToken("owner");
-    const firstShare = makeState(token).shares[0];
+    const firstShare = makeState(token).shares[0] as ReportShare;
     const first = recordReportView(firstShare, "visitor-1", "2026-11-03T13:00:00Z", "view-1");
     expect(first.recorded).toBe(true);
     expect(unseenReportViews(first.share)).toBe(1);

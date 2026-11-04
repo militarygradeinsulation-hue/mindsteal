@@ -104,11 +104,11 @@ function Report() {
 
 /** Reuses exactly the same Intel presentation, but has NO private shell,
  * no gate unlock, no assistant, no report list or editing actions. */
-export function SharedIntelReport({ report, mp, format = "intel" }: { report: ReportVersion; mp: Mindprint; format?: ReportFormat }) {
-  return <ReportDocument id={report.id} shared={{ report: { ...report, format }, mp }} />;
+export function SharedIntelReport({ report, mp, format = "intel", onBrandTap, ownerMarked = false }: { report: ReportVersion; mp: Mindprint; format?: ReportFormat; onBrandTap?: () => void; ownerMarked?: boolean }) {
+  return <ReportDocument id={report.id} shared={{ report: { ...report, format }, mp }} onBrandTap={onBrandTap} ownerMarked={ownerMarked} />;
 }
 
-function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportVersion; mp: Mindprint } }) {
+function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: string; shared?: { report: ReportVersion; mp: Mindprint }; onBrandTap?: () => void; ownerMarked?: boolean }) {
   useEffect(() => { if (!shared) hydrateStore(); }, [shared]);
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
@@ -406,6 +406,14 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
                   </div>
                 )}
                 <div className="min-w-0">
+                  {shared && <button type="button" onClick={onBrandTap}
+                    aria-label="Aetheris identity mark. Tap three times to mark this as your own view."
+                    title="Tap three times to mark your own view"
+                    className="no-print mb-3 flex min-h-11 items-center gap-2 text-[#e1a16f] hover:text-[#ffd4af] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+                    <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center border border-[#e1a16f] font-display text-2xl">A</span>
+                    <span className="font-mono text-sm font-bold tracking-[.2em]">AETHERIS</span>
+                    {ownerMarked && <span className="ml-1 font-mono text-xs text-white/60">Own view</span>}
+                  </button>}
                   <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
                   <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
                 </div>
