@@ -1,6 +1,8 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import type { Mindprint, ReportVersion } from "@/lib/mindprint/types";
-import { createIntelReportLink, revokeIntelReportLink } from "@/lib/mindprint/report-share.functions";
+import type { ReportShare } from "@/lib/mindprint/report-share-policy";
+import { copyReportLink, sharedReportUrl } from "@/lib/mindprint/share-clipboard";
+import { createIntelReportLink, listIntelReportLinks, revokeIntelReportLink } from "@/lib/mindprint/report-share.functions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Printer, ArrowLeft, Volume2, Pause, Play, Square, RefreshCw, FileQuestion, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -119,6 +121,9 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
   const [pdfSaving, setPdfSaving] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [shareDays, setShareDays] = useState(7);
+  const [cloudShares, setCloudShares] = useState<ReportShare[]>([]);
+  const [manualShareUrl, setManualShareUrl] = useState("");
+  const [linksLoading, setLinksLoading] = useState(false);
   const installed = typeof window !== "undefined" && isInstalledApp();
   const saveReadingPdf = async () => {
     if (pdfSaving) return;
@@ -249,8 +254,9 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
   const msg = generateVariant(VARIANTS[4], "We helped a comparable team get a measurable result. Would you be open to a short call?", m, mp);
   const quick = reportFormat(rep) === "quick";
   const intel = reportFormat(rep) === "intel";
+  const canShareReport = !shared && !!baseReport && reportFormat(baseReport) === "intel";
   const issueShare = async () => {
-    if (shareBusy || !rep || !mp || shared || !intel) return;
+    if (shareBusy || !rep || !mp || !canShareReport) return;
     setShareBusy(true);
     try {
       // Ensure the report exists on the owner's cloud vault before issuing
@@ -258,17 +264,42 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
       const synced = await saveVault({ data: { state: getState() } });
       if (!synced.ok) throw new Error("Could not save your report to the cloud.");
       const link = await createIntelReportLink({ data: { reportId: rep.id, days: shareDays } });
-      const shareUrl = window.location.origin + "/shared-intel/" + encodeURIComponent(link.token);
+      const shareUrl = sharedReportUrl(window.location.origin, link.token);
       // Reflect the server-side share into the local store, preventing the
       // ordinary debounced vault sync from inadvertently dropping this link.
       const { setState } = await import("@/lib/mindprint/store");
       setState(state => ({ ...state, shares: [...state.shares, link] }));
-      try { await navigator.clipboard.writeText(shareUrl); }
-      catch { window.prompt("Copy this private report link:", shareUrl); }
-      toast.success("Intel Report link created", { description: "Copied. Expires " + new Date(link.expiresAt).toLocaleDateString() });
+      setCloudShares(current => [link, ...current.filter(item => item.id !== link.id)]);
+      setManualShareUrl(shareUrl);
+      // Programmatic copying after an async network call may lose the browser's
+      // user gesture. Keep a visible, selectable URL and an explicit Copy button.
+      const copied = await copyReportLink(shareUrl);
+      toast.success(copied ? "Report link created and copied" : "Report link created", {
+        description: copied ? "You can copy it again below at any time." : "Tap Copy Link below, or select the URL manually.",
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create report link.");
     } finally { setShareBusy(false); }
+  };
+  const copyVisibleShareUrl = async () => {
+    if (!manualShareUrl) return;
+    if (await copyReportLink(manualShareUrl)) toast.success("Report link copied");
+    else toast.info("Select the visible link and choose Copy. Clipboard access is blocked in this browser.");
+  };
+  const copyExistingShare = async (token: string) => {
+    const url = sharedReportUrl(window.location.origin, token);
+    setManualShareUrl(url);
+    if (await copyReportLink(url)) toast.success("Report link copied");
+    else toast.info("Select the visible link and choose Copy. Clipboard access is blocked in this browser.");
+  };
+  const refreshSavedLinks = async () => {
+    if (linksLoading || shared) return;
+    setLinksLoading(true);
+    try {
+      const links = await listIntelReportLinks({ data: { reportId: id } });
+      setCloudShares(links);
+    } catch { toast.error("Could not load saved report links. Your existing links have not been deleted."); }
+    finally { setLinksLoading(false); }
   };
   const revokeShare = async (shareId: string) => {
     setShareBusy(true);
@@ -278,11 +309,13 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
       const at = new Date().toISOString();
       const { setState } = await import("@/lib/mindprint/store");
       setState(state => ({ ...state, shares: state.shares.map(s => s.id === shareId ? { ...s, revokedAt: at, updatedAt: at } : s) }));
+      setCloudShares(current => current.map(s => s.id === shareId ? { ...s, revokedAt: at } : s));
       toast.success("Access revoked");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not revoke access."); }
     finally { setShareBusy(false); }
   };
-  const reportShares = currentShares.filter(s => s.reportId === id && !s.revokedAt);
+  const reportShares = [...cloudShares.filter(s => s.reportId === id), ...currentShares.filter(s => s.reportId === id && !cloudShares.some(saved => saved.id === s.id))]
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
@@ -318,17 +351,44 @@ function ReportDocument({ id, shared }: { id: string; shared?: { report: ReportV
               <span className="max-w-xs text-xs text-fg-muted">Text-only is for searchable reading or accessibility. Choose Save Visual PDF / Print for the designed report.</span>
             </div>
           </details>
-          {intel && <div className="flex flex-wrap items-center gap-2">
+          {canShareReport && <div className="flex w-full flex-wrap items-center gap-2">
             <select aria-label="Link expiration" className="border border-line bg-panel px-2 py-2 text-xs" value={shareDays} onChange={e => setShareDays(Number(e.target.value))}>
               <option value={1}>1-day link</option><option value={7}>7-day link</option><option value={30}>30-day link</option>
             </select>
             <button type="button" className={btnGhost} onClick={() => void issueShare()} disabled={shareBusy}><FileQuestion className="h-4 w-4" />{shareBusy ? "Creating…" : "Share Intel Report Only"}</button>
-            {reportShares.length > 0 && <details className="relative text-xs"><summary className="cursor-pointer border border-line px-3 py-2">Manage shared links ({reportShares.length})</summary>
-              <div className="absolute right-0 top-full z-20 mt-1 max-h-64 w-72 overflow-auto border border-line bg-black p-3 shadow-xl">{reportShares.map(link => <div key={link.id || link.token} className="flex items-center justify-between gap-2 border-b border-line py-2">
-                <span className="text-fg-muted">{new Date(link.expiresAt ?? link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : Date.parse(link.expiresAt ?? "") < Date.now() ? "Expired" : "Active"}</span>
-                <button className="text-amber underline disabled:opacity-50" disabled={shareBusy || !!link.revokedAt} onClick={() => link.id && void revokeShare(link.id)}>Revoke</button>
-              </div>)}</div>
-            </details>}
+            <details className="relative w-full text-xs sm:w-auto" onToggle={event => { if (event.currentTarget.open) void refreshSavedLinks(); }}>
+              <summary className="min-h-10 cursor-pointer border border-line px-3 py-2">Manage shared links ({reportShares.length})</summary>
+              <div className="mt-2 max-h-80 w-full min-w-0 overflow-y-auto border border-line bg-black p-3 shadow-xl sm:absolute sm:right-0 sm:top-full sm:z-30 sm:w-[min(440px,calc(100vw-32px))]">
+                <p className="mb-3 text-fg-muted">{linksLoading ? "Loading saved links…" : "Copy any previously created link. Expired or revoked links require a new link."}</p>
+                {!reportShares.length && !linksLoading && <p className="py-3 text-fg-muted">No saved report links yet.</p>}
+                {reportShares.map(link => {
+                  const expired = Date.parse(link.expiresAt ?? "") <= Date.now();
+                  const active = !expired && !link.revokedAt;
+                  return <div key={link.id || link.token} className="border-b border-line py-3">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-fg-muted">Created {new Date(link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : expired ? "Expired" : "Active until " + new Date(link.expiresAt ?? link.createdAt).toLocaleDateString()}</span>
+                      {active && <button type="button" className="text-amber underline disabled:opacity-50" disabled={shareBusy} onClick={() => link.id && void revokeShare(link.id)}>Revoke</button>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className={btnPrimary} onClick={() => void copyExistingShare(link.token)}>Copy Link</button>
+                      <a href={"/shared-intel/" + encodeURIComponent(link.token)} target="_blank" rel="noopener noreferrer" className={btnGhost}>Open</a>
+                    </div>
+                    {!active && <p className="mt-2 text-fg-muted">This older link can be copied for reference, but it no longer grants report access. Create a new share link to send.</p>}
+                  </div>;
+                })}
+              </div>
+            </details>
+            {manualShareUrl && <div className="w-full min-w-0 space-y-2 border border-[#a16b47] bg-[#100c09] p-3" aria-label="Reusable report share link">
+              <label className="block font-mono text-xs text-amber" htmlFor="share-link-field">Your report link · tap to select</label>
+              <input id="share-link-field" type="text" readOnly value={manualShareUrl}
+                onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()}
+                className="w-full min-w-0 border border-line bg-black px-2 py-3 font-mono text-xs text-white" />
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className={btnPrimary} onClick={() => void copyVisibleShareUrl()}>Copy Link Again</button>
+                <button type="button" className={btnGhost} onClick={() => setManualShareUrl("")}>Hide Link</button>
+              </div>
+              <p className="text-xs text-fg-muted">If your device blocks automatic copying, press and hold the link above to copy it manually. Your link remains available in Manage shared links.</p>
+            </div>}
           </div>}
         </div>}
         {intel && <IntelDetailsExpander />}
