@@ -41,6 +41,21 @@ describe("homepage Mindprint portraits", () => {
     expect(route).toContain("featuredReports.map");
   });
 
+  it("gives all four examples a backup face thumbnail", () => {
+    for (const example of PUBLIC_EXAMPLES) {
+      expect(example.portraitFallback).toMatch(/^https:\/\//);
+      expect(example.portraitFallback).not.toBe(example.portrait);
+    }
+  });
+
+  it("backfills older saved Mindprint portraits but preserves uploaded images", () => {
+    const library = readFileSync(new URL("../../routes/_app.mindprints.index.tsx", import.meta.url), "utf8");
+    expect(library).toContain("findLinkedInPhoto");
+    expect(library).toContain("void fillMissingPortraits(false)");
+    expect(library).toContain("Find / refresh face photos");
+    expect(library).toContain('mp.subject.photoSource === "uploaded"');
+  });
+
   it("attempts automatic exact-profile photo retrieval on all scan paths", () => {
     const scan = readFileSync(new URL("./autofill.functions.ts", import.meta.url), "utf8");
     expect(scan).toContain("const photoPromise = slug ? fetchLinkedInPhoto(data.url)");
