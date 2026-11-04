@@ -71,7 +71,7 @@ async function retrievePublicResearchText(url: string, ring: { keys: string[]; i
       if (!response.ok) return null;
       const data = await response.json() as { data?: { markdown?: string }; markdown?: string };
       const body = (data.data?.markdown ?? data.markdown ?? "").trim();
-      return body.length >= 120 ? body.slice(0, 14000) : null;
+      return body.length >= 120 ? body.slice(0, 24000) : null;
     } catch {
       // Continue only as far as the configured key ring allows.
     } finally { clearTimeout(timeout); }
@@ -118,7 +118,7 @@ type Raw = {
 };
 
 async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
-  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\nATTRIBUTION: ${d.attribution ?? "unverified"}\n${d.text.slice(0, 5100)}`).join("\n\n");
+  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\nATTRIBUTION: ${d.attribution ?? "unverified"}\n${d.text.length <= 10500 ? d.text : d.text.slice(0, 5400) + "\\n\\n[Later portions of same source]\\n" + d.text.slice(-5000)}`).join("\n\n");
   const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
