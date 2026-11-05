@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_DOSSIER_RESEARCH_DOCS, buildBalancedDossierCorpus } from "./balanced-dossier-corpus";
 import { mindprintResearchFootprint, professionalFootprintChannel } from "./research-footprint";
 import type { Mindprint, SourceDocument } from "./types";
+import { extractEvidence } from "./extract";
 
 const text = "An executive described developing a customer-first business model, leading a team, and assessing measurable outcomes. ".repeat(4);
 const urls = [
@@ -76,6 +77,19 @@ describe("Alex H 39-page reference workflow invariants",()=>{
     expect(result.channels.find(x=>x.name==="Podcasts & interviews")!.count).toBeGreaterThan(3);
     expect(result.channels.find(x=>x.name==="Company & training")!.count).toBeGreaterThan(0);
     expect(result.independentDomains).toBeGreaterThan(0);
+  });
+  it("does not manufacture behavioral observations from LinkedIn enrichment records or blocked-page snippets",()=>{
+    const structured: SourceDocument = {
+      ...saved[0],id:"provider",type:"linkedin_connector",observationType:"observed",
+      name:"Social Fetch provider record",text:"About: The executive makes measured decisions based on market data and strategy."
+    };
+    const snippet: SourceDocument = {
+      ...saved[0],id:"snippet",type:"website",observationType:"observed",
+      name:"Search result corroboration: Business biography",
+      text:"He favors data, pricing, and profit. These are search-result snippets, not full speech."
+    };
+    expect(extractEvidence([structured,snippet])).toHaveLength(0);
+    expect(extractEvidence([saved[1]]).length).toBeGreaterThan(0);
   });
   it("classifies every major research lane in the report without fabricating fetched content",()=>{
     expect(professionalFootprintChannel("https://open.spotify.com/episode/ep","Episode")).toBe("Podcasts & interviews");
