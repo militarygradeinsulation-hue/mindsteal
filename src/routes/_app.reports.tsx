@@ -5,6 +5,8 @@ import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { useState } from "react";
 import { toast } from "sonner";
 import { addReportVersion, reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
+import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
+import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 
@@ -30,6 +32,8 @@ function Reports() {
   const [sel, setSel] = useState(all[0]?.mp.id ?? "");
   const gen = (mpId: string, format: ReportFormat) => {
     const x = all.find((a) => a.mp.id === mpId); if (!x) { toast.error("Select a Mindprint before generating a report."); return; }
+    const warning = reportReadinessWarning(x.mp, format);
+    if (warning && !window.confirm(warning)) return;
     const id = uid("rep");
     setState((s) => addReportVersion(s, { id, mindprintId: mpId, format, now: new Date().toISOString(), overall: x.m.overall.score, evidenceCount: x.m.evidenceCount }));
     audit(format === "quick" ? "Generated quick report" : "Generated report", x.mp.subject.name); navigate({ to: "/reports/$id", params: { id } });
@@ -37,6 +41,7 @@ function Reports() {
   return (
     <div>
       <PageHeader eyebrow="Reporting" title="Intelligence Reports" description="Every saved version opens in the unified Aetheris design. Previous evidence and report identifiers remain unchanged." actions={<><select className={inputCls + " w-full sm:w-56"} value={sel || all[0]?.mp.id || ""} onChange={(e) => setSel(e.target.value)} aria-label="Mindprint">{all.map(({ mp }) => <option key={mp.id} value={mp.id}>{mp.subject.name}</option>)}</select><button className={btnPrimary} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "quick")}>Quick Report</button><button className={btnGhost} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "full")}>Full Report</button><button className={btnGhost} disabled={!all.length || !!regenerating} onClick={() => gen(sel || all[0]?.mp.id || "", "intel")}>Intel Report</button></>} />
+      {all.find(x => x.mp.id === (sel || all[0]?.mp.id)) && <ResearchReadinessPanel mp={all.find(x => x.mp.id === (sel || all[0]?.mp.id))!.mp} compact />}
       <Panel title="Version history" eyebrow="MINDPRINT / INTELLIGENCE ARCHIVE">
         <div className="space-y-2">
           {reports.map((r) => {
