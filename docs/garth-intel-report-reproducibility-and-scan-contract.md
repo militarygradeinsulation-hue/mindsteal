@@ -96,6 +96,7 @@ The report is a printed **web Intel Report**: its typography is compact editoria
 
 - `garth-reference-workflow.test.ts`: nine initial manually supplied texts + one observed page, preservation across an incremental research update, source labels, evidence extraction, Intel v1/v2/regeneration, ten stages and Decision Lab source grouping.
 - `public-report-source-cap.test.ts`: ensures 30 public source results are not silently cut to the old 14-source legacy cap and retains later source excerpts.
+- `scan-document-selection.test.ts`: Quick, Deep and Full Intelligence retain up to 60 source documents for evidence; the report format changes presentation rather than throwing away earlier source text.
 - Pre-existing: `source-refresh.test.ts`, `dossier-recovery.test.ts`, `intel-report.test.ts`, `decision-evidence-lab.test.ts`, `forensic-casebook.test.ts`.
 
 **Acceptance test required on production:** fresh scan from one public profile URL, confirm retrieved source text and family coverage; add user-supplied material; web-research saved profile; check source and evidence deltas; generate Intel v1 and v2; verify saved/share link and report citations. Mocked tests or a successful provider HTTP response alone are not proof of production completeness.
