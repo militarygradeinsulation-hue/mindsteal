@@ -194,7 +194,10 @@ export async function triagePublicSources(args: {
     // A name in an unrelated directory footer and an employer somewhere in
     // a long page do not establish authorship. Require the subject in title
     // for employer-corroborated automatic inclusion.
-    if (match && (direct || (match.attribution === "name_and_company" && titleNameMatch) ||
+    // Name in the opening body (classifyResearchHit checks the first 2,600
+    // chars) plus employer is enough: podcast and article headlines rarely
+    // carry the guest's name.
+    if (match && (direct || match.attribution === "name_and_company" ||
         (match.attribution === "name_and_url" && confirmedProfileName && titleNameMatch)))
       accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);

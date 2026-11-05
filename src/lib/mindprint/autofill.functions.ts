@@ -183,7 +183,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const [directProfile, footprint] = await Promise.all([
-      slug ? retrievePublicResearchPage(data.url, ring) : Promise.resolve(null),
+      // Never scrape linkedin.com/in directly: Firecrawl always refuses it.
+      // Identity comes from the search-index footprint below.
+      Promise.resolve(null as Hit | null),
       slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);

@@ -53,6 +53,28 @@ export function usableCompany(value: string): boolean {
   return v.length >= 4 && !ignored.has(v) &&
     !["linkedin", "founder", "ceo", "owner", "consultant", "director", "entrepreneur", "author", "manager", "executive"].includes(v);
 }
+/** Brand forms of an employer: "MFR (mfr.io)" → MFR, mfr.io, mfr; "Acquisition.com" → acquisition. */
+export function companyAliases(value: string): string[] {
+  const raw = value.trim();
+  if (!raw) return [];
+  const out = new Set<string>([raw]);
+  const paren = /^(.*?)\s*\((.+)\)\s*$/.exec(raw);
+  const parts = paren ? [paren[1]!, paren[2]!] : raw.split(/\s+[\/|]\s+/);
+  for (const p of parts) {
+    const t = p.trim();
+    if (!t) continue;
+    out.add(t);
+    const domain = /^([a-z0-9-]+)\.[a-z]{2,}$/i.exec(t.replace(/^https?:\/\/(www\.)?/i, ""));
+    if (domain) out.add(domain[1]!);
+    const stripped = t.replace(/,?\s+(inc|llc|ltd|corp|corporation|co|company|group|gmbh)\.?$/i, "").trim();
+    if (stripped) out.add(stripped);
+  }
+  return [...out].filter(a => norm(a).length >= 3 && !ignored.has(norm(a)) &&
+    !["linkedin", "founder", "ceo", "owner", "consultant", "director", "entrepreneur", "author", "manager", "executive"].includes(norm(a)));
+}
+function companyPhrase(haystack: string, company: string): boolean {
+  return companyAliases(company).some(alias => phrase(haystack, alias));
+}
 function phrase(haystack: string, value: string): boolean {
   if (!value) return false;
   return (" " + norm(haystack) + " ").includes(" " + norm(value) + " ");
@@ -109,7 +131,7 @@ export function classifyResearchHit(
     // Both independent identity markers must appear in page text/title.
     // Name-only matches remain review candidates, not attributable evidence.
     (phrase(title, name) || phrase(text.slice(0, 2600), name)) &&
-    (phrase(title, company) || phrase(text.slice(0, 6500), company)) &&
+    (companyPhrase(title, company) || companyPhrase(text.slice(0, 6500), company)) &&
     // Avoid "John Smith" in a 200-word footer on an unrelated long page:
     // a biography/interview headline identifying the person is preferred.
     text.length >= 170
