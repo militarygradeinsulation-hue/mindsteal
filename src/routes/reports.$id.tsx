@@ -19,6 +19,7 @@ import { ReportAssistant } from "@/components/mp/report-assistant";
 import { ShareToLinkedIn } from "@/components/mp/linkedin-actions";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
 import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
+import { WebReportNavigator } from "@/components/mp/web-report-navigator";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
@@ -412,8 +413,9 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
         </div>}
         {intel && <IntelDetailsExpander />}
         {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">To download the designed Intel Report with charts, evidence cards and expanded WHY explanations, choose <strong>Save Visual PDF / Print</strong>, then select Save as PDF. On iPhone: use the print preview Share option to save to Files. Text-only PDF is an optional separate export without graphics.</p>}
+        <WebReportNavigator intel={intel} quick={quick} hasDossier={!!mp.dossier} hasEvidence={m.evidenceCount > 0} />
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
-          <section className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
+          <section id="mp-report-cover" className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
             <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : intel ? "MINDPRINT / INTEL REPORT · COMPLETE EVIDENCE EDITION" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
             <div>
               <div className="eyebrow">Subject</div>
@@ -457,18 +459,18 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
             {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
 
-          {!quick && <ResearchReadinessPanel mp={mp} />}
+          {!quick && <div id="mp-report-quality"><ResearchReadinessPanel mp={mp} /></div>}
 
-          <AnalysisPipelinePage mp={mp} model={m} report={rep} />
+          <div id="mp-report-method"><AnalysisPipelinePage mp={mp} model={m} report={rep} /></div>
 
-          {quick ? <QuickReportBody mp={mp} /> : <>
-          <section className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
-          {mp.dossier && <section className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
-          <section className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} expanded={intel} /></section>
-          <section className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
-          <section className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} readOnly={!!shared} /></section>
+          {quick ? <div id="mp-report-quick"><QuickReportBody mp={mp} /></div> : <>
+          <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
+          {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
+          <section id="mp-report-thinking-graph" className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} expanded={intel} /></section>
+          <section id="mp-report-casebook" className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
+          <section id="mp-report-decision-lab" className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} readOnly={!!shared} /></section>
 
-          {m.evidenceCount > 0 && <section className="ms-report-section">
+          {m.evidenceCount > 0 && <section id="mp-report-visuals" className="ms-report-section">
             <H n="01c" t="Evidence Visualization" />
             <p className="mb-4 text-sm text-fg-muted">Observed evidence grouped by category, alongside relative signal strength. Descriptive only; not a diagnostic or psychometric assessment.</p>
             <div className="grid gap-5 lg:grid-cols-2">
@@ -482,29 +484,29 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
               </div>
             </div>
           </section>}
-          <section className="ms-report-section"><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
-          <section className="ms-report-section"><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
-          <section className="ms-report-section"><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>
-          <section className="ms-report-section"><H n="05" t="Trust Architecture" /><M.TrustArchitecture m={m} /></section>
-          <section className="ms-report-section"><H n="06" t="Evidence Ledger Summary" /><div className="grid gap-6 md:grid-cols-2"><M.ConfidenceBySource m={m} /><M.AttentionMap m={m} /></div><div className="mt-6"><M.CoverageMatrix m={m} mp={mp} /></div></section>
-          <section className="ms-report-section"><H n="07" t="Why Me / Why Them / Why Now" /><div className="grid gap-4 md:grid-cols-3">{([["Why Them", why.whyThem], ["Why Me", why.whyMe], ["Why Now", why.whyNow]] as const).map(([t, items]) => <div key={t} className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2 text-amber">{t}</div>{items.map((i) => <p key={i.text} className="mb-2 text-sm">{i.text} <span className="font-mono text-[10px] text-fg-dim">[{i.evidence.length} ev]</span></p>)}</div>)}</div></section>
-          <section className="ms-report-section print-page"><H n="08" t="Meeting Strategy" /><MeetingBrief mp={mp} m={m} /></section>
-          <section className="ms-report-section"><H n="09" t="Questions & Objections" /><div className="space-y-2">{predictQuestions(m).map((q) => <div key={q.category} className="flex justify-between border-b border-line py-2 text-sm"><span><span className="eyebrow mr-2 text-amber">{q.category}</span>{q.question}</span><ConfidenceBadge score={q.claim.confidence.score} /></div>)}</div></section>
-          <section className="ms-report-section"><H n="10" t="Message Strategy" /><div className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2">Evidence-first structure</div><pre className="whitespace-pre-wrap font-sans text-sm">{msg.text}</pre><ul className="mt-2 text-xs text-fg-muted">{msg.reasons.map((r) => <li key={r}>› {r}</li>)}</ul></div></section>
-          <section className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
+          <section id="mp-report-communication" className="ms-report-section"><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
+          <section id="mp-report-thinking" className="ms-report-section"><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
+          <section id="mp-report-decisions" className="ms-report-section"><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>
+          <section id="mp-report-trust" className="ms-report-section"><H n="05" t="Trust Architecture" /><M.TrustArchitecture m={m} /></section>
+          <section id="mp-report-ledger" className="ms-report-section"><H n="06" t="Evidence Ledger Summary" /><div className="grid gap-6 md:grid-cols-2"><M.ConfidenceBySource m={m} /><M.AttentionMap m={m} /></div><div className="mt-6"><M.CoverageMatrix m={m} mp={mp} /></div></section>
+          <section id="mp-report-why" className="ms-report-section"><H n="07" t="Why Me / Why Them / Why Now" /><div className="grid gap-4 md:grid-cols-3">{([["Why Them", why.whyThem], ["Why Me", why.whyMe], ["Why Now", why.whyNow]] as const).map(([t, items]) => <div key={t} className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2 text-amber">{t}</div>{items.map((i) => <p key={i.text} className="mb-2 text-sm">{i.text} <span className="font-mono text-[10px] text-fg-dim">[{i.evidence.length} ev]</span></p>)}</div>)}</div></section>
+          <section id="mp-report-meeting" className="ms-report-section print-page"><H n="08" t="Meeting Strategy" /><MeetingBrief mp={mp} m={m} /></section>
+          <section id="mp-report-questions" className="ms-report-section"><H n="09" t="Questions & Objections" /><div className="space-y-2">{predictQuestions(m).map((q) => <div key={q.category} className="flex justify-between border-b border-line py-2 text-sm"><span><span className="eyebrow mr-2 text-amber">{q.category}</span>{q.question}</span><ConfidenceBadge score={q.claim.confidence.score} /></div>)}</div></section>
+          <section id="mp-report-messages" className="ms-report-section"><H n="10" t="Message Strategy" /><div className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2">Evidence-first structure</div><pre className="whitespace-pre-wrap font-sans text-sm">{msg.text}</pre><ul className="mt-2 text-xs text-fg-muted">{msg.reasons.map((r) => <li key={r}>› {r}</li>)}</ul></div></section>
+          <section id="mp-report-methodology" className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
             <div className="mt-4 eyebrow mb-1">Blind spots</div><ul className="text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul>
             <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>
           {intel && <>
             <QuickReportBody mp={mp} />
-            <section className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>
-            <section className="ms-report-section"><H n="12b" t="Priorities and Professional Focus" /><M.PrioritySignals m={m} /></section>
-            <section className="ms-report-section"><H n="12c" t="Friction & Working Differences" /><M.FrictionMap m={m} /></section>
-            <section className="ms-report-section"><H n="12d" t="Risk, Change & Implementation" /><M.RiskChange m={m} /></section>
-            <section className="ms-report-section"><H n="12e" t="Leadership & Collaboration Signals" /><M.LeadershipSignals m={m} /></section>
-            <section className="ms-report-section"><H n="12f" t="Contradictions and Alternative Explanations" /><M.ContradictionEngine m={m} /></section>
-            <section className="ms-report-section"><H n="12g" t="Proof Preferences" /><M.ProofPreferences m={m} /></section>
+            <section id="mp-report-language" className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>
+            <section id="mp-report-priorities" className="ms-report-section"><H n="12b" t="Priorities and Professional Focus" /><M.PrioritySignals m={m} /></section>
+            <section id="mp-report-friction" className="ms-report-section"><H n="12c" t="Friction & Working Differences" /><M.FrictionMap m={m} /></section>
+            <section id="mp-report-risk" className="ms-report-section"><H n="12d" t="Risk, Change & Implementation" /><M.RiskChange m={m} /></section>
+            <section id="mp-report-leadership" className="ms-report-section"><H n="12e" t="Leadership & Collaboration Signals" /><M.LeadershipSignals m={m} /></section>
+            <section id="mp-report-contradictions" className="ms-report-section"><H n="12f" t="Contradictions and Alternative Explanations" /><M.ContradictionEngine m={m} /></section>
+            <section id="mp-report-proof" className="ms-report-section"><H n="12g" t="Proof Preferences" /><M.ProofPreferences m={m} /></section>
           </>}
-          <section className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
+          <section id="mp-report-appendix" className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
           </>}
         </div>
         {!shared && <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />}
