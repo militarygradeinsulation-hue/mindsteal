@@ -190,7 +190,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // One bounded attempt: refused for free (0 credits) without an
       // enrichment provider, and never disables the key. Identity still
       // comes from the search footprint when it fails.
-      slug ? retrievePublicResearchPage(data.url, ring) : Promise.resolve(null),
+      // The LinkedIn URL is an identity/search seed. Direct profile
+      // enrichment is never attempted or required; indexed results suffice.
+      Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
       slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);
@@ -248,7 +250,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         photoUrl: profile.photoUrl ?? directProfile?.photoUrl ?? exactIdentityHit?.photoUrl ?? null, candidates: [],
         researchStats: { discovered: 1, attributed: 1, forReview: 0, analyzed: 0,
           queries: identityQueries, autoAdded: 1, excluded: 0, attempted: 1,
-          retrieved: Number(!!directProfile), inaccessible: Number(!directProfile), extractorConfigured,
+          retrieved: 0, inaccessible: 0, extractorConfigured,
           providerSummary: publicResearchProviderSummary(ring) },
       };
       return providerFailure("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.", Number(!!slug), identityQueries);
@@ -258,13 +260,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // person from another. Reading dozens of pages about namesakes spends
     // credits and can never attach anything, so stop and ask for the company.
     if (slug && !identityAnchored && !usableCompany(company)) {
-      return providerFailure("This LinkedIn profile is not in the public search index, and its web address only gives a name that many people share. Add the person's company (or paste profile text) so public research can tell them apart; no namesake pages were attached.", Number(!!slug), identityQueries);
+      return providerFailure("Several people share the name "" + person + "". Add their company or job title so Mindprint can research the right person; pages about namesakes were not attached.", 0, identityQueries);
     }
 
     const t0 = Date.now();
     // Keep the entire scan on the same Lovable-managed Firecrawl credential
     // state: profile footprint first, then broad name/company research.
-    const discovery = await discoverProfessionalSources(person, company, ring).catch(() => ({
+    const discovery = await discoverProfessionalSources(person, company, ring, titleResolvedRole).catch(() => ({
       hits: [], requests: 0, provider: "none" as const,
     }));
     const exactListing = exactIdentityHit ??
@@ -345,8 +347,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       autoAdded: triage.autoAdded,
       excluded: triage.excluded,
       retrieved: triage.retrieved + Number(!!directProfile && !profileAttemptCountedByTriage),
-      inaccessible: triage.inaccessible + Number(!!slug && !directProfile && !profileAttemptCountedByTriage),
-      attempted: triage.attempted + Number(!!slug && !profileAttemptCountedByTriage),
+      inaccessible: triage.inaccessible,
+      attempted: triage.attempted + Number(!!directProfile && !profileAttemptCountedByTriage),
       searchExcerpts: triage.searchExcerpts,
       extractorConfigured,
       providerSummary: publicResearchProviderSummary(ring),
