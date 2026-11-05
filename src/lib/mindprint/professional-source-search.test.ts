@@ -102,7 +102,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     expect(cached.hits[0].title).toBe("Jane Cache");
     expect(provider.search).toHaveBeenCalledTimes(22);
     vi.setSystemTime(Date.now() + 16 * 60 * 1000);
-    expect((await discoverProfessionalSources("Jane Cache", "Example Works", state())).requests).toBe(14);
+    expect((await discoverProfessionalSources("Jane Cache", "Example Works", state())).requests).toBe(22);
   });
 
   it("does not cache an empty result or let a single failed lane abort successful lanes", async () => {
@@ -110,7 +110,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     provider.search.mockRejectedValueOnce(new Error("temporary upstream failure"));
     provider.search.mockResolvedValue([{ url: "https://example.org/jane-retry", title: "Jane Retry" }]);
     const retry = await discoverProfessionalSources("Jane Retry", "Example Works", state());
-    expect(retry.requests).toBe(14);
+    expect(retry.requests).toBe(22);
     expect(retry.hits).toHaveLength(1);
     expect(provider.search).toHaveBeenCalledTimes(44);
   });
