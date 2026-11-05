@@ -4,6 +4,7 @@
  * Resend email delivery, and bearer-protected HTML report.
  */
 import { z } from "zod";
+import { MINDPRINT_PACKAGES, isMindprintPackageId } from "./package-catalog";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
 import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
@@ -16,7 +17,7 @@ import { quotaDecision, quotaMessage, quotaRetrySeconds, type QuotaReason, type 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
   client_reference_id?: string; amount_total?: number; currency?: string;
-  metadata?: { order_id?: string }; customer_details?: { email?: string };
+  metadata?: { order_id?: string; package_id?: string }; customer_details?: { email?: string };
 };
 type Purchase = {
   id: string; linkedin_url: string; email: string | null; status: string;
@@ -38,7 +39,7 @@ const scanInput = z.object({
   company: z.string().trim().max(160).optional(),
   phone: z.string().trim().max(60).optional(),
 });
-const checkoutInput = z.object({ id: uuid, email: emailAddress });
+const checkoutInput = z.object({ id: uuid, email: emailAddress, packageId: z.enum(["standard","assisted"]).optional() });
 function deliveryReady() {
   return !!(process.env["SESSION_SECRET"] && process.env["STRIPE_SECRET_KEY"] && process.env["STRIPE_WEBHOOK_SECRET"] &&
     process.env["RESEND_API_KEY"] && process.env["REPORT_FROM_EMAIL"]);
@@ -286,15 +287,15 @@ export async function startCheckout(request: Request): Promise<Response> {
   try { data = await request.json(); } catch { return failure("Enter a valid email address."); }
   const v = checkoutInput.safeParse(data);
   if (!v.success) return failure("Enter a valid delivery email address and try again.", 422);
-  const { id, email } = v.data;
-  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,expires_at,stripe_session_id").eq("id",id).maybeSingle();
+  const { id, email, packageId } = v.data;
+  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,expires_at,stripe_session_id,package_id").eq("id",id).maybeSingle();
   if (q.error || !q.data) return failure("This scan has expired. Start a new preview.", 404);
   if (new Date(q.data.expires_at).getTime() < Date.now()) return failure("This preview expired. Please run a new scan.", 410);
   if (q.data.status !== "preview" && q.data.status !== "checkout") return failure("The report has already been purchased. Check your email.", 409);
   try {
     if (q.data.stripe_session_id) {
       const existing = await stripe("checkout/sessions/" + encodeURIComponent(q.data.stripe_session_id));
-      if (existing.status === "open" && existing.url) return ok({ checkoutUrl: existing.url });
+      if (existing.status === "open" && existing.url && (existing.metadata?.package_id ?? null) === (packageId ?? null)) return ok({ checkoutUrl: existing.url });
     }
     const base = appOrigin();
     const params = new URLSearchParams();
@@ -305,14 +306,15 @@ export async function startCheckout(request: Request): Promise<Response> {
     params.set("client_reference_id",id);
     params.set("customer_email",email);
     params.set("metadata[order_id]",id);
+    if (packageId) params.set("metadata[package_id]",packageId);
     params.set("line_items[0][price_data][currency]","usd");
-    params.set("line_items[0][price_data][unit_amount]",String(PRICE_CENTS));
-    params.set("line_items[0][price_data][product_data][name]","Mindprint Full Intelligence Report");
+    params.set("line_items[0][price_data][unit_amount]",String(packageId ? MINDPRINT_PACKAGES[packageId].priceCents : PRICE_CENTS));
+    params.set("line_items[0][price_data][product_data][name]",packageId ? MINDPRINT_PACKAGES[packageId].name : "Mindprint Full Intelligence Report");
     params.set("line_items[0][quantity]","1");
     const session = await stripe("checkout/sessions", { method: "POST", body: params });
     if (!session.id || !session.url) throw new Error("Stripe did not provide a checkout URL.");
     const upd = await supabaseAdmin.from("mindprint_public_orders").update({
-      stripe_session_id: session.id, email, status: "checkout",
+      stripe_session_id: session.id, email, status: "checkout", package_id: packageId ?? null,
     }).eq("id",id).in("status",["preview","checkout"]);
     if (upd.error) throw upd.error;
     return ok({ checkoutUrl: session.url });
@@ -337,12 +339,16 @@ async function fulfill(session: CheckoutSession) {
   const id = session.client_reference_id || session.metadata?.order_id;
   if (session.metadata?.order_id && session.metadata.order_id !== id) throw new Error("Conflicting Stripe order references.");
   if (!id || !uuid.safeParse(id).success) throw new Error("Missing valid order reference.");
-  if (session.payment_status !== "paid" || session.mode !== "payment" || session.amount_total !== PRICE_CENTS || session.currency !== "usd") {
+  const packageId = session.metadata?.package_id;
+  if (packageId && !isMindprintPackageId(packageId)) throw new Error("Unrecognized paid package.");
+  const expectedCents = packageId ? MINDPRINT_PACKAGES[packageId].priceCents : PRICE_CENTS;
+  if (session.payment_status !== "paid" || session.mode !== "payment" || session.amount_total !== expectedCents || session.currency !== "usd") {
     throw new Error("Payment has not been verified at the required price.");
   }
-  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,email,report_html,stripe_session_id,paid_at").eq("id",id).maybeSingle();
+  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,email,report_html,stripe_session_id,paid_at,package_id").eq("id",id).maybeSingle();
   const order = q.data;
   if (q.error || !order || !order.email || order.stripe_session_id !== session.id) throw new Error("Order details do not match Stripe session.");
+  if ((order.package_id ?? null) !== (packageId ?? null)) throw new Error("Package does not match the purchased order.");
   if (order.status === "delivered") return "delivered";
   if (order.status === "delivering") {
     // A process crash can leave an order claimed. Recover after ten minutes,
@@ -364,7 +370,7 @@ async function fulfill(session: CheckoutSession) {
   const hash = await digest(secretToken);
   const link = appOrigin() + "/api/public/mindprint?action=report&id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
   const askLink = paidAskReportUrl(id, secretToken, appOrigin());
-  const html = "<p style='font:16px Arial,sans-serif'>Your $20 Mindprint Full Intelligence Report is ready. The private link remains available for 90 days. The full report is included in this email. You can read it below, <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>, or <a href='" + escapeHtml(askLink) + "'><strong>Ask This Report</strong></a> about its findings, psychology-informed working-style hypotheses, and conditional business or life scenarios.</p>" + order.report_html;
+  const html = "<p style='font:16px Arial,sans-serif'>Your Mindprint Full Intelligence Report is ready. The private report link remains available for 90 days. The full report is included in this email. You can read it below, <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>, or <a href='" + escapeHtml(askLink) + "'><strong>Ask This Report</strong></a> about its findings, psychology-informed working-style hypotheses, and conditional business or life scenarios.</p>" + order.report_html;
   try {
     const r = await fetch("https://api.resend.com/emails",{
       method:"POST",signal:AbortSignal.timeout(15000),
@@ -383,7 +389,7 @@ async function fulfill(session: CheckoutSession) {
     if (!r.ok || !response.id) throw new Error(response.message || "Email delivery failed.");
     const done = await supabaseAdmin.from("mindprint_public_orders").update({
       status:"delivered",access_token_hash:hash,delivered_at:new Date().toISOString(),
-      expires_at:new Date(Date.now()+90*86400_000).toISOString(),
+      expires_at:new Date(Date.now()+(packageId ? 30 : 90)*86400_000).toISOString(),
       delivery_message_id:response.id,delivery_error:null,
     }).eq("id",id).eq("status","delivering");
     if (done.error) throw done.error;
