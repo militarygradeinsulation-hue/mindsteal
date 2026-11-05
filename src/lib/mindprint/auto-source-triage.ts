@@ -174,7 +174,7 @@ export async function triagePublicSources(args: {
 }): Promise<SourceTriage> {
   const { linkedinUrl, name, company, retrieve } = args;
   const budget = Math.min(Math.max(0, args.budget ?? 12), 20);
-  const concurrency = Math.min(Math.max(1, args.concurrency ?? 4), 5);
+  const concurrency = Math.min(Math.max(1, args.concurrency ?? 2), 2);
   const maxDocs = Math.min(Math.max(1, args.maxDocs ?? 22), 50);
   const distinct = new Map<string, ResearchHit>();
   for (const hit of args.hits) {
@@ -244,7 +244,7 @@ export async function triagePublicSources(args: {
     // carry the guest's name.
     if (match && (direct || (match.attribution === "name_and_company" &&
           (titleNameMatch || (nameNearCompany(match.text, name, company) && !LISTING_TITLE.test(hit.title || "")))) ||
-        (match.attribution === "name_and_url" && confirmedProfileName && titleNameMatch)))
+        ((match.attribution === "name_and_url" && confirmedProfileName && titleNameMatch) || (match.attribution === "editorial_biography" && confirmedProfileName && titleNameMatch))))
       accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
   }
