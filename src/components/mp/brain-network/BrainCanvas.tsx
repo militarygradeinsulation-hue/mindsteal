@@ -873,6 +873,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         const targetNode = profile.nodes.find((n) => n.id === targetId);
         const isCoreLink =
           node.significance === 'Core' || targetNode?.significance === 'Core';
+        const isContextLink = (node.connectionKinds?.[targetId] ?? targetNode?.connectionKinds?.[node.id]) === 'same_source';
         const isHighlighted =
           selectedNode && (selectedNode.id === node.id || selectedNode.id === targetId);
         const isHoveredLink =
@@ -893,13 +894,13 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           linkColorHex = heatColor.getHex();
         }
 
-        if (isCoreLink && !isFocusLink) {
+        if ((isCoreLink || isContextLink) && !isFocusLink) {
           const dashMat = new THREE.LineDashedMaterial({
             color: isHeatmapActive ? linkColorHex : isLight ? 0x0f172a : 0xffffff,
-            dashSize: 0.08,
-            gapSize: 0.05,
+            dashSize: isContextLink ? 0.042 : 0.08,
+            gapSize: isContextLink ? 0.075 : 0.05,
             transparent: true,
-            opacity: selectedNode ? 0.28 : isHeatmapActive ? 0.72 : 0.55,
+            opacity: isContextLink ? (selectedNode ? 0.20 : 0.32) : selectedNode ? 0.28 : isHeatmapActive ? 0.72 : 0.55,
           });
           const line = new THREE.Line(lineGeo, dashMat);
           line.computeLineDistances();
