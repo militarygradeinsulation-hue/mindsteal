@@ -19,6 +19,8 @@ import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson } from "@/lib/mindprint/autofill.functions";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
+import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
+import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
@@ -122,6 +124,8 @@ function Profile() {
     else report("intel");
   };
   const report = (format: ReportFormat = "full") => {
+    const warning = reportReadinessWarning(mp, format);
+    if (warning && !window.confirm(warning)) return;
     const rid = uid("rep");
     setState((s) => addReportVersion(s, { id: rid, mindprintId: mp.id, format, now: new Date().toISOString(), overall: m.overall.score, evidenceCount: m.evidenceCount }));
     audit(format === "quick" ? "Generated quick report" : "Generated report", mp.subject.name); navigate({ to: "/reports/$id", params: { id: rid } });
@@ -153,6 +157,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <ResearchReadinessPanel mp={mp} />
         <div className="ms-profile-research-actions mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <button className={cn(btnPrimary, "justify-center")} disabled={researching} onClick={() => void rescan()}>
             {researching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}
