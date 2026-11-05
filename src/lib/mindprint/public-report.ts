@@ -52,7 +52,7 @@ export function fromEnrichment(url: string, data: AutofillResult, at: string): M
     date: "", // Search access time is NOT the original publication date.
     observationType: s.title.startsWith("User-provided") ? "user_provided" : "observed",
     reliability: s.kind === "linkedin" ? .75 : .65,
-    text: s.excerpts.filter(x => x.trim().length >= 20).slice(0, 5).join("\n\n"),
+    text: s.excerpts.filter(x => x.trim().length >= 20).slice(0, 12).join("\n\n").slice(0, 24000),
   }));
   return {
     id: "public", subject: { name: brief(data.name || "Profile holder", 120), role: brief(data.role || "Not established", 120), company: brief(data.company || "Not established", 120), headline: brief(data.headline || "Public profile", 240), linkedinUrl: url },
