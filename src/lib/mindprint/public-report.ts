@@ -143,7 +143,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     !mp.sources.length ? "not_retrieved" : unlockEligible ? "report_ready" : "limited";
   const retrievalNotices = researchProviderNotices(data);
   const nextStep = coverage === "not_retrieved"
-    ? "LinkedIn restricts some public profile content. We also searched for websites explicitly linking to your profile. Paste your About section or professional posts to get meaningful source-backed insights."
+    ? "We searched public results for your profile link, name and indexed posts but found no readable pages we could confidently attribute to you. Add your company or job title, or paste your About section or posts, for source-backed insights."
     : coverage === "limited"
       ? "Mindprint found " + mp.sources.length + " attributable source(s) and " + distinctPassages +
         " distinct signal-bearing passage(s). Add your About section, posts or work samples to support a more complete report."

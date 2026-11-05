@@ -33,11 +33,12 @@ const managedSuccess: PublicResearchDiagnostic = {
 };
 
 describe("research availability notices", () => {
-  it("carries disabled LinkedIn enrichment into the public preview and report without creating evidence", () => {
+  it("never shows a LinkedIn-enrichment warning and creates no evidence from a refused profile read", () => {
     const data = result([failure("profile_enrichment_disabled")]);
     const report = createPublicReport("example", "https://www.linkedin.com/in/jane-example", data, "2026-11-04T21:00:00Z");
-    expect(report.preview.nextStep).toContain("profile enrichment is disabled");
-    expect(report.html).toContain("profile enrichment is disabled");
+    expect(report.preview.nextStep).not.toMatch(/enrichment|LinkedIn restricts/i);
+    expect(report.html).not.toContain("profile enrichment is disabled");
+    expect(report.preview.nextStep).toContain("company or job title");
     expect(report.preview.sourceCount).toBe(0);
     expect(report.preview.unlockEligible).toBe(false);
     expect(report.preview.nextStep).not.toContain("FIRECRAWL_API_KEY");
