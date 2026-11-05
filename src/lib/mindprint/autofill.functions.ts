@@ -323,7 +323,11 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       },
       // Firecrawl refuses LinkedIn and major social pages; the exact profile
       // above is reused, other social posts keep only their search preview.
-      skipRetrieval: pageUrl => unreadableSocialHost(pageUrl) && !(slug && linkedInProfileSlug(pageUrl) === slug),
+      skipRetrieval: pageUrl => unreadableSocialHost(pageUrl) &&
+        // When optional direct LinkedIn retrieval is OFF, the exact profile
+        // is a search/identity seed, not a page-read attempt. Previously it
+        // silently consumed one of 20 retrieval slots and counted as failed.
+        (!profileReadEnabled || !(slug && linkedInProfileSlug(pageUrl) === slug)),
       budget: 20, maxDocs: 35, concurrency: 4,
     });
     const candidates: SearchCandidate[] = triage.review
