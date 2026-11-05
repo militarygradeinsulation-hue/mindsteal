@@ -6,7 +6,6 @@ import type { Model } from "@/lib/mindprint/model";
 import { buildNeuralPathData, BRAIN_CATEGORIES } from "@/lib/mindprint/brain-network/from-thinking-graph";
 import type { CategoryType } from "@/lib/mindprint/brain-network/types";
 import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
-import { ThinkingGraphPanel } from "./thinking-graph-panel";
 import { Panel, btnGhost } from "./kit";
 
 const BrainCanvas = lazy(() => import("./brain-network/BrainCanvas").then(module => ({ default: module.BrainCanvas })));
@@ -261,10 +260,6 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
           Dashed lines connect different excerpts from the same document. Person-to-person connections are in the
           <Link to="/map" className="ml-1 text-amber underline">Relationship Map</Link>.
         </p>
-      </details>
-      <details className="mt-3 border-t border-line pt-3 text-sm">
-        <summary className="cursor-pointer text-amber">Open the complete 2D evidence connection graph</summary>
-        <div className="mt-3"><ThinkingGraphPanel mp={mp} model={model} /></div>
       </details>
     </Panel>
   );
