@@ -99,6 +99,7 @@ export function projectSocialFetchProfile(
   const resolvedHandle = val(p,"handle");
   const returnedSlug = linkedInProfileSlug(val(p,"profileUrl"));
   // A different explicit handle is an identity mismatch, not a fuzzy match.
+  if (!resolvedHandle && !returnedSlug) return null;
   if (resolvedHandle && resolvedHandle.toLowerCase() !== slug) return null;
   if (returnedSlug && returnedSlug !== slug) return null;
   const canonical = "https://www.linkedin.com/in/" + slug;
@@ -241,7 +242,7 @@ export async function lookupSocialFetchLinkedIn(input: string): Promise<{ record
       projected = projectSocialFetchProfile(input, profile, {
         employment: extra[0], posts: extra[1], comments: extra[2], recommendations: extra[3],
       },{ calls, creditsCharged });
-      if (projected) status = "found";
+      if (projected && status !== "insufficient_credits") status = "found";
     }
   }
   const stats: SocialFetchStatus = { configured: true, status, calls, creditsCharged, records: projected?.sources.length ?? 0 };
