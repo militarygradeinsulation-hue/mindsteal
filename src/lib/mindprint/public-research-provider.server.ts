@@ -78,7 +78,9 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
         "X-Connection-Api-Key": process.env.PERPLEXITY_API_KEY!,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ query: query.replace(/\bsite:\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 400), max_results: Math.min(Math.max(limit, 1), 20) }),
+      // Preserve exact LinkedIn URLs and site-scoped queries. Removing site: silently
+      // degraded the identity and authored-post research lanes.
+      body: JSON.stringify({ query: query.replace(/\s+/g, " ").trim().slice(0, 400), max_results: Math.min(Math.max(limit, 1), 20) }),
     });
     const text = await response.text();
     if (!response.ok) {
@@ -86,11 +88,21 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
         : response.status === 429 ? "rate_limited" : response.status === 401 ? "authentication" : "upstream_error";
       console.error("[research] perplexity search failed", response.status, text.slice(0, 300));
       state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason, status: response.status });
-      if (reason !== "upstream_error") perplexityDown.add(state);
+      // Do not send every remaining discovery lane to a failing or unbillable connection.
+      if (reason !== "upstream_error" || response.status >= 500) perplexityDown.add(state);
       return [];
     }
     const payload = object(JSON.parse(text));
-    const results = Array.isArray(payload?.results) ? payload.results : [];
+    const nested = object(payload?.data);
+    // Lovable connector and direct search responses may wrap results differently.
+    const results = Array.isArray(payload?.results) ? payload.results
+      : Array.isArray(nested?.results) ? nested.results
+      : Array.isArray(nested?.web) ? nested.web : null;
+    if (!results) {
+      state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason: "invalid_response", status: response.status });
+      perplexityDown.add(state);
+      return [];
+    }
     const hits: PublicResearchHit[] = results.flatMap(raw => {
       const item = object(raw);
       if (!item || typeof item.url !== "string" || !publicResearchUrl(item.url)) return [];
@@ -100,6 +112,7 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
     return hits;
   } catch {
     state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason: abort.signal.aborted ? "timeout" : "upstream_error" });
+    perplexityDown.add(state);
     return [];
   } finally { clearTimeout(timer); }
 }
@@ -315,12 +328,15 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // professional articles, interviews and biographies, regardless of which
   // search provider discovered the URL. Never attempt restricted LinkedIn
   // pages through this reader; those remain provider-dependent.
-  if (process.env.PUBLIC_READER_FIRST !== "false" && publicReaderEligible(safe)) {
+  // Perplexity only discovers URLs; it does not retrieve complete pages.
+  // A legacy PUBLIC_READER_FIRST=false flag must not disable the only page
+  // reader while paid Firecrawl is intentionally paused.
+  if ((perplexityConfigured() || process.env.PUBLIC_READER_FIRST !== "false") && publicReaderEligible(safe)) {
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
   }
-  // When Perplexity handles discovery, no Firecrawl credentials are configured
-  // in this provider state. Avoid retrying a failed free read twice.
+  // The owner has paused paid Firecrawl when Perplexity is linked. Never
+  // silently spend Firecrawl credits to compensate for unreadable pages.
   if (perplexityConfigured()) return null;
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;

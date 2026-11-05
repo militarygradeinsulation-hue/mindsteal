@@ -18,7 +18,7 @@ const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Au
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(name, "");
+  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
   // Historical Firecrawl transport cases test only Firecrawl behavior.
   // Dedicated free-reader-first tests below verify production's default.
   vi.stubEnv("PUBLIC_READER_FIRST", "false");
@@ -385,5 +385,67 @@ describe("shared public research provider", () => {
       expect(await retrievePublicResearchPage(url, state)).toBeNull();
     }
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("Perplexity-only scanner regression", () => {
+  it("keeps exact site: queries and never silently charges Firecrawl when Perplexity is selected", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-firecrawl-test");
+    const routes: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      routes.push(url);
+      const body = JSON.parse(String(init?.body));
+      expect(body.query).toContain("site:linkedin.com/in/");
+      return json({ results: [{ url: profileUrl, title: "Jane Example | LinkedIn", snippet: "Jane Example - Head of Operations" }] });
+    }));
+    const state = createPublicResearchProviderState();
+    const matches = await searchPublicResearch('site:linkedin.com/in/ "jane-example"', state, 7, true);
+    expect(matches[0].url).toBe(profileUrl);
+    expect(matches[0].markdown).toBeUndefined();
+    expect(routes).toEqual(["https://connector-gateway.lovable.dev/perplexity/search"]);
+    expect(publicResearchProviderSummary(state).diagnostics[0].provider).toBe("perplexity");
+  });
+
+  it("reads public source bodies even if an obsolete reader-first flag is disabled", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-firecrawl-test");
+    vi.stubEnv("PUBLIC_READER_FIRST", "false");
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      urls.push(url);
+      return new Response(markdown, { status: 200, headers: { "Content-Type": "text/plain" } });
+    }));
+    const state = createPublicResearchProviderState();
+    const page = await retrievePublicResearchPage(publicUrl, state);
+    expect(page?.markdown).toContain("Example University");
+    expect(urls).toEqual(["https://r.jina.ai/" + publicUrl]);
+    expect(publicResearchProviderSummary(state).diagnostics[0].provider).toBe("public_reader");
+  });
+
+  it("does not fake successful research when managed search returns a malformed envelope", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ bogus: "not actual search results" })));
+    const state = createPublicResearchProviderState();
+    expect(await searchPublicResearch("Jane Example", state, 10, false)).toEqual([]);
+    expect(publicResearchSearchAvailable(state)).toBe(false);
+    expect(publicResearchProviderSummary(state).failures).toMatchObject({ invalid_response: 1 });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("reports exhausted Perplexity credits and stops before repeated billable requests", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-firecrawl-test");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "No credits" }, 402)));
+    const state = createPublicResearchProviderState();
+    expect(await searchPublicResearch("Jane Example", state, 10, false)).toEqual([]);
+    expect(await searchPublicResearch("Jane Example career", state, 10, false)).toEqual([]);
+    expect(publicResearchProviderSummary(state).failures).toMatchObject({ quota_exhausted: 1 });
+    expect(fetch).toHaveBeenCalledOnce();
   });
 });
