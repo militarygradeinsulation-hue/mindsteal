@@ -47,6 +47,8 @@ const supportsCandidate = (hit: ResearchHit, name: string, linkedinUrl: string) 
 
 /** Name and employer in the same passage (~300 chars) of the opening body —
  * "Clayton White, co-founder of MFR" — not a directory listing them apart. */
+/** Directories and listings name many people; they never auto-attach on body text alone. */
+const LISTING_TITLE = /\b(directory|directories|members|attendees|participants|employees|staff list|search results|people search|lookup|list of|roster|exhibitors|sponsors)\b/i;
 export function nameNearCompany(text: string, name: string, company: string): boolean {
   const flat = (v: string) => " " + v.toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
   const body = flat(text.slice(0, 2600));
@@ -213,7 +215,7 @@ export async function triagePublicSources(args: {
     // chars) plus employer is enough: podcast and article headlines rarely
     // carry the guest's name.
     if (match && (direct || (match.attribution === "name_and_company" &&
-          (titleNameMatch || nameNearCompany(match.text, name, company))) ||
+          (titleNameMatch || (nameNearCompany(match.text, name, company) && !LISTING_TITLE.test(hit.title || "")))) ||
         (match.attribution === "name_and_url" && confirmedProfileName && titleNameMatch)))
       accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
