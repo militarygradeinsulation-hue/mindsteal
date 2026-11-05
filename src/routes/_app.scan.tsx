@@ -185,7 +185,7 @@ function Scan() {
       const sourceKey = autofillTargetKey(target || li[0]?.url || "", r.name || name, r.company || company);
       const targetChanged = lastSuccessfulAutofillTarget.current !== null && lastSuccessfulAutofillTarget.current !== sourceKey;
       setProfileDraft(current => mergeAutofillText(current, foundProfile, sourceKey));
-      setPostsDraft(current => mergeAutofillText(current, r.posts.join("\n\n"), sourceKey));
+      setPostsDraft(current => mergeAutofillText(current, r.sources.some(source => source.kind === "linkedin_post") ? "" : r.posts.join("\n\n"), sourceKey));
       const newSources = r.sources.filter(x => x.kind !== "linkedin" && x.excerpts.some(t => t.trim()))
         .map(x => ({ type: x.kind as SourceType, name: x.title.slice(0, 80), url: x.url, text: x.excerpts.join("\n\n"), auto: true }));
       setExpansions(current => mergeAutomaticExpansions(current, newSources, targetChanged));
@@ -408,6 +408,23 @@ function Scan() {
                       <div className="text-fg-muted">{label}</div>
                       <div className="mt-1 font-mono text-lg text-fg">{count}</div>
                     </div>)}
+                </div>}
+                {filled.researchStats?.socialFetch && <div className="mb-3 border border-amber/40 bg-amber/5 p-3 leading-5">
+                  <div className="eyebrow text-amber">Social Fetch · Structured LinkedIn</div>
+                  <p className="mt-1 text-fg-muted">
+                    {filled.researchStats.socialFetch.status === "found"
+                      ? "Profile identity verified: structured professional history, education and available public activity attached."
+                      : filled.researchStats.socialFetch.status === "disabled"
+                      ? "Not connected. Add SOCIALFETCH_API_KEY to server environment to activate this optional LinkedIn provider."
+                      : filled.researchStats.socialFetch.status === "insufficient_credits"
+                      ? "Social Fetch credits unavailable; Firecrawl research remains available."
+                      : filled.researchStats.socialFetch.status === "identity_mismatch"
+                      ? "Provider returned a different LinkedIn identity. Nothing from that identity was accepted."
+                      : filled.researchStats.socialFetch.status === "not_found"
+                      ? "Provider did not find a matching public profile."
+                      : "Structured profile provider unavailable; Firecrawl results remain available."}
+                  </p>
+                  <p className="mt-1 text-fg-dim">{filled.researchStats.socialFetch.records} structured records · {filled.researchStats.socialFetch.calls} API call(s) · {filled.researchStats.socialFetch.creditsCharged} credit(s) this scan</p>
                 </div>}
                 <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) already attached. No need to open each result or confirm every page.</div>
                 {!filled.sources.length && <div className="mb-3 border border-amber/50 bg-amber/5 p-3 leading-5 text-amber">

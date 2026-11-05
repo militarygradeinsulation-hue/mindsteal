@@ -16,7 +16,7 @@ export function selectScanDocuments(results: AdapterResult[], uploadCount: numbe
   const seen = new Set<string>();
   for (const doc of all) {
     if (!doc.text?.trim()) continue;
-    const sourceKey = doc.url ? doc.url.trim().toLowerCase().replace(/\/+$/, "") :
+    const sourceKey = doc.url ? doc.url.trim().toLowerCase().replace(/\/+$/, "") + (doc.type === "linkedin_connector" ? ":structured-provider" : "") :
       doc.type + ":" + doc.text.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 160);
     if (seen.has(sourceKey)) continue;
     seen.add(sourceKey); selected.push(doc);

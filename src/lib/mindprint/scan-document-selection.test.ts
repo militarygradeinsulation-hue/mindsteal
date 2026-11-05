@@ -34,6 +34,12 @@ describe("scan source selection", () => {
       expect(selected.deferred).toBe(0);
     }
   });
+  it("retains structured LinkedIn provider records alongside a matching pasted profile URL", () => {
+    const manual = { ...source("profile", "linkedin_manual"), url: "https://www.linkedin.com/in/person", observationType: "user_provided" as const };
+    const provider = { ...source("structured", "linkedin_connector"), url: manual.url, observationType: "observed" as const };
+    const selected = selectScanDocuments([result([]),result([manual]),result([]),result([provider])],0,"Full Intelligence");
+    expect(selected.selected.map(x => x.type)).toEqual(["linkedin_manual","linkedin_connector"]);
+  });
   it("removes empty source placeholders and duplicate URLs", () => {
     const valid = source("confirmed");
     const empty = { ...source("empty"), text: "" };
