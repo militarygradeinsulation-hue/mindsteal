@@ -66,7 +66,8 @@ export function publicResearchSearchConfigured(state: PublicResearchProviderStat
   return perplexityConfigured() || !!credentials.get(state)?.length;
 }
 export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
-  return (perplexityConfigured() && !perplexityDown.has(state)) || !!credentials.get(state)?.some(key => !key.unavailable);
+  if (perplexityConfigured()) return !perplexityDown.has(state);
+  return !!credentials.get(state)?.some(key => !key.unavailable);
 }
 
 async function searchPerplexity(query: string, state: PublicResearchProviderState, limit: number): Promise<PublicResearchHit[] | null> {
@@ -302,7 +303,8 @@ export async function searchPublicResearch(
   query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
 ): Promise<PublicResearchHit[]> {
   const viaLovable = await searchPerplexity(query, state, limit);
-  if (viaLovable) return viaLovable;
+  // Search stays on Lovable-billed Perplexity when linked; Firecrawl only reads pages.
+  if (perplexityConfigured()) return viaLovable ?? [];
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "search", {
