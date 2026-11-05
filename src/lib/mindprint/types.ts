@@ -120,6 +120,8 @@ export interface Mindprint {
   snapshots: ScanSnapshot[];
   crmStatus: "not_synced" | "synced" | "pending";
   aboutMe?: string;
+  /** Golden Reports deterministically linked to this person by exact identity/company evidence. */
+  goldenReportIds?: string[];
 }
 
 export interface Note { id: string; mindprintId: string; author: string; text: string; createdAt: string; private: boolean; }
@@ -263,5 +265,14 @@ export interface CompanyGoldenReport {
   leaks: GoldenLeak[];
   exposureLow?: number;
   exposureHigh?: number;
+  /** Canonical Golden Report Library provenance. */
+  sourceScanId?: string;
+  sourceArchiveId?: string;
+  sourceCompanyId?: string;
+  sourceDomain?: string;
+  sourceUrl?: string;
+  sourceContactNames?: string[];
+  sourceContactEmails?: string[];
+  matchedMindprintIds?: string[];
   deletedAt?: string;
 }
