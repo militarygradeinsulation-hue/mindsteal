@@ -116,6 +116,9 @@ Example Company
   });
 
   it("retains24k candidate text through managed fallback while preserving the workspace gate", async () => {
+    // This verifies the managed Firecrawl path specifically; the separate
+    // reader-first tests verify the free path and avoid paid requests.
+    vi.stubEnv("PUBLIC_READER_FIRST", "false");
     vi.stubEnv("FIRECRAWL_API_KEY", "");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
     const fetchMock = vi.fn(async (target: string, init?: RequestInit) => {

@@ -19,11 +19,75 @@ const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Au
 beforeEach(() => {
   vi.clearAllMocks();
   for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(name, "");
+  // Historical Firecrawl transport cases test only Firecrawl behavior.
+  // Dedicated free-reader-first tests below verify production's default.
+  vi.stubEnv("PUBLIC_READER_FIRST", "false");
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected provider request"); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("shared public research provider", () => {
+  it("uses the free page reader before any Firecrawl credit for accessible public articles", async () => {
+    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const mock = vi.fn(async (endpoint: string) => {
+      expect(endpoint).toBe("https://r.jina.ai/" + publicUrl);
+      return new Response(markdown, { status: 200, headers: { "Content-Type": "text/plain" } });
+    });
+    vi.stubGlobal("fetch", mock);
+    const state = createPublicResearchProviderState();
+    const result = await retrievePublicResearchPage(publicUrl, state);
+    expect(result?.markdown).toBe(markdown.slice(0, 24000));
+    expect(mock).toHaveBeenCalledOnce();
+    expect(publicResearchProviderSummary(state)).toMatchObject({
+      attempted: 1, succeeded: 1, diagnostics: [{ provider: "public_reader", operation: "scrape", outcome: "success" }],
+    });
+  });
+
+  it("uses Firecrawl only when the free public reader fails", async () => {
+    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      urls.push(endpoint);
+      return endpoint.startsWith("https://r.jina.ai/")
+        ? new Response("403 Forbidden", { status: 403 })
+        : page();
+    }));
+    const state = createPublicResearchProviderState();
+    const result = await retrievePublicResearchPage(publicUrl, state);
+    expect(result?.markdown).toContain("Example University");
+    expect(urls).toEqual(["https://r.jina.ai/" + publicUrl, "https://api.firecrawl.dev/v2/scrape"]);
+    expect(publicResearchProviderSummary(state).diagnostics.map(d => d.provider)).toEqual(["public_reader", "firecrawl"]);
+  });
+
+  it("can read a known public URL without any paid provider credentials, but cannot discover new URLs by itself", async () => {
+    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    const mock = vi.fn(async (endpoint: string) => {
+      expect(endpoint).toBe("https://r.jina.ai/" + publicUrl);
+      return new Response(markdown, { status: 200 });
+    });
+    vi.stubGlobal("fetch", mock);
+    const state = createPublicResearchProviderState();
+    expect(publicResearchSearchConfigured(state)).toBe(false);
+    expect(await retrievePublicResearchText(publicUrl, state)).toContain("Example University");
+    expect(await searchPublicResearch("Jane Example", state, 5, false)).toEqual([]);
+    expect(mock).toHaveBeenCalledOnce();
+  });
+
+  it("never sends LinkedIn profile URLs to the free reader", async () => {
+    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      requested.push(endpoint);
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/scrape");
+      return page();
+    }));
+    expect(await retrievePublicResearchPage(profileUrl, createPublicResearchProviderState())).not.toBeNull();
+    expect(requested).toEqual(["https://api.firecrawl.dev/v2/scrape"]);
+  });
+
   it("sends every configured search/scrape attempt only to Firecrawl, including the Lovable-managed route", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");

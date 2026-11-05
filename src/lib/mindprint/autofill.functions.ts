@@ -15,7 +15,7 @@ import {
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
-import { readPublicPageFallback } from "./public-reader.server";
+
 import { lookupSocialFetchLinkedIn, type SocialFetchEnrichment, type SocialFetchStatus } from "./socialfetch-linkedin.server";
 
 /** Hosts Firecrawl refuses with "we do not support this site" (403). */
@@ -299,8 +299,10 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           profileAttemptCountedByTriage = true;
           return Promise.resolve(directProfile?.markdown ?? null);
         }
-        return retrievePublicResearchText(pageUrl, ring)
-          .then(text => text ?? readPublicPageFallback(pageUrl));
+        // The shared retrieval provider now invokes the free public reader
+        // first, then Firecrawl only when the reader cannot obtain usable text.
+        // A second free-reader call here duplicated timeouts and diagnostics.
+        return retrievePublicResearchText(pageUrl, ring);
       },
       // Firecrawl refuses LinkedIn and major social pages; the exact profile
       // above is reused, other social posts keep only their search preview.

@@ -1,4 +1,5 @@
 import { validPublicPageText } from "./public-page-validation";
+import { publicReaderEligible } from "./public-reader.server";
 import { publicResearchUrl } from "./research-attribution";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { isValidLinkedInPhotoUrl } from "./photo";
@@ -310,7 +311,17 @@ export async function searchPublicResearch(
 export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   const safe = publicResearchUrl(url);
   if (!safe || new URL(safe).protocol !== "https:") return null;
-  if (perplexityConfigured()) return linkedInProfileSlug(safe) ? null : readWithPublicReader(safe, state);
+  // The zero-Firecrawl-credit reader is the first retrieval path for public
+  // professional articles, interviews and biographies, regardless of which
+  // search provider discovered the URL. Never attempt restricted LinkedIn
+  // pages through this reader; those remain provider-dependent.
+  if (process.env.PUBLIC_READER_FIRST !== "false" && publicReaderEligible(safe)) {
+    const freePage = await readWithPublicReader(safe, state);
+    if (freePage) return freePage;
+  }
+  // When Perplexity handles discovery, no Firecrawl credentials are configured
+  // in this provider state. Avoid retrying a failed free read twice.
+  if (perplexityConfigured()) return null;
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {

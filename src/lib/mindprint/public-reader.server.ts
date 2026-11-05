@@ -2,10 +2,11 @@ import { publicResearchUrl } from "./research-attribution";
 import { publicPageEligible, validPublicPageText } from "./public-page-validation";
 
 /**
- * Restored free reader (used by the Nov 1–3 scans that produced rich reports).
- * Converts already-public article/bio/podcast pages to markdown over HTTPS
- * without spending Firecrawl credits. Only used after Firecrawl could not read
- * a page. LinkedIn and social networks are excluded; no access controls are bypassed.
+ * Credential-free reader for already-public article, biography and podcast
+ * pages. Calls a fixed HTTPS reader endpoint (which may impose its own rate
+ * limits); no Firecrawl or Lovable API credits are charged for this request.
+ * Runs before Firecrawl for eligible pages. Social login and LinkedIn pages
+ * are excluded; no authentication or access controls are bypassed.
  */
 export function publicReaderEligible(input: string): boolean {
   if (!publicPageEligible(input)) return false;
