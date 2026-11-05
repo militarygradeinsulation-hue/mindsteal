@@ -15,6 +15,7 @@ import {
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
+import { readPublicPageFallback } from "./public-reader.server";
 
 /** Hosts Firecrawl refuses with "we do not support this site" (403). */
 const unreadableSocialHost = (url: string): boolean => {
@@ -294,7 +295,8 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
           profileAttemptCountedByTriage = true;
           return Promise.resolve(directProfile?.markdown ?? null);
         }
-        return retrievePublicResearchText(pageUrl, ring);
+        return retrievePublicResearchText(pageUrl, ring)
+          .then(text => text ?? readPublicPageFallback(pageUrl));
       },
       // Firecrawl refuses LinkedIn and major social pages; the exact profile
       // above is reused, other social posts keep only their search preview.
