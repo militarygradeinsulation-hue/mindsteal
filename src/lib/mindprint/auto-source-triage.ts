@@ -13,7 +13,7 @@
 import {
   classifyResearchHit, publicResearchUrl, type ResearchDocument, type ResearchHit,
 } from "./research-attribution";
-import { citesExactLinkedInProfile, linkedInPostBelongsToProfile, linkedInProfileSlug } from "./public-source-discovery";
+import { citesExactLinkedInProfile, linkedInPostBelongsToProfile, linkedInProfileSlug, normalizedPassage } from "./public-source-discovery";
 import { resultMentionsFullName } from "./public-search-candidates";
 
 export type FetchPublicText = (url: string) => Promise<string | null>;
@@ -44,6 +44,63 @@ const supportsCandidate = (hit: ResearchHit, name: string, linkedinUrl: string) 
   linkedInPostBelongsToProfile(hit.url, linkedinUrl) ||
   citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl) ||
   (linkedInProfileSlug(hit.url) !== null && linkedInProfileSlug(hit.url) === linkedInProfileSlug(linkedinUrl));
+
+export function researchSourceFamily(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "unknown";
+  }
+}
+
+function mirroredEvidence(key: string, selectedKeys: string[]): boolean {
+  if (key.length < 160) return false;
+  return selectedKeys.some(previous =>
+    previous === key || (Math.min(previous.length, key.length) >= 180 &&
+      (previous.includes(key) || key.includes(previous))));
+}
+
+/**
+ * Preserve high-confidence ordering while preventing one publisher or a set of
+ * mirrored copies from consuming the whole analysis window. A publisher gets
+ * up to three first-pass slots; remaining pages can fill unused capacity after
+ * other source families have had a chance to contribute.
+ */
+export function selectDiverseResearchDocuments(
+  docs: ResearchDocument[], maxDocs: number,
+): ResearchDocument[] {
+  const limit = Math.max(0, maxDocs);
+  if (!limit) return [];
+  const selected: ResearchDocument[] = [];
+  const deferred: ResearchDocument[] = [];
+  const familyCounts = new Map<string, number>();
+  const evidenceKeys: string[] = [];
+
+  const add = (doc: ResearchDocument) => {
+    selected.push(doc);
+    const family = researchSourceFamily(doc.url);
+    familyCounts.set(family, (familyCounts.get(family) ?? 0) + 1);
+    const key = normalizedPassage(doc.text);
+    if (key.length >= 160) evidenceKeys.push(key);
+  };
+
+  for (const doc of docs) {
+    const key = normalizedPassage(doc.text);
+    if (mirroredEvidence(key, evidenceKeys)) continue;
+    const family = researchSourceFamily(doc.url);
+    if ((familyCounts.get(family) ?? 0) < 3) add(doc);
+    else deferred.push(doc);
+    if (selected.length >= limit) return selected;
+  }
+
+  for (const doc of deferred) {
+    if (selected.length >= limit) break;
+    const key = normalizedPassage(doc.text);
+    if (mirroredEvidence(key, evidenceKeys)) continue;
+    add(doc);
+  }
+  return selected;
+}
 
 /** Bounded parallel fetch with no single-source failure aborting the scan. */
 async function collectPages(
@@ -174,7 +231,7 @@ export async function triagePublicSources(args: {
   accepted.sort((a, b) =>
     (a.evidenceClass === "search_excerpt" ? 1 : 0) - (b.evidenceClass === "search_excerpt" ? 1 : 0) ||
     b.score - a.score || b.text.length - a.text.length);
-  const selected = accepted.slice(0, maxDocs);
+  const selected = selectDiverseResearchDocuments(accepted, maxDocs);
   const selectedUrls = new Set(selected.map(x => canonical(x.url)));
   const remainingReview = review
     .filter(x => !selectedUrls.has(canonical(x.url)))
