@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { reportSectionLinks } from "../../components/mp/web-report-navigator";
+import { reportSectionLinks } from "../../../components/mp/web-report-navigator";
 
-const route = readFileSync(new URL("../../routes/reports.$id.tsx", import.meta.url), "utf8");
-const scan = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
-const person = readFileSync(new URL("../../routes/_app.mindprints.$id.tsx", import.meta.url), "utf8");
+const route = readFileSync(new URL("../../../routes/reports.$id.tsx", import.meta.url), "utf8");
+const scan = readFileSync(new URL("../../../routes/_app.scan.tsx", import.meta.url), "utf8");
+const person = readFileSync(new URL("../../../routes/_app.mindprints.$id.tsx", import.meta.url), "utf8");
 
 describe("Brain connection paths in every saved Mindprint", () => {
   it("automatically opens each new scan on its own person's brain view", () => {
