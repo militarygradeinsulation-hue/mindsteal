@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({ validator: () => ({ handler: (fn: unknown) => fn }) }),
 }));
-vi.mock("./professional-source-search.server", () => ({ discoverProfessionalSources: vi.fn() }));
+vi.mock("./professional-source-search.server", () => ({ discoverProfessionalSources: vi.fn(), discoverLinkedInFootprint: vi.fn() }));
 vi.mock("../gate.server", () => ({ getGateUser: vi.fn(async () => "owner") }));
 
 import { runPublicSourceEnrichment, fetchPublicCandidateText } from "./autofill.functions";
 import { getGateUser } from "../gate.server";
-import { discoverProfessionalSources } from "./professional-source-search.server";
+import { discoverLinkedInFootprint, discoverProfessionalSources } from "./professional-source-search.server";
 
 const url = "https://www.linkedin.com/in/thejaneexample";
 const body = "# Jane Example\nJane Example leads operations and mentors new managers.\n" +
@@ -24,6 +24,7 @@ beforeEach(() => {
   for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
   vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-key");
   vi.mocked(discoverProfessionalSources).mockResolvedValue({ hits: [], requests: 0, provider: "firecrawl" });
+  vi.mocked(discoverLinkedInFootprint).mockResolvedValue({ hits: [], requests: 0, provider: "firecrawl" });
   vi.mocked(getGateUser).mockResolvedValue("owner");
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected network call"); }));
 });
@@ -144,7 +145,7 @@ Example Company
     expect(result.sources[0]).toMatchObject({ url, kind: "linkedin", excerpts: [plain.slice(0, 24000).trim()] });
     expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 1, inaccessible: 0, analyzed: 0 });
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it("retrieves a compact handle before requiring a name or broad discovery", async () => {
