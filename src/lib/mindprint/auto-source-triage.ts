@@ -234,6 +234,7 @@ export async function triagePublicSources(args: {
   const sorted = [...bodies.values()];
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
+    if (process.env.TRIAGE_DEBUG) console.error('[TRIAGE]', hit.url.slice(0,100), '|', (hit.title||'').slice(0,70), '| len', hit.markdown?.length, '| match', match?.attribution, '| nameInText', (hit.markdown||'').toLowerCase().includes(name.toLowerCase()), '| co', (hit.markdown||'').toLowerCase().includes(company.toLowerCase()));
     const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
     const direct = match?.attribution === "exact_linkedin" || match?.attribution === "linkedin_post" || match?.attribution === "links_exact_linkedin";
     // A name in an unrelated directory footer and an employer somewhere in
