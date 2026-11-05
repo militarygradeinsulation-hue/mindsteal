@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutGrid, ScanLine, Users, Building2, ChartNoAxesCombined, CalendarCheck, MessageSquareText, Theater, Database,
-  FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon, Inbox, BookOpen,
+  FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon, Inbox, BookOpen, FilePenLine,
 } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useStore, hydrateStore } from "@/lib/mindprint/store";
@@ -22,6 +22,7 @@ export const NAV = [
   { to: "/prep", label: "Meeting Prep", icon: CalendarCheck },
   { to: "/messages", label: "Message Lab", icon: MessageSquareText },
   { to: "/reply", label: "Reply in My Voice", icon: MessageSquareText },
+  { to: "/resume-studio", label: "Resume Style Studio", icon: FilePenLine },
   { to: "/simulator", label: "Simulator", icon: Theater },
   { to: "/evidence", label: "Evidence", icon: Database },
   { to: "/map", label: "Relationship Map", icon: Network },
@@ -131,6 +132,7 @@ function Palette({ open, setOpen }: { open: boolean; setOpen: (b: boolean) => vo
           <CommandItem onSelect={() => go(() => navigate({ to: "/compare" }))}>Visual Intelligence / Compare</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/prep" }))}>Meeting Prep</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/messages" }))}>Message Lab</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/resume-studio" }))}>Resume Style Studio</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/simulator" }))}>Simulator</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/evidence" }))}>Search Evidence</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/golden-library" }))}>Golden Report Library</CommandItem>
