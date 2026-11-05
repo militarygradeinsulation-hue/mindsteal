@@ -36,7 +36,7 @@ const initial = snippets.map(makeSource);
 const observed: SourceDocument = {
   id: "web-verification", type: "website", name: "Linked profile interview",
   url: "https://independent.example/people/sample-executive", date: researched,
-  text: "In the interview the founder described choosing member trust over punishment and contacting people personally when rules were violated.",
+  text: "In the interview the founder described choosing member trust over punishment and contacting people personally when rules were violated. Our team used data and customer feedback to change this operational process.",
   observationType: "observed", reliability: 0.75,
 };
 const makePerson = (): Mindprint => ({
