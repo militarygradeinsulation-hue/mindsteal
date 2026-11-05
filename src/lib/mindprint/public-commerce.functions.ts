@@ -12,14 +12,19 @@ export const publicStorefrontReadiness = createServerFn({ method: "GET" })
     const configured = {
       supabase: Boolean(process.env["SUPABASE_URL"] && process.env["SUPABASE_SERVICE_ROLE_KEY"]),
       sessions: Boolean(process.env["SESSION_SECRET"]),
-      firecrawl: Boolean(process.env["FIRECRAWL_API_KEY"] || process.env["FIRECRAWL_API_KEY_1"] || process.env["FIRECRAWL_API_KEY_2"]),
+      firecrawl: Boolean(process.env["firecrawl3"] || process.env["FIRECRAWL_API_KEY_2"] ||
+        process.env["FIRECRAWL_API_KEY"] || process.env["FIRECRAWL_API_KEY_1"]),
+      scrapedo: Boolean(process.env["SCRAPEDO_API_KEY"]),
+      publicReader: true, // no API key; live reachability requires a separate test
+      perplexity: Boolean(process.env["PERPLEXITY_API_KEY"] && process.env["LOVABLE_API_KEY"]),
+      socialFetch: Boolean(process.env["SOCIALFETCH_API_KEY"]),
       ai: Boolean(process.env["LOVABLE_API_KEY"]),
       stripe: Boolean(process.env["STRIPE_SECRET_KEY"]),
       stripeWebhook: Boolean(process.env["STRIPE_WEBHOOK_SECRET"]),
       resend: Boolean(process.env["RESEND_API_KEY"]),
       verifiedSenderConfigured: Boolean(process.env["REPORT_FROM_EMAIL"]),
     };
-    const scanReady = configured.supabase && configured.sessions && configured.firecrawl;
+    const scanReady = configured.supabase && configured.sessions && (configured.firecrawl || configured.perplexity);
     const checkoutReady =
       configured.supabase && configured.sessions && configured.stripe &&
       configured.stripeWebhook && configured.resend && configured.verifiedSenderConfigured;
