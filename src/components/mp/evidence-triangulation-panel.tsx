@@ -1,6 +1,6 @@
-import type { Mindprint } from "@/lib/mindprint/types";
-import { triangulateDecisionTraits } from "@/lib/mindprint/decision-triangulation";
-import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
+import type { Mindprint } from "../../lib/mindprint/types";
+import { triangulateDecisionTraits } from "../../lib/mindprint/decision-triangulation";
+import { readableReportEvidence } from "../../lib/mindprint/report-evidence-display";
 
 /** Never promote text or citations missing from the saved source record.
  * The working hypotheses below use source-backed signal descriptions only;
