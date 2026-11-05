@@ -1,15 +1,9 @@
-// Shared AI router: tries Abacus RouteLLM first (cheaper), falls back to
-// Lovable AI Gateway on any failure. Drop-in replacement for direct
-// `fetch("https://ai.gateway.lovable.dev/v1/chat/completions", ...)` calls.
-//
-// Tier -> model mapping (per Joseph, per plan):
-//   "bulk"  -> claude-haiku-4-5-20251001   (Lovable fallback: openai/gpt-6-luna)
-//   "heavy" -> grok-4.3                    (Lovable fallback: openai/gpt-6-luna)
+// Shared AI router: Lovable AI Gateway only.
+// The former Abacus RouteLLM and direct OpenAI stages were removed: their keys
+// are not configured for this project, so those adapters were dead code.
 //
 // Env vars:
-//   ABACUS_ROUTELLM_API_KEY  (required for savings; missing key -> straight to Lovable)
-//   LOVABLE_API_KEY          (existing fallback)
-//   AI_ROUTER_DISABLE=1      (kill-switch: force Lovable only)
+//   LOVABLE_API_KEY  (required)
 
 export type AiTier = "bulk" | "heavy";
 
@@ -24,83 +18,26 @@ export interface RoutedChatOptions {
   tools?: unknown;
   tool_choice?: unknown;
   timeoutMs?: number;
-  // Override the Lovable fallback model (e.g. "google/gemini-2.5-pro" for
-  // assistant-chat which was previously on Pro).
   lovableModelOverride?: string;
 }
 
-const ABACUS_URL = "https://routellm.abacus.ai/v1/chat/completions";
-const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 const LOVABLE_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
-const MODEL_MAP: Record<AiTier, { abacus: string; openai: string; lovable: string }> = {
-  bulk:  { abacus: "claude-haiku-4-5-20251001", openai: "gpt-4o-mini", lovable: "openai/gpt-6-luna" },
-  // Explicit low-cost Lovable fallback for complex reports as requested.
-  // Golden Report still validates outputs and retains deterministic fallbacks.
-  heavy: { abacus: "grok-4.3",                  openai: "gpt-4o",      lovable: "openai/gpt-6-luna" },
+// Cheapest capable Lovable text model for both tiers. Golden Report validates
+// outputs and retains deterministic fallbacks.
+const MODEL_MAP: Record<AiTier, { lovable: string }> = {
+  bulk:  { lovable: "openai/gpt-6-luna" },
+  heavy: { lovable: "openai/gpt-6-luna" },
 };
-
-
-// Circuit breaker: once Abacus answers with a billing/auth failure, stop
-// hammering it for the rest of this isolate. A single Golden Report fires 15
-// calls; without this every one of them wastes a round trip.
-// State lives on globalThis so every module instance in the isolate shares one
-// breaker (each edge function imports this file independently).
-const BREAKER_KEY = "__aetherisAbacusBreaker";
-type BreakerState = { until: number; strikes: number; reason: string };
-const breaker: BreakerState =
-  ((globalThis as any)[BREAKER_KEY] ??= { until: 0, strikes: 0, reason: "" });
-
-// Second-stage provider (OpenAI) gets its own breaker so an exhausted quota or
-// a bad key stops burning round trips for the rest of the isolate.
-const openaiBreaker: BreakerState =
-  ((globalThis as any)["__aetherisOpenAiBreaker"] ??= { until: 0, strikes: 0, reason: "" });
-
-
-const ABACUS_COOLDOWN_MS = 10 * 60_000;      // transient/unknown failures
-const ABACUS_CREDIT_COOLDOWN_MS = 60 * 60_000; // out of credits / bad key
-const ABACUS_STRIKE_LIMIT = 2;               // 2 soft failures => stop trying
-
-function tripAbacus(reason: string, ms = ABACUS_COOLDOWN_MS) {
-  breaker.until = Date.now() + ms;
-  breaker.strikes = 0;
-  breaker.reason = reason;
-  console.warn(`[ai-router] Abacus disabled for ${Math.round(ms / 60000)}m: ${reason}`);
-}
-
-// Soft failures (timeouts, 5xx, unusable payloads) shouldn't burn every call in
-// a 15-request scan: after ABACUS_STRIKE_LIMIT of them, trip the breaker too.
-function strikeAbacus(reason: string) {
-  breaker.strikes += 1;
-  if (breaker.strikes >= ABACUS_STRIKE_LIMIT) {
-    tripAbacus(`${ABACUS_STRIKE_LIMIT} consecutive failures (${reason})`);
-  } else {
-    console.warn(`[ai-router] Abacus failure ${breaker.strikes}/${ABACUS_STRIKE_LIMIT}: ${reason}`);
-  }
-}
-
-// Abacus reports exhausted credits both as HTTP status codes and as text in an
-// otherwise-200 payload, so match on both.
-const CREDIT_ERROR_RE =
-  /no remaining credits|insufficient (credits|balance|funds|quota)|out of credits|credit limit|quota (exceeded|exhausted)|billing|payment required|invalid api key|unauthor|forbidden/i;
-
-function isCreditFailure(status: number, text: string) {
-  return status === 401 || status === 402 || status === 403 || status === 429 ||
-    CREDIT_ERROR_RE.test(text);
-}
-
-
 
 export interface RoutedChatResult {
   content: string;
-  message: any;                       // full assistant message (includes tool_calls if any)
-  provider: "abacus" | "openai" | "lovable";
+  message: any;
+  provider: "lovable";
   model: string;
   raw: any;
 }
 
-// Newer OpenAI models reject `max_tokens` (must use `max_completion_tokens`)
-// and reject non-default `temperature`. Detect them and adapt the body.
 function isOpenAiNewGen(model: string) {
   return /^openai\//i.test(model) || /^(gpt-5|o[134])/i.test(model);
 }
@@ -121,32 +58,22 @@ function buildBody(model: string, opts: RoutedChatOptions) {
   };
 }
 
-async function callProvider(
-  url: string,
-  key: string,
-  model: string,
-  opts: RoutedChatOptions,
-  bodyOverride?: Record<string, unknown>,
-): Promise<Response> {
+async function callProvider(key: string, opts: RoutedChatOptions, body: Record<string, unknown>): Promise<Response> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 60_000);
   try {
-    return await fetch(url, {
+    return await fetch(LOVABLE_URL, {
       method: "POST",
       signal: ctl.signal,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(bodyOverride ?? buildBody(model, opts)),
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     });
   } finally {
     clearTimeout(t);
   }
 }
 
-// Rewrites a body after a 400 that names an unsupported parameter, so a single
-// picky model can never blank out an entire report.
+// Rewrites a body after a 400 that names an unsupported parameter.
 function adaptBodyForError(body: Record<string, any>, errText: string): Record<string, any> | null {
   const next = { ...body };
   let changed = false;
@@ -160,17 +87,10 @@ function adaptBodyForError(body: Record<string, any>, errText: string): Record<s
     delete next.max_completion_tokens;
     changed = true;
   }
-  if (/temperature/i.test(errText) && "temperature" in next) {
-    delete next.temperature;
-    changed = true;
-  }
-  if (/response_format/i.test(errText) && "response_format" in next) {
-    delete next.response_format;
-    changed = true;
-  }
+  if (/temperature/i.test(errText) && "temperature" in next) { delete next.temperature; changed = true; }
+  if (/response_format/i.test(errText) && "response_format" in next) { delete next.response_format; changed = true; }
   return changed ? next : null;
 }
-
 
 function extractMessage(j: any) {
   const message = j?.choices?.[0]?.message;
@@ -179,110 +99,22 @@ function extractMessage(j: any) {
   return { message, content, ok: !!message && (content.length > 0 || hasToolCalls) };
 }
 
-export async function routedChatCompletion(
-  opts: RoutedChatOptions,
-): Promise<RoutedChatResult> {
+export async function routedChatCompletion(opts: RoutedChatOptions): Promise<RoutedChatResult> {
   const tier: AiTier = opts.tier ?? "bulk";
-  const mapping = MODEL_MAP[tier];
-  const lovableModel = opts.lovableModelOverride || mapping.lovable;
-  const abacusKey = Deno.env.get("ABACUS_ROUTELLM_API_KEY");
+  const lovableModel = opts.lovableModelOverride || MODEL_MAP[tier].lovable;
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-  const disabled = Deno.env.get("AI_ROUTER_DISABLE") === "1";
-
-  if (!disabled && abacusKey && Date.now() >= breaker.until) {
-    try {
-      const r = await callProvider(ABACUS_URL, abacusKey, mapping.abacus, opts);
-      if (r.ok) {
-        const raw = await r.text();
-        let j: any = null;
-        try { j = JSON.parse(raw); } catch { /* non-JSON 200 */ }
-        const { message, content, ok } = j ? extractMessage(j) : { message: null, content: "", ok: false };
-        if (ok) {
-          breaker.strikes = 0;
-          return { content, message, provider: "abacus", model: mapping.abacus, raw: j };
-        }
-        // A 200 can still carry "no remaining credits" in an error field.
-        const errText = j?.error?.message || j?.error || j?.message || raw;
-        if (isCreditFailure(200, String(errText))) {
-          tripAbacus(`credits unavailable: ${String(errText).slice(0, 120)}`, ABACUS_CREDIT_COOLDOWN_MS);
-        } else {
-          strikeAbacus("unusable response");
-        }
-      } else {
-        const t = await r.text().catch(() => "");
-        // Billing / auth failures are not transient: trip the breaker immediately.
-        if (isCreditFailure(r.status, t)) {
-          tripAbacus(`${r.status} ${t.slice(0, 120)}`, ABACUS_CREDIT_COOLDOWN_MS);
-        } else {
-          strikeAbacus(`HTTP ${r.status}`);
-        }
-      }
-    } catch (e) {
-      strikeAbacus((e as Error).message);
-    }
-  }
-
-  // Stage 2: OpenAI. Cheaper per call than the Lovable gateway credits, so it
-  // runs before the gateway and after Abacus. Same breaker discipline.
-  const openaiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!disabled && openaiKey && Date.now() >= openaiBreaker.until) {
-    try {
-      let body: Record<string, any> = buildBody(mapping.openai, opts);
-      let r = await callProvider(OPENAI_URL, openaiKey, mapping.openai, opts, body);
-      if (r.status === 400) {
-        const t = await r.text().catch(() => "");
-        const adapted = adaptBodyForError(body, t);
-        if (adapted) {
-          body = adapted;
-          r = await callProvider(OPENAI_URL, openaiKey, mapping.openai, opts, body);
-        } else {
-          openaiBreaker.strikes = 0;
-          console.warn(`[ai-router] OpenAI 400: ${t.slice(0, 160)}`);
-        }
-      }
-      if (r.ok) {
-        const j = await r.json();
-        const { message, content, ok } = extractMessage(j);
-        if (ok) {
-          openaiBreaker.strikes = 0;
-          return { content, message, provider: "openai", model: mapping.openai, raw: j };
-        }
-        console.warn("[ai-router] OpenAI returned unusable content, falling through");
-      } else {
-        const t = await r.text().catch(() => "");
-        if (isCreditFailure(r.status, t)) {
-          openaiBreaker.until = Date.now() + ABACUS_CREDIT_COOLDOWN_MS;
-          openaiBreaker.reason = `${r.status} ${t.slice(0, 120)}`;
-          console.warn(`[ai-router] OpenAI disabled 60m: ${openaiBreaker.reason}`);
-        } else {
-          openaiBreaker.strikes += 1;
-          if (openaiBreaker.strikes >= ABACUS_STRIKE_LIMIT) {
-            openaiBreaker.until = Date.now() + ABACUS_COOLDOWN_MS;
-            openaiBreaker.strikes = 0;
-            openaiBreaker.reason = `HTTP ${r.status}`;
-          }
-        }
-      }
-    } catch (e) {
-      openaiBreaker.strikes += 1;
-      console.warn(`[ai-router] OpenAI failure: ${(e as Error).message}`);
-    }
-  }
-
-  if (!lovableKey) throw new Error("No AI provider configured (ABACUS_ROUTELLM_API_KEY / OPENAI_API_KEY / LOVABLE_API_KEY)");
-
+  if (!lovableKey) throw new Error("LOVABLE_API_KEY is not configured");
 
   const callLovable = async (body: Record<string, any>) => {
     let b = body;
-    let r = await callProvider(LOVABLE_URL, lovableKey, lovableModel, opts, b);
+    let r = await callProvider(lovableKey, opts, b);
     if (!r.ok) {
       const t = await r.text().catch(() => "");
-      // One adaptive retry for picky-parameter 400s (max_tokens / temperature / response_format).
       const retryBody = r.status === 400 ? adaptBodyForError(b, t) : null;
       if (retryBody) {
         console.warn(`[ai-router] Lovable 400 on parameters, retrying with adapted body`);
-        b = retryBody as any;
-        r = await callProvider(LOVABLE_URL, lovableKey, lovableModel, opts, b);
+        b = retryBody;
+        r = await callProvider(lovableKey, opts, b);
       }
       if (!r.ok) {
         const t2 = retryBody ? await r.text().catch(() => "") : t;
@@ -297,8 +129,7 @@ export async function routedChatCompletion(
   let { json: j, body } = await callLovable(buildBody(lovableModel, opts));
   let { message, content } = extractMessage(j);
 
-  // A 200 with empty content (reasoning model exhausting max_tokens, or a
-  // truncated JSON response) must not silently become a fallback report.
+  // A 200 with empty content must not silently become a fallback report.
   const emptyish = !content && !(Array.isArray(message?.tool_calls) && message.tool_calls.length);
   if (emptyish) {
     const bumped: Record<string, any> = { ...body };
@@ -316,5 +147,3 @@ export async function routedChatCompletion(
 
   return { content, message, provider: "lovable", model: lovableModel, raw: j };
 }
-
-
