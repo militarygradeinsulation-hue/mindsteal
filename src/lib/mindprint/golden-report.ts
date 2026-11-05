@@ -84,3 +84,77 @@ export function sanitizeGoldenReports(value: unknown): CompanyGoldenReport[] {
 export function nextGoldenVersion(existing: CompanyGoldenReport[] | undefined, fileName: string) {
   return 1 + Math.max(0, ...(existing ?? []).filter(r => r.fileName === fileName).map(r => r.version));
 }
+
+
+function moneyValue(v: unknown): number | undefined {
+  if (typeof v === "number" && Number.isFinite(v) && v >= 0) return v;
+  if (typeof v === "string") {
+    const cleaned = v.replace(/[$,\s]/g, "").toLowerCase();
+    const m = cleaned.match(/^([\d.]+)([km])?$/);
+    if (!m) return undefined;
+    const base = Number(m[1]); if (!Number.isFinite(base) || base < 0) return undefined;
+    return base * (m[2] === "m" ? 1e6 : m[2] === "k" ? 1e3 : 1);
+  }
+  return undefined;
+}
+
+/** Converts the live 14-chapter Aetheris forensic report into the Company Mindprint evidence shape. */
+export function normalizeLiveGoldenReport(input: unknown, companyName?: string): GoldenDraft {
+  const root = (input && typeof input === "object" && "report" in (input as Record<string, unknown>)
+    ? (input as { report: unknown }).report
+    : input) as Record<string, unknown> | null;
+  if (!root || typeof root !== "object" || Array.isArray(root)) throw new Error("Golden Report scan returned no report.");
+
+  const chapters = Array.isArray(root.chapters) ? root.chapters : [];
+  const findings: GoldenFinding[] = chapters.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const r = raw as Record<string, unknown>;
+    const title = str(r.title ?? r.slug ?? "Finding");
+    const evidence = Array.isArray(r.evidence)
+      ? r.evidence.flatMap((e) => {
+          if (!e || typeof e !== "object") return [];
+          const x = e as Record<string, unknown>;
+          const line = [str(x.label), str(x.value, MAX.text)].filter(Boolean).join(": ");
+          return line ? [line] : [];
+        }).slice(0, MAX.list)
+      : [];
+    const todo = r.what_to_do && typeof r.what_to_do === "object" ? r.what_to_do as Record<string, unknown> : {};
+    const recommendations = ["this_week", "this_month", "this_quarter"]
+      .flatMap((k) => list(todo[k]))
+      .slice(0, MAX.list);
+    const summary = [str(r.verdict, MAX.text), str(r.what_we_found, MAX.text), str(r.why_its_leaking, MAX.text)]
+      .filter(Boolean).join(" ");
+    if (!title && !summary) return [];
+    return [{ title: title || "Finding", summary, verified: false, evidence, recommendations }];
+  }).slice(0, MAX.findings);
+
+  const topLeaks = Array.isArray(root.top_leaks) ? root.top_leaks : [];
+  const leaks: GoldenLeak[] = topLeaks.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const r = raw as Record<string, unknown>;
+    const name = str(r.name ?? r.title);
+    if (!name) return [];
+    return [{
+      name,
+      rootCause: str(r.summary, MAX.text) || undefined,
+      annualLow: moneyValue(r.dollars_low),
+      annualHigh: moneyValue(r.dollars_high),
+    }];
+  }).slice(0, MAX.leaks);
+
+  const overall = root.overall_leakage && typeof root.overall_leakage === "object"
+    ? root.overall_leakage as Record<string, unknown> : {};
+  const executiveSummary = str(root.executive_summary ?? root.executiveSummary ?? root.summary, MAX.text);
+
+  if (!findings.length && !leaks.length && !executiveSummary) throw new Error("The completed scan did not contain usable Golden Report content.");
+
+  return {
+    companyName: str(companyName) || undefined,
+    title: "Golden Report",
+    executiveSummary,
+    findings,
+    leaks,
+    exposureLow: moneyValue(overall.annual_low ?? overall.low ?? overall.dollars_low),
+    exposureHigh: moneyValue(overall.annual_high ?? overall.high ?? overall.dollars_high),
+  };
+}

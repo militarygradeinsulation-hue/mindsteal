@@ -1,1 +1,6 @@
 project_id = "qspgzewbluabezsgllzs"
+
+# Browser requests never call this function directly. Mindprint's gated server
+# route authenticates with x-mindprint-golden-runner inside the function.
+[functions.forensic-scan-all]
+verify_jwt = false

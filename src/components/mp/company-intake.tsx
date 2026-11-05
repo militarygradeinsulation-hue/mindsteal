@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Linkedin, ListPlus, Upload, Trash2, FileText } from "lucide-react";
+import { Linkedin, ListPlus, Upload, Trash2, FileText, ScanLine, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { inputCls } from "./kit";
 import { uid } from "@/lib/mindprint/store";
 import { addScansToCompany, goldenOverlaps, parseLinkedInList, queueLinkedInMembers } from "@/lib/mindprint/company-intake";
-import { nextGoldenVersion, normalizeGoldenJson, normalizeGoldenText } from "@/lib/mindprint/golden-report";
+import { nextGoldenVersion, normalizeGoldenJson, normalizeGoldenText, normalizeLiveGoldenReport } from "@/lib/mindprint/golden-report";
 import type { CompanyIntelligence } from "@/lib/mindprint/company";
 import type { CompanyGoldenReport, CompanyWorkspace, Mindprint } from "@/lib/mindprint/types";
 
@@ -71,6 +71,80 @@ async function pdfText(file: File) {
   return pages.join("\n");
 }
 
+
+export function LiveGoldenReportScanner({ w, onSave }: { w: CompanyWorkspace; onSave: Persist }) {
+  const [url, setUrl] = useState(w.website ?? "");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+
+  async function api(body: Record<string, unknown>) {
+    const r = await fetch("/api/golden-report", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({})) as Record<string, unknown>;
+    if (!r.ok) throw new Error(typeof data.error === "string" ? data.error : "Golden Report request failed.");
+    return data;
+  }
+
+  async function run() {
+    if (!url.trim()) { setError("Enter the company website."); return; }
+    setBusy(true); setError(""); setStatus("Starting full company scan…");
+    try {
+      const started = await api({ action: "start", url: url.trim(), company: w.name });
+      const scanId = typeof started.scan_id === "string" ? started.scan_id : "";
+      if (!scanId) throw new Error("The scanner did not return a scan id.");
+      setStatus(started.reused ? "Existing Golden Report found. Loading…" : "Scanning website, operations, friction, CRM patterns, and financial leakage…");
+
+      let row: Record<string, unknown> | null = null;
+      for (let attempt = 0; attempt < 120; attempt++) {
+        if (attempt) await new Promise(resolve => setTimeout(resolve, 3000));
+        row = await api({ action: "status", scanId });
+        const scanStatus = typeof row.status === "string" ? row.status : "running";
+        const stages = row.stage_status && typeof row.stage_status === "object"
+          ? row.stage_status as Record<string, { state?: string }> : {};
+        const active = Object.entries(stages).filter(([,v]) => v?.state === "running").map(([k]) => k.replaceAll("_", " "));
+        setStatus(scanStatus === "completed" ? "Golden Report complete." : active.length ? `Running: ${active.join(", ")}…` : "Building 14-chapter Golden Report…");
+        if (scanStatus === "failed") throw new Error(typeof row.error_message === "string" ? row.error_message : "Golden Report scan failed.");
+        if (scanStatus === "completed") break;
+      }
+      if (!row || row.status !== "completed") throw new Error("Golden Report scan did not complete in the polling window.");
+      const draft = normalizeLiveGoldenReport(row.report, w.name);
+      const host = (() => { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return w.name.toLowerCase().replace(/\s+/g, "-"); } })();
+      const fileName = `${host}-golden-report-live.json`;
+      const report: CompanyGoldenReport = {
+        ...draft,
+        id: uid("gr"),
+        fileName,
+        format: "json",
+        version: nextGoldenVersion(w.goldenReports, fileName),
+        uploadedAt: now(),
+      };
+      onSave({ ...w, website: url.trim(), goldenReports: [...(w.goldenReports ?? []), report], updatedAt: now() }, `Ran live Golden Report scan ${scanId}`);
+      toast.success(`Golden Report complete: ${report.findings.length} findings and ${report.leaks.length} quantified leaks added to Company Mindprint.`);
+      setStatus("Saved to this Company Mindprint.");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Golden Report scan failed.";
+      setError(message); setStatus("");
+    } finally { setBusy(false); }
+  }
+
+  return <section className="space-y-3 border border-amber/30 bg-amber/5 p-4" aria-label="Live Golden Report scanner">
+    <div>
+      <h3 className="flex items-center gap-2 text-lg text-amber"><ScanLine className="h-4 w-4"/>Run Golden Report</h3>
+      <p className="mt-1 text-xs text-fg-muted">Scan the company directly from its website using the full Aetheris 14-chapter forensic engine. The completed report is saved into this Company Mindprint and cross-mapped against authorized team evidence.</p>
+    </div>
+    <div className="flex flex-col gap-2 sm:flex-row">
+      <input aria-label="Company website for Golden Report" className={field} placeholder="https://company.com" value={url} onChange={e=>setUrl(e.target.value)} disabled={busy}/>
+      <Button type="button" onClick={()=>void run()} disabled={busy || !url.trim()}>{busy ? <Loader2 className="animate-spin"/> : <ScanLine/>}{busy ? "Scanning…" : "Run Golden Report"}</Button>
+    </div>
+    {status && <p className="text-xs text-amber">{status}</p>}
+    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+  </section>;
+}
+
 export function GoldenReports({ w, onSave }: { w: CompanyWorkspace; onSave: Persist }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const reports = (w.goldenReports ?? []).filter(r => !r.deletedAt);
@@ -89,6 +163,7 @@ export function GoldenReports({ w, onSave }: { w: CompanyWorkspace; onSave: Pers
   }
   return <section className="space-y-4 border-t border-line pt-6" aria-label="Golden Reports">
     <h2 className="flex items-center gap-2 text-xl"><FileText className="text-amber" />Golden Reports</h2>
+    <LiveGoldenReportScanner w={w} onSave={onSave}/>
     <p className="text-sm text-fg-muted">Import an Aetheris Golden Report (JSON preferred, TXT, MD, or text-selectable PDF). Only extracted findings, leaks and summary are saved to this private workspace — never the original file. Scanned image PDFs cannot be read.</p>
     <label className="inline-flex cursor-pointer items-center gap-2 border border-line px-4 py-2 text-sm hover:border-amber"><Upload className="h-4 w-4" />{busy ? "Reading…" : "Upload report"}<input type="file" className="sr-only" aria-label="Upload Golden Report" accept=".json,.txt,.md,.markdown,.pdf,application/json,text/plain,application/pdf" disabled={busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} /></label>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
