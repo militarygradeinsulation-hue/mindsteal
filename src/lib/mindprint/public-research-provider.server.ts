@@ -129,9 +129,13 @@ function errorText(payload: unknown): string {
     .filter((value): value is string => typeof value === "string")
     .join(" ").slice(0, 4000).replace(/[_-]+/g, " ").toLowerCase();
 }
-function failureReason(status: number, payload: unknown, profile: boolean, targetStatus: boolean): PublicResearchFailureReason {
+function failureReason(status: number, payload: unknown, profile: boolean, targetStatus: boolean, operation: "search" | "scrape" = "search"): PublicResearchFailureReason {
   const details = errorText(payload);
   if (/enrichment.*(?:not enabled|disabled|not available|not allowed|unavailable|not supported)/i.test(details)) return "profile_enrichment_disabled";
+  // Firecrawl routes LinkedIn person profiles through optional third-party
+  // enrichment providers that require separate terms. That blocks only the
+  // profile page, never the key's ordinary web search and page reads.
+  if (/third party data terms|accept (?:the )?.*terms|terms required|datalegion|requires? action/.test(details)) return "profile_enrichment_disabled";
   if (profile && (status === 404 || /profile not found|person not found/.test(details))) return "profile_not_found";
   if (status === 402 || /payment required|credit limit|(?:insufficient|exhausted|out of|no remaining).*(?:credits?|quota)|(?:credits?|quota).*(?:exhausted|exceeded)/.test(details)) return "quota_exhausted";
   if (status === 429 || /rate limit|too many requests/.test(details)) return "rate_limited";
@@ -139,7 +143,10 @@ function failureReason(status: number, payload: unknown, profile: boolean, targe
   if (status === 403) {
     const targetBlocked = targetStatus ||
       /robots|blocked|forbidden url|url not allowed|unsupported site|site not supported|do not support this site|does not support this site|not supported for (?:this )?site|cannot scrape|cannot crawl|linkedin/.test(details);
-    return targetBlocked ? "blocked" : "authentication";
+    // A bad key is reported as 401. A page read refused with 403 is a
+    // site-level block unless the provider explicitly blames the key.
+    const keyBlamed = /api key|token|unauthori[sz]ed|authentication/.test(details);
+    return targetBlocked || (operation === "scrape" && !keyBlamed) ? "blocked" : "authentication";
   }
   if (status === 999) return "blocked";
   return "upstream_error";
@@ -151,6 +158,12 @@ function recordFailure(
   state.diagnostics.push({ provider: "firecrawl", route: key.route, operation, outcome: "failure",
     reason, ...(status ? { status } : {}), ...(upstreamProvider ? { upstreamProvider } : {}) });
   if (keyFailure && ["authentication", "quota_exhausted", "rate_limited"].includes(reason)) key.unavailable = true;
+}
+
+const PAGE_LEVEL_FAILURES: PublicResearchFailureReason[] = ["blocked", "profile_enrichment_disabled", "profile_not_found"];
+function pageLevelFailure(state: PublicResearchProviderState): boolean {
+  const last = state.diagnostics[state.diagnostics.length - 1];
+  return !!last && last.outcome === "failure" && !!last.reason && PAGE_LEVEL_FAILURES.includes(last.reason);
 }
 
 async function firecrawlRequest(
@@ -171,21 +184,21 @@ async function firecrawlRequest(
     try { payload = JSON.parse(text); }
     catch {
       if (!response.ok) {
-        recordFailure(state, key, operation, failureReason(response.status, text, profile, false), response.status, undefined, true);
+        recordFailure(state, key, operation, failureReason(response.status, text, profile, false, operation), response.status, undefined, true);
       } else recordFailure(state, key, operation, "invalid_response", response.status);
       return null;
     }
     const upstreamProvider = providerId(payload);
     const target = pageStatus(payload);
     if (!response.ok || explicitFailure(payload)) {
-      recordFailure(state, key, operation, failureReason(response.status, payload, profile, false), response.status, upstreamProvider, true);
+      recordFailure(state, key, operation, failureReason(response.status, payload, profile, false, operation), response.status, upstreamProvider, true);
       return null;
     }
     // Firecrawl can return HTTP200 while reporting a blocked, missing or
     // redirected target in metadata. Cached304 content still needs validation.
     if (metadataFailure(payload) || (target !== undefined && !validPageStatus(target))) {
       const status = target ?? response.status;
-      recordFailure(state, key, operation, failureReason(status, metadataFailure(payload) ? metadataOf(payload) : payload, profile, true), status, upstreamProvider);
+      recordFailure(state, key, operation, failureReason(status, metadataFailure(payload) ? metadataOf(payload) : payload, profile, true, operation), status, upstreamProvider);
       return null;
     }
     return { payload, status: response.status, upstreamProvider };
@@ -242,7 +255,11 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
     const result = await firecrawlRequest(state, key, "scrape", {
       url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
     }, !!linkedInProfileSlug(safe));
-    if (!result) continue;
+    if (!result) {
+      // The page itself refused; another key would only spend more credits.
+      if (pageLevelFailure(state)) return null;
+      continue;
+    }
     const root = object(result.payload);
     const data = object(root?.data) ?? root;
     if (!data || typeof data.markdown !== "string") {

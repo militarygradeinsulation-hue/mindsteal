@@ -15,6 +15,12 @@ import {
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
+
+/** Hosts Firecrawl refuses with "we do not support this site" (403). */
+const unreadableSocialHost = (url: string): boolean => {
+  try { return /(^|\.)(linkedin\.com|facebook\.com|fb\.com|instagram\.com|tiktok\.com)$/i.test(new URL(url).hostname); }
+  catch { return false; }
+};
 import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./public-search-candidates";
 import { googleProfessionalSearch, googleSourceSearchConfigured } from "./google-public-search.server";
 
@@ -319,6 +325,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         }
         return retrievePublicResearchText(pageUrl, ring);
       },
+      // Firecrawl refuses LinkedIn and major social pages; the exact profile
+      // above is reused, other social posts keep only their search preview.
+      skipRetrieval: pageUrl => unreadableSocialHost(pageUrl) && !(slug && linkedInProfileSlug(pageUrl) === slug),
       budget: 20, maxDocs: 35, concurrency: 4,
     });
     const candidates: SearchCandidate[] = triage.review

@@ -66,6 +66,9 @@ async function collectPages(
 export async function triagePublicSources(args: {
   hits: ResearchHit[]; linkedinUrl: string; name: string; company: string;
   retrieve: FetchPublicText; budget?: number; maxDocs?: number; concurrency?: number;
+  /** Pages the reader is known to refuse. They keep their search-excerpt
+   * fallback but never consume a page-read slot or a provider credit. */
+  skipRetrieval?: (url: string) => boolean;
 }): Promise<SourceTriage> {
   const { linkedinUrl, name, company, retrieve } = args;
   const budget = Math.min(Math.max(0, args.budget ?? 12), 20);
@@ -96,9 +99,11 @@ export async function triagePublicSources(args: {
     if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return 60;
     return 10;
   };
-  const needsFetch = resolved.filter(hit =>
+  const fetchCandidates = resolved.filter(hit =>
     !adequate(hit.markdown) && supportsCandidate(hit, name, linkedinUrl)
-  ).sort((a, b) => scoreCandidate(b) - scoreCandidate(a)).slice(0, budget);
+  ).sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
+  const unreadable = args.skipRetrieval ? fetchCandidates.filter(hit => args.skipRetrieval!(hit.url)) : [];
+  const needsFetch = fetchCandidates.filter(hit => !unreadable.includes(hit)).slice(0, budget);
   const downloaded = await collectPages(needsFetch, retrieve, concurrency);
   const accessible = downloaded.flatMap(({ hit, body }) =>
     body ? [{ ...hit, markdown: body, description: hit.description }] : []);
@@ -115,7 +120,7 @@ export async function triagePublicSources(args: {
 
   const accepted: ResearchDocument[] = [], review: ResearchHit[] = [];
   const searchExcerptDocs: ResearchDocument[] = [];
-  const failedFetchHits = downloaded.filter(({ body }) => !body).map(({ hit }) => hit);
+  const failedFetchHits = [...downloaded.filter(({ body }) => !body).map(({ hit }) => hit), ...unreadable];
   // A search listing for the exact supplied LinkedIn URL can corroborate the
   // professional's public name. Together with a separate biography whose
   // title AND path match that name, this supports importing contextual

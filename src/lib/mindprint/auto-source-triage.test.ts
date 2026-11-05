@@ -35,6 +35,22 @@ describe("automatic source research", () => {
     expect(out.retrieved).toBe(1);
     expect(out.attempted).toBe(1);
   });
+  it("does not spend page reads on unreadable LinkedIn posts but keeps their search preview", async () => {
+    const requested: string[] = [];
+    const posts: ResearchHit[] = Array.from({ length: 20 }, (_, i) => ({
+      url: "https://www.linkedin.com/posts/amy-termarsch_update-activity-" + (7400000000000000000 + i),
+      title: "Amy TerMarsch posted on LinkedIn", description: "Amy TerMarsch shares an Amy Elizabeth Designs project update with clients and partners.",
+    }));
+    const out = await triagePublicSources({
+      hits: [...posts, hit({ markdown: undefined })], linkedinUrl: linkedin, name, company: employer,
+      retrieve: async url => { requested.push(url); return page; },
+      skipRetrieval: url => url.includes("linkedin.com/posts/"), budget: 20,
+    });
+    expect(requested).toEqual(["https://portfolio.example.com/team/amy-termarsch"]);
+    expect(out.retrieved).toBe(1);
+    expect(out.attempted).toBe(1);
+    expect(out.searchExcerpts).toBeGreaterThan(0);
+  });
   it("removes unrelated search results and inaccessible profiles from the active research list", async () => {
     const unrelated: ResearchHit = { url: "https://youtube.com/watch?v=12345", title: "Fishing rod holder", description: "How to print a kayak rack" };
     const out = await triagePublicSources({
