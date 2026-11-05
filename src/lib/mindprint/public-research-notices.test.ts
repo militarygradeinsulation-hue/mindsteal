@@ -75,6 +75,24 @@ describe("research availability notices", () => {
     expect(researchProviderNotices(ai)).toEqual([]);
   });
 
+  it("reports recovered Perplexity discovery without suggesting all research was blocked", () => {
+    const data = result([
+      { provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason: "rate_limited", status: 429 },
+      { provider: "firecrawl", route: "personal", operation: "search", outcome: "success", status: 200 },
+    ], true);
+    const notices = researchProviderNotices(data).join(" ");
+    expect(notices).toContain("Firecrawl Search discovered backup source links");
+    expect(notices).not.toContain("Full web research is temporarily unavailable");
+  });
+
+  it("reports a failed fallback when Perplexity is blocked and Firecrawl cannot search", () => {
+    const data = result([
+      { provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason: "rate_limited", status: 429 },
+      { provider: "firecrawl", route: "personal", operation: "search", outcome: "failure", reason: "quota_exhausted", status: 402 },
+    ]);
+    expect(researchProviderNotices(data).join(" ")).toContain("Firecrawl search did not recover source discovery");
+  });
+
   it("keeps historical and pasted-text results free of unsupported provider claims", () => {
     const data = result([]);
     delete data.researchStats;
