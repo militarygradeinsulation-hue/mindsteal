@@ -17,7 +17,7 @@ export type PublicResearchFailureReason =
   | "rate_limited" | "authentication" | "blocked" | "upstream_error"
   | "invalid_response" | "unreadable_content" | "timeout";
 export type PublicResearchDiagnostic = {
-  provider: "firecrawl" | "perplexity" | "public_reader"; route: PublicResearchRoute; operation: "search" | "scrape";
+  provider: "firecrawl" | "perplexity" | "public_reader" | "scrapedo"; route: PublicResearchRoute; operation: "search" | "scrape";
   outcome: "success" | "failure"; status?: number; reason?: PublicResearchFailureReason;
   upstreamProvider?: string;
 };
@@ -40,7 +40,10 @@ export function createPublicResearchProviderState(): PublicResearchProviderState
   // managed Firecrawl credential in _1. It is not the Lovable AI gateway.
   // Firecrawl is paused while Lovable-managed search (Perplexity) is linked:
   // discovery runs through Lovable credits and pages through the free reader.
-  const configured: Array<[string | undefined, PublicResearchRoute]> = perplexityConfigured() ? [] : [
+  // Owner re-enabled Firecrawl (Nov 5) as a page-read fallback behind the free
+  // reader. Search still prefers Perplexity when linked.
+  const configured: Array<[string | undefined, PublicResearchRoute]> = [
+    [process.env.firecrawl3, "personal"],
     [process.env.FIRECRAWL_API_KEY_2, "personal"],
     [process.env.FIRECRAWL_API_KEY, "personal"],
     [process.env.FIRECRAWL_API_KEY_1, "lovable_managed"],
@@ -63,7 +66,8 @@ export function publicResearchSearchConfigured(state: PublicResearchProviderStat
   return perplexityConfigured() || !!credentials.get(state)?.length;
 }
 export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
-  return (perplexityConfigured() && !perplexityDown.has(state)) || !!credentials.get(state)?.some(key => !key.unavailable);
+  if (perplexityConfigured()) return !perplexityDown.has(state);
+  return !!credentials.get(state)?.some(key => !key.unavailable);
 }
 
 async function searchPerplexity(query: string, state: PublicResearchProviderState, limit: number): Promise<PublicResearchHit[] | null> {
@@ -299,7 +303,8 @@ export async function searchPublicResearch(
   query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
 ): Promise<PublicResearchHit[]> {
   const viaLovable = await searchPerplexity(query, state, limit);
-  if (viaLovable) return viaLovable;
+  // Search stays on Lovable-billed Perplexity when linked; Firecrawl only reads pages.
+  if (perplexityConfigured()) return viaLovable ?? [];
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "search", {
@@ -335,9 +340,26 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
   }
-  // The owner has paused paid Firecrawl when Perplexity is linked. Never
-  // silently spend Firecrawl credits to compensate for unreadable pages.
-  if (perplexityConfigured()) return null;
+  const viaFirecrawl = await retrieveWithFirecrawl(url, safe, state);
+  if (viaFirecrawl) return viaFirecrawl;
+  // Last tier: Scrape.do proxy fetch for bot-protected public pages.
+  if (publicReaderEligible(safe)) {
+    const { readWithScrapeDo } = await import("./scrapedo-reader.server");
+    const html = await readWithScrapeDo(safe);
+    if (html) {
+      const page: PublicResearchHit = { url, title: html.title, markdown: html.text };
+      if (readableResearchPage(page)) {
+        state.diagnostics.push({ provider: "scrapedo", route: "personal", operation: "scrape", outcome: "success", status: 200 });
+        return { ...page, markdown: page.markdown!.slice(0, 24000) };
+      }
+    }
+    if (process.env.SCRAPEDO_API_KEY?.trim())
+      state.diagnostics.push({ provider: "scrapedo", route: "personal", operation: "scrape", outcome: "failure", reason: html ? "unreadable_content" : "blocked" });
+  }
+  return null;
+}
+
+async function retrieveWithFirecrawl(url: string, safe: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {

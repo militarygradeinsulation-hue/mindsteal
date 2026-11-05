@@ -18,7 +18,7 @@ const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Au
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
+  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
   // Historical Firecrawl transport cases test only Firecrawl behavior.
   // Dedicated free-reader-first tests below verify production's default.
   vi.stubEnv("PUBLIC_READER_FIRST", "false");
@@ -447,5 +447,21 @@ describe("Perplexity-only scanner regression", () => {
     expect(await searchPublicResearch("Jane Example career", state, 10, false)).toEqual([]);
     expect(publicResearchProviderSummary(state).failures).toMatchObject({ quota_exhausted: 1 });
     expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("tandem page-read cascade", () => {
+  it("falls back to Scrape.do when the free reader and Firecrawl cannot read a public page", async () => {
+    vi.stubEnv("SCRAPEDO_API_KEY", "scrapedo-test");
+    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    const body = "<html><head><title>Meet Jane Example</title></head><body><p>" + "Jane Example leads local publishing and partnerships across the region. ".repeat(8) + "</p></body></html>";
+    const fetchMock = vi.fn(async (url: string) => String(url).startsWith("https://api.scrape.do/")
+      ? new Response(body, { status: 200 }) : new Response("blocked", { status: 403 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState();
+    const page = await retrievePublicResearchPage("https://example.org/about-jane", state);
+    expect(page?.title).toBe("Meet Jane Example");
+    expect(page?.markdown).toContain("Jane Example leads local publishing");
+    expect(state.diagnostics.at(-1)).toMatchObject({ provider: "scrapedo", outcome: "success" });
   });
 });

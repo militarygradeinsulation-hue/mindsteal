@@ -28,6 +28,7 @@ import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppCouncilRouteImport } from './routes/_app.council'
 import { Route as AppEvidenceRouteImport } from './routes/_app.evidence'
 import { Route as AppExtensionRouteImport } from './routes/_app.extension'
+import { Route as AppGoldenLibraryRouteImport } from './routes/_app.golden-library'
 import { Route as AppIntegrationsRouteImport } from './routes/_app.integrations'
 import { Route as AppLeadsRouteImport } from './routes/_app.leads'
 import { Route as AppMapRouteImport } from './routes/_app.map'
@@ -36,13 +37,18 @@ import { Route as AppOverviewRouteImport } from './routes/_app.overview'
 import { Route as AppPrepRouteImport } from './routes/_app.prep'
 import { Route as AppReplyRouteImport } from './routes/_app.reply'
 import { Route as AppReportsRouteImport } from './routes/_app.reports'
+import { Route as AppResumeStudioRouteImport } from './routes/_app.resume-studio'
 import { Route as AppScanRouteImport } from './routes/_app.scan'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppSimulatorRouteImport } from './routes/_app.simulator'
+import { Route as ApiDetectiveEngageRouteImport } from './routes/api/detective-engage'
+import { Route as ApiGoldenLibraryRouteImport } from './routes/api/golden-library'
+import { Route as ApiGoldenReportRouteImport } from './routes/api/golden-report'
 import { Route as ApiMindprintChatRouteImport } from './routes/api/mindprint-chat'
 import { Route as ApiReplyDraftRouteImport } from './routes/api/reply-draft'
 import { Route as ApiReportChatRouteImport } from './routes/api/report-chat'
+import { Route as ApiResumeStudioRouteImport } from './routes/api/resume-studio'
 import { Route as ApiSimulateRouteImport } from './routes/api/simulate'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as EmbedMindprintRouteImport } from './routes/embed.mindprint'
@@ -153,6 +159,11 @@ const AppExtensionRoute = AppExtensionRouteImport.update({
   path: '/extension',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGoldenLibraryRoute = AppGoldenLibraryRouteImport.update({
+  id: '/golden-library',
+  path: '/golden-library',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIntegrationsRoute = AppIntegrationsRouteImport.update({
   id: '/integrations',
   path: '/integrations',
@@ -193,6 +204,11 @@ const AppReportsRoute = AppReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => AppRoute,
 } as any)
+const AppResumeStudioRoute = AppResumeStudioRouteImport.update({
+  id: '/resume-studio',
+  path: '/resume-studio',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppScanRoute = AppScanRouteImport.update({
   id: '/scan',
   path: '/scan',
@@ -213,6 +229,21 @@ const AppSimulatorRoute = AppSimulatorRouteImport.update({
   path: '/simulator',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiDetectiveEngageRoute = ApiDetectiveEngageRouteImport.update({
+  id: '/api/detective-engage',
+  path: '/api/detective-engage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGoldenLibraryRoute = ApiGoldenLibraryRouteImport.update({
+  id: '/api/golden-library',
+  path: '/api/golden-library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGoldenReportRoute = ApiGoldenReportRouteImport.update({
+  id: '/api/golden-report',
+  path: '/api/golden-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMindprintChatRoute = ApiMindprintChatRouteImport.update({
   id: '/api/mindprint-chat',
   path: '/api/mindprint-chat',
@@ -226,6 +257,11 @@ const ApiReplyDraftRoute = ApiReplyDraftRouteImport.update({
 const ApiReportChatRoute = ApiReportChatRouteImport.update({
   id: '/api/report-chat',
   path: '/api/report-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiResumeStudioRoute = ApiResumeStudioRouteImport.update({
+  id: '/api/resume-studio',
+  path: '/api/resume-studio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSimulateRoute = ApiSimulateRouteImport.update({
@@ -318,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/council': typeof AppCouncilRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
+  '/golden-library': typeof AppGoldenLibraryRoute
   '/integrations': typeof AppIntegrationsRoute
   '/leads': typeof AppLeadsRoute
   '/map': typeof AppMapRoute
@@ -326,13 +363,18 @@ export interface FileRoutesByFullPath {
   '/prep': typeof AppPrepRoute
   '/reply': typeof AppReplyRoute
   '/reports': typeof AppReportsRoute
+  '/resume-studio': typeof AppResumeStudioRoute
   '/scan': typeof AppScanRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
+  '/api/detective-engage': typeof ApiDetectiveEngageRoute
+  '/api/golden-library': typeof ApiGoldenLibraryRoute
+  '/api/golden-report': typeof ApiGoldenReportRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
   '/api/reply-draft': typeof ApiReplyDraftRoute
   '/api/report-chat': typeof ApiReportChatRoute
+  '/api/resume-studio': typeof ApiResumeStudioRoute
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
@@ -367,6 +409,7 @@ export interface FileRoutesByTo {
   '/council': typeof AppCouncilRoute
   '/evidence': typeof AppEvidenceRoute
   '/extension': typeof AppExtensionRoute
+  '/golden-library': typeof AppGoldenLibraryRoute
   '/integrations': typeof AppIntegrationsRoute
   '/leads': typeof AppLeadsRoute
   '/map': typeof AppMapRoute
@@ -375,13 +418,18 @@ export interface FileRoutesByTo {
   '/prep': typeof AppPrepRoute
   '/reply': typeof AppReplyRoute
   '/reports': typeof AppReportsRoute
+  '/resume-studio': typeof AppResumeStudioRoute
   '/scan': typeof AppScanRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/simulator': typeof AppSimulatorRoute
+  '/api/detective-engage': typeof ApiDetectiveEngageRoute
+  '/api/golden-library': typeof ApiGoldenLibraryRoute
+  '/api/golden-report': typeof ApiGoldenReportRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
   '/api/reply-draft': typeof ApiReplyDraftRoute
   '/api/report-chat': typeof ApiReportChatRoute
+  '/api/resume-studio': typeof ApiResumeStudioRoute
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
@@ -418,6 +466,7 @@ export interface FileRoutesById {
   '/_app/council': typeof AppCouncilRoute
   '/_app/evidence': typeof AppEvidenceRoute
   '/_app/extension': typeof AppExtensionRoute
+  '/_app/golden-library': typeof AppGoldenLibraryRoute
   '/_app/integrations': typeof AppIntegrationsRoute
   '/_app/leads': typeof AppLeadsRoute
   '/_app/map': typeof AppMapRoute
@@ -426,13 +475,18 @@ export interface FileRoutesById {
   '/_app/prep': typeof AppPrepRoute
   '/_app/reply': typeof AppReplyRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/resume-studio': typeof AppResumeStudioRoute
   '/_app/scan': typeof AppScanRoute
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/simulator': typeof AppSimulatorRoute
+  '/api/detective-engage': typeof ApiDetectiveEngageRoute
+  '/api/golden-library': typeof ApiGoldenLibraryRoute
+  '/api/golden-report': typeof ApiGoldenReportRoute
   '/api/mindprint-chat': typeof ApiMindprintChatRoute
   '/api/reply-draft': typeof ApiReplyDraftRoute
   '/api/report-chat': typeof ApiReportChatRoute
+  '/api/resume-studio': typeof ApiResumeStudioRoute
   '/api/simulate': typeof ApiSimulateRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
@@ -469,6 +523,7 @@ export interface FileRouteTypes {
     | '/council'
     | '/evidence'
     | '/extension'
+    | '/golden-library'
     | '/integrations'
     | '/leads'
     | '/map'
@@ -477,13 +532,18 @@ export interface FileRouteTypes {
     | '/prep'
     | '/reply'
     | '/reports'
+    | '/resume-studio'
     | '/scan'
     | '/search'
     | '/settings'
     | '/simulator'
+    | '/api/detective-engage'
+    | '/api/golden-library'
+    | '/api/golden-report'
     | '/api/mindprint-chat'
     | '/api/reply-draft'
     | '/api/report-chat'
+    | '/api/resume-studio'
     | '/api/simulate'
     | '/brief/$token'
     | '/embed/mindprint'
@@ -518,6 +578,7 @@ export interface FileRouteTypes {
     | '/council'
     | '/evidence'
     | '/extension'
+    | '/golden-library'
     | '/integrations'
     | '/leads'
     | '/map'
@@ -526,13 +587,18 @@ export interface FileRouteTypes {
     | '/prep'
     | '/reply'
     | '/reports'
+    | '/resume-studio'
     | '/scan'
     | '/search'
     | '/settings'
     | '/simulator'
+    | '/api/detective-engage'
+    | '/api/golden-library'
+    | '/api/golden-report'
     | '/api/mindprint-chat'
     | '/api/reply-draft'
     | '/api/report-chat'
+    | '/api/resume-studio'
     | '/api/simulate'
     | '/brief/$token'
     | '/embed/mindprint'
@@ -568,6 +634,7 @@ export interface FileRouteTypes {
     | '/_app/council'
     | '/_app/evidence'
     | '/_app/extension'
+    | '/_app/golden-library'
     | '/_app/integrations'
     | '/_app/leads'
     | '/_app/map'
@@ -576,13 +643,18 @@ export interface FileRouteTypes {
     | '/_app/prep'
     | '/_app/reply'
     | '/_app/reports'
+    | '/_app/resume-studio'
     | '/_app/scan'
     | '/_app/search'
     | '/_app/settings'
     | '/_app/simulator'
+    | '/api/detective-engage'
+    | '/api/golden-library'
+    | '/api/golden-report'
     | '/api/mindprint-chat'
     | '/api/reply-draft'
     | '/api/report-chat'
+    | '/api/resume-studio'
     | '/api/simulate'
     | '/brief/$token'
     | '/embed/mindprint'
@@ -613,9 +685,13 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   UnlockRoute: typeof UnlockRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  ApiDetectiveEngageRoute: typeof ApiDetectiveEngageRoute
+  ApiGoldenLibraryRoute: typeof ApiGoldenLibraryRoute
+  ApiGoldenReportRoute: typeof ApiGoldenReportRoute
   ApiMindprintChatRoute: typeof ApiMindprintChatRoute
   ApiReplyDraftRoute: typeof ApiReplyDraftRoute
   ApiReportChatRoute: typeof ApiReportChatRoute
+  ApiResumeStudioRoute: typeof ApiResumeStudioRoute
   ApiSimulateRoute: typeof ApiSimulateRoute
   BriefTokenRoute: typeof BriefTokenRoute
   EmbedMindprintRoute: typeof EmbedMindprintRoute
@@ -763,6 +839,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExtensionRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/golden-library': {
+      id: '/_app/golden-library'
+      path: '/golden-library'
+      fullPath: '/golden-library'
+      preLoaderRoute: typeof AppGoldenLibraryRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/integrations': {
       id: '/_app/integrations'
       path: '/integrations'
@@ -819,6 +902,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/resume-studio': {
+      id: '/_app/resume-studio'
+      path: '/resume-studio'
+      fullPath: '/resume-studio'
+      preLoaderRoute: typeof AppResumeStudioRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/scan': {
       id: '/_app/scan'
       path: '/scan'
@@ -847,6 +937,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSimulatorRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/detective-engage': {
+      id: '/api/detective-engage'
+      path: '/api/detective-engage'
+      fullPath: '/api/detective-engage'
+      preLoaderRoute: typeof ApiDetectiveEngageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/golden-library': {
+      id: '/api/golden-library'
+      path: '/api/golden-library'
+      fullPath: '/api/golden-library'
+      preLoaderRoute: typeof ApiGoldenLibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/golden-report': {
+      id: '/api/golden-report'
+      path: '/api/golden-report'
+      fullPath: '/api/golden-report'
+      preLoaderRoute: typeof ApiGoldenReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mindprint-chat': {
       id: '/api/mindprint-chat'
       path: '/api/mindprint-chat'
@@ -866,6 +977,13 @@ declare module '@tanstack/react-router' {
       path: '/api/report-chat'
       fullPath: '/api/report-chat'
       preLoaderRoute: typeof ApiReportChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/resume-studio': {
+      id: '/api/resume-studio'
+      path: '/api/resume-studio'
+      fullPath: '/api/resume-studio'
+      preLoaderRoute: typeof ApiResumeStudioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/simulate': {
@@ -976,6 +1094,7 @@ interface AppRouteChildren {
   AppCouncilRoute: typeof AppCouncilRoute
   AppEvidenceRoute: typeof AppEvidenceRoute
   AppExtensionRoute: typeof AppExtensionRoute
+  AppGoldenLibraryRoute: typeof AppGoldenLibraryRoute
   AppIntegrationsRoute: typeof AppIntegrationsRoute
   AppLeadsRoute: typeof AppLeadsRoute
   AppMapRoute: typeof AppMapRoute
@@ -984,6 +1103,7 @@ interface AppRouteChildren {
   AppPrepRoute: typeof AppPrepRoute
   AppReplyRoute: typeof AppReplyRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppResumeStudioRoute: typeof AppResumeStudioRoute
   AppScanRoute: typeof AppScanRoute
   AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -1001,6 +1121,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCouncilRoute: AppCouncilRoute,
   AppEvidenceRoute: AppEvidenceRoute,
   AppExtensionRoute: AppExtensionRoute,
+  AppGoldenLibraryRoute: AppGoldenLibraryRoute,
   AppIntegrationsRoute: AppIntegrationsRoute,
   AppLeadsRoute: AppLeadsRoute,
   AppMapRoute: AppMapRoute,
@@ -1009,6 +1130,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPrepRoute: AppPrepRoute,
   AppReplyRoute: AppReplyRoute,
   AppReportsRoute: AppReportsRoute,
+  AppResumeStudioRoute: AppResumeStudioRoute,
   AppScanRoute: AppScanRoute,
   AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,
@@ -1036,9 +1158,13 @@ const rootRouteChildren: RootRouteChildren = {
   UnlockRoute: UnlockRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  ApiDetectiveEngageRoute: ApiDetectiveEngageRoute,
+  ApiGoldenLibraryRoute: ApiGoldenLibraryRoute,
+  ApiGoldenReportRoute: ApiGoldenReportRoute,
   ApiMindprintChatRoute: ApiMindprintChatRoute,
   ApiReplyDraftRoute: ApiReplyDraftRoute,
   ApiReportChatRoute: ApiReportChatRoute,
+  ApiResumeStudioRoute: ApiResumeStudioRoute,
   ApiSimulateRoute: ApiSimulateRoute,
   BriefTokenRoute: BriefTokenRoute,
   EmbedMindprintRoute: EmbedMindprintRoute,

@@ -21,7 +21,7 @@ const response = (data: unknown, status = 200) => new Response(JSON.stringify(da
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
+  for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
   vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-key");
   vi.mocked(discoverProfessionalSources).mockResolvedValue({ hits: [], requests: 0, provider: "firecrawl" });
   vi.mocked(discoverLinkedInFootprint).mockResolvedValue({ hits: [], requests: 0, provider: "firecrawl" });
