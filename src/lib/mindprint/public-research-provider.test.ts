@@ -444,15 +444,98 @@ describe("Perplexity-only scanner regression", () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it("reports exhausted Perplexity credits and stops before repeated billable requests", async () => {
+  it("stops spending Perplexity credits after 402 and discovers via Firecrawl search", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
-    vi.stubEnv("FIRECRAWL_API_KEY", "paid-firecrawl-test");
-    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "No credits" }, 402)));
+    vi.stubEnv("firecrawl3", "paid-firecrawl-test");
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      requests.push(endpoint);
+      if (endpoint.includes("perplexity")) return json({ error: "No credits" }, 402);
+      expect(authorization(init)).toBe("Bearer paid-firecrawl-test");
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toBeUndefined();
+      return json({ success: true, data: { web: [{ url: publicUrl, title: "Jane Example biography" }] } });
+    }));
     const state = createPublicResearchProviderState();
-    expect(await searchPublicResearch("Jane Example", state, 10, false)).toEqual([]);
-    expect(await searchPublicResearch("Jane Example career", state, 10, false)).toEqual([]);
+    expect((await searchPublicResearch("Jane Example", state, 10, true))[0].url).toBe(publicUrl);
+    expect((await searchPublicResearch("Jane Example career", state, 10, true))[0].url).toBe(publicUrl);
+    expect(requests).toEqual([
+      "https://connector-gateway.lovable.dev/perplexity/search",
+      "https://api.firecrawl.dev/v2/search",
+      "https://api.firecrawl.dev/v2/search",
+    ]);
+    expect(publicResearchSearchAvailable(state)).toBe(true);
     expect(publicResearchProviderSummary(state).failures).toMatchObject({ quota_exhausted: 1 });
+    expect(JSON.stringify(publicResearchProviderSummary(state))).not.toContain("paid-firecrawl-test");
+  });
+
+  it.each([429, 500])("falls back to Firecrawl search when Perplexity returns HTTP %s", async status => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("firecrawl3", "firecrawl-fallback-test");
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      requests.push(endpoint);
+      if (endpoint.includes("perplexity")) return json({ error: "Provider unavailable" }, status);
+      const body = JSON.parse(String(init?.body));
+      expect(body.limit).toBeLessThanOrEqual(10);
+      expect(body.scrapeOptions).toBeUndefined();
+      return json({ data: { web: [{ url: publicUrl, title: "Jane Example public biography" }] } });
+    }));
+    const state = createPublicResearchProviderState();
+    const hits = await searchPublicResearch('"Jane Example" site:linkedin.com', state, 20, true);
+    expect(hits[0].url).toBe(publicUrl);
+    expect(requests).toEqual([
+      "https://connector-gateway.lovable.dev/perplexity/search",
+      "https://api.firecrawl.dev/v2/search",
+    ]);
+    const summary = publicResearchProviderSummary(state);
+    expect(summary.diagnostics).toMatchObject([
+      { provider: "perplexity", operation: "search", outcome: "failure", status },
+      { provider: "firecrawl", operation: "search", outcome: "success", status: 200, route: "personal" },
+    ]);
+  });
+
+  it("keeps a healthy empty Perplexity search free of paid Firecrawl fallbacks", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("firecrawl3", "paid-firecrawl-test");
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      expect(endpoint).toBe("https://connector-gateway.lovable.dev/perplexity/search");
+      return json({ results: [] }, 200);
+    }));
+    const state = createPublicResearchProviderState();
+    expect(await searchPublicResearch("Unknown Professional", state, 5, true)).toEqual([]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(publicResearchSearchAvailable(state)).toBe(true);
+  });
+
+  it("hard-caps Firecrawl search fallback to ten requests per scan even with concurrent lanes", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("firecrawl3", "firecrawl-test");
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      requests.push(endpoint);
+      return endpoint.includes("perplexity") ? json({ error: "Daily limit" }, 429)
+        : json({ data: { web: [{ url: publicUrl, title: "Jane Example biography" }] } });
+    }));
+    const state = createPublicResearchProviderState();
+    await searchPublicResearch("Jane Example", state, 6, false);
+    await Promise.all(Array.from({ length: 18 }, (_, i) =>
+      searchPublicResearch("Jane Example history " + i, state, 6, false)));
+    expect(requests.filter(x => x.endsWith("/search"))).toHaveLength(10);
+    expect(requests.filter(x => x.includes("perplexity"))).toHaveLength(1);
+    expect(publicResearchSearchAvailable(state)).toBe(false);
+  });
+
+  it("fails closed with no Firecrawl key when Perplexity hits 429", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "Daily limit" }, 429)));
+    const state = createPublicResearchProviderState();
+    expect(await searchPublicResearch("Jane Example", state, 10, true)).toEqual([]);
+    expect(publicResearchSearchAvailable(state)).toBe(false);
     expect(fetch).toHaveBeenCalledOnce();
   });
 });
