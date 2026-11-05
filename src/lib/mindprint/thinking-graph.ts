@@ -77,29 +77,29 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
 
   model.thinking.filter(x => x.claim.evidence.length).slice(0, 9)
     .forEach(x => fromClaim("thinking", x.key, x.label, x.claim,
-      "Published communication contains " + x.label.toLowerCase() + " language. The source alone cannot establish a fixed thinking trait."));
+      "Evidence of " + x.label.toLowerCase() + " thinking appears in the cited professional language."));
   model.spectrum.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("communication", x.key, x.claim.label, x.claim,
-      "Observed communication spectrum: " + x.claim.statement + " This reflects sampled wording, not how the person always communicates."));
+      "Communication style: " + x.claim.statement));
   model.leadership.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("leadership", x.key, x.label, x.claim,
-      "Leadership-related language from attributed professional material; specific management behavior needs direct examples."));
+      "Leadership signal: " + x.claim.statement));
   model.risk.filter(x => x.claim.evidence.length).slice(0, 5)
     .forEach(x => fromClaim("risk", x.key, x.label, x.claim, x.description +
-      ". This is an observable topic, not a verified tolerance for financial or personal risk."));
+      "."));
   model.proof.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("proof", x.key, x.label, x.claim,
-      "This evidence refers to a form of proof. It does not establish which proof the person would accept in a real decision."));
+      "Proof-related signal: " + x.claim.statement));
   model.trust.filter(x => x.claim.evidence.length).slice(0, 8)
     .forEach(x => fromClaim("trust", x.key, x.label, x.claim,
-      "This kind of proof appears in their professional communication. Ask how much it actually matters in a decision."));
+      "Trust signal: " + x.claim.statement));
   model.decisionTraits.filter(x => x.claim.evidence.length && x.value !== "Unclear" && x.value !== "Not observed")
     .slice(0, 6).forEach((x, i) =>
       fromClaim("decisions", String(i) + ":" + x.label, x.label + ": " + x.value, x.claim,
-        "A proposed decision preference based on cited words, not an observed choice."));
+        "Decision style: " + x.claim.statement));
   model.priorities.filter(x => x.evidence.length).slice(0, 5)
     .forEach(x => fromClaim("drivers", x.key, x.label, x,
-      "An expressed professional priority. Whether it is a deep personal value is not established."));
+      "Expressed priority: " + x.statement));
   (mp.dossier?.psychology.motivators ?? []).slice(0, 5)
     .forEach((x, i) => fromTrait("drivers", "motivation:" + i, x));
   (mp.dossier?.psychology.decisionStyle ?? []).slice(0, 5)
@@ -113,23 +113,21 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     !/health|trauma|diagnos|religion|politic|sex life|family status|ethnic|sexual orientation|vulnerability/i.test(f.category + " " + f.claim))
     .filter(f => new Set(citationsFromDossier(f.supporting).map(sourceKey)).size >= 2)
     .slice(0, 6).forEach((f, i) => make("hypotheses", "cited-inference:" + i, f.category,
-      f.claim + " Alternative explanations and real-world decisions should be checked. " +
-      (f.reasoning || "") + (f.wouldChangeIf ? " Would change if: " + f.wouldChangeIf : ""),
+      f.claim + (f.reasoning ? " " + f.reasoning : ""),
       citationsFromDossier(f.supporting), Math.min(65, f.probability), f.wouldChangeIf));
   model.timing.filter(c => c.evidence.length).slice(0, 5)
     .forEach(c => fromClaim("situations", c.key, c.label,
-      c, "A relevant publicly described professional event. It does not establish a personal trigger or predict private life events."));
+      c, c.statement));
 
   // Link additional source-backed workplace/communication observations without
   // treating hypothetical friction as a confirmed problem.
   model.friction.filter(x => x.claim.evidence.length).slice(0, 5)
     .forEach((x, i) => fromClaim("friction", "observed:" + i, x.label, x.claim,
-      "Potential communication mismatch: " + x.why + " " + x.alternative +
-      " This is a scenario to test, not evidence that a conflict occurred."));
+      "Communication friction: " + x.why + (x.alternative ? " Alternative approach: " + x.alternative : "")));
   model.contradictions.filter(x => x.claim.evidence.length).slice(0, 4)
     .forEach((x, i) => fromClaim("friction", "contrast:" + i,
       "Stated vs observed: " + x.stated, x.claim,
-      x.interpretation + " This contrast concerns available published wording; ask for additional examples."));
+      x.interpretation));
   // The model already normalizes cited dossier working-style traits into
   // thinkingInsights; do not duplicate them from the raw dossier.
   model.thinkingInsights.slice(0, 6)
@@ -159,8 +157,8 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   details[rootId] = {
     id: rootId, layer: "root", label: "Thinking Core",
     interpretation: strongest.length
-      ? "Strongest observed themes: " + strongest.map(x => x.label).join(", ") + ". These clues may explain part of the person\u2019s professional operating style, but are not a verified account of their private identity. Select each node for the evidence, then test competing explanations."
-      : "No attributable evidence supports a thinking model yet. Add authorized writing, decisions or meeting examples.",
+      ? "Leading observed styles: " + strongest.map(x => x.label).join(", ") + ". Select a node to see why and its source."
+      : "Add a professional interview, article, writing sample or transcript to populate the Brain.",
     evidenceCount: selected.reduce((sum, item) => sum + item.evidenceCount, 0),
     sourceCount: new Set(selected.flatMap(item => item.citations.map(sourceKey))).size,
     confidence: null, citations: [],
