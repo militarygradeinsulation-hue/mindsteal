@@ -22,7 +22,7 @@ describe("Mindprint Brain workspace and node spacing", () => {
       expect(Number.isFinite(node.y)).toBe(true);
       expect(node.x).toBeGreaterThanOrEqual(-1.95);
       expect(node.x).toBeLessThanOrEqual(1.95);
-      expect(node.z).toBe(0.48);
+      expect(node.z).toBe(input.find(item => item.id === node.id)?.z);
     }
   });
   it("provides expanded view, readable label spacing and resize awareness", () => {
