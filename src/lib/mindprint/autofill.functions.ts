@@ -15,7 +15,8 @@ import {
   retrievePublicResearchPage, retrievePublicResearchText,
   type PublicResearchHit as Hit, type PublicResearchProviderState,
 } from "./public-research-provider.server";
-import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
+import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, usableCompany, type ResearchDocument } from "./research-attribution";
+import { parseHeadlineRoleCompany } from "./linkedin-headline";
 import { triagePublicSources } from "./auto-source-triage";
 import { researchDocumentKind } from "./research-source-kind";
 
@@ -220,16 +221,16 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const identityTitle = (exactIdentityHit?.title || directProfile?.title || "").replace(/\|\s*LinkedIn.*$/i, "");
     const identityParts = identityTitle.split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const identityTail = identityParts.slice(1).join(" - ");
-    // "CEO at X", "CEO @ X", plus "Founder of X" / "Publisher, X" headlines.
-    const identityRoleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(identityTail) ??
-      /^((?:co-?)?founder|owner|publisher|president|ceo|cto|coo|cfo|director|partner|principal)\s*(?:of|,)\s+([^|,]+)/i.exec(identityTail);
-    if (identityRoleCompany) {
-      titleResolvedRole = identityRoleCompany[1]!.trim();
-      if (!company) company = identityRoleCompany[2]!.trim();
-    } else if (/\.[a-z]{2,}$/i.test(identityTail)) {
-      if (!company) company = identityTail;
-      titleResolvedRole = "";
-    } else titleResolvedRole = identityTail;
+    // "CEO at X", "Founder of X", "CEO ~ X is a ..." headlines.
+    const headline = parseHeadlineRoleCompany(identityTail);
+    titleResolvedRole = headline.role;
+    if (!company) company = headline.company;
+    // Identity is anchored only by a user-typed name, the exact profile in the
+    // search index, a readable exact profile, or an external page linking that
+    // exact profile. A name guessed from the URL slug alone is not an anchor.
+    const identityAnchored = !!suppliedName || !!exactIdentityHit ||
+      !!(directProfile && readablePage(directProfile)) ||
+      (!!slug && footprint.hits.some(hit => identityNameUsable(nameFromExactLinkedInReference(hit, slug))));
     // An exact identity search may return the full profile after direct
     // retrieval returned a preview. Preserve that body even without a name.
     const resolvedProfile = richestProfilePage(directProfile, exactIdentityHit);
@@ -251,6 +252,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           providerSummary: publicResearchProviderSummary(ring) },
       };
       return providerFailure("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.", Number(!!slug), identityQueries);
+    }
+
+    // A common name guessed from the URL slug with no employer cannot tell one
+    // person from another. Reading dozens of pages about namesakes spends
+    // credits and can never attach anything, so stop and ask for the company.
+    if (slug && !identityAnchored && !usableCompany(company)) {
+      return providerFailure("This LinkedIn profile is not in the public search index, and its web address only gives a name that many people share. Add the person's company (or paste profile text) so public research can tell them apart; no namesake pages were attached.", Number(!!slug), identityQueries);
     }
 
     const t0 = Date.now();
