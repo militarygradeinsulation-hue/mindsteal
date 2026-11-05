@@ -97,9 +97,9 @@ describe("universal second-page analysis pipeline", () => {
 
   it("is inserted immediately between the cover and both format-specific report bodies", () => {
     const markup = readFileSync("src/routes/reports.$id.tsx", "utf8");
-    const first = markup.indexOf('<section className="ms-report-page print-page');
+    const first = markup.indexOf('<section id="mp-report-cover" className="ms-report-page print-page');
     const pipeline = markup.indexOf("<AnalysisPipelinePage ");
-    const nextBody = markup.indexOf("{quick ? <QuickReportBody ");
+    const nextBody = markup.indexOf("{quick ? <>");
     expect(first).toBeGreaterThan(0);
     expect(pipeline).toBeGreaterThan(first);
     expect(nextBody).toBeGreaterThan(pipeline);

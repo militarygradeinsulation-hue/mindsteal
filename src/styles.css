@@ -1124,3 +1124,13 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     break-after: avoid-page !important;
   }
 }
+
+/* Web report navigation: align jump targets beneath fixed/sticky chrome. */
+@media screen {
+  .ms-report-body [id^="mp-report-"] { scroll-margin-top: 105px; }
+  .ms-report-body { overflow-wrap: anywhere; }
+  .ms-report-body a { text-underline-offset: 3px; }
+}
+@media print {
+  .ms-report-body [id^="mp-report-"] { scroll-margin-top: 0; }
+}
