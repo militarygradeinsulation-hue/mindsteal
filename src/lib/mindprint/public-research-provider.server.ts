@@ -365,7 +365,7 @@ async function retrieveWithFirecrawl(url: string, safe: string, state: PublicRes
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
-      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
+      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
     }, !!linkedInProfileSlug(safe));
     if (!result) {
       // The page itself refused; another key would only spend more credits.
@@ -404,7 +404,7 @@ export async function retrievePublicResearchPhoto(url: string, state: PublicRese
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
-      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
+      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
     }, true);
     if (!result) continue;
     const photoUrl = profilePhoto(result.payload, safe);
