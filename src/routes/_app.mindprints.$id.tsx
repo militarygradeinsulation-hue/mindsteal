@@ -37,6 +37,7 @@ import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
+  validateSearch: (input: Record<string, unknown>): { view?: "brain" } => ({ view: input.view === "brain" ? "brain" : undefined }),
   head: () => ({
     meta: [
       { title: "Mindprint Profile — MINDPRINT" },
@@ -54,6 +55,7 @@ const update = (id: string, fn: (m: Mindprint) => Mindprint) => setState((s) => 
 
 function Profile() {
   const { id } = Route.useParams();
+  const { view } = Route.useSearch();
   const { mp, model } = useMindprint(id);
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
@@ -201,7 +203,7 @@ function Profile() {
           <BrainConnectionPathPanel mp={mp} model={m} />
         </div>
       ) : (
-        <Tabs defaultValue="model" className="mt-6">
+        <Tabs defaultValue={view === "brain" ? "brain" : "model"} className="mt-6">
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
             {[["model", "Behavioral model"], ["brain", "3D Connection paths"], ["core", "Thinking graph"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["engage", "Detective / Engage"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
               <TabsTrigger key={v} value={v} className="rounded-sm border border-line px-3 py-1.5 text-xs data-[state=active]:border-amber data-[state=active]:bg-amber/10 data-[state=active]:text-amber">{l}</TabsTrigger>
