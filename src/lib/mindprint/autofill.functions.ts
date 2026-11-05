@@ -16,6 +16,7 @@ import {
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, type ResearchDocument } from "./research-attribution";
 import { triagePublicSources } from "./auto-source-triage";
+import { researchDocumentKind } from "./research-source-kind";
 
 import { lookupSocialFetchLinkedIn, type SocialFetchEnrichment, type SocialFetchStatus } from "./socialfetch-linkedin.server";
 
@@ -351,9 +352,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         ? "Name + author page URL match (review attribution): "
         : doc.attribution === "links_exact_linkedin"
           ? "Exact-profile-linked page: " : "Public LinkedIn excerpt: ") + doc.title,
-      kind: doc.attribution === "exact_linkedin" || doc.attribution === "linkedin_post" ? "linkedin" :
-        doc.attribution === "name_and_company" ? "company_bio" :
-        doc.attribution === "name_and_url" ? "article" : "website",
+      kind: researchDocumentKind(doc),
       excerpts: [fallbackResearchExcerpt(doc)],
     });
     const attributedSources = triage.accepted.map(asSource);
