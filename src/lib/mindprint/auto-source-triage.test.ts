@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { triagePublicSources } from "./auto-source-triage";
+import { triagePublicSources, prioritizeDiversePageReads } from "./auto-source-triage";
 import type { ResearchHit } from "./research-attribution";
 
 const linkedin = "https://www.linkedin.com/in/amy-termarsch";
@@ -12,6 +12,31 @@ const hit = (partial: Partial<ResearchHit> = {}): ResearchHit => ({
   description: "Professional portfolio for Amy TerMarsch",
   markdown: page,
   ...partial,
+});
+
+describe("Alex H reference: balanced professional footprint retrieval", () => {
+  it("allocates scarce retrieval requests across independent publishers before repeats", () => {
+    const ranked = [
+      ...Array.from({ length: 12 }, (_, i) => ({ url: "https://videos.example.com/watch/" + i })),
+      { url: "https://podcast.example.com/episode/one" },
+      { url: "https://university.example.com/alumni/alex-h" },
+      { url: "https://company.example.com/leadership/alex-h" },
+      { url: "https://interview.example.com/guest/alex-h" },
+    ];
+    const selected = prioritizeDiversePageReads(ranked, 6);
+    expect(selected).toHaveLength(6);
+    expect(selected.filter(x => x.url.includes("videos.example.com"))).toHaveLength(2);
+    for (const domain of ["podcast.example.com", "university.example.com", "company.example.com", "interview.example.com"]) {
+      expect(selected.some(x => x.url.includes(domain))).toBe(true);
+    }
+  });
+  it("never exceeds budget and handles repeated URLs and missing slots", () => {
+    const ranked = Array.from({ length: 20 }, (_, i) => ({ url: "https://example.com/story/" + (i % 8) }));
+    const selected = prioritizeDiversePageReads(ranked, 7);
+    expect(selected).toHaveLength(7);
+    expect(new Set(selected.map(x => x.url)).size).toBe(7);
+    expect(prioritizeDiversePageReads(ranked, 0)).toHaveLength(0);
+  });
 });
 
 describe("automatic source research", () => {

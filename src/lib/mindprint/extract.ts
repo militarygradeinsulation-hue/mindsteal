@@ -67,6 +67,12 @@ function hash(s: string): string {
 export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
   const out: EvidenceRecord[] = [];
   for (const src of sources) {
+    // A provider's normalized career/education record and a search-result
+    // snippet are valuable factual material, but they are not direct observed
+    // professional communication and must not become behavioral evidence.
+    if (src.type === "linkedin_connector" ||
+        src.name.startsWith("Search result corroboration:") ||
+        src.observationType === "inferred") continue;
     const sentences = splitSentences(src.text);
     for (const sentence of sentences) {
       const hits = RULES.filter((r) => r.re.test(sentence));

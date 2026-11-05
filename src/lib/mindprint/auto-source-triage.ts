@@ -120,6 +120,34 @@ export function selectDiverseResearchDocuments(
 }
 
 /** Bounded parallel fetch with no single-source failure aborting the scan. */
+/** Spread bounded page reads across publishers before filling remaining slots.
+ * The old score-only limit could spend every request on one search-result
+ * publisher while ignoring independent interviews, podcasts and biographies.
+ */
+export function prioritizeDiversePageReads<T extends { url: string }>(
+  ranked: T[], budget: number, preferredPerFamily = 2,
+): T[] {
+  const limit = Math.max(0, Math.floor(budget));
+  if (!limit) return [];
+  const selected: T[] = [], used = new Set<string>();
+  const family = (item: T) => researchSourceFamily(item.url);
+  const counts = new Map<string, number>();
+  for (const item of ranked) {
+    if (selected.length >= limit) break;
+    if (used.has(item.url)) continue;
+    const key = family(item);
+    if ((counts.get(key) ?? 0) >= preferredPerFamily) continue;
+    selected.push(item); used.add(item.url);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const item of ranked) {
+    if (selected.length >= limit) break;
+    if (used.has(item.url)) continue;
+    selected.push(item); used.add(item.url);
+  }
+  return selected;
+}
+
 async function collectPages(
   hits: ResearchHit[], retrieve: FetchPublicText, concurrency: number,
 ): Promise<Array<{ hit: ResearchHit; body: string | null }>> {
@@ -177,7 +205,7 @@ export async function triagePublicSources(args: {
     !adequate(hit.markdown) && supportsCandidate(hit, name, linkedinUrl)
   ).sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
   const unreadable = args.skipRetrieval ? fetchCandidates.filter(hit => args.skipRetrieval!(hit.url)) : [];
-  const needsFetch = fetchCandidates.filter(hit => !unreadable.includes(hit)).slice(0, budget);
+  const needsFetch = prioritizeDiversePageReads(fetchCandidates.filter(hit => !unreadable.includes(hit)), budget);
   const downloaded = await collectPages(needsFetch, retrieve, concurrency);
   const accessible = downloaded.flatMap(({ hit, body }) =>
     body ? [{ ...hit, markdown: body, description: hit.description }] : []);
