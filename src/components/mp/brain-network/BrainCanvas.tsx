@@ -9,6 +9,17 @@ import {
   fitNodeToBrainAnatomy,
 } from '@/lib/mindprint/brain-network/brainGeometry';
 
+/**
+ * Normalize pixel, line and page wheel inputs before zooming the camera.
+ * The event is captured on the entire brain scene so label overlays do not
+ * accidentally scroll the surrounding report.
+ */
+export function brainWheelDistance(distance: number, deltaY: number, deltaMode: number, min = 2.4, max = 12): number {
+  const units = deltaMode === 1 ? 16 : deltaMode === 2 ? 600 : 1;
+  const delta = Math.max(-120, Math.min(120, deltaY * units));
+  return Math.max(min, Math.min(max, distance * Math.exp(delta * 0.002)));
+}
+
 interface BrainCanvasProps {
   profile: MindprintProfile;
   selectedNode: MindprintNode | null;
@@ -112,6 +123,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   onToggleHeatmap,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const interactionSurfaceRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -301,6 +313,24 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     controls.update();
     controlsRef.current = controls;
 
+    // OrbitControls only attaches its wheel listener to the canvas. Floating
+    // node labels sit above the canvas, so wheel events over labels used to
+    // scroll the entire webpage. Capture a NON-PASSIVE wheel event over the
+    // whole brain scene, cancel native page scrolling, and zoom exactly once.
+    const wheelSurface = interactionSurfaceRef.current;
+    const handleSceneWheel = (event: WheelEvent) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const offset = camera.position.clone().sub(controls.target);
+      const distance = offset.length();
+      if (distance < 0.0001) return;
+      const next = brainWheelDistance(distance, event.deltaY, event.deltaMode, controls.minDistance, controls.maxDistance);
+      camera.position.copy(controls.target).addScaledVector(offset, next / distance);
+      controls.update();
+    };
+    wheelSurface?.addEventListener('wheel', handleSceneWheel, { passive: false, capture: true });
+
     // Unified Root Group that holds both the 3D Anatomical Brain Plexus AND Mindprint Nodes
     const brainRoot = new THREE.Group();
     brainRoot.rotation.y = 0.12;
@@ -464,6 +494,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener('resize', handleResize);
+      wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
@@ -1008,7 +1039,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   const isLight = visualStyle === 'light-stencil';
 
   return (
-    <div className="relative w-full h-full overflow-hidden select-none">
+    <div ref={interactionSurfaceRef} className="relative w-full h-full overflow-hidden overscroll-contain select-none">
       {/* Dedicated WebGL Mount Container */}
       <div
         ref={containerRef}
