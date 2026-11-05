@@ -131,7 +131,10 @@ export function classifyResearchHit(
     // Both independent identity markers must appear in page text/title.
     // Name-only matches remain review candidates, not attributable evidence.
     (phrase(title, name) || phrase(text.slice(0, 2600), name)) &&
-    (companyPhrase(title, company) || companyPhrase(text.slice(0, 6500), company)) &&
+    // A page titled with the person's name (a personal site or résumé) may
+    // list the employer far below the fold; otherwise the employer must
+    // appear in the opening 6,500 characters.
+    (companyPhrase(title, company) || companyPhrase(text.slice(0, phrase(title, name) ? 24000 : 6500), company)) &&
     // Avoid "John Smith" in a 200-word footer on an unrelated long page:
     // a biography/interview headline identifying the person is preferred.
     text.length >= 170

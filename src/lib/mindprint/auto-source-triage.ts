@@ -198,7 +198,12 @@ export async function triagePublicSources(args: {
     if (exact && profile === exact) return 100;
     if (linkedInPostBelongsToProfile(hit.url, linkedinUrl)) return 95;
     if (citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl)) return 90;
-    if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return 60;
+    // Spend the bounded read budget on pages whose search preview already
+    // names the employer before namesakes that share only the name.
+    const employer = company && companyAliases(company).some(alias =>
+      (" " + normalizedPassage((hit.title || "") + " " + (hit.description || "")) + " ").includes(" " + normalizedPassage(alias) + " "));
+    if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return employer ? 80 : 60;
+    if (employer && resultMentionsFullName(hit, name)) return 70;
     return 10;
   };
   const fetchCandidates = resolved.filter(hit =>
@@ -234,7 +239,6 @@ export async function triagePublicSources(args: {
   const sorted = [...bodies.values()];
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
-    if (process.env.TRIAGE_DEBUG) console.error('[TRIAGE]', hit.url.slice(0,100), '|', (hit.title||'').slice(0,70), '| len', hit.markdown?.length, '| match', match?.attribution, '| nameInText', (hit.markdown||'').toLowerCase().includes(name.toLowerCase()), '| co', (hit.markdown||'').toLowerCase().includes(company.toLowerCase()));
     const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
     const direct = match?.attribution === "exact_linkedin" || match?.attribution === "linkedin_post" || match?.attribution === "links_exact_linkedin";
     // A name in an unrelated directory footer and an employer somewhere in
