@@ -11,6 +11,7 @@ import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } 
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
+import { BrainConnectionPathPanel } from "@/components/mp/brain-connection-path-panel";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { MeetingBrief } from "@/components/mp/brief";
@@ -470,7 +471,12 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
           <div id="mp-report-footprint"><ResearchFootprintPanel mp={mp} /></div>
           <div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div>
-          <section id="mp-report-thinking-graph" className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} expanded={intel} /></section>
+          <section id="mp-report-brain-paths" className="ms-report-section no-print">
+            <H n="01d" t="3D Connection Paths" />
+            <p className="mb-3 text-xs text-fg-muted">Individual evidence paths for {mp.subject.name}. Connections identify shared citations, not neurological measurements or personal relationships.</p>
+            <BrainConnectionPathPanel mp={mp} model={m} />
+          </section>
+          <section id="mp-report-thinking-graph" className="ms-report-section"><H n="01e" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} expanded={intel} /></section>
           <section id="mp-report-casebook" className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
           <section id="mp-report-decision-lab" className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} readOnly={!!shared} /></section>
 
