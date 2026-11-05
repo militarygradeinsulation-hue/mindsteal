@@ -220,7 +220,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const identityTitle = (exactIdentityHit?.title || directProfile?.title || "").replace(/\|\s*LinkedIn.*$/i, "");
     const identityParts = identityTitle.split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const identityTail = identityParts.slice(1).join(" - ");
-    const identityRoleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(identityTail);
+    // "CEO at X", "CEO @ X", plus "Founder of X" / "Publisher, X" headlines.
+    const identityRoleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(identityTail) ??
+      /^((?:co-?)?founder|owner|publisher|president|ceo|cto|coo|cfo|director|partner|principal)\s*(?:of|,)\s+([^|,]+)/i.exec(identityTail);
     if (identityRoleCompany) {
       titleResolvedRole = identityRoleCompany[1]!.trim();
       if (!company) company = identityRoleCompany[2]!.trim();
