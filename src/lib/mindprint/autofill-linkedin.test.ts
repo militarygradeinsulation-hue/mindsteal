@@ -395,3 +395,17 @@ Example Company
     expect(result.sources[0].excerpts[0]).toContain("Education: Example University");
   });
 });
+
+describe("namesake guard", () => {
+  it("stops before broad research when only a common slug name and no employer exist", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: false, error: "blocked" }), { status: 403 })));
+    vi.mocked(discoverLinkedInFootprint).mockResolvedValue({ hits: [
+      { url: "https://www.linkedin.com/in/emily-jamison", title: "Emily Jamison | LinkedIn", description: "Business Development Associate" },
+    ], requests: 1, provider: "firecrawl" });
+    const result = await runPublicSourceEnrichment("https://www.linkedin.com/in/emily-jamison-908b5a4/", {});
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Add the person's company");
+    expect(discoverProfessionalSources).not.toHaveBeenCalled();
+  });
+});
