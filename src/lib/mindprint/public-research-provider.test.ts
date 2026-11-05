@@ -524,7 +524,7 @@ describe("Perplexity-only scanner regression", () => {
     await searchPublicResearch("Jane Example", state, 6, false);
     await Promise.all(Array.from({ length: 18 }, (_, i) =>
       searchPublicResearch("Jane Example history " + i, state, 6, false)));
-    expect(requests.filter(x => x.endsWith("/search"))).toHaveLength(10);
+    expect(requests.filter(x => x.startsWith("https://api.firecrawl.dev/v2/search"))).toHaveLength(10);
     expect(requests.filter(x => x.includes("perplexity"))).toHaveLength(1);
     expect(publicResearchSearchAvailable(state)).toBe(false);
   });
