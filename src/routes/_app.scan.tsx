@@ -394,49 +394,50 @@ function Scan() {
               <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
-            {filled && (filled.ok || filled.researchStats) && (
-              <div className="mt-3 rounded-sm border border-line p-3 text-xs">
-                <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
-                {!filled.ok && <p role="alert" className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{filled.error || "The scanner could not gather enough attributable evidence for a complete report."}</p>}
-                {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
-                  <p key={notice} className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{notice}</p>)}
-                {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {[["Pages examined", filled.researchStats.discovered],
-                    ["Automatically added", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
-                    ["Not attached", filled.researchStats.excluded ?? 0],
-                    ["Optional review", filled.researchStats.forReview]].map(([label, count]) =>
-                    <div key={label} className="rounded border border-line p-2">
-                      <div className="text-fg-muted">{label}</div>
-                      <div className="mt-1 font-mono text-lg text-fg">{count}</div>
-                    </div>)}
-                </div>}
-                <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) already attached. No need to open each result or confirm every page.</div>
-                {!filled.sources.length && <div className="mb-3 border border-amber/50 bg-amber/5 p-3 leading-5 text-amber">
-                  <strong className="block font-semibold">No readable, identity-matched sources were attached.</strong>
-                  <p className="mt-1 text-fg-muted">Mindprint found search results, but a result preview is not a full page scrape. The system cannot analyze it as a verified record.</p>
-                  <p className="mt-2 text-fg-muted">Pages fetched: {filled.researchStats?.retrieved ?? 0} of {filled.researchStats?.attempted ?? 0} attempted.
-                    {(filled.researchStats?.inaccessible ?? 0) > 0 && <> {filled.researchStats?.inaccessible} page(s) could not be read.</>}
-                  </p>
-                  {filled.researchStats?.extractorConfigured === false &&
-                    <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Firecrawl or the Lovable-managed Firecrawl connection before automatic source retrieval can work.</p>}
-                  <p className="mt-2">{filled.company
-                    ? "Add the person's job title, review a candidate below, or paste their public professional text."
-                    : "Missing identity detail: add the person's company or job title so Mindprint can tell them apart from people with the same name."}</p>
-                </div>}
-                {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">{filled.sources.length
-                  ? "Detailed AI synthesis is unavailable or insufficient. Retrieved source text remains available for analysis."
-                  : "Detailed AI synthesis cannot run without readable sources. No personality claims or career facts have been invented."}</p>}
-                <ul className="space-y-2">{filled.sources.map((source, i) => <li key={source.url + i} className="min-w-0 break-words">
-                  <a href={source.url} target="_blank" rel="noreferrer" className="text-fg-muted underline hover:text-amber">{source.title}</a>
-                  <span className="ml-2 text-fg-dim">· {source.excerpts.length} attributable passage(s)</span>
-                </li>)}</ul>
-                {!filled.sources.length && <p className="text-fg-muted">No corroborated page text was obtained yet. Review a candidate or provide a source directly.</p>}
-              </div>
+            {filled && (filled.ok || filled.researchStats || filled.error) && (
+              <section className="mt-3 rounded-sm border border-line px-3 py-3 text-xs" aria-label="Research results">
+                {filled.sources.length ? <>
+                  <strong className="text-sm text-fg">Research sources</strong>
+                  <ul className="mt-2 space-y-1">
+                    {filled.sources.slice(0, 3).map((source, i) => <li key={source.url + ":" + i}>
+                      <a href={source.url} target="_blank" rel="noopener noreferrer"
+                        className="break-words text-amber underline">{source.title}</a>
+                    </li>)}
+                  </ul>
+                </> : <>
+                  <p className="text-sm font-medium text-fg">Add the person's full name and company, or paste a professional statement below.</p>
+                  <p className="mt-1 text-xs text-fg-muted">A LinkedIn address alone may not expose readable professional writing.</p>
+                </>}
+                <details className="mt-3 border-t border-line pt-2 text-fg-muted">
+                  <summary className="cursor-pointer text-xs text-amber">
+                    Research diagnostics and source details
+                  </summary>
+                  <div className="mt-3 space-y-2 leading-5">
+                    {filled.error && !filled.ok && <p role="alert" className="text-amber">{filled.error}</p>}
+                    {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
+                      <p key={notice} className="border-l-2 border-amber/50 pl-2">{notice}</p>)}
+                    {filled.researchStats && <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {([
+                        ["Discovered", filled.researchStats.discovered],
+                        ["Attached", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
+                        ["Excluded", filled.researchStats.excluded ?? 0],
+                        ["Review", filled.researchStats.forReview],
+                      ] as const).map(([label, count]) =>
+                        <div key={label} className="border border-line p-2">
+                          <dt>{label}</dt><dd className="font-mono text-fg">{count}</dd>
+                        </div>)}
+                    </dl>}
+                    {filled.researchStats?.extractorConfigured === false &&
+                      <p>Page extraction is not configured. Ask the administrator to connect a retrieval service.</p>}
+                    {filled.sources.length ? <ul className="space-y-1">
+                      {filled.sources.map((source, i) => <li key={source.url + i}>
+                        <a href={source.url} target="_blank" rel="noopener noreferrer" className="break-words text-amber underline">{source.title}</a>
+                      </li>)}
+                    </ul> : <p>No identity-matched full source text was attached. Search previews are not treated as evidence.</p>}
+                  </div>
+                </details>
+              </section>
             )}
-            {filled && !filled.ok && <div className="mt-2 space-y-2 text-xs text-gold-2">
-              <p>{filled.error}</p>
-              {researchProviderNotices(filled, { includeProvider: true }).map(notice => <p key={notice}>{notice}</p>)}
-            </div>}
             {visibleCandidates.length > 0 && <details className="mt-3 rounded-sm border border-line p-3 text-xs">
               <summary className="cursor-pointer font-mono text-xs text-amber">Optional: {visibleCandidates.length} uncertain identity match(es), not added</summary>
               <p className="my-3 leading-5 text-fg-muted">These matches do not have enough corroboration to attach automatically. They are excluded from the scan unless you explicitly verify them.</p>
