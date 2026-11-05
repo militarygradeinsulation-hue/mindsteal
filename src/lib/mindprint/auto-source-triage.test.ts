@@ -179,4 +179,47 @@ describe("automatic source research", () => {
     expect(out.examined).toBe(1);
     expect(out.autoAdded).toBe(1);
   });
+
+  it("preserves publisher diversity when one domain has many high-ranking pages", async () => {
+    const samePublisher = Array.from({ length: 6 }, (_, i) => hit({
+      url: "https://portfolio.example.com/research/amy-termarsch-" + i,
+      title: "Amy TerMarsch | Amy Elizabeth Designs",
+      markdown: ("Amy TerMarsch works with Amy Elizabeth Designs. Professional design evidence lane " + i +
+        " covers projects, client decisions, operating tradeoffs, and documented work. ").repeat(3),
+    }));
+    const podcast = hit({
+      url: "https://podcasts.apple.com/us/podcast/amy-termarsch/id123456",
+      title: "Amy TerMarsch | Amy Elizabeth Designs podcast interview",
+      markdown: ("Amy TerMarsch of Amy Elizabeth Designs discusses professional projects, client decisions, design work, and business operations in this interview. ").repeat(3),
+    });
+    const independent = hit({
+      url: "https://independent.example.com/interviews/amy-termarsch",
+      title: "Amy TerMarsch | Amy Elizabeth Designs interview",
+      markdown: ("Amy TerMarsch of Amy Elizabeth Designs describes professional experience, project decisions, operating priorities, and client work in this independent interview. ").repeat(3),
+    });
+    const out = await triagePublicSources({
+      hits: [...samePublisher, podcast, independent], linkedinUrl: linkedin, name, company: employer,
+      maxDocs: 5, retrieve: async () => null,
+    });
+    const families = new Set(out.accepted.map(doc => new URL(doc.url).hostname.replace(/^www\./, "")));
+    expect(families.has("podcasts.apple.com")).toBe(true);
+    expect(families.has("independent.example.com")).toBe(true);
+    expect(families.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("collapses mirrored long-form evidence even when copies live on different domains", async () => {
+    const mirrored = ("Amy TerMarsch works with Amy Elizabeth Designs and describes professional design projects, client decisions, delivery tradeoffs, and operating priorities. ").repeat(4);
+    const unique = ("Amy TerMarsch works with Amy Elizabeth Designs and discusses a separate professional interview about leadership, project scoping, client communication, and implementation. ").repeat(4);
+    const out = await triagePublicSources({
+      hits: [
+        hit({ url: "https://first.example.com/amy-termarsch", title: "Amy TerMarsch | Amy Elizabeth Designs", markdown: mirrored }),
+        hit({ url: "https://mirror.example.net/amy-termarsch", title: "Amy TerMarsch | Amy Elizabeth Designs", markdown: mirrored }),
+        hit({ url: "https://third.example.org/amy-termarsch", title: "Amy TerMarsch | Amy Elizabeth Designs", markdown: unique }),
+      ],
+      linkedinUrl: linkedin, name, company: employer, maxDocs: 5, retrieve: async () => null,
+    });
+    expect(out.accepted).toHaveLength(2);
+    expect(out.accepted.some(doc => doc.url.includes("third.example.org"))).toBe(true);
+  });
+
 });
