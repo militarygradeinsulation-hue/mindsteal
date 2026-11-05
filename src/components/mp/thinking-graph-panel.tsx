@@ -10,6 +10,10 @@ import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display"
 
 const groups: { id: ThinkingLayer; name: string }[] = [
   { id: "thinking", name: "How they think" },
+  { id: "communication", name: "Communication" },
+  { id: "leadership", name: "Leadership" },
+  { id: "proof", name: "Proof preferences" },
+  { id: "risk", name: "Risk & change" },
   { id: "decisions", name: "Decisions" },
   { id: "trust", name: "Trust" },
   { id: "drivers", name: "Expressed drivers" },
