@@ -570,7 +570,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     const tmpColor = new THREE.Color();
 
-    const activeFocusId = hoveredNodeId || selectedNode?.id || null;
+    const activeFocusId = selectedNode?.id || null;
     const activeFocusPos = activeFocusId
       ? anatomicalNodePositions.get(activeFocusId) || null
       : null;
@@ -801,7 +801,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     visualStyle,
     isHeatmapActive,
     evaluateNeuralHeatAtPoint,
-    hoveredNodeId,
     selectedNode,
     anatomicalNodePositions,
   ]);
@@ -824,6 +823,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       }
     }
     nodeMeshesRef.current.clear();
+    connectionLinesRef.current = [];
     pulseCurvesRef.current = [];
     pulsePointsRef.current = null;
 
@@ -837,8 +837,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const activityScore = nodeActivityMap.get(node.id) ?? 0.5;
       const isCore = node.significance === 'Core';
       const isSelected = selectedNode?.id === node.id;
-      const isHovered = hoveredNodeId === node.id;
-      const isActiveTarget = isSelected || isHovered;
+      const isActiveTarget = isSelected;
       const isConnected =
         Boolean(selectedNode) &&
         (selectedNode!.connections.includes(node.id) ||
@@ -879,7 +878,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
       const sphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
       sphereMesh.position.copy(pos);
-      sphereMesh.userData = { nodeId: node.id, activityScore };
+      sphereMesh.userData = { nodeId: node.id, activityScore, baseColor: nodeHex };
       mindprintGroup.add(sphereMesh);
       nodeMeshesRef.current.set(node.id, sphereMesh);
 
@@ -947,9 +946,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         const isContextLink = (node.connectionKinds?.[targetId] ?? targetNode?.connectionKinds?.[node.id]) === 'same_source';
         const isHighlighted =
           selectedNode && (selectedNode.id === node.id || selectedNode.id === targetId);
-        const isHoveredLink =
-          hoveredNodeId && (hoveredNodeId === node.id || hoveredNodeId === targetId);
-        const isFocusLink = Boolean(isHighlighted || isHoveredLink);
+        const isFocusLink = Boolean(isHighlighted);
 
         const lineGeo = new THREE.BufferGeometry().setFromPoints([startPos, endPos]);
 
@@ -979,6 +976,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           const line = new THREE.Line(lineGeo, dashMat);
           line.computeLineDistances();
           mindprintGroup.add(line);
+          connectionLinesRef.current.push({
+            from: node.id, to: targetId, material: dashMat,
+            baseColor: dashMat.color.getHex(), baseOpacity: dashMat.opacity,
+          });
         } else {
           const solidMat = new THREE.LineBasicMaterial({
             color: linkColorHex,
@@ -993,6 +994,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           });
           const line = new THREE.Line(lineGeo, solidMat);
           mindprintGroup.add(line);
+          connectionLinesRef.current.push({
+            from: node.id, to: targetId, material: solidMat,
+            baseColor: solidMat.color.getHex(), baseOpacity: solidMat.opacity,
+          });
         }
 
         // Register animated synaptic signal pulses along active pathways
@@ -1012,7 +1017,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const pulseGeo = new THREE.BufferGeometry();
       pulseGeo.setAttribute('position', new THREE.Float32BufferAttribute(pulseStarts, 3));
       const pulseMat = new THREE.PointsMaterial({
-        color: hoveredNodeId || selectedNode ? BURNT_ORANGE_HEX : isHeatmapActive ? 0xfef08a : isLight ? 0x000000 : 0xffffff,
+        color: selectedNode ? BURNT_ORANGE_HEX : isHeatmapActive ? 0xfef08a : isLight ? 0x000000 : 0xffffff,
         size: 0.075,
         transparent: true,
         opacity: 0.95,
@@ -1027,10 +1032,31 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     nodeActivityMap,
     activeCategory,
     selectedNode,
-    hoveredNodeId,
     visualStyle,
     isHeatmapActive,
   ]);
+
+  // Highlight only existing GPU materials. No geometry disposal/rebuild on
+  // hover, even when the scene contains dozens of nodes and paths.
+  useEffect(() => {
+    const changed = new Set([priorHoveredNodeRef.current, hoveredNodeId]);
+    for (const id of changed) {
+      if (!id) continue;
+      const mesh = nodeMeshesRef.current.get(id);
+      if (!mesh) continue;
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      const hover = hoveredNodeId === id;
+      material.color.setHex(hover ? 0xea580c : mesh.userData.baseColor as number);
+      mesh.scale.setScalar(hover ? 1.25 : 1);
+    }
+    for (const link of connectionLinesRef.current) {
+      const focus = hoveredNodeId !== null &&
+        (link.from === hoveredNodeId || link.to === hoveredNodeId);
+      link.material.color.setHex(focus ? 0xea580c : link.baseColor);
+      link.material.opacity = focus ? 0.94 : link.baseOpacity;
+    }
+    priorHoveredNodeRef.current = hoveredNodeId;
+  }, [hoveredNodeId, profile, selectedNode, activeCategory, visualStyle, isHeatmapActive]);
 
   // 4. Camera controls: Zoom / Fit Graph / Reset
   useEffect(() => {
