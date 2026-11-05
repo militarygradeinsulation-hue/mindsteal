@@ -1,3 +1,4 @@
+import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { createHash } from "node:crypto";
 import { COUNCIL_ROLES, validCouncilRoles } from "./council-roles";
 import { resolveCouncilPeople, validCouncilPersonIds } from "./council-participants.server";
@@ -191,7 +192,7 @@ export async function handleReportChat(request: Request): Promise<Response> {
     fetch: run.fetch,
   });
   const result = streamText({
-    model: provider.responses("openai/gpt-6-astra"),
+    model: provider.responses(MINDPRINT_TEXT_AI_MODEL),
     abortSignal: request.signal,
     maxOutputTokens: 1500,
     system: (scope === "shared" ? subjectRoleplayInstructions(access.context.subject, access.persona ?? null) : reportChatSystemPrompt(mode) + councilPrompt + peoplePrompt +

@@ -551,6 +551,7 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         model,
+        ...(model === "openai/gpt-6-luna" ? { reasoning_effort: "none" } : {}),
         messages: [
           {
             role: "system",
@@ -787,9 +788,11 @@ For TOUCHPOINT_PLAN (CRITICAL — this populates the rep's calendar with fully-w
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     // Keep total AI budget below the edge wall-clock. If the gateway is slow,
     // return the deterministic scan instead of letting the tool hang/fail.
+    // Lowest-cost Lovable text model first; more expensive fallback only if
+    // the budget model fails, so an executive report is not silently blank.
     const models: Array<{ id: string; timeoutMs: number }> = [
-      { id: "google/gemini-2.5-flash", timeoutMs: 25_000 },
-      { id: "google/gemini-3-flash-preview", timeoutMs: 20_000 },
+      { id: "openai/gpt-6-luna", timeoutMs: 25_000 },
+      { id: "google/gemini-2.5-flash", timeoutMs: 20_000 },
     ];
     let aiResponse: Response | null = null;
     let lastErrText = "";

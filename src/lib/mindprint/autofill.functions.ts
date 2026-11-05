@@ -1,3 +1,4 @@
+import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { createServerFn } from "@tanstack/react-start";
 import { discoverLinkedInFootprint, discoverProfessionalSources } from "./professional-source-search.server";
 import { z } from "zod";
@@ -126,7 +127,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
     method: "POST",
     headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
     body: JSON.stringify({
-      model: "openai/gpt-6-astra", stream: true, store: false,
+      model: MINDPRINT_TEXT_AI_MODEL, stream: true, store: false,
       reasoning: { effort: "low", summary: "auto" }, include: ["reasoning.encrypted_content"],
       instructions, input: corpus,
       text: { format: { type: "json_schema", name: "dossier", strict: true, schema: SCHEMA } },

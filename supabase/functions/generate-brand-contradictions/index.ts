@@ -165,7 +165,8 @@ RULES:
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "openai/gpt-6-luna",
+        reasoning_effort: "none",
         messages: [
           { role: "system", content: "You are a brand perception analyst. Return only valid JSON, no markdown fences." },
           { role: "user", content: prompt },

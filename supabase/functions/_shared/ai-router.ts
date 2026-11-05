@@ -3,8 +3,8 @@
 // `fetch("https://ai.gateway.lovable.dev/v1/chat/completions", ...)` calls.
 //
 // Tier -> model mapping (per Joseph, per plan):
-//   "bulk"  -> claude-haiku-4-5-20251001   (Lovable fallback: google/gemini-2.5-flash)
-//   "heavy" -> grok-4.3                    (Lovable fallback: openai/gpt-5.5 / gemini-2.5-pro)
+//   "bulk"  -> claude-haiku-4-5-20251001   (Lovable fallback: openai/gpt-6-luna)
+//   "heavy" -> grok-4.3                    (Lovable fallback: openai/gpt-6-luna)
 //
 // Env vars:
 //   ABACUS_ROUTELLM_API_KEY  (required for savings; missing key -> straight to Lovable)
@@ -34,11 +34,10 @@ const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 const LOVABLE_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
 const MODEL_MAP: Record<AiTier, { abacus: string; openai: string; lovable: string }> = {
-  bulk:  { abacus: "claude-haiku-4-5-20251001", openai: "gpt-4o-mini", lovable: "google/gemini-2.5-flash" },
-  // Heavy used to fall back to gemini-2.5-pro. Pro is a reasoning model: it
-  // burns thinking tokens against max_tokens and routinely takes 20s+, which
-  // blanked out whole Golden Reports. Flash returns real content in time.
-  heavy: { abacus: "grok-4.3",                  openai: "gpt-4o",      lovable: "google/gemini-2.5-flash" },
+  bulk:  { abacus: "claude-haiku-4-5-20251001", openai: "gpt-4o-mini", lovable: "openai/gpt-6-luna" },
+  // Explicit low-cost Lovable fallback for complex reports as requested.
+  // Golden Report still validates outputs and retains deterministic fallbacks.
+  heavy: { abacus: "grok-4.3",                  openai: "gpt-4o",      lovable: "openai/gpt-6-luna" },
 };
 
 
@@ -111,6 +110,7 @@ function buildBody(model: string, opts: RoutedChatOptions) {
   return {
     model,
     messages: opts.messages,
+    ...(model === "openai/gpt-6-luna" ? { reasoning_effort: "none" } : {}),
     ...(opts.temperature !== undefined && !newGen ? { temperature: opts.temperature } : {}),
     ...(opts.max_tokens !== undefined
       ? (newGen ? { max_completion_tokens: opts.max_tokens } : { max_tokens: opts.max_tokens })
