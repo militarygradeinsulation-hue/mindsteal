@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { discoverProfessionalSources } from "./professional-source-search.server";
+import { discoverLinkedInFootprint, discoverProfessionalSources } from "./professional-source-search.server";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
@@ -9,7 +9,7 @@ import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
 import {
   createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary,
-  searchPublicResearch as search, readableResearchPage as readablePage,
+  readableResearchPage as readablePage,
   retrievePublicResearchPage, retrievePublicResearchText,
   type PublicResearchHit as Hit, type PublicResearchProviderState,
 } from "./public-research-provider.server";
@@ -22,7 +22,6 @@ const unreadableSocialHost = (url: string): boolean => {
   catch { return false; }
 };
 import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./public-search-candidates";
-import { googleProfessionalSearch, googleSourceSearchConfigured } from "./google-public-search.server";
 
 export type AutofillSource = { url: string; title: string; kind: "linkedin" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
 export type AutofillResult = {
@@ -176,57 +175,33 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     });
     if (!extractorConfigured) return providerFailure(
       "Connect Firecrawl or Lovable's Firecrawl connection to scan public sources.");
-    // Fetch the submitted profile independently of search indexing and before
-    // requiring a full name. Compact LinkedIn handles are not names.
+    // LinkedIn may block direct scraping, so use Lovable/Firecrawl search as
+    // the primary identity/discovery layer and treat direct profile retrieval
+    // as supplemental evidence only.
     if (slug) data.url = "https://www.linkedin.com/in/" + slug;
-    const directProfile = slug ? await retrievePublicResearchPage(data.url, ring) : null;
-    let exactIdentityHit: Hit | null = null;
-    let identityQueries = 0;
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
-    const googleSeed = slug && googleSourceSearchConfigured()
-      ? await googleProfessionalSearch(suppliedName || slugName, hint.company ?? "", slug).catch(() => ({ hits: [], requests: 0 }))
-      : { hits: [] as Hit[], requests: 0 };
-    const googleExact = slug ? googleSeed.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined;
-    exactIdentityHit = googleExact ?? exactIdentityHit;
+    const [directProfile, footprint] = await Promise.all([
+      slug ? retrievePublicResearchPage(data.url, ring) : Promise.resolve(null),
+      slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
+        : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
+    ]);
+    let identityQueries = footprint.requests;
+    let exactIdentityHit: Hit | null = slug
+      ? footprint.hits.find(hit => linkedInProfileSlug(hit.url) === slug) ?? null
+      : null;
     let identityName = suppliedName ||
-      exactProfileName(directProfile?.title, directProfile?.markdown) ||
-      exactProfileName(googleExact?.title, googleExact?.description) || "";
-    // Search the exact submitted LinkedIn URL as a web query. This recreates
-    // the reliable "paste the LinkedIn URL into Google" behavior without
-    // depending on LinkedIn allowing its profile page to be scraped.
-    if (slug && (!directProfile || !identityNameUsable(identityName)) && publicResearchSearchConfigured(ring)) {
-      const canonicalProfile = "https://www.linkedin.com/in/" + slug;
-      identityQueries++;
-      let exactSearch = await search('"' + canonicalProfile + '"', ring, 5, true);
-      exactIdentityHit = exactSearch.find(hit => linkedInProfileSlug(hit.url) === slug) ?? exactIdentityHit;
-      if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown || exactIdentityHit?.description);
-      // Search engines occasionally omit the protocol form. Keep the older
-      // site query only as a fallback when the pasted-URL query returns no
-      // exact LinkedIn result or usable displayed name.
-      if (!exactIdentityHit || !identityNameUsable(identityName)) {
-        identityQueries++;
-        exactSearch = await search('site:linkedin.com/in/ "' + slug + '"', ring, 5, true);
-        exactIdentityHit = exactSearch.find(hit => linkedInProfileSlug(hit.url) === slug) ?? exactIdentityHit;
-        if (!identityNameUsable(identityName)) identityName = exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown || exactIdentityHit?.description);
-      }
-    }
-    // Opaque handles can still be resolved without guessing when an external
-    // public page literally links to the exact submitted LinkedIn URL and its
-    // title/body agree on one full name. Conflicting names leave the identity
-    // unresolved and the guardrail remains in place.
-    if (slug && !identityNameUsable(identityName) && publicResearchSearchConfigured(ring)) {
-      identityQueries++;
-      // Recreate the reliable "paste the LinkedIn URL into web search" flow:
-      // search the exact canonical URL first, then the domain/path form. This
-      // does not depend on LinkedIn allowing its page to be scraped.
-      let referenceSearch = await search('"linkedin.com/in/' + slug + '"', ring, 8, true);
-      if (Array.isArray(referenceSearch)) {
-        const names = Array.from(new Set(referenceSearch
-          .map(hit => nameFromExactLinkedInReference(hit, slug))
-          .filter(identityNameUsable)));
-        if (names.length === 1) identityName = names[0]!;
-      }
+      exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown || exactIdentityHit?.description) ||
+      exactProfileName(directProfile?.title, directProfile?.markdown) || "";
+
+    // If the exact LinkedIn result exposes only an opaque handle, an external
+    // page that literally links to that profile can resolve the displayed
+    // identity without guessing.
+    if (slug && !identityNameUsable(identityName)) {
+      const names = Array.from(new Set(footprint.hits
+        .map(hit => nameFromExactLinkedInReference(hit, slug))
+        .filter(identityNameUsable)));
+      if (names.length === 1) identityName = names[0]!;
     }
     if (!suppliedName && identityName) identityName = completeTruncatedName(identityName, slug);
     identityName ||= identityNameUsable(slugName) ? slugName : "";
@@ -242,6 +217,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     if (identityRoleCompany) {
       titleResolvedRole = identityRoleCompany[1]!.trim();
       if (!company) company = identityRoleCompany[2]!.trim();
+    } else if (/\.[a-z]{2,}$/i.test(identityTail)) {
+      if (!company) company = identityTail;
+      titleResolvedRole = "";
     } else titleResolvedRole = identityTail;
     // An exact identity search may return the full profile after direct
     // retrieval returned a preview. Preserve that body even without a name.
@@ -267,20 +245,13 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     }
 
     const t0 = Date.now();
-    // Use the same Firecrawl/Lovable credential state for discovery and reads.
-    // Search results are leads; identity corroboration still gates evidence.
-    const [discovery, googleNamed] = await Promise.all([
-      discoverProfessionalSources(person, company, ring).catch(() => ({
-        hits: [], requests: 0, provider: "none" as const,
-      })),
-      googleSourceSearchConfigured()
-        ? googleProfessionalSearch(person, company, slug).catch(() => ({ hits: [], requests: 0 }))
-        : Promise.resolve({ hits: [] as Hit[], requests: 0 }),
-    ]);
-    const googleHits: Hit[] = [...googleSeed.hits, ...googleNamed.hits].map(hit => ({ ...hit }));
-    const googleUrls = new Set(googleHits.map(hit => publicResearchUrl(hit.url)).filter(Boolean));
+    // Keep the entire scan on the same Lovable-managed Firecrawl credential
+    // state: profile footprint first, then broad name/company research.
+    const discovery = await discoverProfessionalSources(person, company, ring).catch(() => ({
+      hits: [], requests: 0, provider: "none" as const,
+    }));
     const exactListing = exactIdentityHit ??
-      (slug ? googleHits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined) ??
+      (slug ? footprint.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined) ??
       (slug ? discovery.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined);
     const profilePage = richestProfilePage(resolvedProfile, exactListing);
     const profileHit: Hit | undefined = slug ? {
@@ -294,10 +265,10 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const parts = (own?.title ?? "").replace(/\|\s*LinkedIn.*/i, "")
       .split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const searchName = person;
-    console.log("[autofill] discovery " + (Date.now() - t0) + "ms, firecrawlHits=" + discovery.hits.length + ", googleHits=" + googleHits.length + ", queries=" + (discovery.requests + googleSeed.requests + googleNamed.requests));
+    console.log("[autofill] Lovable/Firecrawl discovery " + (Date.now() - t0) + "ms, footprintHits=" + footprint.hits.length + ", broadHits=" + discovery.hits.length + ", queries=" + (footprint.requests + discovery.requests));
     const allHits = [
       ...liHits,
-      ...googleHits,
+      ...footprint.hits,
       ...discovery.hits,
     ].map(hit => {
       // Keep the richest validated exact-profile body. A provider can return a
@@ -337,7 +308,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
         title: (h.title || "Uncertain public page").slice(0, 160),
         snippet: (h.description || "").slice(0, 300),
         platform: platformForPublicUrl(h.url) || "Web",
-        provider: googleUrls.has(publicResearchUrl(h.url)) ? "google" as const : "firecrawl" as const,
+        provider: "firecrawl" as const,
         identityStatus: "unverified" as const,
       }));
     const docs = triage.accepted.map(d => ({
@@ -350,7 +321,7 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
       attributed: docs.length,
       forReview: candidates.length,
       analyzed: docs.length,
-      queries: discovery.requests + googleSeed.requests + googleNamed.requests + identityQueries,
+      queries: discovery.requests + identityQueries,
       autoAdded: triage.autoAdded,
       excluded: triage.excluded,
       retrieved: triage.retrieved + Number(!!directProfile && !profileAttemptCountedByTriage),

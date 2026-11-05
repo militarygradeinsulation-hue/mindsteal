@@ -4,7 +4,7 @@ const provider = vi.hoisted(() => ({ search: vi.fn(), available: vi.fn() }));
 vi.mock("./public-research-provider.server", () => ({
   searchPublicResearch: provider.search, publicResearchSearchAvailable: provider.available,
 }));
-import { discoveryQueries, discoverProfessionalSources } from "./professional-source-search.server";
+import { discoveryQueries, discoverLinkedInFootprint, discoverProfessionalSources, linkedInFootprintQueries } from "./professional-source-search.server";
 import type { PublicResearchProviderState } from "./public-research-provider.server";
 
 const state = (): PublicResearchProviderState => ({ diagnostics: [] });
@@ -16,14 +16,39 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("Firecrawl and Lovable professional discovery", () => {
-  it("preserves all twelve research lanes and requires a usable name", () => {
+  it("searches the exact LinkedIn URL, profile handle, posts, backlinks and handle footprint", () => {
+    const queries = linkedInFootprintQueries("claytontcwhite");
+    expect(queries).toHaveLength(6);
+    expect(queries).toContain('"https://www.linkedin.com/in/claytontcwhite"');
+    expect(queries).toContain('site:linkedin.com/in/ "claytontcwhite"');
+    expect(queries).toContain('site:linkedin.com/posts/ "claytontcwhite"');
+    expect(queries.some(query => query.includes('"linkedin.com/in/claytontcwhite" -site:linkedin.com'))).toBe(true);
+    expect(queries.some(query => query.includes('"claytontcwhite" LinkedIn'))).toBe(true);
+  });
+
+  it("uses the same Lovable/Firecrawl state for LinkedIn footprint discovery", async () => {
+    provider.search.mockResolvedValue([
+      { url: "https://www.linkedin.com/in/claytontcwhite", title: "Clayton T.C. White - Mfr.io | LinkedIn" },
+      { url: "https://www.linkedin.com/posts/claytontcwhite_example-activity-123", title: "Clayton T.C. White posted" },
+    ]);
+    const ring = state();
+    const result = await discoverLinkedInFootprint("claytontcwhite", ring);
+    expect(result).toMatchObject({ requests: 6, provider: "firecrawl" });
+    expect(result.hits.some(hit => hit.url.includes("/in/claytontcwhite"))).toBe(true);
+    expect(result.hits.some(hit => hit.url.includes("/posts/claytontcwhite_"))).toBe(true);
+    for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
+  });
+
+  it("preserves all fourteen research lanes and requires a usable name", () => {
     const queries = discoveryQueries("Jane Example", "Example Works");
-    expect(queries).toHaveLength(12);
+    expect(queries).toHaveLength(14);
     expect(queries.every(query => query.includes('"Jane Example"'))).toBe(true);
     expect(queries.some(query => query.includes("education university"))).toBe(true);
     expect(queries.some(query => query.includes("professional experience"))).toBe(true);
     expect(queries.some(query => query.includes("interview podcast"))).toBe(true);
     expect(queries.some(query => query.includes("books publications"))).toBe(true);
+    expect(queries.some(query => query.includes("site:linkedin.com/posts"))).toBe(true);
+    expect(queries.some(query => query.includes("site:youtube.com") && query.includes("site:instagram.com"))).toBe(true);
     expect(discoveryQueries("Profile holder", "Example Works")).toEqual([]);
   });
 
@@ -37,7 +62,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     });
     const ring = state();
     const result = await discoverProfessionalSources("Jane Concurrency", "Example Works", ring);
-    expect(result).toMatchObject({ requests: 12, provider: "firecrawl" });
+    expect(result).toMatchObject({ requests: 14, provider: "firecrawl" });
     expect(result.hits).toHaveLength(1);
     expect(peak).toBe(4);
     for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
@@ -68,9 +93,9 @@ describe("Firecrawl and Lovable professional discovery", () => {
     const cached = await discoverProfessionalSources("Jane Cache", "Example Works", state());
     expect(cached.requests).toBe(0);
     expect(cached.hits[0].title).toBe("Jane Cache");
-    expect(provider.search).toHaveBeenCalledTimes(12);
+    expect(provider.search).toHaveBeenCalledTimes(14);
     vi.setSystemTime(Date.now() + 16 * 60 * 1000);
-    expect((await discoverProfessionalSources("Jane Cache", "Example Works", state())).requests).toBe(12);
+    expect((await discoverProfessionalSources("Jane Cache", "Example Works", state())).requests).toBe(14);
   });
 
   it("does not cache an empty result or let a single failed lane abort successful lanes", async () => {
@@ -78,9 +103,9 @@ describe("Firecrawl and Lovable professional discovery", () => {
     provider.search.mockRejectedValueOnce(new Error("temporary upstream failure"));
     provider.search.mockResolvedValue([{ url: "https://example.org/jane-retry", title: "Jane Retry" }]);
     const retry = await discoverProfessionalSources("Jane Retry", "Example Works", state());
-    expect(retry.requests).toBe(12);
+    expect(retry.requests).toBe(14);
     expect(retry.hits).toHaveLength(1);
-    expect(provider.search).toHaveBeenCalledTimes(24);
+    expect(provider.search).toHaveBeenCalledTimes(28);
   });
 
   it("stops scheduling additional lanes after the allowed credentials become unavailable", async () => {
@@ -105,14 +130,14 @@ describe("Firecrawl and Lovable professional discovery", () => {
     expect(provider.search).not.toHaveBeenCalled();
   });
 
-  it("bounds broad discovery at 110 distinct candidate URLs", async () => {
+  it("bounds broad discovery at 130 distinct candidate URLs", async () => {
     let round = 0;
     provider.search.mockImplementation(async () => {
       const lane = round++;
       return Array.from({ length: 10 }, (_, index) => ({ url: `https://example.org/jane-breadth/${lane}/${index}` }));
     });
     const result = await discoverProfessionalSources("Jane Breadth", "Example Works", state());
-    expect(result.hits).toHaveLength(110);
-    expect(result.requests).toBe(12);
+    expect(result.hits).toHaveLength(130);
+    expect(result.requests).toBe(14);
   });
 });

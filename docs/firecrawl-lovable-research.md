@@ -5,8 +5,10 @@
 Public URL discovery and page extraction use the shared server-side provider in
 `src/lib/mindprint/public-research-provider.server.ts`. The provider sends
 authenticated requests to Firecrawl's `/v2/search` and `/v2/scrape` endpoints.
-It uses the same credential state throughout one scan, including exact-profile
-retrieval, identity search, broad discovery and targeted page extraction.
+It uses the same credential state throughout one scan, including exact-URL
+identity discovery, LinkedIn-handle/post discovery, broad name/company research
+and targeted page extraction. LinkedIn page retrieval is supplemental; the scan
+does not depend on LinkedIn allowing direct scraping.
 
 Configure the applicable server-side secrets in the project's backend host:
 
@@ -30,39 +32,41 @@ credential unavailable for the rest of the scan. When every credential is
 unavailable, discovery stops scheduling additional queries. Successful fallback
 depends on the remaining connection's own allowance and permissions.
 
-The removed Brave, Google Custom Search, Aetheris Crawl and Jina adapters are no
-longer active provider paths. Their old server variables are not read by the
-research pipeline. No separate crawler service is required by this configuration.
+Brave, Google Custom Search, Aetheris Crawl and Jina are not active provider
+paths. Their old server variables are not read by the research pipeline. The
+runtime research stack is Lovable-managed Firecrawl for discovery/retrieval plus
+the Lovable AI gateway for synthesis. No separate search API is required.
 
 ## Research flow and bounds
 
-1. When a LinkedIn URL is supplied, retrieve that exact profile through the
-   shared provider before requiring a full name. A literal profile body can
-   supply explicit education and employment facts even when AI analysis is
-   unavailable. An unresolved identity does not trigger unrelated name searches.
-2. When a reliable professional name is available, run the twelve query lanes
-   in `professional-source-search.server.ts`: biographies, interviews,
-   publications, career, education, employment, writing, speaking, alumni,
-   advisory work, news and books. Each lane requests up to ten results, with at
-   most four lanes running concurrently and 110 distinct candidate URLs retained.
-3. Search alone does not promote a snippet into evidence. Triage retrieves
-   relevant candidate pages, checks identity corroboration and keeps bounded
-   source text. A scan targets at most 20 additional page retrievals and 35
-   accepted source documents. Each retained page body is bounded at 24,000
-   characters.
-4. Positive broad-discovery results are cached for 15 minutes within a live
-   server instance. Empty results and provider failures are not cached. Cached
-   results are copied before being returned and are only served while an
-   allowed configured credential remains available.
-5. Structured analysis uses the existing Lovable AI gateway when configured.
-   Explicit facts recovered from the exact submitted profile remain available
-   when synthesis fails. Saved professional facts and their supporting source
-   URLs are preserved across a partial refresh of the same person.
+1. When a LinkedIn URL is supplied, canonicalize the profile handle and run six
+   Lovable/Firecrawl footprint searches: the exact profile URL, the /in/
+   handle, the /posts/ handle, exact-profile backlinks, a handle+LinkedIn
+   query, and a handle-focused professional-web query. Direct LinkedIn scraping
+   runs only as supplemental evidence and may fail without stopping discovery.
+2. Use the exact profile search result or an exact-profile-linked public page to
+   resolve the displayed identity. Once a reliable professional name exists,
+   run the twelve broad query lanes in professional-source-search.server.ts:
+   biographies, interviews, publications, career, education, employment,
+   writing, speaking, alumni, advisory work, news and books.
+3. Firecrawl search requests ask for Markdown directly. Readable result text can
+   enter triage immediately; otherwise triage attempts bounded page retrieval.
+   Strongly attributed search excerpts may remain as factual background when a
+   page is blocked, but they are not behavioral/personality evidence.
+4. A scan targets at most 20 additional page retrievals and retains up to 35
+   attributed source documents. Each retained page body is bounded at 24,000
+   characters. Exact-account LinkedIn post URLs are recognized from the
+   submitted profile slug even when the post page itself is blocked.
+5. Positive broad-discovery results are cached for 15 minutes and LinkedIn
+   footprint results for 10 minutes within a live server instance. Empty results
+   and provider failures are not cached.
+6. Structured analysis uses the Lovable AI gateway after attributable documents
+   are available. Explicit professional facts and source URLs survive a partial
+   refresh even when synthesis is unavailable.
 
-Exact-profile identity searches and credential fallback attempts are separate
-from the twelve broad discovery lanes. Scan statistics count dispatched query
+Footprint queries, broad-discovery lanes and credential fallback attempts all
+share the same Firecrawl provider state. Scan statistics count dispatched query
 lanes; provider diagnostics count actual Firecrawl transport attempts.
-
 ## Missing profile content and diagnostics
 
 Firecrawl can return a provider record for a LinkedIn URL. Its provider label

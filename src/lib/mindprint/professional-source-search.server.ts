@@ -24,6 +24,22 @@ export function discoveryQueries(name: string, company: string): string[] {
     person + " nonprofit board advisor leadership projects",
     person + " news interview press company history",
     person + " books publications lectures presentations",
+    person + org + " site:linkedin.com/posts",
+    person + org + " (site:youtube.com OR site:instagram.com OR site:medium.com OR site:substack.com OR site:x.com)",
+  ];
+}
+
+export function linkedInFootprintQueries(slug: string): string[] {
+  const handle = clean(slug);
+  if (!handle) return [];
+  const canonical = "https://www.linkedin.com/in/" + handle;
+  return [
+    '"' + canonical + '"',
+    'site:linkedin.com/in/ "' + handle + '"',
+    'site:linkedin.com/posts/ "' + handle + '"',
+    '"linkedin.com/in/' + handle + '" -site:linkedin.com',
+    '"' + handle + '" LinkedIn',
+    '"' + handle + '" interview OR podcast OR article OR company',
   ];
 }
 
@@ -35,6 +51,48 @@ const safeHit = (raw: PublicResearchHit): PublicResearchHit | null => {
     ...(raw.markdown ? { markdown: raw.markdown.slice(0, 24000) } : {}) };
 };
 const cache = new Map<string, { time: number; hits: PublicResearchHit[] }>();
+const footprintCache = new Map<string, { time: number; hits: PublicResearchHit[] }>();
+
+
+export async function discoverLinkedInFootprint(
+  slug: string, state: PublicResearchProviderState,
+): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
+  const queries = linkedInFootprintQueries(slug);
+  if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
+  const cacheKey = slug.toLowerCase().trim();
+  const saved = footprintCache.get(cacheKey);
+  if (saved && Date.now() - saved.time < 10 * 60 * 1000) {
+    return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };
+  }
+
+  const rounds: PublicResearchHit[][] = new Array(queries.length);
+  let next = 0, requests = 0;
+  await Promise.all(Array.from({ length: Math.min(3, queries.length) }, async () => {
+    for (;;) {
+      if (!publicResearchSearchAvailable(state)) return;
+      const index = next++;
+      if (index >= queries.length) return;
+      requests++;
+      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, true); }
+      catch { rounds[index] = []; }
+    }
+  }));
+
+  const found = new Map<string, PublicResearchHit>();
+  for (const hit of rounds.flatMap(hits => hits ?? [])) {
+    const safe = safeHit(hit);
+    if (!safe) continue;
+    const previous = found.get(safe.url);
+    if (!previous || (safe.markdown?.length ?? 0) > (previous.markdown?.length ?? 0) ||
+      (safe.description?.length ?? 0) > (previous.description?.length ?? 0)) {
+      found.set(safe.url, safe);
+    }
+  }
+  const hits = [...found.values()].slice(0, 60);
+  if (hits.length) footprintCache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
+  if (footprintCache.size > 100) footprintCache.delete(footprintCache.keys().next().value!);
+  return { hits, requests, provider: "firecrawl" };
+}
 
 /** Keep every professional research lane on the shared Firecrawl/Lovable
  * credential chain. Search finds candidates; triage retrieves relevant pages. */
@@ -71,7 +129,7 @@ export async function discoverProfessionalSources(
     const previous = found.get(safe.url);
     if (!previous || (safe.markdown?.length ?? 0) > (previous.markdown?.length ?? 0)) found.set(safe.url, safe);
   }
-  const hits = [...found.values()].slice(0, 110);
+  const hits = [...found.values()].slice(0, 130);
   // Do not turn an upstream outage or empty response into a cached blank scan.
   if (hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
