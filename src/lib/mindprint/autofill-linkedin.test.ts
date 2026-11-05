@@ -43,6 +43,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("LinkedIn enrichment regression", () => {
   it("does not count the deliberately skipped LinkedIn URL as an unreadable page when enrichment is off", async () => {
     vi.stubEnv("LINKEDIN_PROFILE_ENRICHMENT", "off");
+    vi.stubEnv("LOVABLE_API_KEY", "test-ai-key");
     vi.mocked(discoverLinkedInFootprint).mockResolvedValueOnce({
       hits: [{
         url,
