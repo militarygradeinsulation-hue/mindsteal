@@ -1,4 +1,5 @@
 import { sanitizeCouncilMemories } from "./council-memory";
+import { mergeResumeStudio, sanitizeResumeStudio } from "./resume-studio";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
 import { mergeReports } from "./reports";
@@ -41,6 +42,7 @@ export function hydrateSavedState(value: unknown): AppState {
     notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
     councilMemories: sanitizeCouncilMemories(saved.councilMemories),
     relationships: sanitizeRelationships(saved.relationships),
+    resumeStudio: sanitizeResumeStudio(saved.resumeStudio),
     companyWorkspaces: sanitizeCompanyWorkspaces(saved.companyWorkspaces),
   };
 }
@@ -57,6 +59,7 @@ export function mergeSavedState(value: unknown, local: AppState): AppState {
   next.councilMemories = sanitizeCouncilMemories(next.councilMemories).slice(-120);
   next.relationships = sanitizeRelationships(next.relationships);
   next.companyWorkspaces = mergeCompanyWorkspaces(remote.companyWorkspaces, local.companyWorkspaces);
+  next.resumeStudio = mergeResumeStudio(remote.resumeStudio, local.resumeStudio);
   next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
   return next;
 }
