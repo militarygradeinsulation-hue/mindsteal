@@ -18,6 +18,7 @@ import { QuickReportBody } from "@/components/mp/quick-report";
 import { ReportAssistant } from "@/components/mp/report-assistant";
 import { ShareToLinkedIn } from "@/components/mp/linkedin-actions";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
+import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
@@ -455,6 +456,8 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
             {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
+
+          {!quick && <ResearchReadinessPanel mp={mp} />}
 
           <AnalysisPipelinePage mp={mp} model={m} report={rep} />
 
