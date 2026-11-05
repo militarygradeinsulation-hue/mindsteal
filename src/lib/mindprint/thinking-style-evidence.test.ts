@@ -49,7 +49,11 @@ describe("Thinking style / Why / Source focused reports", () => {
     const bad = person([source("a", textA)], [
       evidence("wrong", "a", "This text is not in the actual published source and should not count.", ["think.analytical"]),
     ]);
-    expect(thinkingStyleFindings(bad, buildModel(bad))).toEqual([]);
+    const rows = thinkingStyleFindings(bad, buildModel(bad));
+    // buildModel can independently recover valid quotations from saved source
+    // text. It must not promote a fabricated submitted excerpt into findings.
+    expect(rows.every(row => row.why === textA)).toBe(true);
+    expect(rows.some(row => row.why.includes("This text is not in"))).toBe(false);
   });
   it("does not present inferred records as observed quotations", () => {
     const mp = person([source("a", textA)], [evidence("guess", "a", textA, ["think.analytical"], "inferred")]);
