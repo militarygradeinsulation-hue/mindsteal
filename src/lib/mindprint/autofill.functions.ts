@@ -186,6 +186,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     if (slug) data.url = "https://www.linkedin.com/in/" + slug;
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
+    const profileReadEnabled = !!slug && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on";
     const [directProfile, footprint] = await Promise.all([
       // One bounded attempt: refused for free (0 credits) without an
       // enrichment provider, and never disables the key. Identity still
@@ -193,7 +194,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // The LinkedIn URL is an identity/search seed. Direct profile
       // enrichment is never attempted or required; indexed results suffice.
       // Paid enrichment is opt-in only (LINKEDIN_PROFILE_ENRICHMENT=on).
-      slug && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on" ? retrievePublicResearchPage(data.url, ring)
+      profileReadEnabled ? retrievePublicResearchPage(data.url, ring)
         : Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
       slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
@@ -251,8 +252,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         searched: 1, dossier: factualDossier([{ url: data.url, title: profile.title, text }]),
         photoUrl: profile.photoUrl ?? directProfile?.photoUrl ?? exactIdentityHit?.photoUrl ?? null, candidates: [],
         researchStats: { discovered: 1, attributed: 1, forReview: 0, analyzed: 0,
-          queries: identityQueries, autoAdded: 1, excluded: 0, attempted: 1,
-          retrieved: 0, inaccessible: 0, extractorConfigured,
+          queries: identityQueries, autoAdded: 1, excluded: 0, attempted: Number(profileReadEnabled),
+          retrieved: Number(!!directProfile), inaccessible: Number(profileReadEnabled && !directProfile), extractorConfigured,
           providerSummary: publicResearchProviderSummary(ring) },
       };
       return providerFailure("Public search results did not show this person's full name. Add their name and company to research the right person; no unrelated identities were assumed.", 0, identityQueries);
@@ -349,8 +350,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       autoAdded: triage.autoAdded,
       excluded: triage.excluded,
       retrieved: triage.retrieved + Number(!!directProfile && !profileAttemptCountedByTriage),
-      inaccessible: triage.inaccessible,
-      attempted: triage.attempted + Number(!!directProfile && !profileAttemptCountedByTriage),
+      inaccessible: triage.inaccessible + Number(profileReadEnabled && !directProfile && !profileAttemptCountedByTriage),
+      attempted: triage.attempted + Number(profileReadEnabled && !profileAttemptCountedByTriage),
       searchExcerpts: triage.searchExcerpts,
       extractorConfigured,
       providerSummary: publicResearchProviderSummary(ring),

@@ -328,7 +328,7 @@ Example Company
         : response({ data: { web: [] } })));
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("reliable full name");
+    expect(result.error).toContain("full name");
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 
@@ -407,7 +407,7 @@ describe("namesake guard", () => {
     ], requests: 1, provider: "firecrawl" });
     const result = await runPublicSourceEnrichment("https://www.linkedin.com/in/emily-jamison-908b5a4/", {});
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Add the person's company");
+    expect(result.error).toContain("Add their company or job title");
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 });
