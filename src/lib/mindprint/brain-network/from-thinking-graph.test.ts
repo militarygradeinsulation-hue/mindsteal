@@ -30,7 +30,7 @@ describe("Brain source-to-Mindprint adapter", () => {
     expect(mapped.profile.nodes[0].significance).toBe("Core");
     expect(mapped.profile.nodes[0].connections).toEqual([]);
     expect(mapped.countedLinks).toBe(0);
-    expect(mapped.profile.coreOverview).toMatch(/No attributable evidence/i);
+    expect(mapped.profile.coreOverview).toMatch(/Add a professional interview/i);
   });
 
   it("includes only evidence-cited links, symmetric and matched to the person's own scan", () => {
