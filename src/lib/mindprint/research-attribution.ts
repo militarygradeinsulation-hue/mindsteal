@@ -6,7 +6,7 @@
 import { citesExactLinkedInProfile, linkedInPostBelongsToProfile, linkedInProfileSlug, normalizedPassage } from "./public-source-discovery";
 
 export type ResearchHit = { url: string; title?: string; description?: string; markdown?: string };
-export type ResearchAttribution = "exact_linkedin" | "linkedin_post" | "links_exact_linkedin" | "name_and_company" | "name_and_url";
+export type ResearchAttribution = "exact_linkedin" | "linkedin_post" | "links_exact_linkedin" | "name_and_company" | "name_and_url" | "editorial_biography";
 export type ResearchDocument = {
   url: string; title: string; text: string; attribution: ResearchAttribution; score: number;
   evidenceClass?: "page" | "search_excerpt";
@@ -148,6 +148,16 @@ export function classifyResearchHit(
     text.length >= 170
   ) {
     attribution = "name_and_url"; score = 60;
+  } else if (
+    usableProfessionalName(name) &&
+    phrase(title, name) &&
+    /\\b(bio(?:graphy)?|profile|interview|podcast|publisher|magazine|founder|about|feature|spotlight)\\b/i.test(title + " " + new URL(url).pathname) &&
+    phrase(text.slice(0, 1800), name) &&
+    text.length >= 350 &&
+    !/\\b(directory|roster|search results|people search|lookup|attendees|participants)\\b/i.test(title)
+  ) {
+    // An editorial biography is attributable context, not proof of authorship.
+    attribution = "editorial_biography"; score = 55;
   } else return null;
   return { url, title, text, attribution, score, evidenceClass: "page" };
 }
