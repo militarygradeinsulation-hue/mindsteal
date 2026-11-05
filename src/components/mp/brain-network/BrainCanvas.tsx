@@ -141,6 +141,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   };
 
   const [showLabels, setShowLabels] = useState<boolean>(true);
+  const [showAllLabels, setShowAllLabels] = useState(false);
+  const showAllLabelsRef = useRef(showAllLabels);
+  showAllLabelsRef.current = showAllLabels;
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const hoveredNodeIdRef = useRef<string | null>(null);
   const hoverClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -438,11 +441,17 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
+      if (!w || !h) return;
       cameraRef.current.aspect = w / h;
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
     window.addEventListener('resize', handleResize);
+    // Expanding the Brain changes its container width without firing a window
+    // resize event. Refit WebGL to the element itself.
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(handleResize) : null;
+    if (container) resizeObserver?.observe(container);
 
     const projVec = new THREE.Vector3();
     let frameId = 0;
@@ -520,6 +529,32 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
             visible: projVec.z < 1.0 && sx > 20 && sx < w - 20 && sy > 40 && sy < h - 40,
           });
         });
+        if (!showAllLabelsRef.current) {
+          // Prioritize the inspected node and the thinking core, then keep a
+          // readable sample of labels. All other 3D dots stay visible/clickable.
+          const ordered = nextLabels.filter(item => item.visible).sort((a, b) => {
+            const priority = (item: ProjectedLabel) =>
+              (item.id === hoveredNodeIdRef.current ? 100 : 0) +
+              (item.isSelected ? 80 : 0) + (item.isCore ? 60 : 0) +
+              (item.isConnected ? 20 : 0) + (item.isFilteredOut ? -30 : 0) +
+              item.activityScore * 10;
+            return priority(b) - priority(a) || a.id.localeCompare(b.id);
+          });
+          const placed: Array<{ x: number; y: number; halfWidth: number }> = [];
+          const visible = new Set<string>();
+          const limit = Math.max(7, Math.min(34, Math.floor((w * h) / 26000)));
+          for (const item of ordered) {
+            const important = item.isCore || item.isSelected || item.id === hoveredNodeIdRef.current;
+            const halfWidth = Math.min(115, Math.max(46, item.label.length * 3.6 + 14));
+            const overlapping = placed.some(prev =>
+              Math.abs(prev.x - item.x) < prev.halfWidth + halfWidth + 15 &&
+              Math.abs(prev.y - item.y) < 46);
+            if (!important && (overlapping || visible.size >= limit)) continue;
+            visible.add(item.id);
+            placed.push({ x: item.x, y: item.y, halfWidth });
+          }
+          for (const label of nextLabels) label.visible = label.visible && visible.has(label.id);
+        }
         setProjectedLabels(nextLabels);
       }
 
@@ -531,6 +566,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
@@ -1205,6 +1241,19 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
             Hemispheres
           </button>
         </div>
+
+        <button
+          onClick={() => setShowAllLabels(value => !value)}
+          title={showAllLabels ? "Reduce overlapping labels" : "Show every node label"}
+          aria-pressed={showAllLabels}
+          className={`px-2.5 h-8 flex items-center space-x-1.5 border text-xs transition-colors ${
+            isLight
+              ? 'bg-white/90 border-zinc-300 text-zinc-900 hover:bg-zinc-100'
+              : 'bg-zinc-950/90 border-white/15 text-zinc-200 hover:border-white/50 hover:text-white'
+          }`}
+        >
+          <span>{showAllLabels ? 'All labels' : 'Spaced labels'}</span>
+        </button>
 
         <button
           onClick={() => setShowLabels(!showLabels)}
