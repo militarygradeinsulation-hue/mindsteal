@@ -96,12 +96,16 @@ function textOf(h: ResearchHit) {
   const parts = [h.description, h.markdown].filter(Boolean);
   return parts.join("\n\n").replace(/\r\n?/g, "\n").trim().slice(0, 24000);
 }
+// A real author/bio URL segment is rarely the bare name alone ("/team/sibel-terhaar-phd",
+// "/authors/sibel-terhaar-2") — require the name as a token-bounded substring of the segment,
+// not an exact match of the whole segment, while still rejecting a name merely buried inside
+// an unrelated long slug via the same space-padded boundary check used elsewhere in this file.
 function nameInPublicPath(url: string, name: string): boolean {
   if (!usableProfessionalName(name)) return false;
   try {
-    const expected = norm(name);
+    const expected = " " + norm(name) + " ";
     return new URL(url).pathname.split("/").some(segment => {
-      try { return norm(decodeURIComponent(segment)) === expected; }
+      try { return (" " + norm(decodeURIComponent(segment)) + " ").includes(expected); }
       catch { return false; }
     });
   } catch { return false; }
@@ -144,7 +148,7 @@ export function classifyResearchHit(
     // verified authorship or a privately disclosed psychological fact.
     usableProfessionalName(name) &&
     phrase(title, name) && nameInPublicPath(url, name) &&
-    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader/i.test(title + " " + url) &&
+    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader|staff|people|faculty|directory|contributor|guest|press|news|speakers?/i.test(title + " " + url) &&
     text.length >= 170
   ) {
     attribution = "name_and_url"; score = 60;
