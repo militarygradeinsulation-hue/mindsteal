@@ -9,6 +9,7 @@ import type { Mindprint } from "../types";
 import type { Model } from "../model";
 import { buildThinkingGraph, type ThinkingGraph, type ThinkingLayer } from "../thinking-graph";
 import type { MindprintNode, MindprintProfile, CategoryType } from "./types";
+import { spreadBrainNodePositions } from "./brain-node-layout";
 
 export const BRAIN_CATEGORIES: { layer: ThinkingLayer; category: CategoryType }[] = [
   { layer: "thinking", category: "How they think" },
@@ -155,18 +156,24 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
       a.id.localeCompare(b.id));
   }
 
+  const categoryOrdinal = new Map<ThinkingLayer, number>();
   const nodes: MindprintNode[] = candidates.map(candidate => {
     const d = evidence.details[candidate.id];
     const base = coordinates[d.layer as ThinkingLayer] ?? coordinates.thinking;
     const seed = hash(candidate.id);
+    const layer = d.layer as ThinkingLayer;
+    const ordinal = categoryOrdinal.get(layer) ?? 0;
+    categoryOrdinal.set(layer, ordinal + 1);
+    const angle = ordinal * 2.39996323 + (seed % 101) * 0.003;
+    const radius = 0.24 + Math.sqrt(ordinal + 0.5) * 0.25;
     return {
       id: candidate.id,
       label: d.label.length > 23 ? d.label.slice(0, 21).trim() + "…" : d.label,
       fullTitle: d.label,
       category: categoryByLayer[d.layer as ThinkingLayer] ?? "Deeper hypotheses",
-      x: base[0] + jitter(seed, 3) * 0.66,
-      y: base[1] + jitter(seed, 8) * 0.54,
-      z: base[2] + jitter(seed, 12) * 0.38,
+      x: base[0] + Math.cos(angle) * radius + jitter(seed, 3) * 0.13,
+      y: base[1] + Math.sin(angle) * radius * 0.82 + jitter(seed, 8) * 0.12,
+      z: base[2] + jitter(seed, 12) * 0.54,
       significance: d.sourceCount >= 2 && d.evidenceCount >= 3 ? "High" : "Medium",
       description: d.interpretation,
       citations: d.evidenceCount,
@@ -190,7 +197,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
       name: mp.subject.name, role: mp.subject.role || mp.subject.company || "Professional profile",
       title: "THINKING CORE", subtitle: "Source-grounded professional patterns",
       coreOverview: coreNode.description, unlockedQuestions: evidence.unknowns,
-      nodes: [coreNode, ...nodes],
+      nodes: spreadBrainNodePositions([coreNode, ...nodes]),
     },
     evidence, linked, countedLinks: exactPairs.size, contextualLinks, sourceCount,
   };
