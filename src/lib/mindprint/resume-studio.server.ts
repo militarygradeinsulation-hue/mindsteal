@@ -1,3 +1,4 @@
+import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { generateText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { getGateUser } from "../gate.server";
@@ -85,7 +86,7 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
     }) }];
   try {
     const result = await generateText({
-      model: provider.responses("openai/gpt-6-astra"),
+      model: provider.responses(MINDPRINT_TEXT_AI_MODEL),
       system,
       messages: [{ role: "user", content: message as Array<{type:"text";text:string}|ImageContent> }],
       abortSignal: request.signal,
