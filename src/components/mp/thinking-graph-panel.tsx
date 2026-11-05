@@ -1,3 +1,4 @@
+import { ThinkingBrain3D } from "./thinking-brain-3d";
 import { useMemo, useRef, useState } from "react";
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
@@ -47,9 +48,9 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
       <button type="button" onClick={() => setLayer("all")} aria-pressed={layer === "all"} className={"rounded border px-3 py-1.5 text-xs " + (layer === "all" ? "border-amber text-amber" : "border-line text-fg-muted")}>All patterns</button>
       {groups.map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
     </div>
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
+    <div className="grid min-w-0 gap-4">
       <div className="ms-report-graph min-w-0">
-        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} />
+        <ThinkingBrain3D mp={mp} model={model} />
         <div className="ms-report-graph-print-index" aria-label="Full thinking graph node labels">
           {result.graph.nodes.filter(n => n.id !== root).map(n => <div key={n.id}>
             <span className="min-w-0">{result.details[n.id]?.label ?? n.label}</span>
