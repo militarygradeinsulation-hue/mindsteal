@@ -18,7 +18,7 @@ const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Au
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
+  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
   // Historical Firecrawl transport cases test only Firecrawl behavior.
   // Dedicated free-reader-first tests below verify production's default.
   vi.stubEnv("PUBLIC_READER_FIRST", "false");
@@ -89,7 +89,7 @@ describe("shared public research provider", () => {
   });
 
   it("sends every configured search/scrape attempt only to Firecrawl, including the Lovable-managed route", async () => {
-    vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "preferred-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const requested: string[] = [];
@@ -158,7 +158,7 @@ describe("shared public research provider", () => {
   });
 
   it("keeps the preferred personal key first and avoids managed calls after a personal success", async () => {
-    vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "preferred-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const fetchMock = vi.fn(async (_endpoint: string, init?: RequestInit) => {
