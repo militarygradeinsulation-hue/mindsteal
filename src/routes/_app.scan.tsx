@@ -394,9 +394,10 @@ function Scan() {
               <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
-            {filled?.ok && (
+            {filled && (filled.ok || filled.researchStats) && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
                 <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
+                {!filled.ok && <p role="alert" className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{filled.error || "The scanner could not gather enough attributable evidence for a complete report."}</p>}
                 {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
                   <p key={notice} className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{notice}</p>)}
                 {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -417,12 +418,12 @@ function Scan() {
                       : filled.researchStats.socialFetch.status === "disabled"
                       ? "Not connected. Add SOCIALFETCH_API_KEY to server environment to activate this optional LinkedIn provider."
                       : filled.researchStats.socialFetch.status === "insufficient_credits"
-                      ? "Social Fetch credits unavailable; Firecrawl research remains available."
+                      ? "Social Fetch credits are unavailable. Web research may continue only through the other configured connections."
                       : filled.researchStats.socialFetch.status === "identity_mismatch"
                       ? "Provider returned a different LinkedIn identity. Nothing from that identity was accepted."
                       : filled.researchStats.socialFetch.status === "not_found"
                       ? "Provider did not find a matching public profile."
-                      : "Structured profile provider unavailable; Firecrawl results remain available."}
+                      : "Structured profile provider unavailable. Check web research coverage before generating a report."}
                   </p>
                   <p className="mt-1 text-fg-dim">{filled.researchStats.socialFetch.records} structured records · {filled.researchStats.socialFetch.calls} API call(s) · {filled.researchStats.socialFetch.creditsCharged} credit(s) this scan</p>
                 </div>}
