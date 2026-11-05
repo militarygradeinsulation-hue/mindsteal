@@ -13,7 +13,8 @@ import { CompanyNetwork, AlignmentMatrix } from "./company-network";
 import { CompanyCompare } from "./company-compare";
 import { CompanyEvidenceQuality } from "./company-evidence-quality";
 import { CompanyDecisions } from "./company-decisions";
-const TABS = ["Overview", "Setup", "Team", "Company DNA", "Team Map", "Shared Strengths", "Collaboration Gaps", "Scenarios & Forecasts", "Evidence", "Evidence Quality", "Decisions", "Action Plan", "Report"] as const;
+import { CompanyDetectiveEngagePanel } from "./company-detective-engage-panel";
+const TABS = ["Overview", "Setup", "Team", "Company DNA", "Team Map", "Shared Strengths", "Collaboration Gaps", "Scenarios & Forecasts", "Detective / Engage", "Evidence", "Evidence Quality", "Decisions", "Action Plan", "Report"] as const;
 type Tab = typeof TABS[number];
 const now = () => new Date().toISOString();
 const field = `${inputCls} w-full min-w-0`;
@@ -56,6 +57,7 @@ export function CompanyWorkspacePage({ workspaceId, initialTab }: { workspaceId?
         {tab==="Company DNA"&&<div className="space-y-8"><CompanyDNA w={w} d={d}/><GoldenOverlapPanel w={w} d={d}/></div>}
         {tab==="Team Map"&&<CompanyNetwork w={w} mps={mps} onSave={persist}/>}
         {tab==="Scenarios & Forecasts"&&<div className="space-y-8"><Watches w={w} d={d} onPlan={()=>changeTab("Action Plan")}/><GoldenOverlapPanel w={w} d={d}/></div>}
+        {tab==="Detective / Engage"&&<CompanyDetectiveEngagePanel workspace={w}/>}
         {tab==="Shared Strengths"&&<div className="space-y-4"><h2 className="text-xl">Repeated signals / possible common ground</h2><p className="text-sm text-fg-muted">Hypotheses from professional communication samples, not established operational strengths.</p>{!d.shared.length&&<Empty>At least two authorized, evidenced profiles are needed to identify shared signals.</Empty>}{d.shared.map(g=><article key={g.key} className="border border-line bg-panel-2 p-4"><h3 className="text-amber">{g.label}</h3><p className="mt-2 text-xs">{g.people.length} members · {g.evidenceCount} supporting records</p><References refs={g.people}/></article>)}</div>}
         {tab==="Collaboration Gaps"&&<div className="space-y-8"><AlignmentMatrix d={d}/><Watches w={w} d={d} onPlan={()=>changeTab("Action Plan")}/></div>}
         {tab==="Evidence"&&<div className="space-y-4"><h2 className="text-xl">Evidence ledger / authorized scope</h2><p className="text-sm text-fg-muted">Record IDs and source references only. Private source text stays in individual reports.</p>{!d.profiles.length&&<Empty>Link scans and authorize report inclusion in Team.</Empty>}{d.sections.map(s=><section key={s.title}><h3 className="text-lg">{s.title}</h3>{s.signals.map(g=><article key={g.key} className="border-b border-line py-3"><p className="text-sm">HYPOTHESIS / {g.label}</p><References refs={g.people}/></article>)}</section>)}</div>}
