@@ -1,4 +1,5 @@
 import type { CouncilMemory } from "./council-memory";
+import type { ResumeStudioState } from "./resume-studio";
 import type { ProfessionalDecisionCase } from "./decision-evidence-lab";
 // MINDPRINT data model. Mirrors the planned database tables so the local
 // demo store can be swapped for a real backend without changing the UI.
@@ -146,6 +147,7 @@ export interface Settings {
 }
 
 export interface AppState {
+  resumeStudio?: ResumeStudioState;
   mindprints: Mindprint[];
   notes: Note[];
   comments: Comment[];
