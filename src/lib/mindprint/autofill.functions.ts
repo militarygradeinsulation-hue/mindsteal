@@ -220,7 +220,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const identityTitle = (exactIdentityHit?.title || directProfile?.title || "").replace(/\|\s*LinkedIn.*$/i, "");
     const identityParts = identityTitle.split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const identityTail = identityParts.slice(1).join(" - ");
-    const identityRoleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(identityTail);
+    const identityRoleCompany = /^(.*?)\\s+(?:@|at|of)\\s+(.+)$/i.exec(identityTail) ||
+      /^(CEO|Founder|Co-Founder|Director|President|Owner|Publisher|Editor)\\s*[,–—-]\\s*(.+)$/i.exec(identityTail);
     if (identityRoleCompany) {
       titleResolvedRole = identityRoleCompany[1]!.trim();
       if (!company) company = identityRoleCompany[2]!.trim();
@@ -365,7 +366,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const photoUrl = directProfile?.photoUrl ?? exactListing?.photoUrl ??
       (slug ? allHits.find(hit => linkedInProfileSlug(hit.url) === slug && hit.photoUrl)?.photoUrl : null) ?? null;
     const rawRole = parts[1] || titleResolvedRole || "";
-    const roleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(rawRole);
+    const roleCompany = /^(.*?)\s+(?:@|at|of)\s+(.+)$/i.exec(rawRole) || /^(CEO|Founder|Co-Founder|Director|President|Owner|Publisher|Editor)\s*[,–—-]\s*(.+)$/i.exec(rawRole);
     const resolvedRole = (roleCompany?.[1] || rawRole).trim();
     if (!company && roleCompany?.[2]) company = roleCompany[2].trim();
     // Never label a fallback based on snippets as a successful deep analysis.
