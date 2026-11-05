@@ -1,4 +1,5 @@
 import { validPublicPageText } from "./public-page-validation";
+import { publicReaderEligible } from "./public-reader.server";
 import { publicResearchUrl } from "./research-attribution";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { isValidLinkedInPhotoUrl } from "./photo";
@@ -314,7 +315,7 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // professional articles, interviews and biographies, regardless of which
   // search provider discovered the URL. Never attempt restricted LinkedIn
   // pages through this reader; those remain provider-dependent.
-  if (process.env.PUBLIC_READER_FIRST !== "false" && !linkedInProfileSlug(safe)) {
+  if (process.env.PUBLIC_READER_FIRST !== "false" && publicReaderEligible(safe)) {
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
   }
