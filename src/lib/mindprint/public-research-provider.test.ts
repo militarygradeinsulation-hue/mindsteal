@@ -1,4 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Firecrawl-transport cases switch the free reader off (the removed
+// PUBLIC_READER_FIRST flag used to do this); reader-first cases switch it on.
+const readerMode = vi.hoisted(() => ({ off: true }));
+vi.mock("./public-reader.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./public-reader.server")>();
+  return { ...actual, publicReaderEligible: (url: string) => !readerMode.off && actual.publicReaderEligible(url) };
+});
 
 import { exactProfileName } from "./linkedin-profile-evidence";
 import {
@@ -21,14 +28,14 @@ beforeEach(() => {
   for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
   // Historical Firecrawl transport cases test only Firecrawl behavior.
   // Dedicated free-reader-first tests below verify production's default.
-  vi.stubEnv("PUBLIC_READER_FIRST", "false");
+  readerMode.off = true;
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected provider request"); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("shared public research provider", () => {
   it("uses the free page reader before any Firecrawl credit for accessible public articles", async () => {
-    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    readerMode.off = false;
     vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
     const mock = vi.fn(async (endpoint: string) => {
       expect(endpoint).toBe("https://r.jina.ai/" + publicUrl);
@@ -45,7 +52,7 @@ describe("shared public research provider", () => {
   });
 
   it("uses Firecrawl only when the free public reader fails", async () => {
-    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    readerMode.off = false;
     vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
     const urls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
@@ -62,7 +69,7 @@ describe("shared public research provider", () => {
   });
 
   it("can read a known public URL without any paid provider credentials, but cannot discover new URLs by itself", async () => {
-    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    readerMode.off = false;
     const mock = vi.fn(async (endpoint: string) => {
       expect(endpoint).toBe("https://r.jina.ai/" + publicUrl);
       return new Response(markdown, { status: 200 });
@@ -76,7 +83,7 @@ describe("shared public research provider", () => {
   });
 
   it("never sends LinkedIn profile URLs to the free reader", async () => {
-    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    readerMode.off = false;
     vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
     const requested: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
@@ -413,7 +420,7 @@ describe("Perplexity-only scanner regression", () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
     vi.stubEnv("FIRECRAWL_API_KEY", "paid-firecrawl-test");
-    vi.stubEnv("PUBLIC_READER_FIRST", "false");
+    readerMode.off = true;
     const urls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       urls.push(url);
@@ -453,7 +460,7 @@ describe("Perplexity-only scanner regression", () => {
 describe("tandem page-read cascade", () => {
   it("falls back to Scrape.do when the free reader and Firecrawl cannot read a public page", async () => {
     vi.stubEnv("SCRAPEDO_API_KEY", "scrapedo-test");
-    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    readerMode.off = false;
     const body = "<html><head><title>Meet Jane Example</title></head><body><p>" + "Jane Example leads local publishing and partnerships across the region. ".repeat(8) + "</p></body></html>";
     const fetchMock = vi.fn(async (url: string) => String(url).startsWith("https://api.scrape.do/")
       ? new Response(body, { status: 200 }) : new Response("blocked", { status: 403 }));

@@ -1,4 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Firecrawl-transport cases switch the free reader off (the removed
+// PUBLIC_READER_FIRST flag used to do this); reader-first cases switch it on.
+const readerMode = vi.hoisted(() => ({ off: true }));
+vi.mock("./public-reader.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./public-reader.server")>();
+  return { ...actual, publicReaderEligible: (url: string) => !readerMode.off && actual.publicReaderEligible(url) };
+});
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({ validator: () => ({ handler: (fn: unknown) => fn }) }),
@@ -118,7 +125,7 @@ Example Company
   it("retains24k candidate text through managed fallback while preserving the workspace gate", async () => {
     // This verifies the managed Firecrawl path specifically; the separate
     // reader-first tests verify the free path and avoid paid requests.
-    vi.stubEnv("PUBLIC_READER_FIRST", "false");
+    readerMode.off = true;
     vi.stubEnv("FIRECRAWL_API_KEY", "");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
     const fetchMock = vi.fn(async (target: string, init?: RequestInit) => {
