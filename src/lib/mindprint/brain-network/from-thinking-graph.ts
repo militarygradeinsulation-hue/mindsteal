@@ -118,7 +118,15 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
     if (da.layer === db.layer || exactPairs.has(pairKey(a, b))) continue;
     const first = documentUrls(da.citations);
     if (!first.size) continue;
-    const urls = [...documentUrls(db.citations)].filter(url => first.has(url));
+    const urls = [...documentUrls(db.citations)].filter(url => {
+      if (!first.has(url)) return false;
+      const aText = new Set(da.citations.filter(c => c.url === url)
+        .map(c => c.excerpt.toLowerCase().replace(/\s+/g, " ").trim()));
+      // A contextual path needs genuinely different cited passages, not one
+      // identical excerpt accidentally counted under two observations.
+      return db.citations.some(c => c.url === url &&
+        !aText.has(c.excerpt.toLowerCase().replace(/\s+/g, " ").trim()));
+    });
     if (!urls.length) continue;
     contextCandidates.push({
       a, b, urls: urls.slice(0, 3),
