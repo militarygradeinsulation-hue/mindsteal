@@ -9,6 +9,7 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     { id: "mp-report-cover", title: "Cover & subject", group: "Overview" },
     { id: "mp-report-method", title: "Methodology", group: "Overview" },
     { id: "mp-report-quick", title: "Quick report", group: "Overview" },
+    { id: "mp-report-footprint", title: "Research sources and pathways", group: "Evidence" },
     { id: "mp-report-triangulation", title: "Expanded evidence triangulation", group: "Forensics" },
   ];
   return [
