@@ -5,7 +5,7 @@ import type { Depth, SourceDocument } from "./types";
  * The source-capture budget must include the pages an operator just verified.
  * The former positional slice dropped them silently behind pasted posts.
  */
-export function selectScanDocuments(results: AdapterResult[], uploadCount: number, depth: Depth): {
+export function selectScanDocuments(results: AdapterResult[], uploadCount: number, _depth: Depth): {
   selected: SourceDocument[]; discovered: number; deferred: number;
 } {
   const linkedInProfile = results[1]?.documents ?? [];
@@ -21,6 +21,7 @@ export function selectScanDocuments(results: AdapterResult[], uploadCount: numbe
     if (seen.has(sourceKey)) continue;
     seen.add(sourceKey); selected.push(doc);
   }
-  const cap = depth === "Quick Scan" ? 3 : depth === "Deep Scan" ? 12 : 999;
+  // Report depth must not discard evidence before it is saved.
+  const cap = 60;
   return { selected: selected.slice(0, cap), discovered: selected.length, deferred: Math.max(0, selected.length - cap) };
 }
