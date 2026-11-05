@@ -328,7 +328,7 @@ export async function searchPublicResearch(
       firecrawlFallbackRequests.set(state, used + 1);
     }
     const result = await firecrawlRequest(state, key, "search", {
-      query, limit: Math.min(Math.max(limit, 1), 10), timeout: 45000,
+      query, limit: fallback ? Math.min(Math.max(limit, 1), 10) : limit, timeout: 45000,
       // In fallback mode, return candidate URLs/snippets only. Do NOT use
       // Firecrawl search+scrape; let Jina, Firecrawl, Scrape.do read pages.
       ...(!fallback && scrape ? { scrapeOptions: { formats: [{ type: "markdown" }], onlyMainContent: true } } : {}),
