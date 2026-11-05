@@ -17,7 +17,6 @@ export const publicStorefrontReadiness = createServerFn({ method: "GET" })
       scrapedo: Boolean(process.env["SCRAPEDO_API_KEY"]),
       publicReader: true, // no API key; live reachability requires a separate test
       perplexity: Boolean(process.env["PERPLEXITY_API_KEY"] && process.env["LOVABLE_API_KEY"]),
-      socialFetch: Boolean(process.env["SOCIALFETCH_API_KEY"]),
       ai: Boolean(process.env["LOVABLE_API_KEY"]),
       stripe: Boolean(process.env["STRIPE_SECRET_KEY"]),
       stripeWebhook: Boolean(process.env["STRIPE_WEBHOOK_SECRET"]),
