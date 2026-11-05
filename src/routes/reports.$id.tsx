@@ -20,6 +20,7 @@ import { ShareToLinkedIn } from "@/components/mp/linkedin-actions";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
 import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { WebReportNavigator } from "@/components/mp/web-report-navigator";
+import { EvidenceTriangulationPanel } from "@/components/mp/evidence-triangulation-panel";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
@@ -463,9 +464,10 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
 
           <div id="mp-report-method"><AnalysisPipelinePage mp={mp} model={m} report={rep} /></div>
 
-          {quick ? <div id="mp-report-quick"><QuickReportBody mp={mp} /></div> : <>
+          {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div><div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div></> : <>
           <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
           {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
+          <div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div>
           <section id="mp-report-thinking-graph" className="ms-report-section"><H n="01d" t="Thinking Core Graph" /><ThinkingGraphPanel mp={mp} model={m} expanded={intel} /></section>
           <section id="mp-report-casebook" className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
           <section id="mp-report-decision-lab" className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} readOnly={!!shared} /></section>
