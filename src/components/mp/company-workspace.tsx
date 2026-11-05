@@ -13,8 +13,9 @@ import { CompanyNetwork, AlignmentMatrix } from "./company-network";
 import { CompanyCompare } from "./company-compare";
 import { CompanyEvidenceQuality } from "./company-evidence-quality";
 import { CompanyDecisions } from "./company-decisions";
+import { CompanyConstraints } from "./company-constraints";
 import { CompanyDetectiveEngagePanel } from "./company-detective-engage-panel";
-const TABS = ["Overview", "Setup", "Team", "Company DNA", "Team Map", "Shared Strengths", "Collaboration Gaps", "Scenarios & Forecasts", "Detective / Engage", "Evidence", "Evidence Quality", "Decisions", "Action Plan", "Report"] as const;
+const TABS = ["Overview", "Setup", "Team", "Company DNA", "Team Map", "Shared Strengths", "Collaboration Gaps", "Scenarios & Forecasts", "Detective / Engage", "Evidence", "Evidence Quality", "Decisions", "Constraints", "Action Plan", "Report"] as const;
 type Tab = typeof TABS[number];
 const now = () => new Date().toISOString();
 const field = `${inputCls} w-full min-w-0`;
@@ -50,6 +51,7 @@ export function CompanyWorkspacePage({ workspaceId, initialTab }: { workspaceId?
       <div role="tablist" aria-label="Company views" className="mb-6 flex flex-wrap gap-1 border-b border-line pb-2 no-print">{TABS.map(t=><Button role="tab" aria-selected={tab===t} aria-controls="company-content" id={`company-tab-${t.replaceAll(" ","-")}`} key={t} variant="ghost" className={tab===t?"bg-amber/10 text-amber":"text-fg-muted"} onClick={()=>changeTab(t)}>{t}</Button>)}</div>
       <div id="company-content" role="tabpanel" aria-labelledby={`company-tab-${tab.replaceAll(" ","-")}`} className="min-w-0">
         {["Overview", "Company DNA", "Team Map", "Shared Strengths", "Collaboration Gaps"].includes(tab)&&<CompanyCompare key={w.id} w={w} mps={mps}/>}
+        {tab==="Constraints"&&<CompanyConstraints key={w.id} workspace={w}/>}
         {tab==="Decisions"&&<CompanyDecisions workspace={w} onSave={next=>persist(next,"Updated decision ledger")}/>}
         {tab==="Overview"&&<div className="space-y-8"><section><div className="eyebrow text-amber">Organizational record / {w.industry||"Industry unrecorded"}</div><h2 className="mt-2 text-3xl">{w.name}</h2><p className="mt-3 text-sm text-fg-muted">{w.description||"Company description not recorded."}</p><p className="mt-2 text-xs text-fg-dim">{d.evidenced} of {w.members.length} members contribute authorized evidence. Remaining members are unknown, not assessed as weaknesses.</p></section><CompanyNetwork w={w} mps={mps} onSave={persist}/><AlignmentMatrix d={d}/></div>}
         {tab==="Setup"&&<div className="space-y-8"><CompanySetup key={w.id+"setup"} existing={w} onSave={x=>{persist(x,"Updated company setup");toast.success("Company saved.");}}/><LeaderSetup w={w} mps={mps}/><GoldenReports w={w} onSave={persist}/><div className="border-t border-line pt-4"><Button variant="ghost" className="text-danger" onClick={()=>{if(window.confirm(`Delete ${w.name}? Individual Mindprints will be preserved.`)){persist({...w,deletedAt:now(),updatedAt:now()},"Deleted company workspace");setChosen("");void navigate({to:"/companies",search:{}});}}}><Trash2/>Delete company workspace</Button></div></div>}
