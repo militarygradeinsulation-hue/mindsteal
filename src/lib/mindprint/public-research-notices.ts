@@ -24,6 +24,24 @@ export function researchProviderNotices(
   } else if (!result.sources.length && summary.failures.rate_limited) {
     notices.push("Scanning is temporarily rate-limited. Try again later or add professional source text.");
   }
+  const searchFailure = summary.diagnostics.find(item => item.provider === "perplexity" && item.outcome === "failure");
+  if (searchFailure && !managedQuotaFailure) {
+    notices.push(searchFailure.reason === "authentication"
+      ? "Perplexity search authorization failed. Check that the managed connection is linked to this project."
+      : searchFailure.reason === "rate_limited"
+      ? "Perplexity search hit its request limit. Full web research is temporarily unavailable."
+      : searchFailure.reason === "invalid_response"
+      ? "Perplexity returned an unrecognized search response. Source discovery could not complete."
+      : "Perplexity web search was unavailable or timed out. No verified source pages were fabricated.");
+  }
+  const pageReads = summary.diagnostics.filter(item => item.provider === "public_reader");
+  const failedReads = pageReads.filter(item => item.outcome === "failure").length;
+  if (failedReads > 0) {
+    notices.push(failedReads + " public source page(s) could not be fully read. Search snippets alone cannot support a detailed behavioral report.");
+  }
+  if (summary.diagnostics.some(item => item.provider === "perplexity") && !result.sources.length && !searchFailure) {
+    notices.push("Search may have returned links, but no identity-verified full source text was attached. This is an evidence-limited scan, not a complete intelligence report.");
+  }
   if ((result.researchStats?.searchExcerpts ?? 0) > 0) {
     notices.push("Some blocked pages were retained as attributable search excerpts. They support factual identity and professional background only, not behavioral or personality claims.");
   }
