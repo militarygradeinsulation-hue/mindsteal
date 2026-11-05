@@ -1,3 +1,7 @@
+-- Add optional package identity without changing existing $20 purchases.
+alter table public.mindprint_public_orders
+  add column if not exists package_id text
+  check (package_id in ('standard','assisted'));
 -- Product entitlement foundation. Do not grant public access to payment or usage rows.
 create table if not exists public.mindprint_package_entitlements (
  id uuid primary key default gen_random_uuid(),
