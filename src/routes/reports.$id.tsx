@@ -16,6 +16,7 @@ import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-
 import { MeetingBrief } from "@/components/mp/brief";
 import { QuickReportBody } from "@/components/mp/quick-report";
 import { ReportAssistant } from "@/components/mp/report-assistant";
+import { ShareToLinkedIn } from "@/components/mp/linkedin-actions";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
@@ -201,6 +202,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const savedMp = shared?.mp ?? localMp;
   const mp = useMemo(() => savedMp ? withRecoveredProfessionalFacts(savedMp) : undefined, [savedMp]);
   const about = useStore((s) => s.settings.aboutMe);
+  const userName = useStore((s) => s.settings.userName);
   const currentShares = useStore((state) => state.shares);
   // Never invoke print while the installed app is still hydrating the report.
   // This includes the complete Intel appendix and print-only chart data.
@@ -349,6 +351,8 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
           <button type="button" className={btnGhost} disabled={!!regenerating} aria-busy={regenerating === id} title="Rebuild this report from saved evidence" onClick={() => { stop(); void regenerate(id); }}><RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />{regenerating ? "Regenerating…" : "Regenerate"}</button>
           <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
+          <ShareToLinkedIn subjectName={mp.subject.name} isSelf={!!userName && mp.subject.name.trim().toLowerCase() === userName.trim().toLowerCase()}
+            signals={Array.from(new Set(mp.evidence.map((e) => e.normalizedSignal).filter(Boolean)))} />
           <button type="button" className={btnPrimary} onClick={saveVisualPdf}>
             <Printer className="h-4 w-4" />Save Visual PDF / Print
           </button>
