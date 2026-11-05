@@ -38,6 +38,31 @@ describe("3D Brain wheel behavior", () => {
     expect(brainWheelDistance(12, 1000, 0)).toBe(12);
     expect(brainWheelDistance(6, -5, 1)).toBeLessThan(6);
   });
+  it("keeps hover changes out of expensive GPU geometry construction", () => {
+    const source = readFileSync(new URL("../../components/mp/brain-network/BrainCanvas.tsx", import.meta.url), "utf8");
+    const cortical = source.slice(
+      source.indexOf("// 2. Build / Update the Anatomical"),
+      source.indexOf("// 3. Build / Update Interactive Mindprint Nodes"),
+    );
+    const pathways = source.slice(
+      source.indexOf("// 3. Build / Update Interactive Mindprint Nodes"),
+      source.indexOf("// Hover emphasis edits existing GPU materials"),
+    );
+    expect(cortical).not.toContain("hoveredNodeId,");
+    expect(pathways).not.toContain("hoveredNodeId,");
+    expect(source).toContain("material.color.setHex(hover ? 0xea580c");
+    expect(source).toContain("connectionLinesRef.current");
+    expect(source).toContain("priorHoveredNodeRef.current = hoveredNodeId");
+  });
+  it("coalesces pointer raycasts, pauses rotation over nodes and throttles labels", () => {
+    const source = readFileSync(new URL("../../components/mp/brain-network/BrainCanvas.tsx", import.meta.url), "utf8");
+    expect(source).toContain("pointerFrame = requestAnimationFrame(inspectPointer)");
+    expect(source).toContain("lastLabelUpdate");
+    expect(source).toContain("elapsed - lastLabelUpdate");
+    expect(source).toContain("!hoveredNodeIdRef.current");
+    expect(source).toContain("onMouseLeave={scheduleHoverClear}");
+    expect(source).toContain("cancelAnimationFrame(pointerFrame)");
+  });
   it("cancels native scrolling over 3D canvas and labels without passive listeners", () => {
     const canvas = readFileSync(new URL("../../components/mp/brain-network/BrainCanvas.tsx", import.meta.url), "utf8");
     expect(canvas).toContain("wheelSurface?.addEventListener('wheel', handleSceneWheel, { passive: false, capture: true })");
