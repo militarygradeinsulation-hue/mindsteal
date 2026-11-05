@@ -60,6 +60,19 @@ describe("research availability notices", () => {
     expect(exhausted.sources).toHaveLength(1);
   });
 
+  it("makes a short fallback distinguishable from a completed deep report", () => {
+    const incomplete = result([{ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "failure", reason: "blocked" }]);
+    incomplete.researchStats!.analysisStatus = "no_full_pages";
+    const message = researchProviderNotices(incomplete).join(" ");
+    expect(message).toContain("No full source pages");
+    expect(message).toContain("could not be fully read");
+    const ai = result([]);
+    ai.researchStats!.analysisStatus = "credits_exhausted";
+    expect(researchProviderNotices(ai).join(" ")).toContain("AI report-generation credits");
+    ai.researchStats!.analysisStatus = "complete";
+    expect(researchProviderNotices(ai)).toEqual([]);
+  });
+
   it("keeps historical and pasted-text results free of unsupported provider claims", () => {
     const data = result([]);
     delete data.researchStats;
