@@ -192,7 +192,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // comes from the search footprint when it fails.
       // The LinkedIn URL is an identity/search seed. Direct profile
       // enrichment is never attempted or required; indexed results suffice.
-      Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
+      // Paid enrichment is opt-in only (LINKEDIN_PROFILE_ENRICHMENT=on).
+      slug && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on" ? retrievePublicResearchPage(data.url, ring)
+        : Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
       slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);

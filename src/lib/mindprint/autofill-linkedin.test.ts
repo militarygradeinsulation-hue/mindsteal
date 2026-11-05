@@ -28,6 +28,8 @@ const response = (data: unknown, status = 200) => new Response(JSON.stringify(da
 
 beforeEach(() => {
   readerMode.off = true;
+  // These cases cover the optional, owner-enabled direct profile read.
+  vi.stubEnv("LINKEDIN_PROFILE_ENRICHMENT", "on");
   vi.clearAllMocks();
   for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
   vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-key");
