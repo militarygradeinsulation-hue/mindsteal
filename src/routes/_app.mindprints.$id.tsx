@@ -33,6 +33,7 @@ import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
+import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
   head: () => ({
@@ -61,6 +62,7 @@ function Profile() {
   const research = useServerFn(autoResearchPerson);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
+  const companyWorkspace = useStore((s) => (s.companyWorkspaces ?? []).find((w) => !w.deletedAt && (w.members.some((member) => member.mindprintId === id) || (!!mp?.subject.company && w.name.toLowerCase() === mp.subject.company.toLowerCase()))));
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
@@ -197,7 +199,7 @@ function Profile() {
       ) : (
         <Tabs defaultValue="model" className="mt-6">
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
-            {[["model", "Behavioral model"], ["core", "Thinking graph"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
+            {[["model", "Behavioral model"], ["core", "Thinking graph"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["engage", "Detective / Engage"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
               <TabsTrigger key={v} value={v} className="rounded-sm border border-line px-3 py-1.5 text-xs data-[state=active]:border-amber data-[state=active]:bg-amber/10 data-[state=active]:text-amber">{l}</TabsTrigger>
             ))}
           </TabsList>
@@ -217,6 +219,7 @@ function Profile() {
             <M.LanguageFingerprint m={m} /><M.FrictionMap m={m} /><M.RiskChange m={m} /><M.LeadershipSignals m={m} /><M.ContradictionEngine m={m} /><M.ProofPreferences m={m} />
           </TabsContent>
           <TabsContent value="strategy" className="mt-6"><Strategy mp={mp} m={m} /></TabsContent>
+          <TabsContent value="engage" className="mt-6"><DetectiveEngagePanel mp={mp} model={m} workspace={companyWorkspace} /></TabsContent>
           <TabsContent value="why" className="mt-6"><Why mp={mp} m={m} /></TabsContent>
           <TabsContent value="evidence" className="mt-6 space-y-6"><EvidenceTab mp={mp} m={m} /></TabsContent>
           <TabsContent value="timeline" className="mt-6"><Timeline mp={mp} m={m} /></TabsContent>
