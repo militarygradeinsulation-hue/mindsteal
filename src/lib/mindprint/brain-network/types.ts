@@ -2,6 +2,10 @@
 export type CategoryType =
   | 'All patterns'
   | 'How they think'
+  | 'Communication'
+  | 'Leadership'
+  | 'Proof preferences'
+  | 'Risk & change'
   | 'Decisions'
   | 'Trust'
   | 'Expressed drivers'
@@ -24,6 +28,7 @@ export interface MindprintNode {
   description: string;
   citations: number;
   connections: string[]; // target node IDs
+  connectionKinds?: Record<string, 'same_excerpt' | 'same_source'>; // exact quote vs same document
 }
 
 export interface MindprintProfile {
