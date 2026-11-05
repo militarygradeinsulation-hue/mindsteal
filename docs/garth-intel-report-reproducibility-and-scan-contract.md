@@ -26,6 +26,24 @@ Source identities from audit and report integrity appendix (pages 34-36):
 
 **Critical:** 9 initial sources came from manual supply. The 10th was auto-researched. A crawler-only scan cannot be expected to produce equivalent coverage without comparable accessible public material or additional user-provided documents.
 
+## 1a. Identity-first research gates (Garth's exact profile)
+
+The identity anchor began at `https://www.linkedin.com/in/garthmoulton`; canonical slug `garthmoulton` was searched via exact full-URL, third-party backlink and `site:linkedin.com/in/` queries, then the name and career-company baseline informed the wider 22 lanes. The earlier company name **Jigsaw** was material to this particular subject, while **Nyne.ai** reflects his later stated role; treat them as historical/contextual identity aliases, not interchangeable current employment.
+
+Every discovered URL is merely a lead until real text passes the existing `classifyResearchHit` gate:
+
+| Admitted source | Current classification | Score |
+| --- | --- | ---: |
+| Canonical exact LinkedIn profile URL | `exact_linkedin` | **100** |
+| A public post owned by the exact profile handle | `linkedin_post` | **95** |
+| Public page body containing the exact canonical profile backlink | `links_exact_linkedin` | **90** |
+| Both full name and linked company in the required title/body windows, at least 170 chars | `name_and_company` | **70** |
+| Name in the exact URL path **and** source title identifying an author/guest/speaker | `name_and_url` | **60** |
+
+Note: the user-described backlink score **90** is correct; **the exact canonical LinkedIn page is a separate, higher-scored (100) class**. In final triage, lower-scoring title/URL matches also require independent corroboration from an exact-profile listing; a name alone does not suffice. Brief snippets for blocked pages, if retained, must be visibly marked as **search excerpts**, not first-person page evidence. The existing `selectDiverseResearchDocuments` gives each publisher **up to three priority slots in the first pass**; remaining pages may fill unused slots after other publishers are represented. This is a diversity preference, **not an absolute three-per-domain lifetime cap**.
+
+Additional exclusions: unrelated namesakes; footer/roster/directory noise; too-thin bodies; inaccessible pages; mirrored press or duplicated long-form texts. The profile backlink and evidence passages must be verified against canonical URLs, never inferred from the title. Each source records its provenance, URL and observable excerpts.
+
 ## 2. Retrieval/search methods (available to any scan, subject to public availability)
 
 - **Identity anchor:** full name + employer + canonical exact LinkedIn `/in/` URL when supplied. Avoid merging namesakes. `public-source-discovery.ts`, `research-attribution.ts`, `public-search-candidates.ts`.
