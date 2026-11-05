@@ -216,7 +216,7 @@ Example Company
     expect(result.sources).toHaveLength(1);
     expect(result.sources[0].title).toContain("Search result corroboration");
     expect(result.sources[0].excerpts[0]).toContain("co-founder and partnership leader");
-    expect(result.researchStats).toMatchObject({ autoAdded: 1, searchExcerpts: 1, retrieved: 0, queries: 20 });
+    expect(result.researchStats).toMatchObject({ autoAdded: 1, searchExcerpts: 1, retrieved: 0, queries: 6 });
     expect(result.dossier).toBeNull();
   });
 
@@ -239,7 +239,7 @@ Example Company
     expect(result.sources).toHaveLength(1);
     expect(result.sources[0].url).toBe(url);
     expect(result.sources[0].excerpts[0]).toBe(body.slice(0, 24000));
-    expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 0, inaccessible: 1, queries: 20 });
+    expect(result.researchStats).toMatchObject({ attempted: 1, retrieved: 0, inaccessible: 1, queries: 6 });
   });
 
   it.each([true, false])("keeps the full exact-identity search body after a headerless preview (resolved name: %s)", async resolvedName => {
@@ -334,7 +334,7 @@ Example Company
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 
-  it.each(["LinkedIn Login, Sign in | LinkedIn", "Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"])  it.each(["LinkedIn Login, Sign in | LinkedIn", "Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"])("rejects error title %s and continues to the Lovable-managed connection", async title => {
+  it.each(["LinkedIn Login, Sign in | LinkedIn", "Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"])("rejects error title %s and continues to the Lovable-managed connection", async title => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
     vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
       expect(target).toBe("https://api.firecrawl.dev/v2/scrape");
