@@ -63,7 +63,7 @@ function Integrations() {
           {!readiness ? <p className="text-sm text-fg-muted">Checking live server integration readiness...</p> :
             !readiness.authorized ? <p className="text-sm text-fg-muted">Only the site owner can view production purchase readiness.</p> :
             <div className="space-y-4">
-              <p className="text-xs leading-6 text-fg-muted">Configuration only: these indicators show whether server credentials are present. They are not proof an API is currently responding. Social Fetch is optional and does not block web scans.</p>
+              <p className="text-xs leading-6 text-fg-muted">Configuration only: these indicators show whether server credentials are present. They are not proof an API is currently responding.</p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   ["Database", readiness.databaseReachable],
@@ -71,7 +71,6 @@ function Integrations() {
                   ["Perplexity discovery", readiness.configured.perplexity],
                   ["Scrape.do API", readiness.configured.scrapedo],
                   ["Public web reader", readiness.configured.publicReader],
-                  ["Social Fetch LinkedIn", readiness.configured.socialFetch],
                   ["AI analysis", readiness.configured.ai],
                   ["Secure session", readiness.configured.sessions],
                   ["Stripe API", readiness.configured.stripe],
@@ -92,7 +91,6 @@ function Integrations() {
                 <span>Delivery failures: <strong>{readiness.counts.delivery_failed}</strong></span>
                 <span>Unfinished orders: <strong>{readiness.counts.checkout + readiness.counts.paid + readiness.counts.delivering}</strong></span>
               </div>
-              {!readiness.configured.socialFetch && <p className="border-l-2 border-amber pl-3 text-xs leading-6 text-fg-muted">Structured LinkedIn enrichment is optional and currently not configured. Add <code>SOCIALFETCH_API_KEY</code> in the Mindprint Lovable project's server secrets to enable it. The ChatGPT Social Fetch connector does not supply the app's private server key.</p>}
               <div className="space-y-3 border border-line bg-panel-2 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><h3 className="text-sm font-semibold">Live page-retrieval tests</h3>
@@ -110,7 +108,7 @@ function Integrations() {
                   <p className="col-span-full text-xs text-fg-dim">These checks prove only that the providers can read one public page. They do not guarantee LinkedIn access or deep-report quality. Checked {new Date(providerHealth.checkedAt).toLocaleString()}.</p>
                 </div> : <p className="text-xs text-amber">Only the site owner can run these tests.</p>)}
               </div>
-              <p className="text-xs leading-6 text-fg-muted">The demo connector cards below do not activate real Stripe, email, Firecrawl, Social Fetch, or LinkedIn access.</p>
+              <p className="text-xs leading-6 text-fg-muted">The demo connector cards below do not activate real Stripe, email, Firecrawl, or LinkedIn access.</p>
               <div className="flex flex-wrap gap-4 text-xs text-amber">
                 <a href="https://lovable.dev/projects/079f0929-6b92-4a8a-b9c7-b3278d4a8006" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">Open Lovable project settings</a>
                 <a href="https://docs.lovable.dev/integrations/stripe" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">Stripe setup</a>
