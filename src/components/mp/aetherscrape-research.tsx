@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Microscope } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btnGhost } from "./kit";
-import { aetherScrapeWidgetFrame } from "@/lib/mindprint/aetherscrape-widget";
+import { aetherScrapeWidgetFrame, AETHERSCRAPE_WIDGET_BASE } from "@/lib/mindprint/aetherscrape-widget";
 
 /**
  * Owner-provided AetherScrape widget. This is a MANUAL research companion,
@@ -38,6 +38,9 @@ export function AetherScrapeResearch({ personName, mindprintId }: {
         />}
         <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
           <span>If the widget requests Google AI Studio sign-in, its preview URL is not yet publicly published.</span>
+          <a href={AETHERSCRAPE_WIDGET_BASE} target="_blank" rel="noopener noreferrer" className="font-medium text-amber underline">
+            Open AetherScrape in a new tab
+          </a>
           <Link to="/scan" search={{ existing: mindprintId }} onClick={() => setOpen(false)}
             className="font-medium text-amber underline">Add verified findings to this Mindprint</Link>
         </div>
