@@ -72,3 +72,11 @@ describe("name-titled personal pages", () => {
       "https://www.linkedin.com/in/thejosephtoney", "Joseph Toney", "Aetheris")).toBeNull();
   });
 });
+
+import { titleQueries } from "./professional-source-search.server";
+describe("name plus title discovery", () => {
+  it("adds name+title lanes only when no employer is known", () => {
+    expect(titleQueries("Emily Jamison", "", "Business Development Associate")[0]).toBe('"Emily Jamison" "Business Development Associate"');
+    expect(titleQueries("Emily Jamison", "Acme", "Business Development Associate")).toEqual([]);
+  });
+});

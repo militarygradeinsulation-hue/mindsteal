@@ -305,7 +305,7 @@ Example Company
         ? response({ error: "Enrichment is not enabled for person profiles on this team" }, 403)
         : response({ data: { web: [] } })));
     const result = await runPublicSourceEnrichment(url);
-    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything());
+    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything(), expect.any(String));
     expect(result.ok).toBe(true);
     expect(result.name).toBe("Jane Example");
     expect(result.sources.some(source => source.url === "https://example.org/team/jane-example")).toBe(true);
