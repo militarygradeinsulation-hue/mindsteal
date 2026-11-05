@@ -89,7 +89,7 @@ describe("shared public research provider", () => {
   });
 
   it("sends every configured search/scrape attempt only to Firecrawl, including the Lovable-managed route", async () => {
-    vi.stubEnv("FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "preferred-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const requested: string[] = [];
@@ -158,7 +158,7 @@ describe("shared public research provider", () => {
   });
 
   it("keeps the preferred personal key first and avoids managed calls after a personal success", async () => {
-    vi.stubEnv("FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "preferred-test-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const fetchMock = vi.fn(async (_endpoint: string, init?: RequestInit) => {
@@ -447,5 +447,21 @@ describe("Perplexity-only scanner regression", () => {
     expect(await searchPublicResearch("Jane Example career", state, 10, false)).toEqual([]);
     expect(publicResearchProviderSummary(state).failures).toMatchObject({ quota_exhausted: 1 });
     expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("tandem page-read cascade", () => {
+  it("falls back to Scrape.do when the free reader and Firecrawl cannot read a public page", async () => {
+    vi.stubEnv("SCRAPEDO_API_KEY", "scrapedo-test");
+    vi.stubEnv("PUBLIC_READER_FIRST", "true");
+    const body = "<html><head><title>Meet Jane Example</title></head><body><p>" + "Jane Example leads local publishing and partnerships across the region. ".repeat(8) + "</p></body></html>";
+    const fetchMock = vi.fn(async (url: string) => String(url).startsWith("https://api.scrape.do/")
+      ? new Response(body, { status: 200 }) : new Response("blocked", { status: 403 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState();
+    const page = await retrievePublicResearchPage("https://example.org/about-jane", state);
+    expect(page?.title).toBe("Meet Jane Example");
+    expect(page?.markdown).toContain("Jane Example leads local publishing");
+    expect(state.diagnostics.at(-1)).toMatchObject({ provider: "scrapedo", outcome: "success" });
   });
 });

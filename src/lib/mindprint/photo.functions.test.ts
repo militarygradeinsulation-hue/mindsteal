@@ -24,7 +24,7 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2"]) vi.stubEnv(key, "");
+  for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY"]) vi.stubEnv(key, "");
   gateUser.mockResolvedValue("owner");
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected network call"); }));
 });
