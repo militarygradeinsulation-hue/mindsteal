@@ -9,11 +9,13 @@ import { sourceTextForExtraction } from "./linkedin-profile-evidence";
 export type SynthesisInputDoc = { url: string; title: string; text: string; attribution?: string };
 export const MAX_DOSSIER_RESEARCH_DOCS = 35;
 const MAX_GENERAL_TEXT = 5200;
-const MAX_EXACT_PROFILE_TEXT = 15000;
+const MAX_EXACT_PROFILE_TEXT = 24000;
 
 export function balancedDossierSourceText(text: string, attribution?: string): string {
   const value = sourceTextForExtraction(text, attribution);
   const limit = attribution === "exact_linkedin" ? MAX_EXACT_PROFILE_TEXT : MAX_GENERAL_TEXT;
+  // Never trim the verified profile below its original 24k capture; factual
+  // education and career sections may occur in the middle of that record.
   if (value.length <= limit) return value;
   // Keep both the opening professional context and the end of long pages,
   // where education, work history and source credits frequently appear.
