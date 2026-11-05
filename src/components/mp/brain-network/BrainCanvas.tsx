@@ -142,7 +142,36 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const hoveredNodeIdRef = useRef<string | null>(null);
+  const hoverClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [projectedLabels, setProjectedLabels] = useState<ProjectedLabel[]>([]);
+
+  // Hover should never rebuild the anatomical mesh or all synaptic links.
+  const setHoverNode = (id: string | null) => {
+    if (hoverClearTimerRef.current !== null) {
+      clearTimeout(hoverClearTimerRef.current);
+      hoverClearTimerRef.current = null;
+    }
+    if (hoveredNodeIdRef.current === id) return;
+    hoveredNodeIdRef.current = id;
+    setHoveredNodeId(id);
+  };
+  const scheduleHoverClear = () => {
+    if (hoverClearTimerRef.current !== null) clearTimeout(hoverClearTimerRef.current);
+    hoverClearTimerRef.current = setTimeout(() => {
+      hoverClearTimerRef.current = null;
+      if (hoveredNodeIdRef.current !== null) {
+        hoveredNodeIdRef.current = null;
+        setHoveredNodeId(null);
+      }
+    }, 110);
+  };
+  const connectionLinesRef = useRef<Array<{
+    from: string; to: string; material: THREE.LineBasicMaterial;
+    baseColor: number; baseOpacity: number;
+  }>>([]);
+  const priorHoveredNodeRef = useRef<string | null>(null);
+  const nodeById = useMemo(() => new Map(profile.nodes.map(n => [n.id, n])), [profile]);
 
   // Mutable refs for animation loop access without re-mounting WebGL
   const autoRotateRef = useRef(autoRotate);
@@ -341,6 +370,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const mouse = new THREE.Vector2();
     let downX = 0;
     let downY = 0;
+    let pointerFrame = 0;
+    let latestPointer: { x: number; y: number } | null = null;
 
     const handlePointerDown = (e: PointerEvent) => {
       downX = e.clientX;
@@ -367,28 +398,41 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       }
     };
 
-    const handlePointerMove = (e: PointerEvent) => {
+    // Throttle raycasting to a single pass per animation frame. Labels can
+    // briefly leave and reenter under the pointer without flickering.
+    const inspectPointer = () => {
+      pointerFrame = 0;
+      if (!latestPointer) return;
       const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
+      if (!rect.width || !rect.height) return;
+      mouse.x = ((latestPointer.x - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((latestPointer.y - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
-      const meshes = Array.from(nodeMeshesRef.current.values());
-      const intersects = raycaster.intersectObjects(meshes, false);
-
-      if (intersects.length > 0) {
-        const hitMesh = intersects[0].object as THREE.Mesh;
-        setHoveredNodeId(hitMesh.userData.nodeId || null);
-        renderer.domElement.style.cursor = 'pointer';
-      } else {
-        setHoveredNodeId(null);
-        renderer.domElement.style.cursor = 'grab';
+      const intersects = raycaster.intersectObjects(
+        Array.from(nodeMeshesRef.current.values()), false,
+      );
+      const nodeId = intersects.length ? (intersects[0].object as THREE.Mesh).userData.nodeId as string : null;
+      if (nodeId) setHoverNode(nodeId);
+      else scheduleHoverClear();
+      renderer.domElement.style.cursor = nodeId ? 'pointer' : 'grab';
+    };
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.buttons !== 0) {
+        scheduleHoverClear();
+        return;
       }
+      latestPointer = { x: e.clientX, y: e.clientY };
+      if (!pointerFrame) pointerFrame = requestAnimationFrame(inspectPointer);
+    };
+    const handlePointerLeave = () => {
+      latestPointer = null;
+      scheduleHoverClear();
     };
 
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
 
     const handleResize = () => {
       if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
@@ -403,13 +447,14 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const projVec = new THREE.Vector3();
     let frameId = 0;
     const clock = new THREE.Clock();
-    let labelFrameCounter = 0;
+    let lastLabelUpdate = -1;
 
     const animate = () => {
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
 
-      if (autoRotateRef.current && brainRootRef.current) {
+      // Freeze rotation on hover so labels do not slide out from under the pointer.
+      if (autoRotateRef.current && !hoveredNodeIdRef.current && brainRootRef.current) {
         brainRootRef.current.rotation.y += delta * 0.14;
       }
 
@@ -436,8 +481,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       renderer.render(scene, camera);
 
       // Update projected 2D coordinates for Mindprint node labels
-      labelFrameCounter++;
-      if (labelFrameCounter % (isSoftwareGl ? 2 : 1) === 0 && containerRef.current) {
+      // Keep WebGL smooth at its native frame rate; reconcile 80+ HTML labels
+      // at a lower frequency to prevent pointer jitter and React churn.
+      if (elapsed - lastLabelUpdate >= (isSoftwareGl ? 0.10 : 0.05) && containerRef.current) {
+        lastLabelUpdate = elapsed;
         const w = containerRef.current.clientWidth;
         const h = containerRef.current.clientHeight;
         const curProfile = profileRef.current;
@@ -488,6 +535,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
+      if (pointerFrame) cancelAnimationFrame(pointerFrame);
+      if (hoverClearTimerRef.current !== null) clearTimeout(hoverClearTimerRef.current);
       renderer.dispose();
       if (container) {
         container.innerHTML = '';
@@ -1188,7 +1238,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
           {projectedLabels.map((lbl) => {
             if (!lbl.visible) return null;
-            const nodeObj = profile.nodes.find((n) => n.id === lbl.id);
+            const nodeObj = nodeById.get(lbl.id);
             if (!nodeObj) return null;
 
             const isHovered = hoveredNodeId === lbl.id;
@@ -1214,8 +1264,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                   lbl.isFilteredOut ? 'opacity-20' : 'opacity-100'
                 } ${isHighlighted ? 'z-30' : 'z-10'}`}
                 onClick={() => onSelectNode(nodeObj)}
-                onMouseEnter={() => setHoveredNodeId(lbl.id)}
-                onMouseLeave={() => setHoveredNodeId(null)}
+                onMouseEnter={() => setHoverNode(lbl.id)}
+                onMouseLeave={scheduleHoverClear}
               >
                 {lbl.isCore ? (
                   /* Iconic Double-Ring "Thinking Core" Marker with Burnt Orange Area & Line */
