@@ -396,47 +396,38 @@ function Scan() {
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
             {filled && (filled.ok || filled.researchStats) && (
               <div className="mt-3 rounded-sm border border-line p-3 text-xs">
-                <div className="eyebrow mb-2 text-amber">Professional research coverage</div>
-                {!filled.ok && <p role="alert" className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{filled.error || "The scanner could not gather enough attributable evidence for a complete report."}</p>}
-                {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
-                  <p key={notice} className="mb-2 border-l-2 border-amber pl-3 leading-5 text-amber">{notice}</p>)}
-                {filled.researchStats && <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {[["Pages examined", filled.researchStats.discovered],
-                    ["Automatically added", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
-                    ["Not attached", filled.researchStats.excluded ?? 0],
-                    ["Optional review", filled.researchStats.forReview]].map(([label, count]) =>
-                    <div key={label} className="rounded border border-line p-2">
-                      <div className="text-fg-muted">{label}</div>
-                      <div className="mt-1 font-mono text-lg text-fg">{count}</div>
-                    </div>)}
-                </div>}
-                <div className="mb-2 text-fg-muted">{filled.sources.length} source(s) already attached. No need to open each result or confirm every page.</div>
-                {!filled.sources.length && <div className="mb-3 border border-amber/50 bg-amber/5 p-3 leading-5 text-amber">
-                  <strong className="block font-semibold">No readable, identity-matched sources were attached.</strong>
-                  <p className="mt-1 text-fg-muted">Mindprint found search results, but a result preview is not a full page scrape. The system cannot analyze it as a verified record.</p>
-                  <p className="mt-2 text-fg-muted">Pages fetched: {filled.researchStats?.retrieved ?? 0} of {filled.researchStats?.attempted ?? 0} attempted.
-                    {(filled.researchStats?.inaccessible ?? 0) > 0 && <> {filled.researchStats?.inaccessible} page(s) could not be read.</>}
-                  </p>
-                  {filled.researchStats?.extractorConfigured === false &&
-                    <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Firecrawl or the Lovable-managed Firecrawl connection before automatic source retrieval can work.</p>}
-                  <p className="mt-2">{filled.company
-                    ? "Add the person's job title, review a candidate below, or paste their public professional text."
-                    : "Missing identity detail: add the person's company or job title so Mindprint can tell them apart from people with the same name."}</p>
-                </div>}
-                {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">{filled.sources.length
-                  ? "Detailed AI synthesis is unavailable or insufficient. Retrieved source text remains available for analysis."
-                  : "Detailed AI synthesis cannot run without readable sources. No personality claims or career facts have been invented."}</p>}
-                <ul className="space-y-2">{filled.sources.map((source, i) => <li key={source.url + i} className="min-w-0 break-words">
-                  <a href={source.url} target="_blank" rel="noreferrer" className="text-fg-muted underline hover:text-amber">{source.title}</a>
-                  <span className="ml-2 text-fg-dim">· {source.excerpts.length} attributable passage(s)</span>
-                </li>)}</ul>
-                {!filled.sources.length && <p className="text-fg-muted">No corroborated page text was obtained yet. Review a candidate or provide a source directly.</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm text-fg">
+                    {filled.sources.length
+                      ? filled.sources.length + " cited public source" + (filled.sources.length === 1 ? "" : "s") + " added"
+                      : "No source pages added"}
+                  </strong>
+                  <span className="text-fg-muted">{filled.dossier ? "Research ready" : filled.sources.length ? "Sources ready to review" : "Add a name, company or source text"}</span>
+                </div>
+                {!filled.sources.length && <p className="mt-2 text-fg-muted">
+                  Add the person's full name and company, paste professional material, or review a match below.
+                </p>}
+                {filled.sources.length > 0 && <ul className="mt-3 space-y-1.5">
+                  {filled.sources.slice(0, 6).map((source, index) => <li key={source.url + index} className="min-w-0 break-words">
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-amber underline">{source.title}</a>
+                    <span className="ml-2 text-fg-muted">{source.excerpts.length} cited passage(s)</span>
+                  </li>)}
+                </ul>}
+                <details className="mt-3 border-t border-line pt-2">
+                  <summary className="cursor-pointer font-mono text-[11px] text-amber">Research details and connection diagnostics</summary>
+                  {filled.error && <p role="alert" className="mt-2 text-fg-muted">{filled.error}</p>}
+                  {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
+                    <p key={notice} className="mt-2 text-fg-muted">{notice}</p>)}
+                  {filled.researchStats && <p className="mt-3 text-fg-muted">
+                    Found {filled.researchStats.discovered} links · Read {filled.researchStats.retrieved} pages ·
+                    Attached {filled.researchStats.autoAdded ?? filled.researchStats.attributed} ·
+                    Review {filled.researchStats.forReview} · Unreadable {filled.researchStats.inaccessible}
+                  </p>}
+                  {filled.sources.slice(6).map((source, index) =>
+                    <p key={source.url + index} className="mt-2"><a href={source.url} target="_blank" rel="noopener noreferrer" className="text-amber underline">{source.title}</a></p>)}
+                </details>
               </div>
             )}
-            {filled && !filled.ok && <div className="mt-2 space-y-2 text-xs text-gold-2">
-              <p>{filled.error}</p>
-              {researchProviderNotices(filled, { includeProvider: true }).map(notice => <p key={notice}>{notice}</p>)}
-            </div>}
             {visibleCandidates.length > 0 && <details className="mt-3 rounded-sm border border-line p-3 text-xs">
               <summary className="cursor-pointer font-mono text-xs text-amber">Optional: {visibleCandidates.length} uncertain identity match(es), not added</summary>
               <p className="my-3 leading-5 text-fg-muted">These matches do not have enough corroboration to attach automatically. They are excluded from the scan unless you explicitly verify them.</p>
