@@ -11,7 +11,7 @@
  * biography is not necessarily authored by its subject.
  */
 import {
-  classifyResearchHit, publicResearchUrl, type ResearchDocument, type ResearchHit,
+  classifyResearchHit, companyAliases, publicResearchUrl, type ResearchDocument, type ResearchHit,
 } from "./research-attribution";
 import { citesExactLinkedInProfile, linkedInPostBelongsToProfile, linkedInProfileSlug, normalizedPassage } from "./public-source-discovery";
 import { resultMentionsFullName } from "./public-search-candidates";
@@ -44,6 +44,23 @@ const supportsCandidate = (hit: ResearchHit, name: string, linkedinUrl: string) 
   linkedInPostBelongsToProfile(hit.url, linkedinUrl) ||
   citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl) ||
   (linkedInProfileSlug(hit.url) !== null && linkedInProfileSlug(hit.url) === linkedInProfileSlug(linkedinUrl));
+
+/** Name and employer in the same passage (~300 chars) of the opening body —
+ * "Clayton White, co-founder of MFR" — not a directory listing them apart. */
+/** Directories and listings name many people; they never auto-attach on body text alone. */
+const LISTING_TITLE = /\b(directory|directories|members|attendees|participants|employees|staff list|search results|people search|lookup|list of|roster|exhibitors|sponsors)\b/i;
+export function nameNearCompany(text: string, name: string, company: string): boolean {
+  const flat = (v: string) => " " + v.toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  const body = flat(text.slice(0, 2600));
+  const who = flat(name).trim();
+  if (!who) return false;
+  const aliases = companyAliases(company).map(a => flat(a).trim()).filter(Boolean);
+  for (let i = body.indexOf(" " + who + " "); i >= 0; i = body.indexOf(" " + who + " ", i + 1)) {
+    const window = body.slice(Math.max(0, i - 300), i + who.length + 300);
+    if (aliases.some(a => window.includes(" " + a + " "))) return true;
+  }
+  return false;
+}
 
 export function researchSourceFamily(url: string): string {
   try {
@@ -194,7 +211,11 @@ export async function triagePublicSources(args: {
     // A name in an unrelated directory footer and an employer somewhere in
     // a long page do not establish authorship. Require the subject in title
     // for employer-corroborated automatic inclusion.
-    if (match && (direct || (match.attribution === "name_and_company" && titleNameMatch) ||
+    // Name in the opening body (classifyResearchHit checks the first 2,600
+    // chars) plus employer is enough: podcast and article headlines rarely
+    // carry the guest's name.
+    if (match && (direct || (match.attribution === "name_and_company" &&
+          (titleNameMatch || (nameNearCompany(match.text, name, company) && !LISTING_TITLE.test(hit.title || "")))) ||
         (match.attribution === "name_and_url" && confirmedProfileName && titleNameMatch)))
       accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);

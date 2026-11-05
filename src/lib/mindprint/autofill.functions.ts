@@ -183,6 +183,9 @@ export async function runPublicSourceEnrichment(inputUrl: string, hint: { name?:
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const [directProfile, footprint] = await Promise.all([
+      // One bounded attempt: refused for free (0 credits) without an
+      // enrichment provider, and never disables the key. Identity still
+      // comes from the search footprint when it fails.
       slug ? retrievePublicResearchPage(data.url, ring) : Promise.resolve(null),
       slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
