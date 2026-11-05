@@ -57,3 +57,18 @@ describe("unreadable page notice", () => {
     expect(researchProviderNotices(r).join(" ")).not.toContain("could not be fully read");
   });
 });
+
+import { classifyResearchHit } from "./research-attribution";
+describe("name-titled personal pages", () => {
+  it("attaches a résumé titled with the person's name when the employer appears below the fold", () => {
+    const text = "Joseph Toney builds systems. " + "Earlier career history and projects. ".repeat(300) + "Current: CEO, Aetheris.";
+    const doc = classifyResearchHit({ url: "https://josephtoneymsbaibm.com/", title: "Joseph Toney — AI Systems Architect Resume", markdown: text },
+      "https://www.linkedin.com/in/thejosephtoney", "Joseph Toney", "Aetheris");
+    expect(doc?.attribution).toBe("name_and_company");
+  });
+  it("still rejects a page without the name in its title when the employer is only far below the fold", () => {
+    const text = "Joseph Toney attended. " + "Unrelated event listing text. ".repeat(400) + "Aetheris";
+    expect(classifyResearchHit({ url: "https://example.org/event", title: "Event recap", markdown: text },
+      "https://www.linkedin.com/in/thejosephtoney", "Joseph Toney", "Aetheris")).toBeNull();
+  });
+});
