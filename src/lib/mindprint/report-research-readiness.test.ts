@@ -46,7 +46,7 @@ describe("full-report research readiness", () => {
     expect(result.traceableEvidence).toBe(12);
     expect(result.categories).toBe(5);
     expect(result.untraceableEvidence).toBe(0);
-    expect(reportReadinessWarning(sample(Array.from({ length: 6 }, (_, i) => make(i, i < 4)), "intel")).toBeNull();
+    expect(reportReadinessWarning(sample(Array.from({ length: 6 }, (_, i) => make(i, i < 4))), "intel")).toBeNull();
   });
   it("does not mistake short unsourced snippets for a complete scan", () => {
     const doc = { ...make(1, false), text: "Only a LinkedIn search preview." };
