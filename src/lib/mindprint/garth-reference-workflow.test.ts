@@ -6,7 +6,7 @@ import { extractEvidence } from "./extract";
 import { buildModel } from "./model";
 import { analysisPipelineSummary } from "./analysis-pipeline";
 import { buildDecisionLab } from "./decision-evidence-lab";
-import type { Mindprint, SourceDocument, SourceType } from "./types";
+import type { AppState, Mindprint, SourceDocument, SourceType } from "./types";
 
 /**
  * Garth-style regression: 9 owner-supplied text records are saved first,
@@ -70,7 +70,7 @@ describe("Garth-style multi-stage complete evidence workflow", () => {
     const merged = mergeResearchSources(mp.sources, mp.evidence, [observed]);
     const researchedMp = { ...mp, sources: merged.sources, evidence: merged.evidence, updatedAt: researched };
     const model = buildModel(researchedMp);
-    let state = { ...SEED_STATE, mindprints: [researchedMp], reports: [] };
+    let state: AppState = { ...SEED_STATE, mindprints: [researchedMp], reports: [] };
     state = addReportVersion(state, {
       id: "garth-style-v1", mindprintId: mp.id, format: "intel",
       now: "2026-11-03T22:48:17.000Z", overall: model.overall.score, evidenceCount: model.evidenceCount,
