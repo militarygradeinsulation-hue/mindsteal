@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { aetherScrapeWidgetFrame, AETHERSCRAPE_WIDGET_BASE } from "./aetherscrape-widget";
-import { brainWheelDistance } from "@/components/mp/brain-network/BrainCanvas";
+import { brainWheelDistance } from "./brain-network/brain-wheel";
 
 describe("AetherScrape optional research companion", () => {
   it("uses the provided widget but does not load it until explicitly opened", () => {
