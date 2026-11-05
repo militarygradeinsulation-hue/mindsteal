@@ -23,7 +23,7 @@ async function readPdfResume(file: File, renderImages: boolean): Promise<ResumeR
   const pdfjs = await import("pdfjs-dist");
   const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
-  const task = pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
   try {
     const doc = await task.promise;
     const images: string[] = [];
