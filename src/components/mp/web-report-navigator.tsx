@@ -20,7 +20,6 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     ...(hasDossier ? [{ id: "mp-report-dossier", title: "Investigative dossier", group: "Overview" as const }] : []),
     { id: "mp-report-triangulation", title: "Expanded evidence triangulation", group: "Forensics" },
     { id: "mp-report-brain-paths", title: "3D connection paths", group: "Forensics" },
-    { id: "mp-report-thinking-graph", title: "Thinking core graph", group: "Forensics" },
     { id: "mp-report-casebook", title: "Forensic casebook", group: "Forensics" },
     { id: "mp-report-decision-lab", title: "Decision & evidence lab", group: "Forensics" },
     ...(hasEvidence ? [{ id: "mp-report-visuals", title: "Evidence visualization", group: "Forensics" as const }] : []),
