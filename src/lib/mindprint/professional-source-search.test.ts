@@ -39,9 +39,9 @@ describe("Firecrawl and Lovable professional discovery", () => {
     for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
   });
 
-  it("preserves all fourteen research lanes and requires a usable name", () => {
+  it("preserves all twenty-two research lanes and requires a usable name", () => {
     const queries = discoveryQueries("Jane Example", "Example Works");
-    expect(queries).toHaveLength(14);
+    expect(queries).toHaveLength(22);
     expect(queries.every(query => query.includes('"Jane Example"'))).toBe(true);
     expect(queries.some(query => query.includes("education university"))).toBe(true);
     expect(queries.some(query => query.includes("professional experience"))).toBe(true);
@@ -49,6 +49,13 @@ describe("Firecrawl and Lovable professional discovery", () => {
     expect(queries.some(query => query.includes("books publications"))).toBe(true);
     expect(queries.some(query => query.includes("site:linkedin.com/posts"))).toBe(true);
     expect(queries.some(query => query.includes("site:youtube.com") && query.includes("site:instagram.com"))).toBe(true);
+    expect(queries.some(query => query.includes("site:tiktok.com") && query.includes("site:github.com"))).toBe(true);
+    expect(queries.some(query => query.includes("site:medium.com") && query.includes("site:substack.com"))).toBe(true);
+    expect(queries.some(query => query.includes("site:podcasts.apple.com") && query.includes("site:open.spotify.com") && query.includes("site:podchaser.com"))).toBe(true);
+    expect(queries.some(query => query.includes("conference event speaker keynote webinar panel"))).toBe(true);
+    expect(queries.some(query => query.includes("training course workshop store product book"))).toBe(true);
+    expect(queries.some(query => query.includes("news press release announcement media"))).toBe(true);
+    expect(queries.some(query => query.includes("newsletter blog essay personal website"))).toBe(true);
     expect(discoveryQueries("Profile holder", "Example Works")).toEqual([]);
   });
 
@@ -62,7 +69,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     });
     const ring = state();
     const result = await discoverProfessionalSources("Jane Concurrency", "Example Works", ring);
-    expect(result).toMatchObject({ requests: 14, provider: "firecrawl" });
+    expect(result).toMatchObject({ requests: 22, provider: "firecrawl" });
     expect(result.hits).toHaveLength(1);
     expect(peak).toBe(4);
     for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
@@ -93,7 +100,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     const cached = await discoverProfessionalSources("Jane Cache", "Example Works", state());
     expect(cached.requests).toBe(0);
     expect(cached.hits[0].title).toBe("Jane Cache");
-    expect(provider.search).toHaveBeenCalledTimes(14);
+    expect(provider.search).toHaveBeenCalledTimes(22);
     vi.setSystemTime(Date.now() + 16 * 60 * 1000);
     expect((await discoverProfessionalSources("Jane Cache", "Example Works", state())).requests).toBe(14);
   });
@@ -105,7 +112,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     const retry = await discoverProfessionalSources("Jane Retry", "Example Works", state());
     expect(retry.requests).toBe(14);
     expect(retry.hits).toHaveLength(1);
-    expect(provider.search).toHaveBeenCalledTimes(28);
+    expect(provider.search).toHaveBeenCalledTimes(44);
   });
 
   it("stops scheduling additional lanes after the allowed credentials become unavailable", async () => {
@@ -138,6 +145,6 @@ describe("Firecrawl and Lovable professional discovery", () => {
     });
     const result = await discoverProfessionalSources("Jane Breadth", "Example Works", state());
     expect(result.hits).toHaveLength(130);
-    expect(result.requests).toBe(14);
+    expect(result.requests).toBe(22);
   });
 });
