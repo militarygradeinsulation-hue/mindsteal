@@ -14,9 +14,19 @@ export function publicReaderEligible(input: string): boolean {
   catch { return false; }
 }
 
+// Share a conservative request cadence across scans in this server process.
+let nextReaderSlot = 0;
+async function waitForReaderSlot(): Promise<void> {
+  const now = Date.now();
+  const slot = Math.max(now, nextReaderSlot);
+  nextReaderSlot = slot + 3500; // <= 18 starts/minute per process
+  const wait = slot - now;
+  if (wait > 0) await new Promise<void>(resolve => setTimeout(resolve, wait));
+}
 export async function readPublicPageFallback(input: string, fetcher: typeof fetch = fetch): Promise<string | null> {
   if (!publicReaderEligible(input)) return null;
   const safe = publicResearchUrl(input)!;
+  await waitForReaderSlot();
   const abort = new AbortController();
   const timeout = setTimeout(() => abort.abort(), 9500);
   try {
