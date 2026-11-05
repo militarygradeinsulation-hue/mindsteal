@@ -50,7 +50,7 @@ const fixture: Mindprint = {
 
 describe("Alex H 39-page reference workflow invariants",()=>{
   it("keeps the entire 15-source corpus in dossier synthesis and retains source indexes",()=>{
-    const docs=saved.map(source=>({url:source.url,title:source.name,text:source.text}));
+    const docs=saved.map(source=>({url:source.url!,title:source.name,text:source.text}));
     const corpus=buildBalancedDossierCorpus(docs);
     expect(corpus).toContain("### SOURCE 14");
     for(const source of docs) expect(corpus).toContain(source.url);
