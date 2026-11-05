@@ -16,6 +16,7 @@ import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { MeetingBrief } from "@/components/mp/brief";
 import { QuickReportBody } from "@/components/mp/quick-report";
+import { ThinkingWhySourceReport } from "@/components/mp/thinking-why-source-report";
 import { ReportAssistant } from "@/components/mp/report-assistant";
 import { ShareToLinkedIn } from "@/components/mp/linkedin-actions";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
@@ -132,6 +133,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const [manualShareUrl, setManualShareUrl] = useState("");
   const [linksLoading, setLinksLoading] = useState(false);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(true);
+  const [showDetailed, setShowDetailed] = useState(false);
   const installed = typeof window !== "undefined" && isInstalledApp();
   const saveReadingPdf = async () => {
     if (pdfSaving) return;
@@ -416,7 +418,15 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
         </div>}
         {intel && <IntelDetailsExpander />}
         {intel && <p className="no-print border-b border-line bg-panel px-4 py-2 text-xs text-fg-muted">To download the designed Intel Report with charts, evidence cards and expanded WHY explanations, choose <strong>Save Visual PDF / Print</strong>, then select Save as PDF. On iPhone: use the print preview Share option to save to Files. Text-only PDF is an optional separate export without graphics.</p>}
-        <WebReportNavigator intel={intel} quick={quick} hasDossier={!!mp.dossier} hasEvidence={m.evidenceCount > 0} />
+        {showDetailed && <WebReportNavigator intel={intel} quick={quick} hasDossier={!!mp.dossier} hasEvidence={m.evidenceCount > 0} />}
+        <div className="no-print mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 pt-5 md:px-6">
+          <span className="font-mono text-xs text-fg-muted">Thinking style · Why · Source</span>
+          <button type="button" aria-expanded={showDetailed}
+            className="min-h-10 border border-line-strong px-4 py-2 text-xs text-amber hover:border-amber"
+            onClick={() => setShowDetailed(open => !open)}>
+            {showDetailed ? "Show concise report" : "Explore extended analysis"}
+          </button>
+        </div>
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section id="mp-report-cover" className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
             <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : intel ? "MINDPRINT / INTEL REPORT · COMPLETE EVIDENCE EDITION" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
@@ -443,11 +453,10 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                 </div>
               </div>
               <div className="amber-rule my-6 w-48" />
-              <div className="grid max-w-lg grid-cols-2 gap-3 font-mono text-xs">
-                <div>Version {rep.version}</div><div>Generated {rep.createdAt.slice(0, 16).replace("T", " ")} UTC</div>
-                <div>{rep.updatedAt ? `Regenerated ${rep.updatedAt.slice(0, 16).replace("T", " ")} UTC · ` : ""}Scan {mp.updatedAt.slice(0, 16).replace("T", " ")} UTC</div><div>{m.evidenceCount} signals · {m.sourceTypes.length} source types</div>
-                <div>Goal: {mp.goal}</div><div>Confidence: {m.overall.label} ({m.overall.score})</div>
-              </div>
+              <div className="text-sm text-fg-muted">Professional thinking and working-style profile</div>
+              {showDetailed && <div className="no-print mt-4 font-mono text-xs text-fg-dim">
+                Version {rep.version} · Saved {rep.createdAt.slice(0, 10)} · Goal: {mp.goal}
+              </div>}
               {mp.demo && <div className="mt-4 font-mono text-xs text-amber">DEMO · SYNTHETIC SUBJECT</div>}
             </div>
             {!shared && <div className="border border-[#b47850] bg-[#160e09] p-4">
@@ -462,6 +471,9 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
             {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
 
+          <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
+
+          {showDetailed && <div className="space-y-10">
           {!quick && <div id="mp-report-quality"><ResearchReadinessPanel mp={mp} /></div>}
 
           <div id="mp-report-method"><AnalysisPipelinePage mp={mp} model={m} report={rep} /></div>
@@ -518,6 +530,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           </>}
           <section id="mp-report-appendix" className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
           </>}
+          </div>}
         </div>
         {!shared && <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />}
       </div>
