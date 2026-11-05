@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Activity, Brain, Network, Pause, Play, RotateCcw, ShieldCheck, Search, BookOpen, Link2 } from "lucide-react";
+import { Activity, Brain, Network, Pause, Play, RotateCcw, Search, BookOpen, Link2, Expand, Shrink } from "lucide-react";
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
 import { buildNeuralPathData, BRAIN_CATEGORIES } from "@/lib/mindprint/brain-network/from-thinking-graph";
@@ -21,6 +21,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
   const [includeContext, setIncludeContext] = useState(true);
   const [query, setQuery] = useState("");
   const [cameraTick, setCameraTick] = useState(0);
+  const [expandedView, setExpandedView] = useState(false);
   const [threeReady, setThreeReady] = useState<boolean | null>(null);
   const [visualStyle, setVisualStyle] = useState<"bw-stencil" | "adobe-glow" | "light-stencil">("bw-stencil");
 
@@ -78,17 +79,14 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
 
   return (
     <Panel eyebrow="Mindprint / Expanded evidence network" title="Brain Intelligence & Connection Paths">
-      <p className="mb-4 max-w-3xl text-sm leading-6 text-fg-muted">
-        Explore <strong className="text-fg">{mp.subject.name}</strong>&apos;s communication, thinking, decisions, leadership,
-        proof preferences, professional priorities, risk and workplace patterns. All pattern nodes require real citations.
-        Solid paths share the same cited words; dashed paths reference separate passages in the exact same document.
+      <p className="mb-3 text-sm leading-5 text-fg-muted">
+        <strong className="text-fg">{mp.subject.name}</strong> · Thinking style, connections, why, and original sources.
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
         <span className="inline-flex items-center gap-1 border border-line px-3 py-1.5"><Brain className="size-3.5 text-amber" />{patterns} evidence-backed patterns</span>
         <span className="inline-flex items-center gap-1 border border-line px-3 py-1.5"><Network className="size-3.5 text-amber" />{neural.countedLinks} exact quote paths</span>
         <span className="inline-flex items-center gap-1 border border-line px-3 py-1.5"><Link2 className="size-3.5 text-amber" />{neural.contextualLinks} same-document paths</span>
         <span className="inline-flex items-center gap-1 border border-line px-3 py-1.5"><BookOpen className="size-3.5 text-amber" />{neural.sourceCount} supporting sources</span>
-        <span className="inline-flex items-center gap-1 border border-line px-3 py-1.5"><ShieldCheck className="size-3.5 text-amber" />Citation-grounded</span>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Connection path category filters">
         <button type="button" aria-pressed={category === "All patterns"} onClick={() => setCategory("All patterns")}
@@ -105,7 +103,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
         </label>
         <span className="text-fg-dim">{categories.length} evidence domains · exact quoted links remain solid</span>
       </div>
-      <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
+      <div className={expandedView ? "grid min-w-0 gap-4" : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,2.45fr)_minmax(300px,1fr)]"}>
         <section className="min-w-0 overflow-hidden border border-white/20 bg-black text-white">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-3 py-2 text-[11px] font-mono uppercase tracking-wider text-zinc-300">
             <span>3D anatomical stencil / evidence network</span>
@@ -115,9 +113,10 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
               </button>
               <button type="button" onClick={() => setHeatmap(s => !s)} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60" aria-pressed={heatmap}><Activity className="size-3" />{heatmap ? "Heat on" : "Heat off"}</button>
               <button type="button" onClick={() => { setSelectedId(rootId); setCameraTick(s => s + 1); }} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60"><RotateCcw className="size-3" />Reset</button>
+              <button type="button" aria-pressed={expandedView} onClick={() => setExpandedView(x => !x)} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60">{expandedView ? <Shrink className="size-3" /> : <Expand className="size-3" />}{expandedView ? "Restore layout" : "Expand brain"}</button>
             </div>
           </div>
-          <div className="relative h-[450px] min-w-0 sm:h-[540px]" aria-label={"3D thinking connection paths for " + mp.subject.name}>
+          <div className={expandedView ? "relative h-[76vh] min-h-[640px] max-h-[1000px] min-w-0" : "relative h-[540px] min-w-0 sm:h-[640px] xl:h-[76vh] xl:min-h-[680px] xl:max-h-[900px]"} aria-label={"3D thinking connection paths for " + mp.subject.name}>
             {threeReady === null ? <p className="p-5 text-sm text-zinc-400">Preparing the brain visualization…</p> :
               threeReady ? (
                 <Suspense fallback={<p className="p-5 text-sm text-zinc-400">Loading interactive brain…</p>}>
@@ -143,18 +142,18 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
           </div>
         </section>
 
-        <section className="min-w-0 space-y-4 border border-line bg-panel p-4" aria-live="polite" aria-label="Selected connection path evidence">
+        <section className={"min-w-0 space-y-4 border border-line bg-panel p-4 " + (expandedView ? "" : "xl:max-h-[min(76vh,900px)] xl:overflow-y-auto")} aria-live="polite" aria-label="Selected connection path evidence">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">
-            {detail.layer === "root" ? "Thinking core overview" : selected.category + " / evidence node"}
+            {detail.layer === "root" ? "Thinking core" : selected.category + " / thinking style"}
           </div>
-          <h3 className="text-lg font-semibold">{detail.label}</h3>
+          <h3 className="text-xl font-semibold">{detail.label}</h3>
           <p className="whitespace-pre-wrap break-words text-sm leading-6 text-fg-muted">{detail.interpretation}</p>
           {detail.layer !== "root" && <p className="text-xs text-fg-dim">
             {detail.evidenceCount} distinct cited excerpts · {detail.sourceCount} sources
             {detail.confidence !== null ? " · Evidence confidence " + detail.confidence + "/100" : ""}
           </p>}
           {detail.citations.length > 0 && <div>
-            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Why this node exists</h4>
+            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Why · Source</h4>
             <div className="max-h-64 space-y-3 overflow-auto pr-1">
               {detail.citations.map(c => <div key={c.key} className="border-l-2 border-amber/50 pl-3 text-xs leading-5">
                 <p className="break-words text-fg-muted">“{readableReportEvidence(c.excerpt)}”</p>
@@ -164,7 +163,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
             </div>
           </div>}
           {links.length > 0 && <div>
-            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Explore connected evidence ({links.length})</h4>
+            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Connected thinking patterns ({links.length})</h4>
             <div className="space-y-2">
               {links.map(link => <div key={link.edgeId} className="border border-line px-3 py-2 text-left text-xs">
                 <button type="button" onClick={() => openPattern(link.id)} className="block w-full text-left hover:text-amber">
@@ -174,7 +173,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
                 {link.kind === "same_excerpt"
                   ? <span className="mt-1 block text-fg-muted">Both patterns cite: “{readableReportEvidence(link.shared[0] || "").slice(0, 180)}”</span>
                   : <div className="mt-1 space-y-2 text-fg-muted">
-                    <p>Different cited passages appear in the same document. This is context, not proof that one pattern influences another.</p>
+                    <p>Different cited passages from the same document:</p>
                     {link.sourceUrls.slice(0, 2).map(url => {
                       const first = detail.citations.find(c => c.url === url);
                       const second = neural.evidence.details[link.id]?.citations.find(c => c.url === url &&
@@ -190,8 +189,8 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
               </div>)}
             </div>
           </div>}
-          {detail.layer !== "root" && links.length === 0 && <p className="border border-line p-3 text-xs text-fg-dim">No linked citation or shared document was established for this pattern. It still has its own inspectable evidence.</p>}
-          {detail.whatWouldChange && <p className="text-xs text-fg-muted">What would change this interpretation: {detail.whatWouldChange}</p>}
+
+          {detail.whatWouldChange && <details className="text-xs text-fg-muted"><summary className="cursor-pointer text-amber">Additional context</summary><p className="mt-2">{detail.whatWouldChange}</p></details>}
           {detail.layer === "root" && !!mp.dossier && <details open className="border-t border-line pt-3">
             <summary className="cursor-pointer font-mono text-[10px] uppercase tracking-wider text-amber">Sourced professional context</summary>
             <p className="mt-2 text-xs text-fg-dim">Recorded career and education facts are distinct from interpretations of thinking style.</p>
@@ -209,7 +208,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
             </div>
           </details>}
           {detail.layer === "root" && neural.evidence.unknowns.length > 0 && <div>
-            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Questions to validate</h4>
+            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">More information to explore</h4>
             <ul className="list-disc space-y-1 pl-5 text-xs leading-5 text-fg-muted">{neural.evidence.unknowns.map(question => <li key={question}>{question}</li>)}</ul>
           </div>}
           {!patterns && <div className="border border-amber/40 p-3 text-xs">
@@ -255,11 +254,14 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
           <Link to="/map" className="mt-3 inline-block text-xs text-amber underline">See relationships between people in the Relationship Map</Link>
         </section>
       </div>
-      <p className="mt-3 text-xs leading-5 text-fg-dim">
-        Derived from the existing Mindprint Thinking Graph. The 3D brain, heat and spatial positions are an illustrative map—not measured brain activity, clinical anatomy, or a claim to read anyone&apos;s mind.
-        Solid connections show an exact shared quoted passage; dashed connections mean separate passages from one identical source URL. Neither establishes causation or a person's private mental state.
-        Actual relationships between different people remain in the <Link to="/map" className="text-amber underline">Relationship Map</Link>.
-      </p>
+      <details className="mt-3 border-t border-line pt-3 text-xs text-fg-dim">
+        <summary className="cursor-pointer text-amber">How Brain connections are calculated</summary>
+        <p className="mt-2 leading-5">
+          This is an illustrative evidence map, not a neurological measurement. Solid lines connect identical citations.
+          Dashed lines connect different excerpts from the same document. Person-to-person connections are in the
+          <Link to="/map" className="ml-1 text-amber underline">Relationship Map</Link>.
+        </p>
+      </details>
       <details className="mt-3 border-t border-line pt-3 text-sm">
         <summary className="cursor-pointer text-amber">Open the complete 2D evidence connection graph</summary>
         <div className="mt-3"><ThinkingGraphPanel mp={mp} model={model} /></div>
