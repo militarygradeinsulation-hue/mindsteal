@@ -395,10 +395,16 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
+      if (w < 1 || h < 1) return;
       cameraRef.current.aspect = w / h;
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
+    // Fullscreen and responsive sidebar changes resize the container without
+    // always firing a window resize event. Track the element itself.
+    const containerSizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => handleResize()) : null;
+    containerSizeObserver?.observe(container);
     window.addEventListener('resize', handleResize);
 
     const projVec = new THREE.Vector3();
@@ -500,6 +506,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
+      containerSizeObserver?.disconnect();
       window.removeEventListener('resize', handleResize);
       wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
