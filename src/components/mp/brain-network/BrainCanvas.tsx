@@ -894,13 +894,16 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           linkColorHex = heatColor.getHex();
         }
 
-        if ((isCoreLink || isContextLink) && !isFocusLink) {
+        if (isContextLink || (isCoreLink && !isFocusLink)) {
+          // A selected contextual link must stay dashed; a visual highlight
+          // cannot upgrade same-document context into exact-quote evidence.
           const dashMat = new THREE.LineDashedMaterial({
-            color: isHeatmapActive ? linkColorHex : isLight ? 0x0f172a : 0xffffff,
+            color: isFocusLink ? BURNT_ORANGE_HEX : isHeatmapActive ? linkColorHex : isLight ? 0x0f172a : 0xffffff,
             dashSize: isContextLink ? 0.042 : 0.08,
             gapSize: isContextLink ? 0.075 : 0.05,
             transparent: true,
-            opacity: isContextLink ? (selectedNode ? 0.20 : 0.32) : selectedNode ? 0.28 : isHeatmapActive ? 0.72 : 0.55,
+            opacity: isFocusLink ? 0.90 : isContextLink ? (selectedNode ? 0.20 : 0.32)
+              : selectedNode ? 0.28 : isHeatmapActive ? 0.72 : 0.55,
           });
           const line = new THREE.Line(lineGeo, dashMat);
           line.computeLineDistances();
