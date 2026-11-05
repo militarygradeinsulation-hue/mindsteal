@@ -16,6 +16,8 @@ describe("AetherScrape optional research companion", () => {
     expect(component).toContain("srcDoc={frame}");
     expect(component).toContain("{open && <iframe");
     expect(component).not.toContain("allow-same-origin");
+    expect(component).toContain("Open AetherScrape in a new tab");
+    expect(component).toContain('rel="noopener noreferrer"');
     const profile = readFileSync(new URL("../../routes/_app.mindprints.$id.tsx", import.meta.url), "utf8");
     expect(profile).toContain("<AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} />");
   });
