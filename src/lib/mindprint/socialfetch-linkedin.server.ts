@@ -62,7 +62,7 @@ const enabled = (): boolean => !!process.env["SOCIALFETCH_API_KEY"]?.trim();
 
 export const socialFetchAvailable = enabled;
 
-function asDossier(profile: Obj, profileUrl: string, name: string, company: string, now: string): Dossier {
+function asDossier(profile: Obj, profileUrl: string, name: string, now: string): Dossier {
   const education = arr(profile.education).flatMap(item => {
     const school = val(item,"schoolName") || val(obj(item.school),"name");
     if (!school) return [];
@@ -170,15 +170,18 @@ export function projectSocialFetchProfile(
   ];
   if (entries.length) {
     const block = entries.map(({x,type}) => [type+" LinkedIn recommendation",val(x,"caption"),val(x,"text")].filter(Boolean).join(" · ")).join("\n");
-    if (block.length >= 45) sources.push({
-      url: canonical, title: "Social Fetch: LinkedIn recommendation records (received = third-party statements)",
-      kind: "linkedin_connector", excerpts: [block.slice(0,9500)],
-    });
+    // Same canonical profile URL: append to the structured provider record,
+    // otherwise URL-based source selection would silently drop recommendations.
+    if (block.length >= 45 && sources[0]) {
+      sources[0].excerpts.push(
+        "LinkedIn recommendation records (received = third-party statements, not subject-authored):\n" +
+        block.slice(0,9000));
+    }
   }
 
   const photoUrl = safeUrl(p.profilePictureUrl) || arr(p.profilePictures).map(x => safeUrl(x.url)).find(Boolean) || null;
   const now = new Date().toISOString();
-  const dossier = asDossier({ ...p, allPositions: history },canonical,name,rawCompany,now);
+  const dossier = asDossier({ ...p, allPositions: history },canonical,name,now);
   const uniqueSources = [...new Map(sources.map(s => [s.url+":"+s.title,s])).values()];
   return {
     name, role, company: rawCompany, headline: val(p,"headline"), about: val(p,"summary"),
