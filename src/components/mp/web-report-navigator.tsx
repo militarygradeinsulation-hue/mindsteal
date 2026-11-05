@@ -9,6 +9,7 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     { id: "mp-report-cover", title: "Cover & subject", group: "Overview" },
     { id: "mp-report-method", title: "Methodology", group: "Overview" },
     { id: "mp-report-quick", title: "Quick report", group: "Overview" },
+    { id: "mp-report-triangulation", title: "Expanded evidence triangulation", group: "Forensics" },
   ];
   return [
     { id: "mp-report-cover", title: "Cover & subject", group: "Overview" },
@@ -16,6 +17,7 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     { id: "mp-report-method", title: "Methodology", group: "Overview" },
     { id: "mp-report-snapshot", title: "Executive snapshot", group: "Overview" },
     ...(hasDossier ? [{ id: "mp-report-dossier", title: "Investigative dossier", group: "Overview" as const }] : []),
+    { id: "mp-report-triangulation", title: "Expanded evidence triangulation", group: "Forensics" },
     { id: "mp-report-thinking-graph", title: "Thinking core graph", group: "Forensics" },
     { id: "mp-report-casebook", title: "Forensic casebook", group: "Forensics" },
     { id: "mp-report-decision-lab", title: "Decision & evidence lab", group: "Forensics" },
