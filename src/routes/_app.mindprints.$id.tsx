@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { BrainConnectionPathPanel } from "@/components/mp/brain-connection-path-panel";
+import { AetherScrapeResearch } from "@/components/mp/aetherscrape-research";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
@@ -169,6 +170,7 @@ function Profile() {
             {researching ? "Searching public sources…" : "Auto Research · Web-wide"}
           </button>
           <Link to="/scan" search={{ existing: mp.id }} className={cn(btnGhost, "justify-center")}><Upload className="h-4 w-4 shrink-0" />Add Own Sources</Link>
+          <AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} />
         </div>
         <details className="ms-profile-more mt-3 border border-line">
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium">More tools and actions</summary>
