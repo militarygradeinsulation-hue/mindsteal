@@ -464,7 +464,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
 export function mergeStructuredSocialFetch(
   web: AutofillResult, social: SocialFetchEnrichment | null, socialStats?: SocialFetchStatus,
 ): AutofillResult {
-  const researchStats = web.researchStats || {
+  const researchStats: NonNullable<AutofillResult["researchStats"]> = web.researchStats || {
     discovered: 0, attributed: 0, forReview: 0, analyzed: 0, queries: 0,
   };
   if (!social) return { ...web, researchStats: socialStats ? { ...researchStats, socialFetch: socialStats } : web.researchStats };
