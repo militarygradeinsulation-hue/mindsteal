@@ -17,11 +17,26 @@ export function balancedDossierSourceText(text: string, attribution?: string): s
   // Never trim the verified profile below its original 24k capture; factual
   // education and career sections may occur in the middle of that record.
   if (value.length <= limit) return value;
-  // Keep both the opening professional context and the end of long pages,
-  // where education, work history and source credits frequently appear.
-  const head = Math.ceil(limit * 0.56), tail = limit - head;
-  return value.slice(0, head) + "\n\n[Additional middle paragraphs retained in the saved source]\n" +
-    value.slice(-tail);
+  // Reserve some of the input budget for the middle of long interviews or
+  // biographies. Chronology, schools and prior companies often appear beyond
+  // the introduction but before the footer. The entire page remains saved.
+  const head = Math.round(limit * 0.48), tail = Math.round(limit * 0.20);
+  const middleBudget = limit - head - tail;
+  const middle = value.slice(head, -tail);
+  const lines = middle.split(/\n+/).map(line => line.trim()).filter(Boolean);
+  const signal = /\b(university|college|degree|education|school|career|experience|previous|formerly|founder|co-founder|ceo|director|employer|acquired|partnership|publication|author|podcast|interview|book|launched|customer|revenue|decision|workshop|mentor)\b/i;
+  const chosen: string[] = [];
+  let used = 0;
+  for (const line of lines) {
+    if (!signal.test(line)) continue;
+    const snippet = line.slice(0, 420);
+    if (used + snippet.length + 1 > middleBudget) break;
+    chosen.push(snippet); used += snippet.length + 1;
+  }
+  // Do not fabricate content or imply the middle was fully analyzed.
+  return value.slice(0, head) + "\n\n[Relevant passages from the middle of the same saved source]\n" +
+    (chosen.length ? chosen.join("\n") : middle.slice(0, middleBudget)) +
+    "\n\n[Closing passage of same source]\n" + value.slice(-tail);
 }
 
 export function buildBalancedDossierCorpus(docs: SynthesisInputDoc[]): string {
