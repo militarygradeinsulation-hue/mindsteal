@@ -186,11 +186,16 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     if (slug) data.url = "https://www.linkedin.com/in/" + slug;
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
+    const profileReadEnabled = !!slug && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on";
     const [directProfile, footprint] = await Promise.all([
       // One bounded attempt: refused for free (0 credits) without an
       // enrichment provider, and never disables the key. Identity still
       // comes from the search footprint when it fails.
-      slug ? retrievePublicResearchPage(data.url, ring) : Promise.resolve(null),
+      // The LinkedIn URL is an identity/search seed. Direct profile
+      // enrichment is never attempted or required; indexed results suffice.
+      // Paid enrichment is opt-in only (LINKEDIN_PROFILE_ENRICHMENT=on).
+      profileReadEnabled ? retrievePublicResearchPage(data.url, ring)
+        : Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
       slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);
@@ -247,24 +252,24 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         searched: 1, dossier: factualDossier([{ url: data.url, title: profile.title, text }]),
         photoUrl: profile.photoUrl ?? directProfile?.photoUrl ?? exactIdentityHit?.photoUrl ?? null, candidates: [],
         researchStats: { discovered: 1, attributed: 1, forReview: 0, analyzed: 0,
-          queries: identityQueries, autoAdded: 1, excluded: 0, attempted: 1,
-          retrieved: Number(!!directProfile), inaccessible: Number(!directProfile), extractorConfigured,
+          queries: identityQueries, autoAdded: 1, excluded: 0, attempted: Number(profileReadEnabled),
+          retrieved: Number(!!directProfile), inaccessible: Number(profileReadEnabled && !directProfile), extractorConfigured,
           providerSummary: publicResearchProviderSummary(ring) },
       };
-      return providerFailure("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.", Number(!!slug), identityQueries);
+      return providerFailure("Public search results did not show this person's full name. Add their name and company to research the right person; no unrelated identities were assumed.", 0, identityQueries);
     }
 
     // A common name guessed from the URL slug with no employer cannot tell one
     // person from another. Reading dozens of pages about namesakes spends
     // credits and can never attach anything, so stop and ask for the company.
     if (slug && !identityAnchored && !usableCompany(company)) {
-      return providerFailure("This LinkedIn profile is not in the public search index, and its web address only gives a name that many people share. Add the person's company (or paste profile text) so public research can tell them apart; no namesake pages were attached.", Number(!!slug), identityQueries);
+      return providerFailure("Several people share the name \"" + person + "\". Add their company or job title so Mindprint can research the right person; pages about namesakes were not attached.", 0, identityQueries);
     }
 
     const t0 = Date.now();
     // Keep the entire scan on the same Lovable-managed Firecrawl credential
     // state: profile footprint first, then broad name/company research.
-    const discovery = await discoverProfessionalSources(person, company, ring).catch(() => ({
+    const discovery = await discoverProfessionalSources(person, company, ring, titleResolvedRole).catch(() => ({
       hits: [], requests: 0, provider: "none" as const,
     }));
     const exactListing = exactIdentityHit ??
@@ -345,8 +350,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       autoAdded: triage.autoAdded,
       excluded: triage.excluded,
       retrieved: triage.retrieved + Number(!!directProfile && !profileAttemptCountedByTriage),
-      inaccessible: triage.inaccessible + Number(!!slug && !directProfile && !profileAttemptCountedByTriage),
-      attempted: triage.attempted + Number(!!slug && !profileAttemptCountedByTriage),
+      inaccessible: triage.inaccessible + Number(profileReadEnabled && !directProfile && !profileAttemptCountedByTriage),
+      attempted: triage.attempted + Number(profileReadEnabled && !profileAttemptCountedByTriage),
       searchExcerpts: triage.searchExcerpts,
       extractorConfigured,
       providerSummary: publicResearchProviderSummary(ring),

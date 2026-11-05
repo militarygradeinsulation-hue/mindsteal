@@ -28,6 +28,8 @@ const response = (data: unknown, status = 200) => new Response(JSON.stringify(da
 
 beforeEach(() => {
   readerMode.off = true;
+  // These cases cover the optional, owner-enabled direct profile read.
+  vi.stubEnv("LINKEDIN_PROFILE_ENRICHMENT", "on");
   vi.clearAllMocks();
   for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
   vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-key");
@@ -303,7 +305,7 @@ Example Company
         ? response({ error: "Enrichment is not enabled for person profiles on this team" }, 403)
         : response({ data: { web: [] } })));
     const result = await runPublicSourceEnrichment(url);
-    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything());
+    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything(), expect.any(String));
     expect(result.ok).toBe(true);
     expect(result.name).toBe("Jane Example");
     expect(result.sources.some(source => source.url === "https://example.org/team/jane-example")).toBe(true);
@@ -326,7 +328,7 @@ Example Company
         : response({ data: { web: [] } })));
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("reliable full name");
+    expect(result.error).toContain("full name");
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 
@@ -405,7 +407,7 @@ describe("namesake guard", () => {
     ], requests: 1, provider: "firecrawl" });
     const result = await runPublicSourceEnrichment("https://www.linkedin.com/in/emily-jamison-908b5a4/", {});
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Add the person's company");
+    expect(result.error).toContain("Add their company or job title");
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 });

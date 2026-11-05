@@ -44,6 +44,15 @@ export function discoveryQueries(name: string, company: string): string[] {
   ];
 }
 
+/** Name + LinkedIn headline title lanes, used when no employer is known so
+ * the indexed title still narrows results to the right person. */
+export function titleQueries(name: string, company: string, title: string): string[] {
+  const role = clean(title).slice(0, 80);
+  if (!usableProfessionalName(name) || !role || role.length < 3 || (company && !/not provided|unknown/i.test(company))) return [];
+  const person = '"' + clean(name) + '"';
+  return [person + ' "' + role + '"', person + ' "' + role + '" interview OR podcast OR article'];
+}
+
 export function linkedInFootprintQueries(slug: string): string[] {
   const handle = clean(slug);
   if (!handle) return [];
@@ -112,11 +121,11 @@ export async function discoverLinkedInFootprint(
 /** Keep every professional research lane on the shared Firecrawl/Lovable
  * credential chain. Search finds candidates; triage retrieves relevant pages. */
 export async function discoverProfessionalSources(
-  name: string, company: string, state: PublicResearchProviderState,
+  name: string, company: string, state: PublicResearchProviderState, title = "",
 ): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
-  const queries = discoveryQueries(name, company);
+  const queries = [...discoveryQueries(name, company), ...titleQueries(name, company, title)];
   if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
-  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim();
+  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim();
   const saved = cache.get(cacheKey);
   if (saved && Date.now() - saved.time < 15 * 60 * 1000) {
     return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };

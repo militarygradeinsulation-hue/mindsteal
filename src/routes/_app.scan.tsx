@@ -419,7 +419,9 @@ function Scan() {
                   </p>
                   {filled.researchStats?.extractorConfigured === false &&
                     <p className="mt-2 font-semibold">No webpage extraction service is configured. An administrator must connect Firecrawl or the Lovable-managed Firecrawl connection before automatic source retrieval can work.</p>}
-                  <p className="mt-2">Add the correct employer/company for stronger identity matching, review a candidate below, or paste the person's actual public professional text. Blocked or private LinkedIn pages cannot be bypassed.</p>
+                  <p className="mt-2">{filled.company
+                    ? "Add the person's job title, review a candidate below, or paste their public professional text."
+                    : "Missing identity detail: add the person's company or job title so Mindprint can tell them apart from people with the same name."}</p>
                 </div>}
                 {!filled.dossier && <p className="mb-3 border-l-2 border-amber pl-3 text-amber">{filled.sources.length
                   ? "Detailed AI synthesis is unavailable or insufficient. Retrieved source text remains available for analysis."
