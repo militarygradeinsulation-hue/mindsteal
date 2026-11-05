@@ -21,17 +21,34 @@ function saveFile(name: string, blob: Blob) {
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-function downloadWord(text: string) {
+function styledResumeHtml(text: string): string {
   const lines = text.split("\n");
-  const escaped = lines.map(safe).map(l => l.trim() ? "<p>" + l + "</p>" : "<br>").join("\n");
-  const html = '<html><head><meta charset="utf-8"><style>body{font:11pt Georgia,serif;line-height:1.36;margin:0.8in}p{margin:0 0 7pt}</style></head><body>' + escaped + "</body></html>";
-  saveFile("mindprint-resume.doc", new Blob([html], { type: "application/msword" }));
+  let first = true;
+  const body = lines.map(line => {
+    const value = line.trim();
+    if (!value) return '<div class="gap"></div>';
+    const escaped = safe(value);
+    if (first) { first = false; return "<h1>" + escaped + "</h1>"; }
+    if (/^[A-Z][A-Z0-9 &/,.()'-]{4,}$/.test(value) && value.length < 70 && !/^\d/.test(value)) {
+      return "<h2>" + escaped + "</h2>";
+    }
+    if (/^[•●*-]\s/.test(value)) return '<p class="bullet">• ' + safe(value.replace(/^[•●*-]\s*/, "")) + "</p>";
+    return "<p>" + escaped + "</p>";
+  }).join("\n");
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Mindprint Resume</title><style>' +
+    '@page{size:letter;margin:.7in}body{font-family:Georgia,"Times New Roman",serif;color:#25252c;font-size:10.5pt;line-height:1.35;max-width:7.2in;margin:auto}' +
+    'h1{font:700 20pt Arial,sans-serif;text-align:center;letter-spacing:.03em;margin:0 0 5pt}' +
+    'h2{font:700 10.5pt Georgia,serif;color:#873e58;border-bottom:1px solid #ae788d;margin:13pt 0 6pt;padding-bottom:3pt}' +
+    'p{margin:0 0 5pt;white-space:pre-wrap}.bullet{padding-left:13pt;text-indent:-9pt}.gap{height:5pt}' +
+    '</style></head><body>' + body + "</body></html>";
+}
+function downloadWord(text: string) {
+  saveFile("mindprint-resume.doc", new Blob([styledResumeHtml(text)], { type: "application/msword" }));
 }
 function printPdf(text: string) {
   const popup = window.open("", "_blank");
   if (!popup) { toast.error("Allow pop-ups to export a PDF."); return; }
-  popup.document.write('<!doctype html><title>Mindprint Resume</title><style>body{font:11pt Georgia,serif;line-height:1.4;white-space:pre-wrap;margin:0.75in}@page{margin:0.75in}</style><body></body>');
-  popup.document.body.textContent = text;
+  popup.document.write(styledResumeHtml(text));
   popup.document.close(); popup.focus(); setTimeout(() => popup.print(), 250);
 }
 async function studioApi(payload: Record<string, unknown>) {
