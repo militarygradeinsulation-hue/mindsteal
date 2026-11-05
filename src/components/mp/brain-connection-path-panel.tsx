@@ -173,8 +173,19 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
                 </button>
                 {link.kind === "same_excerpt"
                   ? <span className="mt-1 block text-fg-muted">Both patterns cite: “{readableReportEvidence(link.shared[0] || "").slice(0, 180)}”</span>
-                  : <div className="mt-1 text-fg-muted">Different cited passages appear in the same source. This does not establish that the patterns influence one another.
-                    {link.sourceUrls.map(url => <a key={url} href={url} target="_blank" rel="noreferrer noopener" className="mt-1 block break-all text-amber underline">{url}</a>)}
+                  : <div className="mt-1 space-y-2 text-fg-muted">
+                    <p>Different cited passages appear in the same document. This is context, not proof that one pattern influences another.</p>
+                    {link.sourceUrls.slice(0, 2).map(url => {
+                      const first = detail.citations.find(c => c.url === url);
+                      const second = neural.evidence.details[link.id]?.citations.find(c => c.url === url &&
+                        c.excerpt.toLowerCase().replace(/\s+/g, " ").trim() !==
+                        first?.excerpt.toLowerCase().replace(/\s+/g, " ").trim());
+                      return <div key={url} className="space-y-1 border-l border-amber/40 pl-2">
+                        {first && <p><strong className="text-fg">This pattern:</strong> “{readableReportEvidence(first.excerpt).slice(0, 180)}”</p>}
+                        {second && <p><strong className="text-fg">Linked pattern:</strong> “{readableReportEvidence(second.excerpt).slice(0, 180)}”</p>}
+                        <a href={url} target="_blank" rel="noreferrer noopener" className="block break-all text-amber underline">Open the shared source document</a>
+                      </div>;
+                    })}
                   </div>}
               </div>)}
             </div>
