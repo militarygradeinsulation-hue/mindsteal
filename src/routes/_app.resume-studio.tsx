@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_app/resume-studio")({
 const button = "inline-flex min-h-10 items-center justify-center gap-2 border border-amber/50 px-4 py-2 text-sm text-amber hover:bg-amber/10 disabled:opacity-40";
 const field = "w-full border border-line-strong bg-panel-2 p-3 text-sm text-foreground outline-none focus:border-amber";
 const ident = (prefix: string) => prefix + "_" + crypto.randomUUID();
-const safe = (s: string) => s.replace(/[<>]/g, "");
+const safe = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 function saveFile(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
@@ -82,6 +82,7 @@ function ResumeStudio() {
   const pairAfter = useRef<HTMLInputElement>(null);
   const pairCombined = useRef<HTMLInputElement>(null);
   const activeDraft = drafts.find(x => x.id === draftId) ?? drafts.at(-1);
+  const currentText = activeDraft ? (draftId === activeDraft.id ? editing : activeDraft.rewritten) : "";
   const update = (fn: (s: typeof EMPTY_RESUME_STUDIO) => typeof EMPTY_RESUME_STUDIO) =>
     setState(s => ({ ...s, resumeStudio: fn(s.resumeStudio ?? EMPTY_RESUME_STUDIO) }));
 
@@ -155,10 +156,10 @@ function ResumeStudio() {
     finally { setBusy(""); }
   }
   function saveDraft(approved = false) {
-    if (!activeDraft || !editing.trim()) return;
+    if (!activeDraft || !currentText.trim()) return;
     const now = new Date().toISOString();
     update(s => ({ ...s, drafts: s.drafts.map(d => d.id === activeDraft.id
-      ? { ...d, rewritten: editing.slice(0, 24000), updatedAt: now,
+      ? { ...d, rewritten: currentText.slice(0, 24000), updatedAt: now,
         ...(approved ? { approvedAt: now } : { approvedAt: undefined }) } : d) }));
     audit(approved ? "Approved resume edit" : "Updated resume draft", activeDraft.sourceName);
     toast.success(approved ? "Approved and saved." : "Draft saved.");
@@ -229,7 +230,7 @@ function ResumeStudio() {
           <div className="grid gap-3 md:grid-cols-2">
             <div><h3 className="mb-2 text-sm font-semibold">Original</h3><pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words border border-line p-3 text-xs text-fg-muted">{activeDraft.original}</pre></div>
             <div><h3 className="mb-2 text-sm font-semibold">Edited draft (editable)</h3>
-              <textarea className={field + " min-h-96 font-mono text-xs leading-5"} value={draftId === activeDraft.id ? editing : activeDraft.rewritten}
+              <textarea className={field + " min-h-96 font-mono text-xs leading-5"} value={currentText}
                 onChange={e => { setDraftId(activeDraft.id); setEditing(e.target.value); }} /></div>
           </div>
           {!!activeDraft.changes.length && <div><h3 className="text-xs font-semibold uppercase text-amber">Editorial decisions</h3>
@@ -239,10 +240,10 @@ function ResumeStudio() {
           <div className="flex flex-wrap gap-2">
             <button className={button} onClick={() => saveDraft()}><Check className="size-4" />Save changes</button>
             <button className={button} onClick={() => saveDraft(true)}><ShieldCheck className="size-4" />Approve version</button>
-            <button className={button} onClick={() => { void navigator.clipboard.writeText(draftId === activeDraft.id ? editing : activeDraft.rewritten); toast.success("Copied"); }}><Copy className="size-4" />Copy</button>
-            <button className={button} onClick={() => downloadWord(draftId === activeDraft.id ? editing : activeDraft.rewritten)}><Download className="size-4" />Word-compatible</button>
-            <button className={button} onClick={() => printPdf(draftId === activeDraft.id ? editing : activeDraft.rewritten)}><Download className="size-4" />Print to PDF</button>
-            <button className={button} onClick={() => saveFile("mindprint-resume.txt", new Blob([draftId === activeDraft.id ? editing : activeDraft.rewritten], { type: "text/plain;charset=utf-8" }))}>Text</button>
+            <button className={button} onClick={() => { void navigator.clipboard.writeText(currentText); toast.success("Copied"); }}><Copy className="size-4" />Copy</button>
+            <button className={button} onClick={() => downloadWord(currentText)}><Download className="size-4" />Word-compatible</button>
+            <button className={button} onClick={() => printPdf(currentText)}><Download className="size-4" />Print to PDF</button>
+            <button className={button} onClick={() => saveFile("mindprint-resume.txt", new Blob([currentText], { type: "text/plain;charset=utf-8" }))}>Text</button>
           </div>
           <p className="text-xs text-fg-dim">Edits are proposals, not claims that this is exactly how a particular human would write. Keep human approval in the loop.</p>
         </>}
