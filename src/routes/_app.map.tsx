@@ -161,6 +161,16 @@ function MapPage() {
                 <select className={inputCls} value={pathFrom} onChange={(e) => setPathFrom(e.target.value)} aria-label="Path from"><option value="">From…</option>{endpoints.map((n) => <option key={n.id} value={n.id}>{n.kind === "company" ? "□ " : "○ "}{n.label}</option>)}</select>
                 <select className={inputCls} value={pathTo} onChange={(e) => setPathTo(e.target.value)} aria-label="Path to"><option value="">To…</option>{endpoints.map((n) => <option key={n.id} value={n.id}>{n.kind === "company" ? "□ " : "○ "}{n.label}</option>)}</select>
               </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {[...new Set([pathFrom, pathTo])].filter(id => id.startsWith("p:") && mpById.has(id.slice(2))).map(id => {
+                  const person = mpById.get(id.slice(2))!;
+                  return <Link key={id} to="/mindprints/$id" params={{ id: person.id }} search={{ view: "brain" }}
+                    className="rounded-sm border border-amber/50 px-3 py-2 text-xs text-amber hover:bg-amber/10">
+                    Explore {person.subject.name}'s 3D thinking paths
+                  </Link>;
+                })}
+              </div>
+              <p className="mt-2 text-xs text-fg-dim">The relationship path above connects different entities; each person's 3D brain maps patterns inside that person's cited professional evidence.</p>
               {path === null && <p className="mt-3 text-sm text-fg-muted">No connection found in your saved evidence. Record a link if you know of one.</p>}
               {path && path.length > 0 && (
                 <ol className="mt-3 space-y-2 text-sm">

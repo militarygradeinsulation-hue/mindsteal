@@ -304,7 +304,7 @@ function Scan() {
       setTimeout(() => navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
       return;
     }
-    setTimeout(() => navigate({ to: "/mindprints/$id", params: { id } }), 500);
+    setTimeout(() => navigate({ to: "/mindprints/$id", params: { id }, search: { view: "brain" } }), 500);
   }
 
   function addBatch() {
