@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { publicStorefrontReadiness } from "@/lib/mindprint/public-commerce.functions";
+import { scannerProviderHealth } from "@/lib/mindprint/scanner-provider-health.functions";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader, Panel, btnGhost, btnPrimary, useAllModels } from "@/components/mp/kit";
@@ -30,6 +31,19 @@ function Integrations() {
   const all = useAllModels();
   const [open, setOpen] = useState<Integration | null>(null);
   const getReadiness = useServerFn(publicStorefrontReadiness);
+  const checkProviders = useServerFn(scannerProviderHealth);
+  const [providerHealth, setProviderHealth] = useState<Awaited<ReturnType<typeof checkProviders>> | null>(null);
+  const [checkingProviders, setCheckingProviders] = useState(false);
+  const runProviderChecks = async () => {
+    if (checkingProviders) return;
+    setCheckingProviders(true);
+    try {
+      const result = await checkProviders();
+      setProviderHealth(result);
+      if (!result.authorized) toast.error("Only the owner can test the scanner connections.");
+    } catch { toast.error("Could not test scanner connections. Try again later."); }
+    finally { setCheckingProviders(false); }
+  };
   const [readiness, setReadiness] = useState<Awaited<ReturnType<typeof getReadiness>> | null>(null);
   useEffect(() => {
     let current = true;
@@ -49,11 +63,14 @@ function Integrations() {
           {!readiness ? <p className="text-sm text-fg-muted">Checking live server integration readiness...</p> :
             !readiness.authorized ? <p className="text-sm text-fg-muted">Only the site owner can view production purchase readiness.</p> :
             <div className="space-y-4">
-              <p className="text-xs leading-6 text-fg-muted">These checks read server-side configuration and aggregate order status, not secrets. A configured provider still requires a successful transaction test.</p>
+              <p className="text-xs leading-6 text-fg-muted">Configuration only: these indicators show whether server credentials are present. They are not proof an API is currently responding.</p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   ["Database", readiness.databaseReachable],
-                  ["Public search", readiness.configured.firecrawl],
+                  ["Firecrawl API", readiness.configured.firecrawl],
+                  ["Perplexity discovery", readiness.configured.perplexity],
+                  ["Scrape.do API", readiness.configured.scrapedo],
+                  ["Public web reader", readiness.configured.publicReader],
                   ["AI analysis", readiness.configured.ai],
                   ["Secure session", readiness.configured.sessions],
                   ["Stripe API", readiness.configured.stripe],
@@ -73,6 +90,23 @@ function Integrations() {
                 <span>Orders delivered: <strong>{readiness.counts.delivered}</strong></span>
                 <span>Delivery failures: <strong>{readiness.counts.delivery_failed}</strong></span>
                 <span>Unfinished orders: <strong>{readiness.counts.checkout + readiness.counts.paid + readiness.counts.delivering}</strong></span>
+              </div>
+              <div className="space-y-3 border border-line bg-panel-2 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><h3 className="text-sm font-semibold">Live page-retrieval tests</h3>
+                    <p className="text-xs text-fg-muted">Only runs on your click. Uses one public test URL and up to one Firecrawl scrape and one Scrape.do request; provider charges may apply.</p></div>
+                  <button type="button" className={btnPrimary} disabled={checkingProviders} onClick={() => void runProviderChecks()}>
+                    {checkingProviders ? "Testing…" : "Test scanner APIs"}
+                  </button>
+                </div>
+                {providerHealth && (providerHealth.authorized ? <div className="grid gap-2 sm:grid-cols-3">
+                  {providerHealth.services.map(service => <div key={service.service} className="border border-line p-3 text-xs">
+                    <strong className="block text-fg">{service.service === "web_reader" ? "Public web reader" : service.service === "firecrawl" ? "Firecrawl" : "Scrape.do"}</strong>
+                    <span className={service.healthy ? "text-signal-ok" : "text-amber"}>{service.healthy ? "Connected and readable" : !service.configured ? "Key missing" : "Request failed or unreadable"}</span>
+                    <p className="mt-1 text-fg-muted">{service.status !== null ? "HTTP " + service.status + " · " : ""}{service.readableCharacters.toLocaleString()} readable characters{service.failure ? " · " + service.failure.replaceAll("_", " ") : ""}</p>
+                  </div>)}
+                  <p className="col-span-full text-xs text-fg-dim">These checks prove only that the providers can read one public page. They do not guarantee LinkedIn access or deep-report quality. Checked {new Date(providerHealth.checkedAt).toLocaleString()}.</p>
+                </div> : <p className="text-xs text-amber">Only the site owner can run these tests.</p>)}
               </div>
               <p className="text-xs leading-6 text-fg-muted">The demo connector cards below do not activate real Stripe, email, Firecrawl, or LinkedIn access.</p>
               <div className="flex flex-wrap gap-4 text-xs text-amber">

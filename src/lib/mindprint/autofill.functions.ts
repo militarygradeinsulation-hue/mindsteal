@@ -18,7 +18,6 @@ import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, ty
 import { triagePublicSources } from "./auto-source-triage";
 import { researchDocumentKind } from "./research-source-kind";
 
-import { lookupSocialFetchLinkedIn, type SocialFetchEnrichment, type SocialFetchStatus } from "./socialfetch-linkedin.server";
 
 /** Hosts Firecrawl refuses with "we do not support this site" (403). */
 const unreadableSocialHost = (url: string): boolean => {
@@ -34,7 +33,7 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; socialFetch?: SocialFetchStatus; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -151,7 +150,7 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company }, undefined, true);
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -467,65 +466,15 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
   }
 
 
-/** Preserve the existing full web-wide crawler alongside source-attributed
- * structured LinkedIn records. A disabled/missing key causes zero API calls.
- */
-export function mergeStructuredSocialFetch(
-  web: AutofillResult, social: SocialFetchEnrichment | null, socialStats?: SocialFetchStatus,
-): AutofillResult {
-  const researchStats: NonNullable<AutofillResult["researchStats"]> = web.researchStats || {
-    discovered: 0, attributed: 0, forReview: 0, analyzed: 0, queries: 0,
-  };
-  if (!social) return { ...web, researchStats: socialStats ? { ...researchStats, socialFetch: socialStats } : web.researchStats };
-  // The exact-handle provider record is the identity anchor. Keep the full web
-  // footprint independently cited instead of letting a sparse profile erase it.
-  const sources = [...social.sources];
-  const seen = new Set(sources.map(s => s.url.toLowerCase() + ":" + s.kind + ":" + s.excerpts.join(" ").slice(0, 80)));
-  for (const src of web.sources) {
-    const key = src.url.toLowerCase() + ":" + src.kind + ":" + src.excerpts.join(" ").slice(0, 80);
-    if (!seen.has(key)) { sources.push(src); seen.add(key); }
-  }
-  const url = social.dossier.links.find(l => l.platform === "LinkedIn")?.url || "";
-  const identity = {
-    previousSubject: { name: social.name, linkedinUrl: url },
-    incomingSubject: { name: social.name, linkedinUrl: url },
-  };
-  const dossier = mergeDossierBackground(social.dossier, web.dossier, identity) || social.dossier;
-  const stats = { ...researchStats, discovered: researchStats.discovered + social.sources.length,
-    autoAdded: (researchStats.autoAdded || 0) + social.sources.length,
-    retrieved: (researchStats.retrieved || 0) + social.sources.length,
-    socialFetch: social.stats,
-  };
-  return {
-    ...web, ok: true, error: undefined,
-    name: social.name || web.name, role: social.role || web.role,
-    company: social.company || web.company,
-    headline: social.headline || web.headline,
-    about: web.about || social.about,
-    posts: [...new Set([...social.posts, ...web.posts])],
-    photoUrl: social.photoUrl || web.photoUrl,
-    sources, searched: web.searched + social.sources.length,
-    dossier, researchStats: stats,
-  };
-}
-
-/** Authenticated workspace scans may use Social Fetch credits. Anonymous
- * self-scans and public example pages intentionally use Firecrawl only.
+/** A single web-source pipeline: Perplexity discovery, public reader,
+ * Firecrawl fallback and Scrape.do fallback. No structured third-party LinkedIn API.
  */
 export async function runPublicSourceEnrichment(
   inputUrl: string,
   hint: { name?: string; company?: string } = {},
   providerState?: PublicResearchProviderState,
-  allowSocialFetch = false,
 ): Promise<AutofillResult> {
-  const permitted = allowSocialFetch && !!linkedInProfileSlug(inputUrl);
-  const socialResult = permitted ? await lookupSocialFetchLinkedIn(inputUrl) : null;
-  const social = socialResult?.record ?? null;
-  const enrichedHint = social
-    ? { name: social.name, company: hint.company || social.company }
-    : hint;
-  const web = await runFirecrawlEnrichment(inputUrl, enrichedHint, providerState);
-  return mergeStructuredSocialFetch(web, social, socialResult?.stats);
+  return runFirecrawlEnrichment(inputUrl, hint, providerState);
 }
 
 
