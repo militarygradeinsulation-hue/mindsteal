@@ -66,7 +66,7 @@ describe("Brain source-to-Mindprint adapter", () => {
         "My strategy focuses on building teams and culture over several years.", "publication-c"),
     ]);
     const result = buildNeuralPathData(mp, buildModel(mp));
-    const categories = new Set(result.profile.nodes.map(node => node.category));
+    const categories = new Set<string>(result.profile.nodes.map(node => node.category));
     for (const label of ["Communication", "Leadership", "Proof preferences", "Risk & change", "How they think", "Trust"]) {
       expect(categories.has(label), label).toBe(true);
     }
