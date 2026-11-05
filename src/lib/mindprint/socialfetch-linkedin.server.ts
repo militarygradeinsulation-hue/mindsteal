@@ -203,6 +203,7 @@ export async function lookupSocialFetchLinkedIn(input: string): Promise<{ record
   const apiKey = process.env["SOCIALFETCH_API_KEY"]!.trim();
   let calls = 0, creditsCharged = 0;
   let status: SocialFetchStatus["status"] = "provider_error";
+  let insufficientCredits = false;
   const call = async(path: string): Promise<Obj | null> => {
     calls++;
     const abort = new AbortController();
@@ -212,7 +213,7 @@ export async function lookupSocialFetchLinkedIn(input: string): Promise<{ record
         method: "GET", signal: abort.signal,
         headers: { "x-api-key": apiKey, Accept: "application/json" },
       });
-      if (response.status === 402) { status = "insufficient_credits"; return null; }
+      if (response.status === 402) { insufficientCredits = true; return null; }
       if (!response.ok) return null;
       const text = await response.text();
       if (text.length > 1_600_000) return null;
@@ -242,9 +243,10 @@ export async function lookupSocialFetchLinkedIn(input: string): Promise<{ record
       projected = projectSocialFetchProfile(input, profile, {
         employment: extra[0], posts: extra[1], comments: extra[2], recommendations: extra[3],
       },{ calls, creditsCharged });
-      if (projected && status !== "insufficient_credits") status = "found";
+      if (projected) status = "found";
     }
   }
+  if (insufficientCredits) status = "insufficient_credits";
   const stats: SocialFetchStatus = { configured: true, status, calls, creditsCharged, records: projected?.sources.length ?? 0 };
   if (projected) projected.stats = stats;
   cache.set(slug, { value: projected, stats, expires: Date.now() + (projected ? CACHE_TTL : FAIL_TTL) });
