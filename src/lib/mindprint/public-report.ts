@@ -56,7 +56,15 @@ export function fromEnrichment(url: string, data: AutofillResult, at: string): M
   }));
   return {
     id: "public", subject: { name: brief(data.name || "Profile holder", 120), role: brief(data.role || "Not established", 120), company: brief(data.company || "Not established", 120), headline: brief(data.headline || "Public profile", 240), linkedinUrl: url },
-    goal: "Understand", depth: "Full Intelligence", sources, evidence: extractEvidence(sources), dossier: data.dossier || undefined, createdAt: at, updatedAt: at,
+    goal: "Understand", depth: "Full Intelligence", sources,
+    // Search previews and provider-generated professional records establish
+    // facts and source identity, not first-person speech or behavioral signals.
+    // Do not turn third-party summaries into attributed psychological evidence.
+    evidence: extractEvidence(sources.filter(src =>
+      !src.name.startsWith("Search result corroboration:") &&
+      src.type !== "linkedin_connector"
+    )),
+    dossier: data.dossier || undefined, createdAt: at, updatedAt: at,
     demo: false, favorite: false, pinned: false, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced",
   };
 }
