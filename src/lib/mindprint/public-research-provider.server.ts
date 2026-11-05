@@ -1,3 +1,4 @@
+import { freeFirstPublicText, cachedPublicText, rememberPublicText } from "./free-first-research.server";
 import { validPublicPageText } from "./public-page-validation";
 import { publicReaderEligible } from "./public-reader.server";
 import { publicResearchUrl } from "./research-attribution";
@@ -40,7 +41,7 @@ export function createPublicResearchProviderState(): PublicResearchProviderState
   // managed Firecrawl credential in _1. It is not the Lovable AI gateway.
   // Firecrawl is paused while Lovable-managed search (Perplexity) is linked:
   // discovery runs through Lovable credits and pages through the free reader.
-  const configured: Array<[string | undefined, PublicResearchRoute]> = perplexityConfigured() ? [] : [
+  const configured: Array<[string | undefined, PublicResearchRoute]> = (perplexityConfigured() && process.env.MINDPRINT_ENABLE_FIRECRAWL_FALLBACK !== "true") ? [] : [
     [process.env.FIRECRAWL_API_KEY_2, "personal"],
     [process.env.FIRECRAWL_API_KEY, "personal"],
     [process.env.FIRECRAWL_API_KEY_1, "lovable_managed"],
@@ -119,7 +120,8 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
 
 async function readWithPublicReader(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   const { readPublicPageFallback } = await import("./public-reader.server");
-  const text = await readPublicPageFallback(url);
+  const text = await freeFirstPublicText(url) || await readPublicPageFallback(url);
+  if (text) rememberPublicText(url, text);
   const page: PublicResearchHit = { url, markdown: text?.trim() ?? "" };
   if (!text || !readableResearchPage(page)) {
     state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "failure", reason: text ? "unreadable_content" : "blocked" });
@@ -324,6 +326,8 @@ export async function searchPublicResearch(
 export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   const safe = publicResearchUrl(url);
   if (!safe || new URL(safe).protocol !== "https:") return null;
+  const cached = cachedPublicText(safe);
+  if (cached) return { url: safe, markdown: cached, upstreamProvider: "public_cache" };
   // The zero-Firecrawl-credit reader is the first retrieval path for public
   // professional articles, interviews and biographies, regardless of which
   // search provider discovered the URL. Never attempt restricted LinkedIn
@@ -337,7 +341,7 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   }
   // The owner has paused paid Firecrawl when Perplexity is linked. Never
   // silently spend Firecrawl credits to compensate for unreadable pages.
-  if (perplexityConfigured()) return null;
+  if (perplexityConfigured() && process.env.MINDPRINT_ENABLE_FIRECRAWL_FALLBACK !== "true") return null;
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
@@ -363,6 +367,7 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
     }
     state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "scrape", outcome: "success", status: result.status,
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
+    rememberPublicText(safe, page.markdown!);
     return { ...page, title: provenanceTitle(page.title, page.upstreamProvider), markdown: page.markdown!.slice(0, 24000) };
   }
   return null;
