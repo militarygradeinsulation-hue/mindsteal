@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutGrid, ScanLine, Users, Building2, ChartNoAxesCombined, CalendarCheck, MessageSquareText, Theater, Database,
-  FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon, Inbox,
+  FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon, Inbox, BookOpen,
 } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useStore, hydrateStore } from "@/lib/mindprint/store";
@@ -26,6 +26,7 @@ export const NAV = [
   { to: "/evidence", label: "Evidence", icon: Database },
   { to: "/map", label: "Relationship Map", icon: Network },
   { to: "/reports", label: "Reports", icon: FileText },
+  { to: "/golden-library", label: "Golden Report Library", icon: BookOpen },
   { to: "/integrations", label: "Integrations", icon: Plug },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -132,6 +133,7 @@ function Palette({ open, setOpen }: { open: boolean; setOpen: (b: boolean) => vo
           <CommandItem onSelect={() => go(() => navigate({ to: "/messages" }))}>Message Lab</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/simulator" }))}>Simulator</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/evidence" }))}>Search Evidence</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/golden-library" }))}>Golden Report Library</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/search" }))}>Natural-language search</CommandItem>
         </CommandGroup>
         <CommandGroup heading="People">
