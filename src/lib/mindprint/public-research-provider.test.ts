@@ -420,7 +420,7 @@ describe("Perplexity-only scanner regression", () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
     vi.stubEnv("FIRECRAWL_API_KEY", "paid-firecrawl-test");
-    readerMode.off = true;
+    readerMode.off = false; // the reader always runs now; no flag can disable it
     const urls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       urls.push(url);
