@@ -1,4 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Firecrawl-transport cases switch the free reader off (the removed
+// PUBLIC_READER_FIRST flag used to do this); reader-first cases switch it on.
+const readerMode = vi.hoisted(() => ({ off: true }));
+vi.mock("./public-reader.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./public-reader.server")>();
+  return { ...actual, publicReaderEligible: (url: string) => !readerMode.off && actual.publicReaderEligible(url) };
+});
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({ validator: () => ({ handler: (fn: unknown) => fn }) }),
@@ -20,6 +27,7 @@ const response = (data: unknown, status = 200) => new Response(JSON.stringify(da
 });
 
 beforeEach(() => {
+  readerMode.off = true;
   vi.clearAllMocks();
   for (const key of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY"]) vi.stubEnv(key, "");
   vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-key");
@@ -118,7 +126,7 @@ Example Company
   it("retains24k candidate text through managed fallback while preserving the workspace gate", async () => {
     // This verifies the managed Firecrawl path specifically; the separate
     // reader-first tests verify the free path and avoid paid requests.
-    vi.stubEnv("PUBLIC_READER_FIRST", "false");
+    readerMode.off = true;
     vi.stubEnv("FIRECRAWL_API_KEY", "");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
     const fetchMock = vi.fn(async (target: string, init?: RequestInit) => {
@@ -385,5 +393,19 @@ Example Company
     expect(result.sources[0].excerpts[0]).toBe(body.slice(0, 24000).trim());
     expect(result.sources[0].excerpts[1]).toBe(quote);
     expect(result.sources[0].excerpts[0]).toContain("Education: Example University");
+  });
+});
+
+describe("namesake guard", () => {
+  it("stops before broad research when only a common slug name and no employer exist", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: false, error: "blocked" }), { status: 403 })));
+    vi.mocked(discoverLinkedInFootprint).mockResolvedValue({ hits: [
+      { url: "https://www.linkedin.com/in/emily-jamison", title: "Emily Jamison | LinkedIn", description: "Business Development Associate" },
+    ], requests: 1, provider: "firecrawl" });
+    const result = await runPublicSourceEnrichment("https://www.linkedin.com/in/emily-jamison-908b5a4/", {});
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Add the person's company");
+    expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 });

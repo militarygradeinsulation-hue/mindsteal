@@ -5,10 +5,12 @@
  */
 import type { PublicSearchHit } from "./public-source-discovery";
 
+/** "google" and "brave" exist only as labels on previously saved candidates;
+ * no Google or Brave search adapter runs anymore. */
+export type SearchCandidateProvider = "firecrawl" | "perplexity" | "google" | "brave";
 export type SearchCandidate = {
   url: string; title: string; snippet: string; platform: string;
-  /** Legacy provider labels remain readable in saved data. New discovery uses Firecrawl. */
-  provider: "google" | "firecrawl" | "brave"; identityStatus: "unverified";
+  provider: SearchCandidateProvider; identityStatus: "unverified";
 };
 const social = new Map([
   ["facebook.com", "Facebook"], ["instagram.com", "Instagram"], ["youtube.com", "YouTube"],
@@ -49,7 +51,7 @@ export function resultMentionsFullName(hit: Pick<PublicSearchHit, "title" | "des
   return haystack.includes(query);
 }
 export function toPublicResearchCandidates(
-  hits: Array<PublicSearchHit & { provider?: "google" | "firecrawl" | "brave" }>, limit = 12, fullName?: string,
+  hits: Array<PublicSearchHit & { provider?: SearchCandidateProvider }>, limit = 12, fullName?: string,
 ): SearchCandidate[] {
   const output: SearchCandidate[] = [], seen = new Set<string>();
   if (fullName !== undefined && !identityNameUsable(fullName)) return [];

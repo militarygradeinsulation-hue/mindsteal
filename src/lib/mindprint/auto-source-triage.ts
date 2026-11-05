@@ -198,7 +198,12 @@ export async function triagePublicSources(args: {
     if (exact && profile === exact) return 100;
     if (linkedInPostBelongsToProfile(hit.url, linkedinUrl)) return 95;
     if (citesExactLinkedInProfile((hit.description || "") + "\n" + (hit.markdown || ""), linkedinUrl)) return 90;
-    if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return 60;
+    // Spend the bounded read budget on pages whose search preview already
+    // names the employer before namesakes that share only the name.
+    const employer = company && companyAliases(company).some(alias =>
+      (" " + normalizedPassage((hit.title || "") + " " + (hit.description || "")) + " ").includes(" " + normalizedPassage(alias) + " "));
+    if (resultMentionsFullName({ title: hit.title || "", description: "" }, name)) return employer ? 80 : 60;
+    if (employer && resultMentionsFullName(hit, name)) return 70;
     return 10;
   };
   const fetchCandidates = resolved.filter(hit =>

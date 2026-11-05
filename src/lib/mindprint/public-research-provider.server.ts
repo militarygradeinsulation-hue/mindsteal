@@ -122,11 +122,13 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
 }
 
 async function readWithPublicReader(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
-  const { readPublicPageFallback } = await import("./public-reader.server");
-  const text = await readPublicPageFallback(url);
-  const page: PublicResearchHit = { url, markdown: text?.trim() ?? "" };
-  if (!text || !readableResearchPage(page)) {
-    state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "failure", reason: text ? "unreadable_content" : "blocked" });
+  const { readPublicPageDetailed } = await import("./public-reader.server");
+  const read = await readPublicPageDetailed(url);
+  const text = read.ok ? read.text : "";
+  const page: PublicResearchHit = { url, markdown: text.trim() };
+  if (!read.ok || !readableResearchPage(page)) {
+    state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "failure",
+      reason: read.ok ? "unreadable_content" : read.reason, ...(read.status ? { status: read.status } : {}) });
     return null;
   }
   const title = /^Title:\s*(.+)$/m.exec(text)?.[1]?.trim().slice(0, 170);
@@ -247,7 +249,9 @@ async function firecrawlRequest(
   body: JsonObject, profile: boolean,
 ): Promise<{ payload: unknown; status: number; upstreamProvider?: string } | null> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), operation === "search" ? 50000 : 11000);
+  // Firecrawl's own page timeout is 15s; 9s produced HTTP 408 on ordinary
+  // article pages in measured scans.
+  const timer = setTimeout(() => abort.abort(), operation === "search" ? 50000 : 18000);
   try {
     const response = await fetch(FIRECRAWL + "/" + operation, {
       method: "POST", signal: abort.signal,
@@ -334,9 +338,7 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // search provider discovered the URL. Never attempt restricted LinkedIn
   // pages through this reader; those remain provider-dependent.
   // Perplexity only discovers URLs; it does not retrieve complete pages.
-  // A legacy PUBLIC_READER_FIRST=false flag must not disable the only page
-  // reader while paid Firecrawl is intentionally paused.
-  if ((perplexityConfigured() || process.env.PUBLIC_READER_FIRST !== "false") && publicReaderEligible(safe)) {
+  if (publicReaderEligible(safe)) {
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
   }
@@ -363,7 +365,7 @@ async function retrieveWithFirecrawl(url: string, safe: string, state: PublicRes
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
-      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
+      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
     }, !!linkedInProfileSlug(safe));
     if (!result) {
       // The page itself refused; another key would only spend more credits.
@@ -402,7 +404,7 @@ export async function retrievePublicResearchPhoto(url: string, state: PublicRese
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
-      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 9000,
+      url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
     }, true);
     if (!result) continue;
     const photoUrl = profilePhoto(result.payload, safe);

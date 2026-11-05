@@ -46,8 +46,9 @@ export function researchProviderNotices(
       ? "Perplexity returned an unrecognized search response. Source discovery could not complete."
       : "Perplexity web search was unavailable or timed out. No verified source pages were fabricated.");
   }
-  const pageReads = summary.diagnostics.filter(item => item.provider === "public_reader");
-  const failedReads = pageReads.filter(item => item.outcome === "failure").length;
+  // Count pages that stayed unreadable after every reader (free reader,
+  // Firecrawl, Scrape.do), not each first-tier miss that a later tier fixed.
+  const failedReads = result.researchStats?.inaccessible ?? 0;
   if (failedReads > 0) {
     notices.push(failedReads + " public source page(s) could not be fully read. Search snippets alone cannot support a detailed behavioral report.");
   }

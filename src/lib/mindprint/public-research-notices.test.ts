@@ -63,6 +63,7 @@ describe("research availability notices", () => {
   it("makes a short fallback distinguishable from a completed deep report", () => {
     const incomplete = result([{ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "failure", reason: "blocked" }]);
     incomplete.researchStats!.analysisStatus = "no_full_pages";
+    incomplete.researchStats!.inaccessible = 1;
     const message = researchProviderNotices(incomplete).join(" ");
     expect(message).toContain("No full source pages");
     expect(message).toContain("could not be fully read");
