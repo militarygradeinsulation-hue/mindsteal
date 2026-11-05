@@ -3,7 +3,8 @@ import { discoverLinkedInFootprint, discoverProfessionalSources } from "./profes
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
-import { completeTruncatedName, exactProfileName, sourceTextForExtraction } from "./linkedin-profile-evidence";
+import { completeTruncatedName, exactProfileName } from "./linkedin-profile-evidence";
+import { buildBalancedDossierCorpus } from "./balanced-dossier-corpus";
 import { readDossierResponse, normalizeDossierResponse } from "./dossier-response.server";
 import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
@@ -101,7 +102,7 @@ type Raw = {
 };
 
 async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
-  const corpus = docs.map((d, i) => `### SOURCE ${i}\nURL: ${d.url}\nTITLE: ${d.title}\nATTRIBUTION: ${d.attribution ?? "unverified"}\n${sourceTextForExtraction(d.text, d.attribution)}`).join("\n\n");
+  const corpus = buildBalancedDossierCorpus(docs);
   const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
 Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts, but do not treat their prose as the person's authored posts or quotes without explicit authorship evidence.
 Sources labelled "SEARCH_EXCERPT_FACTS_ONLY" are search-result title/snippet text retained because the underlying page was blocked. They may support identity, role, employer, career, education, and other explicit professional facts only. NEVER use them for psychology, MBTI, mindset, communication style, decision style, motivators, pressure points, authored posts, or behavioral quotes.
@@ -379,7 +380,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
 
     try {
       const t1 = Date.now();
-      const x = await extract(docs.slice(0, 22), data.url, aiKey);
+      const x = await extract(docs, data.url, aiKey);
       console.log(`[autofill] ai ${Date.now() - t1}ms docs=${docs.length} photo=${!!photoUrl}`);
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");
