@@ -164,6 +164,26 @@ function ResumeStudio() {
     audit(approved ? "Approved resume edit" : "Updated resume draft", activeDraft.sourceName);
     toast.success(approved ? "Approved and saved." : "Draft saved.");
   }
+  function learnFromCorrection() {
+    if (!activeDraft || !currentText.trim()) return;
+    if (pairs.length >= RESUME_STUDIO_LIMITS.maxPairs) { toast.error("Remove an older example before teaching another."); return; }
+    const now = new Date().toISOString();
+    const pair: ResumeStylePair = {
+      id: ident("rs"), beforeName: activeDraft.sourceName,
+      afterName: activeDraft.sourceName + " · approved edit",
+      before: activeDraft.original, after: currentText.slice(0, 24000),
+      note: "Editor reviewed and corrected this resume in Mindprint.",
+      createdAt: now, updatedAt: now,
+    };
+    update(s => ({ ...s,
+      pairs: [...s.pairs, pair],
+      drafts: s.drafts.map(d => d.id === activeDraft.id ? {
+        ...d, rewritten: currentText.slice(0, 24000), approvedAt: now, updatedAt: now,
+      } : d),
+    }));
+    audit("Learned from approved resume correction", activeDraft.sourceName);
+    toast.success("This approved correction will guide future resume edits.");
+  }
   const chooseDraft = (d: ResumeStyleDraft) => { setDraftId(d.id); setEditing(d.rewritten); };
   return <div className="mx-auto max-w-5xl space-y-6">
     <header className="space-y-2">
@@ -240,6 +260,7 @@ function ResumeStudio() {
           <div className="flex flex-wrap gap-2">
             <button className={button} onClick={() => saveDraft()}><Check className="size-4" />Save changes</button>
             <button className={button} onClick={() => saveDraft(true)}><ShieldCheck className="size-4" />Approve version</button>
+            <button className={button} onClick={learnFromCorrection} disabled={pairs.length >= RESUME_STUDIO_LIMITS.maxPairs}><BookOpen className="size-4" />Learn from my correction</button>
             <button className={button} onClick={() => { void navigator.clipboard.writeText(currentText); toast.success("Copied"); }}><Copy className="size-4" />Copy</button>
             <button className={button} onClick={() => downloadWord(currentText)}><Download className="size-4" />Word-compatible</button>
             <button className={button} onClick={() => printPdf(currentText)}><Download className="size-4" />Print to PDF</button>
