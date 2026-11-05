@@ -34,7 +34,7 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; socialFetch?: SocialFetchStatus; };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; socialFetch?: SocialFetchStatus; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
 };
@@ -368,14 +368,17 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const roleCompany = /^(.*?)\s+(?:@|at)\s+(.+)$/i.exec(rawRole);
     const resolvedRole = (roleCompany?.[1] || rawRole).trim();
     if (!company && roleCompany?.[2]) company = roleCompany[2].trim();
-    const concise = (): AutofillResult => ({
+    // Never label a fallback based on snippets as a successful deep analysis.
+    // The status is safe to show in the UI; provider credentials and raw errors remain server-side.
+    type AnalysisStatus = NonNullable<NonNullable<AutofillResult["researchStats"]>["analysisStatus"]>;
+    const concise = (analysisStatus: AnalysisStatus = "no_full_pages"): AutofillResult => ({
       ok: true, name: searchName, role: resolvedRole, company,
       headline: own?.title || exactIdentityHit?.title || "", about: "", posts: [],
       searched: triage.examined, dossier: recoveredDossier, photoUrl,
-      sources: attributedSources, candidates, researchStats: stats,
+      sources: attributedSources, candidates, researchStats: { ...stats, analysisStatus },
     });
     const fullPageEvidence = docs.filter(doc => doc.evidenceClass !== "search_excerpt");
-    if (!docs.length || !aiKey || !fullPageEvidence.length) return concise();
+    if (!docs.length || !aiKey || !fullPageEvidence.length) return concise(!aiKey ? "not_configured" : "no_full_pages");
 
     try {
       const t1 = Date.now();
@@ -452,10 +455,12 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
-      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: stats };
+      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: { ...stats, analysisStatus: "complete" } };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
-      return concise();
+      const message = e instanceof Error ? e.message : "";
+      return concise(message.includes("AI credits are used up") ? "credits_exhausted"
+        : message.includes("Too many requests") ? "rate_limited" : "failed");
     }
   }
 
