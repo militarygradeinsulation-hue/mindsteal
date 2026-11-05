@@ -8,6 +8,18 @@ export function researchProviderNotices(
   const summary = result.researchStats?.providerSummary;
   if (!summary) return [];
   const notices: string[] = [];
+  const analysis = result.researchStats?.analysisStatus;
+  if (analysis === "credits_exhausted") {
+    notices.push("AI report-generation credits appear exhausted. Public sources were retained, but full AI analysis did not run.");
+  } else if (analysis === "rate_limited") {
+    notices.push("AI report generation was rate-limited. This is a short fallback, not the full intelligence analysis.");
+  } else if (analysis === "not_configured") {
+    notices.push("The AI analysis connection is not configured. Only sourced facts can be shown.");
+  } else if (analysis === "failed") {
+    notices.push("Deep AI analysis failed. The scanner returned a short source-backed fallback rather than inventing findings.");
+  } else if (analysis === "no_full_pages") {
+    notices.push("No full source pages were available for deep analysis. Search previews alone cannot produce the detailed Mindprint report.");
+  }
   const hasProfile = result.sources.some(source =>
     source.kind === "linkedin" && source.excerpts.some(text => text.trim().length >= 120));
   if (!hasProfile && summary.failures.profile_enrichment_disabled) {
