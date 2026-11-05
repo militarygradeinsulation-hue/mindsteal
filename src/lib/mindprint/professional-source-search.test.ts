@@ -62,7 +62,7 @@ describe("Firecrawl and Lovable professional discovery", () => {
     });
     const ring = state();
     const result = await discoverProfessionalSources("Jane Concurrency", "Example Works", ring);
-    expect(result).toMatchObject({ requests: 12, provider: "firecrawl" });
+    expect(result).toMatchObject({ requests: 14, provider: "firecrawl" });
     expect(result.hits).toHaveLength(1);
     expect(peak).toBe(4);
     for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
