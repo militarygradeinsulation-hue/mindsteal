@@ -253,14 +253,14 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           retrieved: 0, inaccessible: 0, extractorConfigured,
           providerSummary: publicResearchProviderSummary(ring) },
       };
-      return providerFailure("LinkedIn did not expose a reliable full name. Add the person's name to continue public-web research; no unrelated identities were assumed.", Number(!!slug), identityQueries);
+      return providerFailure("Public search results did not show this person's full name. Add their name and company to research the right person; no unrelated identities were assumed.", 0, identityQueries);
     }
 
     // A common name guessed from the URL slug with no employer cannot tell one
     // person from another. Reading dozens of pages about namesakes spends
     // credits and can never attach anything, so stop and ask for the company.
     if (slug && !identityAnchored && !usableCompany(company)) {
-      return providerFailure("Several people share the name "" + person + "". Add their company or job title so Mindprint can research the right person; pages about namesakes were not attached.", 0, identityQueries);
+      return providerFailure("Several people share the name \"" + person + "\". Add their company or job title so Mindprint can research the right person; pages about namesakes were not attached.", 0, identityQueries);
     }
 
     const t0 = Date.now();

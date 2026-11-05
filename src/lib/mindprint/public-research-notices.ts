@@ -20,13 +20,8 @@ export function researchProviderNotices(
   } else if (analysis === "no_full_pages") {
     notices.push("No full source pages were available for deep analysis. Search previews alone cannot produce the detailed Mindprint report.");
   }
-  const hasProfile = result.sources.some(source =>
-    source.kind === "linkedin" && source.excerpts.some(text => text.trim().length >= 120));
-  if (!hasProfile && summary.failures.profile_enrichment_disabled) {
-    notices.push("LinkedIn profile enrichment is disabled on a scanning connection. Other attributable public sources remain usable.");
-  } else if (!hasProfile && summary.failures.profile_not_found) {
-    notices.push("The scanning service did not have a matching LinkedIn profile record. Other attributable public sources remain usable.");
-  }
+  // LinkedIn is an identity/search seed; a refused direct profile read is
+  // expected and never shown as a problem.
   const managedQuotaFailure = summary.diagnostics.some(item =>
     item.route === "lovable_managed" && item.reason === "quota_exhausted");
   if (managedQuotaFailure) {
