@@ -2,23 +2,13 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { brainWheelDistance } from '@/lib/mindprint/brain-network/brain-wheel';
 import { Plus, Minus, Maximize2, Eye, EyeOff, Compass, Activity } from 'lucide-react';
 import { MindprintNode, MindprintProfile, BrainVisualStyle } from '@/lib/mindprint/brain-network/types';
 import {
   generateAnatomicalBrainNetwork,
   fitNodeToBrainAnatomy,
 } from '@/lib/mindprint/brain-network/brainGeometry';
-
-/**
- * Normalize pixel, line and page wheel inputs before zooming the camera.
- * The event is captured on the entire brain scene so label overlays do not
- * accidentally scroll the surrounding report.
- */
-export function brainWheelDistance(distance: number, deltaY: number, deltaMode: number, min = 2.4, max = 12): number {
-  const units = deltaMode === 1 ? 16 : deltaMode === 2 ? 600 : 1;
-  const delta = Math.max(-120, Math.min(120, deltaY * units));
-  return Math.max(min, Math.min(max, distance * Math.exp(delta * 0.002)));
-}
 
 interface BrainCanvasProps {
   profile: MindprintProfile;
