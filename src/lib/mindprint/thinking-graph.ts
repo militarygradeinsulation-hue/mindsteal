@@ -130,8 +130,8 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     .forEach((x, i) => fromClaim("friction", "contrast:" + i,
       "Stated vs observed: " + x.stated, x.claim,
       x.interpretation + " This contrast concerns available published wording; ask for additional examples."));
-  (mp.dossier?.psychology.workingStyle ?? []).slice(0, 6)
-    .forEach((x, i) => fromTrait("thinking", "working-style:" + i, x));
+  // The model already normalizes cited dossier working-style traits into
+  // thinkingInsights; do not duplicate them from the raw dossier.
   model.thinkingInsights.slice(0, 6)
     .forEach((x, i) => fromTrait("thinking", "triangulated:" + i, x));
   // Use only a bounded number of grounded observations, keeping the graph readable.
