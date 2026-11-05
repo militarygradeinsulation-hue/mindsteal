@@ -27,6 +27,10 @@ function sameSource(saved: SourceDocument, incoming: SourceDocument): boolean {
   // A pasted/manual document must not become observed research on a refresh.
   // Keep separate provenance when a URL has both manual and automatic text.
   if (saved.observationType !== incoming.observationType) return false;
+  // Structured provider facts are not the same document as a separately
+  // retrieved LinkedIn page, even when both cite the canonical profile URL.
+  if (saved.type === "linkedin_connector" || incoming.type === "linkedin_connector")
+    if (saved.type !== incoming.type) return false;
   if (saved.url && incoming.url) {
     const normalize = (url: string) => url.trim().toLowerCase().replace(/\/+$/, "");
     return normalize(saved.url) === normalize(incoming.url) || samePublicUrl(saved.url, incoming.url);
