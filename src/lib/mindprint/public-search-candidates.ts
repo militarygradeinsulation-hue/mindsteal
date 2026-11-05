@@ -5,9 +5,11 @@
  */
 import type { PublicSearchHit } from "./public-source-discovery";
 
+/** "google" and "brave" exist only as labels on previously saved candidates;
+ * no Google or Brave search adapter runs anymore. */
+export type SearchCandidateProvider = "firecrawl" | "perplexity" | "google" | "brave";
 export type SearchCandidate = {
   url: string; title: string; snippet: string; platform: string;
-  /** Legacy provider labels remain readable in saved data. New discovery uses Firecrawl. */
   provider: SearchCandidateProvider; identityStatus: "unverified";
 };
 const social = new Map([
