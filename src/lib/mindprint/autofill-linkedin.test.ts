@@ -41,6 +41,29 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("LinkedIn enrichment regression", () => {
+  it("does not count the deliberately skipped LinkedIn URL as an unreadable page when enrichment is off", async () => {
+    vi.stubEnv("LINKEDIN_PROFILE_ENRICHMENT", "off");
+    vi.mocked(discoverLinkedInFootprint).mockResolvedValueOnce({
+      hits: [{
+        url,
+        title: "Jane Example - Operations Director | LinkedIn",
+        description: "Jane Example works in operations at Example Company. Professional background and leadership experience.",
+      }],
+      requests: 1,
+      provider: "firecrawl",
+    });
+    const result = await runPublicSourceEnrichment(url);
+    expect(result.ok).toBe(true);
+    expect(result.researchStats).toMatchObject({
+      attempted: 0, retrieved: 0, inaccessible: 0, searchExcerpts: 1,
+    });
+    // A search snippet never becomes a behavioral analysis or claims to be an
+    // actual page scrape. A real external bio can use the freed retrieval slot.
+    expect(result.researchStats?.analysisStatus).toBe("no_full_pages");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+
   it("ignores removed provider credentials and makes no request without Firecrawl or Lovable", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "");
     vi.stubEnv("BRAVE_SEARCH_API_KEY", "removed-brave-key");
