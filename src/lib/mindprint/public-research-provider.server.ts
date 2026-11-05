@@ -16,7 +16,7 @@ export type PublicResearchFailureReason =
   | "rate_limited" | "authentication" | "blocked" | "upstream_error"
   | "invalid_response" | "unreadable_content" | "timeout";
 export type PublicResearchDiagnostic = {
-  provider: "firecrawl"; route: PublicResearchRoute; operation: "search" | "scrape";
+  provider: "firecrawl" | "perplexity" | "public_reader"; route: PublicResearchRoute; operation: "search" | "scrape";
   outcome: "success" | "failure"; status?: number; reason?: PublicResearchFailureReason;
   upstreamProvider?: string;
 };
@@ -37,7 +37,9 @@ export function createPublicResearchProviderState(): PublicResearchProviderState
   const seen = new Set<string>();
   // This project's Lovable connection uses legacy DIRECT mode, with its
   // managed Firecrawl credential in _1. It is not the Lovable AI gateway.
-  const configured: Array<[string | undefined, PublicResearchRoute]> = [
+  // Firecrawl is paused while Lovable-managed search (Perplexity) is linked:
+  // discovery runs through Lovable credits and pages through the free reader.
+  const configured: Array<[string | undefined, PublicResearchRoute]> = perplexityConfigured() ? [] : [
     [process.env.FIRECRAWL_API_KEY_2, "personal"],
     [process.env.FIRECRAWL_API_KEY, "personal"],
     [process.env.FIRECRAWL_API_KEY_1, "lovable_managed"],
@@ -51,11 +53,67 @@ export function createPublicResearchProviderState(): PublicResearchProviderState
   return state;
 }
 
+function perplexityConfigured(): boolean {
+  return !!process.env.PERPLEXITY_API_KEY?.trim() && !!process.env.LOVABLE_API_KEY?.trim();
+}
+const perplexityDown = new WeakSet<PublicResearchProviderState>();
+
 export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
-  return !!credentials.get(state)?.length;
+  return perplexityConfigured() || !!credentials.get(state)?.length;
 }
 export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
-  return !!credentials.get(state)?.some(key => !key.unavailable);
+  return (perplexityConfigured() && !perplexityDown.has(state)) || !!credentials.get(state)?.some(key => !key.unavailable);
+}
+
+async function searchPerplexity(query: string, state: PublicResearchProviderState, limit: number): Promise<PublicResearchHit[] | null> {
+  if (!perplexityConfigured() || perplexityDown.has(state)) return null;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 25000);
+  try {
+    const response = await fetch("https://connector-gateway.lovable.dev/perplexity/search", {
+      method: "POST", signal: abort.signal,
+      headers: {
+        Authorization: "Bearer " + process.env.LOVABLE_API_KEY,
+        "X-Connection-Api-Key": process.env.PERPLEXITY_API_KEY!,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query: query.replace(/\bsite:\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 400), max_results: Math.min(Math.max(limit, 1), 20) }),
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      const reason: PublicResearchFailureReason = response.status === 402 ? "quota_exhausted"
+        : response.status === 429 ? "rate_limited" : response.status === 401 ? "authentication" : "upstream_error";
+      console.error("[research] perplexity search failed", response.status, text.slice(0, 300));
+      state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason, status: response.status });
+      if (reason !== "upstream_error") perplexityDown.add(state);
+      return [];
+    }
+    const payload = object(JSON.parse(text));
+    const results = Array.isArray(payload?.results) ? payload.results : [];
+    const hits: PublicResearchHit[] = results.flatMap(raw => {
+      const item = object(raw);
+      if (!item || typeof item.url !== "string" || !publicResearchUrl(item.url)) return [];
+      return [{ url: item.url, title: string(item.title), description: string(item.snippet).slice(0, 1200) }];
+    });
+    state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "success", status: response.status });
+    return hits;
+  } catch {
+    state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason: abort.signal.aborted ? "timeout" : "upstream_error" });
+    return [];
+  } finally { clearTimeout(timer); }
+}
+
+async function readWithPublicReader(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
+  const { readPublicPageFallback } = await import("./public-reader.server");
+  const text = await readPublicPageFallback(url);
+  const page: PublicResearchHit = { url, markdown: text?.trim() ?? "" };
+  if (!text || !readableResearchPage(page)) {
+    state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "failure", reason: text ? "unreadable_content" : "blocked" });
+    return null;
+  }
+  const title = /^Title:\s*(.+)$/m.exec(text)?.[1]?.trim().slice(0, 170);
+  state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "success", status: 200 });
+  return { ...page, ...(title ? { title } : {}), markdown: page.markdown!.slice(0, 24000) };
 }
 
 export function publicResearchProviderSummary(state: PublicResearchProviderState): PublicResearchProviderSummary {
@@ -226,6 +284,8 @@ function normalizedHit(raw: unknown): PublicResearchHit | null {
 export async function searchPublicResearch(
   query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
 ): Promise<PublicResearchHit[]> {
+  const viaLovable = await searchPerplexity(query, state, limit);
+  if (viaLovable) return viaLovable;
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "search", {
@@ -250,6 +310,7 @@ export async function searchPublicResearch(
 export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   const safe = publicResearchUrl(url);
   if (!safe || new URL(safe).protocol !== "https:") return null;
+  if (perplexityConfigured()) return linkedInProfileSlug(safe) ? null : readWithPublicReader(safe, state);
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
