@@ -44,13 +44,15 @@ export function escapeHtml(x: string): string {
 }
 const brief = (s: string, max=260) => (s || "").slice(0, max);
 const typeFrom = (s: string): SourceType => s === "linkedin" ? "linkedin_manual" : s === "company_bio" ? "company_bio" : s === "article" ? "article" : s === "podcast_transcript" ? "podcast_transcript" : s === "video_transcript" ? "video_transcript" : s === "x_post" ? "x_post" : "website";
+/** Align source intake with the maximum saved research corpus. */
+export const MAX_PUBLIC_REPORT_SOURCES = 35;
 export function fromEnrichment(url: string, data: AutofillResult, at: string): Mindprint {
-  const sources: SourceDocument[] = (data.sources || []).filter(s => s.excerpts.some(e => e.trim().length >= 20)).slice(0, 14).map((s,i) => ({
+  const sources: SourceDocument[] = (data.sources || []).filter(s => s.excerpts.some(e => e.trim().length >= 20)).slice(0, MAX_PUBLIC_REPORT_SOURCES).map((s,i) => ({
     id: "public-" + i, type: typeFrom(s.kind), name: brief(s.title || s.url, 120), url: s.url,
     date: "", // Search access time is NOT the original publication date.
     observationType: s.title.startsWith("User-provided") ? "user_provided" : "observed",
     reliability: s.kind === "linkedin" ? .75 : .65,
-    text: s.excerpts.filter(x => x.trim().length >= 20).slice(0, 5).join("\n\n"),
+    text: s.excerpts.filter(x => x.trim().length >= 20).slice(0, 12).join("\n\n").slice(0, 24000),
   }));
   return {
     id: "public", subject: { name: brief(data.name || "Profile holder", 120), role: brief(data.role || "Not established", 120), company: brief(data.company || "Not established", 120), headline: brief(data.headline || "Public profile", 240), linkedinUrl: url },
