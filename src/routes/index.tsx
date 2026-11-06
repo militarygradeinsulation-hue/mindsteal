@@ -15,9 +15,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
-      { name: "description", content: "Scan an authorized LinkedIn URL for a free, evidence-backed professional communication preview. Full reports are $49 and Intel Editions $99 when enough source material is available." },
+      { name: "description", content: "Scan an authorized LinkedIn URL for a free, evidence-backed professional communication preview. Company Scan, Mindprint, or both for $200 each option." },
       { property: "og:title", content: "Mindprint Software by Aetheris" },
-      { property: "og:description", content: "Try a free, source-aware LinkedIn profile scan. Review the evidence, then unlock a $49 Full report or a $99 Intel Edition when supported." },
+      { property: "og:description", content: "Try a free, source-aware LinkedIn profile scan. Choose a $200 Company Scan, a $200 Mindprint, or both together for $200." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
       { property: "og:site_name", content: "Mindprint Software by Aetheris" },
       { property: "og:type", content: "website" },
@@ -164,6 +164,26 @@ function Landing() {
             <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noopener noreferrer"
               className="inline-flex min-h-10 items-center gap-2 text-xs text-white/75 underline underline-offset-4 hover:text-[#e1a16f]">Connect with Joseph on LinkedIn <ArrowRight size={14} aria-hidden="true"/></a>
           </div>
+        </section>
+        <section id="pricing" aria-label="Mindprint pricing" className="border-b border-[#8b5026] bg-[#090909] px-4 py-9 sm:px-8">
+          <div className="font-mono text-xs uppercase tracking-[.15em] text-[#e1a16f]">Straightforward pricing</div>
+          <h2 className="mt-3 text-3xl font-semibold text-white">Find the friction first.</h2>
+          <p className="mt-2 text-sm text-white/65">One-time pricing. Choose the intelligence you need.</p>
+          <div className="mt-6 grid gap-3 md:grid-cols-3">
+            {[
+              {title:"Company Scan",detail:"Research the company, its operations and potential sources of friction.",featured:false},
+              {title:"Mindprint",detail:"Examine a person's communication, decisions and professional evidence.",featured:false},
+              {title:"Company Scan + Mindprint",detail:"Understand the business and the person together. Both reports for one price.",featured:true},
+            ].map(item=><article key={item.title} className={`flex flex-col border p-5 ${item.featured?"border-[#e1a16f] bg-[#1b120c]":"border-[#4a3930] bg-[#101010]"}`}>
+              {item.featured&&<span className="mb-3 font-mono text-[10px] uppercase tracking-widest text-[#e1a16f]">Both included</span>}
+              <h3 className="text-lg font-semibold">{item.title}</h3>
+              <div className="mt-4 font-mono text-4xl font-bold text-white">$200</div>
+              <p className="mt-1 text-xs text-white/60">One-time</p>
+              <p className="mt-4 flex-1 text-sm leading-6 text-white/70">{item.detail}</p>
+              <a href="#try-mindprint" className="mt-5 inline-flex min-h-11 items-center justify-center border border-[#b77850] px-4 text-sm font-semibold text-[#e1a16f] hover:bg-[#352319]">Request {item.title} <ArrowRight size={15} className="ml-2"/></a>
+            </article>)}
+          </div>
+          <p className="mt-4 text-xs text-white/50">Requests are reviewed before payment. The current intake form is not a checkout for these packages.</p>
         </section>
         <section aria-label="Aetheris business research and Mindprint actions" className="border-b border-[#8b5026] bg-[#16100c] px-4 py-5 sm:px-6 md:px-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
