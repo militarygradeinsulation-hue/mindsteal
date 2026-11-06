@@ -14,15 +14,17 @@ export function isGoldenReportFile(file: File): boolean {
 /** The same import function is used by the file picker and dashboard-wide drop zone. */
 export function usePersonGoldenReportUpload(mp: Mindprint | undefined) {
   const [busy, setBusy] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState<string>("");
   async function upload(file?: File) {
     if (!file || !mp) return;
     if (!isGoldenReportFile(file)) { toast.error("Drop a Golden Report PDF, JSON, TXT or Markdown file."); return; }
-    if (file.size > 10 * 1024 * 1024) { toast.error("Golden Reports must be 10 MB or smaller."); return; }
+    if (file.size > 50 * 1024 * 1024) { toast.error("Golden Reports must be 50 MB or smaller."); return; }
     if (busy) { toast.info("A Golden Report is already being imported."); return; }
     setBusy(true);
+    setPdfProgress("");
     try {
       const extension = file.name.split(".").pop()?.toLowerCase() as CompanyGoldenReport["format"];
-      const draft = extension === "pdf" ? await readGoldenReportPdf(file)
+      const draft = extension === "pdf" ? await readGoldenReportPdf(file, (read, total) => setPdfProgress("Reading PDF page " + read + " of " + total))
         : extension === "json" ? normalizeGoldenJson(JSON.parse(await file.text()))
         : normalizeGoldenText(await file.text());
       const company = (draft.companyName || mp.subject.company || "").trim();
@@ -62,15 +64,17 @@ export function usePersonGoldenReportUpload(mp: Mindprint | undefined) {
       toast.error(error instanceof Error ? error.message : "Could not import Golden Report.");
     } finally {
       setBusy(false);
+      setPdfProgress("");
     }
   }
-  return { upload, busy };
+  return { upload, busy, pdfProgress };
 }
 
-export function PersonGoldenReportConnections({ mp, upload, busy }: {
+export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }: {
   mp: Mindprint;
   upload: (file?: File) => Promise<void>;
   busy: boolean;
+  pdfProgress?: string;
 }) {
   const workspaces = useStore(state => state.companyWorkspaces);
   const linked = workspaces.flatMap(w => (w.goldenReports || [])
@@ -88,11 +92,11 @@ export function PersonGoldenReportConnections({ mp, upload, busy }: {
     <h2 className="text-lg">Golden Report connections</h2>
     <p className="text-sm text-fg-muted">Drop a PDF anywhere on this person's dashboard or choose a file here. Saved company findings are compared against the person's existing evidence. Similar terms are possible connections, not proof of responsibility.</p>
     <label className="inline-block cursor-pointer border border-line px-3 py-2 text-sm focus-within:border-amber">
-      {busy ? "Reading report…" : "Upload Golden Report (PDF, JSON, TXT, MD)"}
+      {busy ? (pdfProgress || "Reading report…") : "Upload Golden Report (PDF up to 500 pages, JSON, TXT, MD)"}
       <input type="file" accept=".pdf,.json,.txt,.md,application/pdf" disabled={busy} className="sr-only"
         onChange={event => { void upload(event.target.files?.[0]); event.target.value = ""; }} />
     </label>
-    <p className="text-xs text-fg-muted">{linked.length} attached reports · {connections.length} candidate evidence connections. PDF extraction runs in your browser; original files are not stored.</p>
+    <p className="text-xs text-fg-muted">{linked.length} attached reports · {connections.length} candidate evidence connections. PDFs support up to 500 pages and 50 MB. Extraction runs in your browser; original files are not stored. Long reports are indexed through bounded page excerpts.</p>
     {linked.map(({ r, w }) => <p key={r.id} className="border-l border-line pl-3 text-xs">
       <strong>{r.fileName}</strong> · {w.name} · {r.findings.length} source findings
     </p>)}

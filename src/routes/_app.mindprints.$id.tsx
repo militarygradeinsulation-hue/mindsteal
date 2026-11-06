@@ -274,7 +274,7 @@ function Profile() {
           className="block h-[min(75dvh,960px)] min-h-[480px] w-full border-0 bg-black" loading="eager" />
         <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
       </section>}
-      <PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} />
+      <PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} pdfProgress={goldenUpload.pdfProgress} />
       <OrganizationalIntelligencePanel mp={mp} />
       <ExecutiveDecisionIntelligencePanel mp={mp} model={m} />
       <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>

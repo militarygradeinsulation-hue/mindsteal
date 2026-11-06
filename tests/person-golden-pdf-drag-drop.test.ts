@@ -16,6 +16,26 @@ describe("person Golden Report PDF import", () => {
     expect(report.findings[1].summary).toContain("customer information");
   });
 
+  it("supports 500-page documents and retains sampled evidence from the last page", () => {
+    const pages = Array.from({ length: 500 }, (_, i) =>
+      "Page-specific operational research evidence for numbered page " + (i + 1) +
+      ". Documented business dependencies and decisions are recorded for cross reference.");
+    const report = normalizeGoldenPdfPages(pages);
+    expect(report.findings.length).toBeGreaterThan(0);
+    expect(report.findings.length).toBeLessThanOrEqual(40);
+    expect(report.findings[0].title).toContain("Pages 1");
+    expect(report.findings.at(-1)?.title).toContain("500");
+    expect(report.findings.every(finding => finding.verified === false)).toBe(true);
+  });
+
+  it("configures PDF extraction for up to 500 pages with progress", () => {
+    const reader = readFileSync(new URL("../src/lib/mindprint/golden-pdf-reader.ts", import.meta.url), "utf8");
+    const uploader = readFileSync(new URL("../src/components/mp/person-golden-report-connections.tsx", import.meta.url), "utf8");
+    expect(reader).toContain("MAX_PDF_PAGES = 500");
+    expect(reader).toContain("onProgress?.(number, document.numPages)");
+    expect(uploader).toContain("50 * 1024 * 1024");
+  });
+
   it("rejects a PDF without substantial extracted text", () => {
     expect(() => normalizeGoldenPdfPages([" ", "tiny"])).toThrow();
   });
@@ -48,6 +68,6 @@ describe("person Golden Report PDF import", () => {
     expect(profile).toContain('window.removeEventListener("drop", onDrop)');
     expect(profile).toContain("Drop Golden Report here");
     expect(uploader).toContain('accept=".pdf,.json,.txt,.md,application/pdf"');
-    expect(uploader).toContain('await readGoldenReportPdf(file)');
+    expect(uploader).toContain('await readGoldenReportPdf(file,');
   });
 });
