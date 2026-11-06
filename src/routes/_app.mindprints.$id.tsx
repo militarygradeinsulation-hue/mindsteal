@@ -39,6 +39,7 @@ import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 import { SellToThemPanel } from "@/components/mp/sell-to-them-panel";
 import { MessageIntelligencePanel } from "@/components/mp/message-intelligence-panel";
+import { LinkedInConversationPanel } from "@/components/mp/linkedin-conversation-panel";
 import { OrganizationalIntelligencePanel } from "@/components/mp/organizational-intelligence-panel";
 import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-decision-intelligence-panel";
 
@@ -177,6 +178,7 @@ function Profile() {
         </div>
         <SellToThemPanel mp={mp} model={m} />
         <MessageIntelligencePanel mp={mp} model={m} />
+        <LinkedInConversationPanel mp={mp} model={m} />
         <ResearchReadinessPanel mp={mp} />
         <div className="ms-profile-research-actions mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <button className={cn(btnPrimary, "justify-center")} disabled={researching} onClick={() => void rescan()}>
