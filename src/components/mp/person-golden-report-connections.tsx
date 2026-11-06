@@ -1,43 +1,104 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { normalizeGoldenJson, normalizeGoldenText, nextGoldenVersion } from "@/lib/mindprint/golden-report";
+import { readGoldenReportPdf } from "@/lib/mindprint/golden-pdf-reader";
 import { sharedReportTerms } from "@/lib/mindprint/person-golden-connections";
 import { setState, uid, useStore } from "@/lib/mindprint/store";
 import type { Mindprint, CompanyGoldenReport, CompanyWorkspace } from "@/lib/mindprint/types";
 
-export function PersonGoldenReportConnections({ mp }: { mp: Mindprint }) {
-  const workspaces = useStore(s => s.companyWorkspaces);
+const FILE_TYPES = /\.(pdf|json|txt|md)$/i;
+export function isGoldenReportFile(file: File): boolean {
+  return FILE_TYPES.test(file.name);
+}
+
+/** The same import function is used by the file picker and dashboard-wide drop zone. */
+export function usePersonGoldenReportUpload(mp: Mindprint | undefined) {
   const [busy, setBusy] = useState(false);
-  const linked = workspaces.flatMap(w => (w.goldenReports ?? []).filter(r => !r.deletedAt && r.matchedMindprintIds?.includes(mp.id)).map(r => ({ w, r })));
-  const connections = linked.flatMap(({ r }) => r.findings.flatMap(f => {
-    const hits = mp.evidence.map((e, i) => ({ i, terms: sharedReportTerms(f.title + " " + f.summary, JSON.stringify(e)) })).filter(e => e.terms.length >= 2);
-    return hits.length ? [{ r, f, hits: hits.slice(0, 3) }] : [];
-  })).slice(0, 40);
   async function upload(file?: File) {
-    if (!file) return;
-    if (!/\.(json|txt|md)$/i.test(file.name) || file.size > 10000000) { toast.error("Upload JSON, TXT or MD under 10 MB."); return; }
+    if (!file || !mp) return;
+    if (!isGoldenReportFile(file)) { toast.error("Drop a Golden Report PDF, JSON, TXT or Markdown file."); return; }
+    if (file.size > 10 * 1024 * 1024) { toast.error("Golden Reports must be 10 MB or smaller."); return; }
+    if (busy) { toast.info("A Golden Report is already being imported."); return; }
     setBusy(true);
     try {
-      const raw = await file.text();
-      const draft = file.name.toLowerCase().endsWith(".json") ? normalizeGoldenJson(JSON.parse(raw)) : normalizeGoldenText(raw);
+      const extension = file.name.split(".").pop()?.toLowerCase() as CompanyGoldenReport["format"];
+      const draft = extension === "pdf" ? await readGoldenReportPdf(file)
+        : extension === "json" ? normalizeGoldenJson(JSON.parse(await file.text()))
+        : normalizeGoldenText(await file.text());
       const company = (draft.companyName || mp.subject.company || "").trim();
-      if (!company || company === "Company not provided") throw Error("Set the person's company before uploading.");
+      if (!company || company.toLowerCase() === "company not provided") {
+        throw new Error("Set this person's company in the profile before attaching the Golden Report.");
+      }
       const now = new Date().toISOString();
-      setState(s => {
-        const old = s.companyWorkspaces.find(w => !w.deletedAt && w.name.toLowerCase() === company.toLowerCase());
-        const report: CompanyGoldenReport = { ...draft, id: uid("gr"), fileName: file.name, format: file.name.endsWith(".json") ? "json" : file.name.endsWith(".md") ? "md" : "txt", version: nextGoldenVersion(old?.goldenReports, file.name), uploadedAt: now, matchedMindprintIds: [mp.id] };
-        const next: CompanyWorkspace = old ? { ...old, goldenReports: [...(old.goldenReports ?? []), report], updatedAt: now } : { id: uid("cw"), name: company, members: [], actions: [], relationships: [], goldenReports: [report], createdAt: now, updatedAt: now };
-        return { ...s, companyWorkspaces: old ? s.companyWorkspaces.map(w => w.id === old.id ? next : w) : [...s.companyWorkspaces, next], mindprints: s.mindprints.map(m => m.id === mp.id ? { ...m, goldenReportIds: [...new Set([...(m.goldenReportIds ?? []), report.id])], updatedAt: now } : m) };
+      setState(state => {
+        // Do not apply the file to another person if the user changed profiles while parsing.
+        if (!state.mindprints.some(person => person.id === mp.id)) return state;
+        const previous = state.companyWorkspaces.find(w => !w.deletedAt && w.name.trim().toLowerCase() === company.toLowerCase());
+        const report: CompanyGoldenReport = {
+          ...draft,
+          id: uid("gr"),
+          fileName: file.name,
+          format: extension,
+          version: nextGoldenVersion(previous?.goldenReports, file.name),
+          uploadedAt: now,
+          matchedMindprintIds: [mp.id],
+          companyName: company,
+        };
+        const next: CompanyWorkspace = previous
+          ? { ...previous, goldenReports: [...(previous.goldenReports || []), report], updatedAt: now }
+          : { id: uid("cw"), name: company, members: [], actions: [], relationships: [], goldenReports: [report], createdAt: now, updatedAt: now };
+        return {
+          ...state,
+          companyWorkspaces: previous ? state.companyWorkspaces.map(w => w.id === previous.id ? next : w) : [...state.companyWorkspaces, next],
+          mindprints: state.mindprints.map(person => person.id === mp.id
+            ? { ...person, goldenReportIds: [...new Set([...(person.goldenReportIds || []), report.id])], updatedAt: now }
+            : person),
+        };
       });
-      toast.success("Golden Report attached. Connections updated.");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not parse report."); }
-    finally { setBusy(false); }
+      toast.success("Golden Report attached to " + mp.subject.name + ". Connections updated.", {
+        description: extension === "pdf" ? "PDF text extracted locally. Page excerpts are unverified research leads, not conclusions about this person." : undefined,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not import Golden Report.");
+    } finally {
+      setBusy(false);
+    }
   }
-  return <section className="mt-6 space-y-3 border border-line p-4">
+  return { upload, busy };
+}
+
+export function PersonGoldenReportConnections({ mp, upload, busy }: {
+  mp: Mindprint;
+  upload: (file?: File) => Promise<void>;
+  busy: boolean;
+}) {
+  const workspaces = useStore(state => state.companyWorkspaces);
+  const linked = workspaces.flatMap(w => (w.goldenReports || [])
+    .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id))
+    .map(report => ({ w, r: report })));
+  const connections = linked.flatMap(({ r }) => r.findings.flatMap(f => {
+    const hits = mp.evidence.map((e, i) => ({
+      i,
+      terms: sharedReportTerms(f.title + " " + f.summary, JSON.stringify(e)),
+    })).filter(e => e.terms.length >= 2);
+    return hits.length ? [{ r, f, hits: hits.slice(0, 3) }] : [];
+  })).slice(0, 40);
+
+  return <section className="mt-6 space-y-3 border border-line p-4" aria-label="Golden Report connections">
     <h2 className="text-lg">Golden Report connections</h2>
-    <p className="text-sm text-fg-muted">Compare a company report with this person's evidence. Shared language suggests possible connections, not responsibility or causation.</p>
-    <label className="inline-block cursor-pointer border border-line px-3 py-2 text-sm">{busy ? "Reading..." : "Upload Golden Report (JSON, TXT, MD)"}<input type="file" accept=".json,.txt,.md" disabled={busy} className="sr-only" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
-    <p className="text-xs text-fg-muted">{linked.length} reports attached. {connections.length} candidate connections.</p>
-    {connections.map(({ r, f, hits }, i) => <article key={r.id + i} className="border-l-2 border-amber pl-3"><h3 className="text-sm font-medium">{f.title}</h3><p className="text-xs text-fg-muted">{r.fileName}</p>{hits.map(h => <p key={h.i} className="text-xs">Evidence #{h.i + 1}: {h.terms.join(", ")}</p>)}</article>)}
+    <p className="text-sm text-fg-muted">Drop a PDF anywhere on this person's dashboard or choose a file here. Saved company findings are compared against the person's existing evidence. Similar terms are possible connections, not proof of responsibility.</p>
+    <label className="inline-block cursor-pointer border border-line px-3 py-2 text-sm focus-within:border-amber">
+      {busy ? "Reading report…" : "Upload Golden Report (PDF, JSON, TXT, MD)"}
+      <input type="file" accept=".pdf,.json,.txt,.md,application/pdf" disabled={busy} className="sr-only"
+        onChange={event => { void upload(event.target.files?.[0]); event.target.value = ""; }} />
+    </label>
+    <p className="text-xs text-fg-muted">{linked.length} attached reports · {connections.length} candidate evidence connections. PDF extraction runs in your browser; original files are not stored.</p>
+    {linked.map(({ r, w }) => <p key={r.id} className="border-l border-line pl-3 text-xs">
+      <strong>{r.fileName}</strong> · {w.name} · {r.findings.length} source findings
+    </p>)}
+    {connections.map(({ r, f, hits }, index) => <article key={r.id + ":" + index} className="border-l-2 border-amber pl-3">
+      <h3 className="text-sm font-medium">{f.title}</h3><p className="text-xs text-fg-muted">{r.fileName}</p>
+      {hits.map(hit => <p key={hit.i} className="text-xs text-fg-muted">Mindprint evidence #{hit.i + 1}: {hit.terms.join(", ")}</p>)}
+    </article>)}
   </section>;
 }
