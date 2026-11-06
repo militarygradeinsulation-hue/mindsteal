@@ -2,11 +2,12 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { brainWheelDistance } from '@/lib/mindprint/brain-network/brain-wheel';
+import { spreadBrainNodePositions } from '@/lib/mindprint/brain-network/brain-node-spread';
 import { Plus, Minus, Maximize2, Eye, EyeOff, Compass, Activity } from 'lucide-react';
 import { MindprintNode, MindprintProfile, BrainVisualStyle } from '@/lib/mindprint/brain-network/types';
 import {
   generateAnatomicalBrainNetwork,
-  fitNodeToBrainAnatomy,
 } from '@/lib/mindprint/brain-network/brainGeometry';
 
 interface BrainCanvasProps {
@@ -112,6 +113,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   onToggleHeatmap,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const interactionSurfaceRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -175,8 +177,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     let highestScore = -1;
     let topNode: MindprintNode | null = null;
 
+    const distributedPositions = spreadBrainNodePositions(profile.nodes);
     profile.nodes.forEach((node) => {
-      const fitted = fitNodeToBrainAnatomy(node.x, node.y, node.z);
+      const fitted = distributedPositions.get(node.id) ?? new THREE.Vector3(node.x, node.y, node.z);
       posMap.set(node.id, fitted);
 
       const citNorm = (node.citations || 1) / maxCitations;
@@ -301,6 +304,24 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     controls.update();
     controlsRef.current = controls;
 
+    // OrbitControls only attaches its wheel listener to the canvas. Floating
+    // node labels sit above the canvas, so wheel events over labels used to
+    // scroll the entire webpage. Capture a NON-PASSIVE wheel event over the
+    // whole brain scene, cancel native page scrolling, and zoom exactly once.
+    const wheelSurface = interactionSurfaceRef.current;
+    const handleSceneWheel = (event: WheelEvent) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const offset = camera.position.clone().sub(controls.target);
+      const distance = offset.length();
+      if (distance < 0.0001) return;
+      const next = brainWheelDistance(distance, event.deltaY, event.deltaMode, controls.minDistance, controls.maxDistance);
+      camera.position.copy(controls.target).addScaledVector(offset, next / distance);
+      controls.update();
+    };
+    wheelSurface?.addEventListener('wheel', handleSceneWheel, { passive: false, capture: true });
+
     // Unified Root Group that holds both the 3D Anatomical Brain Plexus AND Mindprint Nodes
     const brainRoot = new THREE.Group();
     brainRoot.rotation.y = 0.12;
@@ -374,10 +395,16 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
+      if (w < 1 || h < 1) return;
       cameraRef.current.aspect = w / h;
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
+    // Fullscreen and responsive sidebar changes resize the container without
+    // always firing a window resize event. Track the element itself.
+    const containerSizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => handleResize()) : null;
+    containerSizeObserver?.observe(container);
     window.addEventListener('resize', handleResize);
 
     const projVec = new THREE.Vector3();
@@ -453,7 +480,23 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
             visible: projVec.z < 1.0 && sx > 20 && sx < w - 20 && sy > 40 && sy < h - 40,
           });
         });
-        setProjectedLabels(nextLabels);
+        // Keep every 3D dot clickable. Show only well-spaced callout labels so
+        // dense scans do not cover the anatomy with overlapping text boxes.
+        const ranked = nextLabels.filter(lbl => lbl.visible).sort((a, b) =>
+          Number(b.isSelected) - Number(a.isSelected) ||
+          Number(b.isCore) - Number(a.isCore) ||
+          Number(b.isConnected) - Number(a.isConnected) ||
+          Number(a.isFilteredOut) - Number(b.isFilteredOut) ||
+          b.activityScore - a.activityScore || a.id.localeCompare(b.id));
+        const spaced: ProjectedLabel[] = [];
+        const maxLabels = Math.max(8, Math.min(36, Math.floor(w * h / 10500)));
+        for (const candidate of ranked) {
+          if (spaced.length >= maxLabels && !candidate.isCore && !candidate.isSelected) continue;
+          const conflicts = spaced.some(existing =>
+            Math.abs(existing.x - candidate.x) < 118 && Math.abs(existing.y - candidate.y) < 62);
+          if (!conflicts || candidate.isCore || candidate.isSelected) spaced.push(candidate);
+        }
+        setProjectedLabels(spaced);
       }
 
       frameId = requestAnimationFrame(animate);
@@ -463,7 +506,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
+      containerSizeObserver?.disconnect();
       window.removeEventListener('resize', handleResize);
+      wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
@@ -873,6 +918,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         const targetNode = profile.nodes.find((n) => n.id === targetId);
         const isCoreLink =
           node.significance === 'Core' || targetNode?.significance === 'Core';
+        const isContextLink = (node.connectionKinds?.[targetId] ?? targetNode?.connectionKinds?.[node.id]) === 'same_source';
         const isHighlighted =
           selectedNode && (selectedNode.id === node.id || selectedNode.id === targetId);
         const isHoveredLink =
@@ -893,13 +939,16 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           linkColorHex = heatColor.getHex();
         }
 
-        if (isCoreLink && !isFocusLink) {
+        if (isContextLink || (isCoreLink && !isFocusLink)) {
+          // A selected contextual link must stay dashed; a visual highlight
+          // cannot upgrade same-document context into exact-quote evidence.
           const dashMat = new THREE.LineDashedMaterial({
-            color: isHeatmapActive ? linkColorHex : isLight ? 0x0f172a : 0xffffff,
-            dashSize: 0.08,
-            gapSize: 0.05,
+            color: isFocusLink ? BURNT_ORANGE_HEX : isHeatmapActive ? linkColorHex : isLight ? 0x0f172a : 0xffffff,
+            dashSize: isContextLink ? 0.042 : 0.08,
+            gapSize: isContextLink ? 0.075 : 0.05,
             transparent: true,
-            opacity: selectedNode ? 0.28 : isHeatmapActive ? 0.72 : 0.55,
+            opacity: isFocusLink ? 0.90 : isContextLink ? (selectedNode ? 0.20 : 0.32)
+              : selectedNode ? 0.28 : isHeatmapActive ? 0.72 : 0.55,
           });
           const line = new THREE.Line(lineGeo, dashMat);
           line.computeLineDistances();
@@ -1008,7 +1057,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   const isLight = visualStyle === 'light-stencil';
 
   return (
-    <div className="relative w-full h-full overflow-hidden select-none">
+    <div ref={interactionSurfaceRef} className="relative w-full h-full overflow-hidden overscroll-contain select-none">
       {/* Dedicated WebGL Mount Container */}
       <div
         ref={containerRef}

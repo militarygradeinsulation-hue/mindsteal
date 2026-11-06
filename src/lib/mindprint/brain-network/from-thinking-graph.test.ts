@@ -30,7 +30,7 @@ describe("Brain source-to-Mindprint adapter", () => {
     expect(mapped.profile.nodes[0].significance).toBe("Core");
     expect(mapped.profile.nodes[0].connections).toEqual([]);
     expect(mapped.countedLinks).toBe(0);
-    expect(mapped.profile.coreOverview).toMatch(/No attributable evidence/i);
+    expect(mapped.profile.coreOverview).toMatch(/Add a professional interview/i);
   });
 
   it("includes only evidence-cited links, symmetric and matched to the person's own scan", () => {
@@ -52,6 +52,53 @@ describe("Brain source-to-Mindprint adapter", () => {
     expect(expertise?.connections).not.toContain(analytic?.id);
     expect(result.countedLinks).toBeGreaterThan(0);
     expect(result.profile.nodes.every(n => n.id.startsWith("core:") || result.evidence.details[n.id]?.citations.length)).toBe(true);
+  });
+
+  it("expands all supported work lenses and distinguishes exact quotes from same-document context", () => {
+    const mp = person("deep-professional", [
+      rec("a1", ["think.analytical", "trust.evidence", "proof.pilot", "risk.experimental"],
+        "I always ask for evidence and pilot outcomes before deciding what to scale.", "publication-a"),
+      rec("a2", ["comm.direct", "lead.accountability", "lead.team"],
+        "I describe team responsibilities directly and ask leaders to own the result.", "publication-a"),
+      rec("b1", ["comm.data", "proof.roi", "risk.cautious"],
+        "We publish the data and expected costs when evaluating a new program.", "publication-b"),
+      rec("c1", ["think.strategic", "lead.culture"],
+        "My strategy focuses on building teams and culture over several years.", "publication-c"),
+    ]);
+    const result = buildNeuralPathData(mp, buildModel(mp));
+    const categories = new Set<string>(result.profile.nodes.map(node => node.category));
+    for (const label of ["Communication", "Leadership", "Proof preferences", "Risk & change", "How they think", "Trust"]) {
+      expect(categories.has(label), label).toBe(true);
+    }
+    expect(result.profile.nodes.length).toBeGreaterThan(8);
+    expect(result.countedLinks).toBeGreaterThan(0);
+    expect(result.contextualLinks).toBeGreaterThan(0);
+    expect(result.sourceCount).toBe(3);
+    const exact = result.linked["thinking:think.analytical"].find(link =>
+      link.id === "trust:trust.evidence");
+    expect(exact?.kind).toBe("same_excerpt");
+    expect(exact?.shared[0]).toContain("pilot outcomes");
+    const contextual = result.linked["communication:directness"].find(link =>
+      link.kind === "same_source");
+    expect(contextual).toBeDefined();
+    expect(contextual?.sourceUrls).toEqual(["https://example.com/interview/publication-a"]);
+    const contextualOther = result.profile.nodes.find(node => node.id === "communication:directness")!;
+    expect(contextualOther.connectionKinds?.[contextual!.id]).toBe("same_source");
+    expect(contextualOther.connections).toContain(contextual!.id);
+    expect(result.profile.nodes[0].connections).toEqual([]);
+  });
+
+  it("never connects two unrelated sources just because they share one hostname", () => {
+    const mp = person("separate-sources", [
+      rec("a", ["comm.direct"], "I give direct, unambiguous direction in meetings.", "page-one"),
+      rec("b", ["lead.team"], "Our teams set collaboration goals every quarter.", "page-two"),
+    ]);
+    const result = buildNeuralPathData(mp, buildModel(mp));
+    const comm = result.profile.nodes.find(node => node.id === "communication:directness");
+    const lead = result.profile.nodes.find(node => node.id === "leadership:lead.team");
+    expect(comm).toBeDefined();
+    expect(lead).toBeDefined();
+    expect(result.linked[comm!.id]?.some(link => link.id === lead!.id) ?? false).toBe(false);
   });
 
   it("remaps every new or saved scan deterministically without static demo profiles", () => {

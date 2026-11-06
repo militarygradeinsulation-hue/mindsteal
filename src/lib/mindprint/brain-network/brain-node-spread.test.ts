@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import type { MindprintNode } from "./types";
+import { spreadBrainNodePositions } from "./brain-node-spread";
+
+function node(i: number): MindprintNode {
+  return {
+    id: "n:" + i, label: "Pattern " + i, category: "How they think",
+    significance: i === 0 ? "Core" : "Medium",
+    x: 0.25, y: 0.15, z: 0.65, description: "Cited pattern",
+    citations: 1, connections: [],
+  };
+}
+
+describe("expanded 3D Brain layout", () => {
+  it("separates overlapping nodes without changing their content or identities", () => {
+    const nodes = Array.from({ length: 18 }, (_, i) => node(i));
+    const before = JSON.stringify(nodes);
+    const spaced = spreadBrainNodePositions(nodes);
+    expect(spaced.size).toBe(18);
+    expect(JSON.stringify(nodes)).toBe(before);
+    const points = [...spaced.values()];
+    const xSpread = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
+    const ySpread = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
+    expect(xSpread + ySpread).toBeGreaterThan(0.8);
+    const first = spaced.get("n:0")!;
+    expect(first.x).toBeCloseTo(0.25, 3);
+    expect(first.y).toBeCloseTo(0.15, 3);
+  });
+  it("stays stable when input order changes", () => {
+    const nodes = Array.from({ length: 24 }, (_, i) => node(i));
+    const first = spreadBrainNodePositions(nodes);
+    const second = spreadBrainNodePositions(nodes.reverse());
+    for (const [id, pos] of first) {
+      const other = second.get(id)!;
+      expect(pos.distanceTo(other)).toBeLessThan(0.00001);
+    }
+  });
+  it("allocates fullscreen display and responds to container resize", () => {
+    const panel = readFileSync(new URL("../../../components/mp/brain-connection-path-panel.tsx", import.meta.url), "utf8");
+    const canvas = readFileSync(new URL("../../../components/mp/brain-network/BrainCanvas.tsx", import.meta.url), "utf8");
+    expect(panel).toContain('aria-label={expanded ? "Exit full-screen Brain" : "Expand Brain to full screen"}');
+    expect(panel).toContain("h-[100dvh]");
+    expect(panel).toContain("h-[min(74vh,840px)]");
+    expect(canvas).toContain("spreadBrainNodePositions(profile.nodes)");
+    expect(canvas).toContain("new ResizeObserver");
+    expect(canvas).toContain("maxLabels");
+  });
+  it("keeps brain descriptions direct rather than repeating scenario/test caveats", () => {
+    const source = readFileSync(new URL("../thinking-graph.ts", import.meta.url), "utf8");
+    expect(source).not.toContain("This is a scenario to test");
+    expect(source).not.toContain("test competing explanations");
+    expect(source).toContain("Select a node to see why and its source");
+  });
+});

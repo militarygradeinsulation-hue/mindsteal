@@ -38,10 +38,9 @@ export function createPublicResearchProviderState(): PublicResearchProviderState
   const seen = new Set<string>();
   // This project's Lovable connection uses legacy DIRECT mode, with its
   // managed Firecrawl credential in _1. It is not the Lovable AI gateway.
-  // Firecrawl is paused while Lovable-managed search (Perplexity) is linked:
-  // discovery runs through Lovable credits and pages through the free reader.
-  // Owner re-enabled Firecrawl (Nov 5) as a page-read fallback behind the free
-  // reader. Search still prefers Perplexity when linked.
+  // Perplexity is the preferred discovery engine. If it fails or rate-limits,
+  // Firecrawl's existing /v2/search endpoint becomes a bounded fallback.
+  // The zero-credit public reader still precedes paid page scraping.
   const configured: Array<[string | undefined, PublicResearchRoute]> = [
     [process.env.firecrawl3, "personal"],
     [process.env.FIRECRAWL_API_KEY_2, "personal"],
@@ -62,12 +61,19 @@ function perplexityConfigured(): boolean {
 }
 const perplexityDown = new WeakSet<PublicResearchProviderState>();
 const isMockedFetch = (): boolean => typeof (globalThis.fetch as { mock?: unknown })?.mock !== "undefined";
+// A hard per-scan ceiling stops a Perplexity outage from turning dozens of
+// career and footprint queries into unbounded paid Firecrawl searches.
+// The counter is per provider state (one scan), not shared across accounts.
+const MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS = 10;
+const firecrawlFallbackRequests = new WeakMap<PublicResearchProviderState, number>();
 
 export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
   return perplexityConfigured() || !!credentials.get(state)?.length || !isMockedFetch();
 }
 export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
-  if (perplexityConfigured()) return !perplexityDown.has(state) || !isMockedFetch();
+  if (perplexityConfigured() && !perplexityDown.has(state)) return true;
+  if (perplexityConfigured() &&
+      (firecrawlFallbackRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS) return !isMockedFetch();
   return !!credentials.get(state)?.some(key => !key.unavailable) || !isMockedFetch();
 }
 
@@ -354,16 +360,24 @@ export async function searchPublicResearch(
   query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
 ): Promise<PublicResearchHit[]> {
   const viaLovable = await searchPerplexity(query, state, limit);
-  // Search stays on Lovable-billed Perplexity when linked; Firecrawl only reads pages.
-  if (perplexityConfigured()) {
-    if (viaLovable && viaLovable.length > 0) return viaLovable;
-    if (isMockedFetch()) return viaLovable ?? [];
-  }
+  // A healthy 200 with zero hits is NOT a provider failure: do not purchase
+  // Firecrawl searches for a legitimate empty result. 402/429/5xx, malformed
+  // payloads and network timeouts mark Perplexity down for this scan instead.
+  const fallback = perplexityConfigured() && perplexityDown.has(state);
+  if (perplexityConfigured() && !fallback) return viaLovable ?? [];
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
+    if (fallback) {
+      const used = firecrawlFallbackRequests.get(state) ?? 0;
+      if (used >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS) return [];
+      // Reserve BEFORE awaiting: parallel research lanes share the same cap.
+      firecrawlFallbackRequests.set(state, used + 1);
+    }
     const result = await firecrawlRequest(state, key, "search", {
-      query, limit, timeout: 45000,
-      ...(scrape ? { scrapeOptions: { formats: [{ type: "markdown" }], onlyMainContent: true } } : {}),
+      query, limit: fallback ? Math.min(Math.max(limit, 1), 10) : limit, timeout: 45000,
+      // In fallback mode, return candidate URLs/snippets only. Do NOT use
+      // Firecrawl search+scrape; let Jina, Firecrawl, Scrape.do read pages.
+      ...(!fallback && scrape ? { scrapeOptions: { formats: [{ type: "markdown" }], onlyMainContent: true } } : {}),
     }, false);
     if (!result) continue;
     const root = object(result.payload);

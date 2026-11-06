@@ -22,24 +22,27 @@ export function researchProviderNotices(
   }
   // LinkedIn is an identity/search seed; a refused direct profile read is
   // expected and never shown as a problem.
+  const searchFailure = summary.diagnostics.find(item => item.provider === "perplexity" && item.outcome === "failure");
+  const fallbackRecovered = summary.diagnostics.some(item =>
+    item.provider === "firecrawl" && item.operation === "search" && item.outcome === "success");
   const managedQuotaFailure = summary.diagnostics.some(item =>
     item.route === "lovable_managed" && item.reason === "quota_exhausted");
-  if (managedQuotaFailure) {
+  if (searchFailure && fallbackRecovered) {
+    notices.push("Perplexity search was unavailable or rate-limited. Firecrawl Search discovered backup source links; Jina, Firecrawl and Scrape.do can then read those public pages.");
+  } else if (searchFailure) {
+    notices.push(searchFailure.reason === "authentication"
+      ? "Perplexity search authorization failed, and no Firecrawl search fallback succeeded."
+      : searchFailure.reason === "rate_limited"
+      ? "Perplexity search hit its request limit, and Firecrawl search did not recover source discovery."
+      : searchFailure.reason === "invalid_response"
+      ? "Perplexity returned an unrecognized response, and no Firecrawl fallback succeeded."
+      : "Perplexity web search was unavailable or timed out; no Firecrawl search fallback succeeded.");
+  } else if (managedQuotaFailure) {
     notices.push(options.includeProvider
       ? "Lovable's scanning allowance was exhausted. Any source text already retrieved has been retained."
       : "The scanning allowance was exhausted. Any source text already retrieved has been retained.");
   } else if (!result.sources.length && summary.failures.rate_limited) {
     notices.push("Scanning is temporarily rate-limited. Try again later or add professional source text.");
-  }
-  const searchFailure = summary.diagnostics.find(item => item.provider === "perplexity" && item.outcome === "failure");
-  if (searchFailure && !managedQuotaFailure) {
-    notices.push(searchFailure.reason === "authentication"
-      ? "Perplexity search authorization failed. Check that the managed connection is linked to this project."
-      : searchFailure.reason === "rate_limited"
-      ? "Perplexity search hit its request limit. Full web research is temporarily unavailable."
-      : searchFailure.reason === "invalid_response"
-      ? "Perplexity returned an unrecognized search response. Source discovery could not complete."
-      : "Perplexity web search was unavailable or timed out. No verified source pages were fabricated.");
   }
   // Count pages that stayed unreadable after every reader (free reader,
   // Firecrawl, Scrape.do), not each first-tier miss that a later tier fixed.
