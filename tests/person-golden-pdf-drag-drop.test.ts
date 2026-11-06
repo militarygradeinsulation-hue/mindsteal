@@ -68,6 +68,6 @@ describe("person Golden Report PDF import", () => {
     expect(profile).toContain('window.removeEventListener("drop", onDrop)');
     expect(profile).toContain("Drop Golden Report here");
     expect(uploader).toContain('accept=".pdf,.json,.txt,.md,application/pdf"');
-    expect(uploader).toContain('await readGoldenReportPdf(file)');
+    expect(uploader).toContain('await readGoldenReportPdf(file,');
   });
 });
