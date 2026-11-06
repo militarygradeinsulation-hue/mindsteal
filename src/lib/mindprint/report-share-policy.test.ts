@@ -84,6 +84,8 @@ describe("isolated public Intel report capabilities", () => {
     expect(sanitized.decisionCases).toEqual([]);
     expect(sanitized.snapshots).toEqual([]);
     expect(sanitized.aboutMe).toBeUndefined();
+    expect(sanitized.dossier).toBeUndefined();
+    expect(sanitized.goldenReportIds).toEqual([]);
     expect(sanitized.assignee).toBeUndefined();
     expect(sanitized.tags).toEqual([]);
   });
