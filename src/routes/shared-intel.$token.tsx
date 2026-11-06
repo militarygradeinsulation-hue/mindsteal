@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { registerSharedReportView, suppressSharedReportOwnView } from "@/lib/mindprint/report-view-notifications.functions";
-import { ReportChatPanel } from "@/components/mp/report-assistant";
 import type { ReportFormat } from "@/lib/mindprint/reports";
 import { readSharedIntelReport } from "@/lib/mindprint/report-share.functions";
 import { SharedIntelReport } from "./reports.$id";
@@ -31,7 +30,6 @@ export const Route = createFileRoute("/shared-intel/$token")({
 function Shared() {
   const data = Route.useLoaderData();
   const [format, setFormat] = useState<ReportFormat>("intel");
-  const [chatOpen, setChatOpen] = useState(false);
   const { token } = Route.useParams();
   const [ownerMarked, setOwnerMarked] = useState(false);
   const ownerMarkedRef = useRef(false);
@@ -108,14 +106,11 @@ function Shared() {
           {view === "quick" ? "Quick Report" : view === "full" ? "Full Report" : "Intel Report"}
         </button>)}
       </div>
-      <button type="button" onClick={() => setChatOpen(true)} className="min-h-10 border border-[#e1a16f] bg-[#e1a16f] px-4 py-2 font-mono text-xs font-semibold uppercase text-black">Ask This Report</button>
     </nav>
     <div className="no-print border-b border-[#5b3d29] px-4 py-2 text-xs text-white/65">
-      Report-only access · Anonymous link openings are counted and shown to the sender · No Mindprint login required · Ask This Report is an AI simulation of {data.mp.subject.name}, not the person's live participation
+      Report-only access · Anonymous link openings are counted and shown to the sender · No Mindprint login required · This link includes the approved report only, never the owner's private questions or conversations
     </div>
     <SharedIntelReport report={data.report} mp={data.mp} format={format} onBrandTap={markOwnView} ownerMarked={ownerMarked} />
-    {chatOpen && <div className="no-print fixed inset-2 z-[90] overflow-hidden border border-[#a16b47] bg-black shadow-2xl sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(760px,calc(100dvh-50px))] sm:w-[min(560px,calc(100vw-40px))]">
-      <ReportChatPanel scope="shared" reportId={data.report.id} subject={data.mp.subject.name} token={token} onClose={() => setChatOpen(false)} />
-    </div>}
+
   </div>;
 }

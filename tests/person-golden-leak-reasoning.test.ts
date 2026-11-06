@@ -46,7 +46,11 @@ describe("person Golden Report leak reasoning", () => {
     expect(component).toContain("<details className=");
     expect(component).toContain("Attached Golden Reports");
     expect(component).toContain("Run Leak Reasoning");
-    expect(component).toContain("Minimize analysis");
+    const dashboard=readFileSync(new URL("../src/components/mp/leak-reasoning-dashboard.tsx",import.meta.url),"utf8");
+    expect(component).toContain("<LeakReasoningDashboard");
+    expect(dashboard).toContain("Minimize analysis");
+    expect(dashboard).toContain("Evidence coverage");
+    expect(dashboard).toContain("Blind spots to investigate");
   });
   it("provides linked report data to profile bot with safeguards", () => {
     const ui=readFileSync(new URL("../src/components/mp/person-assistant.tsx",import.meta.url),"utf8");

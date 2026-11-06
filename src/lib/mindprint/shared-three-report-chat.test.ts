@@ -5,7 +5,7 @@ import { makeReportShareToken, findShare } from "./report-share-policy";
 import type { AppState, Mindprint, ReportVersion } from "./types";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-describe("shared report three-view and simulated subject chat", () => {
+describe("shared report three-view without private chat", () => {
   it("does not grant access to unrelated profiles or reports", () => {
     const token = makeReportShareToken("owner");
     const person = { id: "person", demo: false, sources: [], evidence: [], subject: { name: "Example Person" } } as unknown as Mindprint;
@@ -37,31 +37,15 @@ describe("shared report three-view and simulated subject chat", () => {
     expect(owner).toContain('setOwnerView(view)');
     expect(owner).toContain('format: ownerView');
   });
-  it("shows Ask This Report while preventing access to the workspace Council", () => {
+  it("shared links show only the report without a chat surface", () => {
     const shared = read("../../routes/shared-intel.$token.tsx");
-    const chat = read("./report-chat.server.ts");
-    expect(shared).toContain('scope="shared"');
-    expect(shared).toContain("Ask This Report");
-    expect(chat).toContain('if (scope === "shared")');
-    expect(chat).toContain("findShare(state, token)");
-    expect(chat).toContain("approved.report.id !== reportId");
-    expect(chat).toContain('scope === "shared" && (councilRoles.length || personIds.length');
-    expect(chat).toContain("publicSharePerson(approved.person)");
+    expect(shared).not.toContain("Ask This Report");
+    expect(shared).not.toContain("<ReportChatPanel");
+    expect(shared).not.toContain("chatOpen");
+    expect(shared).toContain("SharedIntelReport");
   });
-  it("uses the same token-scoped identity to initialize shared chat and render its conversation", () => {
-    const ui = read("../../components/mp/report-assistant.tsx");
-    expect(ui).toContain('const identity = scope + ":" + reportId + (scope === "shared" ? ":" + token?.slice(-12) : "");');
-    expect(ui).toContain('setInitial({ identity, messages: readHistory(scope, reportId, token) });');
-    expect(ui).toContain("initial.identity !== identity");
-    expect(ui).not.toContain('setInitial({ identity: scope + ":" + reportId,');
-  });
-  it("uses a labeled, first-person report simulation and session-only conversations", () => {
-    const chat = read("./report-chat.server.ts");
-    const ui = read("../../components/mp/report-assistant.tsx");
-    expect(chat).toContain("subjectRoleplayInstructions(access.context.subject");
-    expect(ui).toContain('scope === "shared" ? "subject" : "joseph"');
-    expect(ui).toContain("This is not the actual person");
-    expect(ui).toContain('scope === "paid" || scope === "shared" ? window.sessionStorage');
-    expect(ui).toContain('scope === "shared" ? ":" + (token?.slice(-16)');
+  it("denies shared chat at the server boundary even for historical links", () => {
+    const server = read("./report-chat.server.ts");
+    expect(server).toContain('if (scope === "shared") return response("Shared Mindprint links are report-only.');
   });
 });
