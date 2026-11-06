@@ -129,13 +129,18 @@ export async function routedChatCompletion(opts: RoutedChatOptions): Promise<Rou
   let { json: j, body } = await callLovable(buildBody(lovableModel, opts));
   let { message, content } = extractMessage(j);
 
-  // A 200 with empty content must not silently become a fallback report.
+  // Retry an empty response only once, with a bounded budget. The previous
+  // minimum of 4000 tokens could more than double the cost of short bulk jobs.
   const emptyish = !content && !(Array.isArray(message?.tool_calls) && message.tool_calls.length);
   if (emptyish) {
     const bumped: Record<string, any> = { ...body };
-    if ("max_tokens" in bumped) bumped.max_tokens = Math.max(Number(bumped.max_tokens) * 2, 4000);
-    if ("max_completion_tokens" in bumped) bumped.max_completion_tokens = Math.max(Number(bumped.max_completion_tokens) * 2, 4000);
-    console.warn("[ai-router] Lovable returned empty content, retrying with a larger token budget");
+    const boundedRetryBudget = (original: unknown) => {
+      const initial = Math.max(1, Number(original) || 1500);
+      return Math.min(Math.max(initial + 512, Math.ceil(initial * 1.25)), Math.max(initial, 8192));
+    };
+    if ("max_tokens" in bumped) bumped.max_tokens = boundedRetryBudget(bumped.max_tokens);
+    if ("max_completion_tokens" in bumped) bumped.max_completion_tokens = boundedRetryBudget(bumped.max_completion_tokens);
+    console.warn("[ai-router] Lovable returned empty content; retrying once with bounded token budget");
     const retry = await callLovable(bumped);
     const ex = extractMessage(retry.json);
     if (ex.content || (Array.isArray(ex.message?.tool_calls) && ex.message.tool_calls.length)) {
