@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { RefreshCw, FileText, FileQuestion, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send, ImageIcon, Loader2, X } from "lucide-react";
+import { RefreshCw, FileText, Maximize2, Minimize2, FileQuestion, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send, ImageIcon, Loader2, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
@@ -64,6 +64,11 @@ function Profile() {
   const [transcript, setTranscript] = useState(false);
   const [htmlDialog, setHtmlDialog] = useState(false);
   const [researching, setResearching] = useState(false);
+  const [inlineReportId, setInlineReportId] = useState<string | null>(null);
+  const [inlineFormat, setInlineFormat] = useState<ReportFormat>("quick");
+  const reportPreviewRef = useRef<HTMLElement>(null);
+  useEffect(() => { if (inlineReportId) reportPreviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [inlineReportId]);
+  useEffect(() => { setInlineReportId(null); }, [id]);
   const research = useServerFn(autoResearchPerson);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
@@ -135,7 +140,9 @@ function Profile() {
     if (warning && !window.confirm(warning)) return;
     const rid = uid("rep");
     setState((s) => addReportVersion(s, { id: rid, mindprintId: mp.id, format, now: new Date().toISOString(), overall: m.overall.score, evidenceCount: m.evidenceCount }));
-    audit(format === "quick" ? "Generated quick report" : "Generated report", mp.subject.name); navigate({ to: "/reports/$id", params: { id: rid } });
+    audit(format === "quick" ? "Generated quick report" : "Generated report", mp.subject.name);
+    setInlineFormat(format);
+    setInlineReportId(rid);
   };
   const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
@@ -188,6 +195,25 @@ function Profile() {
         </details>
       </div>
 
+      {inlineReportId && <section ref={reportPreviewRef} aria-label={inlineFormat + " report preview"} className="mb-6 scroll-mt-20 overflow-hidden border border-line-strong bg-panel">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-amber">Report inside person dashboard</p>
+            <h2 className="mt-1 text-lg font-semibold">{inlineFormat === "quick" ? "Quick" : inlineFormat === "full" ? "Full" : "Intel"} Report · {mp.subject.name}</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/reports/$id" params={{ id: inlineReportId }} className={cn(btnPrimary, "min-h-10")} title="Open the complete report in a larger view">
+              <Maximize2 className="h-4 w-4" /> Expand report
+            </Link>
+            <button type="button" className={cn(btnGhost, "min-h-10")} onClick={() => setInlineReportId(null)}>
+              <Minimize2 className="h-4 w-4" /> Close preview
+            </button>
+          </div>
+        </div>
+        <iframe key={inlineReportId} title={inlineFormat + " report for " + mp.subject.name} src={"/reports/" + encodeURIComponent(inlineReportId) + "?embedded=1"}
+          className="block h-[min(75dvh,960px)] min-h-[480px] w-full border-0 bg-black" loading="eager" />
+        <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
+      </section>}
       <PersonGoldenReportConnections mp={mp} />
       <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>
         <div className="ms-profile-stats grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
