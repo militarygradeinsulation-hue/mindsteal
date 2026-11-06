@@ -4,13 +4,13 @@ import type { Graph, GraphNode, Pos } from "@/lib/mindprint/graph";
 
 export interface CanvasHandle { zoomBy: (f: number) => void; fit: () => void; reset: () => void }
 interface T { x: number; y: number; k: number }
-const MIN = 0.2, MAX = 3;
+const MIN = 0.05, MAX = 3;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
-export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onSelect, handle }: {
+export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onSelect, handle, showAllLabels = false }: {
   graph: Graph; pos: Map<string, Pos>; visible: Set<string>; lit: Set<string> | null; pathEdges: Set<string>;
-  selected: string | null; onSelect: (id: string) => void; handle: Ref<CanvasHandle>;
+  selected: string | null; onSelect: (id: string) => void; handle: Ref<CanvasHandle>; showAllLabels?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 560 });
@@ -29,7 +29,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
     if (!ps.length) { setT({ x: size.w / 2, y: size.h / 2, k: 1 }); return; }
     const x0 = Math.min(...ps.map((p) => p.x - p.r)), x1 = Math.max(...ps.map((p) => p.x + p.r));
     const y0 = Math.min(...ps.map((p) => p.y - 30)), y1 = Math.max(...ps.map((p) => p.y + 40));
-    const k = clamp(Math.min((size.w - 32) / (x1 - x0 || 1), (size.h - 32) / (y1 - y0 || 1)), MIN, 1.4);
+    const k = clamp(Math.min((size.w - 100) / (x1 - x0 || 1), (size.h - 120) / (y1 - y0 || 1)), MIN, 1.4);
     setT({ k, x: size.w / 2 - ((x0 + x1) / 2) * k, y: size.h / 2 - ((y0 + y1) / 2) * k });
   }, [visible, pos, size]);
 
@@ -99,7 +99,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
             return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={onPath ? "var(--amber)" : st.s} strokeWidth={(onPath ? 4 : st.w) / Math.max(0.6, t.k)} strokeDasharray={st.d} strokeOpacity={on ? (onPath ? 1 : st.o) : 0.06} style={{ transition: "stroke-opacity 160ms" }} />;
           })}
           {graph.nodes.map((n) => visible.has(n.id) && (
-            <Node key={n.id} n={n} p={pos.get(n.id)!} k={t.k} dim={!isLit(n.id)} sel={selected === n.id} showLabel={focus === n.id || (hoverLit?.has(n.id) ?? false) || (lit?.has(n.id) ?? false) || (n.kind === "theme" ? t.k > 0.85 : t.k > 0.5)}
+            <Node key={n.id} n={n} p={pos.get(n.id)!} k={t.k} dim={!isLit(n.id)} sel={selected === n.id} showLabel={showAllLabels || focus === n.id || (hoverLit?.has(n.id) ?? false) || (lit?.has(n.id) ?? false) || (n.kind === "theme" ? t.k > 0.85 : t.k > 0.5)}
               onHover={setHover} onOpen={() => { if (moved.current <= 4) onSelect(n.id); }} />
           ))}
         </g>
@@ -109,7 +109,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
 }
 
 function Node({ n, p, k, dim, sel, showLabel, onHover, onOpen }: { n: GraphNode; p: Pos; k: number; dim: boolean; sel: boolean; showLabel: boolean; onHover: (id: string | null) => void; onOpen: () => void }) {
-  const s = Math.min(1.4, 1 / k); // legible when zoomed out; layout reserves ~1.45x label room so this can't collide
+  const s = Math.min(2.1, 1 / k); // legible when zoomed out; layout reserves ~1.45x label room so this can't collide
   const max = n.kind === "theme" ? 14 : 20;
   return (
     <g transform={`translate(${p.x},${p.y})`} tabIndex={0} role="button" aria-label={`${n.kind}: ${n.label}${n.meetings ? `, ${n.meetings} upcoming meeting${n.meetings > 1 ? "s" : ""}` : ""}`}
