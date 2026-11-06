@@ -24,7 +24,7 @@ export const mindprintFAQ = [
   },
   {
     question: "How much is a full Mindprint report?",
-    answer: "The full professional intelligence report is priced at $20 USD as a one-time purchase when sufficient source material exists and checkout is enabled. It provides deeper sourced analysis, context, limits, and practical questions to verify the findings.",
+    answer: "Mindprint offers a $49 Full Intelligence Report and a $99 Intel Edition as one-time purchases, when sufficient source material exists and checkout is enabled. Intel includes a more detailed source-attributed examination of patterns, decision signals, and evidence.",
   },
   {
     question: "How will the full report be delivered?",
@@ -58,7 +58,7 @@ const software = {
   "@id": PUBLIC_ORIGIN + "/#application",
   name: PUBLIC_NAME,
   url: PUBLIC_ORIGIN + "/",
-  description: "Source-aware professional communication intelligence: scan an authorized LinkedIn profile for a free evidence-backed preview, then purchase a full report for $20 when enough evidence exists.",
+  description: "Source-aware professional communication intelligence: scan an authorized LinkedIn profile for a free evidence-backed preview, then purchase a Full report for $49 or Intel Edition for $99 when evidence supports it.",
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   provider: { "@id": PUBLIC_ORIGIN + "/#publisher" },
@@ -68,8 +68,16 @@ const software = {
     price: "0",
     priceCurrency: "USD",
     url: PUBLIC_ORIGIN + "/#try-mindprint",
-    description: "Free preview; a complete report costs $20 when sufficient public evidence supports it.",
+    description: "Free preview; Full is $49 and Intel is $99 when sufficient public evidence supports them.",
   },
+};
+const intelService = {
+  "@type": "Service",
+  "@id": PUBLIC_ORIGIN + "/#intel-report",
+  name: "Mindprint Intel Edition",
+  description: "Full professional intelligence report plus expanded evidence-backed decision patterns and comparative source appendix.",
+  provider: { "@id": PUBLIC_ORIGIN + "/#publisher" },
+  offers: { "@type": "Offer", price: "99", priceCurrency: "USD", url: PUBLIC_ORIGIN + "/#try-mindprint" },
 };
 const paidService = {
   "@type": "Service",
@@ -79,7 +87,7 @@ const paidService = {
   provider: { "@id": PUBLIC_ORIGIN + "/#publisher" },
   offers: {
     "@type": "Offer",
-    price: "20",
+    price: "49",
     priceCurrency: "USD",
     url: PUBLIC_ORIGIN + "/#try-mindprint",
   },
@@ -88,7 +96,7 @@ const paidService = {
 export const homepageStructuredData = {
   "@context": "https://schema.org",
   "@graph": [
-    publisher, website, software, paidService,
+    publisher, website, software, paidService, intelService,
     {
       "@type": "WebPage",
       "@id": PUBLIC_ORIGIN + "/#webpage",

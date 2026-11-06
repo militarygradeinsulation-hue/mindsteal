@@ -25,7 +25,7 @@ describe("public Mindprint storefront", () => {
     expect(normalizeLinkedIn("javascript:alert(1)")).toBeNull();
     expect(normalizeLinkedIn("https://john:secret@linkedin.com/in/jane-example")).toBeNull();
     expect(normalizeLinkedIn("https://linkedin.com:1234/in/jane-example")).toBeNull();
-    expect(PRICE_CENTS).toBe(2000);
+    expect(PRICE_CENTS).toBe(4900);
   });
   it("refuses a similarly named profile as source support", () => {
     expect(hasMatchingLinkedInSource(profile, sample)).toBe(true);

@@ -1,4 +1,4 @@
-# Mindprint launch operations | public scan, $20 checkout, report email, search visibility
+# Mindprint launch operations | public scan, $49 Full / $99 Intel checkout, report email, search visibility
 
 **Live public domain:** https://mindsteal.lovable.app
 
@@ -7,7 +7,7 @@
 - Public self-scan: `POST /api/public/mindprint?action=scan`
 - Source discovery: Firecrawl public search plus the Lovable AI gateway; only text attributed to the exact profile or user-provided text is used
 - Full report: generated from the same evidence record; stored server side in a private Supabase table, unavailable in free preview
-- Checkout: Stripe Checkout at a server-defined USD $20, no subscription
+- Checkout: Stripe Checkout at a server-defined USD $49 Full or $99 Intel, no subscription
 - Fulfillment: Stripe-signature-verified webhook plus verified session retrieval; Resend sends the entire HTML report and a private 90-day print-to-PDF link
 - Delivery recovery: a verified Stripe success-page status check can retry a delivery; signed webhook failures return a retriable response
 - Owner diagnostics: open the gated workspace's Integrations page. The production panel reads actual server configuration, not demo connector switches
@@ -19,7 +19,7 @@
 | Lovable Cloud / Supabase | Private reports, order state, scan limits | Already connected to the Mindprint project |
 | Firecrawl | Public professional source discovery | Server API key and credits; the catalog being available does not prove a key is configured |
 | Lovable AI gateway | Supported analysis and synthesis | Server `LOVABLE_API_KEY`; confirm quotas |
-| Stripe | One-time $20 hosted payment | Your Stripe account, server key, signed webhook (test then live) |
+| Stripe | One-time $49 Full / $99 Intel hosted payment | Your Stripe account, server key, signed webhook (test then live) |
 | Resend | Automatic paid-report email | API sending key, verified sender domain, tested deliverability |
 | Google Search Console | Discoverability, sitemap coverage and index diagnostics | Verify ownership of the actual Mindprint host/domain, then submit the sitemap |
 | Bing Webmaster Tools | Bing indexing and AI-search discovery | Verify host, submit sitemap |
@@ -50,7 +50,7 @@ Do not interpret Lovable's catalog status "available" as a live authenticated ac
 ## SEO and answer-engine visibility
 
 Public routes indexed by `public/sitemap.xml`:
-- `/`: authoritative product landing, free preview and $20 full-report offer
+- `/`: authoritative product landing, free preview and $49 Full / $99 Intel full-report offer
 - `/how-it-works`: detailed answers to the questions people ask about the tool
 - `/methodology`: evidence method, confidence and guardrails
 - `/privacy`: public-source and order-data handling
@@ -58,7 +58,7 @@ Public routes indexed by `public/sitemap.xml`:
 
 Technical setup:
 - Route-specific titles, descriptions, Open Graph and canonical URLs use the chosen Mindprint public domain.
-- JSON-LD describes Aetheris Technology, the software and its actual $0/$20 offers.
+- JSON-LD describes Aetheris Technology, the software and its actual $0/$49 Full / $99 Intel offers.
 - The FAQ JSON-LD matches visible FAQ answers exactly. This is content clarity, not a promise of AI Overview or FAQ rich results.
 - `robots.txt` advertises the sitemap and discourages crawling private routes and APIs.
 - Confidential reports and the gated workspace are explicitly marked `noindex` as an additional protection.
@@ -74,6 +74,6 @@ Technical setup:
 
 ## Automation is bounded by trustworthy evidence
 
-LinkedIn restricts automated access to some public profiles. A visitor who supplies only a URL may not have enough attributable text for a full report. Show a useful limited preview and optional professional writing field, never synthesize unsupported psychological claims or demand $20 for a one-sentence result.
+LinkedIn restricts automated access to some public profiles. A visitor who supplies only a URL may not have enough attributable text for a full report. Show a useful limited preview and optional professional writing field, never synthesize unsupported psychological claims or demand $49 Full / $99 Intel for a one-sentence result.
 
 The objective is **scan → inspect source-backed highlights → checkout when supported → email**, with no manual involvement once a valid purchase and email sender are configured.

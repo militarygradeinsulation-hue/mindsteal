@@ -15,9 +15,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
-      { name: "description", content: "Scan an authorized LinkedIn URL for a free, evidence-backed professional communication preview. A detailed Mindprint report is $20 when enough source material is available." },
+      { name: "description", content: "Scan an authorized LinkedIn URL for a free, evidence-backed professional communication preview. Full reports are $49 and Intel Editions $99 when enough source material is available." },
       { property: "og:title", content: "Mindprint Software by Aetheris" },
-      { property: "og:description", content: "Try a free, source-aware LinkedIn profile scan. Review the evidence, then unlock a $20 full intelligence report when supported." },
+      { property: "og:description", content: "Try a free, source-aware LinkedIn profile scan. Review the evidence, then unlock a $49 Full report or a $99 Intel Edition when supported." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
       { property: "og:site_name", content: "Mindprint Software by Aetheris" },
       { property: "og:type", content: "website" },

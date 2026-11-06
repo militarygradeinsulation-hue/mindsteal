@@ -28,7 +28,8 @@ describe("public Mindprint SEO and AEO", () => {
     const service = json["@graph"].find(node => node["@type"] === "Service");
     expect(app?.name).toBe(PUBLIC_NAME);
     expect(app?.offers?.price).toBe("0");
-    expect(service?.offers?.price).toBe("20");
+    expect(service?.offers?.price).toBe("49");
+    expect(json["@graph"].some(node => node["@type"] === "Service" && node.offers?.price === "99")).toBe(true);
     expect(json["@graph"].find(node => node["@type"] === "Organization")?.name).toBe("Aetheris Technology");
     expect(JSON.stringify(json)).not.toContain("aggregateRating");
   });

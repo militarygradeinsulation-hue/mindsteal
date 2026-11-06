@@ -7,7 +7,7 @@ import { meetingBrief } from "./generators";
 import { ANALYSIS_PIPELINE_STAGES } from "./analysis-pipeline";
 import { researchProviderNotices } from "./public-research-notices";
 
-export const PRICE_CENTS = 2000;
+export const PRICE_CENTS = 4900;
 export const PREVIEW_EXPIRY_HOURS = 48;
 export type PublicPreview = {
   id: string; name: string; role: string; company: string; url: string;
