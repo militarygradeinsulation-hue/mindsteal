@@ -30,6 +30,7 @@ export function hydrateSavedState(value: unknown): AppState {
     const rows = Array.isArray(raw[k]) ? raw[k].filter(x => x && typeof x === "object" && !Array.isArray(x)) : SEED_STATE[k];
     (saved as Record<string, unknown>)[k] = rows;
   }
+  saved.linkedinDrafts = Array.isArray(raw.linkedinDrafts) ? raw.linkedinDrafts.filter(x => x && typeof x === "object" && typeof x.id === "string" && typeof x.mindprintId === "string" && typeof x.text === "string").slice(-500) : [];
   saved.folders = Array.isArray(raw.folders) ? raw.folders.filter(x => typeof x === "string") : [];
   saved.settings = raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : SEED_STATE.settings;
   saved.audit = (saved.audit ?? []).filter(x => typeof x.at === "string");
@@ -53,6 +54,7 @@ export function mergeSavedState(value: unknown, local: AppState): AppState {
   const next = { ...SEED_STATE, ...local, ...remote } as AppState;
   const lists = next as unknown as Record<string, unknown>;
   for (const k of LIST_KEYS) lists[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
+  next.linkedinDrafts = mergeById(remote.linkedinDrafts ?? [], local.linkedinDrafts ?? []).slice(-500);
   next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];
   next.settings = { ...local.settings, ...(raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : {}) };
