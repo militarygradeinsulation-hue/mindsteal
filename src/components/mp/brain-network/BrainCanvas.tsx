@@ -3,11 +3,11 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { brainWheelDistance } from '@/lib/mindprint/brain-network/brain-wheel';
+import { spreadBrainNodePositions } from '@/lib/mindprint/brain-network/brain-node-spread';
 import { Plus, Minus, Maximize2, Eye, EyeOff, Compass, Activity } from 'lucide-react';
 import { MindprintNode, MindprintProfile, BrainVisualStyle } from '@/lib/mindprint/brain-network/types';
 import {
   generateAnatomicalBrainNetwork,
-  fitNodeToBrainAnatomy,
 } from '@/lib/mindprint/brain-network/brainGeometry';
 
 interface BrainCanvasProps {
@@ -177,8 +177,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     let highestScore = -1;
     let topNode: MindprintNode | null = null;
 
+    const distributedPositions = spreadBrainNodePositions(profile.nodes);
     profile.nodes.forEach((node) => {
-      const fitted = fitNodeToBrainAnatomy(node.x, node.y, node.z);
+      const fitted = distributedPositions.get(node.id) ?? new THREE.Vector3(node.x, node.y, node.z);
       posMap.set(node.id, fitted);
 
       const citNorm = (node.citations || 1) / maxCitations;
@@ -394,10 +395,16 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
+      if (w < 1 || h < 1) return;
       cameraRef.current.aspect = w / h;
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
+    // Fullscreen and responsive sidebar changes resize the container without
+    // always firing a window resize event. Track the element itself.
+    const containerSizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => handleResize()) : null;
+    containerSizeObserver?.observe(container);
     window.addEventListener('resize', handleResize);
 
     const projVec = new THREE.Vector3();
@@ -473,7 +480,23 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
             visible: projVec.z < 1.0 && sx > 20 && sx < w - 20 && sy > 40 && sy < h - 40,
           });
         });
-        setProjectedLabels(nextLabels);
+        // Keep every 3D dot clickable. Show only well-spaced callout labels so
+        // dense scans do not cover the anatomy with overlapping text boxes.
+        const ranked = nextLabels.filter(lbl => lbl.visible).sort((a, b) =>
+          Number(b.isSelected) - Number(a.isSelected) ||
+          Number(b.isCore) - Number(a.isCore) ||
+          Number(b.isConnected) - Number(a.isConnected) ||
+          Number(a.isFilteredOut) - Number(b.isFilteredOut) ||
+          b.activityScore - a.activityScore || a.id.localeCompare(b.id));
+        const spaced: ProjectedLabel[] = [];
+        const maxLabels = Math.max(8, Math.min(36, Math.floor(w * h / 10500)));
+        for (const candidate of ranked) {
+          if (spaced.length >= maxLabels && !candidate.isCore && !candidate.isSelected) continue;
+          const conflicts = spaced.some(existing =>
+            Math.abs(existing.x - candidate.x) < 118 && Math.abs(existing.y - candidate.y) < 62);
+          if (!conflicts || candidate.isCore || candidate.isSelected) spaced.push(candidate);
+        }
+        setProjectedLabels(spaced);
       }
 
       frameId = requestAnimationFrame(animate);
@@ -483,6 +506,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
+      containerSizeObserver?.disconnect();
       window.removeEventListener('resize', handleResize);
       wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
