@@ -493,7 +493,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
               </div>
             </div>
             {connectionView === "mindmap" ? <ThinkingGraphPanel mp={mp} model={m} expanded={intel} /> : <BrainConnectionPathPanel mp={mp} model={m} />}
-          </section>
+          </section>}
 
           {showDetailed && <div className="space-y-10">
           {!quick && <div id="mp-report-quality"><ResearchReadinessPanel mp={mp} /></div>}
