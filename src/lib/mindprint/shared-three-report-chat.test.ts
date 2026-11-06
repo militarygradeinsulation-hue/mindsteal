@@ -37,16 +37,12 @@ describe("shared report three-view and simulated subject chat", () => {
     expect(owner).toContain('setOwnerView(view)');
     expect(owner).toContain('format: ownerView');
   });
-  it("shows Ask This Report while preventing access to the workspace Council", () => {
+  it("shared links show only the report without a chat surface", () => {
     const shared = read("../../routes/shared-intel.$token.tsx");
-    const chat = read("./report-chat.server.ts");
-    expect(shared).toContain('scope="shared"');
-    expect(shared).toContain("Ask This Report");
-    expect(chat).toContain('if (scope === "shared")');
-    expect(chat).toContain("findShare(state, token)");
-    expect(chat).toContain("approved.report.id !== reportId");
-    expect(chat).toContain('scope === "shared" && (councilRoles.length || personIds.length');
-    expect(chat).toContain("publicSharePerson(approved.person)");
+    expect(shared).not.toContain("Ask This Report");
+    expect(shared).not.toContain("<ReportChatPanel");
+    expect(shared).not.toContain("chatOpen");
+    expect(shared).toContain("SharedIntelReport");
   });
   it("uses the same token-scoped identity to initialize shared chat and render its conversation", () => {
     const ui = read("../../components/mp/report-assistant.tsx");
