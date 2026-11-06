@@ -414,7 +414,7 @@ function Scan() {
                   </li>)}
                 </ul>}
                 <details className="mt-3 border-t border-line pt-2">
-                  <summary className="cursor-pointer font-mono text-[11px] text-amber">Research details and connection diagnostics</summary>
+                  <summary className="cursor-pointer font-mono text-[11px] text-amber">Research diagnostics and source details</summary>
                   {filled.error && <p role="alert" className="mt-2 text-fg-muted">{filled.error}</p>}
                   {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
                     <p key={notice} className="mt-2 text-fg-muted">{notice}</p>)}
