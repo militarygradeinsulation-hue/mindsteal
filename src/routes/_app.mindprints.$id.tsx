@@ -33,6 +33,7 @@ import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import { BrainConnectionPathPanel } from "@/components/mp/brain-connection-path-panel";
 import { AetherScrapeResearch } from "@/components/mp/aetherscrape-research";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
+import { PersonGoldenReportConnections } from "@/components/mp/person-golden-report-connections";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 
@@ -186,6 +187,7 @@ function Profile() {
         </details>
       </div>
 
+      <PersonGoldenReportConnections mp={mp} />
       <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>
         <div className="ms-profile-stats grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Overall confidence" value={<span className="flex items-center gap-3">{m.overall.score}<ConfidenceBadge score={m.overall.score} compact /></span>} />
