@@ -14,6 +14,21 @@ export type ThinkingStyleFinding = {
 };
 
 const tidy = (s: string) => (s || "").replace(/\s+/g, " ").trim();
+
+/** Exclude scraper scripts, page chrome and unrelated third-party podcast excerpts. */
+function editorialCitation(e: EvidenceRecord, mp: Mindprint): boolean {
+  const excerpt = tidy(e.rawExcerpt || "");
+  if (/ytBootstrapConfig|ytcfg\.|ytplayer|CLIENT_CANARY_STATE|window\.[a-z_$]+\s*=|<script|<style|__NEXT_DATA__|webpackChunk/i.test(excerpt)) return false;
+  if (/\\u00[0-9a-f]{2}|\\\\u00[0-9a-f]{2}|(?:[\[{]"[A-Z_]{5,}"\s*:){2,}/i.test(excerpt)) return false;
+  // For externally scraped evidence, the actual passage should name the subject.
+  // A page about the person can also contain unrelated episode promotions.
+  if (e.observationType !== "user_provided") {
+    const name = tidy(mp.subject.name).replace(/\s*\(.*$/, "");
+    const words = name.split(/\s+/).filter(x => x.length >= 4);
+    if (words.length && !words.some(word => new RegExp("\\b" + word.replace(/[.*+?^$\{\}()|[\]\\]/g, "\\const tidy = (s: string) => (s || "").replace(/\s+/g, " ").trim();") + "\\b", "i").test(excerpt))) return false;
+  }
+  return true;
+}
 function usableCitation(e: EvidenceRecord, mp: Mindprint): boolean {
   if (!e || e.observationType === "inferred" || !e.rawExcerpt?.trim() || !e.sourceName?.trim()) return false;
   if (tidy(e.rawExcerpt).length < 22) return false;
@@ -48,7 +63,7 @@ export function thinkingStyleFindings(mp: Mindprint, m: Model, max = 8): Thinkin
     if (output.length >= max) break;
     if ((counts.get(item.group) ?? 0) >= (item.group === "Thinking" ? 4 : 2)) continue;
     const source = item.claim.evidence
-      .filter(e => usableCitation(e, mp))
+      .filter(e => usableCitation(e, mp) && editorialCitation(e, mp))
       .find(e => !used.has(e.sourceId + "|" + tidy(e.rawExcerpt).toLowerCase()));
     if (!source) continue;
     used.add(source.sourceId + "|" + tidy(source.rawExcerpt).toLowerCase());
