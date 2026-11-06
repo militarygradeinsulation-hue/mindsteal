@@ -75,7 +75,26 @@ export function sanitizeGoldenReports(value: unknown): CompanyGoldenReport[] {
       const d = normalizeGoldenJson(r);
       ids.add(id);
       const format = (["json", "txt", "md", "pdf"] as const).find(f => f === r.format) ?? "json";
-      return [{ ...d, id, fileName: str(r.fileName) || "report", format, version: typeof r.version === "number" ? r.version : 1, uploadedAt: str(r.uploadedAt), ...(typeof r.deletedAt === "string" ? { deletedAt: r.deletedAt } : {}) }];
+      // Keep explicitly linked people and library provenance across vault saves.
+      // Previously the sanitizer discarded these fields, so attachments disappeared
+      // from person dashboards after a reload even though the reports still existed.
+      const references = (value: unknown) => Array.isArray(value)
+        ? [...new Set(value.filter((entry): entry is string => typeof entry === "string").map(entry => str(entry, 500)).filter(Boolean))].slice(0, 100)
+        : [];
+      return [{
+        ...d, id, fileName: str(r.fileName) || "report", format,
+        version: typeof r.version === "number" ? r.version : 1,
+        uploadedAt: str(r.uploadedAt),
+        ...(references(r.matchedMindprintIds).length ? { matchedMindprintIds: references(r.matchedMindprintIds) } : {}),
+        ...(typeof r.sourceScanId === "string" ? { sourceScanId: str(r.sourceScanId, 500) } : {}),
+        ...(typeof r.sourceArchiveId === "string" ? { sourceArchiveId: str(r.sourceArchiveId, 500) } : {}),
+        ...(typeof r.sourceCompanyId === "string" ? { sourceCompanyId: str(r.sourceCompanyId, 500) } : {}),
+        ...(typeof r.sourceDomain === "string" ? { sourceDomain: str(r.sourceDomain, 500) } : {}),
+        ...(typeof r.sourceUrl === "string" ? { sourceUrl: str(r.sourceUrl, 1000) } : {}),
+        ...(references(r.sourceContactNames).length ? { sourceContactNames: references(r.sourceContactNames) } : {}),
+        ...(references(r.sourceContactEmails).length ? { sourceContactEmails: references(r.sourceContactEmails) } : {}),
+        ...(typeof r.deletedAt === "string" ? { deletedAt: r.deletedAt } : {}),
+      }];
     } catch { return []; }
   }).slice(-MAX.reports);
 }

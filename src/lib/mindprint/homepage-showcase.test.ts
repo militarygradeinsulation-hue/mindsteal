@@ -67,10 +67,10 @@ describe("homepage Mindprint portraits", () => {
     }
   });
 
-  it("backfills older saved Mindprint portraits but preserves uploaded images", () => {
+  it("does not auto-run portrait searches on library load and preserves uploaded images", () => {
     const library = readFileSync(new URL("../../routes/_app.mindprints.index.tsx", import.meta.url), "utf8");
     expect(library).toContain("findLinkedInPhoto");
-    expect(library).toContain("void fillMissingPortraits(false)");
+    expect(library).not.toContain("void fillMissingPortraits(false)");
     expect(library).toContain("Find / refresh face photos");
     expect(library).toContain('mp.subject.photoSource === "uploaded"');
   });
