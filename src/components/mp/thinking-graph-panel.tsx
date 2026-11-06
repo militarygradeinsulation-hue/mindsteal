@@ -24,7 +24,7 @@ const groups: { id: ThinkingLayer; name: string }[] = [
 
 export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
   const result = useMemo(() => buildThinkingGraph(mp, model), [mp, model]);
-  const pos = useMemo(() => layout(result.graph, 200), [result.graph]);
+  const pos = useMemo(() => layout(result.graph, 300), [result.graph]);
   const canvas = useRef<CanvasHandle>(null);
   const root = "core:" + mp.id;
   const [selection, setSelection] = useState(root);
@@ -53,7 +53,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
     </div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
       <div className="ms-report-graph min-w-0">
-        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} />
+        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} showAllLabels />
         <div className="ms-report-graph-print-index" aria-label="Full thinking graph node labels">
           {result.graph.nodes.filter(n => n.id !== root).map(n => <div key={n.id}>
             <span className="min-w-0">{result.details[n.id]?.label ?? n.label}</span>
