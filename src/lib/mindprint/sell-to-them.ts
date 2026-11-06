@@ -94,9 +94,9 @@ export function buildSellToThem(mp: Mindprint, model: Model, state: Pick<AppStat
   const clear = situation.verified;
   const firstName = person.split(/\s+/)[0];
   const research = clear
-    ? `A documented finding worth addressing is ${situation.findings[0]?.title || "operational friction"}.`
-    : `My working hypothesis is that ${situation.opening.replace(/^(A useful research hypothesis is |The first step is to establish )/i, "")}`;
-  const common = `I study where people, decisions and operating systems create unnecessary friction. ${research} I use Aetheris diagnostics to map the chain, separate assumptions from evidence, and determine what is actually worth fixing.`;
+    ? situation.opening
+    : situation.opening;
+  const common = `I study where people, decisions and operating systems create unnecessary friction. ${research} I use Aetheris diagnostics to map the chain, separate assumptions from evidence, and determine what is worth fixing.`;
   const brief = `${firstName}, ${common}\n\nIf this is relevant to your current priorities, I'd propose a focused review of one workflow before discussing any implementation.\n\n${sender} | Aetheris Technology`;
   const direct = `${firstName}, ${situation.opening}\n\nAt Aetheris, I trace where the process breaks, what it costs if verified, and what needs to change. A short diagnostic of one workflow is the logical starting point.\n\n${sender}`;
   const outreach = `I've been studying the relationship between business structure and operational handoffs in organizations like ${company || "yours"}. ${situation.opening} My research is evidence-led, and I don't treat an assumption as a confirmed loss. I can share the workflow map and the proof needed to validate it.\n\n${sender} | Aetheris Technology`;
