@@ -1,7 +1,7 @@
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
 import { thinkingStyleFindings } from "@/lib/mindprint/thinking-style-evidence";
-import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
+import { readableReportIndicator } from "@/lib/mindprint/report-evidence-display";
 
 /**
  * The default report readout: name the observed style, show the exact passage
@@ -30,7 +30,7 @@ export function ThinkingWhySourceReport({ mp, model, compact = false }: {
         <div className="space-y-2 pl-0 sm:pl-7">
           <p className="text-sm leading-6">
             <strong className="mr-2 text-amber">Why</strong>
-            <span className="whitespace-pre-wrap break-words text-fg-muted">“{readableReportEvidence(finding.why)}”</span>
+            <span className="whitespace-pre-wrap break-words text-fg-muted">“{readableReportIndicator(finding.why, 260)}”</span>
           </p>
           <p className="text-xs leading-5">
             <strong className="mr-2 text-amber">Source</strong>
