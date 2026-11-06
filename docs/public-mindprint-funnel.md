@@ -1,4 +1,4 @@
-# Public Mindprint self-scan and $20 full-report checkout
+# Public Mindprint self-scan and $49 Full / $99 Intel full-report checkout
 
 ## Funnel
 1. Visitor submits a personal LinkedIn URL and confirms it is their profile or they have permission.
@@ -6,7 +6,7 @@
 3. Existing Firecrawl + Lovable enrichment retrieves attributable public professional text. Optionally paste profile text, marked user-provided, when public retrieval is incomplete.
 4. The preview returns up to two actual source quotations, evidence counts, confidence label, and clear limitations. The full document is never included in the free response.
 5. Only scans with at least three evidence signals can start payment. Full report stored in service-role-only database table.
-6. One-time USD $20 Stripe Checkout. A signed Stripe webhook confirms successful payment and exact price before report fulfillment.
+6. One-time USD $49 Full or $99 Intel Stripe Checkout. A signed Stripe webhook confirms successful payment and exact price before report fulfillment.
 7. Resend emails the full HTML report, plus a private link for reading and printing/saving to PDF. The link expires after 90 days.
 8. Unpaid previews expire after 48 hours. Expired previews, expired delivered reports, and old rate-limit records are opportunistically deleted when new scans occur. Failed paid orders are never deleted automatically.
 
@@ -32,7 +32,7 @@ Create a Stripe webhook endpoint for:
 https://mindsteal.lovable.app/api/public/mindprint?action=webhook
 
 Subscribe to checkout.session.completed and checkout.session.async_payment_succeeded.
-Copy the endpoint signing secret to STRIPE_WEBHOOK_SECRET. The webhook requires an HMAC signature on the raw request and a timestamp no older than five minutes. The server retrieves each session directly from Stripe, checks payment_status, amount_total (2000 cents), currency (USD), mode (payment), and matching order ID, then fulfills idempotently.
+Copy the endpoint signing secret to STRIPE_WEBHOOK_SECRET. The webhook requires an HMAC signature on the raw request and a timestamp no older than five minutes. The server retrieves each session directly from Stripe, checks payment_status, amount_total (4900 or 9900 cents, tier-matched), currency (USD), mode (payment), and matching order ID, then fulfills idempotently.
 
 Use Stripe test mode first, confirm receipt, email and protected link, then switch both secret and webhook to live mode. Never enable live charges before the email integration passes a real test.
 
@@ -58,7 +58,7 @@ Run repository CI (Bun tests, TypeScript and Vite build), then verify:
 * Valid and malicious URL cases; failed source retrieval; pasted content; zero/weak evidence; successful sourced preview.
 * Anonymous workspace autofill calls are rejected.
 * Checkout cannot start without Stripe and Resend server credentials.
-* $20 one-time payment, signed webhook verification, delayed payment handling and replay-safe email.
+* $49 Full / $99 Intel one-time payment, signed webhook verification, delayed payment handling and replay-safe email.
 * Private report URL cannot be accessed without token, and token expires after 90 days.
 * Full report email and browser Print/Save PDF work on desktop and mobile.
 
