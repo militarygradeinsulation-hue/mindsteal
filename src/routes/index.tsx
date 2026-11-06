@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown, Crosshair, Database, FileCheck2, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
+import { PackageCheckout } from "@/components/mp/package-checkout";
 import { BusinessXrayDemo } from "@/components/mp/business-xray-demo";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import OptionWheel from "@/components/ui/option-wheel";
@@ -185,6 +186,7 @@ function Landing() {
               className="inline-flex min-h-10 items-center gap-2 text-xs text-white/75 underline underline-offset-4 hover:text-[#e1a16f]">Connect with Joseph on LinkedIn <ArrowRight size={14} aria-hidden="true"/></a>
           </div>
         </section>
+        <PackageCheckout />
         <section id="pricing" aria-label="Mindprint pricing" className="border-b border-[#8b5026] bg-[#090909] px-4 py-9 sm:px-8">
           <div className="font-mono text-xs uppercase tracking-[.15em] text-[#e1a16f]">Straightforward pricing</div>
           <h2 className="mt-3 text-3xl font-semibold text-white">Find the friction first.</h2>
@@ -200,10 +202,10 @@ function Landing() {
               <div className="mt-4 font-mono text-4xl font-bold text-white">$200</div>
               <p className="mt-1 text-xs text-white/60">One-time</p>
               <p className="mt-4 flex-1 text-sm leading-6 text-white/70">{item.detail}</p>
-              <a href="#try-mindprint" className="mt-5 inline-flex min-h-11 items-center justify-center border border-[#b77850] px-4 text-sm font-semibold text-[#e1a16f] hover:bg-[#352319]">Request {item.title} <ArrowRight size={15} className="ml-2"/></a>
+              <a href="#package-checkout" className="mt-5 inline-flex min-h-11 items-center justify-center border border-[#b77850] px-4 text-sm font-semibold text-[#e1a16f] hover:bg-[#352319]">Request {item.title} <ArrowRight size={15} className="ml-2"/></a>
             </article>)}
           </div>
-          <p className="mt-4 text-xs text-white/50">Requests are reviewed before payment. The current intake form is not a checkout for these packages.</p>
+          <p className="mt-4 text-xs text-white/50">Secure Stripe checkout is available above when payment configuration is active. Venmo payments require manual confirmation.</p>
         </section>
         <section aria-label="Aetheris business research and Mindprint actions" className="border-b border-[#8b5026] bg-[#16100c] px-4 py-5 sm:px-6 md:px-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
