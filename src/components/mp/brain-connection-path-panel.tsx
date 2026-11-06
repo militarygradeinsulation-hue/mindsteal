@@ -6,7 +6,6 @@ import type { Model } from "@/lib/mindprint/model";
 import { buildNeuralPathData, BRAIN_CATEGORIES } from "@/lib/mindprint/brain-network/from-thinking-graph";
 import type { CategoryType } from "@/lib/mindprint/brain-network/types";
 import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
-import { ThinkingGraphPanel } from "./thinking-graph-panel";
 import { Panel, btnGhost } from "./kit";
 
 const BrainCanvas = lazy(() => import("./brain-network/BrainCanvas").then(module => ({ default: module.BrainCanvas })));
@@ -260,10 +259,6 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
         Solid connections show an exact shared quoted passage; dashed connections mean separate passages from one identical source URL. Neither establishes causation or a person's private mental state.
         Actual relationships between different people remain in the <Link to="/map" className="text-amber underline">Relationship Map</Link>.
       </p>
-      <details className="mt-3 border-t border-line pt-3 text-sm">
-        <summary className="cursor-pointer text-amber">Open the complete 2D evidence connection graph</summary>
-        <div className="mt-3"><ThinkingGraphPanel mp={mp} model={model} /></div>
-      </details>
     </Panel>
   );
 }
