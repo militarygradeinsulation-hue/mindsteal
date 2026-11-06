@@ -94,6 +94,8 @@ describe("isolated public Intel report capabilities", () => {
     expect(route).toContain("SharedIntelReport");
     expect(route).not.toContain("import { AppShell");
     expect(route).not.toContain("checkUnlocked");
+    expect(route).not.toContain("ReportChatPanel");
+    expect(route).not.toContain("Ask This Report");
     expect(document).toContain('!shared && <ReportAssistant');
     expect(document).toContain("Share Intel Report Only");
   });
