@@ -394,49 +394,39 @@ function Scan() {
               <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
-            {filled && (filled.ok || filled.researchStats || filled.error) && (
-              <section className="mt-3 rounded-sm border border-line px-3 py-3 text-xs" aria-label="Research results">
-                {filled.sources.length ? <>
-                  <strong className="text-sm text-fg">Research sources</strong>
-                  <ul className="mt-2 space-y-1">
-                    {filled.sources.slice(0, 3).map((source, i) => <li key={source.url + ":" + i}>
-                      <a href={source.url} target="_blank" rel="noopener noreferrer"
-                        className="break-words text-amber underline">{source.title}</a>
-                    </li>)}
-                  </ul>
-                </> : <>
-                  <p className="text-sm font-medium text-fg">Add the person's full name and company, or paste a professional statement below.</p>
-                  <p className="mt-1 text-xs text-fg-muted">A LinkedIn address alone may not expose readable professional writing.</p>
-                </>}
-                <details className="mt-3 border-t border-line pt-2 text-fg-muted">
-                  <summary className="cursor-pointer text-xs text-amber">
-                    Research diagnostics and source details
-                  </summary>
-                  <div className="mt-3 space-y-2 leading-5">
-                    {filled.error && !filled.ok && <p role="alert" className="text-amber">{filled.error}</p>}
-                    {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
-                      <p key={notice} className="border-l-2 border-amber/50 pl-2">{notice}</p>)}
-                    {filled.researchStats && <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {([
-                        ["Discovered", filled.researchStats.discovered],
-                        ["Attached", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
-                        ["Excluded", filled.researchStats.excluded ?? 0],
-                        ["Review", filled.researchStats.forReview],
-                      ] as const).map(([label, count]) =>
-                        <div key={label} className="border border-line p-2">
-                          <dt>{label}</dt><dd className="font-mono text-fg">{count}</dd>
-                        </div>)}
-                    </dl>}
-                    {filled.researchStats?.extractorConfigured === false &&
-                      <p>Page extraction is not configured. Ask the administrator to connect a retrieval service.</p>}
-                    {filled.sources.length ? <ul className="space-y-1">
-                      {filled.sources.map((source, i) => <li key={source.url + i}>
-                        <a href={source.url} target="_blank" rel="noopener noreferrer" className="break-words text-amber underline">{source.title}</a>
-                      </li>)}
-                    </ul> : <p>No identity-matched full source text was attached. Search previews are not treated as evidence.</p>}
-                  </div>
+            {filled && (filled.ok || filled.researchStats) && (
+              <div className="mt-3 rounded-sm border border-line p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm text-fg">
+                    {filled.sources.length
+                      ? filled.sources.length + " cited public source" + (filled.sources.length === 1 ? "" : "s") + " added"
+                      : "No source pages added"}
+                  </strong>
+                  <span className="text-fg-muted">{filled.dossier ? "Research ready" : filled.sources.length ? "Sources ready to review" : "Add a name, company or source text"}</span>
+                </div>
+                {!filled.sources.length && <p className="mt-2 text-fg-muted">
+                  Add the person's full name and company, paste professional material, or review a match below.
+                </p>}
+                {filled.sources.length > 0 && <ul className="mt-3 space-y-1.5">
+                  {filled.sources.slice(0, 6).map((source, index) => <li key={source.url + index} className="min-w-0 break-words">
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-amber underline">{source.title}</a>
+                    <span className="ml-2 text-fg-muted">{source.excerpts.length} cited passage(s)</span>
+                  </li>)}
+                </ul>}
+                <details className="mt-3 border-t border-line pt-2">
+                  <summary className="cursor-pointer font-mono text-[11px] text-amber">Research details and connection diagnostics</summary>
+                  {filled.error && <p role="alert" className="mt-2 text-fg-muted">{filled.error}</p>}
+                  {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
+                    <p key={notice} className="mt-2 text-fg-muted">{notice}</p>)}
+                  {filled.researchStats && <p className="mt-3 text-fg-muted">
+                    Found {filled.researchStats.discovered} links · Read {filled.researchStats.retrieved} pages ·
+                    Attached {filled.researchStats.autoAdded ?? filled.researchStats.attributed} ·
+                    Review {filled.researchStats.forReview} · Unreadable {filled.researchStats.inaccessible}
+                  </p>}
+                  {filled.sources.slice(6).map((source, index) =>
+                    <p key={source.url + index} className="mt-2"><a href={source.url} target="_blank" rel="noopener noreferrer" className="text-amber underline">{source.title}</a></p>)}
                 </details>
-              </section>
+              </div>
             )}
             {visibleCandidates.length > 0 && <details className="mt-3 rounded-sm border border-line p-3 text-xs">
               <summary className="cursor-pointer font-mono text-xs text-amber">Optional: {visibleCandidates.length} uncertain identity match(es), not added</summary>
