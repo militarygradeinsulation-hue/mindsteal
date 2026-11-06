@@ -38,6 +38,7 @@ import { PersonGoldenReportConnections } from "@/components/mp/person-golden-rep
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 import { SellToThemPanel } from "@/components/mp/sell-to-them-panel";
+import { OrganizationalIntelligencePanel } from "@/components/mp/organizational-intelligence-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
   validateSearch: (input: Record<string, unknown>): { view?: "brain" } => ({ view: input.view === "brain" ? "brain" : undefined }),
@@ -217,6 +218,7 @@ function Profile() {
         <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
       </section>}
       <PersonGoldenReportConnections mp={mp} />
+      <OrganizationalIntelligencePanel mp={mp} />
       <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>
         <div className="ms-profile-stats grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Overall confidence" value={<span className="flex items-center gap-3">{m.overall.score}<ConfidenceBadge score={m.overall.score} compact /></span>} />
