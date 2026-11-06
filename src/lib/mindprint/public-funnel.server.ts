@@ -349,10 +349,10 @@ async function fulfill(session: CheckoutSession) {
   const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,email,report_html,stripe_session_id,paid_at").eq("id",id).maybeSingle();
   const order = q.data;
   if (q.error || !order || !order.email || order.stripe_session_id !== session.id) throw new Error("Order details do not match Stripe session.");
+  if (order.status === "delivered") return "delivered";
   const selectedHtml = unpackPaidReport(order.report_html, tier);
   if (!selectedHtml) throw new Error("The purchased tier is not available for this preview. Contact support.");
   const tierName = tier === "legacy" ? "Full" : paidTierLabel(tier);
-  if (order.status === "delivered") return "delivered";
   if (order.status === "delivering") {
     // A process crash can leave an order claimed. Recover after ten minutes,
     // with a stable delivery token and Resend idempotency to avoid duplicate links.
