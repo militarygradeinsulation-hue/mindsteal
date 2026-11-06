@@ -142,6 +142,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const hoveredNodeRef = useRef<string | null>(null);
+  const hoverVisualsRef = useRef<Map<string, THREE.Color>>(new Map());
   const [projectedLabels, setProjectedLabels] = useState<ProjectedLabel[]>([]);
 
   // Mutable refs for animation loop access without re-mounting WebGL
@@ -368,7 +370,27 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       }
     };
 
+    // Change existing materials, never reconstruct geometry during hover.
+    const updateHover = (id: string | null) => {
+      if (hoveredNodeRef.current === id) return;
+      const previous = hoveredNodeRef.current;
+      hoveredNodeRef.current = id;
+      for (const nodeId of [previous, id]) {
+        if (!nodeId) continue;
+        const mesh = nodeMeshesRef.current.get(nodeId);
+        const original = hoverVisualsRef.current.get(nodeId);
+        if (!mesh || !original) continue;
+        (mesh.material as THREE.MeshBasicMaterial).color.copy(nodeId === id ? new THREE.Color(0xea580c) : original);
+        mesh.scale.setScalar(nodeId === id ? 1.18 : 1);
+      }
+      setHoveredNodeId(id);
+    };
+    let lastRaycast = 0;
     const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || e.buttons !== 0) return;
+      const now = performance.now();
+      if (now - lastRaycast < 24) return;
+      lastRaycast = now;
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -379,10 +401,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
       if (intersects.length > 0) {
         const hitMesh = intersects[0].object as THREE.Mesh;
-        setHoveredNodeId(hitMesh.userData.nodeId || null);
+        updateHover(hitMesh.userData.nodeId || null);
         renderer.domElement.style.cursor = 'pointer';
       } else {
-        setHoveredNodeId(null);
+        updateHover(null);
         renderer.domElement.style.cursor = 'grab';
       }
     };
@@ -390,6 +412,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    const handlePointerLeave = () => updateHover(null);
+    renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
 
     const handleResize = () => {
       if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
@@ -444,7 +468,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
       // Update projected 2D coordinates for Mindprint node labels
       labelFrameCounter++;
-      if (labelFrameCounter % (isSoftwareGl ? 2 : 1) === 0 && containerRef.current) {
+      if (labelFrameCounter % (isSoftwareGl ? 12 : 6) === 0 && containerRef.current) {
         const w = containerRef.current.clientWidth;
         const h = containerRef.current.clientHeight;
         const curProfile = profileRef.current;
@@ -512,6 +536,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
       renderer.dispose();
       if (container) {
         container.innerHTML = '';
@@ -544,7 +569,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     const tmpColor = new THREE.Color();
 
-    const activeFocusId = hoveredNodeId || selectedNode?.id || null;
+    const activeFocusId = selectedNode?.id || null;
     const activeFocusPos = activeFocusId
       ? anatomicalNodePositions.get(activeFocusId) || null
       : null;
@@ -775,7 +800,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     visualStyle,
     isHeatmapActive,
     evaluateNeuralHeatAtPoint,
-    hoveredNodeId,
     selectedNode,
     anatomicalNodePositions,
   ]);
@@ -798,6 +822,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       }
     }
     nodeMeshesRef.current.clear();
+    hoverVisualsRef.current.clear();
     pulseCurvesRef.current = [];
     pulsePointsRef.current = null;
 
@@ -811,7 +836,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const activityScore = nodeActivityMap.get(node.id) ?? 0.5;
       const isCore = node.significance === 'Core';
       const isSelected = selectedNode?.id === node.id;
-      const isHovered = hoveredNodeId === node.id;
+      const isHovered = false; // Hover is rendered by updating existing mesh materials.
       const isActiveTarget = isSelected || isHovered;
       const isConnected =
         Boolean(selectedNode) &&
@@ -856,6 +881,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       sphereMesh.userData = { nodeId: node.id, activityScore };
       mindprintGroup.add(sphereMesh);
       nodeMeshesRef.current.set(node.id, sphereMesh);
+      hoverVisualsRef.current.set(node.id, sphereMat.color.clone());
+      if (hoveredNodeRef.current === node.id) { sphereMat.color.setHex(0xea580c); sphereMesh.scale.setScalar(1.18); }
 
       // Volumetric aura around active/hovered/selected burnt-orange node or heatmap hotspot
       if ((!isFilteredOut && isActiveTarget) || (isHeatmapActive && !isFilteredOut && activityScore > 0.35)) {
@@ -921,8 +948,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         const isContextLink = (node.connectionKinds?.[targetId] ?? targetNode?.connectionKinds?.[node.id]) === 'same_source';
         const isHighlighted =
           selectedNode && (selectedNode.id === node.id || selectedNode.id === targetId);
-        const isHoveredLink =
-          hoveredNodeId && (hoveredNodeId === node.id || hoveredNodeId === targetId);
+        const isHoveredLink = false; // Hover does not rebuild link geometry.
         const isFocusLink = Boolean(isHighlighted || isHoveredLink);
 
         const lineGeo = new THREE.BufferGeometry().setFromPoints([startPos, endPos]);
@@ -986,7 +1012,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const pulseGeo = new THREE.BufferGeometry();
       pulseGeo.setAttribute('position', new THREE.Float32BufferAttribute(pulseStarts, 3));
       const pulseMat = new THREE.PointsMaterial({
-        color: hoveredNodeId || selectedNode ? BURNT_ORANGE_HEX : isHeatmapActive ? 0xfef08a : isLight ? 0x000000 : 0xffffff,
+        color: selectedNode ? BURNT_ORANGE_HEX : isHeatmapActive ? 0xfef08a : isLight ? 0x000000 : 0xffffff,
         size: 0.075,
         transparent: true,
         opacity: 0.95,
@@ -1001,7 +1027,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     nodeActivityMap,
     activeCategory,
     selectedNode,
-    hoveredNodeId,
     visualStyle,
     isHeatmapActive,
   ]);
@@ -1238,8 +1263,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                   lbl.isFilteredOut ? 'opacity-20' : 'opacity-100'
                 } ${isHighlighted ? 'z-30' : 'z-10'}`}
                 onClick={() => onSelectNode(nodeObj)}
-                onMouseEnter={() => setHoveredNodeId(lbl.id)}
-                onMouseLeave={() => setHoveredNodeId(null)}
+                onMouseEnter={() => { hoveredNodeRef.current = lbl.id; setHoveredNodeId(lbl.id); }}
+                onMouseLeave={() => { hoveredNodeRef.current = null; setHoveredNodeId(null); }}
               >
                 {lbl.isCore ? (
                   /* Iconic Double-Ring "Thinking Core" Marker with Burnt Orange Area & Line */
