@@ -1,3 +1,4 @@
+import type { LinkedInConversationDraft } from "./linkedin-conversation";
 import type { CouncilMemory } from "./council-memory";
 import type { ResumeStudioState } from "./resume-studio";
 import type { ProfessionalDecisionCase } from "./decision-evidence-lab";
@@ -147,6 +148,7 @@ export interface Settings {
 }
 
 export interface AppState {
+  linkedinDrafts?: LinkedInConversationDraft[];
   resumeStudio?: ResumeStudioState;
   mindprints: Mindprint[];
   notes: Note[];
