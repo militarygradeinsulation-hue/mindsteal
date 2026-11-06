@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { toast } from "sonner";
-import { Star, Pin, Merge, Trash2, ImagePlus, Loader2 } from "lucide-react";
+import { Star, Pin, Merge, Trash2, ImagePlus, Loader2, X } from "lucide-react";
 import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { SubjectAvatar } from "@/components/mp/avatar";
 import { audit, setState, useStore } from "@/lib/mindprint/store";
@@ -28,6 +28,9 @@ function List() {
   const folders = useStore((s) => s.folders);
   const [q, setQ] = useState(""); const [folder, setFolder] = useState("all"); const [tag, setTag] = useState(""); const [favOnly, setFavOnly] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState("newest");
+  const [photoProgress, setPhotoProgress] = useState({ done: 0, total: 0 });
+  const stopPortraits = useRef(false);
   const lookupPhoto = useServerFn(findLinkedInPhoto);
   const attemptedPortraits = useRef(new Set<string>());
   const portraitSearchRunning = useRef(false);
@@ -43,12 +46,15 @@ function List() {
       return;
     }
     portraitSearchRunning.current = true;
+    stopPortraits.current = false;
+    setPhotoProgress({ done: 0, total: candidates.length });
     setFindingPortraits(true);
     let added = 0;
     // Small batches keep the free exact-profile metadata lookups courteous and
     // avoid a burst of requests when the owner has many saved scans.
     try {
       for (let i = 0; i < candidates.length; i += 3) {
+        if (stopPortraits.current) break;
         const batch = await Promise.all(candidates.slice(i, i + 3).map(async mp => {
           attemptedPortraits.current.add(mp.id);
           try {
@@ -57,6 +63,7 @@ function List() {
           } catch { return null; }
         }));
         const found = batch.filter((item): item is { id: string; photoUrl: string } => item !== null);
+        setPhotoProgress({ done: Math.min(i + 3, candidates.length), total: candidates.length });
         if (!found.length) continue;
         const photos = new Map(found.map(item => [item.id, item.photoUrl]));
         setState(state => ({ ...state, mindprints: state.mindprints.map(mp => {
@@ -68,7 +75,8 @@ function List() {
         }) }));
         added += found.length;
       }
-      if (refresh) toast.success(added ? `Updated ${added} public face photo(s).` : "No additional public face photos were exposed. You can upload photos for these people.");
+      if (stopPortraits.current) toast.info(`Photo search stopped. Found ${added} photo(s) so far.`);
+      else if (refresh) toast.success(added ? `Updated ${added} public face photo(s).` : "No additional public face photos were exposed. You can upload photos for these people.");
       else if (added) toast.success(`Found ${added} missing Mindprint face photo(s).`);
     } finally {
       portraitSearchRunning.current = false;
@@ -76,14 +84,27 @@ function List() {
     }
   }, [all, lookupPhoto]);
 
-  // One automatic attempt per saved person in this library session. Missing
-  // profiles without a public LinkedIn headshot remain initials, never a guessed face.
-  useEffect(() => { void fillMissingPortraits(false); }, [fillMissingPortraits]);
+  // Do not launch unbounded network scans merely because the library rendered.
+  // The owner starts a photo search explicitly and can stop it between batches.
 
   const tags = Array.from(new Set(all.flatMap((x) => x.mp.tags)));
   const rows = useMemo(() => all.filter(({ mp }) =>
     (!q || `${mp.subject.name} ${mp.subject.company} ${mp.tags.join(" ")}`.toLowerCase().includes(q.toLowerCase())) &&
-    (folder === "all" || mp.folder === folder) && (!tag || mp.tags.includes(tag)) && (!favOnly || mp.favorite)), [all, q, folder, tag, favOnly]);
+    (folder === "all" || mp.folder === folder) && (!tag || mp.tags.includes(tag)) && (!favOnly || mp.favorite)).sort((a,b) => {
+      const byName = () => a.mp.subject.name.localeCompare(b.mp.subject.name);
+      const createdA = Date.parse(a.mp.createdAt || "") || 0;
+      const createdB = Date.parse(b.mp.createdAt || "") || 0;
+      const updatedA = Date.parse(a.mp.updatedAt || a.mp.createdAt || "") || 0;
+      const updatedB = Date.parse(b.mp.updatedAt || b.mp.createdAt || "") || 0;
+      switch (sortBy) {
+        case "oldest": return createdA - createdB || byName();
+        case "updated": return updatedB - updatedA || byName();
+        case "name_asc": return byName();
+        case "name_desc": return -byName();
+        case "confidence": return b.m.overall.score - a.m.overall.score || byName();
+        default: return createdB - createdA || byName();
+      }
+    }), [all, q, folder, tag, favOnly, sortBy]);
 
   const toggle = (id: string, key: "favorite" | "pinned") => setState((s) => ({ ...s, mindprints: s.mindprints.map((m) => m.id === id ? { ...m, [key]: !m[key] } : m) }));
   const merge = () => {
@@ -103,8 +124,10 @@ function List() {
         <input className={cn(inputCls, "max-w-xs")} placeholder="Filter by name, company, tag" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={cn(inputCls, "w-auto")} value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Folder"><option value="all">All folders</option>{folders.map((f) => <option key={f}>{f}</option>)}</select>
         <select className={cn(inputCls, "w-auto")} value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag"><option value="">All tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
+        <select className={cn(inputCls, "w-auto")} value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Sort Mindprint reports"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="updated">Recently updated</option><option value="name_asc">Name A to Z</option><option value="name_desc">Name Z to A</option><option value="confidence">Highest confidence</option></select>
         <button className={cn(btnGhost, favOnly && "border-amber text-amber")} onClick={() => setFavOnly(!favOnly)}><Star className="h-4 w-4" />Favorites</button>
-        <button className={btnGhost} type="button" disabled={findingPortraits} onClick={() => void fillMissingPortraits(true)} title="Look up exact public LinkedIn photos for missing or expired thumbnails; uploaded portraits are preserved">{findingPortraits ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}{findingPortraits ? "Finding face photos…" : "Find / refresh face photos"}</button>
+        <button className={btnGhost} type="button" disabled={findingPortraits} onClick={() => void fillMissingPortraits(true)} title="Look up exact public LinkedIn photos for missing or expired thumbnails; uploaded portraits are preserved">{findingPortraits ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}{findingPortraits ? `Finding photos ${photoProgress.done}/${photoProgress.total}` : "Find / refresh face photos"}</button>
+        {findingPortraits && <button type="button" className={btnGhost} onClick={() => { stopPortraits.current = true; }}><X className="h-4 w-4" />Stop photo search</button>}
         {sel.length >= 2 && <button className={btnGhost} onClick={merge}><Merge className="h-4 w-4" />Merge {sel.length}</button>}
         {sel.length >= 2 && sel.length <= 4 && <Link to="/compare" search={{ ids: sel.join(",") }} className={btnGhost}>Compare {sel.length}</Link>}
         {sel.length >= 1 && <button className={cn(btnGhost, "text-danger")} onClick={del}><Trash2 className="h-4 w-4" />Delete</button>}
