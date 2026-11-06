@@ -41,7 +41,7 @@ export function SellToThemPanel({ mp, model }: { mp: Mindprint; model: Model }) 
       <div><h3 className="font-semibold text-amber">Proof to bring</h3><p>{proof} Show the source, the suspected friction, its possible business impact, and the next step for verification. Do not invent ROI.</p></div>
       <div><h3 className="font-semibold text-amber">Validate before pitching</h3><p>Confirm their current role, ownership of the process, actual constraints, decision participants and whether the issue is a priority. Never treat missing evidence as a negative finding.</p></div>
       <div><h3 className="font-semibold text-amber">Observed evidence ({evidence.length} excerpts shown)</h3>
-        {evidence.length ? <ul className="list-disc space-y-1 pl-5">{evidence.map((e,i) => <li key={i} className="break-words">{String(e.excerpt || "").slice(0,240)}</li>)}</ul> : <p>No attributable excerpts available. This is a general Aetheris approach, not person-specific guidance.</p>}
+        {evidence.length ? <ul className="list-disc space-y-1 pl-5">{evidence.map((e,i) => <li key={i} className="break-words">{String(e.rawExcerpt || "").slice(0,240)}</li>)}</ul> : <p>No attributable excerpts available. This is a general Aetheris approach, not person-specific guidance.</p>}
       </div>
       <div><h3 className="font-semibold text-amber">Suggested first message</h3><p className="whitespace-pre-wrap rounded border border-line p-3">{draft}</p>
         <button type="button" onClick={() => void copy()} className="mt-2 inline-flex items-center gap-2 rounded border border-line px-3 py-2 hover:bg-white/5"><Copy className="h-4 w-4"/>{copied ? "Copied" : "Copy message"}</button>
