@@ -120,7 +120,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
               <button type="button" onClick={() => { setSelectedId(rootId); setCameraTick(s => s + 1); }} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60"><RotateCcw className="size-3" />Reset</button>
             </div>
           </div>
-          <div className={expanded ? "relative min-h-0 min-w-0 flex-1" : "relative h-[min(74vh,840px)] min-h-[520px] min-w-0 sm:min-h-[620px]"} aria-label={"3D thinking connection paths for " + mp.subject.name}>
+          <div className={expanded ? "relative min-h-0 min-w-0 flex-1 md:mr-[min(38vw,480px)]" : "relative h-[min(74vh,840px)] min-h-[520px] min-w-0 sm:min-h-[620px]"} aria-label={"3D thinking connection paths for " + mp.subject.name}>
             {threeReady === null ? <p className="p-5 text-sm text-zinc-400">Preparing the brain visualization…</p> :
               threeReady ? (
                 <Suspense fallback={<p className="p-5 text-sm text-zinc-400">Loading interactive brain…</p>}>
@@ -146,7 +146,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
           </div>
         </section>
 
-        <section className="min-w-0 space-y-4 border border-line bg-panel p-4" aria-live="polite" aria-label="Selected connection path evidence">
+        <section className={expanded ? "fixed inset-x-0 bottom-0 z-[110] max-h-[42dvh] min-w-0 space-y-4 overflow-y-auto border-t border-white/20 bg-zinc-950 p-4 text-white shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[min(38vw,480px)] md:border-l md:border-t-0 md:pt-16" : "min-w-0 space-y-4 border border-line bg-panel p-4"} aria-live="polite" aria-label="Selected connection path evidence">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">
             {detail.layer === "root" ? "Thinking core overview" : selected.category + " / evidence node"}
           </div>
