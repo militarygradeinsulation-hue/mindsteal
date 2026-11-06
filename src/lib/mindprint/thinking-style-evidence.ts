@@ -25,7 +25,11 @@ function editorialCitation(e: EvidenceRecord, mp: Mindprint): boolean {
   if (e.observationType !== "user_provided") {
     const name = tidy(mp.subject.name).replace(/\s*\(.*$/, "");
     const words = name.split(/\s+/).filter(x => x.length >= 4);
-    if (words.length && !words.some(word => excerpt.toLowerCase().includes(word.toLowerCase()))) return false;
+    const savedSource = mp.sources.find(src => src.id === e.sourceId);
+    // An intentionally saved, excerpt-only source can itself be the attributed
+    // statement. Long scraped pages need the subject named in the passage.
+    const focusedStatement = !!savedSource && tidy(savedSource.text).length <= excerpt.length + 120;
+    if (!focusedStatement && words.length && !words.some(word => excerpt.toLowerCase().includes(word.toLowerCase()))) return false;
   }
   return true;
 }

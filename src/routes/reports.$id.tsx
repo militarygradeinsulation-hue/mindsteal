@@ -133,6 +133,8 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const [manualShareUrl, setManualShareUrl] = useState("");
   const [linksLoading, setLinksLoading] = useState(false);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(true);
+  const [embedded, setEmbedded] = useState(false);
+  useEffect(() => { setEmbedded(new URLSearchParams(window.location.search).get("embedded") === "1"); }, []);
   const [showDetailed, setShowDetailed] = useState(false);
   const [connectionView, setConnectionView] = useState<"mindmap" | "brain">("mindmap");
   const installed = typeof window !== "undefined" && isInstalledApp();
@@ -334,7 +336,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   return (
     <ExplainProvider expanded={intel}>
       <div className={cn("ms-report min-h-screen bg-black text-white", intel ? "ms-intel-report" : quick ? "ms-quick-report" : "ms-full-report")}>
-        {shared ? <div className="ms-report-toolbar no-print flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3"><span className="font-mono text-xs text-amber">MINDPRINT / SHARED INTEL REPORT · READ ONLY</span><button type="button" className={btnPrimary} onClick={saveVisualPdf}><Printer className="h-4 w-4"/>Print / Save PDF</button></div> : <div className="ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6">
+        {shared ? <div className="ms-report-toolbar no-print flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3"><span className="font-mono text-xs text-amber">MINDPRINT / SHARED INTEL REPORT · READ ONLY</span><button type="button" className={btnPrimary} onClick={saveVisualPdf}><Printer className="h-4 w-4"/>Print / Save PDF</button></div> : <div className={cn("ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6", embedded && "hidden")}> 
           <div className="flex w-full flex-wrap items-center gap-2">
             <Link to="/mindprints/$id" params={{ id: mp.id }} className={cn(btnGhost, "min-h-10 shrink-0 border border-amber/60 px-3 text-amber")} aria-label={`Back to ${mp.subject.name}'s Mindprint dashboard`}>
               <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Person Dashboard</span><span className="sm:hidden">Dashboard</span>
