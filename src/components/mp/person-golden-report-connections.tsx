@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { normalizeGoldenJson, normalizeGoldenText, nextGoldenVersion } from "@/lib/mindprint/golden-report";
 import { readGoldenReportPdf } from "@/lib/mindprint/golden-pdf-reader";
 import { runLeakReasoning } from "@/lib/mindprint/leak-reasoning";
+import { LeakReasoningDashboard } from "@/components/mp/leak-reasoning-dashboard";
 import { setState, uid, useStore } from "@/lib/mindprint/store";
 import type { Mindprint, CompanyGoldenReport, CompanyWorkspace } from "@/lib/mindprint/types";
 
@@ -85,7 +86,6 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
   const reasoning = reasoningOpen && runCount > 0
     ? runLeakReasoning(mp, linked.map(({ r }) => r))
     : [];
-  const matched = reasoning.filter(item => item.assessment === "documented_overlap").length;
 
   return <section className="mt-6 space-y-3 border border-line p-4" aria-label="Golden Report connections">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -117,36 +117,6 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
         </article>)}
       </div>
     </details>
-    {reasoningOpen && <section className="space-y-3 border-t border-line pt-4" aria-live="polite" aria-label="Leak reasoning results">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-semibold">Leak Reasoning · Evidence & blind spots</h3>
-        <button type="button" className="border border-line px-3 py-2 text-xs" onClick={() => setReasoningOpen(false)}>Minimize analysis</button>
-      </div>
-      <p className="text-xs text-fg-muted">{reasoning.length} report issues examined · {matched} document-to-profile text overlaps. Evidence matching uses saved sources only, no additional AI credits or unsupported causal predictions.</p>
-      {reasoning.length === 0 && <p className="text-sm text-fg-muted">No findings available. The uploaded report may have an executive summary but no structured findings.</p>}
-      {reasoning.map(item => <details key={item.id} className="border border-line bg-panel-2 p-3" open={item.assessment === "documented_overlap"}>
-        <summary className="cursor-pointer font-semibold">{item.issue} <span className="ml-2 text-xs font-normal text-fg-muted">{item.assessment === "documented_overlap" ? "Source overlap" : "Needs evidence"}</span></summary>
-        <div className="mt-3 space-y-3 text-sm">
-          <p className="text-xs text-fg-muted">Golden Report: {item.reportName} · {item.company}</p>
-          <p><strong>Finding from report:</strong> {item.documentedFinding || "No explanation provided by the report."}</p>
-          {item.financialExposure && <p><strong>Reported exposure:</strong> {item.financialExposure}</p>}
-          <p><strong>What the connection means:</strong> {item.rationale}</p>
-          <div><strong>Company source excerpts</strong>{item.reportEvidence.length
-            ? item.reportEvidence.map((excerpt,i)=><blockquote key={i} className="mt-2 border-l-2 border-amber/60 pl-3 text-xs">{excerpt}</blockquote>)
-            : <p className="text-xs text-fg-muted">No separate source excerpts included in the uploaded report finding.</p>}</div>
-          <div><strong>Mindprint evidence connections</strong>{item.evidence.length
-            ? item.evidence.map(e=><article key={e.id} className="mt-2 border-l-2 border-line pl-3 text-xs">
-              <p>Source: {e.url?.startsWith("https://") ? <a href={e.url} target="_blank" rel="noopener noreferrer" className="text-amber underline">{e.source}</a> : e.source} · Matched terms: {e.sharedTerms.join(", ")}</p>
-              <blockquote className="mt-1">{e.excerpt}</blockquote>
-            </article>)
-            : <p className="text-xs text-fg-muted">No attributable match identified.</p>}</div>
-          <div><strong>Blind spots the owner should verify</strong>
-            <ul className="mt-2 list-disc space-y-1 pl-5">{item.blindSpots.map((spot,i)=><li key={i}>{spot}</li>)}</ul>
-          </div>
-          <div><strong>Records that could confirm or disprove the cause</strong>
-            <ul className="mt-2 list-disc space-y-1 pl-5">{item.followUp.map((question,i)=><li key={i}>{question}</li>)}</ul>
-          </div>
-        </div>
-      </details>)}
-    </section>}
+    {reasoningOpen && <LeakReasoningDashboard items={reasoning} onClose={() => setReasoningOpen(false)} />}
   </section>;
 }
