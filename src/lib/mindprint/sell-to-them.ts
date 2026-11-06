@@ -93,13 +93,13 @@ export function buildSellToThem(mp: Mindprint, model: Model, state: Pick<AppStat
   const organizational = buildOrganizationalIntelligence(mp, workspace);
   const clear = situation.verified;
   const firstName = person.split(/\s+/)[0];
-  const research = clear
-    ? situation.opening
-    : situation.opening;
-  const common = `I study where people, decisions and operating systems create unnecessary friction. ${research} I use Aetheris diagnostics to map the chain, separate assumptions from evidence, and determine what is worth fixing.`;
-  const brief = `${firstName}, ${common}\n\nIf this is relevant to your current priorities, I'd propose a focused review of one workflow before discussing any implementation.\n\n${sender} | Aetheris Technology`;
-  const direct = `${firstName}, ${situation.opening}\n\nAt Aetheris, I trace where the process breaks, what it costs if verified, and what needs to change. A short diagnostic of one workflow is the logical starting point.\n\n${sender}`;
-  const outreach = `I've been studying the relationship between business structure and operational handoffs in organizations like ${company || "yours"}. ${situation.opening} My research is evidence-led, and I don't treat an assumption as a confirmed loss. I can share the workflow map and the proof needed to validate it.\n\n${sender} | Aetheris Technology`;
+  // Joseph's direct voice: problem first, no manufactured familiarity or generic compliments.
+  const angle = situation.verified
+    ? `The report flags ${situation.findings[0]?.title || "an operating issue"}. That's worth testing against the actual workflow.`
+    : `I have a working assumption about ${company || "your operation"}. ${situation.opening} I'm not treating that as a proven problem.`;
+  const brief = `${firstName}, most companies don't lose money because nobody is working hard. They lose it between decisions, handoffs and follow-through.\n\n${angle}\n\nI map the chain, find what the evidence actually supports, and separate the real problem from the noise. If the evidence isn't there, I'll say so.\n\n${sender}`;
+  const direct = `${firstName}, you can have good people and good systems and still lose value between them. That's the part most companies don't measure.\n\n${angle}\n\nMy work is to establish where the chain breaks before anybody spends money fixing the wrong thing.\n\n${sender}`;
+  const outreach = `Most business problems get labeled as software, sales or people problems before anyone traces the whole process. That's backwards.\n\n${angle}\n\nAt Aetheris, I investigate the evidence and the decisions behind it. I'm interested in what can be proved, not another impressive report that changes nothing.\n\n${sender}`;
   return {
     person, company, seller: sender,
     fit: `This is a research-based opportunity to investigate an operational problem, not evidence that ${person} intends to buy.`,
