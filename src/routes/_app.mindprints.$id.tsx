@@ -31,6 +31,7 @@ import { SCORING } from "@/lib/mindprint/scoring";
 import { cn } from "@/lib/utils";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import { BrainConnectionPathPanel } from "@/components/mp/brain-connection-path-panel";
+import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { AetherScrapeResearch } from "@/components/mp/aetherscrape-research";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { PersonGoldenReportConnections } from "@/components/mp/person-golden-report-connections";
@@ -204,15 +205,17 @@ function Profile() {
         <div className="mt-6 space-y-5">
           <Empty title="Insufficient evidence">This saved profile has no attributable evidence yet. Found web links must be reviewed before they become sources. <Link to="/scan" search={{ existing: mp.id }} className="text-amber underline">Research and add sources to this Mindprint</Link></Empty>
           <BrainConnectionPathPanel mp={mp} model={m} />
+          <ThinkingGraphPanel mp={mp} model={m} />
         </div>
       ) : (
         <Tabs defaultValue={view === "brain" ? "brain" : "model"} className="mt-6">
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
-            {[["model", "Behavioral model"], ["brain", "3D Connection paths"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["engage", "Detective / Engage"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
+            {[["model", "Behavioral model"], ["brain", "3D Brain"], ["mindmap", "Mind Map Connections"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["engage", "Detective / Engage"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
               <TabsTrigger key={v} value={v} className="rounded-sm border border-line px-3 py-1.5 text-xs data-[state=active]:border-amber data-[state=active]:bg-amber/10 data-[state=active]:text-amber">{l}</TabsTrigger>
             ))}
           </TabsList>
           <TabsContent value="brain" className="mt-6"><BrainConnectionPathPanel mp={mp} model={m} /></TabsContent>
+          <TabsContent value="mindmap" className="mt-6"><ThinkingGraphPanel mp={mp} model={m} /></TabsContent>
           <TabsContent value="forensics" className="mt-6"><ForensicCasebookPanel mp={mp} model={m} /></TabsContent>
           <TabsContent value="decisionlab" className="mt-6"><DecisionEvidenceLabPanel mp={mp} model={m} /></TabsContent>
           <TabsContent value="model" className="mt-6 space-y-6">
