@@ -34,7 +34,7 @@ import { BrainConnectionPathPanel } from "@/components/mp/brain-connection-path-
 import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { AetherScrapeResearch } from "@/components/mp/aetherscrape-research";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
-import { PersonGoldenReportConnections } from "@/components/mp/person-golden-report-connections";
+import { PersonGoldenReportConnections, isGoldenReportFile, usePersonGoldenReportUpload } from "@/components/mp/person-golden-report-connections";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 import { SellToThemPanel } from "@/components/mp/sell-to-them-panel";
@@ -72,6 +72,51 @@ function Profile() {
   const [inlineReportId, setInlineReportId] = useState<string | null>(null);
   const [inlineFormat, setInlineFormat] = useState<ReportFormat>("quick");
   const reportPreviewRef = useRef<HTMLElement>(null);
+  const [goldenDropActive, setGoldenDropActive] = useState(false);
+  const goldenUpload = usePersonGoldenReportUpload(mp);
+  const uploadHandlerRef = useRef(goldenUpload.upload);
+  uploadHandlerRef.current = goldenUpload.upload;
+  useEffect(() => {
+    const containsFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types || []).includes("Files");
+    const onDragEnter = (event: DragEvent) => {
+      if (!containsFiles(event)) return;
+      event.preventDefault();
+      setGoldenDropActive(true);
+    };
+    const onDragOver = (event: DragEvent) => {
+      if (!containsFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      setGoldenDropActive(true);
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (event.clientX <= 0 || event.clientY <= 0 ||
+          event.clientX >= window.innerWidth || event.clientY >= window.innerHeight) setGoldenDropActive(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!containsFiles(event)) return;
+      event.preventDefault();
+      setGoldenDropActive(false);
+      const files = Array.from(event.dataTransfer?.files || []);
+      const chosen = files.find(isGoldenReportFile);
+      if (!chosen) { toast.error("Drop a Golden Report PDF, JSON, TXT or Markdown file."); return; }
+      if (files.length > 1) toast.info("Uploading the first supported Golden Report.");
+      void uploadHandlerRef.current(chosen);
+    };
+    const clearDrop = () => setGoldenDropActive(false);
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("blur", clearDrop);
+    return () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("blur", clearDrop);
+    };
+  }, [id]);
   useEffect(() => { if (inlineReportId) reportPreviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [inlineReportId]);
   useEffect(() => { setInlineReportId(null); }, [id]);
   const research = useServerFn(autoResearchPerson);
@@ -153,6 +198,13 @@ function Profile() {
 
   return (
     <div>
+      {goldenDropActive && <div role="status" aria-live="polite" className="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center border-[6px] border-dashed border-amber bg-black/80 p-6">
+        <div className="max-w-lg border border-amber bg-panel px-6 py-8 text-center shadow-2xl">
+          <Upload className="mx-auto mb-3 h-10 w-10 text-amber" />
+          <p className="font-display text-2xl text-white">Drop Golden Report here</p>
+          <p className="mt-2 text-sm text-fg-muted">Attach PDF, JSON, TXT or Markdown to {mp.subject.name}. The profile and connection scan update automatically.</p>
+        </div>
+      </div>}
       <div className="ms-profile-header mb-6">
         <div className="ms-profile-identity flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
           <div className="shrink-0">
@@ -222,7 +274,7 @@ function Profile() {
           className="block h-[min(75dvh,960px)] min-h-[480px] w-full border-0 bg-black" loading="eager" />
         <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
       </section>}
-      <PersonGoldenReportConnections mp={mp} />
+      <PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} />
       <OrganizationalIntelligencePanel mp={mp} />
       <ExecutiveDecisionIntelligencePanel mp={mp} model={m} />
       <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>
