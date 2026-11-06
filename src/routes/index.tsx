@@ -9,9 +9,10 @@ import OptionWheel from "@/components/ui/option-wheel";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { NOTEBOOK_RESEARCH_SOURCES, researchSourceSummary } from "@/lib/mindprint/research/work-life-sources";
 import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.functions";
+import { getHomepageGoldenShowcase } from "@/lib/mindprint/golden-showcase.functions";
 
 export const Route = createFileRoute("/")({
-  loader: () => getHomepageMindprintShowcase(),
+  loader: async () => { const [mindprints,goldenReports]=await Promise.all([getHomepageMindprintShowcase(),getHomepageGoldenShowcase()]); return {mindprints,goldenReports}; },
   head: () => ({
     meta: [
       { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
@@ -97,7 +98,7 @@ function FeaturedReportCard({ person, index }: {
 
 
 function Landing() {
-  const featuredReports = Route.useLoaderData();
+  const {mindprints: featuredReports, goldenReports} = Route.useLoaderData();
   const [lens, setLens] = useState(0);
   const [output, setOutput] = useState(0);
   const navigationRef = useRef<HTMLDetailsElement>(null);
@@ -137,7 +138,26 @@ function Landing() {
               <a href="#process" onClick={() => openSection("process")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Method</a>
               <a href="#outputs" onClick={() => openSection("outputs")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Outputs</a>
               <a href="#business-xray-demo" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Business X-Ray demo</a>
-              <Link to="/council" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-[#e2a277] hover:bg-[#171717] hover:text-white">Intelligence Council</Link>
+              <section aria-labelledby="golden-examples-heading" className="border-b border-[color:var(--accent-border)] bg-[#0b0b0b] px-4 py-7 sm:px-8 md:py-10">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">Company intelligence / Golden Reports</p>
+              <h2 id="golden-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Explore Golden Reports</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">See how Aetheris examines company operations, decision chains and possible friction. Only reports approved for public viewing appear here.</p>
+            </div>
+            {goldenReports.length>0&&<span className="font-mono text-[10px] uppercase text-white/55">{goldenReports.length} public examples</span>}
+          </div>
+          {goldenReports.length>0 ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {goldenReports.map(report=><a key={report.url} href={report.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-56 flex-col border border-[#553b2c] bg-[#11100e] p-5 transition-colors hover:border-[#e1a16f] hover:bg-[#1b130e]">
+              <div className="font-mono text-[10px] uppercase tracking-widest text-[#e1a16f]">{report.industry||"Company analysis"}</div>
+              <h3 className="mt-5 text-lg font-semibold leading-snug text-white">{report.title}</h3>
+              <p className="mt-3 flex-1 text-xs leading-6 text-white/65">{report.summary||"Open the approved public Golden Report to examine the company intelligence."}</p>
+              <span className="mt-5 inline-flex items-center gap-2 text-xs font-semibold uppercase text-[#e1a16f]">View Golden Report <ArrowRight size={15}/></span>
+            </a>)}
+          </div> : <div className="border border-[#553b2c] bg-[#11100e] p-6 text-sm text-white/65">
+            Public Golden Report examples are being prepared. Private company reports are never displayed without approval.
+          </div>}
+        </section>
+        <Link to="/council" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-[#e2a277] hover:bg-[#171717] hover:text-white">Intelligence Council</Link>
               <Link to="/methodology" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Guardrails</Link>
             </nav>
           </details>
