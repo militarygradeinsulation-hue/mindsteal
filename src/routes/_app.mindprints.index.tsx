@@ -76,9 +76,7 @@ function List() {
     }
   }, [all, lookupPhoto]);
 
-  // One automatic attempt per saved person in this library session. Missing
-  // profiles without a public LinkedIn headshot remain initials, never a guessed face.
-  useEffect(() => { void fillMissingPortraits(false); }, [fillMissingPortraits]);
+  // Automatic face-photo lookup is disabled. Portraits already saved remain unchanged.
 
   const tags = Array.from(new Set(all.flatMap((x) => x.mp.tags)));
   const rows = useMemo(() => all.filter(({ mp }) =>
@@ -104,7 +102,6 @@ function List() {
         <select className={cn(inputCls, "w-auto")} value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Folder"><option value="all">All folders</option>{folders.map((f) => <option key={f}>{f}</option>)}</select>
         <select className={cn(inputCls, "w-auto")} value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag"><option value="">All tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
         <button className={cn(btnGhost, favOnly && "border-amber text-amber")} onClick={() => setFavOnly(!favOnly)}><Star className="h-4 w-4" />Favorites</button>
-        <button className={btnGhost} type="button" disabled={findingPortraits} onClick={() => void fillMissingPortraits(true)} title="Look up exact public LinkedIn photos for missing or expired thumbnails; uploaded portraits are preserved">{findingPortraits ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}{findingPortraits ? "Finding face photos…" : "Find / refresh face photos"}</button>
         {sel.length >= 2 && <button className={btnGhost} onClick={merge}><Merge className="h-4 w-4" />Merge {sel.length}</button>}
         {sel.length >= 2 && sel.length <= 4 && <Link to="/compare" search={{ ids: sel.join(",") }} className={btnGhost}>Compare {sel.length}</Link>}
         {sel.length >= 1 && <button className={cn(btnGhost, "text-danger")} onClick={del}><Trash2 className="h-4 w-4" />Delete</button>}
