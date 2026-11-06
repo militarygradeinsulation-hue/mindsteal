@@ -8,9 +8,9 @@ export const Route = createFileRoute("/how-it-works")({
   head: () => ({
     meta: [
       { title: "How Mindprint Works | LinkedIn Scan, Free Preview & $20 Report" },
-      { name: "description", content: "How Mindprint Software by Aetheris scans public professional material, explains its evidence, and delivers an optional $20 full intelligence report by email." },
+      { name: "description", content: "How Mindprint Software by Aetheris scans public professional material, explains its evidence, and delivers an optional $49 Full intelligence report by email." },
       { property: "og:title", content: "How Mindprint Works | Mindprint Software by Aetheris" },
-      { property: "og:description", content: "Evidence-backed LinkedIn profile previews, source limitations, $20 full reports and private email delivery." },
+      { property: "og:description", content: "Evidence-backed LinkedIn profile previews, source limitations, $49 Full reports and private email delivery." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/how-it-works" },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary" },
@@ -34,13 +34,13 @@ function HowItWorks() {
         <p className="mt-6 max-w-3xl text-base leading-8 text-fg-muted">
           {PUBLIC_NAME} examines attributable professional language, not private thoughts.
           It starts with a free LinkedIn URL scan, shows the evidence available, and only
-          offers the $20 full report when the record supports deeper analysis.
+          offers the $49 Full report when the record supports deeper analysis.
         </p>
         <section aria-label="The four steps" className="mt-12 grid gap-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)] sm:grid-cols-2">
           {[
             ["01", "Enter your URL", "Use your own LinkedIn URL or a profile you have permission to analyze. No login required for the public preview."],
             ["02", "Review the evidence", "Mindprint checks attributable public text, shows genuinely different examples, and reports missing coverage."],
-            ["03", "Unlock when supported", "When enough professional text exists, the complete report is available for a one-time $20 purchase."],
+            ["03", "Unlock when supported", "When enough professional text exists, the complete report is available for a one-time $49 Full report purchase."],
             ["04", "Receive your report", "With payment and email integrations active, verified payment triggers an automatic full-report email and a private printable link."],
           ].map(([number, title, detail]) => (
             <div key={number} className="bg-black p-6">
