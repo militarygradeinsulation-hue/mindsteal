@@ -84,6 +84,13 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
 
   return (
     <Panel eyebrow="Mindprint / Expanded evidence network" title="Brain Intelligence & Connection Paths">
+      {expanded && <button type="button" onClick={() => setExpanded(false)}
+        className="fixed left-3 z-[200] inline-flex min-h-12 items-center gap-2 border-2 border-amber bg-zinc-950 px-4 py-3 font-mono text-sm font-semibold text-amber shadow-2xl hover:bg-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-5"
+        style={{ top: "max(12px, env(safe-area-inset-top, 0px))" }}
+        aria-label="Exit expanded Brain and return to normal Mindprint view">
+        <Minimize2 className="h-5 w-5" aria-hidden="true" />
+        Back to Mindprint
+      </button>}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-fg-muted">
           {mp.subject.name} · {patterns} patterns · {neural.countedLinks + neural.contextualLinks} connections · {neural.sourceCount} sources
@@ -102,7 +109,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
       </div>
       <div className="grid min-w-0 gap-4">
         <section className={expanded
-          ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col overflow-hidden border border-white/20 bg-black text-white"
+          ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col overflow-hidden border border-white/20 bg-black pt-16 text-white sm:pt-14"
           : "min-w-0 overflow-hidden border border-white/20 bg-black text-white"}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-3 py-2 text-[11px] font-mono uppercase tracking-wider text-zinc-300">
             <span>3D Brain · Select a dot to explore its evidence</span>
@@ -111,7 +118,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
                 className="inline-flex items-center gap-1 border border-amber/60 px-2 py-1 text-amber hover:border-amber"
                 aria-expanded={expanded} aria-label={expanded ? "Exit full-screen Brain" : "Expand Brain to full screen"}>
                 {expanded ? <Minimize2 className="size-3" /> : <Maximize2 className="size-3" />}
-                {expanded ? "Exit full screen" : "Expand Brain"}
+                {expanded ? "Exit expanded view" : "Expand Brain"}
               </button>
               <button type="button" onClick={() => setRotate(s => !s)} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60" aria-pressed={!rotate}>
                 {rotate ? <Pause className="size-3" /> : <Play className="size-3" />}{rotate ? "Pause" : "Rotate"}
