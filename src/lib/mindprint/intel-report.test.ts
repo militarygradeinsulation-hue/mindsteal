@@ -21,7 +21,7 @@ describe("Intel Report exhaustive view and print", () => {
   it("includes the existing full report plus every additional insight chapter", () => {
     const source = read("../../routes/reports.$id.tsx");
     expect(source).toContain("expanded={intel}");
-    for (const name of ["ThinkingGraphPanel", "ForensicCasebookPanel", "DecisionEvidenceLabPanel", "QuickReportBody", "LanguageFingerprint", "PrioritySignals", "FrictionMap", "RiskChange", "LeadershipSignals", "ContradictionEngine", "ProofPreferences", "CoverageMatrix", "EvidenceCard"]) {
+    for (const name of ["BrainConnectionPathPanel", "ForensicCasebookPanel", "DecisionEvidenceLabPanel", "QuickReportBody", "LanguageFingerprint", "PrioritySignals", "FrictionMap", "RiskChange", "LeadershipSignals", "ContradictionEngine", "ProofPreferences", "CoverageMatrix", "EvidenceCard"]) {
       expect(source, name).toContain(name);
     }
     expect(source).toContain("ms-intel-report");
