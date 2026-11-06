@@ -46,7 +46,7 @@ describe("3D Brain wheel behavior", () => {
     );
     const pathways = source.slice(
       source.indexOf("// 3. Build / Update Interactive Mindprint Nodes"),
-      source.indexOf("// Hover emphasis edits existing GPU materials"),
+      source.indexOf("// Highlight only existing GPU materials"),
     );
     expect(cortical).not.toContain("hoveredNodeId,");
     expect(pathways).not.toContain("hoveredNodeId,");
