@@ -288,14 +288,17 @@ export async function startCheckout(request: Request): Promise<Response> {
   const v = checkoutInput.safeParse(data);
   if (!v.success) return failure("Enter a valid delivery email address and try again.", 422);
   const { id, email, tier } = v.data;
-  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,expires_at,stripe_session_id").eq("id",id).maybeSingle();
+  const q = await supabaseAdmin.from("mindprint_public_orders").select("id,status,expires_at,stripe_session_id,report_html").eq("id",id).maybeSingle();
   if (q.error || !q.data) return failure("This scan has expired. Start a new preview.", 404);
   if (new Date(q.data.expires_at).getTime() < Date.now()) return failure("This preview expired. Please run a new scan.", 410);
   if (q.data.status !== "preview" && q.data.status !== "checkout") return failure("The report has already been purchased. Check your email.", 409);
+  if (!unpackPaidReport(q.data.report_html, tier)) return failure("Your preview was created under the previous pricing. Run a fresh scan to purchase the new Full or Intel edition.", 409);
   try {
     if (q.data.stripe_session_id) {
       const existing = await stripe("checkout/sessions/" + encodeURIComponent(q.data.stripe_session_id));
       if (existing.status === "open" && existing.url && existing.metadata?.tier === tier && existing.amount_total === paidTierPrice(tier)) return ok({ checkoutUrl: existing.url });
+      if (existing.status === "open") await stripe("checkout/sessions/" + encodeURIComponent(q.data.stripe_session_id) + "/expire", { method:"POST" });
+      else if (existing.payment_status === "paid" || existing.status === "complete") return failure("The previous checkout is complete. Check your receipt before starting a new order.",409);
     }
     const base = appOrigin();
     const params = new URLSearchParams();
