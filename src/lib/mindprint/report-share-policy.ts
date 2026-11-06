@@ -59,6 +59,8 @@ export function publicSharePerson(person: Mindprint): Mindprint {
     stakeholderRole: "Unassigned",
     stakeholderRoleSource: undefined,
     decisionCases: [],
+    dossier: undefined,
+    goldenReportIds: [],
     sources: person.sources.filter(s => sourceIds.has(s.id)),
     evidence: person.evidence.filter(e => sourceIds.has(e.sourceId)),
     snapshots: [],
