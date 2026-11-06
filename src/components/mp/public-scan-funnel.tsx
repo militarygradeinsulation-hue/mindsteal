@@ -31,6 +31,7 @@ export function PublicScanFunnel() {
   const [phone,setPhone] = useState("");
   const [leadSubmitted,setLeadSubmitted] = useState(false);
   const [buying,setBuying] = useState(false);
+  const [paidTier,setPaidTier] = useState<"full"|"intel">("full");
   const [paymentEnabled,setPaymentEnabled] = useState(false);
   const [error,setError] = useState("");
   const [receipt,setReceipt] = useState<"delivered"|"processing"|"pending"|"delivery_failed"|null>(null);
@@ -127,7 +128,7 @@ export function PublicScanFunnel() {
       const r = await jsonResponse<{checkoutUrl:string}>(
         await fetch(ENDPOINT+"?action=checkout",{
           method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({id:preview.id,email:email.trim()}),
+          body:JSON.stringify({id:preview.id,email:email.trim(),tier:paidTier}),
         })
       );
       const paymentUrl = new URL(r.checkoutUrl);
@@ -285,14 +286,25 @@ export function PublicScanFunnel() {
           </div>}
           <p className="text-xs leading-5 text-fg-muted">{preview.limitation}</p>
           {preview.unlockEligible && <form onSubmit={buyReport} className="space-y-3 border-t border-[#493729] pt-5">
-            <div className="flex items-center justify-between gap-3"><span className="font-semibold">Full Intelligence Report</span><span className="font-display text-3xl text-white">$20</span></div>
-            <p className="text-xs leading-6 text-fg-muted">Deeper evidence breakdown, professional patterns, documented background, unknowns, source references, and questions to apply the findings. Emailed after payment with a private PDF link and Ask This Report chat for evidence questions and conditional scenario planning.</p>
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Choose your Mindprint report">
+              <label className={"cursor-pointer border p-4 " + (paidTier === "full" ? "border-[#e2a277] bg-[#20150f]" : "border-[#493729]")}>
+                <input type="radio" name="mindprint-paid-tier" value="full" checked={paidTier === "full"} onChange={() => setPaidTier("full")} className="mr-2 accent-[#e2a277]" />
+                <span className="font-semibold">Full Intelligence</span><strong className="mt-2 block font-display text-2xl">$49</strong>
+                <span className="mt-2 block text-xs leading-5 text-fg-muted">Complete sourced report, communication and decision patterns, evidence references, and Ask This Report.</span>
+              </label>
+              <label className={"cursor-pointer border p-4 " + (paidTier === "intel" ? "border-[#e2a277] bg-[#20150f]" : "border-[#493729]")}>
+                <input type="radio" name="mindprint-paid-tier" value="intel" checked={paidTier === "intel"} onChange={() => setPaidTier("intel")} className="mr-2 accent-[#e2a277]" />
+                <span className="font-semibold">Intel Edition</span><strong className="mt-2 block font-display text-2xl">$99</strong>
+                <span className="mt-2 block text-xs leading-5 text-fg-muted">Everything in Full, plus source-backed pattern comparisons, decision analysis, friction evidence, and a deeper verification appendix.</span>
+              </label>
+            </div>
+            <p className="text-xs leading-6 text-fg-muted">One-time purchase. Your selected report is emailed with a private reading and print-to-PDF link, and Ask This Report access. Findings depend on verified source coverage.</p>
             <label htmlFor="public-email" className="block font-mono text-xs uppercase text-white">Email for delivery</label>
             <input id="public-email" type="email" autoComplete="email" required value={email}
               onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"
               className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]"/>
             <button type="submit" disabled={buying||!paymentEnabled} className="ms-action ms-action-primary w-full min-h-12 justify-center disabled:opacity-45">
-              <LockKeyhole size={16}/> {buying ? "Connecting to checkout…" : paymentEnabled ? "Unlock full report · $20" : "Checkout integration pending"}
+              <LockKeyhole size={16}/> {buying ? "Connecting to checkout…" : paymentEnabled ? "Unlock " + (paidTier === "intel" ? "Intel · $99" : "Full · $49") : "Checkout integration pending"}
             </button>
             <p className="text-[11px] leading-5 text-fg-muted">{paymentEnabled ? "One-time purchase. Secure payment through Stripe; delivered via email." : "Payment is not yet enabled. Your preview is free and no charge has been made."}</p>
           </form>}
