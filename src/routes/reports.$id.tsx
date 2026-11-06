@@ -11,6 +11,7 @@ import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } 
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
 import { BrainConnectionPathPanel } from "@/components/mp/brain-connection-path-panel";
+import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { MeetingBrief } from "@/components/mp/brief";
@@ -133,6 +134,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const [linksLoading, setLinksLoading] = useState(false);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(true);
   const [showDetailed, setShowDetailed] = useState(false);
+  const [connectionView, setConnectionView] = useState<"mindmap" | "brain">("mindmap");
   const installed = typeof window !== "undefined" && isInstalledApp();
   const saveReadingPdf = async () => {
     if (pdfSaving) return;
@@ -472,6 +474,22 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
 
           <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
 
+          {!quick && <section id="mp-report-connection-views" className="ms-report-section no-print">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+              <div>
+                <p className="eyebrow text-amber">Interactive connections</p>
+                <h2 className="mt-1 text-xl font-semibold">Mind Map &amp; 3D Brain</h2>
+              </div>
+              <div role="group" aria-label="Choose a connection view" className="flex gap-2">
+                <button type="button" aria-pressed={connectionView === "mindmap"} onClick={() => setConnectionView("mindmap")}
+                  className={connectionView === "mindmap" ? "border border-amber bg-amber/10 px-3 py-2 text-sm text-amber" : "border border-line px-3 py-2 text-sm text-fg-muted"}>Mind Map Connections</button>
+                <button type="button" aria-pressed={connectionView === "brain"} onClick={() => setConnectionView("brain")}
+                  className={connectionView === "brain" ? "border border-amber bg-amber/10 px-3 py-2 text-sm text-amber" : "border border-line px-3 py-2 text-sm text-fg-muted"}>3D Brain</button>
+              </div>
+            </div>
+            {connectionView === "mindmap" ? <ThinkingGraphPanel mp={mp} model={m} expanded={intel} /> : <BrainConnectionPathPanel mp={mp} model={m} />}
+          </section>
+
           {showDetailed && <div className="space-y-10">
           {!quick && <div id="mp-report-quality"><ResearchReadinessPanel mp={mp} /></div>}
 
@@ -482,11 +500,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
           <div id="mp-report-footprint"><ResearchFootprintPanel mp={mp} /></div>
           <div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div>
-          <section id="mp-report-brain-paths" className="ms-report-section no-print">
-            <H n="01d" t="3D Connection Paths" />
-            <p className="mb-3 text-xs text-fg-muted">Individual evidence paths for {mp.subject.name}. Connections identify shared citations, not neurological measurements or personal relationships.</p>
-            <BrainConnectionPathPanel mp={mp} model={m} />
-          </section>
+
           <section id="mp-report-casebook" className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
           <section id="mp-report-decision-lab" className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} readOnly={!!shared} /></section>
 
