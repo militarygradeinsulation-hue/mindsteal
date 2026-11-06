@@ -20,8 +20,9 @@ export type PublicReaderResult =
 
 // The unauthenticated reader allows ~20 requests/minute. Triage used to fire
 // four reads at once, so the burst was refused and every refusal was shown as
-// an "unreadable" page. Keep at most two reads in flight per server instance.
-const MAX_IN_FLIGHT = 2;
+// an "unreadable" page. Allow up to four reads in flight per server instance
+// with a shorter timeout and retry delay so scans don't stall for 60s+.
+const MAX_IN_FLIGHT = 4;
 let inFlight = 0;
 const waiting: Array<() => void> = [];
 async function acquire() {
@@ -38,14 +39,14 @@ function release() {
 const TARGET_ERROR = /Warning:\s*Target URL returned error\s*(\d{3})/i;
 
 export async function readPublicPageDetailed(
-  input: string, fetcher: typeof fetch = fetch, retryDelayMs = 3500,
+  input: string, fetcher: typeof fetch = fetch, retryDelayMs = 1200,
 ): Promise<PublicReaderResult> {
   if (!publicReaderEligible(input)) return { ok: false, reason: "blocked" };
   const safe = publicResearchUrl(input)!;
   for (let attempt = 0; attempt < 2; attempt++) {
     await acquire();
     const abort = new AbortController();
-    const timeout = setTimeout(() => abort.abort(), 12000);
+    const timeout = setTimeout(() => abort.abort(), 6500);
     let result: PublicReaderResult;
     try {
       const response = await fetcher("https://r.jina.ai/" + safe, {

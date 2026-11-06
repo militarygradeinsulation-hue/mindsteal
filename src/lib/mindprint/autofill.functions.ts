@@ -118,7 +118,7 @@ Fill EVERY field you can support from the sources:
 - topics: recurring professional themes they talk about.
 - psychology: a professional behavioral read (motivators, working style, decision style, pressure points = what frustrates or stresses them professionally, howToEngage = concrete tips). Each trait: confidence 0-100 reflecting evidence strength, plus 1-3 evidence quotes.
 - mbti: estimate a Myers-Briggs type from observable communication. ALWAYS commit to exactly one letter per axis (never blank) — if evidence is thin, pick the more likely pole with lean 50-60 and low confidence. For each axis give the letter, lean 50-100 (how far toward that letter), confidence 0-100, a plain-English explanation, and 1-3 evidence quotes. Overall confidence should be modest (rarely above 70) because this is a hypothesis, not a test result.
-- inferences: TRIANGULATE. Fill the gaps the sources don't state directly by combining 2+ independent clues (e.g. career path + language + ventures + schools). Produce 12-20 inferences across categories such as: risk appetite, how they evaluate vendors/partners, likely current priorities, likely objections, preferred meeting format, pace/urgency, autonomy vs consensus, status/recognition drivers, learning style, conflict style, how they measure success, what they'd likely say no to, career ambition direction. For each: claim (a concrete statement), probability 5-95 (a calibrated % that it's true — use LOW numbers for weak hunches too; include some below 50), basis (direct = stated, triangulated = combined clues, extrapolated = pattern-based guess), reasoning (plain English: "Because X and Y, and Z, therefore..."), chain (2-5 short logical steps from clue to conclusion), supporting and contradicting verbatim quotes, wouldChangeIf (what evidence would flip it).
+- inferences: TRIANGULATE. Fill the gaps the sources don't state directly by combining 2+ independent clues (e.g. career path + language + ventures + schools). Produce 8-12 inferences across categories such as: risk appetite, how they evaluate vendors/partners, likely current priorities, likely objections, preferred meeting format, pace/urgency, autonomy vs consensus, status/recognition drivers, learning style, conflict style, how they measure success, what they'd likely say no to, career ambition direction. For each: claim (a concrete statement), probability 5-95 (a calibrated % that it's true — use LOW numbers for weak hunches too; include some below 50), basis (direct = stated, triangulated = combined clues, extrapolated = pattern-based guess), reasoning (plain English: "Because X and Y, and Z, therefore..."), chain (2-5 short logical steps from clue to conclusion), supporting and contradicting verbatim quotes, wouldChangeIf (what evidence would flip it).
 - mindset: a portable "mindset profile" describing how they appear to think, for use by other systems to understand and communicate WITH them (not to impersonate them): coreBeliefs they express, mentalModels/frameworks they use, valuesHierarchy (ordered), vocabulary (signature words/phrases they actually use), communicationRules (how they structure messages), decisionHeuristics, persuadedBy, turnedOffBy.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
@@ -186,7 +186,16 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     if (slug) data.url = "https://www.linkedin.com/in/" + slug;
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
+    const suppliedCompany = (hint.company ?? "").trim();
     const profileReadEnabled = !!slug && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on";
+    // When both a usable name and company are already supplied, start broad
+    // discovery in parallel with LinkedIn footprint lookup instead of waiting
+    // for footprint queries to finish first.
+    const earlyDiscoveryPromise = suppliedName && usableCompany(suppliedCompany)
+      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, "").catch(() => ({
+          hits: [] as Hit[], requests: 0, provider: "none" as const,
+        }))
+      : null;
     const [directProfile, footprint] = await Promise.all([
       // One bounded attempt: refused for free (0 credits) without an
       // enrichment provider, and never disables the key. Identity still
@@ -268,10 +277,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
 
     const t0 = Date.now();
     // Keep the entire scan on the same Lovable-managed Firecrawl credential
-    // state: profile footprint first, then broad name/company research.
-    const discovery = await discoverProfessionalSources(person, company, ring, titleResolvedRole).catch(() => ({
-      hits: [], requests: 0, provider: "none" as const,
-    }));
+    // state: profile footprint first, then broad name/company research (or reuse
+    // the parallel discovery promise when name+company were supplied upfront).
+    const discovery = earlyDiscoveryPromise
+      ? await earlyDiscoveryPromise
+      : await discoverProfessionalSources(person, company, ring, titleResolvedRole).catch(() => ({
+          hits: [], requests: 0, provider: "none" as const,
+        }));
     const exactListing = exactIdentityHit ??
       (slug ? footprint.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined) ??
       (slug ? discovery.hits.find(hit => linkedInProfileSlug(hit.url) === slug) : undefined);
@@ -328,7 +340,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         // is a search/identity seed, not a page-read attempt. Previously it
         // silently consumed one of 20 retrieval slots and counted as failed.
         (!profileReadEnabled || !(slug && linkedInProfileSlug(pageUrl) === slug)),
-      budget: 20, maxDocs: 35, concurrency: 4,
+      budget: 12, maxDocs: 22, concurrency: 5,
     });
     const candidates: SearchCandidate[] = triage.review
       .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))

@@ -60,6 +60,7 @@ function perplexityConfigured(): boolean {
   return !!process.env.PERPLEXITY_API_KEY?.trim() && !!process.env.LOVABLE_API_KEY?.trim();
 }
 const perplexityDown = new WeakSet<PublicResearchProviderState>();
+const publicReaderRateLimited = new WeakSet<PublicResearchProviderState>();
 // A hard per-scan ceiling stops a Perplexity outage from turning dozens of
 // career and footprint queries into unbounded paid Firecrawl searches.
 // The counter is per provider state (one scan), not shared across accounts.
@@ -79,7 +80,7 @@ export function publicResearchSearchAvailable(state: PublicResearchProviderState
 async function searchPerplexity(query: string, state: PublicResearchProviderState, limit: number): Promise<PublicResearchHit[] | null> {
   if (!perplexityConfigured() || perplexityDown.has(state)) return null;
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 25000);
+  const timer = setTimeout(() => abort.abort(), 10000);
   try {
     const response = await fetch("https://connector-gateway.lovable.dev/perplexity/search", {
       method: "POST", signal: abort.signal,
@@ -133,6 +134,7 @@ async function readWithPublicReader(url: string, state: PublicResearchProviderSt
   const text = read.ok ? read.text : "";
   const page: PublicResearchHit = { url, markdown: text.trim() };
   if (!read.ok || !readableResearchPage(page)) {
+    if (!read.ok && read.reason === "rate_limited") publicReaderRateLimited.add(state);
     state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "failure",
       reason: read.ok ? "unreadable_content" : read.reason, ...(read.status ? { status: read.status } : {}) });
     return null;
@@ -255,9 +257,8 @@ async function firecrawlRequest(
   body: JsonObject, profile: boolean,
 ): Promise<{ payload: unknown; status: number; upstreamProvider?: string } | null> {
   const abort = new AbortController();
-  // Firecrawl's own page timeout is 15s; 9s produced HTTP 408 on ordinary
-  // article pages in measured scans.
-  const timer = setTimeout(() => abort.abort(), operation === "search" ? 50000 : 18000);
+  // Firecrawl's own page timeout is 15s; bound client abort so stalled requests fail over faster.
+  const timer = setTimeout(() => abort.abort(), operation === "search" ? 20000 : 12000);
   try {
     const response = await fetch(FIRECRAWL + "/" + operation, {
       method: "POST", signal: abort.signal,
@@ -356,7 +357,9 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // search provider discovered the URL. Never attempt restricted LinkedIn
   // pages through this reader; those remain provider-dependent.
   // Perplexity only discovers URLs; it does not retrieve complete pages.
-  if (publicReaderEligible(safe)) {
+  const hasPaidScraperFallback =
+    Boolean(credentials.get(state)?.some(key => !key.unavailable)) || Boolean(process.env.SCRAPEDO_API_KEY?.trim());
+  if (publicReaderEligible(safe) && (!publicReaderRateLimited.has(state) || !hasPaidScraperFallback)) {
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
   }

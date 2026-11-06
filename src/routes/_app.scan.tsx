@@ -253,11 +253,12 @@ function Scan() {
     ];
     for (let i = 0; i < STAGES.length; i++) {
       setStage(i); setLog((l) => [...l, lines[i] ?? ""]);
-      await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 220 : 420));
+      await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 40 : 70));
     }
     // A scan can run without the Autofill button. Fill in its exact-profile
-    // portrait before saving, without delaying analysis when a photo exists.
-    const discoveredPhoto = !photoUrl && /linkedin\.com\/in\//i.test(url)
+    // portrait before saving, without delaying analysis when a photo exists
+    // or when Autofill already checked this URL.
+    const discoveredPhoto = !photoUrl && !filled && /linkedin\.com\/in\//i.test(url)
       ? await lookupPublicPhoto({ data: { url } }).then(result => result.ok ? result.photoUrl : null).catch(() => null)
       : null;
     const savedPortrait = photoUrl || discoveredPhoto;

@@ -23,7 +23,7 @@ export async function readWithScrapeDo(input: string, fetcher: typeof fetch = fe
   if (!token || !publicReaderEligible(input)) return null;
   const safe = publicResearchUrl(input)!;
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 15000);
+  const timer = setTimeout(() => abort.abort(), 8000);
   try {
     const response = await fetcher("https://api.scrape.do/?token=" + encodeURIComponent(token) + "&url=" + encodeURIComponent(safe), { signal: abort.signal });
     if (!response.ok) return null;
