@@ -26,8 +26,8 @@ describe("Mindprint Brain workspace and node spacing", () => {
     }
   });
   it("provides expanded view, readable label spacing and resize awareness", () => {
-    const panel = readFileSync(new URL("../../components/mp/brain-connection-path-panel.tsx", import.meta.url), "utf8");
-    const canvas = readFileSync(new URL("../../components/mp/brain-network/BrainCanvas.tsx", import.meta.url), "utf8");
+    const panel = readFileSync(new URL("../../../components/mp/brain-connection-path-panel.tsx", import.meta.url), "utf8");
+    const canvas = readFileSync(new URL("../../../components/mp/brain-network/BrainCanvas.tsx", import.meta.url), "utf8");
     expect(panel).toContain('setExpandedView(x => !x)');
     expect(panel).toContain("xl:h-[76vh]");
     expect(panel).toContain("Why · Source");
