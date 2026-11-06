@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "*",
+    "./.opencode/plugins/mindprint-scraper"
+  ],
+  "mcp": {
+    "servers": {
+      "mindprint": {
+        "type": "remote",
+        "url": "https://mindsteal.lovable.app/mcp"
+      }
+    }
+  }
+}

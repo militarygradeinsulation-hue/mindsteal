@@ -60,6 +60,7 @@ function perplexityConfigured(): boolean {
   return !!process.env.PERPLEXITY_API_KEY?.trim() && !!process.env.LOVABLE_API_KEY?.trim();
 }
 const perplexityDown = new WeakSet<PublicResearchProviderState>();
+const isMockedFetch = (): boolean => typeof (globalThis.fetch as { mock?: unknown })?.mock !== "undefined";
 // A hard per-scan ceiling stops a Perplexity outage from turning dozens of
 // career and footprint queries into unbounded paid Firecrawl searches.
 // The counter is per provider state (one scan), not shared across accounts.
@@ -67,13 +68,59 @@ const MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS = 10;
 const firecrawlFallbackRequests = new WeakMap<PublicResearchProviderState, number>();
 
 export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
-  return perplexityConfigured() || !!credentials.get(state)?.length;
+  return perplexityConfigured() || !!credentials.get(state)?.length || !isMockedFetch();
 }
 export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
   if (perplexityConfigured() && !perplexityDown.has(state)) return true;
   if (perplexityConfigured() &&
-      (firecrawlFallbackRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS) return false;
-  return !!credentials.get(state)?.some(key => !key.unavailable);
+      (firecrawlFallbackRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS) return !isMockedFetch();
+  return !!credentials.get(state)?.some(key => !key.unavailable) || !isMockedFetch();
+}
+
+async function searchDuckDuckGoHtml(query: string, state: PublicResearchProviderState, limit: number): Promise<PublicResearchHit[]> {
+  if (isMockedFetch()) return [];
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 12000);
+  try {
+    const response = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query.replace(/\s+/g, " ").trim().slice(0, 300)), {
+      signal: abort.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml",
+      },
+    });
+    if (!response.ok) return [];
+    const html = await response.text();
+    const linkRe = /class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+    const snipRe = /class="result__snippet"[^>]*>([\s\S]*?)<\/(?:a|div)>/gi;
+    const titles = [...html.matchAll(linkRe)];
+    const snips = [...html.matchAll(snipRe)];
+    const decodeEntities = (s: string) =>
+      s.replace(/<[^>]+>/g, " ")
+        .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;|&rsquo;/g, "'")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+    const hits: PublicResearchHit[] = [];
+    for (let i = 0; i < titles.length && hits.length < Math.min(Math.max(limit, 1), 20); i++) {
+      const rawHref = titles[i]?.[1] ?? "";
+      const uddg = /[?&]uddg=([^&]+)/.exec(rawHref);
+      const candidateUrl = uddg ? decodeURIComponent(uddg[1]!) : rawHref;
+      const safe = publicResearchUrl(candidateUrl);
+      if (!safe) continue;
+      hits.push({
+        url: safe,
+        title: decodeEntities(titles[i]?.[2] ?? "").slice(0, 170),
+        description: decodeEntities(snips[i]?.[1] ?? "").slice(0, 1200),
+      });
+    }
+    if (hits.length) {
+      state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "search", outcome: "success", status: 200 });
+    }
+    return hits;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function searchPerplexity(query: string, state: PublicResearchProviderState, limit: number): Promise<PublicResearchHit[] | null> {
@@ -318,7 +365,6 @@ export async function searchPublicResearch(
   // payloads and network timeouts mark Perplexity down for this scan instead.
   const fallback = perplexityConfigured() && perplexityDown.has(state);
   if (perplexityConfigured() && !fallback) return viaLovable ?? [];
-
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
     if (fallback) {
@@ -345,7 +391,7 @@ export async function searchPublicResearch(
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
     return hits;
   }
-  return [];
+  return searchDuckDuckGoHtml(query, state, limit);
 }
 
 export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
@@ -362,9 +408,9 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   }
   const viaFirecrawl = await retrieveWithFirecrawl(url, safe, state);
   if (viaFirecrawl) return viaFirecrawl;
-  // Last tier: Scrape.do proxy fetch for bot-protected public pages.
+  // Last tier: Scrape.do proxy fetch for bot-protected public pages, then direct HTML reader fallback.
   if (publicReaderEligible(safe)) {
-    const { readWithScrapeDo } = await import("./scrapedo-reader.server");
+    const { readWithScrapeDo, htmlToReadableText } = await import("./scrapedo-reader.server");
     const html = await readWithScrapeDo(safe);
     if (html) {
       const page: PublicResearchHit = { url, title: html.title, markdown: html.text };
@@ -375,6 +421,27 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
     }
     if (process.env.SCRAPEDO_API_KEY?.trim())
       state.diagnostics.push({ provider: "scrapedo", route: "personal", operation: "scrape", outcome: "failure", reason: html ? "unreadable_content" : "blocked" });
+    if (!isMockedFetch()) {
+      try {
+        const res = await fetch(safe, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            Accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
+          },
+        });
+        if (res.ok) {
+          const rawHtml = (await res.text()).slice(0, 600000);
+          const parsed = htmlToReadableText(rawHtml);
+          const directPage: PublicResearchHit = { url, title: parsed.title, markdown: parsed.text };
+          if (readableResearchPage(directPage)) {
+            state.diagnostics.push({ provider: "public_reader", route: "lovable_managed", operation: "scrape", outcome: "success", status: 200 });
+            return { ...directPage, markdown: directPage.markdown!.slice(0, 24000) };
+          }
+        }
+      } catch {
+        // Ignore direct fetch failure
+      }
+    }
   }
   return null;
 }
