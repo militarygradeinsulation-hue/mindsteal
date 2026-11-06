@@ -149,6 +149,7 @@ export async function handleReportChat(request: Request): Promise<Response> {
   const reportId = typeof body.reportId === "string" ? body.reportId : "";
   const token = typeof body.token === "string" ? body.token : undefined;
   if (!scope || !isReportChatMode(body.mode) || !reportId) return response("Choose a valid report and question mode.", 400);
+  if (scope === "shared") return response("Shared Mindprint links are report-only. Questions and conversations stay private to the owner.", 403);
   const mode: ReportChatMode = body.mode;
   const mindset = body.mindset === "subject" ? "subject" : "joseph";
   const councilRoles = validCouncilRoles(body.councilRoles);
