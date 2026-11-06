@@ -37,6 +37,7 @@ import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { PersonGoldenReportConnections } from "@/components/mp/person-golden-report-connections";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
+import { SellToThemPanel } from "@/components/mp/sell-to-them-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
   validateSearch: (input: Record<string, unknown>): { view?: "brain" } => ({ view: input.view === "brain" ? "brain" : undefined }),
@@ -171,6 +172,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <SellToThemPanel mp={mp} model={m} />
         <ResearchReadinessPanel mp={mp} />
         <div className="ms-profile-research-actions mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <button className={cn(btnPrimary, "justify-center")} disabled={researching} onClick={() => void rescan()}>
