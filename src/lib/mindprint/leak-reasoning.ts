@@ -9,6 +9,9 @@ export type LeakReasoningItem = {
   issue: string;
   documentedFinding: string;
   financialExposure?: string;
+  /** Financial range is supplied by the report, not inferred or verified. */
+  estimatedLow?: number;
+  estimatedHigh?: number;
   evidence: Array<{ id: string; excerpt: string; source: string; url?: string; sharedTerms: string[]; confidence: number }>;
   reportEvidence: string[];
   blindSpots: string[];
@@ -73,7 +76,7 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
         id: report.id + ":" + c.key, reportId: report.id,
         reportName: report.fileName, company: report.companyName || mp.subject.company,
         issue: clean(c.title, 200), documentedFinding: clean(c.summary, 1600),
-        ...(c.low !== undefined || c.high !== undefined ? { financialExposure: [c.low, c.high].filter((x): x is number => x !== undefined).map(money).join(" – ") + " (report estimate, unverified)" } : {}),
+        ...(c.low !== undefined || c.high !== undefined ? { ...(c.low !== undefined ? { estimatedLow: c.low } : {}), ...(c.high !== undefined ? { estimatedHigh: c.high } : {}), financialExposure: [c.low, c.high].filter((x): x is number => x !== undefined).map(money).join(" – ") + " (report estimate, unverified)" } : {}),
         evidence: matches.map(({source,sharedTerms}) => ({
           id: source.id, source: source.sourceName, url: source.sourceUrl,
           excerpt: clean(source.rawExcerpt, 650), sharedTerms,
