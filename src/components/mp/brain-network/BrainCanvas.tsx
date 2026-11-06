@@ -1263,8 +1263,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                   lbl.isFilteredOut ? 'opacity-20' : 'opacity-100'
                 } ${isHighlighted ? 'z-30' : 'z-10'}`}
                 onClick={() => onSelectNode(nodeObj)}
-                onMouseEnter={() => { hoveredNodeRef.current = lbl.id; setHoveredNodeId(lbl.id); }}
-                onMouseLeave={() => { hoveredNodeRef.current = null; setHoveredNodeId(null); }}
+                onMouseEnter={() => setHoveredNodeId(lbl.id)}
+                onMouseLeave={() => setHoveredNodeId(null)}
               >
                 {lbl.isCore ? (
                   /* Iconic Double-Ring "Thinking Core" Marker with Burnt Orange Area & Line */
