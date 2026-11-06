@@ -77,29 +77,28 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
 
   model.thinking.filter(x => x.claim.evidence.length).slice(0, 9)
     .forEach(x => fromClaim("thinking", x.key, x.label, x.claim,
-      "Evidence of " + x.label.toLowerCase() + " thinking appears in the cited professional language."));
+      x.claim.statement));
   model.spectrum.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("communication", x.key, x.claim.label, x.claim,
-      "Communication style: " + x.claim.statement));
+      x.claim.statement));
   model.leadership.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("leadership", x.key, x.label, x.claim,
-      "Leadership signal: " + x.claim.statement));
+      x.claim.statement));
   model.risk.filter(x => x.claim.evidence.length).slice(0, 5)
-    .forEach(x => fromClaim("risk", x.key, x.label, x.claim, x.description +
-      "."));
+    .forEach(x => fromClaim("risk", x.key, x.label, x.claim, x.claim.statement + (x.description ? " " + x.description : "")));
   model.proof.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("proof", x.key, x.label, x.claim,
-      "Proof-related signal: " + x.claim.statement));
+      x.claim.statement));
   model.trust.filter(x => x.claim.evidence.length).slice(0, 8)
     .forEach(x => fromClaim("trust", x.key, x.label, x.claim,
-      "Trust signal: " + x.claim.statement));
+      x.claim.statement));
   model.decisionTraits.filter(x => x.claim.evidence.length && x.value !== "Unclear" && x.value !== "Not observed")
     .slice(0, 6).forEach((x, i) =>
       fromClaim("decisions", String(i) + ":" + x.label, x.label + ": " + x.value, x.claim,
-        "Decision style: " + x.claim.statement));
+        x.claim.statement));
   model.priorities.filter(x => x.evidence.length).slice(0, 5)
     .forEach(x => fromClaim("drivers", x.key, x.label, x,
-      "Expressed priority: " + x.statement));
+      x.statement));
   (mp.dossier?.psychology.motivators ?? []).slice(0, 5)
     .forEach((x, i) => fromTrait("drivers", "motivation:" + i, x));
   (mp.dossier?.psychology.decisionStyle ?? []).slice(0, 5)
@@ -113,7 +112,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     !/health|trauma|diagnos|religion|politic|sex life|family status|ethnic|sexual orientation|vulnerability/i.test(f.category + " " + f.claim))
     .filter(f => new Set(citationsFromDossier(f.supporting).map(sourceKey)).size >= 2)
     .slice(0, 6).forEach((f, i) => make("hypotheses", "cited-inference:" + i, f.category,
-      f.claim + (f.reasoning ? " " + f.reasoning : ""),
+      f.claim + (f.reasoning ? " Why: " + f.reasoning : ""),
       citationsFromDossier(f.supporting), Math.min(65, f.probability), f.wouldChangeIf));
   model.timing.filter(c => c.evidence.length).slice(0, 5)
     .forEach(c => fromClaim("situations", c.key, c.label,
@@ -123,7 +122,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   // treating hypothetical friction as a confirmed problem.
   model.friction.filter(x => x.claim.evidence.length).slice(0, 5)
     .forEach((x, i) => fromClaim("friction", "observed:" + i, x.label, x.claim,
-      "Communication friction: " + x.why + (x.alternative ? " Alternative approach: " + x.alternative : "")));
+      "Communication contrast: " + x.why + (x.alternative ? " Alternative reading: " + x.alternative : "")));
   model.contradictions.filter(x => x.claim.evidence.length).slice(0, 4)
     .forEach((x, i) => fromClaim("friction", "contrast:" + i,
       "Stated vs observed: " + x.stated, x.claim,
@@ -157,8 +156,8 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   details[rootId] = {
     id: rootId, layer: "root", label: "Thinking Core",
     interpretation: strongest.length
-      ? "Leading observed styles: " + strongest.map(x => x.label).join(", ") + ". Select a node to see why and its source."
-      : "Add a professional interview, article, writing sample or transcript to populate the Brain.",
+      ? "Leading cited themes: " + strongest.map(x => x.label).join(", ") + ". Select a pattern to see why it appears and which sources support it."
+      : "No cited thinking patterns yet.",
     evidenceCount: selected.reduce((sum, item) => sum + item.evidenceCount, 0),
     sourceCount: new Set(selected.flatMap(item => item.citations.map(sourceKey))).size,
     confidence: null, citations: [],
