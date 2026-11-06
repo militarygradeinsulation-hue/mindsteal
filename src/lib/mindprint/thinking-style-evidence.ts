@@ -25,7 +25,7 @@ function editorialCitation(e: EvidenceRecord, mp: Mindprint): boolean {
   if (e.observationType !== "user_provided") {
     const name = tidy(mp.subject.name).replace(/\s*\(.*$/, "");
     const words = name.split(/\s+/).filter(x => x.length >= 4);
-    if (words.length && !words.some(word => new RegExp("\\b" + word.replace(/[.*+?^$\{\}()|[\]\\]/g, "\\const tidy = (s: string) => (s || "").replace(/\s+/g, " ").trim();") + "\\b", "i").test(excerpt))) return false;
+    if (words.length && !words.some(word => excerpt.toLowerCase().includes(word.toLowerCase()))) return false;
   }
   return true;
 }
