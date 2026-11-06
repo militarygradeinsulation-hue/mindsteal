@@ -3,11 +3,11 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { brainWheelDistance } from '@/lib/mindprint/brain-network/brain-wheel';
-import { spreadBrainNodePositions } from '@/lib/mindprint/brain-network/brain-node-spread';
 import { Plus, Minus, Maximize2, Eye, EyeOff, Compass, Activity } from 'lucide-react';
 import { MindprintNode, MindprintProfile, BrainVisualStyle } from '@/lib/mindprint/brain-network/types';
 import {
   generateAnatomicalBrainNetwork,
+  fitNodeToBrainAnatomy,
 } from '@/lib/mindprint/brain-network/brainGeometry';
 
 interface BrainCanvasProps {
@@ -141,8 +141,40 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   };
 
   const [showLabels, setShowLabels] = useState<boolean>(true);
+  const [showAllLabels, setShowAllLabels] = useState(false);
+  const showAllLabelsRef = useRef(showAllLabels);
+  showAllLabelsRef.current = showAllLabels;
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const hoveredNodeIdRef = useRef<string | null>(null);
+  const hoverClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [projectedLabels, setProjectedLabels] = useState<ProjectedLabel[]>([]);
+
+  // Hover should never rebuild the anatomical mesh or all synaptic links.
+  const setHoverNode = (id: string | null) => {
+    if (hoverClearTimerRef.current !== null) {
+      clearTimeout(hoverClearTimerRef.current);
+      hoverClearTimerRef.current = null;
+    }
+    if (hoveredNodeIdRef.current === id) return;
+    hoveredNodeIdRef.current = id;
+    setHoveredNodeId(id);
+  };
+  const scheduleHoverClear = () => {
+    if (hoverClearTimerRef.current !== null) clearTimeout(hoverClearTimerRef.current);
+    hoverClearTimerRef.current = setTimeout(() => {
+      hoverClearTimerRef.current = null;
+      if (hoveredNodeIdRef.current !== null) {
+        hoveredNodeIdRef.current = null;
+        setHoveredNodeId(null);
+      }
+    }, 110);
+  };
+  const connectionLinesRef = useRef<Array<{
+    from: string; to: string; material: THREE.LineBasicMaterial;
+    baseColor: number; baseOpacity: number;
+  }>>([]);
+  const priorHoveredNodeRef = useRef<string | null>(null);
+  const nodeById = useMemo(() => new Map(profile.nodes.map(n => [n.id, n])), [profile]);
 
   // Mutable refs for animation loop access without re-mounting WebGL
   const autoRotateRef = useRef(autoRotate);
@@ -177,9 +209,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     let highestScore = -1;
     let topNode: MindprintNode | null = null;
 
-    const distributedPositions = spreadBrainNodePositions(profile.nodes);
     profile.nodes.forEach((node) => {
-      const fitted = distributedPositions.get(node.id) ?? new THREE.Vector3(node.x, node.y, node.z);
+      const fitted = fitNodeToBrainAnatomy(node.x, node.y, node.z);
       posMap.set(node.id, fitted);
 
       const citNorm = (node.citations || 1) / maxCitations;
@@ -342,6 +373,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const mouse = new THREE.Vector2();
     let downX = 0;
     let downY = 0;
+    let pointerFrame = 0;
+    let latestPointer: { x: number; y: number } | null = null;
 
     const handlePointerDown = (e: PointerEvent) => {
       downX = e.clientX;
@@ -368,55 +401,69 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       }
     };
 
-    const handlePointerMove = (e: PointerEvent) => {
+    // Throttle raycasting to a single pass per animation frame. Labels can
+    // briefly leave and reenter under the pointer without flickering.
+    const inspectPointer = () => {
+      pointerFrame = 0;
+      if (!latestPointer) return;
       const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
+      if (!rect.width || !rect.height) return;
+      mouse.x = ((latestPointer.x - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((latestPointer.y - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
-      const meshes = Array.from(nodeMeshesRef.current.values());
-      const intersects = raycaster.intersectObjects(meshes, false);
-
-      if (intersects.length > 0) {
-        const hitMesh = intersects[0].object as THREE.Mesh;
-        setHoveredNodeId(hitMesh.userData.nodeId || null);
-        renderer.domElement.style.cursor = 'pointer';
-      } else {
-        setHoveredNodeId(null);
-        renderer.domElement.style.cursor = 'grab';
+      const intersects = raycaster.intersectObjects(
+        Array.from(nodeMeshesRef.current.values()), false,
+      );
+      const nodeId = intersects.length ? (intersects[0].object as THREE.Mesh).userData.nodeId as string : null;
+      if (nodeId) setHoverNode(nodeId);
+      else scheduleHoverClear();
+      renderer.domElement.style.cursor = nodeId ? 'pointer' : 'grab';
+    };
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.buttons !== 0) {
+        scheduleHoverClear();
+        return;
       }
+      latestPointer = { x: e.clientX, y: e.clientY };
+      if (!pointerFrame) pointerFrame = requestAnimationFrame(inspectPointer);
+    };
+    const handlePointerLeave = () => {
+      latestPointer = null;
+      scheduleHoverClear();
     };
 
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
 
     const handleResize = () => {
       if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
-      if (w < 1 || h < 1) return;
+      if (!w || !h) return;
       cameraRef.current.aspect = w / h;
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
-    // Fullscreen and responsive sidebar changes resize the container without
-    // always firing a window resize event. Track the element itself.
-    const containerSizeObserver = typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver(() => handleResize()) : null;
-    containerSizeObserver?.observe(container);
     window.addEventListener('resize', handleResize);
+    // Expanding the Brain changes its container width without firing a window
+    // resize event. Refit WebGL to the element itself.
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(handleResize) : null;
+    if (container) resizeObserver?.observe(container);
 
     const projVec = new THREE.Vector3();
     let frameId = 0;
     const clock = new THREE.Clock();
-    let labelFrameCounter = 0;
+    let lastLabelUpdate = -1;
 
     const animate = () => {
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
 
-      if (autoRotateRef.current && brainRootRef.current) {
+      // Freeze rotation on hover so labels do not slide out from under the pointer.
+      if (autoRotateRef.current && !hoveredNodeIdRef.current && brainRootRef.current) {
         brainRootRef.current.rotation.y += delta * 0.14;
       }
 
@@ -443,8 +490,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       renderer.render(scene, camera);
 
       // Update projected 2D coordinates for Mindprint node labels
-      labelFrameCounter++;
-      if (labelFrameCounter % (isSoftwareGl ? 2 : 1) === 0 && containerRef.current) {
+      // Keep WebGL smooth at its native frame rate; reconcile 80+ HTML labels
+      // at a lower frequency to prevent pointer jitter and React churn.
+      if (elapsed - lastLabelUpdate >= (isSoftwareGl ? 0.10 : 0.05) && containerRef.current) {
+        lastLabelUpdate = elapsed;
         const w = containerRef.current.clientWidth;
         const h = containerRef.current.clientHeight;
         const curProfile = profileRef.current;
@@ -480,23 +529,33 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
             visible: projVec.z < 1.0 && sx > 20 && sx < w - 20 && sy > 40 && sy < h - 40,
           });
         });
-        // Keep every 3D dot clickable. Show only well-spaced callout labels so
-        // dense scans do not cover the anatomy with overlapping text boxes.
-        const ranked = nextLabels.filter(lbl => lbl.visible).sort((a, b) =>
-          Number(b.isSelected) - Number(a.isSelected) ||
-          Number(b.isCore) - Number(a.isCore) ||
-          Number(b.isConnected) - Number(a.isConnected) ||
-          Number(a.isFilteredOut) - Number(b.isFilteredOut) ||
-          b.activityScore - a.activityScore || a.id.localeCompare(b.id));
-        const spaced: ProjectedLabel[] = [];
-        const maxLabels = Math.max(8, Math.min(36, Math.floor(w * h / 10500)));
-        for (const candidate of ranked) {
-          if (spaced.length >= maxLabels && !candidate.isCore && !candidate.isSelected) continue;
-          const conflicts = spaced.some(existing =>
-            Math.abs(existing.x - candidate.x) < 118 && Math.abs(existing.y - candidate.y) < 62);
-          if (!conflicts || candidate.isCore || candidate.isSelected) spaced.push(candidate);
+        if (!showAllLabelsRef.current) {
+          // Prioritize the inspected node and the thinking core, then keep a
+          // readable sample of labels. All other 3D dots stay visible/clickable.
+          const ordered = nextLabels.filter(item => item.visible).sort((a, b) => {
+            const priority = (item: ProjectedLabel) =>
+              (item.id === hoveredNodeIdRef.current ? 100 : 0) +
+              (item.isSelected ? 80 : 0) + (item.isCore ? 60 : 0) +
+              (item.isConnected ? 20 : 0) + (item.isFilteredOut ? -30 : 0) +
+              item.activityScore * 10;
+            return priority(b) - priority(a) || a.id.localeCompare(b.id);
+          });
+          const placed: Array<{ x: number; y: number; halfWidth: number }> = [];
+          const visible = new Set<string>();
+          const limit = Math.max(7, Math.min(34, Math.floor((w * h) / 26000)));
+          for (const item of ordered) {
+            const important = item.isCore || item.isSelected || item.id === hoveredNodeIdRef.current;
+            const halfWidth = Math.min(115, Math.max(46, item.label.length * 3.6 + 14));
+            const overlapping = placed.some(prev =>
+              Math.abs(prev.x - item.x) < prev.halfWidth + halfWidth + 15 &&
+              Math.abs(prev.y - item.y) < 46);
+            if (!important && (overlapping || visible.size >= limit)) continue;
+            visible.add(item.id);
+            placed.push({ x: item.x, y: item.y, halfWidth });
+          }
+          for (const label of nextLabels) label.visible = label.visible && visible.has(label.id);
         }
-        setProjectedLabels(spaced);
+        setProjectedLabels(nextLabels);
       }
 
       frameId = requestAnimationFrame(animate);
@@ -506,12 +565,15 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
-      containerSizeObserver?.disconnect();
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
+      if (pointerFrame) cancelAnimationFrame(pointerFrame);
+      if (hoverClearTimerRef.current !== null) clearTimeout(hoverClearTimerRef.current);
       renderer.dispose();
       if (container) {
         container.innerHTML = '';
@@ -544,7 +606,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     const tmpColor = new THREE.Color();
 
-    const activeFocusId = hoveredNodeId || selectedNode?.id || null;
+    const activeFocusId = selectedNode?.id || null;
     const activeFocusPos = activeFocusId
       ? anatomicalNodePositions.get(activeFocusId) || null
       : null;
@@ -775,7 +837,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     visualStyle,
     isHeatmapActive,
     evaluateNeuralHeatAtPoint,
-    hoveredNodeId,
     selectedNode,
     anatomicalNodePositions,
   ]);
@@ -798,6 +859,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       }
     }
     nodeMeshesRef.current.clear();
+    connectionLinesRef.current = [];
     pulseCurvesRef.current = [];
     pulsePointsRef.current = null;
 
@@ -811,8 +873,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const activityScore = nodeActivityMap.get(node.id) ?? 0.5;
       const isCore = node.significance === 'Core';
       const isSelected = selectedNode?.id === node.id;
-      const isHovered = hoveredNodeId === node.id;
-      const isActiveTarget = isSelected || isHovered;
+      const isActiveTarget = isSelected;
       const isConnected =
         Boolean(selectedNode) &&
         (selectedNode!.connections.includes(node.id) ||
@@ -853,7 +914,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
       const sphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
       sphereMesh.position.copy(pos);
-      sphereMesh.userData = { nodeId: node.id, activityScore };
+      sphereMesh.userData = { nodeId: node.id, activityScore, baseColor: nodeHex };
       mindprintGroup.add(sphereMesh);
       nodeMeshesRef.current.set(node.id, sphereMesh);
 
@@ -921,9 +982,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         const isContextLink = (node.connectionKinds?.[targetId] ?? targetNode?.connectionKinds?.[node.id]) === 'same_source';
         const isHighlighted =
           selectedNode && (selectedNode.id === node.id || selectedNode.id === targetId);
-        const isHoveredLink =
-          hoveredNodeId && (hoveredNodeId === node.id || hoveredNodeId === targetId);
-        const isFocusLink = Boolean(isHighlighted || isHoveredLink);
+        const isFocusLink = Boolean(isHighlighted);
 
         const lineGeo = new THREE.BufferGeometry().setFromPoints([startPos, endPos]);
 
@@ -953,6 +1012,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           const line = new THREE.Line(lineGeo, dashMat);
           line.computeLineDistances();
           mindprintGroup.add(line);
+          connectionLinesRef.current.push({
+            from: node.id, to: targetId, material: dashMat,
+            baseColor: dashMat.color.getHex(), baseOpacity: dashMat.opacity,
+          });
         } else {
           const solidMat = new THREE.LineBasicMaterial({
             color: linkColorHex,
@@ -967,6 +1030,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           });
           const line = new THREE.Line(lineGeo, solidMat);
           mindprintGroup.add(line);
+          connectionLinesRef.current.push({
+            from: node.id, to: targetId, material: solidMat,
+            baseColor: solidMat.color.getHex(), baseOpacity: solidMat.opacity,
+          });
         }
 
         // Register animated synaptic signal pulses along active pathways
@@ -986,7 +1053,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const pulseGeo = new THREE.BufferGeometry();
       pulseGeo.setAttribute('position', new THREE.Float32BufferAttribute(pulseStarts, 3));
       const pulseMat = new THREE.PointsMaterial({
-        color: hoveredNodeId || selectedNode ? BURNT_ORANGE_HEX : isHeatmapActive ? 0xfef08a : isLight ? 0x000000 : 0xffffff,
+        color: selectedNode ? BURNT_ORANGE_HEX : isHeatmapActive ? 0xfef08a : isLight ? 0x000000 : 0xffffff,
         size: 0.075,
         transparent: true,
         opacity: 0.95,
@@ -1001,10 +1068,31 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     nodeActivityMap,
     activeCategory,
     selectedNode,
-    hoveredNodeId,
     visualStyle,
     isHeatmapActive,
   ]);
+
+  // Highlight only existing GPU materials. No geometry disposal/rebuild on
+  // hover, even when the scene contains dozens of nodes and paths.
+  useEffect(() => {
+    const changed = new Set([priorHoveredNodeRef.current, hoveredNodeId]);
+    for (const id of changed) {
+      if (!id) continue;
+      const mesh = nodeMeshesRef.current.get(id);
+      if (!mesh) continue;
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      const hover = hoveredNodeId === id;
+      material.color.setHex(hover ? 0xea580c : mesh.userData.baseColor as number);
+      mesh.scale.setScalar(hover ? 1.25 : 1);
+    }
+    for (const link of connectionLinesRef.current) {
+      const focus = hoveredNodeId !== null &&
+        (link.from === hoveredNodeId || link.to === hoveredNodeId);
+      link.material.color.setHex(focus ? 0xea580c : link.baseColor);
+      link.material.opacity = focus ? 0.94 : link.baseOpacity;
+    }
+    priorHoveredNodeRef.current = hoveredNodeId;
+  }, [hoveredNodeId, profile, selectedNode, activeCategory, visualStyle, isHeatmapActive]);
 
   // 4. Camera controls: Zoom / Fit Graph / Reset
   useEffect(() => {
@@ -1155,6 +1243,19 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         </div>
 
         <button
+          onClick={() => setShowAllLabels(value => !value)}
+          title={showAllLabels ? "Reduce overlapping labels" : "Show every node label"}
+          aria-pressed={showAllLabels}
+          className={`px-2.5 h-8 flex items-center space-x-1.5 border text-xs transition-colors ${
+            isLight
+              ? 'bg-white/90 border-zinc-300 text-zinc-900 hover:bg-zinc-100'
+              : 'bg-zinc-950/90 border-white/15 text-zinc-200 hover:border-white/50 hover:text-white'
+          }`}
+        >
+          <span>{showAllLabels ? 'All labels' : 'Spaced labels'}</span>
+        </button>
+
+        <button
           onClick={() => setShowLabels(!showLabels)}
           className={`px-2.5 h-8 flex items-center space-x-1.5 border text-xs transition-colors ${
             isLight
@@ -1212,7 +1313,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
           {projectedLabels.map((lbl) => {
             if (!lbl.visible) return null;
-            const nodeObj = profile.nodes.find((n) => n.id === lbl.id);
+            const nodeObj = nodeById.get(lbl.id);
             if (!nodeObj) return null;
 
             const isHovered = hoveredNodeId === lbl.id;
@@ -1238,8 +1339,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                   lbl.isFilteredOut ? 'opacity-20' : 'opacity-100'
                 } ${isHighlighted ? 'z-30' : 'z-10'}`}
                 onClick={() => onSelectNode(nodeObj)}
-                onMouseEnter={() => setHoveredNodeId(lbl.id)}
-                onMouseLeave={() => setHoveredNodeId(null)}
+                onMouseEnter={() => setHoverNode(lbl.id)}
+                onMouseLeave={scheduleHoverClear}
               >
                 {lbl.isCore ? (
                   /* Iconic Double-Ring "Thinking Core" Marker with Burnt Orange Area & Line */
