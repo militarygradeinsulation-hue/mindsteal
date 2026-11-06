@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Eye, FileText, Link2, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { LeakReasoningItem } from "@/lib/mindprint/leak-reasoning";
+import { LeakReasoningVisuals } from "@/components/mp/leak-reasoning-visuals";
 
 const CARD = "border border-line bg-panel-2 p-3 sm:p-4";
 const TAG = "font-mono text-[10px] uppercase tracking-[.12em] text-fg-muted";
@@ -67,6 +68,7 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
         </ul>
       </div>
     </div>
+    <LeakReasoningVisuals items={items} selectedId={chosen?.id ?? null} onSelect={id => { setView("all"); setSelected(id); }} />
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter leak reasoning issues">
       {[
         {key:"all",text:"All issues",count:items.length},
