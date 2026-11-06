@@ -198,7 +198,22 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
     } catch { /* A missing optional account session must not block gate-only users. */ }
     return headers;
-  }, body: () => ({ contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name, mindset: mindsetRef.current, autoCouncil: councilRef.current && autoCouncilRef.current, councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
+  }, body: () => ({ contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name,
+    goldenReports: (getState().companyWorkspaces || []).flatMap(w => (w.goldenReports || [])
+      .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id))
+      .map(report => ({
+        id: report.id, linkedMindprintId: mp.id, name: report.fileName, company: w.name,
+        executiveSummary: report.executiveSummary.slice(0, 900),
+        findings: report.findings.slice(0, 14).map(f => ({
+          title: f.title.slice(0, 150), summary: f.summary.slice(0, 550),
+          verified: f.verified, evidence: f.evidence.slice(0, 3).map(x => x.slice(0, 250)),
+        })),
+        leaks: report.leaks.slice(0, 8).map(l => ({
+          name: l.name.slice(0, 150), rootCause: (l.rootCause || "").slice(0, 500),
+          annualLow: l.annualLow, annualHigh: l.annualHigh,
+        })),
+      }))).slice(0, 4),
+    mindset: mindsetRef.current, autoCouncil: councilRef.current && autoCouncilRef.current, councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
     const ask = [...all].reverse().find((m) => m.role === "user");
