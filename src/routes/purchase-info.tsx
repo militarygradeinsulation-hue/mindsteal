@@ -7,9 +7,9 @@ import { PUBLIC_ORIGIN, AETHERIS_SITE } from "@/lib/mindprint/public-seo";
 export const Route = createFileRoute("/purchase-info")({
   head: () => ({
     meta: [
-      { title: "$20 Mindprint Report | Payment & Email Delivery" },
-      { name: "description", content: "Details of the one-time $20 Mindprint full-report purchase: evidence eligibility, secure Stripe checkout, automatic Resend delivery and support." },
-      { property: "og:title", content: "Mindprint Full Report | $20 One-Time" },
+      { title: "Mindprint Full $49 / Intel $99 Reports | Payment & Email Delivery" },
+      { name: "description", content: "Details of the one-time $49 Full or $99 Intel Mindprint report purchase: evidence eligibility, secure Stripe checkout, automatic Resend delivery and support." },
+      { property: "og:title", content: "Mindprint Full $49 / Intel $99 One-Time" },
       { property: "og:description", content: "Review evidence eligibility, secure checkout and how the full Mindprint report reaches your inbox." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/purchase-info" },
       { property: "og:type", content: "article" },
@@ -27,7 +27,7 @@ function PurchaseInformation() {
       <main className="mx-auto max-w-4xl px-5 py-12 md:py-16">
         <div className="ms-stencil-label">MINDPRINT / PURCHASE INFORMATION</div>
         <h1 className="ms-stencil-heading mt-5 text-4xl md:text-5xl">One report. One payment.</h1>
-        <p className="mt-4 max-w-2xl text-sm leading-8 text-fg-muted">Mindprint offers a free professional preview. A full report is available for <strong className="text-white">$20 USD, one time</strong>, only when sufficient evidence is present and checkout is operational. No subscription is included.</p>
+        <p className="mt-4 max-w-2xl text-sm leading-8 text-fg-muted">Mindprint offers a free professional preview. A full report is available for <strong className="text-white">$49 USD for Full or $99 USD for Intel, one time</strong>, only when sufficient evidence is present and checkout is operational. No subscription is included.</p>
         <div className="mt-9 space-y-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)]">
           {[
             ["1. Review the preview", "Source coverage and missing information are shown before a purchase. A limited-evidence scan cannot be purchased as a full report."],
