@@ -98,6 +98,10 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
         src.observationType === "inferred") continue;
     const sentences = splitSentences(src.text);
     for (const sentence of sentences) {
+      // Contact-card metadata is useful for identity, not authored behavior.
+      // E.g. "Name: QA Test" previously activated the "pilot/test" rule
+      // and was falsely cited as evidence of decision-making style.
+      if (/^(?:name|full name|title|job title|role|company|employer|organization|organisation|location|email|e-mail|phone|telephone|mobile|contact|linkedin(?: url| profile)?|website|profile url|connections?|followers?)\s*:/i.test(sentence)) continue;
       const hits = RULES.filter((r) => r.re.test(sentence));
       if (!hits.length) continue;
       const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));
