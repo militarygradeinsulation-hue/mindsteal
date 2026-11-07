@@ -38,7 +38,8 @@ describe("public Mindprint scanner content integrity", () => {
     expect(namesCompatibleForPublicScan("Jane Example", "Jane Example")).toBe(true);
     expect(namesCompatibleForPublicScan("J. Example", "Dr. Jane Example")).toBe(true);
     expect(namesCompatibleForPublicScan("Jane Example", "Jane Different")).toBe(false);
-    expect(namesCompatibleForPublicScan("Jane Example", "John Example")).toBe(true); // Same initial and surname: URL corroboration is also required.
+    expect(namesCompatibleForPublicScan("Jane Example", "John Example")).toBe(false);
+    expect(namesCompatibleForPublicScan("Joe Toney", "Joseph Toney")).toBe(true);
     expect(namesCompatibleForPublicScan("Jane Example", "Megan Example")).toBe(false);
   });
 
