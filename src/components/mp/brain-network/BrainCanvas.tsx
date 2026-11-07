@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { brainWheelDistance } from '@/lib/mindprint/brain-network/brain-wheel';
+import { Button } from '@/components/ui/button';
 import { spreadBrainNodePositions } from '@/lib/mindprint/brain-network/brain-node-spread';
 import { Plus, Minus, Maximize2, Eye, EyeOff, Compass, Activity } from 'lucide-react';
 import { MindprintNode, MindprintProfile, BrainVisualStyle } from '@/lib/mindprint/brain-network/types';
@@ -20,6 +21,7 @@ interface BrainCanvasProps {
   resetCameraTrigger: number;
   heatmapMode?: boolean;
   onToggleHeatmap?: () => void;
+  presentationMode?: boolean;
 }
 
 interface ProjectedLabel {
@@ -111,6 +113,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   resetCameraTrigger,
   heatmapMode: externalHeatmapMode,
   onToggleHeatmap,
+  presentationMode = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const interactionSurfaceRef = useRef<HTMLDivElement>(null);
@@ -148,6 +151,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
   // Mutable refs for animation loop access without re-mounting WebGL
   const autoRotateRef = useRef(autoRotate);
+  const reducedMotionRef = useRef(false);
   autoRotateRef.current = autoRotate;
   const profileRef = useRef(profile);
   profileRef.current = profile;
@@ -261,6 +265,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionRef.current = motionPreference.matches;
+    const updateMotion = () => { reducedMotionRef.current = motionPreference.matches; };
+    motionPreference.addEventListener('change', updateMotion);
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
@@ -440,12 +448,12 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
 
-      if (autoRotateRef.current && brainRootRef.current) {
+      if (autoRotateRef.current && !reducedMotionRef.current && brainRootRef.current) {
         brainRootRef.current.rotation.y += delta * 0.14;
       }
 
       // Animate synaptic pulse particles traveling along active Mindprint connections
-      if (pulsePointsRef.current && pulseCurvesRef.current.length > 0) {
+      if (!reducedMotionRef.current && pulsePointsRef.current && pulseCurvesRef.current.length > 0) {
         const posAttr = pulsePointsRef.current.geometry.getAttribute(
           'position'
         ) as THREE.BufferAttribute;
@@ -530,6 +538,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
+      motionPreference.removeEventListener('change', updateMotion);
       containerSizeObserver?.disconnect();
       window.removeEventListener('resize', handleResize);
       wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
@@ -1090,7 +1099,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       />
 
       {/* Top-Left Mindprint Graph Toolbar (+ / - / Fit graph / Toggle Heatmap / View Angles / Labels toggle) */}
-      <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 font-mono">
+      {!presentationMode && <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 font-mono">
         <button
           onClick={() => handleZoom(0.84)}
           title="Zoom In"
@@ -1190,10 +1199,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           {showLabels ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
           <span className="hidden md:inline">{showLabels ? 'Node Labels' : 'Pure Brain'}</span>
         </button>
-      </div>
+      </div>}
 
       {/* Neural Activity Heatmap Scale Legend Overlay (Visible when Heatmap Mode is ON) */}
-      {isHeatmapActive && (
+      {!presentationMode && isHeatmapActive && (
         <div
           className={`absolute bottom-3 left-3 z-20 p-3 border font-mono text-xs space-y-2 ${
             isLight
@@ -1233,7 +1242,20 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       )}
 
       {/* Projected 3D Mindprint Node Labels with Burnt-Orange Highlight Zone & Callout Leader Line */}
-      {showLabels && (
+      {presentationMode && <div className="absolute bottom-3 right-3 z-20 flex gap-2">
+        <Button variant="secondary" size="icon" title="Zoom in" aria-label="Zoom in" onClick={() => handleZoom(0.84)}><Plus/></Button>
+        <Button variant="secondary" size="icon" title="Zoom out" aria-label="Zoom out" onClick={() => handleZoom(1.18)}><Minus/></Button>
+        <Button variant="secondary" size="icon" title="Reset view" aria-label="Reset brain view" onClick={handleFitGraph}><Maximize2/></Button>
+      </div>}
+      {presentationMode ? <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
+        {projectedLabels.map(label => <Button key={label.id} variant="secondary" size="sm"
+          aria-label={"Focus " + label.label} aria-pressed={label.isSelected}
+          className={"brain-editorial-node pointer-events-auto absolute border text-xs normal-case tracking-normal " + (label.isSelected ? "border-primary text-primary" : "border-line")}
+          style={{ left: label.x, top: label.y }}
+          onClick={() => { const node = profile.nodes.find(n => n.id === label.id); if (node) onSelectNode(node); }}>
+          {label.label}
+        </Button>)}
+      </div> : showLabels && (
         <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
           {projectedLabels.map((lbl) => {
             if (!lbl.visible) return null;
