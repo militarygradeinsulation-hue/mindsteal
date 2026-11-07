@@ -16,12 +16,18 @@ export function spreadBrainNodePositions(nodes: MindprintNode[]): Map<string, TH
   for (let i = 0; i < ordered.length; i++) {
     if (ordered[i].significance === "Core") continue;
     const side = visualIndex % 2 === 0 ? -1 : 1;
-    const column = Math.floor(visualIndex / 2) % 5;
-    const row = Math.floor(visualIndex / 10) % 5;
-    const x = side * (0.52 + column * 0.23);
-    const y = (-0.78 + row * 0.39) * 0.76 + points[i].y * 0.24;
-    const z = 0.48 + (visualIndex % 5) * 0.12;
-    points[i].copy(fitNodeToBrainAnatomy(x, y, z));
+    const column = Math.floor(visualIndex / 2) % 4;
+    const row = Math.floor(visualIndex / 8) % 6;
+    const x = side * (0.60 + column * 0.31);
+    const y = -0.72 + row * 0.31;
+    // Place both halves on the camera-facing cortical surface. Previously
+    // many left-side dots were buried behind the wireframe and invisible.
+    const z = 1.34;
+    const p = fitNodeToBrainAnatomy(x, y, z);
+    p.x = x;
+    p.y = y;
+    p.z = Math.max(1.04, p.z);
+    points[i].copy(p);
     visualIndex++;
   }
   const original = points.map(p => p.clone());
@@ -53,7 +59,8 @@ export function spreadBrainNodePositions(nodes: MindprintNode[]): Map<string, TH
       points[i].x = THREE.MathUtils.clamp(points[i].x, -1.98, 1.98);
       points[i].y = THREE.MathUtils.clamp(points[i].y, -1.27, 1.44);
       points[i].z = THREE.MathUtils.clamp(points[i].z, -1.21, 1.21);
-      points[i].copy(fitNodeToBrainAnatomy(points[i].x, points[i].y, points[i].z));
+      // Keep the deliberately front-facing nodes visible on both sides.
+      points[i].z = Math.max(1.04, points[i].z);
     }
   }
   return new Map(ordered.map((node, i) => [node.id, points[i]]));
