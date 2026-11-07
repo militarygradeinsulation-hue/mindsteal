@@ -109,15 +109,36 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     source: d.claim.evidence[0].sourceName,
     sourceUrl: d.claim.evidence[0].sourceUrl,
   }));
+  // Evidence categories identify WHAT a source discusses, not a fixed trait.
+  // Use meaningful, bounded labels instead of six identical "statement" cards.
+  const evidenceThemes: Record<string, { label: string; subject: string }> = {
+    communication: { label: "Communication evidence", subject: "how work or ideas are communicated" },
+    decision: { label: "Decision-making evidence", subject: "evaluating options or making decisions" },
+    trust: { label: "Credibility and trust", subject: "what builds confidence or credibility" },
+    risk: { label: "Risk and uncertainty", subject: "how a professional risk or uncertainty is discussed" },
+    leadership: { label: "Leadership and responsibility", subject: "leadership or shared responsibility" },
+    priorities: { label: "Stated professional priorities", subject: "a stated goal or professional priority" },
+    execution: { label: "Execution and results", subject: "operational work or delivery" },
+    "strategic thinking": { label: "Strategic approach", subject: "long-term plans or tradeoffs" },
+    "relationship style": { label: "Collaboration evidence", subject: "working with colleagues or partners" },
+    language: { label: "Professional language", subject: "word choice or framing in a published sample" },
+    attention: { label: "Areas of attention", subject: "the professional topics emphasized" },
+    learning: { label: "Learning and improvement", subject: "training, feedback or learning" },
+    "change orientation": { label: "Adaptation and change", subject: "adjusting to change" },
+    "buying signals": { label: "Evaluation criteria", subject: "criteria for evaluating services or partners" },
+  };
   const basicEvidenceHighlights = mp.evidence
     .filter(e => e.rawExcerpt.trim().length >= 25)
-    .map(e => ({
-      label: "Documented professional statement",
-      observation: "This public or user-provided source contains a concrete professional statement. One example does not prove a recurring thinking or decision style.",
-      evidence: brief(e.rawExcerpt, 250),
-      source: e.sourceName,
-      sourceUrl: e.sourceUrl,
-    }));
+    .map(e => {
+      const theme = evidenceThemes[e.category] ?? { label: "Documented professional statement", subject: "a professional work topic" };
+      return {
+        label: theme.label,
+        observation: "This cited passage discusses " + theme.subject + ". The excerpt is evidence of what was written, not proof of a stable behavior or a measured result.",
+        evidence: brief(e.rawExcerpt, 250),
+        source: e.sourceName,
+        sourceUrl: e.sourceUrl,
+      };
+    });
   const sourceExcerptHighlights = mp.sources.flatMap(src =>
     distinctEvidencePassages(splitSentences(src.text)).slice(0, 2).map(excerpt => ({
       label: "Professional source found",
@@ -126,18 +147,28 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
       source: src.name,
       sourceUrl: src.url,
     })));
+  // Keep the free evidence preview informative when the research actually
+  // yielded several independent passages. Prefer different source documents,
+  // then add distinct passages from the same source until six are shown.
   const candidates = [...dimensionHighlights, ...basicEvidenceHighlights, ...sourceExcerptHighlights];
   const keys: string[] = [];
+  const usedSources = new Set<string>();
   const highlights: PublicPreview["highlights"] = [];
-  for (const candidate of candidates) {
-    const key = normalizedPassage(candidate.evidence);
-    if (key.length < 25) continue;
-    if (keys.some(previous => previous === key ||
-      (Math.min(previous.length,key.length) >= 45 &&
-      (previous.includes(key) || key.includes(previous))))) continue;
-    highlights.push(candidate);
-    keys.push(key);
-    if (highlights.length >= 2) break;
+  for (const preferDifferentSource of [true, false]) {
+    for (const candidate of candidates) {
+      const key = normalizedPassage(candidate.evidence);
+      if (key.length < 25) continue;
+      const sourceKey = candidate.sourceUrl || candidate.source;
+      if (preferDifferentSource && usedSources.has(sourceKey)) continue;
+      if (keys.some(previous => previous === key ||
+        (Math.min(previous.length, key.length) >= 45 &&
+        (previous.includes(key) || key.includes(previous))))) continue;
+      highlights.push(candidate);
+      keys.push(key);
+      usedSources.add(sourceKey);
+      if (highlights.length >= 6) break;
+    }
+    if (highlights.length >= 6) break;
   }
   const coverage: PublicPreview["coverage"] =
     !mp.sources.length ? "not_retrieved" : unlockEligible ? "report_ready" : "limited";
