@@ -59,10 +59,7 @@ function terms(text: string): string[] {
   });
   return [...new Set(words.filter(word => !genericWords.has(word)))];
 }
-function matchingTerms(title: string, summary: string, excerpt: string): string[] {
-  const issueTerms = terms(title + " " + summary);
-  const titleTerms = new Set(terms(title));
-  const sourceTerms = new Set(terms(excerpt));
+function matchingTerms(issueTerms: string[], titleTerms: ReadonlySet<string>, sourceTerms: ReadonlySet<string>): string[] {
   const shared = issueTerms.filter(term => sourceTerms.has(term));
   // Title anchoring prevents generic articles mentioning an incidental issue.
   return shared.length >= 2 && (shared.length >= 4 || shared.some(term => titleTerms.has(term)))
@@ -76,9 +73,11 @@ function matchingTerms(title: string, summary: string, excerpt: string): string[
  */
 export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]): LeakReasoningItem[] {
   const attached = reports.filter(r => !r.deletedAt && r.matchedMindprintIds?.includes(mp.id));
+  // Build source tokens once. Repeating extraction for every report issue makes
+  // large, evidence-rich Mindprints unnecessarily slow in the browser.
   const professionalSources = mp.evidence
     .filter(e => e.rawExcerpt?.trim().length >= 35 && e.sourceName?.trim())
-    .map(source => ({ source, text: source.rawExcerpt }));
+    .map(source => ({ source, sourceTerms: new Set(terms(source.rawExcerpt)) }));
 
   return attached.flatMap(report => {
     const cases = [
@@ -110,8 +109,12 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
     return cases.slice(0, 55).map(c => {
       const isUnstructuredPdfExcerpt = report.format === "pdf" &&
         (/^pages?\s+\d+.*source excerpts?$/i.test(c.title) || c.key === "summary-0");
+      const issueTerms = terms(c.title + " " + c.summary);
+      const titleTerms = new Set(terms(c.title));
       const matches = isUnstructuredPdfExcerpt ? [] : professionalSources
-        .map(({ source, text }) => ({ source, sharedTerms: matchingTerms(c.title, c.summary, text) }))
+        .map(({ source, sourceTerms }) => ({
+          source, sharedTerms: matchingTerms(issueTerms, titleTerms, sourceTerms),
+        }))
         .filter(entry => entry.sharedTerms.length >= 2)
         .sort((a,b) => b.sharedTerms.length - a.sharedTerms.length)
         .slice(0, 4);
