@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { resolveDetectiveCompanyUrl } from "@/lib/mindprint/detective-company-url";
 import { Search, Mail, Linkedin, Phone, Clock, Copy, Check, Loader2, Users, Radar, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Mindprint, CompanyWorkspace } from "@/lib/mindprint/types";
@@ -54,7 +55,11 @@ function latestGolden(workspace?: CompanyWorkspace) {
 }
 
 export function DetectiveEngagePanel({mp,model,workspace}:{mp:Mindprint;model:Model;workspace?:CompanyWorkspace}) {
-  const [website,setWebsite]=useState(workspace?.website??"");
+  const suggestedWebsite = useMemo(() => resolveDetectiveCompanyUrl(workspace), [workspace]);
+  const [website,setWebsite]=useState(suggestedWebsite);
+  const [websiteEdited,setWebsiteEdited]=useState(false);
+  useEffect(() => { setWebsite(suggestedWebsite); setWebsiteEdited(false); }, [mp.id]);
+  useEffect(() => { if (!websiteEdited) setWebsite(suggestedWebsite); }, [suggestedWebsite, websiteEdited]);
   const [busy,setBusy]=useState(false);
   const [result,setResult]=useState<Result|null>(null);
   const [error,setError]=useState("");
@@ -85,9 +90,10 @@ export function DetectiveEngagePanel({mp,model,workspace}:{mp:Mindprint;model:Mo
         <p className="mt-2 max-w-3xl text-sm text-fg-muted">Combines contact enrichment, public company signals, this Mindprint and the linked Company Golden Report. Contact data stays evidence-based; missing details remain missing.</p>
       </div></div>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <input className={field} aria-label="Company website for detective scan" placeholder="https://company.com" value={website} onChange={e=>setWebsite(e.target.value)} disabled={busy}/>
+        <input className={field} aria-label="Company website for detective scan" placeholder="https://company.com" value={website} onChange={e=>{setWebsite(e.target.value);setWebsiteEdited(true);}} disabled={busy}/>
         <Button onClick={()=>void run()} disabled={busy}>{busy?<Loader2 className="animate-spin"/>:<Search/>}{busy?"Investigating…":"Run Detective Scan"}</Button>
       </div>
+      <p className="mt-2 text-xs text-fg-muted">{suggestedWebsite ? "Company website preloaded from the linked company workspace or Golden Report. You can change it before scanning." : "Add the company website once to the company workspace or link a Golden Report with a source domain to prefill future scans."}</p>
       <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-fg-dim">
         <span>Mindprint evidence: {model.evidenceCount}</span><span>·</span>
         <span>Golden Report: {golden?"linked":"not linked"}</span><span>·</span>
