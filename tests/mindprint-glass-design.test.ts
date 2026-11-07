@@ -57,12 +57,33 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
 
   it("removes brown homepage backgrounds without changing the offer CTAs", () => {
     expect(home).toContain("mp-glass-site");
-    expect(home).toContain("mp-glass-hero");
-    expect(home).toContain("mp-glass-headline");
+    expect(home).toContain("mp-proof-hero");
+    expect(home).toContain("mp-proof-hero-media");
+    expect(home).toContain("mp-glass-primary");
     expect(home).toContain("mp-glass-card");
     expect(home).toContain('href="#try-mindprint"');
     expect(home).toContain('href="#public-examples-heading"');
     expect(home).not.toMatch(/#130e0b|#16100c|#0b0a09|#553b2c|#63422d|#8b5026/i);
+  });
+
+  it("uses the hosted promotional portrait as the top CTA and moves proof tiles below it", () => {
+    const image = readFileSync(new URL("../public/mindprint-proof-hero.webp", import.meta.url));
+    expect(image.byteLength).toBeGreaterThan(10000);
+    expect(image.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(image.toString("ascii", 8, 12)).toBe("WEBP");
+    expect(home).toContain('src="/mindprint-proof-hero.webp"');
+    expect(home).toContain('aria-label="Start with free proof. Go to the Mindprint scan form."');
+    const heroPosition = home.indexOf('aria-label="Free proof offer"');
+    const cardsPosition = home.indexOf('id="proof-steps-heading"');
+    const brainPosition = home.indexOf("<HomepageBrain />");
+    const examplesPosition = home.indexOf('aria-labelledby="public-examples-heading"');
+    const scannerPosition = home.indexOf("<PublicScanFunnel />");
+    expect(heroPosition).toBeGreaterThan(-1);
+    expect(cardsPosition).toBeGreaterThan(heroPosition);
+    expect(brainPosition).toBeGreaterThan(cardsPosition);
+    expect(examplesPosition).toBeGreaterThan(brainPosition);
+    expect(scannerPosition).toBeGreaterThan(examplesPosition);
+    expect(home).toContain('className="mp-glass-card flex h-full flex-col');
   });
 
   it("keeps the interactive brain, four real featured portraits, and scan", () => {
