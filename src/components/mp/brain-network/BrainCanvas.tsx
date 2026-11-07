@@ -165,7 +165,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   onSelectNodeRef.current = onSelectNode;
 
   // Generate the anatomical 3D human brain network once and memoize
-  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(), []);
+  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(presentation && typeof window !== 'undefined' && window.innerWidth >= 640 ? 1.5 : 1), [presentation]);
 
   // Pre-compute anatomically fitted positions and normalized neural activity scores for the profile's nodes
   const { anatomicalNodePositions, nodeActivityMap, neuralSources, peakNode } = useMemo(() => {
@@ -877,6 +877,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         );
         nodeHex = heatColor.getHex();
       }
+      if (presentation && isCore) nodeHex = BURNT_ORANGE_HEX;
 
       const sphereMat = new THREE.MeshBasicMaterial({
         color: nodeHex,
