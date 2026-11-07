@@ -346,7 +346,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                 onClick={() => { setOwnerView(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 aria-pressed={reportFormat(rep) === view}
                 className={cn("min-h-10 border px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wide",
-                  reportFormat(rep) === view ? "border-[#e1a16f] bg-[#e1a16f] text-black" : "border-[#8b5026] bg-panel text-white")}>
+                  reportFormat(rep) === view ? "border-[#cddbea] bg-[#e4edf8] text-black" : "border-[#60748b] bg-panel text-white")}>
                 {view === "quick" ? "Quick" : view === "full" ? "Full" : "Intel"} Report
               </button>)}
             </div>
@@ -408,7 +408,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                 })}
               </div>
             </details>
-            {manualShareUrl && <div className="w-full min-w-0 space-y-2 border border-[#a16b47] bg-[#100c09] p-3" aria-label="Reusable report share link">
+            {manualShareUrl && <div className="w-full min-w-0 space-y-2 border border-[#68809a] bg-[#101923] p-3" aria-label="Reusable report share link">
               <label className="block font-mono text-xs text-amber" htmlFor="share-link-field">Your report link · tap to select</label>
               <input id="share-link-field" type="text" readOnly value={manualShareUrl}
                 onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()}
@@ -449,8 +449,8 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                   {shared && <button type="button" onClick={onBrandTap}
                     aria-label="Aetheris identity mark. Tap three times to mark this as your own view."
                     title="Tap three times to mark your own view"
-                    className="no-print mb-3 flex min-h-11 items-center gap-2 text-[#e1a16f] hover:text-[#ffd4af] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-                    <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center border border-[#e1a16f] font-display text-2xl">A</span>
+                    className="no-print mb-3 flex min-h-11 items-center gap-2 text-[#dce8f7] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+                    <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center border border-[#cddbea] font-display text-2xl">A</span>
                     <span className="font-mono text-sm font-bold tracking-[.2em]">AETHERIS</span>
                     {ownerMarked && <span className="ml-1 font-mono text-xs text-white/60">Own view</span>}
                   </button>}
@@ -465,9 +465,9 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
               </div>}
               {mp.demo && <div className="mt-4 font-mono text-xs text-amber">DEMO · SYNTHETIC SUBJECT</div>}
             </div>
-            {!shared && <div className="border border-[#b47850] bg-[#160e09] p-4">
-              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#e2a277]">Interactive companion / Ask This Report</div>
-              <a href={vaultAskReportUrl(rep.id)} className="mt-2 inline-flex items-center gap-2 break-all text-sm font-semibold text-white underline decoration-[#e2a277] underline-offset-4">
+            {!shared && <div className="border border-[#6d839c] bg-[#101923] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#dce8f7]">Interactive companion / Ask This Report</div>
+              <a href={vaultAskReportUrl(rep.id)} className="mt-2 inline-flex items-center gap-2 break-all text-sm font-semibold text-white underline decoration-[#dce8f7] underline-offset-4">
                 <FileQuestion className="h-4 w-4 shrink-0" />Open the report analyst and scenario planner
               </a>
               <p className="mt-2 text-xs leading-5 text-white/70">Ask about the cited evidence, professional working-style hypotheses, or conditional life and business scenarios. Private workspace access required. This link stays clickable in your saved PDF.</p>
