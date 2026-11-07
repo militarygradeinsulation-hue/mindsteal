@@ -44,7 +44,7 @@ describe("homepage Mindprint portraits", () => {
     expect(route).toContain("setImageIndex(i => i + 1)");
   });
 
-  it("keeps the brain, four Mindprints, Golden Reports, intake form and checkout under the proof-first offer", () => {
+  it("keeps the proof-first brain, four Mindprints and intake without homepage pricing or Golden Reports", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
     const form = readFileSync(new URL("../../components/mp/public-scan-funnel.tsx", import.meta.url), "utf8");
     expect(route).toContain("No pitch. Just proof.");
@@ -52,9 +52,13 @@ describe("homepage Mindprint portraits", () => {
     expect(route).toContain("Money-back guarantee");
     expect(route).toContain("<HomepageBrain />");
     expect(route).toContain("featuredReports.map");
-    expect(route).toContain("goldenReports.map");
     expect(route).toContain("<PublicScanFunnel />");
-    expect(route).toContain("<PackageCheckout />");
+    expect(route).not.toContain("golden-examples-heading");
+    expect(route).not.toContain("goldenReports");
+    expect(route).not.toContain("<PackageCheckout />");
+    expect(route).not.toContain("getHomepageGoldenShowcase");
+    expect(form).not.toContain("Full Mindprint · $200");
+    expect(form).not.toContain('href="#package-checkout"');
     expect(form).toContain('id="try-mindprint"');
     expect(form).toContain("startScan");
     expect(form).toContain("setFullName");
@@ -62,6 +66,9 @@ describe("homepage Mindprint portraits", () => {
     expect(form).toContain("setCompany");
     expect(form).toContain("setPhone");
     expect(form).toContain("setPermission");
+    // Existing buyers can still reach receipt status through their checkout return link.
+    expect(form).toContain("Payment confirmation");
+    expect(form).toContain("Check delivery status");
   });
 
   it("gives all four exact featured identities verified portrait fallbacks", () => {
