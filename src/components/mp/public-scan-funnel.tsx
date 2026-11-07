@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2, FileText, Link2, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Link2, LoaderCircle } from "lucide-react";
 import type { PublicPreview } from "@/lib/mindprint/public-report";
 import type { QuickMindmap } from "@/lib/mindprint/embed-mindmap";
 import { PublicQuickMindmap } from "@/components/mp/public-quick-mindmap";
@@ -121,12 +121,7 @@ export function PublicScanFunnel() {
     }finally{setScanning(false);}
   }
   return <section id="try-mindprint" className="border-b border-[color:var(--accent-border)] bg-[#080808] p-5 sm:p-7 md:p-10" aria-labelledby="self-scan-heading">
-    <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-      <span className="ms-stencil-label">MINDPRINT SOFTWARE BY AETHERIS / PUBLIC INTELLIGENCE</span>
-      <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.08em] text-fg-muted"><ShieldCheck size={15}/> Source-aware analysis</span>
-    </div>
-
-    <div className="grid gap-10 lg:grid-cols-[1fr_.96fr]">
+    <div className={preview || checkoutSession ? "grid gap-10 lg:grid-cols-[1fr_.96fr]" : "mx-auto max-w-2xl"}>
       <div className="flex flex-col">
         <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Quick paste or LinkedIn URL</span></div>
         <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h1>
@@ -211,14 +206,9 @@ export function PublicScanFunnel() {
             onClick={()=>setShowPaste(true)}>Add professional writing for better evidence</button>}
           {scanning && <p aria-live="polite" className="flex items-center gap-2 text-sm text-[#d9a17b]"><LoaderCircle size={16} className="animate-spin"/> Saving your request and checking attributable public sources. No fabricated data.</p>}
         </form>}
-        <div className="mt-7 grid gap-3 border-t border-[color:var(--accent-border)] pt-5 text-xs text-fg-muted sm:grid-cols-3">
-          <span><strong className="block text-sm text-white">01</strong> Submit contact + profile</span>
-          <span><strong className="block text-sm text-white">02</strong> Aetheris reviews the scan</span>
-          <span><strong className="block text-sm text-white">03</strong> Connect to see the results</span>
-        </div>
       </div>
 
-      <div className="ms-stencil-frame min-w-0 p-5 sm:p-7">
+      {(checkoutSession || preview) && <div className="ms-stencil-frame min-w-0 p-5 sm:p-7">
         {checkoutSession ? <div className="space-y-5" role="status">
           <CheckCircle2 size={29} className="text-[#d39266]"/>
           <h3 className="font-display text-2xl">Payment confirmation</h3>
@@ -271,21 +261,10 @@ export function PublicScanFunnel() {
             <p className="text-sm leading-6 text-fg-muted">Your preview is free. Purchase a complete Mindprint, a Company Scan, or both together for $200.</p>
             <a href="#package-checkout" className="ms-action ms-action-primary inline-flex min-h-12 items-center justify-center px-5">Choose report and pay securely <ArrowRight size={16}/></a>
           </div>}
-        </div> : <div className="flex h-full min-h-[420px] flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="ms-stencil-label">Your preview will appear here</span><FileText size={23} className="text-[#ce8f65]"/>
-          </div>
-          <div className="space-y-5 py-10">
-            <div className="h-1 w-20 bg-[#c68555]"/>
-            <p className="max-w-sm font-display text-[clamp(24px,3vw,40px)] leading-tight">Understand the evidence. Not a personality label.</p>
-            <p className="max-w-sm text-sm leading-7 text-fg-muted">View an evidence-based snapshot before deciding whether you want a deeper report.</p>
-          </div>
-          <div className="grid gap-3 border-t border-[#4a3424] pt-4 font-mono text-xs text-fg-muted">
-            <span>COMMUNICATION / THINKING / TRUST</span><span>EVIDENCE / CONFIDENCE / BLIND SPOTS</span>
-          </div>
-        </div>}
+        </div> : null}
         {error && <div className="mt-5 border border-[#b06d42] bg-[#1d110d] p-3 text-sm leading-6 text-[#f1c0a3]" role="alert">{error}</div>}
-      </div>
+      </div>}
     </div>
+    {!preview && !checkoutSession && error && <p className="mx-auto mt-4 max-w-2xl text-sm text-[#f1c0a3]" role="alert">{error}</p>}
   </section>;
 }
