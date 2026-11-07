@@ -188,7 +188,6 @@ const generalRecords = [
 const unique = (values: string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))];
 
 export function investigateBlindSpots(input: InvestigationInput): InvestigationPlan {
-  const headline = [input.title, input.summary].join(" ").slice(0, 3000);
   const details = input.reportEvidence.join(" ").slice(0, 2000);
   const selected = lenses
     .map((lens, index) => ({
