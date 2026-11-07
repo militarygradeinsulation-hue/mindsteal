@@ -1,121 +1,83 @@
-import { useMemo, useState } from "react";
-import {
-  Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer,
-  Scatter, ScatterChart, Tooltip, XAxis, YAxis,
-} from "recharts";
-import { Activity, ArrowRight, ChartNoAxesCombined, Network, SearchCheck } from "lucide-react";
+import { useMemo } from "react";
+import { ArrowRight, FileText, Link2, ShieldAlert, Network } from "lucide-react";
 import type { LeakReasoningItem } from "@/lib/mindprint/leak-reasoning";
 
-const PANEL = "min-w-0 border border-line bg-panel-2 p-3 sm:p-4";
+const PANEL = "min-w-0 border border-line bg-panel-2 p-4";
 const LABEL = "font-mono text-[10px] uppercase tracking-wider text-fg-muted";
-const usd=(n:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);
-const short=(s:string,n=30)=>s.length>n?s.slice(0,n-1)+"…":s;
-type Point={id:string;name:string;overlaps:number;gaps:number;quotes:number;assessment:LeakReasoningItem["assessment"];estimatedLow?:number;estimatedHigh?:number;};
-export function leakChartPoints(items:LeakReasoningItem[]):Point[] {
-  return items.map(i=>({
-    id:i.id,name:i.issue,overlaps:i.evidence.length,gaps:i.blindSpots.length,quotes:i.reportEvidence.length,
-    assessment:i.assessment,
-    ...(i.estimatedLow!==undefined&&Number.isFinite(i.estimatedLow)?{estimatedLow:i.estimatedLow}:{}),
-    ...(i.estimatedHigh!==undefined&&Number.isFinite(i.estimatedHigh)?{estimatedHigh:i.estimatedHigh}:{}),
+const short = (s: string, n = 110) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+
+export function leakChartPoints(items: LeakReasoningItem[]) {
+  return items.map(i => ({
+    id: i.id, name: i.issue, overlaps: i.evidence.length, gaps: i.blindSpots.length,
+    quotes: i.reportEvidence.length, assessment: i.assessment,
+    ...(i.estimatedLow !== undefined && Number.isFinite(i.estimatedLow) ? { estimatedLow: i.estimatedLow } : {}),
+    ...(i.estimatedHigh !== undefined && Number.isFinite(i.estimatedHigh) ? { estimatedHigh: i.estimatedHigh } : {}),
   }));
 }
-export function LeakReasoningVisuals({items,selectedId,onSelect}:{
-  items:LeakReasoningItem[];selectedId:string|null;onSelect:(id:string)=>void;
+
+export function LeakReasoningVisuals({ items, selectedId, onSelect }: {
+  items: LeakReasoningItem[]; selectedId: string | null; onSelect: (id: string) => void;
 }) {
-  const [metric,setMetric]=useState<"overlaps"|"gaps"|"quotes">("overlaps");
-  const points=useMemo(()=>leakChartPoints(items),[items]);
-  const ranked=useMemo(()=>[...points].sort((a,b)=>b[metric]-a[metric]).slice(0,14),[points,metric]);
-  const estimates=useMemo(()=>points.filter(p=>p.estimatedLow!==undefined||p.estimatedHigh!==undefined).slice(0,10),[points]);
-  const selected=items.find(i=>i.id===selectedId)||items[0];
-  const amountMax=Math.max(1,...estimates.map(p=>Math.max(p.estimatedLow??0,p.estimatedHigh??0)));
-  if(!items.length)return null;
-  return <div className="space-y-4" aria-label="Interactive Leak Reasoning visual intelligence">
-    <div className="flex flex-wrap items-center gap-2"><ChartNoAxesCombined className="h-5 w-5 text-amber"/>
-      <h4 className="text-lg font-semibold">Leak Intelligence · Visual Analysis</h4>
-      <span className="text-xs text-fg-muted">Select any issue to inspect its evidence</span>
+  const selected = items.find(i => i.id === selectedId) ?? items[0] ?? null;
+  const counts = useMemo(() => ({
+    matched: items.filter(i => i.assessment === "documented_overlap").length,
+    unconfirmed: items.filter(i => i.assessment === "unconfirmed").length,
+    sources: items.reduce((sum, i) => sum + i.evidence.length, 0),
+  }), [items]);
+  if (!items.length) return <p className={PANEL + " text-sm text-fg-muted"} role="status">No findings match this filter. Select All issues to inspect the report.</p>;
+
+  return <section className="space-y-3" aria-label="Connected person and company evidence">
+    <div className="flex flex-wrap items-center gap-2">
+      <Network className="h-5 w-5 text-amber" aria-hidden="true" />
+      <h4 className="text-lg font-semibold">Person + Company · Evidence Connections</h4>
+      <span className="text-xs text-fg-muted">Select a finding to trace its sources</span>
     </div>
-    <div className="grid min-w-0 gap-3 xl:grid-cols-2">
-      <section className={PANEL}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div><p className={LABEL}>01 / Issue comparison</p><h5 className="mt-1 text-sm font-semibold">Source support by reported issue</h5></div>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Select chart metric">
-            {([{key:"overlaps",label:"Text matches"},{key:"gaps",label:"Evidence gaps"},{key:"quotes",label:"Report quotes"}] as const).map(m=>
-              <button key={m.key} type="button" aria-pressed={metric===m.key} onClick={()=>setMetric(m.key)}
-                className={"border px-2 py-1 text-[11px] "+(metric===m.key?"border-amber bg-amber/10 text-amber":"border-line text-fg-muted")}>{m.label}</button>)}
+    <div className="grid gap-3 md:grid-cols-3">
+      <div className={PANEL}><p className={LABEL}>Company report issues</p><p className="mt-2 font-mono text-3xl tabular-nums">{items.length}</p><p className="mt-2 text-xs text-fg-muted">Findings in the current view</p></div>
+      <div className={PANEL}><p className={LABEL}>Text overlap candidates</p><p className="mt-2 font-mono text-3xl tabular-nums text-amber">{counts.matched}</p><p className="mt-2 text-xs text-fg-muted">{counts.sources} linked person-source excerpts; similarity does not establish cause</p></div>
+      <div className={PANEL}><p className={LABEL}>Unconfirmed connections</p><p className="mt-2 font-mono text-3xl tabular-nums">{counts.unconfirmed}</p><p className="mt-2 text-xs text-fg-muted">No attributable source overlap found</p></div>
+    </div>
+    <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+      <div className={PANEL}>
+        <p className={LABEL}>Explore report findings</p>
+        <div className="mt-3 max-h-[380px] space-y-2 overflow-y-auto">
+          {items.map((item, index) => <button key={item.id} type="button" aria-pressed={selected?.id === item.id}
+            onClick={() => onSelect(item.id)}
+            className={"flex w-full items-start gap-3 border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber " + (selected?.id === item.id ? "border-amber bg-amber/10" : "border-line hover:border-amber/60")}>
+            <span className="shrink-0 font-mono text-xs text-amber">{String(index + 1).padStart(2, "0")}</span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-medium leading-snug">{short(item.issue)}</span>
+              <span className="mt-1 block text-xs text-fg-muted">{item.evidence.length} person sources · {item.blindSpots.length} verification steps</span>
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-amber" aria-hidden="true" />
+          </button>)}
+        </div>
+      </div>
+      <div className={PANEL} aria-live="polite">
+        <p className={LABEL}>Evidence pathway · selected finding</p>
+        {selected && <div className="mt-3 space-y-3">
+          <div className="border-l-2 border-amber bg-black/20 p-3">
+            <div className="flex items-center gap-2 text-xs text-amber"><FileText className="h-4 w-4" /> COMPANY · GOLDEN REPORT</div>
+            <p className="mt-2 text-sm font-semibold">{selected.issue}</p>
+            <p className="mt-1 text-xs text-fg-muted">{selected.company} · {selected.reportName}</p>
+            <p className="mt-2 text-sm text-fg-muted">{short(selected.documentedFinding || "No detailed finding supplied.", 230)}</p>
           </div>
-        </div>
-        <div style={{height:Math.min(600,Math.max(260,ranked.length*37+50))}} aria-label={metric+" per reported issue"}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={ranked.map(p=>({...p,label:short(p.name,26)}))} layout="vertical" margin={{top:5,right:22,bottom:5,left:4}}>
-              <CartesianGrid stroke="#44403c" strokeDasharray="2 6" horizontal={false}/>
-              <XAxis type="number" allowDecimals={false} tick={{fill:"#a8a29e",fontSize:11}}/>
-              <YAxis dataKey="label" type="category" width={122} tick={{fill:"#d6d3d1",fontSize:11}}/>
-              <Tooltip contentStyle={{background:"#161616",color:"#f5f5f4",border:"1px solid #8b5e3c"}} formatter={(value:number)=>[value,"Count"]} labelFormatter={(_,payload)=>payload?.[0]?.payload?.name||""}/>
-              <Bar dataKey={metric} radius={[0,2,2,0]} maxBarSize={18} onClick={point=>{if(point?.id)onSelect(point.id);}}>
-                {ranked.map(point=><Cell key={point.id} cursor="pointer" fill={point.id===selectedId?"#fbbf24":point.assessment==="documented_overlap"?"#b97845":"#78716c"}/>)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        <p className="mt-2 text-xs text-fg-muted">Counts of matching excerpts, missing proof, or report quotations. Not a measure of responsibility or leak severity.</p>
-      </section>
-      <section className={PANEL}>
-        <p className={LABEL}>02 / Evidence landscape</p>
-        <h5 className="mt-1 text-sm font-semibold">Profile matches vs. unverified links</h5>
-        <div className="mt-3 h-[305px]" aria-label="Scatter plot of text matches and verification gaps">
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{top:10,right:18,bottom:24,left:0}}>
-              <CartesianGrid stroke="#44403c" strokeDasharray="3 5"/>
-              <XAxis type="number" dataKey="overlaps" name="Person source matches" allowDecimals={false} tick={{fill:"#a8a29e",fontSize:11}} label={{value:"Matched excerpts",position:"insideBottom",offset:-14,fill:"#a8a29e",fontSize:11}}/>
-              <YAxis type="number" dataKey="gaps" name="Open verification gaps" allowDecimals={false} tick={{fill:"#a8a29e",fontSize:11}} width={28}/>
-              <Tooltip cursor={{strokeDasharray:"3 4"}} content={({active,payload})=>active&&payload?.length?
-                <div className="max-w-[230px] border border-amber/60 bg-zinc-950 p-2 text-xs text-white">
-                  <p className="font-semibold">{payload[0].payload.name}</p>
-                  <p>{payload[0].payload.overlaps} matching excerpts · {payload[0].payload.gaps} gaps</p>
-                </div>:null}/>
-              <Scatter data={points} onClick={point=>{if(point?.id)onSelect(point.id);}}>
-                {points.map(p=><Cell key={p.id} cursor="pointer" fill={p.id===selectedId?"#fbbf24":p.assessment==="documented_overlap"?"#b97845":"#78716c"}/>)}
-              </Scatter>
-            </ScatterChart>
-          </ResponsiveContainer>
-        </div>
-        <p className="text-xs text-fg-muted">Each dot represents one Golden Report issue. Higher means more outstanding verification work, not a higher probability of loss.</p>
-      </section>
+          <div className="flex items-center justify-center gap-2 text-xs text-fg-muted"><ArrowRight className="h-4 w-4 text-amber" /> Wording overlap, not proven causation</div>
+          <div className="border-l-2 border-amber/60 bg-black/20 p-3">
+            <div className="flex items-center gap-2 text-xs text-amber"><Link2 className="h-4 w-4" /> PERSON · MINDPRINT EVIDENCE</div>
+            {selected.evidence.length ? <div className="mt-2 space-y-2">{selected.evidence.slice(0, 3).map(e =>
+              <div key={e.id} className="border-b border-line pb-2"><p className="text-sm font-medium">{e.source}</p><p className="mt-1 text-xs text-fg-muted">{short(e.excerpt, 170)}</p></div>)}
+              {selected.evidence.length > 3 && <p className="text-xs text-fg-muted">+ {selected.evidence.length - 3} more sources in the detailed evidence panel below</p>}</div>
+              : <p className="mt-2 text-sm text-fg-muted">No attributable person-specific evidence found for this issue.</p>}
+          </div>
+          <div className="flex items-center justify-center gap-2 text-xs text-fg-muted"><ArrowRight className="h-4 w-4 text-amber" /> Verification required</div>
+          <div className="border-l-2 border-line bg-black/20 p-3">
+            <div className="flex items-center gap-2 text-xs text-amber"><ShieldAlert className="h-4 w-4" /> OPEN QUESTIONS · NOT VERIFIED FACTS</div>
+            {selected.blindSpots.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-fg-muted">{selected.blindSpots.slice(0, 3).map((v, i) => <li key={i}>{v}</li>)}</ul>
+              : <p className="mt-2 text-sm text-fg-muted">No additional verification prompts supplied.</p>}
+          </div>
+        </div>}
+      </div>
     </div>
-    <section className={PANEL}>
-      <div className="flex flex-wrap items-center gap-2"><Network className="h-4 w-4 text-amber"/>
-        <div><p className={LABEL}>03 / Connection reasoning</p><h5 className="text-sm font-semibold">Report finding → matching evidence → verification</h5></div>
-      </div>
-      <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] md:items-stretch">
-        <div className="border border-amber/40 bg-black/30 p-3">
-          <p className={LABEL}>Golden Report / observed issue</p>
-          <p className="mt-2 text-sm font-semibold">{selected?.issue||"Select an issue"}</p>
-          <p className="mt-2 text-xs text-fg-muted">{selected?.reportName} · {selected?.company}</p>
-          <p className="mt-2 text-xs text-fg-muted">{selected?.reportEvidence.length||0} attached report source quotes</p>
-        </div>
-        <ArrowRight className="mx-auto hidden h-5 w-5 self-center text-amber md:block"/><div className="border border-line bg-black/30 p-3">
-          <p className={LABEL}>Documented text connections</p>
-          <p className="mt-2 font-mono text-3xl tabular-nums">{selected?.evidence.length||0}</p>
-          <p className="mt-1 text-xs text-fg-muted">{selected?.evidence.length?"Similar professional source terminology, not evidence of causation.":"No attributable text overlap found."}</p>
-          {selected?.evidence.length?<p className="mt-2 line-clamp-3 text-xs text-amber">{[...new Set(selected.evidence.flatMap(e=>e.sharedTerms))].slice(0,8).join(" · ")}</p>:null}
-        </div>
-        <ArrowRight className="mx-auto hidden h-5 w-5 self-center text-amber md:block"/><div className="border border-line bg-black/30 p-3">
-          <p className={LABEL}>Investigation / missing proof</p>
-          <p className="mt-2 font-mono text-3xl tabular-nums">{selected?.blindSpots.length||0}</p>
-          <p className="mt-1 text-xs text-fg-muted">Verification steps remain before making any statement of cause, ownership, or financial effect.</p>
-        </div>
-      </div>
-      <p className="mt-3 flex items-start gap-2 text-xs text-fg-muted"><SearchCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber"/>This is a research connection map, not a proven causal chain. Select any bar or scatter point to change the focus.</p>
-    </section>
-    {estimates.length>0&&<section className={PANEL}>
-      <div className="flex items-center gap-2"><Activity className="h-4 w-4 text-amber"/><div><p className={LABEL}>04 / Financial exposure stated by uploaded reports</p><h5 className="text-sm font-semibold">Reported annual estimate ranges · unverified</h5></div></div>
-      <div className="mt-4 space-y-3">
-        {estimates.map(p=><button key={p.id} type="button" onClick={()=>onSelect(p.id)} className={"block w-full border p-3 text-left "+(selectedId===p.id?"border-amber":"border-line hover:border-amber/50")}>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-semibold">{short(p.name,75)}</span><span className="text-amber">{p.estimatedLow!==undefined?usd(p.estimatedLow):"Low unknown"} – {p.estimatedHigh!==undefined?usd(p.estimatedHigh):"High unknown"}</span></div>
-          <div className="relative mt-3 h-3 bg-zinc-800"><div className="absolute top-0 h-3 bg-amber/60" style={{left:(Math.max(0,p.estimatedLow??0)/amountMax*100)+"%",width:(Math.max(0,(p.estimatedHigh??p.estimatedLow??0)-(p.estimatedLow??0))/amountMax*100)+"%"}}/></div>
-        </button>)}
-      </div>
-      <p className="mt-3 text-xs text-fg-muted">Only numbers explicitly present in attached Golden Reports are shown. Estimates are neither validated losses nor additive across overlapping issues.</p>
-    </section>}
-  </div>;
+    <p className="text-xs leading-relaxed text-fg-muted">This connects company findings with sourced professional evidence. Text similarity is a research lead, not proof of individual responsibility, business causation, or financial loss.</p>
+  </section>;
 }
