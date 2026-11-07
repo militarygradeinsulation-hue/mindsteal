@@ -141,10 +141,6 @@ function Landing() {
             Public Golden Report examples are being prepared. Private company reports are never displayed without approval.
           </div>}
         </section>
-        <Link to="/council" className="flex min-w-0 items-center justify-between gap-3 border-b border-[color:var(--accent-border)] bg-[#17110d] px-4 py-4 text-white hover:bg-[#24180f] md:px-8">
-          <span className="min-w-0"><span className="block font-semibold text-[#e2a277]">Intelligence Council</span><span className="mt-1 block text-xs text-white/75">Brainstorm with up to five perspectives. Open your private workspace.</span></span>
-          <ArrowRight size={20} className="shrink-0 text-[#e2a277]" aria-hidden="true" />
-        </Link>
         <PublicScanFunnel />
         <PackageCheckout />
       </main>
