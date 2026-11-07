@@ -8,7 +8,13 @@ type Friction={label:string;why:string;example:string;alternative:string;evidenc
 export type DeepMindprintData={
   version:1;
   evidence:{signals:number;sourceCount:number;sourceTypes:string[];categories:{category:string;count:number}[];confidence:string;modelConfidenceScore:number|null};
-  summary:string[];spectrum:Spectrum[];thinking:Insight[];trust:Insight[];proof:Insight[];leadership:Insight[];
+  summary:string[];
+  background?: {
+    career:{title:string;organization:string;years:string;sourceUrl?:string}[];
+    education:{school:string;detail:string;years:string;sourceUrl?:string}[];
+    businesses:{name:string;relationship:string;sourceUrl?:string}[];
+  };
+  spectrum:Spectrum[];thinking:Insight[];trust:Insight[];proof:Insight[];leadership:Insight[];
   priorities:Insight[];decisions:Insight[];decisionFlow:{step:string;evidenceCount:number;citations:Citation[]}[];
   friction:Friction[];contradictions:{stated:string;observed:string;interpretation:string;evidenceCount:number;citations:Citation[]}[];
   questions:string[];language:{averageSentenceWords:number;readingComplexity:string;firstPersonRate:number;teamRate:number;numbersRate:number;questionRate:number;framing:string;recurringWords:{term:string;count:number}[]}|null;
@@ -98,6 +104,39 @@ export function DeepMindprintReport({data}:{data:DeepMindprintData}){
           <span className="font-mono text-[#e7aa78]">{String(i+1).padStart(2,"0")}</span>{x}
         </li>)}</ol>:<p className="text-sm text-white/65">No reliable summary yet; the available source text was insufficient.</p>}
       </Section>
+      {data.background && (data.background.career.length + data.background.education.length + data.background.businesses.length > 0) &&
+        <Section title="Documented professional background" note="Specific roles, programs and affiliations from cited public or authorized sources. The details are source claims, not independently confirmed employment records.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {data.background.career.length > 0 && <div>
+              <h4 className="text-sm font-semibold text-[#e8b68e]">Career and responsibilities</h4>
+              <ul className="mt-2 space-y-2">{data.background.career.map((item,i) =>
+                <li key={i} className="rounded border border-[#60432f] bg-black/30 p-3 text-xs leading-6">
+                  <span className="block font-semibold text-white">{item.title} · {item.organization}</span>
+                  {item.years && <span className="text-white/65">{item.years} · </span>}
+                  {item.sourceUrl?.startsWith("https://") && <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#e8b68e] underline underline-offset-4">Cited record</a>}
+                </li>)}</ul>
+            </div>}
+            {data.background.education.length > 0 && <div>
+              <h4 className="text-sm font-semibold text-[#e8b68e]">Education</h4>
+              <ul className="mt-2 space-y-2">{data.background.education.map((item,i) =>
+                <li key={i} className="rounded border border-[#60432f] bg-black/30 p-3 text-xs leading-6">
+                  <span className="block font-semibold text-white">{item.school}</span>
+                  {item.detail && <span className="text-white/65">{item.detail} · </span>}
+                  {item.years && <span className="text-white/65">{item.years} · </span>}
+                  {item.sourceUrl?.startsWith("https://") && <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#e8b68e] underline underline-offset-4">Cited record</a>}
+                </li>)}</ul>
+            </div>}
+            {data.background.businesses.length > 0 && <div className="sm:col-span-2">
+              <h4 className="text-sm font-semibold text-[#e8b68e]">Documented affiliations</h4>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">{data.background.businesses.map((item,i) =>
+                <li key={i} className="rounded border border-[#60432f] bg-black/30 p-3 text-xs leading-6">
+                  <span className="block font-semibold text-white">{item.name}</span>
+                  <span className="text-white/65">{item.relationship}</span>
+                  {item.sourceUrl?.startsWith("https://") && <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="ml-2 text-[#e8b68e] underline underline-offset-4">Cited record</a>}
+                </li>)}</ul>
+            </div>}
+          </div>
+        </Section>}
       <Section title="Six-lens intelligence map" note="Each lens contains only themes supported in the sample">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{lenses.map(([name,count,detail],i)=><div key={name} className="rounded-lg border border-[#60432f] bg-black/30 p-4">
           <span className="font-mono text-xs text-[#e0a777]">{String(i+1).padStart(2,"0")}</span>
