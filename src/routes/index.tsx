@@ -27,12 +27,12 @@ export const Route = createFileRoute("/")({
 });
 
 function FeaturedReportCard({ person, index }: {
-  person: { id: string; url: string; name: string; headline: string; photoUrl: string; fallbackPhotoUrl: string; portraitSources: string[] };
+  person: { id: string; url: string; name: string; headline: string; photoUrl: string; fallbackPhotoUrl: string; portraitSources: string[]; isSharedReport: boolean };
   index: number;
 }) {
   const [imageIndex, setImageIndex] = useState(0);
   const images = person.portraitSources?.length ? person.portraitSources : [person.photoUrl, person.fallbackPhotoUrl].filter(Boolean);
-  return <a href={person.url} rel="noreferrer" aria-label={"Read the Mindprint Intel report for " + person.name}
+  return <a href={person.url} rel="noreferrer" aria-label={(person.isSharedReport ? "Read the shared Mindprint Intel report for " : "View public Mindprint example for ") + person.name}
     className="group flex min-w-0 flex-col overflow-hidden border border-[#553b2c] bg-[#080808] transition-all hover:border-[#e1a16f] hover:bg-[#17110d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1a16f]">
     <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[#1d1814]">
       {imageIndex < images.length
@@ -40,18 +40,18 @@ function FeaturedReportCard({ person, index }: {
             onError={() => setImageIndex(i => i + 1)}
             className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]" />
         : <span className="font-display text-5xl text-[#e1a16f]" aria-hidden="true">
-            {person.name === "Mindprint report" ? String(index + 1).padStart(2, "0") : person.name.split(" ").map(part => part[0]).slice(0, 2).join("")}
+            {person.name.split(" ").map(part => part[0]).slice(0, 2).join("")}
           </span>}
-      <span className="absolute bottom-2 left-2 bg-black/85 px-2 py-1 font-mono text-[9px] uppercase tracking-[.1em] text-[#e1a16f]">Full Intel report</span>
+      <span className="absolute bottom-2 left-2 bg-black/85 px-2 py-1 font-mono text-[9px] uppercase tracking-[.1em] text-[#e1a16f]">{person.isSharedReport ? "Full Intel report" : "Public example"}</span>
     </div>
     <div className="flex flex-1 flex-col p-3 sm:p-4">
       <span className="font-mono text-[10px] uppercase tracking-wide text-[#e1a16f]">Mindprint / {String(index + 1).padStart(2, "0")}</span>
       <h3 className="mt-2 text-base font-semibold leading-snug text-white sm:text-lg">
-        {person.name === "Mindprint report" ? "Explore Mindprint " + String(index + 1).padStart(2, "0") : person.name}
+        {person.name}
       </h3>
       <p className="mt-2 flex-1 text-xs leading-5 text-white/60">{person.headline || "Explore an intelligence report and the evidence behind it."}</p>
       <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-[#e1a16f]">
-        Open full report <ArrowRight size={14} />
+        {person.isSharedReport ? "Open full report" : "Open public example"} <ArrowRight size={14} />
       </span>
     </div>
   </a>;
@@ -133,19 +133,37 @@ function Landing() {
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">You verify the intelligence</p>
               <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See the Proof: Real Mindprints</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Open the shared reports. Examine how each person communicates and makes decisions, check the sources, and see where the evidence stops. Four examples, no login or view limit.</p>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Explore four named Mindprints and their public sources. When a shared Intel report is unavailable, the original public-source example remains accessible. No login required.</p>
             </div>
-            <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-white/55">4 reports · Unlimited viewing</span>
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-white/55">4 featured examples</span>
           </div>
           <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
             {featuredReports.map((person: Parameters<typeof FeaturedReportCard>[0]["person"], index: number) => <FeaturedReportCard key={person.id} person={person} index={index} />)}
           </div>
-          <p className="mt-4 text-xs leading-5 text-white/55">These shared reports contain evidence-based professional interpretations, not psychological diagnoses. Report owners may revoke a link at any time.</p>
+          <p className="mt-4 text-xs leading-5 text-white/55">These are public-source professional interpretations, not psychological diagnoses. Shared Intel reports are displayed only while their owner-approved links remain valid.</p>
         </section>
         <PublicScanFunnel />
       </main>
-
-
+      <footer aria-label="Owner and professional links" className="border-t border-[#63422d] bg-[#0b0a09] px-4 py-8 text-white sm:px-6 md:py-10">
+        <div className="mx-auto flex max-w-[1240px] flex-col justify-between gap-6 md:flex-row md:items-center">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Owner / AI Systems Architect</p>
+            <p className="mt-2 text-xl font-semibold leading-snug text-white sm:text-2xl">Joseph Toney</p>
+            <p className="mt-2 text-sm leading-6 text-white/65">MS, BA, IBM AI Coding Certified</p>
+          </div>
+          <nav aria-label="Joseph Toney professional websites" className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { label: "Ask Intros", url: "https://askintros.vip/" },
+              { label: "Obsidian Vibe", url: "https://obsidianvibe.live/" },
+              { label: "Aetheris Technology", url: "https://aetheris.technology/" },
+              { label: "LinkedIn", url: "https://www.linkedin.com/in/thejosephtoney" },
+            ].map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center justify-start border border-[#6a452e] px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide text-[#e1a16f] hover:border-[#e1a16f] hover:bg-[#19110c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1a16f]">
+              {link.label} <ArrowRight size={14} className="ml-2" aria-hidden="true" />
+            </a>)}
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }
