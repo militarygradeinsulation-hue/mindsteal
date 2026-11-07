@@ -40,7 +40,12 @@ export function HomepageBrain() {
           activeCategory="All patterns" autoRotate={!reducedMotion && !paused} visualStyle="bw-stencil"
           resetCameraTrigger={reset} presentation reducedMotion={reducedMotion} />
       </Suspense>}
-      {ready && !webgl && <div className="flex h-full flex-wrap content-center justify-center gap-3 p-8">{publicBrainIllustration.nodes.map(node => <Button key={node.id} variant="ghost" onClick={() => setSelected(node)}>{node.label}</Button>)}</div>}
+      {ready && !webgl && <div className="flex h-full flex-col items-center justify-center gap-5 px-6 text-center" role="region" aria-label="Pattern connections alternative view">
+        <p className="max-w-md text-sm leading-6 text-fg-muted">Interactive 3D is unavailable on this device. Explore the main pattern areas instead.</p>
+        <div className="flex max-w-xl flex-wrap justify-center gap-2">
+          {publicBrainIllustration.nodes.filter(node => node.significance === 'Core' || node.significance === 'High').map(node => <Button key={node.id} variant="outline" onClick={() => setSelected(node)}>{node.label}</Button>)}
+        </div>
+      </div>}
     </div>
     {selected && <p aria-live="polite" className="px-4 text-sm leading-6 text-fg-muted sm:px-8"><strong className="text-foreground">{selected.label}</strong> · {selected.description}</p>}
   </section>;
