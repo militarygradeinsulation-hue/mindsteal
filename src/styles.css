@@ -1136,279 +1136,198 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 }
 
 
-/* MINDPRINT glass depth system - graphite, not brown (2026-11) */
+/* MINDPRINT homepage-only graphite glass and color-preserving site refinement.
+ * No :root palette replacements: reports, charts, workspaces and company pages
+ * keep their own original colors, signal semantics, and background surfaces.
+ */
 @media screen {
-  :root {
-    --bg: #05070c;
-    --panel: #0d121b;
-    --panel-2: #141b26;
-    --panel-3: #1b2531;
-    --fg: #f7f9fd;
-    --fg-muted: #bdc8d7;
-    --fg-dim: #9aa7b9;
-    --amber: #f1f5fb;
-    --gold: #b9c9dc;
-    --gold-2: #dbe5f0;
-    --accent-burnt: #c3d0df;
-    --accent-burnt-bright: #eef4fd;
-    --accent-border: rgba(217, 229, 249, .16);
-    --line: rgba(217, 229, 249, .14);
-    --line-strong: rgba(217, 229, 249, .29);
-    --panel-glow: linear-gradient(154deg, rgba(255,255,255,.085), rgba(245,249,255,.018) 45%, rgba(10,15,25,.12));
-    --elevation: 0 20px 60px rgba(0,0,0,.38), 0 3px 14px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.09);
-    --glass-hairline: rgba(223,235,255,.19);
-    --glass-surface: linear-gradient(155deg, rgba(242,248,255,.10), rgba(109,135,173,.047) 37%, rgba(10,16,25,.76) 100%);
-    --glass-shine: inset 0 1px 0 rgba(255,255,255,.15), inset 1px 0 0 rgba(255,255,255,.045);
-    color-scheme: dark;
+  /* Minimal depth elsewhere on the site. Existing color tokens remain unchanged. */
+  :where(.ms-surface,.ms-workspace-widget,.ms-option-panel,.ms-stencil-tile),
+  .ms-report .ms-report-page {
+    border-radius: 12px !important;
+    box-shadow: 0 12px 34px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.045) !important;
   }
-  body {
-    background: radial-gradient(ellipse 70% 37% at 50% -9%,rgba(143,170,212,.105),transparent 75%),
-                radial-gradient(ellipse 42% 28% at 105% 28%,rgba(91,123,165,.055),transparent 85%),
-                radial-gradient(ellipse 48% 29% at -8% 85%,rgba(70,107,147,.07),transparent 85%),
-                #05070c;
-    background-attachment: fixed;
+  :where(.ms-action,.ms-field) {
+    border-radius: 9px !important;
+  }
+  @media (hover:hover) and (pointer:fine) {
+    :where(.ms-stencil-tile,.ms-option-panel):hover {
+      box-shadow: 0 17px 42px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.065) !important;
+    }
+  }
+
+  /* The graphite/silver palette is inherited ONLY by the public homepage. */
+  .mp-glass-site {
+    --bg: #05080e;
+    --panel: #0e1521;
+    --panel-2: #151e2b;
+    --panel-3: #202b3b;
+    --fg: #f7f9ff;
+    --fg-muted: #c3cedc;
+    --fg-dim: #9caabd;
+    --amber: #eff5fe;
+    --gold: #bdcee2;
+    --gold-2: #dce9f8;
+    --accent-burnt: #c2d1e4;
+    --accent-burnt-bright: #eff5fd;
+    --accent-border: rgba(217,230,249,.15);
+    --line: rgba(217,230,249,.16);
+    --line-strong: rgba(217,230,249,.30);
+    --glass-hairline: rgba(226,237,255,.19);
+    --glass-surface: linear-gradient(158deg,rgba(241,247,255,.105) 0%,rgba(119,147,189,.035) 36%,rgba(11,17,27,.79) 100%);
+    --glass-shine: inset 0 1px 0 rgba(255,255,255,.14), inset 1px 0 0 rgba(255,255,255,.035);
+    --glass-depth: 0 20px 56px rgba(0,0,0,.39),0 4px 14px rgba(0,0,0,.17);
+    position: relative;
+    min-height: 100vh;
+    isolation: isolate;
+    overflow: clip;
     color: var(--fg);
+    background: radial-gradient(ellipse 65% 27% at 50% 2%,rgba(148,177,217,.11),transparent 80%),
+                radial-gradient(ellipse 48% 26% at 106% 40%,rgba(101,133,184,.063),transparent 82%),
+                radial-gradient(ellipse 43% 31% at -7% 80%,rgba(74,114,158,.056),transparent 84%),
+                #05080e;
   }
-  ::selection { background: rgba(205,221,245,.32); color: #fff; }
-  :where(button,a,input,textarea,select,[role="button"]):focus-visible {
-    outline: 2px solid #e8f0fc;
-    outline-offset: 3px;
+  .mp-glass-site :where(.ms-stencil-heading) {
+    font-family: ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-weight: 750;
+    letter-spacing: -.052em;
+    line-height: 1.08;
+    text-transform: none;
   }
-
-  /* Shared pages, analytics, reports and workspace get depth without altering their data. */
-  :where(.ms-surface,.ms-recess,.ms-option-panel,.ms-workspace-widget,.ms-dither-chart,.ms-stencil-frame,.ms-stencil-tile),
-  .ms-report .ms-report-page,
-  :where([role="dialog"],[role="alertdialog"]) {
-    background: var(--glass-surface), rgba(12,18,27,.88) !important;
-    border: 1px solid var(--glass-hairline) !important;
-    border-radius: 16px !important;
-    box-shadow: var(--glass-shine), var(--elevation) !important;
-    color: var(--fg);
+  .mp-glass-site :where(h2,h3):not(.ms-stencil-heading) {
+    letter-spacing: -.03em;
   }
-  .ms-recess { background: linear-gradient(160deg,rgba(235,244,255,.045),rgba(10,16,24,.9)) !important; }
-  .ms-app-main > :where(section,article) { position: relative; }
-  .ms-app-main .ms-surface,
-  .ms-app-main .ms-workspace-widget,
-  .ms-stencil-tile {
-    transition: transform .26s cubic-bezier(.2,.8,.2,1), box-shadow .26s ease, border-color .26s ease;
-  }
-  .ms-action, .ms-field, .ms-option-panel {
-    border-radius: 11px !important;
-  }
-  .ms-action {
-    border-color: var(--glass-hairline);
-    background: linear-gradient(150deg,rgba(240,247,255,.10),rgba(12,18,29,.76));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.11), 0 9px 20px rgba(0,0,0,.17);
-    color: #f6f9fe;
-    clip-path: none;
-  }
-  .ms-action:hover {
-    border-color: rgba(231,241,255,.5);
-    background: linear-gradient(135deg,rgba(240,247,255,.17),rgba(17,26,40,.83));
-  }
-  .ms-action-primary {
-    background: linear-gradient(145deg,#fff 0%,#e6edf6 58%,#acbfd4 100%) !important;
-    border-color: rgba(251,253,255,.8) !important;
-    color: #080e19 !important;
-    text-shadow: none;
-    box-shadow: inset 0 1px 0 #fff, 0 10px 28px rgba(142,170,207,.16);
-    clip-path: none;
-  }
-  .ms-action-primary:hover {
-    background: linear-gradient(145deg,#fff 0%,#f2f7ff 64%,#c8d5e5 100%) !important;
-    color: #080e19 !important;
-  }
-  .ms-field {
-    background: rgba(10,15,23,.82) !important;
+  .mp-glass-header {
+    background: rgba(7,12,19,.82) !important;
     border-color: var(--glass-hairline) !important;
-    color: #f8faff;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
-  }
-  .ms-field:focus-visible { border-color: rgba(240,247,255,.68) !important; }
-  .ms-stencil-label::before { background: #d8e4f3; }
-  .ms-stencil-rule { border-color: var(--glass-hairline); }
-  .ms-stencil-frame::before,.ms-stencil-frame::after { border-color: rgba(223,236,255,.40); }
-  .ms-stencil-tile:hover { border-color: rgba(240,247,255,.4) !important; }
-  .ms-wheel-target { background: linear-gradient(90deg,rgba(217,230,248,.11),transparent 90%); }
-  .ms-report .ms-report-pipeline-page {
-    background: linear-gradient(145deg,rgba(236,246,255,.065),rgba(9,14,22,.92)),#080c14;
-    border-color: var(--glass-hairline);
-  }
-  .rounded-sm { border-radius: 5px; }
-  .rounded-md { border-radius: 9px; }
-  .rounded-lg { border-radius: 13px; }
-  .rounded-xl { border-radius: 16px; }
-  .rounded-2xl { border-radius: 20px; }
-  .rounded-3xl { border-radius: 24px; }
-  .rounded-full { border-radius: 9999px; }
-
-  /* Preserve each module's workflows while replacing warm Ledger surfaces. */
-  .company-ledger {
-    --bg: #0a1019;
-    --panel: #101824;
-    --panel-2: #182232;
-    --panel-3: #202d3e;
-    --amber: #edf3fa;
-    --gold: #b8cadd;
-    --gold-2: #e1eaf6;
-    --line: rgba(217,229,249,.15);
-    --line-strong: rgba(217,229,249,.3);
-    background: transparent;
-  }
-  .company-ledger .ms-action-primary {
-    background: linear-gradient(145deg,#fff,#b5c9df) !important;
-    border-color: rgba(245,249,255,.8) !important;
-    color: #060c14 !important;
-    border-radius: 10px !important;
-  }
-
-  /* Public Mindprint: layered text and floating translucent tiles. */
-  .mp-glass-site { min-height: 100vh; background: transparent; color: var(--fg); }
-  .mp-glass-header,.ms-app-header {
-    background: rgba(7,11,18,.76) !important;
-    border-color: var(--glass-hairline) !important;
-    box-shadow: 0 10px 32px rgba(0,0,0,.28), inset 0 -1px 0 rgba(255,255,255,.035);
-    -webkit-backdrop-filter: blur(18px) saturate(135%);
-    backdrop-filter: blur(18px) saturate(135%);
+    box-shadow: 0 8px 28px rgba(0,0,0,.27),inset 0 -1px 0 rgba(255,255,255,.035);
+    -webkit-backdrop-filter: blur(15px) saturate(135%);
+    backdrop-filter: blur(15px) saturate(135%);
   }
   .mp-glass-nav {
-    background: linear-gradient(155deg,rgba(30,39,54,.96),rgba(11,16,25,.98)) !important;
+    background: linear-gradient(155deg,rgba(30,40,56,.97),rgba(11,17,27,.98)) !important;
     border: 1px solid var(--glass-hairline) !important;
-    border-radius: 14px;
-    box-shadow: var(--elevation);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
+    border-radius: 13px;
+    box-shadow: var(--glass-depth);
+    -webkit-backdrop-filter: blur(13px);
+    backdrop-filter: blur(13px);
   }
   .mp-glass-hero {
     position: relative;
-    isolation: isolate;
     background: transparent !important;
     border-color: transparent !important;
   }
   .mp-glass-hero::before {
     content: "";
     position: absolute;
-    z-index: -1;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse 54% 55% at 55% 8%,rgba(210,226,251,.07),transparent 75%);
+    background: radial-gradient(ellipse 55% 47% at 59% 9%,rgba(208,226,255,.06),transparent 82%);
   }
-  .mp-glass-eyebrow { color: #b8c7d9 !important; }
-  .mp-glass-site :where(.ms-stencil-heading) {
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-weight: 750;
-    letter-spacing: -.055em;
-    line-height: 1.07;
-    text-transform: none;
-  }
-  .mp-glass-site :where(h2,h3):not(.ms-stencil-heading) {
-    letter-spacing: -.035em;
-  }
+  .mp-glass-hero > * { position: relative; }
+  .mp-glass-eyebrow { color: #bacbdf !important; }
   .mp-glass-headline {
-    color: #f9fbff !important;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-weight: 780;
-    letter-spacing: -.055em;
-    text-transform: none;
-    text-shadow: 0 14px 42px rgba(178,202,235,.13);
+    color: #f8fbff !important;
+    text-shadow: 0 12px 38px rgba(184,206,237,.13);
   }
   .mp-glass-headline-accent {
-    background: linear-gradient(112deg,#fff 7%,#c9d8ea 60%,#f7fbff 92%);
+    background: linear-gradient(105deg,#ffffff 4%,#c5d5e9 62%,#f8fbff 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    color: #f2f6fc !important;
-    filter: drop-shadow(0 10px 25px rgba(181,200,226,.15));
+    color: #e9f2ff;
+    filter: drop-shadow(0 9px 22px rgba(178,199,228,.12));
   }
-  .mp-glass-section {
-    background: transparent !important;
-    border-color: var(--glass-hairline) !important;
-  }
+  .mp-glass-section { background: transparent !important; border-color: var(--glass-hairline) !important; }
   .mp-glass-card {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    background: var(--glass-surface),rgba(13,19,30,.72) !important;
+    background: var(--glass-surface),rgba(11,17,27,.89) !important;
     border: 1px solid var(--glass-hairline) !important;
-    border-radius: 18px !important;
-    box-shadow: var(--glass-shine), 0 20px 55px rgba(0,0,0,.40), 0 5px 20px rgba(0,0,0,.18) !important;
-    -webkit-backdrop-filter: blur(13px) saturate(120%);
-    backdrop-filter: blur(13px) saturate(120%);
-    transition: transform .28s cubic-bezier(.2,.8,.2,1), border-color .28s ease, box-shadow .28s ease, background .28s ease;
+    border-radius: 17px !important;
+    box-shadow: var(--glass-shine),var(--glass-depth) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(117%);
+    backdrop-filter: blur(12px) saturate(117%);
+    transition: transform .26s cubic-bezier(.2,.8,.2,1),border-color .26s ease,box-shadow .26s ease;
   }
   .mp-glass-card::before {
     content: "";
     position: absolute;
-    z-index: -1;
+    inset: 0 0 auto;
+    height: 35%;
+    background: linear-gradient(180deg,rgba(255,255,255,.035),transparent);
     pointer-events: none;
-    top: 0;left: 0;right: 0;height: 40%;
-    background: linear-gradient(180deg,rgba(255,255,255,.04),transparent);
+    z-index: 0;
   }
-  .mp-glass-portrait { background: #171d28 !important; }
-  .mp-glass-portrait img { position: relative; z-index: 1; }
-  .mp-glass-card .mp-glass-portrait ~ * { position: relative; z-index: 1; }
+  .mp-glass-card > * { position: relative; z-index: 1; }
+  .mp-glass-portrait { background: #192130 !important; }
+  .mp-glass-card .mp-glass-portrait { margin: 0; }
+  .mp-glass-card .mp-glass-portrait img { position: relative; z-index: 1; }
   .mp-glass-action {
-    background: linear-gradient(145deg,rgba(243,249,255,.10),rgba(13,21,32,.66)) !important;
-    border: 1px solid rgba(226,236,251,.24) !important;
-    border-radius: 12px;
-    color: #f8faff !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.11),0 11px 28px rgba(0,0,0,.28);
-    transition: transform .23s ease, border-color .23s ease, box-shadow .23s ease;
+    background: linear-gradient(148deg,rgba(240,248,255,.10),rgba(12,19,29,.71)) !important;
+    border: 1px solid rgba(226,237,252,.26) !important;
+    border-radius: 11px !important;
+    color: #f7faff !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.11),0 9px 27px rgba(0,0,0,.26);
+    transition: transform .22s ease,border-color .22s ease,box-shadow .22s ease;
   }
   .mp-glass-primary {
-    background: linear-gradient(145deg,#fff 5%,#e9f0f9 62%,#b3c5d9) !important;
-    color: #0b121c !important;
-    border: 1px solid rgba(255,255,255,.75) !important;
-    border-radius: 12px;
-    box-shadow: inset 0 1px 0 #fff,0 11px 32px rgba(173,194,226,.18);
-    transition: transform .23s ease, box-shadow .23s ease;
+    background: linear-gradient(145deg,#fff 2%,#ebf3fc 62%,#bccfe3 100%) !important;
+    color: #0a111a !important;
+    border: 1px solid rgba(249,253,255,.82) !important;
+    border-radius: 11px !important;
+    box-shadow: inset 0 1px 0 #fff,0 10px 30px rgba(165,192,228,.16);
+    transition: transform .22s ease,box-shadow .22s ease;
   }
   .mp-glass-footer {
-    background: linear-gradient(180deg,rgba(18,26,38,.48),rgba(9,14,22,.79)) !important;
+    background: linear-gradient(180deg,rgba(17,25,38,.42),rgba(9,15,25,.83)) !important;
     border-color: var(--glass-hairline) !important;
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
-  .mp-glass-scan input:not([type="checkbox"]),.mp-glass-scan textarea,.mp-glass-scan select {
-    background: rgba(5,9,15,.68) !important;
-    border: 1px solid rgba(217,229,248,.24) !important;
+  .mp-glass-scan input:not([type="checkbox"]),
+  .mp-glass-scan textarea,.mp-glass-scan select {
+    background: rgba(6,10,17,.79) !important;
+    border: 1px solid rgba(223,234,250,.24) !important;
     border-radius: 10px !important;
-    color: #f6f9ff;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.055);
+    color: #f7fbff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
   }
   .mp-glass-scan :where(input,textarea,select):focus-visible {
-    border-color: rgba(246,251,255,.8) !important;
-    box-shadow: 0 0 0 3px rgba(218,232,255,.12);
+    border-color: #e7f1ff !important;
+    box-shadow: 0 0 0 3px rgba(219,232,253,.12);
   }
   .mp-glass-scan button[aria-pressed="true"] {
-    background: rgba(235,244,255,.15) !important;
-    border-color: rgba(232,242,255,.7) !important;
+    background: rgba(233,244,255,.16) !important;
+    border-color: rgba(239,247,255,.72) !important;
     color: #fff !important;
   }
   .mp-glass-scan button[aria-pressed="false"] {
-    background: rgba(10,16,25,.7) !important;
+    background: rgba(10,16,25,.78) !important;
     border-color: var(--glass-hairline) !important;
   }
-  .ms-app-main .ms-surface:focus-within,.mp-glass-card:focus-within {
-    border-color: rgba(235,245,255,.43) !important;
+  .mp-glass-site :where(a,button,input,textarea,select,[role="button"]):focus-visible {
+    outline: 2px solid #eaf4ff;
+    outline-offset: 3px;
   }
   @media (hover:hover) and (pointer:fine) {
-    .mp-glass-card:hover,.ms-app-main .ms-surface:hover,.ms-stencil-tile:hover {
+    .mp-glass-card:hover {
       transform: translateY(-5px);
-      border-color: rgba(235,245,255,.36) !important;
-      box-shadow: var(--glass-shine),0 27px 70px rgba(0,0,0,.50),0 8px 24px rgba(150,180,220,.075) !important;
+      border-color: rgba(237,246,255,.38) !important;
+      box-shadow: var(--glass-shine),0 27px 65px rgba(0,0,0,.48),0 8px 22px rgba(158,183,220,.09) !important;
     }
     .mp-glass-action:hover,.mp-glass-primary:hover { transform: translateY(-2px); }
   }
-  @media (max-width: 640px) {
-    .mp-glass-card { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); border-radius: 14px !important; }
-    .mp-glass-hero::before { opacity: .65; }
-    .ms-app-main .ms-surface { box-shadow: var(--glass-shine),0 10px 30px rgba(0,0,0,.25) !important; }
+  @media (max-width:640px) {
+    .mp-glass-card { border-radius: 13px !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .mp-glass-hero::before { opacity: .66; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .mp-glass-card,.mp-glass-action,.mp-glass-primary,.ms-app-main .ms-surface,.ms-stencil-tile { transition: none !important; transform: none !important; }
+  @media (prefers-reduced-motion:reduce) {
+    .mp-glass-card,.mp-glass-action,.mp-glass-primary { transition: none !important; transform: none !important; }
   }
-  @media (prefers-reduced-transparency: reduce) {
-    .mp-glass-card,.ms-surface,.ms-recess,.ms-workspace-widget,.ms-stencil-frame,.ms-stencil-tile { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #141b25 !important; }
+  @media (prefers-reduced-transparency:reduce) {
+    .mp-glass-card { -webkit-backdrop-filter:none; backdrop-filter:none; background:#111925 !important; }
+    .mp-glass-header { -webkit-backdrop-filter:none; backdrop-filter:none; background:#0a111d !important; }
   }
 }
