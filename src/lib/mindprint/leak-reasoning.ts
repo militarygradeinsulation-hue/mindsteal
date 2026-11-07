@@ -71,9 +71,9 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
       if (!matches.length) blindSpots.push("No source-attributed Mindprint passage overlaps this issue strongly enough to establish a research lead.");
       if (!reportEvidence.length) blindSpots.push("This report finding has no separate evidence quotations attached; request the original underlying records.");
       if (!c.verified) blindSpots.push("The report does not mark this finding as independently verified.");
-      if (!mp.evidence.some(e => /(?:handoff|workflow|owner|responsib|decision|process)/i.test(e.rawExcerpt) && e.observationType === "observed")) {
-        blindSpots.push("The profile lacks observable evidence of this person's actual role in process ownership or decision approvals.");
-      }
+      // Vocabulary cannot verify issue-specific ownership, even in an observed quote.
+      // This comparison has no confirmed decision log or person→issue relationship.
+      blindSpots.push("This person's ownership, decision involvement and timing for this specific company issue have not been verified against operational records.");
       if (c.low === undefined && c.high === undefined && report.exposureLow === undefined && report.exposureHigh === undefined) {
         blindSpots.push("No independently supported financial impact amount is attached to this finding.");
       }

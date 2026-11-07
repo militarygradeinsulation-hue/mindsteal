@@ -1249,6 +1249,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       </div>}
       {presentationMode ? <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
         {projectedLabels.map(label => <Button key={label.id} variant="secondary" size="sm"
+          tabIndex={-1}
           aria-label={"Focus " + label.label} aria-pressed={label.isSelected}
           className={"brain-editorial-node pointer-events-auto absolute border text-xs normal-case tracking-normal " + (label.isSelected ? "border-primary text-primary" : "border-line")}
           style={{ left: label.x, top: label.y }}
