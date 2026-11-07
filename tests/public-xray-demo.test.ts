@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const homepage = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const xray = readFileSync(new URL("../src/components/mp/business-xray-demo.tsx", import.meta.url), "utf8");
 
 describe("Standalone Business X-Ray demonstration", () => {
