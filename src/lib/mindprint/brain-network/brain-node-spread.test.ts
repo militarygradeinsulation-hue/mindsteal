@@ -23,6 +23,8 @@ describe("expanded 3D Brain layout", () => {
     const xSpread = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
     const ySpread = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
     expect(xSpread + ySpread).toBeGreaterThan(0.8);
+    expect(points.filter(p => p.x < -0.3).length).toBeGreaterThan(4);
+    expect(points.filter(p => p.x > 0.3).length).toBeGreaterThan(4);
     const first = spaced.get("n:0")!;
     expect(first.x).toBeCloseTo(0.25, 3);
     expect(first.y).toBeCloseTo(0.15, 3);
