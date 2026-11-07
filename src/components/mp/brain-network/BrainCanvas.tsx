@@ -165,7 +165,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   onSelectNodeRef.current = onSelectNode;
 
   // Generate the anatomical 3D human brain network once and memoize
-  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(presentation && typeof window !== 'undefined' && window.innerWidth >= 640 ? 1.5 : 1), [presentation]);
+  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(1), []);
 
   // Pre-compute anatomically fitted positions and normalized neural activity scores for the profile's nodes
   const { anatomicalNodePositions, nodeActivityMap, neuralSources, peakNode } = useMemo(() => {
@@ -1253,8 +1253,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
             const isHovered = hoveredNodeId === lbl.id;
             const isHighlighted = isHovered || lbl.isSelected;
             const pct = Math.round(lbl.activityScore * 100);
-            // Homepage: keep every node focusable but only badge anchors and the active path.
-            const compact = presentation && !isHighlighted && !lbl.isConnected && nodeObj.significance !== 'High';
 
             const heatBadgeClass =
               lbl.activityScore >= 0.78
@@ -1344,7 +1342,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                 ) : (
                   /* Standard Mindprint Pattern Node + Callout Leader Line + Burnt Orange Word Area Highlight */
                   <div className="relative flex flex-col items-center -translate-x-1/2 -translate-y-full">
-                    {!compact && <>
                     {/* Word Callout Container with Burnt Orange Area Aura on Hover / Selection */}
                     <div
                       className={`relative px-2 py-1 transition-all duration-150 ${
@@ -1384,7 +1381,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                       }`}
                     />
 
-                    </>}
                     {/* Exact 3D Brain Node Target Reticle Pinpoint at (0, 0) */}
                     <div
                       className={`relative flex items-center justify-center transition-transform duration-150 ${

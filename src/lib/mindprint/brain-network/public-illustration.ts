@@ -41,7 +41,7 @@ domains.forEach((domain, d) => domain.topics.slice(0, BRAIN_NODES_PER_LAYER).for
     significance: t < 2 ? 'High' : 'Medium',
     description: `Illustrative ${domain.category.toLowerCase()} lens. In a real report this node only appears with cited source excerpts.`,
     citations: 0,
-    visualWeight: 1 + ((t * 5 + d * 3) % 7),
+    visualWeight: 1 + ((t * 5 + d * 3) % 4),
     connections: [],
   });
 }));
@@ -52,11 +52,13 @@ domains.forEach((domain, d) => {
   for (let a = 0; a < domain.topics.length; a++)
     for (let b = a + 1; b < domain.topics.length; b++) link(idOf(d, a), idOf(d, b), 'same_excerpt');
 });
-// Cross-domain bridges to the next two domains.
+// Cross-domain bridges, approaching the ~1,000-link density of a rich report
+// brain (Joseph's saved report draws 64 patterns / 1,088 connections).
 domains.forEach((_, d) => {
   for (let t = 0; t < BRAIN_NODES_PER_LAYER; t++) {
-    link(idOf(d, t), idOf((d + 1) % domains.length, t), 'same_excerpt');
-    link(idOf(d, t), idOf((d + 2) % domains.length, (t + 3) % BRAIN_NODES_PER_LAYER), 'same_excerpt');
+    for (let step = 1; step <= 5; step++) link(idOf(d, t), idOf((d + step) % domains.length, t), 'same_excerpt');
+    link(idOf(d, t), idOf((d + 1) % domains.length, (t + 3) % BRAIN_NODES_PER_LAYER), 'same_excerpt');
+    link(idOf(d, t), idOf((d + 2) % domains.length, (t + 5) % BRAIN_NODES_PER_LAYER), 'same_excerpt');
   }
 });
 // Contextual (dashed) paths, capped like the report: <=4 per node, <=100 total.
@@ -80,7 +82,7 @@ for (const node of nodes) {
 
 const core: MindprintNode = {
   id: CORE_ID, label: 'Thinking core', fullTitle: 'Thinking core', category: 'All patterns',
-  ...BRAIN_CORE_POSITION, significance: 'Core', citations: 0, visualWeight: 7, connections: [],
+  ...BRAIN_CORE_POSITION, significance: 'Core', citations: 0, visualWeight: 12, connections: [],
   description: 'Where a real report summarizes cited patterns. This homepage view is an anonymous illustration.',
 };
 

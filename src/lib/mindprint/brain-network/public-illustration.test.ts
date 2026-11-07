@@ -33,8 +33,8 @@ describe('public illustration density matches the report brain', () => {
     expect(perCategory.size).toBe(11);
     expect([...perCategory.values()].every(c => c === BRAIN_NODES_PER_LAYER)).toBe(true);
   });
-  it('draws 500+ pattern connections, contextual paths capped at 4/node and 100 total', () => {
-    expect(countBrainLinks(graph)).toBeGreaterThanOrEqual(500);
+  it('draws 900+ pattern connections, contextual paths capped at 4/node and 100 total', () => {
+    expect(countBrainLinks(graph)).toBeGreaterThanOrEqual(900);
     const dashed = new Set<string>();
     for (const n of graph.nodes) {
       const ctx = Object.entries(n.connectionKinds ?? {}).filter(([, k]) => k === 'same_source');
