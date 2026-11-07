@@ -7,6 +7,7 @@ import { PackageCheckout } from "@/components/mp/package-checkout";
 import { BusinessXrayDemo } from "@/components/mp/business-xray-demo";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import { HomepageBrain } from "@/components/mp/homepage-brain";
+import { boundedShowcase } from "@/lib/mindprint/bounded-showcase";
 import OptionWheel from "@/components/ui/option-wheel";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { NOTEBOOK_RESEARCH_SOURCES, researchSourceSummary } from "@/lib/mindprint/research/work-life-sources";
@@ -14,7 +15,7 @@ import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.funct
 import { getHomepageGoldenShowcase } from "@/lib/mindprint/golden-showcase.functions";
 
 export const Route = createFileRoute("/")({
-  loader: async () => { const [mindprints,goldenReports]=await Promise.all([getHomepageMindprintShowcase(),getHomepageGoldenShowcase()]); return {mindprints,goldenReports}; },
+  loader: async () => { const [mindprints,goldenReports]=await Promise.all([boundedShowcase(getHomepageMindprintShowcase()),boundedShowcase(getHomepageGoldenShowcase())]); return {mindprints,goldenReports}; },
   head: () => ({
     meta: [
       { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
