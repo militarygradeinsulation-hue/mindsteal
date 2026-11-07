@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { normalizeGoldenJson, normalizeGoldenText, nextGoldenVersion } from "@/lib/mindprint/golden-report";
 import { readGoldenReportPdf } from "@/lib/mindprint/golden-pdf-reader";
@@ -78,25 +80,23 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
   pdfProgress?: string;
 }) {
   const workspaces = useStore(state => state.companyWorkspaces);
-  const linked = workspaces.flatMap(w => (w.goldenReports || [])
+  const linked = workspaces.filter(w => !w.deletedAt).flatMap(w => (w.goldenReports || [])
     .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id))
     .map(report => ({ w, r: report })));
   const [reasoningOpen, setReasoningOpen] = useState(false);
-  const [runCount, setRunCount] = useState(0);
-  const reasoning = reasoningOpen && runCount > 0
-    ? runLeakReasoning(mp, linked.map(({ r }) => r))
-    : [];
+  const reasoning = useMemo(() => runLeakReasoning(mp, linked.map(({ r }) => r)), [mp, workspaces]);
 
-  return <section className="mt-6 space-y-3 border border-line p-4" aria-label="Golden Report connections">
+  return <section className="intelligence-ledger mt-6 space-y-3 border-y border-line py-5" aria-label="Golden Report connections">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-lg">Golden Reports linked to {mp.subject.name}</h2>
         <p className="text-sm text-fg-muted">{linked.length} attached reports · Profile analyst context updates automatically after upload</p>
       </div>
-      <button type="button" disabled={linked.length === 0 || busy}
-        onClick={() => { setReasoningOpen(true); setRunCount(n => n + 1); }}
+      <Button variant="secondary" disabled={linked.length === 0 || busy}
+        onClick={() => setReasoningOpen(open => !open)}
+        aria-expanded={reasoningOpen}
         className="min-h-10 border border-amber px-3 py-2 text-sm font-semibold text-amber disabled:opacity-50">
-        Run Leak Reasoning
-      </button>
+        {reasoningOpen ? "Minimize connections" : "Run Leak Reasoning"}
+      </Button>
     </div>
     <label className="inline-flex cursor-pointer items-center border border-line px-3 py-2 text-sm focus-within:border-amber">
       {busy ? (pdfProgress || "Reading report…") : "Upload Golden Report (PDF up to 500 pages, JSON, TXT, MD)"}
@@ -109,7 +109,8 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
       <div className="mt-3 space-y-2">
         {linked.length === 0 && <p className="text-sm text-fg-muted">No Golden Reports attached yet.</p>}
         {linked.map(({r,w}) => <article key={r.id} className="border-l-2 border-line pl-3 text-sm">
-          <p><strong>{r.fileName}</strong> · {w.name}</p>
+          <p className="break-words"><strong>{r.fileName}</strong> · {w.name}</p>
+          <Button asChild variant="link" className="h-auto px-0 py-2"><Link to="/companies" search={{ company: w.id }}>Open Company Mindprint</Link></Button>
           <p className="text-xs text-fg-muted">{r.findings.length} findings · {r.leaks.length} reported leaks · Attached {r.uploadedAt.slice(0,10)}</p>
           <details className="mt-2"><summary className="cursor-pointer text-xs text-amber">View findings</summary>
             <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">{r.findings.map((f,i) => <p key={i} className="text-xs"><strong>{f.title}</strong>: {f.summary}</p>)}</div>
@@ -117,6 +118,6 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
         </article>)}
       </div>
     </details>
-    {reasoningOpen && <LeakReasoningDashboard items={reasoning} onClose={() => setReasoningOpen(false)} />}
+    {reasoningOpen && <LeakReasoningDashboard key={mp.id} items={reasoning} onClose={() => setReasoningOpen(false)} />}
   </section>;
 }
