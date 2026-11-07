@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
@@ -61,6 +61,29 @@ function FeaturedReportCard({ person, index }: {
 function Landing() {
   const {mindprints: featuredReports} = Route.useLoaderData();
   const navigationRef = useRef<HTMLDetailsElement>(null);
+  const heroVideoRef = useRef<HTMLVideoElement>(null);
+  const [allowHeroMotion, setAllowHeroMotion] = useState(false);
+  const [heroVideoFailed, setHeroVideoFailed] = useState(false);
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false;
+    setAllowHeroMotion(!reduceMotion && !saveData);
+  }, []);
+
+  useEffect(() => {
+    const video = heroVideoRef.current;
+    if (!video || !allowHeroMotion || heroVideoFailed || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting && document.visibilityState === "visible") {
+        void video.play().catch(() => { /* Static poster remains available. */ });
+      } else {
+        video.pause();
+      }
+    }, { threshold: 0.12 });
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [allowHeroMotion, heroVideoFailed]);
 
   return (
     <div className="mp-glass-site min-h-screen text-white">
@@ -91,24 +114,35 @@ function Landing() {
           <a href="#try-mindprint" aria-label="Start with free proof. Go to the Mindprint scan form." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
             <img
               src="/mindprint-proof-hero.webp"
-              alt="Joseph Toney seated against a charcoal studio background. The graphic offers free competitive intelligence for reaching target companies, with partnership discussed only if the results work."
+              alt="Joseph Toney in a charcoal studio portrait, offering free competitive intelligence for reaching target companies. No pitch, just proof."
               width={1125}
               height={625}
               fetchPriority="high"
               decoding="async"
               className="block h-auto w-full"
             />
-            <div className="mp-proof-hero-cta absolute bottom-[6%] left-[4.5%] hidden md:flex">
-              <span className="mp-glass-primary inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider">
-                Start with free proof <ArrowDown size={16} aria-hidden="true" />
-              </span>
-            </div>
+            {allowHeroMotion && !heroVideoFailed && (
+              <video
+                ref={heroVideoRef}
+                src="/mindprint-proof-hero.mp4"
+                poster="/mindprint-proof-hero.webp"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-hidden="true"
+                tabIndex={-1}
+                onError={() => setHeroVideoFailed(true)}
+                className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+              />
+            )}
           </a>
-          <div className="mt-5 flex flex-col items-start gap-4 md:hidden">
-            <p className="max-w-lg text-base leading-7 text-white/85">I'll show you how to reach the companies you want using intelligence your competitors may be missing. Free. No pitch. Just proof.</p>
+          <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
               Start with free proof <ArrowDown size={16} aria-hidden="true" />
             </a>
+            <p className="max-w-lg text-sm leading-6 text-white/75">Three companies you want to land. Intelligence your competitors may be missing. Free. No pitch. Just proof.</p>
           </div>
         </section>
 
