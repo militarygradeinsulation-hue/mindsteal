@@ -17,6 +17,7 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
     citations:items.reduce((n,x)=>n+x.evidence.length,0),
     blindSpots:items.reduce((n,x)=>n+x.blindSpots.length,0),
   }),[items]);
+  const priorities = [...new Set(items.map(item => item.investigationFocus))].slice(0, 3);
   const shown=items.filter(x=>view==="all"||(view==="overlap"?x.assessment==="documented_overlap":x.assessment==="unconfirmed"));
   const total=Math.max(1,items.length);
   const chosen=shown.find(x=>x.id===selected)||shown[0]||null;
@@ -24,7 +25,7 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="space-y-1"><p className={TAG}>MINDPRINT / BUSINESS FORENSICS</p>
         <h3 className="text-xl font-semibold">Leak Reasoning</h3>
-        <p className="max-w-2xl text-sm text-fg-muted">Where Golden Report findings intersect with this person's documented professional evidence. Similar language identifies an investigation lead, not personal fault or proven causation.</p>
+        <p className="max-w-2xl text-sm text-fg-muted">Investigate specific business failure modes, missing decision records, measurable consequences and competing explanations. Professional source overlap is a lead, never proof of responsibility.</p>
       </div>
       <button type="button" className="min-h-10 border border-line px-3 py-2 text-xs hover:border-amber" onClick={onClose}>Minimize analysis</button>
     </div>
@@ -58,13 +59,11 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
         </div>
       </div>
       <div className={CARD}>
-        <p className={TAG}>Owner blind-spot checklist</p>
+        <p className={TAG}>Investigation priorities</p>
         <p className="mt-3 font-mono text-2xl tabular-nums">{metrics.blindSpots}</p>
-        <p className="text-xs text-fg-muted">Outstanding verification prompts across all issues, not independently proven undiscovered problems.</p>
+        <p className="text-xs text-fg-muted">Specific verification questions across report issues, not proven undiscovered problems.</p>
         <ul className="mt-3 space-y-2 text-xs text-fg-muted">
-          <li className="flex gap-2"><Eye className="h-4 w-4 shrink-0 text-amber"/>Who owns the decision and the handoff?</li>
-          <li className="flex gap-2"><Eye className="h-4 w-4 shrink-0 text-amber"/>Which timestamped records support the claimed root cause?</li>
-          <li className="flex gap-2"><Eye className="h-4 w-4 shrink-0 text-amber"/>What alternative process or system could explain the same loss?</li>
+          {priorities.map(focus => <li key={focus} className="flex gap-2"><Eye className="h-4 w-4 shrink-0 text-amber"/>{focus}</li>)}
         </ul>
       </div>
     </div>
@@ -84,7 +83,7 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
       <div className="max-h-[680px] space-y-2 overflow-y-auto" aria-label="Findings to examine">
         {shown.map((item,i)=><button key={item.id} type="button" onClick={()=>setSelected(item.id)} aria-pressed={chosen?.id===item.id}
           className={"w-full border p-3 text-left transition-colors "+(chosen?.id===item.id?"border-amber bg-amber/10":"border-line bg-panel-2 hover:border-amber/50")}>
-          <p className={TAG}>Issue {i+1} · {item.assessment==="documented_overlap"?"Text overlap":"Needs supporting source"}</p>
+          <p className={TAG}>Issue {i+1} · {item.isUnstructuredPdfExcerpt?"PDF research lead":item.assessment==="documented_overlap"?"Specific source overlap":"Needs verification"}</p>
           <p className="mt-1 line-clamp-2 text-sm font-semibold">{item.issue}</p>
           <div className="mt-2 flex gap-3 text-xs text-fg-muted">
             <span>{plural(item.evidence.length,"person source")}</span>
@@ -96,9 +95,9 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
       {chosen && <article key={chosen.id} className={CARD+" min-w-0 space-y-4"} aria-label={"Evidence for "+chosen.issue}>
         <div className="space-y-1"><p className={TAG}>{chosen.reportName} · {chosen.company}</p>
           <h4 className="text-lg font-semibold">{chosen.issue}</h4>
-          <p className="text-xs text-amber">{chosen.assessment==="documented_overlap"?"Documented wording overlap · cause not established":"No attributable person-source overlap"}</p>
+          <p className="text-xs text-amber">{chosen.isUnstructuredPdfExcerpt?"Unstructured PDF excerpt · confirm a testable claim":chosen.assessment==="documented_overlap"?"Specific wording overlap · cause not established":"No sufficiently specific person-source overlap"}</p>
         </div>
-        <section><h5 className="text-sm font-semibold">01 / Company finding</h5><p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-fg-muted">{chosen.documentedFinding||"No detailed finding was available."}</p>
+        <section><h5 className="text-sm font-semibold">{chosen.isUnstructuredPdfExcerpt?"01 / Imported PDF page text (unverified)":"01 / Reported company finding"}</h5><p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-fg-muted">{chosen.documentedFinding||"No detailed finding was available."}</p>
           {chosen.financialExposure && <p className="mt-2 text-xs text-amber">{chosen.financialExposure}</p>}</section>
         <section><h5 className="text-sm font-semibold">02 / Why these records connect</h5><p className="mt-2 text-sm leading-relaxed text-fg-muted">{chosen.rationale}</p>
           <div className="mt-3 space-y-2">{chosen.evidence.length ? chosen.evidence.map(x=><div key={x.id} className="border-l-2 border-amber/70 bg-black/20 p-3">
@@ -106,15 +105,20 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
             <p className="mt-2 text-sm leading-relaxed">{x.excerpt}</p>
             <p className="mt-2 text-xs text-fg-muted">Shared terms: {x.sharedTerms.join(", ")}</p>
           </div>):<p className="text-sm text-fg-muted">No person-specific supporting quote was found.</p>}</div>
-          <details className="mt-2 border border-line p-3"><summary className="cursor-pointer text-xs font-semibold">Original Golden Report source excerpts ({chosen.reportEvidence.length})</summary>
-            <div className="mt-3 space-y-2">{chosen.reportEvidence.length?chosen.reportEvidence.map((x,i)=><blockquote key={i} className="border-l-2 border-line pl-3 text-xs leading-relaxed">{x}</blockquote>):<p className="text-xs text-fg-muted">No separate source excerpts supplied.</p>}</div>
+          <details className="mt-2 border border-line p-3"><summary className="cursor-pointer text-xs font-semibold">Company report evidence entries ({chosen.reportEvidence.length})</summary>
+            <div className="mt-3 space-y-2">{chosen.reportEvidence.length?chosen.reportEvidence.map((x,i)=><blockquote key={i} className="border-l-2 border-line pl-3 text-xs leading-relaxed">{x}</blockquote>):<p className="text-xs text-fg-muted">No separate supporting records are attached to this issue. The uploaded report text appears in section 01.</p>}</div>
           </details>
         </section>
-        <section className="space-y-2"><h5 className="text-sm font-semibold">03 / Blind spots to investigate</h5>
+        <section className="space-y-2">
+          <h5 className="text-sm font-semibold">03 / Blind spots to investigate</h5>
+          <p className="text-xs leading-relaxed text-amber">Focus: {chosen.investigationFocus}</p>
           <ul className="space-y-2">{chosen.blindSpots.map((x,i)=><li key={i} className="flex gap-2 text-sm text-fg-muted"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber"/>{x}</li>)}</ul>
         </section>
-        <details className="border border-line p-3"><summary className="cursor-pointer text-sm font-semibold">04 / Records that could confirm or disprove the cause</summary>
+        <details className="border border-line p-3"><summary className="cursor-pointer text-sm font-semibold">04 / Tests and records to confirm or disprove the cause</summary>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg-muted">{chosen.followUp.map((x,i)=><li key={i}>{x}</li>)}</ol>
+        </details>
+        <details className="border border-line p-3"><summary className="cursor-pointer text-sm font-semibold">Evidence limitations ({chosen.evidenceStatus.length})</summary>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-xs leading-relaxed text-fg-muted">{chosen.evidenceStatus.map((x,i)=><li key={i}>{x}</li>)}</ul>
         </details>
       </article>}
     </div>}
