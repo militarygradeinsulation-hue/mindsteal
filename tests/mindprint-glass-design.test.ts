@@ -16,7 +16,11 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
 
   it("uses graphite glass and floating panels only in the homepage scope", () => {
     expect(scoped).toContain(".mp-glass-site {");
-    expect(scoped).toContain("--bg: #05080e;");
+    expect(scoped).toContain("--bg: #000000;");
+    expect(scoped).toContain("background: #000000 !important;");
+    expect(scoped).not.toContain("background: radial-gradient(ellipse 65% 27%");
+    expect(scoped).toContain("--glass-hairline: var(--accent-border);");
+    expect(scoped).toContain("--glass-hairline-hover: var(--line-strong);");
     expect(scoped).toContain(".mp-glass-card");
     expect(scoped).toContain(".mp-glass-header");
     expect(scoped).toContain("backdrop-filter: blur(15px)");
@@ -31,6 +35,8 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(css).toContain("--accent-border: rgba(196, 117, 66, .43)");
     expect(css).toContain(".company-ledger {");
     expect(css).toContain("--amber: #F4A125");
+    expect(scoped).toContain("--accent-border: rgba(196,117,66,.43);");
+    expect(scoped).toContain("--accent-burnt: #c47543;");
     expect(scoped).not.toContain(".company-ledger {");
     expect(scoped).not.toContain(".ms-app-header {");
   });
