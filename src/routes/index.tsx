@@ -147,8 +147,9 @@ function Landing() {
       <footer aria-label="Owner and professional links" className="border-t border-[#63422d] bg-[#0b0a09] px-4 py-8 text-white sm:px-6 md:py-10">
         <div className="mx-auto flex max-w-[1240px] flex-col justify-between gap-6 md:flex-row md:items-center">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Owner / AI Systems Architect</p>
+            <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Owner</p>
             <p className="mt-2 text-xl font-semibold leading-snug text-white sm:text-2xl">Joseph Toney</p>
+            <p className="mt-1 text-sm font-semibold leading-6 text-[#e1a16f]">AI Systems Architect</p>
             <p className="mt-2 text-sm leading-6 text-white/65">MS, BA, IBM AI Coding Certified</p>
           </div>
           <nav aria-label="Joseph Toney professional websites" className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
