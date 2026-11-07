@@ -6,6 +6,7 @@ on:
     paths:
       - "src/styles.css"
       - "src/routes/index.tsx"
+      - "public/mindprint-proof-hero.mp4"
       - "src/components/mp/public-scan-funnel.tsx"
       - "src/components/mp/homepage-brain.tsx"
       - "src/components/mp/shell.tsx"
