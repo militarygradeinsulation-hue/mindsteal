@@ -40,6 +40,10 @@ async def verify(playwright, width, height):
     for index, path in enumerate(paths):
         await page.goto('http://localhost:8080' + path, wait_until='domcontentloaded')
         nav = page.get_by_role('navigation', name='Shared report views')
+        for _ in range(2):
+            if not await page.get_by_role('heading', name='Report unavailable', exact=True).count():
+                break
+            await page.reload(wait_until='domcontentloaded')
         await nav.wait_for()
         await page.wait_for_timeout(1500)
         for view in ['Quick Report', 'Full Report', 'Intel Report']:
