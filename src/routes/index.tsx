@@ -88,7 +88,7 @@ function Landing() {
       <main className="mx-auto max-w-[1240px]">
         <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
           <h1 className="sr-only">I'll show you how to get in front of your target companies with intelligence your competitors don't have. No pitch, just proof.</h1>
-          <div className="mp-proof-hero-media relative isolate overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] sm:rounded-[24px]">
+          <a href="#try-mindprint" aria-label="Start with free proof. Go to the Mindprint scan form." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
             <img
               src="/mindprint-proof-hero.webp"
               alt="Joseph Toney seated against a charcoal studio background. The graphic offers free competitive intelligence for reaching target companies, with partnership discussed only if the results work."
@@ -99,11 +99,11 @@ function Landing() {
               className="block h-auto w-full"
             />
             <div className="mp-proof-hero-cta absolute bottom-[6%] left-[4.5%] hidden md:flex">
-              <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <span className="mp-glass-primary inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider">
                 Start with free proof <ArrowDown size={16} aria-hidden="true" />
-              </a>
+              </span>
             </div>
-          </div>
+          </a>
           <div className="mt-5 flex flex-col items-start gap-4 md:hidden">
             <p className="max-w-lg text-base leading-7 text-white/85">I'll show you how to reach the companies you want using intelligence your competitors may be missing. Free. No pitch. Just proof.</p>
             <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
