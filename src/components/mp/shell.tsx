@@ -76,8 +76,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <ExplainProvider>
-      <div className="min-h-screen bg-background">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/70 bg-black lg:flex no-print">
+      <div className="min-h-screen bg-transparent">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/15 bg-[#0a0e17]/90 backdrop-blur-xl lg:flex no-print">
           <div className="px-6 py-5"><Logo /></div>
           <div className="ms-stencil-rule mx-6 mb-4" />
           <div className="flex-1 overflow-y-auto">{nav}</div>
@@ -89,14 +89,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {mobile && (
-          <div className="fixed inset-0 z-40 overflow-y-auto bg-background/95 lg:hidden">
+          <div className="fixed inset-0 z-40 overflow-y-auto bg-[#0b101a]/95 backdrop-blur-xl lg:hidden">
             <div className="flex items-center justify-between px-5 py-4"><Logo small /><button aria-label="Close menu" onClick={() => setMobile(false)}><X className="h-5 w-5" /></button></div>
             {nav}
           </div>
         )}
 
         <div className="lg:pl-60">
-          <header className="ms-app-header sticky top-0 z-20 flex min-w-0 items-center gap-3 border-b border-white/70 bg-black/95 px-4 py-3 backdrop-blur-md md:px-8 no-print">
+          <header className="ms-app-header sticky top-0 z-20 flex min-w-0 items-center gap-3 border-b border-white/20 px-4 py-3 backdrop-blur-md md:px-8 no-print">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
             <div className="lg:hidden"><Logo small /></div>
             <button onClick={() => setOpen(true)} className="ms-app-search ms-field ml-auto flex min-w-0 w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
