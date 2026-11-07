@@ -3,8 +3,9 @@ import { ArrowRight, CheckCircle2, Link2, LoaderCircle } from "lucide-react";
 import type { PublicPreview } from "@/lib/mindprint/public-report";
 import type { QuickMindmap } from "@/lib/mindprint/embed-mindmap";
 import { PublicQuickMindmap } from "@/components/mp/public-quick-mindmap";
+import { DeepMindprintReport, type DeepMindprintData } from "@/components/mp/public-expanded-report";
 
-type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; leadCaptured?: boolean; error?: string };
+type PreviewResult = { intelligence?: DeepMindprintData; preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; leadCaptured?: boolean; error?: string };
 const ENDPOINT = "/api/public/mindprint";
 
 async function jsonResponse<T>(response: Response): Promise<T> {
@@ -23,6 +24,7 @@ export function PublicScanFunnel() {
   const [scanning,setScanning] = useState(false);
   const [preview,setPreview] = useState<PublicPreview | null>(null);
   const [map,setMap] = useState<QuickMindmap | null>(null);
+  const [intelligence,setIntelligence] = useState<DeepMindprintData | null>(null);
   const [saveMessage,setSaveMessage] = useState("");
   const [saved,setSaved] = useState(false);
   const [email,setEmail] = useState("");
@@ -76,7 +78,7 @@ export function PublicScanFunnel() {
       setError("Paste a short LinkedIn contact summary: name, title and company (16+ characters).");return;
     }
     if(inputMode==="url" && !url.trim()) {setError("Enter a LinkedIn profile URL.");return;}
-    setError("");setScanning(true);setPreview(null);setMap(null);setSaved(false);setSaveMessage("");
+    setError("");setScanning(true);setPreview(null);setMap(null);setIntelligence(null);setSaved(false);setSaveMessage("");
     try {
       const r = await jsonResponse<PreviewResult>(
         await fetch(ENDPOINT+"?action=scan",{
@@ -98,6 +100,9 @@ export function PublicScanFunnel() {
       setLeadSubmitted(Boolean(r.leadCaptured));
       setPreview(r.preview);
       setMap(r.map ?? null);
+      // The scan API already returns the expanded evidence-backed report.
+      // The homepage had been discarding it instead of showing the findings.
+      setIntelligence(r.intelligence ?? null);
       setSaved(Boolean(r.saved));
       setSaveMessage(r.saveMessage ?? "");
       if (r.needsMoreEvidence && inputMode==="url") setShowPaste(true);
@@ -251,5 +256,8 @@ export function PublicScanFunnel() {
       </div>}
     </div>
     {!preview && !checkoutSession && error && <p className="mx-auto mt-4 max-w-2xl text-sm text-[#f5bdc7]" role="alert">{error}</p>}
+    {preview && intelligence && !checkoutSession && <div className="mt-8 min-w-0 border-t border-[color:var(--accent-border)] pt-8" aria-label="Full free evidence analysis">
+      <DeepMindprintReport data={intelligence} />
+    </div>}
   </section>;
 }
