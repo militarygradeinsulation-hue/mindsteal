@@ -238,7 +238,7 @@ function Profile() {
             {researching ? "Searching public sources…" : "Auto Research · Web-wide"}
           </button>
           <Link to="/scan" search={{ existing: mp.id }} className={cn(btnGhost, "justify-center")}><Upload className="h-4 w-4 shrink-0" />Add Own Sources</Link>
-          <AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} />
+          <AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} onResearch={rescan} researching={researching} />
         </div>
         <details className="ms-profile-more mt-3 border border-line">
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium">More tools and actions</summary>
