@@ -1,0 +1,1 @@
+- Report and homepage brains share BrainCanvas, brainGeometry and layer-layout.ts (domain anchors, jitter, 8-per-domain/88 caps); the homepage feeds an authored anonymous profile with uncited nodes and `visualWeight` heat only. Why: the public brain must look exactly like the report brain without exposing any person's data.
