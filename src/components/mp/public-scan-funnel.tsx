@@ -123,16 +123,16 @@ export function PublicScanFunnel() {
   return <section id="try-mindprint" className="border-b border-[color:var(--accent-border)] bg-[#080808] p-5 sm:p-7 md:p-10" aria-labelledby="self-scan-heading">
     <div className={preview || checkoutSession ? "grid gap-10 lg:grid-cols-[1fr_.96fr]" : "mx-auto max-w-2xl"}>
       <div className="flex flex-col">
-        <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">Quick paste or LinkedIn URL</span></div>
-        <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">What does your professional profile reveal?</h1>
-        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Enter your contact information and LinkedIn details. Mindprint researches the public professional footprint and saves the scan for Aetheris to review. Your detailed results are not displayed publicly.</p>
+        <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Start with proof</span></div>
+        <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">Let me show you what I know.</h1>
+        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Give me your professional details or LinkedIn URL. I’ll use publicly attributable evidence to look for decision and communication patterns, then review what the evidence actually supports. You verify it. If it doesn’t impress you, we stop. Your detailed results are not displayed publicly.</p>
         {leadSubmitted ? <div className="mt-8 space-y-5 border border-[#8b5d3d] bg-[#15100d] p-5">
           <CheckCircle2 size={28} className="text-[#d39266]"/>
-          <h2 className="text-2xl font-bold">Your Mindprint is queued for review.</h2>
-          <p className="text-sm leading-7 text-white/80">We saved your information and research request. Connect with us to see the results and discuss what the profile reveals.</p>
+          <h2 className="text-2xl font-bold">Your proof request is in.</h2>
+          <p className="text-sm leading-7 text-white/80">Your information is saved for review. Verify the evidence first. If it earns your attention, the next step is three companies you want to land. No pitch. Just proof.</p>
           <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noreferrer noopener"
             className="ms-action ms-action-primary inline-flex min-h-12 items-center justify-center px-5">
-            Connect with us to see the results <ArrowRight size={16}/>
+            Review your results with me <ArrowRight size={16}/>
           </a>
         </div> : <form onSubmit={startScan} className="mt-8 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -189,7 +189,7 @@ export function PublicScanFunnel() {
           )}
           <button type="submit" disabled={scanning||!permission}
             className="ms-action ms-action-primary min-h-12 w-full justify-center px-5 disabled:opacity-45">
-            {scanning ? <><LoaderCircle className="animate-spin" size={17}/> Analyzing…</> : <>Create my free preview <ArrowRight size={16}/></>}
+            {scanning ? <><LoaderCircle className="animate-spin" size={17}/> Analyzing…</> : <>Start my free proof <ArrowRight size={16}/></>}
           </button>
           <label className="flex items-start gap-3 text-xs leading-6 text-fg-muted">
             <input className="mt-1 h-4 w-4 shrink-0 accent-[#d39266]" type="checkbox" checked={permission} onChange={e=>setPermission(e.target.checked)}/>
