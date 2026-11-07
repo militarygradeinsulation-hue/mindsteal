@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 export default defineConfig({
+  resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
     // These older suites use node:test. Keep them out of Vitest's collection;

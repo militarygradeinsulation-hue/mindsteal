@@ -6,6 +6,8 @@ import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
 import { PackageCheckout } from "@/components/mp/package-checkout";
 import { BusinessXrayDemo } from "@/components/mp/business-xray-demo";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
+import { HomepageBrain } from "@/components/mp/homepage-brain";
+import { boundedShowcase } from "@/lib/mindprint/bounded-showcase";
 import OptionWheel from "@/components/ui/option-wheel";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { NOTEBOOK_RESEARCH_SOURCES, researchSourceSummary } from "@/lib/mindprint/research/work-life-sources";
@@ -13,7 +15,7 @@ import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.funct
 import { getHomepageGoldenShowcase } from "@/lib/mindprint/golden-showcase.functions";
 
 export const Route = createFileRoute("/")({
-  loader: async () => { const [mindprints,goldenReports]=await Promise.all([getHomepageMindprintShowcase(),getHomepageGoldenShowcase()]); return {mindprints,goldenReports}; },
+  loader: async () => { const [mindprints,goldenReports]=await Promise.all([boundedShowcase(getHomepageMindprintShowcase()),boundedShowcase(getHomepageGoldenShowcase())]); return {mindprints,goldenReports}; },
   head: () => ({
     meta: [
       { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
@@ -128,7 +130,7 @@ function Landing() {
   return (
     <div className="min-h-screen bg-black text-white">
       <header className="sticky top-0 z-40 border-b border-[color:var(--accent-border)] bg-black/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-4 md:gap-5 md:px-5">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-2 px-3 py-3 md:gap-5 md:px-5">
           <Logo />
           <details ref={navigationRef} className="group relative ml-auto">
             <summary className="ms-action flex cursor-pointer list-none items-center gap-2 px-3 font-mono text-[10px] uppercase tracking-[.12em] text-fg-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d39266] [&::-webkit-details-marker]:hidden">
@@ -139,30 +141,11 @@ function Landing() {
               <a href="#process" onClick={() => openSection("process")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Method</a>
               <a href="#outputs" onClick={() => openSection("outputs")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Outputs</a>
               <a href="#business-xray-demo" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Business X-Ray demo</a>
-              <section aria-labelledby="golden-examples-heading" className="border-b border-[color:var(--accent-border)] bg-[#0b0b0b] px-4 py-7 sm:px-8 md:py-10">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">Company intelligence / Golden Reports</p>
-              <h2 id="golden-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Explore Golden Reports</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">See how Aetheris examines company operations, decision chains and possible friction. Only reports approved for public viewing appear here.</p>
-            </div>
-            {goldenReports.length>0&&<span className="font-mono text-[10px] uppercase text-white/55">{goldenReports.length} public examples</span>}
-          </div>
-          {goldenReports.length>0 ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {goldenReports.map(report=><a key={report.url} href={report.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-56 flex-col border border-[#553b2c] bg-[#11100e] p-5 transition-colors hover:border-[#e1a16f] hover:bg-[#1b130e]">
-              <div className="font-mono text-[10px] uppercase tracking-widest text-[#e1a16f]">{report.industry||"Company analysis"}</div>
-              <h3 className="mt-5 text-lg font-semibold leading-snug text-white">{report.title}</h3>
-              <p className="mt-3 flex-1 text-xs leading-6 text-white/65">{report.summary||"Open the approved public Golden Report to examine the company intelligence."}</p>
-              <span className="mt-5 inline-flex items-center gap-2 text-xs font-semibold uppercase text-[#e1a16f]">View Golden Report <ArrowRight size={15}/></span>
-            </a>)}
-          </div> : <div className="border border-[#553b2c] bg-[#11100e] p-6 text-sm text-white/65">
-            Public Golden Report examples are being prepared. Private company reports are never displayed without approval.
-          </div>}
-        </section>
         <Link to="/council" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-[#e2a277] hover:bg-[#171717] hover:text-white">Intelligence Council</Link>
               <Link to="/methodology" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Guardrails</Link>
             </nav>
           </details>
-          <Link to="/overview" className="ms-action shrink-0 px-3 md:px-4">
+          <Link to="/overview" className="ms-action shrink-0 px-2 md:px-4">
             <span className="sm:hidden">Workspace</span>
             <span className="hidden sm:inline">Existing workspace</span>
             <ArrowRight size={15} />
@@ -171,6 +154,7 @@ function Landing() {
       </header>
 
       <main className="mx-auto max-w-[1240px] border-x border-[color:var(--accent-border)]">
+        <HomepageBrain />
         <section aria-label="Mindprint owner Joseph Toney" className="border-b border-[#8b5026] bg-black">
           <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noopener noreferrer"
             aria-label="Meet Mindprint creator Joseph Toney on LinkedIn"
@@ -219,6 +203,25 @@ function Landing() {
             {featuredReports.map((person: Parameters<typeof FeaturedReportCard>[0]["person"], index: number) => <FeaturedReportCard key={person.id} person={person} index={index} />)}
           </div>
           <p className="mt-4 text-xs leading-5 text-white/55">These shared reports contain evidence-based professional interpretations, not psychological diagnoses. Report owners may revoke a link at any time.</p>
+        </section>
+              <section aria-labelledby="golden-examples-heading" className="border-b border-[color:var(--accent-border)] bg-[#0b0b0b] px-4 py-7 sm:px-8 md:py-10">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">Company intelligence / Golden Reports</p>
+              <h2 id="golden-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Explore Golden Reports</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">See how Aetheris examines company operations, decision chains and possible friction. Only reports approved for public viewing appear here.</p>
+            </div>
+            {goldenReports.length>0&&<span className="font-mono text-[10px] uppercase text-white/55">{goldenReports.length} public examples</span>}
+          </div>
+          {goldenReports.length>0 ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {goldenReports.map(report=><a key={report.url} href={report.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-56 flex-col border border-[#553b2c] bg-[#11100e] p-5 transition-colors hover:border-[#e1a16f] hover:bg-[#1b130e]">
+              <div className="font-mono text-[10px] uppercase tracking-widest text-[#e1a16f]">{report.industry||"Company analysis"}</div>
+              <h3 className="mt-5 text-lg font-semibold leading-snug text-white">{report.title}</h3>
+              <p className="mt-3 flex-1 text-xs leading-6 text-white/65">{report.summary||"Open the approved public Golden Report to examine the company intelligence."}</p>
+              <span className="mt-5 inline-flex items-center gap-2 text-xs font-semibold uppercase text-[#e1a16f]">View Golden Report <ArrowRight size={15}/></span>
+            </a>)}
+          </div> : <div className="border border-[#553b2c] bg-[#11100e] p-6 text-sm text-white/65">
+            Public Golden Report examples are being prepared. Private company reports are never displayed without approval.
+          </div>}
         </section>
         <Link to="/council" className="flex min-w-0 items-center justify-between gap-3 border-b border-[color:var(--accent-border)] bg-[#17110d] px-4 py-4 text-white hover:bg-[#24180f] md:px-8">
           <span className="min-w-0"><span className="block font-semibold text-[#e2a277]">Intelligence Council</span><span className="mt-1 block text-xs text-white/75">Brainstorm with up to five perspectives. Open your private workspace.</span></span>

@@ -7,6 +7,7 @@
 /* MINDPRINT by Aetheris — forensic intelligence design system */
 
 @theme inline {
+  --color-intelligence-teal: var(--intelligence-teal);
   --radius-sm: 0px;
   --radius-md: 0px;
   --radius-lg: 0px;
@@ -57,6 +58,7 @@
 }
 
 :root {
+  --intelligence-teal: oklch(0.76 0.09 181);
   color-scheme: dark;
   /* Source of truth: Aetheris stencil HTML. All former amber aliases resolve
      to white so existing utility-class consumers stay monochrome. */
@@ -355,6 +357,25 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 }
 
 /* The company workspace restores the original Ledger palette locally only. */
+.intelligence-ledger {
+  --bg: oklch(0.185 0.009 264);
+  --panel: var(--bg);
+  --panel-2: oklch(0.225 0.012 264);
+  --panel-3: oklch(0.29 0.012 264);
+  --amber: oklch(0.77 0.157 73);
+  --line: color-mix(in oklab, var(--amber) 25%, transparent);
+  --line-strong: color-mix(in oklab, var(--amber) 55%, transparent);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "IBM Plex Sans", ui-sans-serif, sans-serif;
+  letter-spacing: 0;
+}
+.intelligence-ledger :where(h1,h2,h3,h4,h5,button) { letter-spacing: 0; font-family: inherit; }
+.homepage-brain-scene { height: 620px; width: 100%; padding-top: 110px; }
+.homepage-brain-scene > div { height: 100%; }
+.brain-editorial-node { transform: translate(-50%, -50%); max-width: 160px; white-space: normal; height: auto; min-height: 32px; }
+@media (max-width: 640px) { .homepage-brain-scene { height: 510px; padding-top: 155px; } .brain-editorial-node { max-width: 112px; font-size: 10px; } }
+
 .company-ledger {
   --bg: #111317;
   --panel: #111317;
