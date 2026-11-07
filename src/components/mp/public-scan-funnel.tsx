@@ -30,25 +30,16 @@ export function PublicScanFunnel() {
   const [company,setCompany] = useState("");
   const [phone,setPhone] = useState("");
   const [leadSubmitted,setLeadSubmitted] = useState(false);
-  const [buying,setBuying] = useState(false);
-  const [paidTier,setPaidTier] = useState<"full"|"intel">("full");
-  const [paymentEnabled,setPaymentEnabled] = useState(false);
   const [error,setError] = useState("");
   const [receipt,setReceipt] = useState<"delivered"|"processing"|"pending"|"delivery_failed"|null>(null);
   const [checking,setChecking] = useState(false);
   const [checkoutSession,setCheckoutSession] = useState("");
 
   useEffect(() => {
-    let live = true;
-    void fetch(ENDPOINT + "?action=config", {cache:"no-store"})
-      .then(r => jsonResponse<{ checkoutReady: boolean }>(r))
-      .then(r => { if(live) setPaymentEnabled(r.checkoutReady); })
-      .catch(() => { if(live) setPaymentEnabled(false); });
     if (typeof window !== "undefined") {
       const value = new URLSearchParams(window.location.search).get("checkout_session");
       if (value && /^cs_(test|live)_/.test(value)) setCheckoutSession(value);
     }
-    return () => { live = false; };
   }, []);
 
   async function checkDelivery() {
@@ -112,7 +103,6 @@ export function PublicScanFunnel() {
       }
       setSaved(Boolean(r.saved));
       setSaveMessage(r.saveMessage ?? "");
-      setPaymentEnabled(Boolean(r.checkoutReady && r.preview.unlockEligible));
       if (r.needsMoreEvidence && inputMode==="url") setShowPaste(true);
     }catch(e){
       const message=errorMessage(e);
@@ -256,11 +246,6 @@ export function PublicScanFunnel() {
             <p className="text-xs text-fg-muted">We search the exact profile and publicly linked professional websites first. We never charge for an evidence-limited report.</p>
           </div>}
           <p className="text-xs leading-5 text-fg-muted">{preview.limitation}</p>
-          {preview.unlockEligible && <div className="space-y-3 border-t border-[#493729] pt-5">
-            <h3 className="text-lg font-semibold">Full Mindprint · $200</h3>
-            <p className="text-sm leading-6 text-fg-muted">Your preview is free. Purchase a complete Mindprint, a Company Scan, or both together for $200.</p>
-            <a href="#package-checkout" className="ms-action ms-action-primary inline-flex min-h-12 items-center justify-center px-5">Choose report and pay securely <ArrowRight size={16}/></a>
-          </div>}
         </div> : null}
         {error && <div className="mt-5 border border-[#b06d42] bg-[#1d110d] p-3 text-sm leading-6 text-[#f1c0a3]" role="alert">{error}</div>}
       </div>}
