@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [ ] Featured examples: verify four real cards/photos/unlimited reports; add public Quick/Full/Intel back-home navigation and regression tests
+- [ ] Featured examples: browser checks and automatic build; local commit; GitHub sync unverified; no publication
 - [x] Public homepage: actual profile BrainCanvas with neutral illustrative graph after introduction; transparent and unframed; owner banner removed and earlier removals preserved
 - [x] Public homepage: 61 targeted tests and automatic build OK; desktop/mobile keyboard selection, drag/zoom and reduced-motion checks; no publication
 - [ ] Public homepage: verify GitHub sync in Project settings → Git; agent cannot inspect sync status and public repository API returns 404
