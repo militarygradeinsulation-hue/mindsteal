@@ -75,7 +75,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   const rootId = "core:" + mp.id;
   // Spread the visible selection across all populated evidence domains.
   // A single noisy domain must not crowd out communication or leadership.
-  const candidates = BRAIN_CATEGORIES.flatMap(({ layer }) =>
+  const rankedCandidates = BRAIN_CATEGORIES.flatMap(({ layer }) =>
     evidence.graph.nodes
       .filter(n => n.id !== rootId && evidence.details[n.id]?.layer === layer &&
         evidence.details[n.id]?.citations.length)
@@ -84,7 +84,26 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
         return y.sourceCount - x.sourceCount || y.evidenceCount - x.evidenceCount ||
           (y.confidence ?? 0) - (x.confidence ?? 0);
       }).slice(0, 8),
-  ).slice(0, 88);
+  ).slice(0, 72);
+  // One visible node per distinct observation. Do not repeat identical labels
+  // simply because the source graph assigned them different evidence IDs.
+  const seenLabels = new Set<string>();
+  const candidates = rankedCandidates.filter(node => {
+    const label = (evidence.details[node.id]?.label ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (!label || seenLabels.has(label)) return false;
+    seenLabels.add(label);
+    return true;
+  }).slice(0, 48);
+  // Alternate hemispheres within each evidence category, not by overall rank.
+  // This keeps both halves readable even when one category dominates the scan.
+  const layerIndex = new Map<string, number>();
+  const placement = new Map<string, { side: number; index: number }>();
+  for (const node of candidates) {
+    const layer = evidence.details[node.id].layer;
+    const index = layerIndex.get(layer) ?? 0;
+    layerIndex.set(layer, index + 1);
+    placement.set(node.id, { side: index % 2 === 0 ? 1 : -1, index });
+  }
 
   const included = new Set(candidates.map(n => n.id));
   const linked: Record<string, BrainLink[]> = {};
@@ -159,14 +178,20 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
     const d = evidence.details[candidate.id];
     const base = coordinates[d.layer as ThinkingLayer] ?? coordinates.thinking;
     const seed = hash(candidate.id);
+    const location = placement.get(candidate.id)!;
+    // Keep nodes on opposite sides of the visible silhouette with a modest
+    // vertical stagger. Coordinates are illustrative, not brain localization.
+    const column = Math.floor(location.index / 2) % 3;
+    const x = location.side * (0.68 + column * 0.27 + jitter(seed, 3) * 0.22);
+    const y = Math.max(-0.96, Math.min(1.05, base[1] * 0.48 + jitter(seed, 8) * 0.94 + (column - 1) * 0.15));
     return {
       id: candidate.id,
       label: d.label.length > 23 ? d.label.slice(0, 21).trim() + "…" : d.label,
       fullTitle: d.label,
       category: categoryByLayer[d.layer as ThinkingLayer] ?? "Deeper hypotheses",
-      x: base[0] + jitter(seed, 3) * 0.66,
-      y: base[1] + jitter(seed, 8) * 0.54,
-      z: base[2] + jitter(seed, 12) * 0.38,
+      x,
+      y,
+      z: 0.62 + jitter(seed, 12) * 0.24,
       significance: d.sourceCount >= 2 && d.evidenceCount >= 3 ? "High" : "Medium",
       description: d.interpretation,
       citations: d.evidenceCount,
@@ -178,7 +203,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   const core = evidence.details[rootId];
   const coreNode: MindprintNode = {
     id: rootId, label: "Thinking core", fullTitle: mp.subject.name + " / Thinking core",
-    category: "All patterns", x: -0.45, y: -0.03, z: 0.48,
+    category: "All patterns", x: 0, y: -0.03, z: 0.48,
     significance: "Core", description: core?.interpretation ?? "No attributable thinking patterns have been observed yet.",
     citations: core?.evidenceCount ?? 0, connections: [],
   };
