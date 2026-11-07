@@ -37,7 +37,7 @@ export function HomepageBrain() {
     <div className="homepage-brain-scene relative h-[520px] w-full sm:h-[640px]">
       {ready && webgl && <Suspense fallback={<div className="p-8 text-sm text-fg-dim">Loading pattern connections…</div>}>
         <BrainCanvas profile={publicBrainIllustration} selectedNode={selected} onSelectNode={setSelected}
-          activeCategory="All patterns" autoRotate={!reducedMotion && !paused} visualStyle="adobe-glow" heatmapMode
+          activeCategory="All patterns" autoRotate={!reducedMotion && !paused} visualStyle="bw-stencil"
           resetCameraTrigger={reset} presentation reducedMotion={reducedMotion} />
       </Suspense>}
       {ready && !webgl && <div className="flex h-full flex-wrap content-center justify-center gap-3 p-8">{publicBrainIllustration.nodes.map(node => <Button key={node.id} variant="ghost" onClick={() => setSelected(node)}>{node.label}</Button>)}</div>}
