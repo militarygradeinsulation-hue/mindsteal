@@ -54,7 +54,7 @@ describe("public Mindprint scanner content integrity", () => {
     const expanded = expandPublicMindprint(url, { ...research, dossier }, "2026-11-07T15:00:00Z");
     expect(expanded.background.career.some(x => x.organization === "Example Manufacturing")).toBe(true);
     expect(expanded.background.education.some(x => x.school === "Example University")).toBe(true);
-    expect(expanded.background.career.every(x => x.sourceUrl.startsWith("https://"))).toBe(true);
+    expect(expanded.background.career.every(x => x.sourceUrl?.startsWith("https://") === true)).toBe(true);
   });
 
   it("always renders actual scan findings despite CRM lead capture", () => {
