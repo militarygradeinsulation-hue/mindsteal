@@ -288,12 +288,14 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    // Both anatomical hemispheres are along +/- Z, so look down from above
-    // with anterior/posterior on the vertical axis and BOTH halves side-by-side.
+    // Restore the original moving side view. Rotation reveals the entire
+    // volumetric network, including the rear and opposite hemispheres.
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    const initialDistance = 7.25 * Math.max(1, 0.83 / camera.aspect);
-    camera.up.set(1, 0, 0);
-    camera.position.set(0.05, initialDistance, 0.08);
+    const initialDistance = presentation
+      ? 6.35 * Math.max(1, 1.05 / camera.aspect)
+      : 6.35;
+    camera.up.set(0, 1, 0);
+    camera.position.set(-0.25, 0.15, initialDistance);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
@@ -1053,8 +1055,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   useEffect(() => {
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     if (resetCameraTrigger > 0) {
-      cameraRef.current.up.set(1, 0, 0);
-      cameraRef.current.position.set(0.05, 7.25 * Math.max(1, 0.83 / cameraRef.current.aspect), 0.08);
+      cameraRef.current.up.set(0, 1, 0);
+      cameraRef.current.position.set(-0.25, 0.15, presentation
+        ? 6.35 * Math.max(1, 1.05 / cameraRef.current.aspect)
+        : 6.35);
       controlsRef.current.target.set(0.05, -0.08, 0);
       brainRootRef.current.rotation.set(0.04, 0.12, 0);
       controlsRef.current.update();
@@ -1076,8 +1080,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   const handleFitGraph = () => {
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     onSelectNode(null);
-    cameraRef.current.up.set(1, 0, 0);
-    cameraRef.current.position.set(0.05, 7.25 * Math.max(1, 0.83 / cameraRef.current.aspect), 0.08);
+    cameraRef.current.up.set(0, 1, 0);
+    cameraRef.current.position.set(-0.25, 0.15, presentation
+      ? 6.35 * Math.max(1, 1.05 / cameraRef.current.aspect)
+      : 6.35);
     controlsRef.current.target.set(0.05, -0.08, 0);
     brainRootRef.current.rotation.set(0.04, 0.12, 0);
     controlsRef.current.update();

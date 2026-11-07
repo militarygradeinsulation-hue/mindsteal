@@ -28,7 +28,7 @@ describe("expanded 3D Brain layout", () => {
     expect(points.filter(p => p.x > 0.3).length).toBeGreaterThan(4);
     const first = spaced.get("n:0")!;
     expect(first.x).toBeCloseTo(0.25, 3);
-    expect(first.y).toBeGreaterThan(0.5);
+    expect(first.y).toBeCloseTo(0.15, 3);
   });
   it("stays stable when input order changes", () => {
     const nodes = Array.from({ length: 24 }, (_, i) => node(i));
@@ -48,9 +48,11 @@ describe("expanded 3D Brain layout", () => {
     expect(canvas).toContain("spreadBrainNodePositions(profile.nodes)");
     expect(canvas).toContain("new ResizeObserver");
     expect(canvas).toContain("maxLabels");
-    // The default view must look down on both Z-sign hemispheres.
-    expect(canvas).toContain("camera.up.set(1, 0, 0)");
-    expect(canvas).toContain("camera.position.set(0.05, initialDistance, 0.08)");
+    // Restore the original rotating side/three-quarter camera, not top down.
+    expect(canvas).toContain("camera.up.set(0, 1, 0)");
+    expect(canvas).toContain("camera.position.set(-0.25, 0.15, initialDistance)");
+    expect(canvas).toContain("brainRootRef.current.rotation.y += delta * 0.14");
+    expect(canvas).toContain("autoRotateRef.current && !reducedMotionRef.current");
   });
   it("keeps brain descriptions direct rather than repeating scenario/test caveats", () => {
     const source = readFileSync(new URL("../thinking-graph.ts", import.meta.url), "utf8");
@@ -59,13 +61,13 @@ describe("expanded 3D Brain layout", () => {
     expect(source).toContain("Select a node to see why and its source");
   });
 
-  it("scatters public nodes across the anatomical silhouette instead of rows or a constant front plane", async () => {
+  it("embeds the public nodes at varied depths inside both actual brain hemispheres", async () => {
     const { publicBrainIllustration } = await import("./public-illustration");
     const { brainSDF } = await import("./brainGeometry");
     const positions = [...spreadBrainNodePositions(publicBrainIllustration.nodes).values()];
     expect(positions).toHaveLength(48);
     expect(Math.max(...positions.map(p => p.x)) - Math.min(...positions.map(p => p.x))).toBeGreaterThan(3.1);
-    expect(Math.max(...positions.map(p => p.y)) - Math.min(...positions.map(p => p.y))).toBeGreaterThan(0.35);
+    expect(Math.max(...positions.map(p => p.y)) - Math.min(...positions.map(p => p.y))).toBeGreaterThan(1.25);
     expect(Math.max(...positions.map(p => p.z)) - Math.min(...positions.map(p => p.z))).toBeGreaterThan(2.0);
     expect(positions.filter(p => p.z < -0.25).length).toBeGreaterThanOrEqual(23);
     expect(positions.filter(p => p.z > 0.25).length).toBeGreaterThanOrEqual(23);
@@ -76,8 +78,14 @@ describe("expanded 3D Brain layout", () => {
     }
     expect(new Set(positions.map(p => p.x.toFixed(2))).size).toBeGreaterThan(32);
     expect(new Set(positions.map(p => p.z.toFixed(2))).size).toBeGreaterThan(32);
+    const depths = positions.slice(1).map(p => -brainSDF(p.x, p.y, p.z, false));
+    // Test the real anatomical signed distance, not a fake exterior offset.
+    expect(depths.every(d => d > 0.04)).toBe(true);
+    expect(depths.filter(d => d >= 0.34).length).toBeGreaterThanOrEqual(7);
+    expect(depths.filter(d => d >= 0.18 && d < 0.34).length).toBeGreaterThanOrEqual(7);
+    expect(depths.filter(d => d < 0.18).length).toBeGreaterThanOrEqual(7);
     for (const point of positions) {
-      expect(brainSDF(point.x, point.y, point.z, false)).toBeLessThan(0.12);
+      expect(brainSDF(point.x, point.y, point.z, false)).toBeLessThan(0.035);
     }
   });
 });

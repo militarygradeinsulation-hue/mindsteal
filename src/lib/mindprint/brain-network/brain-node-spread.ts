@@ -3,18 +3,20 @@ import type { MindprintNode } from "./types";
 import { brainSDF, fitNodeToBrainAnatomy } from "./brainGeometry";
 
 /**
- * The anatomical brain is two hemispheres: negative Z and positive Z.
- * Spread nodes over the visible SUPERIOR cortex of BOTH hemispheres, not
- * across X columns on the positive-Z side as the old lateral view did.
+ * Seeded 3D volumetric layout for the anatomical brain.
  *
- * Stable hash-seeded candidate sampling produces an irregular, well-separated
- * layout without fabricated semantic/anatomical relationships. Display only:
- * source evidence and node connections are never changed.
+ * The hemispheres lie on negative and positive Z. Every non-core node is
+ * sampled INSIDE the actual brain signed-distance field, with a mix of
+ * shallow, middle and deep positions. No nodes are pinned to the superior
+ * cortex, a front-facing plane or a regular grid.
+ *
+ * Only the presentation coordinates change. IDs, evidence, confidence,
+ * categories and authored connections are never changed or inferred.
  */
-function hashText(value: string): number {
+function hashText(text: string): number {
   let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
   }
   return hash >>> 0;
 }
@@ -30,31 +32,30 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-/** Topmost actual cortical surface above a point in the X/Z plane. */
-function superiorSurfaceY(x: number, z: number): number | null {
-  let outside = 1.95;
-  let previousDistance = brainSDF(x, outside, z, false);
-  for (let step = 0; step < 44; step++) {
-    const insideCandidate = outside - 0.085;
-    const distance = brainSDF(x, insideCandidate, z, false);
-    if (previousDistance > 0 && distance <= 0) {
-      let inside = insideCandidate;
-      for (let refine = 0; refine < 8; refine++) {
-        const midpoint = (inside + outside) / 2;
-        if (brainSDF(x, midpoint, z, false) <= 0) inside = midpoint;
-        else outside = midpoint;
-      }
-      return inside;
-    }
-    outside = insideCandidate;
-    previousDistance = distance;
-  }
-  return null;
-}
+type Hemisphere = -1 | 1;
+type DepthBand = readonly [number, number];
 
-function onSuperiorSurface(x: number, z: number, offset: number): THREE.Vector3 | null {
-  const y = superiorSurfaceY(x, z);
-  return y === null ? null : new THREE.Vector3(x, y + offset, z);
+// Values are approximate distances inward from the real SDF surface.
+// A third of the nodes deliberately sit well INSIDE the brain.
+const DEPTH_BANDS: readonly DepthBand[] = [
+  [0.055, 0.18],
+  [0.18, 0.34],
+  [0.34, 0.85],
+];
+
+function candidate(
+  random: () => number,
+  side: Hemisphere,
+  band: number,
+): { point: THREE.Vector3; depth: number } {
+  // Target the thicker white-matter volume for deep nodes; the shallower
+  // bands can span the entire brain including frontal and occipital edges.
+  const deep = band === 2;
+  const x = deep ? -1.45 + random() * 2.90 : -2.13 + random() * 4.26;
+  const y = deep ? -0.70 + random() * 1.85 : -1.70 + random() * 3.32;
+  const z = side * (deep ? 0.19 + random() * 0.91 : 0.13 + random() * 1.33);
+  const point = new THREE.Vector3(x, y, z);
+  return { point, depth: -brainSDF(x, y, z, false) };
 }
 
 export function spreadBrainNodePositions(nodes: MindprintNode[]): Map<string, THREE.Vector3> {
@@ -65,73 +66,77 @@ export function spreadBrainNodePositions(nodes: MindprintNode[]): Map<string, TH
   const random = seededRandom(seed);
   const results = new Map<string, THREE.Vector3>();
   const placed: THREE.Vector3[] = [];
-  const sideCounts = { negative: 0, positive: 0 };
+  let negative = 0;
+  let positive = 0;
 
-  // The central anchor is still a visible cortical node, assigned to its
-  // original hemisphere whenever the source coordinates identify a side.
+  // Preserve an existing core anchor where it was authored, while ensuring
+  // it remains inside the actual brain. Other nodes use full volume sampling.
   for (const node of ordered) {
     if (node.significance !== "Core") continue;
-    const side = node.z < 0 ? -1 : 1;
-    const x = THREE.MathUtils.clamp(node.x, -1.25, 1.25);
-    const z = side * THREE.MathUtils.clamp(Math.abs(node.z), 0.34, 0.92);
-    const position = onSuperiorSurface(x, z, 0.045) ??
-      onSuperiorSurface(0, side * 0.62, 0.045) ??
-      fitNodeToBrainAnatomy(node.x, node.y, node.z);
-    results.set(node.id, position);
-    placed.push(position);
-    if (position.z < 0) sideCounts.negative++;
-    else sideCounts.positive++;
+    const point = fitNodeToBrainAnatomy(node.x, node.y, node.z);
+    results.set(node.id, point);
+    placed.push(point);
+    if (point.z < 0) negative++;
+    else positive++;
   }
 
-  // Spread the most visible key concepts across both halves first, then
-  // scatter secondary patterns throughout both hemispheres.
-  const remaining = ordered
-    .filter(node => node.significance !== "Core")
-    .sort((a, b) =>
-      Number(a.significance !== "High") - Number(b.significance !== "High") ||
-      ((hashText(a.id) ^ seed) >>> 0) - ((hashText(b.id) ^ seed) >>> 0) ||
-      a.id.localeCompare(b.id));
+  // Stable hash ordering avoids making the placement depend on array order.
+  const remaining = ordered.filter(node => node.significance !== "Core").sort((a, b) =>
+    Number(a.significance !== "High") - Number(b.significance !== "High") ||
+    ((hashText(a.id) ^ seed) >>> 0) - ((hashText(b.id) ^ seed) >>> 0) ||
+    a.id.localeCompare(b.id));
 
-  const candidatesPerNode = ordered.length > 120 ? 26 : 48;
-  for (const node of remaining) {
-    const side = sideCounts.negative < sideCounts.positive ? -1 :
-      sideCounts.positive < sideCounts.negative ? 1 :
-      (random() < 0.5 ? -1 : 1);
-    if (side < 0) sideCounts.negative++;
-    else sideCounts.positive++;
-
+  remaining.forEach((node, index) => {
+    // Actively populate BOTH actual hemispheres, even for sparse reports.
+    const side: Hemisphere = negative < positive ? -1 : positive < negative ? 1 :
+      random() < 0.5 ? -1 : 1;
+    const bandIndex = index % DEPTH_BANDS.length;
+    const [minimumDepth, maximumDepth] = DEPTH_BANDS[bandIndex];
     let best: THREE.Vector3 | null = null;
     let bestScore = -Infinity;
     let valid = 0;
+    const wanted = nodes.length > 120 ? 24 : 40;
+    const maxAttempts = bandIndex === 2 ? 900 : 600;
 
-    for (let attempt = 0; attempt < candidatesPerNode * 12 && valid < candidatesPerNode; attempt++) {
-      // Sample independently on the two TRUE hemispheres (Z < 0 / Z > 0).
-      const x = -2.12 + random() * 4.22;
-      const z = side * (0.25 + random() * 1.23);
-      const point = onSuperiorSurface(x, z, 0.025 + random() * 0.025);
-      if (!point) continue;
+    for (let attempt = 0; attempt < maxAttempts && valid < wanted; attempt++) {
+      const { point, depth } = candidate(random, side, bandIndex);
+      if (depth < minimumDepth || depth > maximumDepth) continue;
       valid++;
 
-      // Separate nodes in projected screen space (X/Z when viewed from above).
-      // Random score variation prevents another forced-looking grid.
-      let nearest = Infinity;
+      // Spread in actual THREE-DIMENSIONAL volume. A small random term
+      // deliberately avoids a tiled, symmetrical or even-spacing appearance.
+      let closest = Infinity;
       for (const other of placed) {
-        nearest = Math.min(nearest, Math.hypot(point.x - other.x, point.z - other.z));
+        closest = Math.min(closest, point.distanceTo(other));
       }
-      const score = Math.min(nearest, 1.0) + random() * 0.14 -
-        (nearest < 0.20 ? 0.25 : 0);
+      const score = Math.min(closest, 1.1) + random() * 0.18 -
+        (closest < 0.18 ? 0.35 : 0);
       if (score > bestScore) {
         bestScore = score;
         best = point;
       }
     }
 
-    const point = best ??
-      onSuperiorSurface(0, side * 0.65, 0.05) ??
-      fitNodeToBrainAnatomy(node.x, node.y, node.z);
-    results.set(node.id, point);
-    placed.push(point);
-  }
+    // Unusually narrow anatomical regions may have no match in a depth band.
+    // Still stay inside the SDF; never fall back to the exterior shell.
+    if (!best) {
+      for (let attempt = 0; attempt < 800; attempt++) {
+        const { point, depth } = candidate(random, side, 0);
+        if (depth < 0.055) continue;
+        best = point;
+        break;
+      }
+    }
+    if (!best) {
+      // A deterministic interior anchor is preferable to a misplaced node.
+      best = new THREE.Vector3(0, 0.22, side * 0.56);
+    }
+
+    results.set(node.id, best);
+    placed.push(best);
+    if (side < 0) negative++;
+    else positive++;
+  });
 
   return new Map(ordered.map(node => [node.id, results.get(node.id)!]));
 }
