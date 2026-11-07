@@ -152,6 +152,62 @@ export type Database = {
         }
         Relationships: []
       }
+      mindprint_import_contacts: {
+        Row: {
+          company_name: string | null
+          email: string | null
+          first_name: string
+          full_name: string
+          id: number
+          imported_at: string
+          last_name: string
+          linkedin_profile_key: string
+          linkedin_url: string
+          phone: string | null
+          source_file: string
+          source_record_id: string | null
+          vault_id: string
+        }
+        Insert: {
+          company_name?: string | null
+          email?: string | null
+          first_name?: string
+          full_name?: string
+          id?: number
+          imported_at?: string
+          last_name?: string
+          linkedin_profile_key: string
+          linkedin_url: string
+          phone?: string | null
+          source_file?: string
+          source_record_id?: string | null
+          vault_id: string
+        }
+        Update: {
+          company_name?: string | null
+          email?: string | null
+          first_name?: string
+          full_name?: string
+          id?: number
+          imported_at?: string
+          last_name?: string
+          linkedin_profile_key?: string
+          linkedin_url?: string
+          phone?: string | null
+          source_file?: string
+          source_record_id?: string | null
+          vault_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mindprint_import_contacts_vault_id_fkey"
+            columns: ["vault_id"]
+            isOneToOne: false
+            referencedRelation: "mindprint_vault"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mindprint_public_leads: {
         Row: {
           company: string | null

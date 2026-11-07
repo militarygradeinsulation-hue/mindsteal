@@ -20,6 +20,8 @@ interface BrainCanvasProps {
   resetCameraTrigger: number;
   heatmapMode?: boolean;
   onToggleHeatmap?: () => void;
+  presentation?: boolean;
+  reducedMotion?: boolean;
 }
 
 interface ProjectedLabel {
@@ -111,6 +113,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   resetCameraTrigger,
   heatmapMode: externalHeatmapMode,
   onToggleHeatmap,
+  presentation = false,
+  reducedMotion = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const interactionSurfaceRef = useRef<HTMLDivElement>(null);
@@ -149,6 +153,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   // Mutable refs for animation loop access without re-mounting WebGL
   const autoRotateRef = useRef(autoRotate);
   autoRotateRef.current = autoRotate;
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const selectedNodeRef = useRef(selectedNode);
@@ -205,8 +211,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const isSelected = selectedNode?.id === node.id;
       const isConnectedToSelected =
         Boolean(selectedNode) &&
-        (selectedNode!.connections.includes(node.id) ||
-          node.connections.includes(selectedNode!.id));
+        (selectedNode?.connections.includes(node.id) ||
+          Boolean(selectedNode && node.connections.includes(selectedNode.id)));
 
       let effectiveWeight = rawScore;
       if (isFilteredOut) {
@@ -284,10 +290,11 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     // Camera positioned to frame the iconic lateral/slightly-3/4 human brain profile
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(-0.25, 0.15, 6.35);
+    camera.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.05 / camera.aspect) : 6.35);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
+      alpha: presentation,
       antialias: !isSoftwareGl,
       powerPreference: 'high-performance',
     });
@@ -440,12 +447,12 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
 
-      if (autoRotateRef.current && brainRootRef.current) {
+      if (autoRotateRef.current && !reducedMotionRef.current && brainRootRef.current) {
         brainRootRef.current.rotation.y += delta * 0.14;
       }
 
       // Animate synaptic pulse particles traveling along active Mindprint connections
-      if (pulsePointsRef.current && pulseCurvesRef.current.length > 0) {
+      if (!reducedMotionRef.current && pulsePointsRef.current && pulseCurvesRef.current.length > 0) {
         const posAttr = pulsePointsRef.current.geometry.getAttribute(
           'position'
         ) as THREE.BufferAttribute;
@@ -488,7 +495,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           const isSelected = selNode?.id === node.id;
           const isConnected =
             Boolean(selNode) &&
-            (selNode!.connections.includes(node.id) || node.connections.includes(selNode!.id));
+            (selNode?.connections.includes(node.id) || Boolean(selNode && node.connections.includes(selNode.id)));
 
           nextLabels.push({
             id: node.id,
@@ -564,8 +571,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const isAdobeGlow = visualStyle === 'adobe-glow';
 
     const bgHex = isLight ? 0xf8f9fa : 0x030304;
-    scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.FogExp2(bgHex, isLight ? 0.035 : 0.045);
+    scene.background = presentation ? null : new THREE.Color(bgHex);
+    scene.fog = presentation ? null : new THREE.FogExp2(bgHex, isLight ? 0.035 : 0.045);
 
     const tmpColor = new THREE.Color();
 
@@ -797,6 +804,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     plexusGroup.add(haloPoints);
   }, [
     brainNet,
+    presentation,
     visualStyle,
     isHeatmapActive,
     evaluateNeuralHeatAtPoint,
@@ -840,8 +848,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const isActiveTarget = isSelected || isHovered;
       const isConnected =
         Boolean(selectedNode) &&
-        (selectedNode!.connections.includes(node.id) ||
-          node.connections.includes(selectedNode!.id));
+        (selectedNode?.connections.includes(node.id) ||
+          Boolean(selectedNode && node.connections.includes(selectedNode.id)));
       const isFilteredOut =
         activeCategory !== 'All patterns' && node.category !== activeCategory && !isCore;
 
@@ -1035,12 +1043,12 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   useEffect(() => {
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     if (resetCameraTrigger > 0) {
-      cameraRef.current.position.set(-0.25, 0.15, 6.35);
+      cameraRef.current.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.05 / cameraRef.current.aspect) : 6.35);
       controlsRef.current.target.set(0.05, -0.08, 0);
       brainRootRef.current.rotation.set(0.04, 0.12, 0);
       controlsRef.current.update();
     }
-  }, [resetCameraTrigger]);
+  }, [resetCameraTrigger, presentation]);
 
   const handleZoom = (factor: number) => {
     if (!cameraRef.current || !controlsRef.current) return;
@@ -1090,7 +1098,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       />
 
       {/* Top-Left Mindprint Graph Toolbar (+ / - / Fit graph / Toggle Heatmap / View Angles / Labels toggle) */}
-      <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 font-mono">
+      {!presentation && <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 font-mono">
         <button
           onClick={() => handleZoom(0.84)}
           title="Zoom In"
@@ -1192,6 +1200,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         </button>
       </div>
 
+      }
       {/* Neural Activity Heatmap Scale Legend Overlay (Visible when Heatmap Mode is ON) */}
       {isHeatmapActive && (
         <div
@@ -1263,6 +1272,13 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                   lbl.isFilteredOut ? 'opacity-20' : 'opacity-100'
                 } ${isHighlighted ? 'z-30' : 'z-10'}`}
                 onClick={() => onSelectNode(nodeObj)}
+                role="button"
+                tabIndex={0}
+                aria-label={'Focus ' + lbl.label}
+                aria-pressed={lbl.isSelected}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelectNode(nodeObj); }
+                }}
                 onMouseEnter={() => setHoveredNodeId(lbl.id)}
                 onMouseLeave={() => setHoveredNodeId(null)}
               >
