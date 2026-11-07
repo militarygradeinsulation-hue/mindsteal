@@ -1221,7 +1221,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse 55% 47% at 59% 9%,rgba(208,226,255,.06),transparent 82%);
+    background: none; /* Keep the homepage canvas pure black; gloss lives on the tiles. */
   }
   .mp-glass-hero > * { position: relative; }
   .mp-glass-eyebrow { color: #bacbdf !important; }
