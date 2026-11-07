@@ -65,7 +65,7 @@ function matchingTerms(title: string, summary: string, excerpt: string): string[
   const sourceTerms = new Set(terms(excerpt));
   const shared = issueTerms.filter(term => sourceTerms.has(term));
   // Title anchoring prevents generic articles mentioning an incidental issue.
-  return shared.length >= 2 && (shared.length >= 3 || shared.some(term => titleTerms.has(term)))
+  return shared.length >= 2 && (shared.length >= 4 || shared.some(term => titleTerms.has(term)))
     ? shared.slice(0, 12)
     : [];
 }
@@ -97,8 +97,19 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
         key: "leak-" + index, low: leak.annualLow, high: leak.annualHigh,
       })),
     ];
+    // Imported reports sometimes contain only an executive summary. Preserve a
+    // bounded research lead instead of rendering an empty dashboard.
+    if (!cases.length && report.executiveSummary?.trim()) {
+      cases.push({
+        title: "Executive summary research lead",
+        summary: report.executiveSummary,
+        reportEvidence: [], verified: false,
+        key: "summary-0", low: undefined, high: undefined,
+      });
+    }
     return cases.slice(0, 55).map(c => {
-      const isUnstructuredPdfExcerpt = report.format === "pdf" && /^pages?\s+\d+.*source excerpts?$/i.test(c.title);
+      const isUnstructuredPdfExcerpt = report.format === "pdf" &&
+        (/^pages?\s+\d+.*source excerpts?$/i.test(c.title) || c.key === "summary-0");
       const matches = isUnstructuredPdfExcerpt ? [] : professionalSources
         .map(({ source, text }) => ({ source, sharedTerms: matchingTerms(c.title, c.summary, text) }))
         .filter(entry => entry.sharedTerms.length >= 2)
