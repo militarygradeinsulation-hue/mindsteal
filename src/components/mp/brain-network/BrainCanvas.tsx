@@ -299,7 +299,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       powerPreference: 'high-performance',
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, presentation ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
@@ -1202,7 +1202,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
       }
       {/* Neural Activity Heatmap Scale Legend Overlay (Visible when Heatmap Mode is ON) */}
-      {isHeatmapActive && (
+      {isHeatmapActive && !presentation && (
         <div
           className={`absolute bottom-3 left-3 z-20 p-3 border font-mono text-xs space-y-2 ${
             isLight
@@ -1335,7 +1335,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                           : 'text-white bg-black/85 border-white/25'
                       }`}
                     >
-                      {lbl.label} {isHeatmapActive ? `(${pct}%)` : ''}
+                      {lbl.label} {isHeatmapActive && !presentation ? `(${pct}%)` : ''}
                     </span>
                   </div>
                 ) : (
@@ -1365,7 +1365,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                         }`}
                       >
                         {lbl.label}
-                        {isHeatmapActive ? ` • ${pct}%` : ''}
+                        {isHeatmapActive && !presentation ? ` • ${pct}%` : ''}
                       </span>
                     </div>
 
