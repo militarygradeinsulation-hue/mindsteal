@@ -68,7 +68,6 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
         </ul>
       </div>
     </div>
-    <LeakReasoningVisuals items={items} selectedId={chosen?.id ?? null} onSelect={id => { setView("all"); setSelected(id); }} />
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter leak reasoning issues">
       {[
         {key:"all",text:"All issues",count:items.length},
@@ -78,6 +77,8 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
         className={"min-h-10 border px-3 py-2 text-xs "+(view===x.key?"border-amber bg-amber/10 text-amber":"border-line text-fg-muted")}
         onClick={()=>{setView(x.key as typeof view);setSelected(null)}}>{x.text} <span className="ml-1 tabular-nums">{x.count}</span></button>)}
     </div>
+    <p className="text-xs text-fg-muted" role="status">{view==="all"?"Showing all report issues":view==="overlap"?"Showing evidence overlaps":"Showing missing evidence links"} · {shown.length} of {items.length} findings</p>
+    <LeakReasoningVisuals items={shown} selectedId={chosen?.id ?? null} onSelect={id => setSelected(id)} />
     {items.length===0 && <p className="border border-line p-4 text-sm text-fg-muted">No structured report findings were available to compare. Expand the attached Golden Report to inspect what was imported.</p>}
     {items.length>0 && <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(230px,.8fr)_minmax(0,1.6fr)]">
       <div className="max-h-[680px] space-y-2 overflow-y-auto" aria-label="Findings to examine">
