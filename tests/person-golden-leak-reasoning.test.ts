@@ -31,7 +31,9 @@ describe("person Golden Report leak reasoning", () => {
     expect(result[0].assessment).toBe("documented_overlap");
     expect(result[0].evidence[0].source).toBe("Public interview");
     expect(result[0].evidence[0].url).toBe("https://example.org/interview");
-    expect(result[0].blindSpots.some(s=>/not evidence|not mark/i.test(s))).toBe(true);
+    expect(result[0].evidenceStatus.some(s=>/not mark|authority|involvement/i.test(s))).toBe(true);
+    expect(result[0].blindSpots.some(s=>/handoff|approval|upstream|field/i.test(s))).toBe(true);
+    expect(result[0].followUp.some(s=>/timestamp|time.stamp|handoff/i.test(s))).toBe(true);
   });
   it("refuses to attach reports to unrelated people", () => {
     expect(runLeakReasoning({...mindprint,id:"person-2"},[report])).toEqual([]);
@@ -39,7 +41,50 @@ describe("person Golden Report leak reasoning", () => {
   it("shows missing evidence as a blind spot, not a fact about a person", () => {
     const result=runLeakReasoning({...mindprint,evidence:[]},[report]);
     expect(result[0].assessment).toBe("unconfirmed");
-    expect(result[0].blindSpots.some(x=>x.includes("No source-attributed"))).toBe(true);
+    expect(result[0].evidenceStatus.some(x=>x.includes("No attributable"))).toBe(true);
+    expect(result[0].blindSpots.some(x=>x.includes("handoff"))).toBe(true);
+  });
+  it("does not treat generic job-search advice as evidence of company process errors", () => {
+    const genericArticle = {
+      ...mindprint, evidence: [{...mindprint.evidence[0],
+        rawExcerpt:"Did you improve a process, save time, reduce errors, help increase revenue, or make something easier for your team or customers?",
+        normalizedSignal:"Career advice about documenting achievements",
+      }],
+    } as unknown as Mindprint;
+    const errors = {...report, findings:[{
+      title:"Process errors", summary:"Investigate recurring process errors in the company.",
+      verified:false, evidence:[], recommendations:[],
+    }] } as unknown as CompanyGoldenReport;
+    const [item] = runLeakReasoning(genericArticle,[errors]);
+    expect(item.assessment).toBe("unconfirmed");
+    expect(item.evidence).toHaveLength(0);
+    expect(item.blindSpots.length).toBeGreaterThan(1);
+    expect(item.blindSpots.every(x => !x.includes("Shared terminology is not evidence"))).toBe(true);
+  });
+  it("creates different, actionable investigation steps for billing versus handoffs", () => {
+    const billing = {...report, findings:[{
+      title:"Unbilled service milestones",
+      summary:"Completed service deliveries have missing invoices and delayed payments.",
+      verified:false, evidence:[], recommendations:[],
+    }]} as unknown as CompanyGoldenReport;
+    const [handoff] = runLeakReasoning(mindprint,[report]);
+    const [invoicing] = runLeakReasoning(mindprint,[billing]);
+    expect(handoff.investigationFocus).toMatch(/handoff/i);
+    expect(invoicing.investigationFocus).toMatch(/bill|invoice/i);
+    expect(handoff.blindSpots[0]).not.toBe(invoicing.blindSpots[0]);
+    expect(invoicing.followUp.join(" ")).toMatch(/invoice|contract|cash receipt/i);
+  });
+  it("keeps page-text PDF imports as research leads, not verified findings or personal attribution", () => {
+    const pdf = {...report, format:"pdf", findings:[{
+      title:"Pages 1–3 source excerpts",
+      summary:"General narrative from a PDF introduction discussing process and work.",
+      verified:false, evidence:[], recommendations:[],
+    }]} as unknown as CompanyGoldenReport;
+    const [item] = runLeakReasoning(mindprint,[pdf]);
+    expect(item.isUnstructuredPdfExcerpt).toBe(true);
+    expect(item.assessment).toBe("unconfirmed");
+    expect(item.evidenceStatus.join(" ")).toMatch(/PDF|text extract/);
+    expect(item.blindSpots.join(" ")).toMatch(/claim|outcome|divergence/i);
   });
   it("keeps the uploaded report panel collapsed and offers explicit reasoning", () => {
     const component=readFileSync(new URL("../src/components/mp/person-golden-report-connections.tsx",import.meta.url),"utf8");
