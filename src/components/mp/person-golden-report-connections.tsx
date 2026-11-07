@@ -110,7 +110,7 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
         {linked.length === 0 && <p className="text-sm text-fg-muted">No Golden Reports attached yet.</p>}
         {linked.map(({r,w}) => <article key={r.id} className="border-l-2 border-line pl-3 text-sm">
           <p className="break-words"><strong>{r.fileName}</strong> · {w.name}</p>
-          <Button asChild variant="link" className="h-auto px-0 py-2"><Link to="/companies" search={{ company: w.id }}>Open Company Mindprint</Link></Button>
+          <Button asChild variant="link" className="h-auto px-0 py-2"><Link to="/companies" search={{ workspace: w.id, tab: "Report" }}>Open Company Mindprint</Link></Button>
           <p className="text-xs text-fg-muted">{r.findings.length} findings · {r.leaks.length} reported leaks · Attached {r.uploadedAt.slice(0,10)}</p>
           <details className="mt-2"><summary className="cursor-pointer text-xs text-amber">View findings</summary>
             <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">{r.findings.map((f,i) => <p key={i} className="text-xs"><strong>{f.title}</strong>: {f.summary}</p>)}</div>
