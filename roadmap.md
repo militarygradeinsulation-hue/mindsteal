@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [ ] New request: denser anonymous anatomical homepage brain with heatmap/core accents, adaptive rendering and fallback; tests/screenshots; no publish
+- [ ] New request: move all payment choices after brain/examples/public scan and simplify payment presentation without changing prices or checkout behavior
 - [ ] Featured examples: verify four real cards/photos/unlimited reports; add public Quick/Full/Intel back-home navigation and regression tests
 - [ ] Featured examples: browser checks and automatic build; local commit; GitHub sync unverified; no publication
 - [x] Public homepage: actual profile BrainCanvas with neutral illustrative graph after introduction; transparent and unframed; owner banner removed and earlier removals preserved
