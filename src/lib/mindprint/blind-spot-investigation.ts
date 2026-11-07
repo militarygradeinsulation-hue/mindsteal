@@ -241,6 +241,7 @@ export function investigateBlindSpots(input: InvestigationInput): InvestigationP
   if (isPageFragment) evidenceStatus.push("This finding is a text extract from an uploaded PDF, not a verified operational issue.");
   if (!input.reportEvidence.length) evidenceStatus.push("No separately cited company records were supplied for this issue.");
   if (!input.verified) evidenceStatus.push("The imported report does not mark this issue independently verified.");
+  else evidenceStatus.push("The uploaded report marks this issue verified, but its underlying records have not been independently rechecked here.");
   if (!input.hasPersonOverlap) evidenceStatus.push("No attributable professional passage directly overlaps this issue.");
   else if (!input.hasPersonDecisionEvidence) evidenceStatus.push("Professional wording overlap does not establish the person's decision authority or involvement.");
   if (!input.hasFinancialEstimate) evidenceStatus.push("No financial exposure is established from the available amount fields.");
