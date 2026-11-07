@@ -3,6 +3,26 @@ import { extractEvidence, splitSentences } from "../src/lib/mindprint/extract";
 import type { SourceDocument } from "../src/lib/mindprint/types";
 
 describe("Mindprint source segmentation", () => {
+  it("does not mistake names or employer fields for behavioral observations", () => {
+    const text = [
+      "Name: Mindprint QA Test",
+      "Title: Research QA Lead",
+      "Company: Mindprint Internal QA",
+      "About: I oversee testing of scanner features and check evidence before approving releases.",
+      "I evaluate workflow improvements using documented measurements and pilot tests.",
+      "I coordinate the team to improve processes and make delivery accountable.",
+    ].join("\n");
+    const sources: SourceDocument[] = [{
+      id: "qa-contact", type: "linkedin_manual", name: "User-provided professional text",
+      text, date: "", observationType: "user_provided", reliability: .75,
+    }];
+    const evidence = extractEvidence(sources);
+    expect(evidence.some(x => /^(?:name|title|company):/i.test(x.rawExcerpt))).toBe(false);
+    expect(evidence.length).toBeGreaterThanOrEqual(3);
+    expect(evidence.some(x => x.rawExcerpt.includes("pilot tests"))).toBe(true);
+    expect(evidence.every(x => x.sourceId === "qa-contact")).toBe(true);
+  });
+
   it("preserves separate achievements from a multiline LinkedIn About section", () => {
     const text = [
       "About my professional work:",
