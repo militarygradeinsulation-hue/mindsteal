@@ -124,7 +124,7 @@ export function PublicScanFunnel() {
     <div className={preview || checkoutSession ? "grid gap-10 lg:grid-cols-[1fr_.96fr]" : "mx-auto max-w-2xl"}>
       <div className="flex flex-col">
         <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Start with proof</span></div>
-        <h1 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">Let me show you what I know.</h1>
+        <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">Let me show you what I know.</h2>
         <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Give me your professional details or LinkedIn URL. I’ll use publicly attributable evidence to look for decision and communication patterns, then review what the evidence actually supports. You verify it. If it doesn’t impress you, we stop. Your detailed results are not displayed publicly.</p>
         {leadSubmitted ? <div className="mt-8 space-y-5 border border-[#8b5d3d] bg-[#15100d] p-5">
           <CheckCircle2 size={28} className="text-[#d39266]"/>
