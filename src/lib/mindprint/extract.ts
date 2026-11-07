@@ -51,11 +51,34 @@ export const RULES: Rule[] = [
 ];
 
 export function splitSentences(text: string): string[] {
-  return text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 12);
+  // Public profiles, Markdown articles and exported resumes commonly contain
+  // bullet points without final punctuation. Flattening all whitespace first
+  // merged an entire profile into ONE massive "sentence" and one evidence
+  // record, discarding otherwise distinct project and decision statements.
+  const lines = text.replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ +[•▪◦] +/g, "\n")
+    .split(/\n+/);
+  const out: string[] = [];
+  for (const line of lines) {
+    const cleaned = line.replace(/^\s*(?:[-*•▪◦]\s+|\d+[.)]\s+|#{1,6}\s+)/, "").trim();
+    if (!cleaned) continue;
+    for (const sentence of cleaned.split(/(?<=[.!?;])\s+(?=[A-Z0-9"“'])/)) {
+      let remaining = sentence.replace(/\s+/g, " ").trim();
+      // Extremely long unpunctuated search/page bodies are split at word
+      // boundaries; every excerpt remains literal source text.
+      while (remaining.length > 620) {
+        let cut = remaining.lastIndexOf(" ", 620);
+        if (cut < 150) cut = 620;
+        const excerpt = remaining.slice(0, cut).trim();
+        if (excerpt.length > 12) out.push(excerpt);
+        remaining = remaining.slice(cut).trim();
+      }
+      if (remaining.length > 12) out.push(remaining);
+    }
+  }
+  return out;
 }
 
 function hash(s: string): string {
