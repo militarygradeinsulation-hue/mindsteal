@@ -918,7 +918,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       if ((isCore || isActiveTarget) && !isFilteredOut) {
         const ringGeo = new THREE.RingGeometry(radius * 1.45, radius * 1.82, 32);
         const ringMat = new THREE.MeshBasicMaterial({
-          color: isActiveTarget
+          color: presentation && isCore
+            ? BURNT_ORANGE_HEX
+            : isActiveTarget
             ? BURNT_ORANGE_HEX
             : isHeatmapActive
             ? nodeHex
