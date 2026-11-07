@@ -4,30 +4,53 @@ import { readFileSync } from "node:fs";
 const source = (path: string) =>
   readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-describe("Mindprint graphite glass design contract", () => {
+describe("Mindprint homepage-only glass styling and preserved site colors", () => {
   const css = source("src/styles.css");
   const home = source("src/routes/index.tsx");
   const scan = source("src/components/mp/public-scan-funnel.tsx");
   const shell = source("src/components/mp/shell.tsx");
+  const shared = source("src/routes/shared-intel.$token.tsx");
+  const report = source("src/routes/reports.$id.tsx");
   const brain = source("src/components/mp/homepage-brain.tsx");
+  const scoped = css.slice(css.indexOf("/* MINDPRINT homepage-only graphite glass"));
 
-  it("uses neutral graphite glass theme with floating panels and translucent navigation", () => {
-    expect(css).toContain("MINDPRINT glass depth system");
-    expect(css).toContain(".mp-glass-card");
-    expect(css).toContain(".mp-glass-header");
-    expect(css).toContain("backdrop-filter: blur(18px)");
-    expect(css).toContain("translateY(-5px)");
-    expect(css).toContain("--glass-hairline:");
-    expect(css).toContain("--glass-surface:");
+  it("uses graphite glass and floating panels only in the homepage scope", () => {
+    expect(scoped).toContain(".mp-glass-site {");
+    expect(scoped).toContain("--bg: #05080e;");
+    expect(scoped).toContain(".mp-glass-card");
+    expect(scoped).toContain(".mp-glass-header");
+    expect(scoped).toContain("backdrop-filter: blur(15px)");
+    expect(scoped).toContain("translateY(-5px)");
+    expect(scoped).toContain("--glass-hairline:");
+    expect(scoped).toContain("--glass-surface:");
+    expect(scoped).not.toMatch(/(?:^|\n)\s*:root\s*\{/);
   });
 
-  it("preserves accessibility and avoids forced motion", () => {
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(css).toContain("@media (prefers-reduced-transparency: reduce)");
-    expect(css).toContain(":focus-visible");
+  it("preserves normal dashboard color tokens and the company Ledger palette", () => {
+    expect(css).toContain("--accent-burnt: #c47543");
+    expect(css).toContain("--accent-border: rgba(196, 117, 66, .43)");
+    expect(css).toContain(".company-ledger {");
+    expect(css).toContain("--amber: #F4A125");
+    expect(scoped).not.toContain(".company-ledger {");
+    expect(scoped).not.toContain(".ms-app-header {");
   });
 
-  it("replaces brown homepage surfaces without changing proof CTA targets", () => {
+  it("retains the original colors in workspace navigation and report readers", () => {
+    expect(shell).toContain("border-white/70 bg-black");
+    expect(shared).toContain("bg-[#16100c]");
+    expect(shared).toContain("bg-[#e1a16f]");
+    expect(report).toContain("bg-[#160e09]");
+    expect(report).toContain("border-[#8b5026]");
+  });
+
+  it("maintains accessibility and disables forced motion", () => {
+    expect(scoped).toContain("@media (prefers-reduced-motion:reduce)");
+    expect(scoped).toContain("@media (prefers-reduced-transparency:reduce)");
+    expect(scoped).toContain(":focus-visible");
+  });
+
+  it("removes brown homepage backgrounds without changing the offer CTAs", () => {
+    expect(home).toContain("mp-glass-site");
     expect(home).toContain("mp-glass-hero");
     expect(home).toContain("mp-glass-headline");
     expect(home).toContain("mp-glass-card");
@@ -36,7 +59,7 @@ describe("Mindprint graphite glass design contract", () => {
     expect(home).not.toMatch(/#130e0b|#16100c|#0b0a09|#553b2c|#63422d|#8b5026/i);
   });
 
-  it("keeps the interactive brain, all four featured portraits, and the public scan", () => {
+  it("keeps the interactive brain, four real featured portraits, and scan", () => {
     expect(home).toContain("<HomepageBrain />");
     expect(home).toContain("featuredReports.map(");
     expect(home).toContain("<img src={images[imageIndex]}");
@@ -44,18 +67,12 @@ describe("Mindprint graphite glass design contract", () => {
     expect(brain).toContain('visualStyle="bw-stencil"');
   });
 
-  it("preserves scan requests, authorization, validation and readable forms", () => {
+  it("preserves scan permission, user input, validation and endpoints", () => {
     expect(scan).toContain("mp-glass-scan");
     expect(scan).toContain('const ENDPOINT = "/api/public/mindprint"');
     expect(scan).toContain("if(!permission)");
     expect(scan).toContain('type="email"');
     expect(scan).toContain('type="url"');
     expect(scan).not.toContain("#352319");
-  });
-
-  it("applies neutral navigation to the authenticated workspace", () => {
-    expect(shell).toContain("bg-[#0a0e17]/90");
-    expect(shell).toContain("ms-app-header");
-    expect(shell).toContain("<main");
   });
 });
