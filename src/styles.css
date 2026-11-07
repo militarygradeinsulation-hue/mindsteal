@@ -1158,7 +1158,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 
   /* The graphite/silver palette is inherited ONLY by the public homepage. */
   .mp-glass-site {
-    --bg: #05080e;
+    --bg: #000000;
     --panel: #0e1521;
     --panel-2: #151e2b;
     --panel-3: #202b3b;
@@ -1168,12 +1168,14 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     --amber: #eff5fe;
     --gold: #bdcee2;
     --gold-2: #dce9f8;
-    --accent-burnt: #c2d1e4;
-    --accent-burnt-bright: #eff5fd;
-    --accent-border: rgba(217,230,249,.15);
-    --line: rgba(217,230,249,.16);
-    --line-strong: rgba(217,230,249,.30);
-    --glass-hairline: rgba(226,237,255,.19);
+    /* Reuse Mindprint's established copper border tokens, not a new silver palette. */
+    --accent-burnt: #c47543;
+    --accent-burnt-bright: #e4a36f;
+    --accent-border: rgba(196,117,66,.43);
+    --line: rgba(196,117,66,.38);
+    --line-strong: rgba(228,163,111,.72);
+    --glass-hairline: var(--accent-border);
+    --glass-hairline-hover: var(--line-strong);
     --glass-surface: linear-gradient(158deg,rgba(241,247,255,.105) 0%,rgba(119,147,189,.035) 36%,rgba(11,17,27,.79) 100%);
     --glass-shine: inset 0 1px 0 rgba(255,255,255,.14), inset 1px 0 0 rgba(255,255,255,.035);
     --glass-depth: 0 20px 56px rgba(0,0,0,.39),0 4px 14px rgba(0,0,0,.17);
@@ -1182,10 +1184,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     isolation: isolate;
     overflow: clip;
     color: var(--fg);
-    background: radial-gradient(ellipse 65% 27% at 50% 2%,rgba(148,177,217,.11),transparent 80%),
-                radial-gradient(ellipse 48% 26% at 106% 40%,rgba(101,133,184,.063),transparent 82%),
-                radial-gradient(ellipse 43% 31% at -7% 80%,rgba(74,114,158,.056),transparent 84%),
-                #05080e;
+    background: #000000 !important;
   }
   .mp-glass-site :where(.ms-stencil-heading) {
     font-family: ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -1266,7 +1265,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .mp-glass-card .mp-glass-portrait img { position: relative; z-index: 1; }
   .mp-glass-action {
     background: linear-gradient(148deg,rgba(240,248,255,.10),rgba(12,19,29,.71)) !important;
-    border: 1px solid rgba(226,237,252,.26) !important;
+    border: 1px solid var(--glass-hairline) !important;
     border-radius: 11px !important;
     color: #f7faff !important;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.11),0 9px 27px rgba(0,0,0,.26);
@@ -1275,7 +1274,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .mp-glass-primary {
     background: linear-gradient(145deg,#fff 2%,#ebf3fc 62%,#bccfe3 100%) !important;
     color: #0a111a !important;
-    border: 1px solid rgba(249,253,255,.82) !important;
+    border: 1px solid var(--glass-hairline-hover) !important;
     border-radius: 11px !important;
     box-shadow: inset 0 1px 0 #fff,0 10px 30px rgba(165,192,228,.16);
     transition: transform .22s ease,box-shadow .22s ease;
@@ -1289,18 +1288,18 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .mp-glass-scan input:not([type="checkbox"]),
   .mp-glass-scan textarea,.mp-glass-scan select {
     background: rgba(6,10,17,.79) !important;
-    border: 1px solid rgba(223,234,250,.24) !important;
+    border: 1px solid var(--glass-hairline) !important;
     border-radius: 10px !important;
     color: #f7fbff;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
   }
   .mp-glass-scan :where(input,textarea,select):focus-visible {
-    border-color: #e7f1ff !important;
+    border-color: var(--glass-hairline-hover) !important;
     box-shadow: 0 0 0 3px rgba(219,232,253,.12);
   }
   .mp-glass-scan button[aria-pressed="true"] {
     background: rgba(233,244,255,.16) !important;
-    border-color: rgba(239,247,255,.72) !important;
+    border-color: var(--glass-hairline-hover) !important;
     color: #fff !important;
   }
   .mp-glass-scan button[aria-pressed="false"] {
@@ -1314,7 +1313,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   @media (hover:hover) and (pointer:fine) {
     .mp-glass-card:hover {
       transform: translateY(-5px);
-      border-color: rgba(237,246,255,.38) !important;
+      border-color: var(--glass-hairline-hover) !important;
       box-shadow: var(--glass-shine),0 27px 65px rgba(0,0,0,.48),0 8px 22px rgba(158,183,220,.09) !important;
     }
     .mp-glass-action:hover,.mp-glass-primary:hover { transform: translateY(-2px); }
