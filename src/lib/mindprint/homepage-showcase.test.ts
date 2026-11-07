@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, verifiedExamplePortrait, verifiedExamplePortraitSources } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, homepageShowcaseFallback, verifiedExamplePortrait, verifiedExamplePortraitSources } from "./homepage-showcase";
 import { PUBLIC_EXAMPLES } from "./public-examples";
 
 describe("homepage Mindprint portraits", () => {
@@ -12,6 +12,38 @@ describe("homepage Mindprint portraits", () => {
     expect(new Set(HOMEPAGE_SHOWCASE.map(item => item.token)).size).toBe(4);
     for (const item of HOMEPAGE_SHOWCASE) expect(homepageShowcaseUrl(item.token)).toContain("/shared-intel/");
     for (const item of PUBLIC_EXAMPLES) expect(item.portrait).toMatch(/^https:\/\//);
+  });
+
+  it("always provides names, portraits and safe public example URLs for all four curated slots", () => {
+    const cards = homepageShowcaseFallback();
+    expect(cards.map(card => card.name)).toEqual([
+      "Alex Hormozi", "Codie Sanchez", "Gary Vaynerchuk", "Justin Welsh",
+    ]);
+    expect(cards.map(card => card.url)).toEqual([
+      "/examples/alex-hormozi", "/examples/codie-sanchez",
+      "/examples/gary-vaynerchuk", "/examples/justin-welsh",
+    ]);
+    expect(cards.every(card => !card.isSharedReport)).toBe(true);
+    for (const card of cards) {
+      expect(card.headline.length).toBeGreaterThan(10);
+      expect(card.portraitSources.length).toBeGreaterThanOrEqual(2);
+      expect(card.photoUrl).toBe(card.portraitSources[0]);
+      expect(card.fallbackPhotoUrl).toBe(card.portraitSources[1]);
+      expect(card.portraitSources.every(photo => photo.startsWith("https://"))).toBe(true);
+    }
+  });
+
+  it("keeps the complete owner signature and all four live outbound links in the footer", () => {
+    const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
+    expect(route).toContain('aria-label="Owner and professional links"');
+    expect(route).toContain("Joseph Toney");
+    expect(route).toContain("AI Systems Architect");
+    expect(route).toContain("MS, BA, IBM AI Coding Certified");
+    expect(route).toContain("https://askintros.vip/");
+    expect(route).toContain("https://obsidianvibe.live/");
+    expect(route).toContain("https://aetheris.technology/");
+    expect(route).toContain("https://www.linkedin.com/in/thejosephtoney");
+    expect(route.indexOf("<footer")).toBeGreaterThan(route.indexOf("<PublicScanFunnel />"));
   });
 
   it("accepts HTTPS public photos and bounded uploaded image data", () => {
