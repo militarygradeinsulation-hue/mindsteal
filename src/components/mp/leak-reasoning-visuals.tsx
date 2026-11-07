@@ -61,7 +61,7 @@ export function LeakReasoningVisuals({ items, selectedId, onSelect }: {
             <p className="mt-1 text-xs text-fg-muted">{selected.company} · {selected.reportName}</p>
             <p className="mt-2 text-sm text-fg-muted">{short(selected.documentedFinding || "No detailed finding supplied.", 230)}</p>
           </div>
-          <div className="flex items-center justify-center gap-2 text-xs text-fg-muted"><ArrowRight className="h-4 w-4 text-amber" /> Wording overlap, not proven causation</div>
+          <div className="flex items-center justify-center gap-2 text-xs text-fg-muted"><ArrowRight className="h-4 w-4 text-amber" /> {selected.evidence.length ? "Specific text overlap · causation unproven" : "No specific person-source connection established"}</div>
           <div className="border-l-2 border-amber/60 bg-black/20 p-3">
             <div className="flex items-center gap-2 text-xs text-amber"><Link2 className="h-4 w-4" /> PERSON · MINDPRINT EVIDENCE</div>
             {selected.evidence.length ? <div className="mt-2 space-y-2">{selected.evidence.slice(0, 3).map(e =>
@@ -71,7 +71,7 @@ export function LeakReasoningVisuals({ items, selectedId, onSelect }: {
           </div>
           <div className="flex items-center justify-center gap-2 text-xs text-fg-muted"><ArrowRight className="h-4 w-4 text-amber" /> Verification required</div>
           <div className="border-l-2 border-line bg-black/20 p-3">
-            <div className="flex items-center gap-2 text-xs text-amber"><ShieldAlert className="h-4 w-4" /> OPEN QUESTIONS · NOT VERIFIED FACTS</div>
+            <div className="flex items-center gap-2 text-xs text-amber"><ShieldAlert className="h-4 w-4" /> {selected.investigationFocus.toUpperCase()} · OPEN QUESTIONS</div>
             {selected.blindSpots.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-fg-muted">{selected.blindSpots.slice(0, 3).map((v, i) => <li key={i}>{v}</li>)}</ul>
               : <p className="mt-2 text-sm text-fg-muted">No additional verification prompts supplied.</p>}
           </div>
