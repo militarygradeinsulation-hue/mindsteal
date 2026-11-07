@@ -25,6 +25,7 @@ async def verify(playwright, width, height):
     paths = await cards.evaluate_all('(cards) => cards.map(a => new URL(a.href).pathname)')
     assert len(set(paths)) == 4
     # Force one primary-photo error; verify the next face source loads.
+    await page.wait_for_timeout(2000)
     primary = await cards.first.locator('img').get_attribute('src')
     await cards.first.locator('img').dispatch_event('error')
     await page.wait_for_function('''old => { const img = document.querySelector('section[aria-labelledby="public-examples-heading"] a img'); return img && img.src !== old && img.naturalWidth > 0; }''', arg=primary)
