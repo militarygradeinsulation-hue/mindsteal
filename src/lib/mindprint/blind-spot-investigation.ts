@@ -32,7 +32,7 @@ type Lens = {
 const lenses: Lens[] = [
   {
     label: "Handoffs and ownership",
-    signal: /handoff|hand.over|escalat|handover|missing context|lost context|transition between|transfer of work|cross.team/,
+    signal: /handoff|hand.over|escalat|handover|missing context|lost context|transition between|transfer of work|cross.team/i,
     questions: [
       "At which handoff do required fields, approvals or context disappear, and which cases show that sequence?",
       "Do failures cluster by sending team, receiving team, shift or process stage, rather than happening everywhere?",
@@ -45,7 +45,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Customer and sales conversion",
-    signal: /lead(s)?\b|conversion|sales|prospect|pipeline|follow.up|close rate|opportunit|customer acquisition|appointment|response time|lost deal/,
+    signal: /lead(s)?\b|conversion|sales|prospect|pipeline|follow.up|close rate|opportunit|customer acquisition|appointment|response time|lost deal/i,
     questions: [
       "Which funnel stage loses qualified opportunities: routing, first response, qualification, proposal, approval or close?",
       "Are apparent conversion losses caused by missing follow-ups, poor-fit leads, capacity limits or inconsistent stage definitions?",
@@ -58,7 +58,7 @@ const lenses: Lens[] = [
   },
   {
     label: "CRM records and data quality",
-    signal: /\bcrm\b|duplicate|record(s)?\b|data quality|mismatch|missing field|database|data sync|integration|migration|contact records|master data/,
+    signal: /\bcrm\b|duplicate|record(s)?\b|data quality|mismatch|missing field|database|data sync|integration|migration|contact records|master data/i,
     questions: [
       "Which fields or objects disagree across systems, and is the defect created during entry, migration, integration or reporting?",
       "Do duplicate or incomplete records cause a demonstrable decision error, missed handoff or rework, or only inflate dashboard counts?",
@@ -71,7 +71,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Billing, invoicing and cash collection",
-    signal: /invoice|bill(ing|ed|able)|receivable|collect(ion|ions)|cash flow|payment delay|revenue leakage|unbilled|write.off|credit memo|margin erosion/,
+    signal: /invoice|bill(ing|ed|able)|receivable|collect(ion|ions)|cash flow|payment delay|revenue leakage|unbilled|write.off|credit memo|margin erosion/i,
     questions: [
       "Which completed deliveries or approved milestones have no matching invoice, or have an invoice with the wrong amount or timing?",
       "Is the gap caused by incomplete delivery documentation, contract terms, approval delays, disputes or collection follow-through?",
@@ -84,7 +84,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Costs, rework and throughput",
-    signal: /rework|waste|bottleneck|cycle time|throughput|downtime|capacity|production|manufactur|scrap|quality|defect|yield|overrun|inefficien|error rate/,
+    signal: /rework|waste|bottleneck|cycle time|throughput|downtime|capacity|production|manufactur|scrap|quality|defect|yield|overrun|inefficien|error rate/i,
     questions: [
       "Where in the end-to-end workflow does time or material get consumed twice, and what event initiates the rework?",
       "Does the same bottleneck persist with complete inputs, sufficient capacity and stable equipment, or only under particular conditions?",
@@ -97,7 +97,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Systems and automation",
-    signal: /automat|workflow|integration|system(s)?\b|software|api\b|erp\b|outage|platform|latency|permission|sync|technology|technical debt/,
+    signal: /automat|workflow|integration|system(s)?\b|software|api\b|erp\b|outage|platform|latency|permission|sync|technology|technical debt/i,
     questions: [
       "Which trigger, rule, integration or permission differs between an expected successful run and a failed one?",
       "Is the automation truly failing, or is it processing incomplete inputs or operating under conflicting business rules?",
@@ -110,7 +110,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Roles, accountability and staffing",
-    signal: /staff|workforce|employee|turnover|training|role(s)?\b|responsib|approv|delegat|accountab|manager|leadership|decision rights|ownership|hiring/,
+    signal: /staff|workforce|employee|turnover|training|role(s)?\b|responsib|approv|delegat|accountab|manager|leadership|decision rights|ownership|hiring/i,
     questions: [
       "Which decision or task has no accountable owner, conflicting approvers or a repeat reassignment cycle?",
       "Are delays better explained by role ambiguity, authority limits, training gaps or actual workload and coverage?",
@@ -123,7 +123,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Procurement and suppliers",
-    signal: /supplier|vendor|procure|purchas|sourcing|inventory|stockout|order fulfillment|lead time|shortage|contractor|purchase order/,
+    signal: /supplier|vendor|procure|purchas|sourcing|inventory|stockout|order fulfillment|lead time|shortage|contractor|purchase order/i,
     questions: [
       "Where do demand, available inventory and purchase commitments diverge, and what decision preceded the exception?",
       "Are delays concentrated in vendor performance, forecasting, approvals, specifications or internal receiving?",
@@ -136,7 +136,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Customer retention and delivery",
-    signal: /retention|churn|renewal|complaint|support ticket|customer service|satisfaction|delivery|fulfil|fulfill|onboard|cancel|service level/,
+    signal: /retention|churn|renewal|complaint|support ticket|customer service|satisfaction|delivery|fulfil|fulfill|onboard|cancel|service level/i,
     questions: [
       "At what customer lifecycle event do missed expectations, repeated contacts or abandonment first appear?",
       "Does the issue track promise-setting, actual delivery quality, support responsiveness or changes in customer fit?",
@@ -149,7 +149,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Compliance, safety and controls",
-    signal: /compliance|regulat|audit|security|privacy|fraud|control failure|safety|policy|risk|authorization|access control/,
+    signal: /compliance|regulat|audit|security|privacy|fraud|control failure|safety|policy|risk|authorization|access control/i,
     questions: [
       "Which required control or approval was bypassed, ineffective or undocumented, and during which exact transaction?",
       "Is this a repeatable control-design failure or an isolated exception without material consequence?",
@@ -162,7 +162,7 @@ const lenses: Lens[] = [
   },
   {
     label: "Strategy, pricing and commercial economics",
-    signal: /strateg|market|price|pricing|profit|margin|forecast|budget|roi|growth|investment|position|cost of acquisition|unit economic/,
+    signal: /strateg|market|price|pricing|profit|margin|forecast|budget|roi|growth|investment|position|cost of acquisition|unit economic/i,
     questions: [
       "Which assumptions in the commercial or financial decision were not tested against realized customer behavior?",
       "Are apparent shortfalls due to volume, price, mix, service costs, timing or a change in the comparison baseline?",
