@@ -11,6 +11,7 @@ import { paidAskReportUrl } from "./report-chat-context";
 import { paidTierLabel, paidTierPrice, packPaidReports, renderIntelAppendix, tierForPaidStripeSession, unpackPaidReport, PAID_MINDPRINT_PRICES } from "./public-paid-tiers";
 import { savePublicMindprint, type PublicMindmapSave } from "./public-auto-save.server";
 import { parseContactPaste } from "./contact-paste";
+import { mergePublicScanWriting, namesCompatibleForPublicScan } from "./public-scan-source-merge";
 import { expandPublicMindprint } from "./public-expanded-intelligence";
 import { quotaDecision, quotaMessage, quotaRetrySeconds, type QuotaReason, type ScanMode } from "./public-scan-quota";
 
@@ -106,15 +107,15 @@ function referenceOnly(url: string, researchStats?: AutofillResult["researchStat
     ...(researchStats ? { researchStats } : {}),
   };
 }
-function fallbackFromText(url: string, text: string): AutofillResult {
+function fallbackFromText(url: string, text: string, suppliedName = "", suppliedCompany = ""): AutofillResult {
   const contact = parseContactPaste(text);
   const slug = url.split("/in/")[1] || "";
   const guessed = slug ? decodeURIComponent(slug).replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim() : "";
   return {
     ok: true,
-    name: contact.name || guessed || "Contact name not established",
+    name: suppliedName || contact.name || guessed || "Contact name not established",
     role: contact.role || "Not established",
-    company: contact.company || "Not established",
+    company: suppliedCompany || contact.company || "Not established",
     headline: "User-provided contact details (identity not independently verified)",
     about: text, posts: [], searched: 0, dossier: null, photoUrl: null,
     sources: [{ kind: "linkedin", url, title: "User-provided professional text (not independently retrieved)", excerpts: [text] }],
@@ -155,7 +156,9 @@ export async function publicScan(request: Request): Promise<Response> {
     }
     // Paste-only contacts are rate limited using a one-way digest, not a fabricated LinkedIn URL.
     const quotaIdentity = url || "provided:" + await digest(suppliedText.toLowerCase());
-    const quotaMode: ScanMode = suppliedText ? "provided_text" : "public_lookup";
+    // A URL triggers actual source research even when optional writing is added.
+    // Count that against the public-lookup budget, never the cheaper paste quota.
+    const quotaMode: ScanMode = url ? "public_lookup" : "provided_text";
     const reservation = await reserveQuota(request, quotaIdentity, quotaMode);
     if (!reservation.allowed) {
       return Response.json({
@@ -176,19 +179,31 @@ export async function publicScan(request: Request): Promise<Response> {
       supabaseAdmin.from("mindprint_public_orders").delete().eq("status","delivered").lt("expires_at",nowUtc),
     ]);
 
-    // A user who supplies real text is never sent through an expensive,
-    // unreliable public search. In particular, do not mix unrelated namesakes.
-    let result: AutofillResult;
-    if (suppliedText) {
-      result = fallbackFromText(url || "", suppliedText);
-    } else {
+    // A LinkedIn URL with additional writing should scan BOTH: previously
+    // the presence of pasted text skipped all public discovery entirely.
+    // Only merge third-party material after validating exact-profile attribution
+    // and checking the discovered person's name against the submitted identity.
+    const provided = suppliedText
+      ? fallbackFromText(url || "", suppliedText, leadName, leadCompany)
+      : null;
+    let result: AutofillResult = provided ?? referenceOnly(url || "");
+    if (url) {
       try {
-        const found = await runPublicSourceEnrichment(url!, { name: leadName, company: leadCompany });
-        result = found.ok && hasMatchingLinkedInSource(url!, found)
-          ? found : referenceOnly(url!, found.researchStats);
+        const found = await runPublicSourceEnrichment(url, { name: leadName, company: leadCompany });
+        const exactMatch = found.ok && hasMatchingLinkedInSource(url, found) &&
+          namesCompatibleForPublicScan(leadName, found.name);
+        if (exactMatch) {
+          result = provided ? mergePublicScanWriting(found, provided) : found;
+        } else {
+          // A search result about a namesake must never be silently attached
+          // as personal evidence. Keep the authorized writing, if provided.
+          result = provided
+            ? { ...provided, researchStats: found.researchStats }
+            : referenceOnly(url, found.researchStats);
+        }
       } catch (e) {
         console.error("[public scan] source lookup unavailable", e instanceof Error ? e.message : "unknown error");
-        result = referenceOnly(url!);
+        result = provided ?? referenceOnly(url);
       }
     }
     const id = crypto.randomUUID();
