@@ -935,6 +935,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     // Create Synaptic Pathways between Mindprint Nodes (Solid + Dashed stencil lines)
     const drawnPairs = new Set<string>();
+    // Resolve targets in O(1), especially for the dense public demonstration graph.
+    const nodesById = new Map(profile.nodes.map((node) => [node.id, node]));
     const pulseStarts: number[] = [];
 
     profile.nodes.forEach((node) => {
@@ -951,7 +953,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         if (!endPos) return;
         const endAct = nodeActivityMap.get(targetId) ?? 0.5;
 
-        const targetNode = profile.nodes.find((n) => n.id === targetId);
+        const targetNode = nodesById.get(targetId);
         const isCoreLink =
           node.significance === 'Core' || targetNode?.significance === 'Core';
         const isContextLink = (node.connectionKinds?.[targetId] ?? targetNode?.connectionKinds?.[node.id]) === 'same_source';
