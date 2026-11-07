@@ -389,7 +389,14 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const attributedSources = triage.accepted.map(asSource);
     // Literal fallback is limited to the exact submitted profile. Broader
     // biographies still use the historical attributed AI extraction path.
-    const exactFactDocs = slug ? docs.filter(doc => linkedInProfileSlug(doc.url) === slug) : [];
+    // A linked external biography can contain the person's actual career and
+    // education sections even when LinkedIn itself blocks direct extraction.
+    // Recover only explicit facts from full pages linking the exact profile;
+    // never promote generic search snippets or namesake results.
+    const exactFactDocs = slug ? docs.filter(doc =>
+      doc.evidenceClass !== "search_excerpt" &&
+      (linkedInProfileSlug(doc.url) === slug || doc.attribution === "links_exact_linkedin")
+    ) : [];
     const recoveredDossier = factualDossier(exactFactDocs);
     // Reuse validated profile metadata already returned by the allowed provider.
     // A scan never performs a second page request just to look for a headshot.
