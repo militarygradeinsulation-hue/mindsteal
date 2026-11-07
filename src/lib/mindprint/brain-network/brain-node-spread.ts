@@ -10,9 +10,23 @@ import { fitNodeToBrainAnatomy } from "./brainGeometry";
 export function spreadBrainNodePositions(nodes: MindprintNode[]): Map<string, THREE.Vector3> {
   const ordered = [...nodes].sort((a, b) => a.id.localeCompare(b.id));
   const points = ordered.map(node => fitNodeToBrainAnatomy(node.x, node.y, node.z));
+  // Shared layout for saved reports, new reports, and the public homepage.
+  // Balanced positions are visual only: evidence and relationships are unchanged.
+  let visualIndex = 0;
+  for (let i = 0; i < ordered.length; i++) {
+    if (ordered[i].significance === "Core") continue;
+    const side = visualIndex % 2 === 0 ? -1 : 1;
+    const column = Math.floor(visualIndex / 2) % 5;
+    const row = Math.floor(visualIndex / 10) % 5;
+    const x = side * (0.52 + column * 0.23);
+    const y = (-0.78 + row * 0.39) * 0.76 + points[i].y * 0.24;
+    const z = 0.48 + (visualIndex % 5) * 0.12;
+    points[i].copy(fitNodeToBrainAnatomy(x, y, z));
+    visualIndex++;
+  }
   const original = points.map(p => p.clone());
   const coreIndex = ordered.findIndex(n => n.significance === "Core");
-  const spacing = ordered.length <= 20 ? 0.51 : ordered.length <= 48 ? 0.43 : 0.35;
+  const spacing = ordered.length <= 20 ? 0.51 : ordered.length <= 60 ? 0.40 : 0.28;
   for (let pass = 0; pass < 22; pass++) {
     const shifts = points.map(() => new THREE.Vector3());
     for (let i = 0; i < points.length; i++) {
@@ -35,7 +49,7 @@ export function spreadBrainNodePositions(nodes: MindprintNode[]): Map<string, TH
       points[i].addScaledVector(shifts[i], 0.76);
       // Return gently towards its evidence-domain region; avoid an unrelated
       // force layout that would imply a different category or anatomical claim.
-      points[i].lerp(original[i], 0.014);
+      points[i].lerp(original[i], 0.035);
       points[i].x = THREE.MathUtils.clamp(points[i].x, -1.98, 1.98);
       points[i].y = THREE.MathUtils.clamp(points[i].y, -1.27, 1.44);
       points[i].z = THREE.MathUtils.clamp(points[i].z, -1.21, 1.21);
