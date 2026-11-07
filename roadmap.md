@@ -1,4 +1,7 @@
 # MINDPRINT roadmap
+- [ ] Current request: prominent interactive homepage brain using existing scene and graph
+- [ ] Current request: integrated person/company Golden Report evidence, functioning filters and compact connection graph
+- [ ] Current request: automated regression tests and signed-in desktop/mobile screenshots; do not publish
 - [x] Collaboration intelligence: evidence-backed pairs, scenarios, authorized company links; 84 tests and desktop/mobile owner checks passed
 - [ ] Collaboration release: request publication and verify production serves the updated comparison screen
 - [x] Release blocker: required company collections, explicit store merge wiring and malformed-state tests
