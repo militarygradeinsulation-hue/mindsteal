@@ -51,34 +51,11 @@ export const RULES: Rule[] = [
 ];
 
 export function splitSentences(text: string): string[] {
-  // Public profiles, Markdown articles and exported resumes commonly contain
-  // bullet points without final punctuation. Flattening all whitespace first
-  // merged an entire profile into ONE massive "sentence" and one evidence
-  // record, discarding otherwise distinct project and decision statements.
-  const lines = text.replace(/\r\n?/g, "\n")
-    .replace(/\u00a0/g, " ")
-    .replace(/[ \t]+/g, " ")
-    .replace(/ +[•▪◦] +/g, "\n")
-    .split(/\n+/);
-  const out: string[] = [];
-  for (const line of lines) {
-    const cleaned = line.replace(/^\s*(?:[-*•▪◦]\s+|\d+[.)]\s+|#{1,6}\s+)/, "").trim();
-    if (!cleaned) continue;
-    for (const sentence of cleaned.split(/(?<=[.!?;])\s+(?=[A-Z0-9"“'])/)) {
-      let remaining = sentence.replace(/\s+/g, " ").trim();
-      // Extremely long unpunctuated search/page bodies are split at word
-      // boundaries; every excerpt remains literal source text.
-      while (remaining.length > 620) {
-        let cut = remaining.lastIndexOf(" ", 620);
-        if (cut < 150) cut = 620;
-        const excerpt = remaining.slice(0, cut).trim();
-        if (excerpt.length > 12) out.push(excerpt);
-        remaining = remaining.slice(cut).trim();
-      }
-      if (remaining.length > 12) out.push(remaining);
-    }
-  }
-  return out;
+  return text
+    .replace(/\s+/g, " ")
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 12);
 }
 
 function hash(s: string): string {
@@ -98,10 +75,6 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
         src.observationType === "inferred") continue;
     const sentences = splitSentences(src.text);
     for (const sentence of sentences) {
-      // Contact-card metadata is useful for identity, not authored behavior.
-      // E.g. "Name: QA Test" previously activated the "pilot/test" rule
-      // and was falsely cited as evidence of decision-making style.
-      if (/^(?:name|full name|title|job title|role|company|employer|organization|organisation|location|email|e-mail|phone|telephone|mobile|contact|linkedin(?: url| profile)?|website|profile url|connections?|followers?)\s*:/i.test(sentence)) continue;
       const hits = RULES.filter((r) => r.re.test(sentence));
       if (!hits.length) continue;
       const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));

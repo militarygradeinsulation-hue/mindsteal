@@ -3,9 +3,8 @@ import { ArrowRight, CheckCircle2, Link2, LoaderCircle } from "lucide-react";
 import type { PublicPreview } from "@/lib/mindprint/public-report";
 import type { QuickMindmap } from "@/lib/mindprint/embed-mindmap";
 import { PublicQuickMindmap } from "@/components/mp/public-quick-mindmap";
-import { DeepMindprintReport, type DeepMindprintData } from "@/components/mp/public-expanded-report";
 
-type PreviewResult = { intelligence?: DeepMindprintData; preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; leadCaptured?: boolean; error?: string };
+type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; leadCaptured?: boolean; error?: string };
 const ENDPOINT = "/api/public/mindprint";
 
 async function jsonResponse<T>(response: Response): Promise<T> {
@@ -17,14 +16,13 @@ function errorMessage(e: unknown) { return e instanceof Error ? e.message : "Som
 
 export function PublicScanFunnel() {
   const [url,setUrl] = useState("");
-  const [inputMode,setInputMode] = useState<"paste"|"url">("url");
+  const [inputMode,setInputMode] = useState<"paste"|"url">("paste");
   const [permission,setPermission] = useState(false);
   const [profileText,setProfileText] = useState("");
   const [showPaste,setShowPaste] = useState(false);
   const [scanning,setScanning] = useState(false);
   const [preview,setPreview] = useState<PublicPreview | null>(null);
   const [map,setMap] = useState<QuickMindmap | null>(null);
-  const [intelligence,setIntelligence] = useState<DeepMindprintData | null>(null);
   const [saveMessage,setSaveMessage] = useState("");
   const [saved,setSaved] = useState(false);
   const [email,setEmail] = useState("");
@@ -78,7 +76,7 @@ export function PublicScanFunnel() {
       setError("Paste a short LinkedIn contact summary: name, title and company (16+ characters).");return;
     }
     if(inputMode==="url" && !url.trim()) {setError("Enter a LinkedIn profile URL.");return;}
-    setError("");setScanning(true);setPreview(null);setMap(null);setIntelligence(null);setSaved(false);setSaveMessage("");
+    setError("");setScanning(true);setPreview(null);setMap(null);setSaved(false);setSaveMessage("");
     try {
       const r = await jsonResponse<PreviewResult>(
         await fetch(ENDPOINT+"?action=scan",{
@@ -95,14 +93,14 @@ export function PublicScanFunnel() {
         })
       );
       if(!r.preview) throw new Error("No report preview was returned.");
-      // CRM lead capture is independent of report delivery. Always show the
-      // scan findings to the person who submitted the form, even when saved.
-      setLeadSubmitted(Boolean(r.leadCaptured));
-      setPreview(r.preview);
-      setMap(r.map ?? null);
-      // The scan API already returns the expanded evidence-backed report.
-      // The homepage had been discarding it instead of showing the findings.
-      setIntelligence(r.intelligence ?? null);
+      if (r.leadCaptured) {
+        setLeadSubmitted(true);
+        setPreview(null);
+        setMap(null);
+      } else {
+        setPreview(r.preview);
+        setMap(r.map ?? null);
+      }
       setSaved(Boolean(r.saved));
       setSaveMessage(r.saveMessage ?? "");
       if (r.needsMoreEvidence && inputMode==="url") setShowPaste(true);
@@ -118,13 +116,10 @@ export function PublicScanFunnel() {
         <div className="mb-5 flex items-center gap-2 text-[#dce8f7]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Start with proof</span></div>
         <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">Let me show you what I know.</h2>
         <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Give me your professional details or LinkedIn URL. I’ll use publicly attributable evidence to look for decision and communication patterns, then review what the evidence actually supports. You verify it. If it doesn’t impress you, we stop. Your detailed results are not displayed publicly.</p>
-        {leadSubmitted && preview?.unlockEligible ? <div className="mp-glass-card mt-8 space-y-5 p-5">
+        {leadSubmitted ? <div className="mp-glass-card mt-8 space-y-5 p-5">
           <CheckCircle2 size={28} className="text-[#dce8f7]"/>
           <h2 className="text-2xl font-bold">Your proof request is in.</h2>
-          <p className="text-sm leading-7 text-white/80">Your information is saved for review, and your source-backed findings are available on this page. Verify the evidence first. If it earns your attention, the next step is three companies you want to land. No pitch. Just proof.</p>
-          <button type="button" className="ms-action w-full justify-center px-5" onClick={() => setLeadSubmitted(false)}>
-            Update details or scan again <ArrowRight size={16} aria-hidden="true" />
-          </button>
+          <p className="text-sm leading-7 text-white/80">Your information is saved for review. Verify the evidence first. If it earns your attention, the next step is three companies you want to land. No pitch. Just proof.</p>
           <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noreferrer noopener"
             className="ms-action ms-action-primary inline-flex min-h-12 items-center justify-center px-5">
             Review your results with me <ArrowRight size={16}/>
@@ -180,7 +175,6 @@ export function PublicScanFunnel() {
                 placeholder="https://www.linkedin.com/in/yourname"
                 value={url} onChange={e=>setUrl(e.target.value)}
                 autoComplete="url" className="w-full min-w-0 border border-[#6b7e95] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#cbd9e9]"/>
-              <p className="text-xs leading-5 text-fg-muted">Recommended for public-source research. If LinkedIn blocks a profile, Mindprint checks attributable professional webpages and tells you what evidence is missing. Add your own authorized writing for a stronger analysis.</p>
             </div>
           )}
           <button type="submit" disabled={scanning||!permission}
@@ -257,8 +251,5 @@ export function PublicScanFunnel() {
       </div>}
     </div>
     {!preview && !checkoutSession && error && <p className="mx-auto mt-4 max-w-2xl text-sm text-[#f5bdc7]" role="alert">{error}</p>}
-    {preview && intelligence && !checkoutSession && <div className="mt-8 min-w-0 border-t border-[color:var(--accent-border)] pt-8" aria-label="Full free evidence analysis">
-      <DeepMindprintReport data={intelligence} />
-    </div>}
   </section>;
 }
