@@ -166,6 +166,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
   // Generate the anatomical 3D human brain network once and memoize
   const brainNet = useMemo(() => generateAnatomicalBrainNetwork(presentation && typeof window !== 'undefined' && window.innerWidth >= 640 ? 1.5 : 1), [presentation]);
+  const distributedPositions = useMemo(() => spreadBrainNodePositions(profile.nodes), [profile.nodes]);
 
   // Pre-compute anatomically fitted positions and normalized neural activity scores for the profile's nodes
   const { anatomicalNodePositions, nodeActivityMap, neuralSources, peakNode } = useMemo(() => {
@@ -185,7 +186,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     let highestScore = -1;
     let topNode: MindprintNode | null = null;
 
-    const distributedPositions = spreadBrainNodePositions(profile.nodes);
     profile.nodes.forEach((node) => {
       const fitted = distributedPositions.get(node.id) ?? new THREE.Vector3(node.x, node.y, node.z);
       posMap.set(node.id, fitted);
@@ -242,7 +242,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       neuralSources: sources,
       peakNode: topNode as MindprintNode | null,
     };
-  }, [profile, activeCategory, selectedNode]);
+  }, [profile, activeCategory, selectedNode, distributedPositions]);
 
   // Helper to evaluate neural heatmap intensity at any 3D brain coordinate (x, y, z)
   const evaluateNeuralHeatAtPoint = useMemo(() => {
@@ -879,12 +879,12 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       }
       // Public homepage: monochrome stencil with burnt-orange primary pattern dots.
       // Report rendering is unchanged because only the homepage uses presentation mode.
-      if (presentation && (isCore || node.significance === 'High')) nodeHex = BURNT_ORANGE_HEX;
+      if (presentation) nodeHex = BURNT_ORANGE_HEX;
 
       const sphereMat = new THREE.MeshBasicMaterial({
         color: nodeHex,
         transparent: true,
-        opacity: isFilteredOut ? 0.18 : 1.0,
+        opacity: isFilteredOut ? 0.18 : presentation && !isCore && node.significance === 'Medium' ? 0.88 : 1.0,
       });
 
       const sphereMesh = new THREE.Mesh(sphereGeo, sphereMat);

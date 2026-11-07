@@ -54,4 +54,21 @@ describe("expanded 3D Brain layout", () => {
     expect(source).not.toContain("test competing explanations");
     expect(source).toContain("Select a node to see why and its source");
   });
+
+  it("scatters public nodes across the anatomical silhouette instead of rows or a constant front plane", async () => {
+    const { publicBrainIllustration } = await import("./public-illustration");
+    const { brainSDF } = await import("./brainGeometry");
+    const positions = [...spreadBrainNodePositions(publicBrainIllustration.nodes).values()];
+    expect(positions).toHaveLength(48);
+    expect(Math.max(...positions.map(p => p.x)) - Math.min(...positions.map(p => p.x))).toBeGreaterThan(3.1);
+    expect(Math.max(...positions.map(p => p.y)) - Math.min(...positions.map(p => p.y))).toBeGreaterThan(1.8);
+    expect(Math.max(...positions.map(p => p.z)) - Math.min(...positions.map(p => p.z))).toBeGreaterThan(0.22);
+    expect(positions.filter(p => p.x < -0.35).length).toBeGreaterThan(10);
+    expect(positions.filter(p => p.x > 0.35).length).toBeGreaterThan(10);
+    expect(new Set(positions.map(p => p.x.toFixed(2))).size).toBeGreaterThan(32);
+    expect(new Set(positions.map(p => p.y.toFixed(2))).size).toBeGreaterThan(32);
+    for (const point of positions) {
+      expect(brainSDF(point.x, point.y, point.z, false)).toBeLessThan(0.12);
+    }
+  });
 });

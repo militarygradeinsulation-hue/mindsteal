@@ -16,24 +16,23 @@ const domains: { id: string; label: string; category: CategoryType; description:
   { id: 'change', label: 'Risk and change', category: 'Risk & change', description: 'How uncertainty, disruption, and adaptation are approached.' },
 ];
 
-const themes = [
-  'Clear expectations', 'Evidence quality', 'Need for context', 'Attention to detail',
-  'Outcome orientation', 'Time sensitivity', 'Systems thinking', 'Practical application',
-  'Strategic framing', 'Analytical depth', 'Consensus building', 'Independent judgment',
-  'Risk awareness', 'Technical proof', 'Decision clarity', 'Information gaps',
-  'Learning approach', 'Consistency', 'Accountability', 'Constructive feedback',
-  'Problem solving', 'Cross-team alignment', 'Uncertainty tolerance', 'Customer impact',
-  'Long-term thinking', 'Execution discipline', 'Response to pressure',
-  'Opportunity assessment', 'Communication style', 'Adaptability',
+const themesByDomain = [
+  ["Systems thinking", "Analytical depth", "Mental models", "Pattern recognition", "Hypothesis testing"],
+  ["Clear expectations", "Context sharing", "Listening signals", "Concise language", "Constructive feedback"],
+  ["Decision clarity", "Tradeoff analysis", "Evidence thresholds", "Consensus building", "Outcome evaluation"],
+  ["Consistency", "Transparency", "Demonstrated expertise", "Follow-through", "Source credibility"],
+  ["Technical proof", "Measurable outcomes", "Verification habits", "Information gaps", "Demonstrated examples"],
+  ["Accountability", "Cross-team alignment", "Delegation habits", "Stakeholder mapping", "Ownership clarity"],
+  ["Time sensitivity", "Customer impact", "Strategic framing", "Opportunity cost", "Long-term thinking"],
+  ["Risk awareness", "Adaptability", "Uncertainty tolerance", "Response to pressure", "Change readiness"],
 ] as const;
 
 // Eight domains with five distinct concepts each: 48 meaningful nodes total.
 // The anatomical stencil supplies visual density without 240 overlapping labels.
-const featuredThemes = themes.slice(0, 5);
-const extraIds = domains.flatMap(domain => featuredThemes.map((_, index) => `${domain.id}-${index}`));
+const extraIds = domains.flatMap((domain, domainIndex) => themesByDomain[domainIndex].map((_, index) => `${domain.id}-${index}`));
 const extraNodes: MindprintNode[] = domains.flatMap((domain, domainIndex) =>
-  featuredThemes.map((theme, themeIndex) => {
-    const index = domainIndex * featuredThemes.length + themeIndex;
+  themesByDomain[domainIndex].map((theme, themeIndex) => {
+    const index = domainIndex * themesByDomain[domainIndex].length + themeIndex;
     const angle = index * Math.PI * (3 - Math.sqrt(5));
     const height = 1 - 2 * (index + 0.5) / extraIds.length;
     const radius = Math.sqrt(1 - height * height);
@@ -77,7 +76,7 @@ const primaryNodes: MindprintNode[] = domains.map((domain, index) => ({
   connections: [
     domains[(index + 1) % domains.length].id,
     domains[(index + domains.length - 1) % domains.length].id,
-    ...extraIds.filter((_, nodeIndex) => Math.floor(nodeIndex / featuredThemes.length) === index),
+    ...extraIds.filter((_, nodeIndex) => Math.floor(nodeIndex / 5) === index),
   ],
 }));
 

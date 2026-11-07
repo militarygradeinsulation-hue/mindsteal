@@ -217,13 +217,13 @@ export function investigateBlindSpots(input: InvestigationInput): InvestigationP
     blindSpots.push(selected[0].lens.alternative);
   }
 
+  if (input.hasPersonOverlap) {
+    blindSpots.push("Does the cited professional statement actually address this company workflow, or only use similar words in an unrelated context?");
+  }
   if (!input.hasFinancialEstimate) {
     blindSpots.push("What affected volume, frequency and attributable unit cost would be needed to calculate a defensible impact?");
   } else {
     blindSpots.push("Which baseline, affected population, frequency and unit-cost assumptions support the report's financial estimate?");
-  }
-  if (input.hasPersonOverlap) {
-    blindSpots.push("Does the cited professional statement actually address this company workflow, or only use similar words in an unrelated context?");
   }
   if (isPageFragment && !selected.length) {
     blindSpots.unshift("Which specific sentence on this PDF page is a testable claim rather than general narrative or background?");
