@@ -93,14 +93,11 @@ export function PublicScanFunnel() {
         })
       );
       if(!r.preview) throw new Error("No report preview was returned.");
-      if (r.leadCaptured) {
-        setLeadSubmitted(true);
-        setPreview(null);
-        setMap(null);
-      } else {
-        setPreview(r.preview);
-        setMap(r.map ?? null);
-      }
+      // CRM lead capture is independent of report delivery. Always show the
+      // scan findings to the person who submitted the form, even when saved.
+      setLeadSubmitted(Boolean(r.leadCaptured));
+      setPreview(r.preview);
+      setMap(r.map ?? null);
       setSaved(Boolean(r.saved));
       setSaveMessage(r.saveMessage ?? "");
       if (r.needsMoreEvidence && inputMode==="url") setShowPaste(true);
@@ -116,10 +113,13 @@ export function PublicScanFunnel() {
         <div className="mb-5 flex items-center gap-2 text-[#dce8f7]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Start with proof</span></div>
         <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">Let me show you what I know.</h2>
         <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Give me your professional details or LinkedIn URL. I’ll use publicly attributable evidence to look for decision and communication patterns, then review what the evidence actually supports. You verify it. If it doesn’t impress you, we stop. Your detailed results are not displayed publicly.</p>
-        {leadSubmitted ? <div className="mp-glass-card mt-8 space-y-5 p-5">
+        {leadSubmitted && preview?.unlockEligible ? <div className="mp-glass-card mt-8 space-y-5 p-5">
           <CheckCircle2 size={28} className="text-[#dce8f7]"/>
           <h2 className="text-2xl font-bold">Your proof request is in.</h2>
-          <p className="text-sm leading-7 text-white/80">Your information is saved for review. Verify the evidence first. If it earns your attention, the next step is three companies you want to land. No pitch. Just proof.</p>
+          <p className="text-sm leading-7 text-white/80">Your information is saved for review, and your source-backed findings are available on this page. Verify the evidence first. If it earns your attention, the next step is three companies you want to land. No pitch. Just proof.</p>
+          <button type="button" className="ms-action w-full justify-center px-5" onClick={() => setLeadSubmitted(false)}>
+            Update details or scan again <ArrowRight size={16} aria-hidden="true" />
+          </button>
           <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noreferrer noopener"
             className="ms-action ms-action-primary inline-flex min-h-12 items-center justify-center px-5">
             Review your results with me <ArrowRight size={16}/>
