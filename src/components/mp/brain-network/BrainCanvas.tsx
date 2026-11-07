@@ -290,7 +290,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     // Camera positioned to frame the iconic lateral/slightly-3/4 human brain profile
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(-0.25, 0.15, 6.35);
+    camera.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.05 / camera.aspect) : 6.35);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
@@ -1043,12 +1043,12 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   useEffect(() => {
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     if (resetCameraTrigger > 0) {
-      cameraRef.current.position.set(-0.25, 0.15, 6.35);
+      cameraRef.current.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.05 / cameraRef.current.aspect) : 6.35);
       controlsRef.current.target.set(0.05, -0.08, 0);
       brainRootRef.current.rotation.set(0.04, 0.12, 0);
       controlsRef.current.update();
     }
-  }, [resetCameraTrigger]);
+  }, [resetCameraTrigger, presentation]);
 
   const handleZoom = (factor: number) => {
     if (!cameraRef.current || !controlsRef.current) return;

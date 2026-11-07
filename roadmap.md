@@ -1,6 +1,7 @@
 # MINDPRINT roadmap
-- [ ] Public homepage: reuse profile brain with neutral graph after introduction, remove frame and owner banner; preserve earlier section removals
-- [ ] Public homepage: tests, desktop/mobile screenshots and automatic build; no publication; GitHub sync status unavailable to agent
+- [x] Public homepage: actual profile BrainCanvas with neutral illustrative graph after introduction; transparent and unframed; owner banner removed and earlier removals preserved
+- [x] Public homepage: 61 targeted tests and automatic build OK; desktop/mobile keyboard selection, drag/zoom and reduced-motion checks; no publication
+- [ ] Public homepage: verify GitHub sync in Project settings → Git; agent cannot inspect sync status and public repository API returns 404
 - [x] Collaboration intelligence: evidence-backed pairs, scenarios, authorized company links; 84 tests and desktop/mobile owner checks passed
 - [ ] Collaboration release: request publication and verify production serves the updated comparison screen
 - [x] Release blocker: required company collections, explicit store merge wiring and malformed-state tests
