@@ -1,60 +1,93 @@
-import type { MindprintProfile, CategoryType } from './types';
+import type { MindprintProfile, MindprintNode, CategoryType } from './types';
 
-const lenses: { id: string; label: string; category: CategoryType; links: string[] }[] = [
-  { id: 'communication', label: 'Communication', category: 'Communication', links: ['framing', 'trust'] },
-  { id: 'framing', label: 'Framing', category: 'How they think', links: ['communication', 'decisions'] },
-  { id: 'decisions', label: 'Decisions', category: 'Decisions', links: ['framing', 'proof', 'change'] },
-  { id: 'proof', label: 'Evidence', category: 'Proof preferences', links: ['decisions', 'context'] },
-  { id: 'trust', label: 'Trust', category: 'Trust', links: ['communication', 'context'] },
-  { id: 'context', label: 'Context', category: 'How they think', links: ['proof', 'trust', 'priorities'] },
-  { id: 'change', label: 'Change', category: 'Risk & change', links: ['decisions', 'priorities'] },
-  { id: 'priorities', label: 'Priorities', category: 'Expressed drivers', links: ['context', 'change'] },
+/**
+ * Public demonstration of the SAME anatomical renderer used in full Mindprint reports.
+ * The content here is an illustrative pattern vocabulary, not an individual's assessment.
+ * No Joseph Toney report evidence, confidence percentages or personal details are exposed.
+ */
+const domains: { id: string; label: string; category: CategoryType; description: string }[] = [
+  { id: 'thinking', label: 'Thinking core', category: 'How they think', description: 'How information is organized, interpreted, and evaluated.' },
+  { id: 'communication', label: 'Communication', category: 'Communication', description: 'How meaning, context, and expectations are exchanged.' },
+  { id: 'decisions', label: 'Decision making', category: 'Decisions', description: 'How options, tradeoffs, and outcomes are evaluated.' },
+  { id: 'trust', label: 'Trust building', category: 'Trust', description: 'How credibility, consistency, and reliability shape relationships.' },
+  { id: 'evidence', label: 'Proof preferences', category: 'Proof preferences', description: 'How evidence, detail, and verification influence confidence.' },
+  { id: 'leadership', label: 'Leadership', category: 'Leadership', description: 'How direction, responsibility, and collaboration are established.' },
+  { id: 'priorities', label: 'Priorities', category: 'Expressed drivers', description: 'How goals, urgency, and resource tradeoffs shape action.' },
+  { id: 'change', label: 'Risk and change', category: 'Risk & change', description: 'How uncertainty, disruption, and adaptation are approached.' },
 ];
 
-const EXTRA_NODE_COUNT = 240;
-const extraIds = Array.from({ length: EXTRA_NODE_COUNT }, (_, i) => `signal-${i}`);
+const themes = [
+  'Clear expectations', 'Evidence quality', 'Need for context', 'Attention to detail',
+  'Outcome orientation', 'Time sensitivity', 'Systems thinking', 'Practical application',
+  'Strategic framing', 'Analytical depth', 'Consensus building', 'Independent judgment',
+  'Risk awareness', 'Technical proof', 'Decision clarity', 'Information gaps',
+  'Learning approach', 'Consistency', 'Accountability', 'Constructive feedback',
+  'Problem solving', 'Cross-team alignment', 'Uncertainty tolerance', 'Customer impact',
+  'Long-term thinking', 'Execution discipline', 'Response to pressure',
+  'Opportunity assessment', 'Communication style', 'Adaptability',
+] as const;
 
-// Deterministic, anonymous visual structure. These points and edges are illustrative,
-// not extracted from Joseph Toney's report or anyone else's personal evidence.
-const extraNodes = extraIds.map((id, i) => {
-  const lens = lenses[i % lenses.length];
-  const angle = i * Math.PI * (3 - Math.sqrt(5));
-  const height = 1 - 2 * (i + .5) / EXTRA_NODE_COUNT;
-  const radius = Math.sqrt(1 - height * height);
-  const hemisphere = i % 2 === 0 ? -1 : 1;
-  const fold = 1 + .09 * Math.sin(angle * 7 + height * 12);
-  const x = Math.cos(angle) * radius * 1.55 * fold;
-  const y = height * 1.1 * fold;
-  const z = hemisphere * (.35 + Math.abs(Math.sin(angle)) * radius * .65);
-  const neighbors = [
-    extraIds[(i + 1) % EXTRA_NODE_COUNT],
-    extraIds[(i + 5) % EXTRA_NODE_COUNT],
-    extraIds[(i + 13) % EXTRA_NODE_COUNT],
-    extraIds[(i + 29) % EXTRA_NODE_COUNT],
-    lenses[i % lenses.length].id,
-  ];
-  return {
-    id, label: `Signal ${i + 1}`, category: lens.category,
-    x, y, z, significance: 'Low' as const,
-    description: 'Illustrative network connection, not a personal finding.',
-    citations: 0, connections: neighbors,
-  };
-});
+// Eight meaningful domains × thirty substantive pattern concepts: 240 descriptive
+// secondary nodes, plus eight primary domains. This keeps the graph dense without
+// inventing psychological findings or rendering labels such as "Signal 47".
+const extraIds = domains.flatMap(domain => themes.map((_, index) => `${domain.id}-${index}`));
+const extraNodes: MindprintNode[] = domains.flatMap((domain, domainIndex) =>
+  themes.map((theme, themeIndex) => {
+    const index = domainIndex * themes.length + themeIndex;
+    const angle = index * Math.PI * (3 - Math.sqrt(5));
+    const height = 1 - 2 * (index + 0.5) / extraIds.length;
+    const radius = Math.sqrt(1 - height * height);
+    const fold = 1 + 0.09 * Math.sin(angle * 7 + height * 12);
+    const links = [
+      extraIds[(index + 1) % extraIds.length],
+      extraIds[(index + 5) % extraIds.length],
+      extraIds[(index + 13) % extraIds.length],
+      extraIds[(index + 29) % extraIds.length],
+      extraIds[(index + 61) % extraIds.length],
+      domain.id,
+      domains[(domainIndex + 1) % domains.length].id,
+    ];
+    return {
+      id: extraIds[index],
+      label: `${theme} · ${domain.label}`,
+      fullTitle: `${theme} in ${domain.label.toLowerCase()}`,
+      category: domain.category,
+      x: Math.cos(angle) * radius * 1.55 * fold,
+      y: height * 1.1 * fold,
+      z: (index % 2 ? 1 : -1) * (0.35 + Math.abs(Math.sin(angle)) * radius * 0.65),
+      significance: 'Medium',
+      description: `${theme} is an illustrative pattern lens within ${domain.label.toLowerCase()}. This demonstration does not assess an actual person.`,
+      citations: 0,
+      connections: links,
+    };
+  })
+);
+
+const primaryNodes: MindprintNode[] = domains.map((domain, index) => ({
+  id: domain.id,
+  label: domain.label,
+  fullTitle: domain.label,
+  category: domain.category,
+  x: Math.cos(index * Math.PI / 4) * 0.7,
+  y: Math.sin(index * Math.PI / 4) * 0.6,
+  z: index % 2 ? 0.4 : -0.4,
+  significance: index === 0 ? 'Core' : 'High',
+  description: `${domain.description} This is a public illustration, not an individual finding.`,
+  citations: 0,
+  connections: [
+    domains[(index + 1) % domains.length].id,
+    domains[(index + domains.length - 1) % domains.length].id,
+    ...extraIds.filter((_, nodeIndex) => Math.floor(nodeIndex / themes.length) === index),
+  ],
+}));
 
 export const publicBrainIllustration: MindprintProfile = {
-  id: 'public-illustration', name: '', role: '', title: 'Pattern connections',
-  subtitle: 'Interactive illustrative neural network — not a person’s profile or a brain measurement.',
-  coreOverview: '', unlockedQuestions: [],
-  nodes: [
-    ...lenses.map((lens, i) => ({
-      id: lens.id, label: lens.label, category: lens.category,
-      x: Math.cos(i * Math.PI / 4) * .7,
-      y: Math.sin(i * Math.PI / 4) * .6,
-      z: i % 2 ? .4 : -.4,
-      significance: lens.id === 'context' ? 'Core' : 'Medium',
-      description: 'Illustrative connections: ' + lens.links.map(id => lenses.find(l => l.id === id)?.label ?? id).join(', ') + '.',
-      citations: 0, connections: [...lens.links, ...extraIds.filter((_, j) => j % lenses.length === i)],
-    })),
-    ...extraNodes,
-  ],
+  id: 'public-illustration',
+  name: '',
+  role: '',
+  title: 'Pattern connections',
+  subtitle: 'Explore how thinking, communication, decisions, trust and leadership can connect. Illustrative, not a personal assessment.',
+  coreOverview: '',
+  unlockedQuestions: [],
+  nodes: [...primaryNodes, ...extraNodes],
 };
