@@ -20,7 +20,9 @@ async def verify(playwright, width, height):
     cards = section.locator('a')
     assert await cards.count() == 4
     names = await cards.locator('h3').all_text_contents()
-    if any('Explore Mindprint' in name for name in names):
+    for _ in range(3):
+        if not any('Explore Mindprint' in name for name in names):
+            break
         await page.reload(wait_until='domcontentloaded')
         await section.wait_for()
         await section.scroll_into_view_if_needed()
