@@ -13,10 +13,10 @@ export const Route = createFileRoute("/")({
   loader: async () => { const [mindprints,goldenReports]=await Promise.all([getHomepageMindprintShowcase(),getHomepageGoldenShowcase()]); return {mindprints,goldenReports}; },
   head: () => ({
     meta: [
-      { title: "LinkedIn Profile Intelligence | Mindprint Software by Aetheris" },
-      { name: "description", content: "Scan an authorized LinkedIn URL for a free, evidence-backed professional communication preview. Company Scan, Mindprint, or both for $200 each option." },
-      { property: "og:title", content: "Mindprint Software by Aetheris" },
-      { property: "og:description", content: "Try a free, source-aware LinkedIn profile scan. Choose a $200 Company Scan, a $200 Mindprint, or both together for $200." },
+      { title: "Mindprint by Aetheris | No Pitch. Just Proof." },
+      { name: "description", content: "I will show you what is broken in your business, prove the evidence, and map a free approach to three target companies. Explore real Mindprints, company reports and the free intake." },
+      { property: "og:title", content: "Mindprint by Aetheris | No Pitch. Just Proof." },
+      { property: "og:description", content: "Proof first. Three target accounts next. Partnership only if it works. See the evidence before any pitch." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
       { property: "og:site_name", content: "Mindprint Software by Aetheris" },
       { property: "og:type", content: "website" },
@@ -88,32 +88,54 @@ function Landing() {
       </header>
 
       <main className="mx-auto max-w-[1240px]">
-        <section aria-label="Aetheris business research and Mindprint actions" className="border-b border-[#8b5026] bg-[#16100c] px-4 py-5 sm:px-6 md:px-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-2xl">
-              <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Aetheris Technology · Business Forensics</p>
-              <h2 className="mt-2 text-xl font-semibold leading-snug text-white sm:text-2xl">What is your company losing through its people, processes, and systems?</h2>
-              <p className="mt-2 text-sm leading-6 text-white/75">I study your company as one connected system, identify where value slips away, and show how I can help recover it—without another unnecessary subscription or tool.</p>
-            </div>
-            <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:shrink-0 lg:flex-col">
-              <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer"
-                className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#e1a16f] bg-[#e1a16f] px-5 py-3 text-center font-mono text-xs font-bold uppercase tracking-wide text-black transition-colors hover:bg-[#f3be8e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                See how I can help your company <ArrowRight size={16} aria-hidden="true" />
-              </a>
-              <a href="#try-mindprint"
-                className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#8b5026] px-5 py-3 text-center font-mono text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#312117] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                Create a Mindprint <ArrowDown size={16} aria-hidden="true" />
-              </a>
-            </div>
+        <section aria-label="Proof first business intelligence offer" className="border-b border-[#8b5026] bg-[#130e0b] px-4 py-9 sm:px-6 sm:py-12 md:px-8 md:py-14">
+          <div className="max-w-5xl">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#e1a16f]">Mindprint by Aetheris · Proof first</p>
+            <h1 className="ms-stencil-heading mt-5 max-w-4xl text-[clamp(32px,5.3vw,66px)] leading-[1.06] text-white">
+              I’ll show you what’s broken.
+              <span className="mt-2 block text-[#e1a16f]">Then I’ll show you how to win.</span>
+            </h1>
+            <p className="mt-6 max-w-3xl text-base leading-8 text-white/80 sm:text-lg">
+              I’ll show you where your business is breaking down and prove I understand how you think. You verify the evidence. If you’re not blown away, we stop right there.
+            </p>
           </div>
+          <div className="mt-9 grid gap-3 md:grid-cols-3">
+            <article className="flex h-full flex-col border border-[#63422d] bg-[#0b0a09] p-5 sm:p-6">
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#e1a16f]">01 / Proof</p>
+              <h2 className="mt-4 text-xl font-semibold text-white">I prove it first.</h2>
+              <p className="mt-3 text-sm leading-7 text-white/75">I show you the business friction and decision patterns the evidence supports. You check my work. Not impressed? We stop.</p>
+            </article>
+            <article className="flex h-full flex-col border border-[#63422d] bg-[#0b0a09] p-5 sm:p-6">
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#e1a16f]">02 / Three prospects</p>
+              <h2 className="mt-4 text-xl font-semibold text-white">Give me three companies.</h2>
+              <p className="mt-3 text-sm leading-7 text-white/75">Name three companies you want to land. I’ll show you how I’d get in front of the right people using intelligence your competitors may be missing. Free.</p>
+            </article>
+            <article className="flex h-full flex-col border border-[#63422d] bg-[#0b0a09] p-5 sm:p-6">
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#e1a16f]">03 / Partnership</p>
+              <h2 className="mt-4 text-xl font-semibold text-white">Then we talk business.</h2>
+              <p className="mt-3 text-sm leading-7 text-white/75">If it works, we talk partnership. Money-back guarantee, with the terms in writing.</p>
+            </article>
+          </div>
+          <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <a href="#try-mindprint"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 border border-[#e1a16f] bg-[#e1a16f] px-6 py-3 text-center font-mono text-xs font-bold uppercase tracking-wide text-black transition-colors hover:bg-[#f3be8e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto">
+              Start with free proof <ArrowDown size={16} aria-hidden="true" />
+            </a>
+            <a href="#public-examples-heading"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 border border-[#8b5026] px-6 py-3 text-center font-mono text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#312117] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto">
+              See the evidence <ArrowRight size={16} aria-hidden="true" />
+            </a>
+            <p className="font-mono text-xs font-bold uppercase tracking-[.13em] text-[#e1a16f]">No pitch. Just proof.</p>
+          </div>
+          <p className="mt-5 max-w-3xl text-xs leading-6 text-white/55">Start with your business and professional details below. The three target companies come after you’ve seen the first proof. Findings are evidence-based interpretations, not private mind reading or guaranteed sales outcomes.</p>
         </section>
         <HomepageBrain />
         <section aria-labelledby="public-examples-heading" className="border-b border-[color:var(--accent-border)] bg-[#0c0b0a] px-4 py-6 sm:px-6 md:px-8 md:py-9">
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">See the intelligence first</p>
-              <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Explore Real Mindprints</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Select a person to open their shared Mindprint intelligence report. Explore the Quick, Full and Intel views without a login or a view limit.</p>
+              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">You verify the intelligence</p>
+              <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See the Proof: Real Mindprints</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Open the shared reports. Examine how each person communicates and makes decisions, check the sources, and see where the evidence stops. Four examples, no login or view limit.</p>
             </div>
             <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-white/55">4 reports · Unlimited viewing</span>
           </div>
@@ -124,9 +146,9 @@ function Landing() {
         </section>
               <section aria-labelledby="golden-examples-heading" className="border-b border-[color:var(--accent-border)] bg-[#0b0b0b] px-4 py-7 sm:px-8 md:py-10">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">Company intelligence / Golden Reports</p>
-              <h2 id="golden-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">Explore Golden Reports</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">See how Aetheris examines company operations, decision chains and possible friction. Only reports approved for public viewing appear here.</p>
+            <div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">Business friction / Golden Reports</p>
+              <h2 id="golden-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See the Business Forensics</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">See how I investigate operations, decisions and where value may be slipping away. Check the evidence in reports approved for public viewing.</p>
             </div>
             {goldenReports.length>0&&<span className="font-mono text-[10px] uppercase text-white/55">{goldenReports.length} public examples</span>}
           </div>

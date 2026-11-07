@@ -35,13 +35,33 @@ describe("homepage Mindprint portraits", () => {
 
   it("shows exactly one featured report grid, removing the duplicate examples", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
-    expect(route).toContain("Explore Real Mindprints");
+    expect(route).toContain("See the Proof: Real Mindprints");
     expect(route).toContain("FeaturedReportCard");
     expect(route).toContain("featuredReports.map");
     expect(route).not.toContain("Public Figure Examples");
     expect(route).not.toContain("ExampleThumbnail");
     expect(route).not.toContain("PUBLIC_EXAMPLES.map");
     expect(route).toContain("setImageIndex(i => i + 1)");
+  });
+
+  it("keeps the brain, four Mindprints, Golden Reports, intake form and checkout under the proof-first offer", () => {
+    const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
+    const form = readFileSync(new URL("../../components/mp/public-scan-funnel.tsx", import.meta.url), "utf8");
+    expect(route).toContain("No pitch. Just proof.");
+    expect(route).toContain("Give me three companies.");
+    expect(route).toContain("Money-back guarantee");
+    expect(route).toContain("<HomepageBrain />");
+    expect(route).toContain("featuredReports.map");
+    expect(route).toContain("goldenReports.map");
+    expect(route).toContain("<PublicScanFunnel />");
+    expect(route).toContain("<PackageCheckout />");
+    expect(form).toContain('id="try-mindprint"');
+    expect(form).toContain("startScan");
+    expect(form).toContain("setFullName");
+    expect(form).toContain("setEmail");
+    expect(form).toContain("setCompany");
+    expect(form).toContain("setPhone");
+    expect(form).toContain("setPermission");
   });
 
   it("gives all four exact featured identities verified portrait fallbacks", () => {
