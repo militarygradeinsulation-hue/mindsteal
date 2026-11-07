@@ -96,15 +96,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="lg:pl-60">
-          <header className="ms-app-header sticky top-0 z-20 flex min-w-0 items-center gap-3 border-b border-white/70 bg-black/95 px-4 py-3 backdrop-blur-md md:px-8 no-print">
+          <header className="ms-app-header sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-2 border-b border-line-strong bg-background/95 px-3 py-3 backdrop-blur-md md:px-8 no-print">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
             <div className="lg:hidden"><Logo small /></div>
-            <button onClick={() => setOpen(true)} className="ms-app-search ms-field ml-auto flex min-w-0 w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
-              <Search className="h-4 w-4 shrink-0" /><span className="truncate">Search people, companies, signals…</span>
+            <button aria-label="Search Mindprint" onClick={() => setOpen(true)} className="ms-app-search ms-field ml-auto flex min-w-0 w-10 max-w-md shrink-0 items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0 md:w-full md:shrink">
+              <Search className="h-4 w-4 shrink-0" /><span className="hidden truncate md:inline">Search people, companies, signals…</span>
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
             <ReportViewBell />
-            <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 sm:ml-2">Council</span></Link>
+            <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 hidden sm:inline sm:ml-2">Council</span></Link>
             {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}
             <Link to="/scan" className="ms-action ms-action-primary ml-auto hidden px-3 py-1.5 md:inline-flex">New Mindprint</Link>
           </header>

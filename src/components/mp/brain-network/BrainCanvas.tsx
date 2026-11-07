@@ -208,9 +208,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         node.significance !== 'Core';
       const isSelected = selectedNode?.id === node.id;
       const isConnectedToSelected =
-        Boolean(selectedNode) &&
-        (selectedNode!.connections.includes(node.id) ||
-          node.connections.includes(selectedNode!.id));
+        selectedNode !== null &&
+        (selectedNode.connections.includes(node.id) ||
+          node.connections.includes(selectedNode.id));
 
       let effectiveWeight = rawScore;
       if (isFilteredOut) {
@@ -501,8 +501,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           const isFilteredOut = actCat !== 'All patterns' && node.category !== actCat;
           const isSelected = selNode?.id === node.id;
           const isConnected =
-            Boolean(selNode) &&
-            (selNode!.connections.includes(node.id) || node.connections.includes(selNode!.id));
+            selNode !== null &&
+            (selNode.connections.includes(node.id) || node.connections.includes(selNode.id));
 
           nextLabels.push({
             id: node.id,
@@ -854,9 +854,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const isHovered = false; // Hover is rendered by updating existing mesh materials.
       const isActiveTarget = isSelected || isHovered;
       const isConnected =
-        Boolean(selectedNode) &&
-        (selectedNode!.connections.includes(node.id) ||
-          node.connections.includes(selectedNode!.id));
+        selectedNode !== null &&
+        (selectedNode.connections.includes(node.id) ||
+          node.connections.includes(selectedNode.id));
       const isFilteredOut =
         activeCategory !== 'All patterns' && node.category !== activeCategory && !isCore;
 

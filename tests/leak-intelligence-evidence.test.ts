@@ -25,4 +25,9 @@ describe("saved Golden Report provenance",()=>{
     expect(runLeakReasoning(mp,[{...report,deletedAt:"2026-11-07"}])).toEqual([]);
     expect(runLeakReasoning({...mp,id:"other"},[report])).toEqual([]);
   });
+  it("keeps ownership missing even with unrelated observed workflow vocabulary",()=>{
+    const verified={...report,findings:[{...report.findings[0],verified:true,evidence:["Original audit quote"]}],exposureLow:100};
+    const [item]=runLeakReasoning(mp,[verified]);
+    expect(item.verificationGaps.some(gap=>gap.includes("specific company issue"))).toBe(true);
+  });
 });
