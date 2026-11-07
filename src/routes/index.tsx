@@ -65,15 +65,6 @@ function Landing() {
   const {mindprints: featuredReports, goldenReports} = Route.useLoaderData();
   const navigationRef = useRef<HTMLDetailsElement>(null);
 
-  return () => window.removeEventListener("hashchange", revealHash);
-  }, []);
-
-  const openSection = (id: string) => {
-    const section = document.getElementById(id) as HTMLDetailsElement | null;
-    if (section) section.open = true;
-    navigationRef.current?.removeAttribute("open");
-  };
-
   return (
     <div className="min-h-screen bg-black text-white">
       <header className="sticky top-0 z-40 border-b border-[color:var(--accent-border)] bg-black/95 backdrop-blur-md">
