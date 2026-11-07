@@ -1,0 +1,37 @@
+name: Mindprint visual integrity
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/styles.css"
+      - "src/routes/index.tsx"
+      - "src/components/mp/public-scan-funnel.tsx"
+      - "src/components/mp/homepage-brain.tsx"
+      - "src/components/mp/shell.tsx"
+      - "src/routes/shared-intel.$token.tsx"
+      - "src/routes/reports.$id.tsx"
+      - "tests/mindprint-glass-design.test.ts"
+      - ".github/workflows/mindprint-visual-checks.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out GitHub source
+        uses: actions/checkout@v4
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install project dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify color scope and homepage features
+        run: bunx vitest run tests/mindprint-glass-design.test.ts
+      - name: Production build
+        run: bun run build
