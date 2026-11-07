@@ -17,7 +17,7 @@ function errorMessage(e: unknown) { return e instanceof Error ? e.message : "Som
 
 export function PublicScanFunnel() {
   const [url,setUrl] = useState("");
-  const [inputMode,setInputMode] = useState<"paste"|"url">("paste");
+  const [inputMode,setInputMode] = useState<"paste"|"url">("url");
   const [permission,setPermission] = useState(false);
   const [profileText,setProfileText] = useState("");
   const [showPaste,setShowPaste] = useState(false);
@@ -180,6 +180,7 @@ export function PublicScanFunnel() {
                 placeholder="https://www.linkedin.com/in/yourname"
                 value={url} onChange={e=>setUrl(e.target.value)}
                 autoComplete="url" className="w-full min-w-0 border border-[#6b7e95] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#cbd9e9]"/>
+              <p className="text-xs leading-5 text-fg-muted">Recommended for public-source research. If LinkedIn blocks a profile, Mindprint checks attributable professional webpages and tells you what evidence is missing. Add your own authorized writing for a stronger analysis.</p>
             </div>
           )}
           <button type="submit" disabled={scanning||!permission}
