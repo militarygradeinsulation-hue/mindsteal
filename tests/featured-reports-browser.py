@@ -34,6 +34,7 @@ async def verify(playwright, width, height):
         await page.goto('http://localhost:8080' + path, wait_until='domcontentloaded')
         nav = page.get_by_role('navigation', name='Shared report views')
         await nav.wait_for()
+        await page.wait_for_timeout(1500)
         for view in ['Quick Report', 'Full Report', 'Intel Report']:
             selector = nav.get_by_role('button', name=view, exact=True)
             await selector.click()
@@ -50,6 +51,7 @@ async def verify(playwright, width, height):
             await page.wait_for_url('http://localhost:8080/')
             await page.go_back(wait_until='domcontentloaded')
             await nav.wait_for()
+        await page.wait_for_timeout(1500)
         assert not await page.evaluate('document.documentElement.scrollWidth > innerWidth')
     assert not errors, errors
     print(f'{width}px: four real loaded faces, fallback, all 12 report views and homepage/browser-back navigation passed')
