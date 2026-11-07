@@ -73,16 +73,18 @@ function Landing() {
 
   useEffect(() => {
     const video = heroVideoRef.current;
-    if (!video || !allowHeroMotion || heroVideoFailed || !("IntersectionObserver" in window)) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting && document.visibilityState === "visible") {
-        void video.play().catch(() => { /* Static poster remains available. */ });
-      } else {
-        video.pause();
+    if (!video || !allowHeroMotion || heroVideoFailed) return;
+    // Continuous hero playback: do not pause when the visitor scrolls away.
+    // Browsers can suspend media in background tabs, so resume on return.
+    video.loop = true;
+    const resumeWhenVisible = () => {
+      if (document.visibilityState === "visible" && video.paused) {
+        void video.play().catch(() => { /* The linked image poster remains usable. */ });
       }
-    }, { threshold: 0.12 });
-    observer.observe(video);
-    return () => observer.disconnect();
+    };
+    resumeWhenVisible();
+    document.addEventListener("visibilitychange", resumeWhenVisible);
+    return () => document.removeEventListener("visibilitychange", resumeWhenVisible);
   }, [allowHeroMotion, heroVideoFailed]);
 
   return (
@@ -130,7 +132,7 @@ function Landing() {
                 muted
                 loop
                 playsInline
-                preload="metadata"
+                preload="auto"
                 aria-hidden="true"
                 tabIndex={-1}
                 onError={() => setHeroVideoFailed(true)}
