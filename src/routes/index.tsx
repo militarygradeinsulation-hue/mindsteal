@@ -130,7 +130,7 @@ function Landing() {
   return (
     <div className="min-h-screen bg-black text-white">
       <header className="sticky top-0 z-40 border-b border-[color:var(--accent-border)] bg-black/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-4 md:gap-5 md:px-5">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-2 px-3 py-3 md:gap-5 md:px-5">
           <Logo />
           <details ref={navigationRef} className="group relative ml-auto">
             <summary className="ms-action flex cursor-pointer list-none items-center gap-2 px-3 font-mono text-[10px] uppercase tracking-[.12em] text-fg-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d39266] [&::-webkit-details-marker]:hidden">
@@ -145,7 +145,7 @@ function Landing() {
               <Link to="/methodology" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Guardrails</Link>
             </nav>
           </details>
-          <Link to="/overview" className="ms-action shrink-0 px-3 md:px-4">
+          <Link to="/overview" className="ms-action shrink-0 px-2 md:px-4">
             <span className="sm:hidden">Workspace</span>
             <span className="hidden sm:inline">Existing workspace</span>
             <ArrowRight size={15} />

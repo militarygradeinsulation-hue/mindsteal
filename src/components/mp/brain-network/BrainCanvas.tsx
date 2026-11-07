@@ -292,6 +292,11 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     // Camera positioned to frame the iconic lateral/slightly-3/4 human brain profile
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+    const fitPresentation = (w: number, h: number) => {
+      if (!presentationMode) return;
+      camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(18)) / Math.min(1, w / h)));
+    };
+    fitPresentation(width, height);
     camera.position.set(-0.25, 0.15, 6.35);
     cameraRef.current = camera;
 
@@ -429,6 +434,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const h = containerRef.current.clientHeight;
       if (w < 1 || h < 1) return;
       cameraRef.current.aspect = w / h;
+      fitPresentation(w, h);
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
