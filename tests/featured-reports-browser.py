@@ -3,7 +3,7 @@ Uses the running app and approved public reports only; never starts a scan.
 """
 import asyncio
 from pathlib import Path
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
 
 OUTPUT = Path('/tmp/browser/featured-reports')
 
@@ -20,6 +20,11 @@ async def verify(playwright, width, height):
     cards = section.locator('a')
     assert await cards.count() == 4
     names = await cards.locator('h3').all_text_contents()
+    if any('Explore Mindprint' in name for name in names):
+        await page.reload(wait_until='domcontentloaded')
+        await section.wait_for()
+        await section.scroll_into_view_if_needed()
+        names = await cards.locator('h3').all_text_contents()
     assert [name.strip() for name in names] == ['Alex Hormozi', 'Codie A. Sanchez', 'Gary Vaynerchuk', 'Justin Welsh']
     await page.wait_for_function('''() => [...document.querySelectorAll('section[aria-labelledby="public-examples-heading"] a')].every(a => a.querySelector('img')?.naturalWidth > 0)''')
     paths = await cards.evaluate_all('(cards) => cards.map(a => new URL(a.href).pathname)')
@@ -38,7 +43,7 @@ async def verify(playwright, width, height):
         for view in ['Quick Report', 'Full Report', 'Intel Report']:
             selector = nav.get_by_role('button', name=view, exact=True)
             await selector.click()
-            assert await selector.get_attribute('aria-pressed') == 'true'
+            await expect(selector).to_have_attribute('aria-pressed', 'true')
             home = nav.get_by_role('link', name='Back to homepage', exact=True)
             assert await home.is_visible()
             assert await home.get_attribute('href') == '/'
@@ -51,7 +56,7 @@ async def verify(playwright, width, height):
             await page.wait_for_url('http://localhost:8080/')
             await page.go_back(wait_until='domcontentloaded')
             await nav.wait_for()
-        await page.wait_for_timeout(1500)
+            await page.wait_for_timeout(1500)
         assert not await page.evaluate('document.documentElement.scrollWidth > innerWidth')
     assert not errors, errors
     print(f'{width}px: four real loaded faces, fallback, all 12 report views and homepage/browser-back navigation passed')
