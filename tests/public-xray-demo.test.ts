@@ -1,16 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const homepage = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const xray = readFileSync(new URL("../src/components/mp/business-xray-demo.tsx", import.meta.url), "utf8");
 
-describe("Mindprint homepage Business X-Ray integration", () => {
-  it("places the Business X-Ray within the homepage below the Mindprint public scan", () => {
-    expect(homepage).toContain('import { BusinessXrayDemo }');
-    expect(homepage).toContain("<PublicScanFunnel />\n        <BusinessXrayDemo />");
-    expect(homepage).toContain('href="#business-xray-demo"');
-  });
-
+describe("Standalone Business X-Ray demonstration", () => {
   it("opens the fictional report in-page instead of sending visitors to another tab", () => {
     expect(xray).toContain("View the fictional X-Ray report");
     expect(xray).toContain('xray?demo=true&embedded=true');
