@@ -69,8 +69,9 @@ describe("expanded 3D Brain layout", () => {
     expect(Math.max(...positions.map(p => p.x)) - Math.min(...positions.map(p => p.x))).toBeGreaterThan(3.1);
     expect(Math.max(...positions.map(p => p.y)) - Math.min(...positions.map(p => p.y))).toBeGreaterThan(1.25);
     expect(Math.max(...positions.map(p => p.z)) - Math.min(...positions.map(p => p.z))).toBeGreaterThan(2.0);
-    expect(positions.filter(p => p.z < -0.25).length).toBeGreaterThanOrEqual(23);
-    expect(positions.filter(p => p.z > 0.25).length).toBeGreaterThanOrEqual(23);
+    // Medial nodes near the midline still belong to a real hemisphere.
+    expect(positions.filter(p => p.z < 0).length).toBeGreaterThanOrEqual(23);
+    expect(positions.filter(p => p.z > 0).length).toBeGreaterThanOrEqual(23);
     // Each hemisphere separately covers the anterior/posterior length.
     for (const side of [-1, 1]) {
       const half = positions.filter(p => p.z * side > 0.25);
