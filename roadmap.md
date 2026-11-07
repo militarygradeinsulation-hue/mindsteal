@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [ ] Homepage removal: delete X-Ray demo, five collapsible sections, footer and dead links; verify retained scan/reports
+- [ ] Homepage removal: tests and automatic build verification; GitHub sync verification depends on project Git settings
 - [x] Current request: prominent interactive homepage brain using existing scene and graph
 - [x] Current request: integrated person/company Golden Report evidence, functioning filters and compact connection graph
 - [x] Current request: 42 automated regression tests, signed-in desktop/mobile screenshots, automatic build OK; not published
