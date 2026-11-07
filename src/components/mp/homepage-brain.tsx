@@ -40,7 +40,7 @@ export function HomepageBrain() {
           activeCategory="All patterns" autoRotate={!reducedMotion && !paused} visualStyle="adobe-glow" heatmapMode
           resetCameraTrigger={reset} presentation reducedMotion={reducedMotion} />
       </Suspense>}
-      {ready && !webgl && <div className="flex h-full flex-wrap content-center justify-center gap-3 p-8">{publicBrainIllustration.nodes.map(node => <Button key={node.id} variant="ghost" onClick={() => setSelected(node)}>{node.label}</Button>)}</div>}
+      {ready && !webgl && <div className="flex h-full flex-wrap content-center justify-center gap-3 p-8">{publicBrainIllustration.nodes.filter(node => node.significance !== 'Medium').map(node => <Button key={node.id} variant="ghost" onClick={() => setSelected(node)}>{node.label}</Button>)}</div>}
     </div>
     <p aria-live="polite" className="min-h-12 px-4 text-sm leading-6 text-fg-muted sm:px-8">{selected ? <><strong className="text-foreground">{selected.label}</strong> · {selected.description}</> : 'Illustrative connections only. No personal findings are shown.'}</p>
   </section>;
