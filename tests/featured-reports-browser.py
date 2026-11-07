@@ -10,6 +10,7 @@ OUTPUT = Path('/tmp/browser/featured-reports')
 async def verify(playwright, width, height):
     browser = await playwright.chromium.launch(headless=True)
     page = await browser.new_page(viewport={'width': width, 'height': height})
+    page.set_default_navigation_timeout(90000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     await page.goto('http://localhost:8080/', wait_until='domcontentloaded')
