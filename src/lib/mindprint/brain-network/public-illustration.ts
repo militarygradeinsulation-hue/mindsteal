@@ -19,7 +19,7 @@ export const publicBrainIllustration: MindprintProfile = {
   nodes: lenses.map((lens, i) => ({
     id: lens.id, label: lens.label, category: lens.category,
     x: Math.cos(i * Math.PI / 4), y: Math.sin(i * Math.PI / 4) * .7, z: i % 2 ? .4 : -.4,
-    significance: 'Medium', description: 'Illustrative connections: ' + lens.links.map(id => lenses.find(l => l.id === id)?.label ?? id).join(', ') + '.',
+    significance: lens.id === 'context' ? 'Core' : 'Medium', description: 'Illustrative connections: ' + lens.links.map(id => lenses.find(l => l.id === id)?.label ?? id).join(', ') + '.',
     citations: 0, connections: lens.links,
   })),
 };

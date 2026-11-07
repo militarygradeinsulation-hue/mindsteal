@@ -165,7 +165,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   onSelectNodeRef.current = onSelectNode;
 
   // Generate the anatomical 3D human brain network once and memoize
-  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(), []);
+  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(presentation && typeof window !== 'undefined' && window.innerWidth >= 640 ? 1.5 : 1), [presentation]);
 
   // Pre-compute anatomically fitted positions and normalized neural activity scores for the profile's nodes
   const { anatomicalNodePositions, nodeActivityMap, neuralSources, peakNode } = useMemo(() => {
@@ -299,7 +299,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       powerPreference: 'high-performance',
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, presentation ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
@@ -877,6 +877,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         );
         nodeHex = heatColor.getHex();
       }
+      if (presentation && isCore) nodeHex = BURNT_ORANGE_HEX;
 
       const sphereMat = new THREE.MeshBasicMaterial({
         color: nodeHex,
@@ -1202,7 +1203,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
       }
       {/* Neural Activity Heatmap Scale Legend Overlay (Visible when Heatmap Mode is ON) */}
-      {isHeatmapActive && (
+      {isHeatmapActive && !presentation && (
         <div
           className={`absolute bottom-3 left-3 z-20 p-3 border font-mono text-xs space-y-2 ${
             isLight
@@ -1335,7 +1336,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                           : 'text-white bg-black/85 border-white/25'
                       }`}
                     >
-                      {lbl.label} {isHeatmapActive ? `(${pct}%)` : ''}
+                      {lbl.label} {isHeatmapActive && !presentation ? `(${pct}%)` : ''}
                     </span>
                   </div>
                 ) : (
@@ -1365,7 +1366,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                         }`}
                       >
                         {lbl.label}
-                        {isHeatmapActive ? ` • ${pct}%` : ''}
+                        {isHeatmapActive && !presentation ? ` • ${pct}%` : ''}
                       </span>
                     </div>
 

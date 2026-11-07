@@ -88,7 +88,6 @@ function Landing() {
       </header>
 
       <main className="mx-auto max-w-[1240px]">
-        <PackageCheckout />
         <section aria-label="Aetheris business research and Mindprint actions" className="border-b border-[#8b5026] bg-[#16100c] px-4 py-5 sm:px-6 md:px-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
@@ -147,6 +146,7 @@ function Landing() {
           <ArrowRight size={20} className="shrink-0 text-[#e2a277]" aria-hidden="true" />
         </Link>
         <PublicScanFunnel />
+        <PackageCheckout />
       </main>
 
 

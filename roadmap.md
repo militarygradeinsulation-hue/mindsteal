@@ -1,4 +1,9 @@
 # MINDPRINT roadmap
+- [x] New request: denser anonymous anatomical brain, existing heatmap/core rendering, responsive density/pixel cap and WebGL fallback; 55 tests and desktop/mobile interactions/screenshots; no publish
+- [x] New request: checkout moved after brain/examples/public scan; cleaned choices and form, prices/checkout unchanged; desktop/mobile selection and screenshots checked
+- [x] Featured examples: four real loaded faces and fallback verified; public Quick/Full/Intel back-home link added; unlimited-access policy tests passed
+- [x] Featured examples: all 12 desktop report views and return/browser-back passed; mobile navigation screenshots obtained; full mobile regression blocked by intermittent public report reads
+- [ ] Featured examples: GitHub sync requires verification in Project settings → Git; local changes automatically committed; no publication
 - [x] Public homepage: actual profile BrainCanvas with neutral illustrative graph after introduction; transparent and unframed; owner banner removed and earlier removals preserved
 - [x] Public homepage: 61 targeted tests and automatic build OK; desktop/mobile keyboard selection, drag/zoom and reduced-motion checks; no publication
 - [ ] Public homepage: verify GitHub sync in Project settings → Git; agent cannot inspect sync status and public repository API returns 404

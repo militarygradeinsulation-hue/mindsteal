@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { registerSharedReportView, suppressSharedReportOwnView } from "@/lib/mindprint/report-view-notifications.functions";
 import type { ReportFormat } from "@/lib/mindprint/reports";
@@ -18,10 +20,13 @@ export const Route = createFileRoute("/shared-intel/$token")({
   head: () => ({
     meta: [
       { title: "Shared Intel Report | MINDPRINT" },
+      { name: "description", content: "Read an approved shared MINDPRINT report in Quick, Full and Intel views without a workspace login." },
       { name: "robots", content: "noindex, nofollow, noarchive, nosnippet" },
       { name: "referrer", content: "no-referrer" },
       { property: "og:title", content: "Shared MINDPRINT Intel Report" },
       { property: "og:description", content: "Private, read-only professional intelligence report." },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Shared,
@@ -98,6 +103,9 @@ function Shared() {
       </div>
     </div>
     <nav className="no-print sticky top-0 z-[70] flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#e1a16f] bg-[#111] px-3 py-3 shadow-lg sm:px-6" aria-label="Shared report views">
+      <Button asChild variant="ghost" className="min-h-11 shrink-0 text-foreground">
+        <Link to="/" preload={false}><ArrowLeft aria-hidden="true" />Back to homepage</Link>
+      </Button>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose Quick, Full or Intel report">
         {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
           aria-pressed={format === view} onClick={() => { setFormat(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}

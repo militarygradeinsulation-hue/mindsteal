@@ -270,13 +270,13 @@ function mulberry32(seed: number) {
  * 2. ~3,200 internal sub-cortical & white-matter cross-filaments
  * 3. ~420 outer halo synaptic tendrils & floating vertices hugging the brain contour
  */
-export function generateAnatomicalBrainNetwork(): BrainNetworkGeometry {
+export function generateAnatomicalBrainNetwork(density = 1): BrainNetworkGeometry {
   const rand = mulberry32(464881935);
   const surfacePts: THREE.Vector3[] = [];
   const tempNormal = new THREE.Vector3();
 
   // 1. Sample 2,850 points across the entire anatomical brain surface
-  const targetSurfaceCount = 2850;
+  const targetSurfaceCount = Math.round(2850 * Math.max(1, Math.min(1.5, density)));
   let attempts = 0;
 
   while (surfacePts.length < targetSurfaceCount && attempts < 35000) {
