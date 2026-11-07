@@ -86,6 +86,19 @@ describe("person Golden Report leak reasoning", () => {
     expect(item.evidenceStatus.join(" ")).toMatch(/PDF|text extract/);
     expect(item.blindSpots.join(" ")).toMatch(/claim|outcome|divergence/i);
   });
+  it("investigates an executive-summary-only report instead of showing an empty dashboard", () => {
+    const summaryOnly = {
+      ...report,
+      findings: [], leaks: [],
+      executiveSummary: "Recurring invoice delays and unbilled work are suspected in customer billing.",
+    } as unknown as CompanyGoldenReport;
+    const items = runLeakReasoning(mindprint, [summaryOnly]);
+    expect(items).toHaveLength(1);
+    expect(items[0].issue).toMatch(/Executive summary/);
+    expect(items[0].investigationFocus).toMatch(/Billing/);
+    expect(items[0].blindSpots).not.toHaveLength(0);
+    expect(items[0].assessment).toBe("unconfirmed");
+  });
   it("keeps the uploaded report panel collapsed and offers explicit reasoning", () => {
     const component=readFileSync(new URL("../src/components/mp/person-golden-report-connections.tsx",import.meta.url),"utf8");
     expect(component).toContain("<details className=");
