@@ -53,6 +53,7 @@ const genericWords = new Set([
 function terms(text: string): string[] {
   const words = (text.toLowerCase().match(/[a-z]{4,}/g) || []).map(word => {
     if (word.endsWith("ies") && word.length > 6) return word.slice(0, -3) + "y";
+    if (/(?:sses|ches|shes|xes|zes)$/.test(word) && word.length > 6) return word.slice(0, -2);
     if (word.endsWith("s") && !word.endsWith("ss") && word.length > 5) return word.slice(0, -1);
     return word;
   });
