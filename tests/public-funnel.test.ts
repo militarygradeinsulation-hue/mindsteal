@@ -44,9 +44,9 @@ describe("public Mindprint storefront", () => {
     const mp = fromEnrichment(profile, { ...sample, sources: [{ ...sample.sources[0], title: "User-provided profile text (not independently retrieved)" }] },at);
     expect(mp.sources[0].observationType).toBe("user_provided");
   });
-  it("returns two evidence-grounded public highlights while keeping paid content private", () => {
+  it("returns a diverse evidence-grounded public preview while keeping paid content private", () => {
     const r = createPublicReport("order-123",profile,sample,at);
-    expect(r.preview.highlights.length).toBeLessThanOrEqual(2);
+    expect(r.preview.highlights.length).toBeLessThanOrEqual(6);
     expect(r.preview.sourceCount).toBe(1);
     expect(r.preview.evidenceCount).toBeGreaterThan(0);
     expect(r.preview.distinctPassages).toBeGreaterThan(0);
@@ -97,7 +97,9 @@ describe("public Mindprint storefront", () => {
     expect(preview.distinctPassages).toBeGreaterThanOrEqual(3);
     expect(preview.unlockEligible).toBe(true);
     expect(preview.coverage).toBe("report_ready");
-    expect(preview.highlights.length).toBeLessThanOrEqual(2);
+    expect(preview.highlights.length).toBeLessThanOrEqual(6);
+    expect(preview.highlights.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(preview.highlights.map(x=>x.sourceUrl || x.source)).size).toBeGreaterThanOrEqual(2);
     expect(new Set(preview.highlights.map(x=>x.evidence)).size).toBe(preview.highlights.length);
   });
 
