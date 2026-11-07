@@ -8,7 +8,7 @@ const common = {
   ok: true, searched: 1, name: "Jane Example", role: "Operations Director",
   company: "Example Manufacturing", headline: "Operations and execution",
   about: "", posts: [], photoUrl: null, dossier: null,
-} as const;
+};
 const research: AutofillResult = {
   ...common,
   sources: [{ kind: "company_bio", url: "https://example.org/team/jane-example",
