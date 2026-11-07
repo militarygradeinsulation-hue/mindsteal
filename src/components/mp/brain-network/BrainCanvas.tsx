@@ -172,7 +172,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const posMap = new Map<string, THREE.Vector3>();
     const actMap = new Map<string, number>();
 
-    const maxCitations = Math.max(1, ...profile.nodes.map((n) => n.citations || 1));
+    const maxCitations = Math.max(1, ...profile.nodes.map((n) => n.citations || n.visualWeight || 1));
     const maxConn = Math.max(1, ...profile.nodes.map((n) => n.connections.length || 1));
 
     const sources: {
@@ -190,7 +190,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const fitted = distributedPositions.get(node.id) ?? new THREE.Vector3(node.x, node.y, node.z);
       posMap.set(node.id, fitted);
 
-      const citNorm = (node.citations || 1) / maxCitations;
+      const citNorm = (node.citations || node.visualWeight || 1) / maxCitations;
       const connNorm = node.connections.length / maxConn;
       const sigBonus =
         node.significance === 'Core' ? 0.30 : node.significance === 'High' ? 0.18 : 0.05;
