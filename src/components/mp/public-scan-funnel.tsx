@@ -110,14 +110,14 @@ export function PublicScanFunnel() {
       if(inputMode==="url" && /paste|public material|insufficient|source/i.test(message)) setShowPaste(true);
     }finally{setScanning(false);}
   }
-  return <section id="try-mindprint" className="border-b border-[color:var(--accent-border)] bg-[#080808] p-5 sm:p-7 md:p-10" aria-labelledby="self-scan-heading">
+  return <section id="try-mindprint" className="mp-glass-section mp-glass-scan border-b p-5 sm:p-8 md:p-12" aria-labelledby="self-scan-heading">
     <div className={preview || checkoutSession ? "grid gap-10 lg:grid-cols-[1fr_.96fr]" : "mx-auto max-w-2xl"}>
       <div className="flex flex-col">
-        <div className="mb-5 flex items-center gap-2 text-[#d39266]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Start with proof</span></div>
+        <div className="mb-5 flex items-center gap-2 text-[#dce8f7]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Start with proof</span></div>
         <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">Let me show you what I know.</h2>
         <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Give me your professional details or LinkedIn URL. I’ll use publicly attributable evidence to look for decision and communication patterns, then review what the evidence actually supports. You verify it. If it doesn’t impress you, we stop. Your detailed results are not displayed publicly.</p>
-        {leadSubmitted ? <div className="mt-8 space-y-5 border border-[#8b5d3d] bg-[#15100d] p-5">
-          <CheckCircle2 size={28} className="text-[#d39266]"/>
+        {leadSubmitted ? <div className="mp-glass-card mt-8 space-y-5 p-5">
+          <CheckCircle2 size={28} className="text-[#dce8f7]"/>
           <h2 className="text-2xl font-bold">Your proof request is in.</h2>
           <p className="text-sm leading-7 text-white/80">Your information is saved for review. Verify the evidence first. If it earns your attention, the next step is three companies you want to land. No pitch. Just proof.</p>
           <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noreferrer noopener"
@@ -129,33 +129,33 @@ export function PublicScanFunnel() {
             <div className="space-y-2">
               <label htmlFor="public-full-name" className="block font-mono text-xs uppercase tracking-wider text-white">Full name *</label>
               <input id="public-full-name" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)}
-                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="Jane Smith"/>
+                className="w-full border border-[#6b7e95] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#cbd9e9]" placeholder="Jane Smith"/>
             </div>
             <div className="space-y-2">
               <label htmlFor="public-lead-email" className="block font-mono text-xs uppercase tracking-wider text-white">Email *</label>
               <input id="public-lead-email" required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}
-                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="jane@company.com"/>
+                className="w-full border border-[#6b7e95] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#cbd9e9]" placeholder="jane@company.com"/>
             </div>
             <div className="space-y-2">
               <label htmlFor="public-company" className="block font-mono text-xs uppercase tracking-wider text-white">Company</label>
               <input id="public-company" autoComplete="organization" value={company} onChange={e=>setCompany(e.target.value)}
-                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="Acme Manufacturing"/>
+                className="w-full border border-[#6b7e95] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#cbd9e9]" placeholder="Acme Manufacturing"/>
             </div>
             <div className="space-y-2">
               <label htmlFor="public-phone" className="block font-mono text-xs uppercase tracking-wider text-white">Phone</label>
               <input id="public-phone" type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)}
-                className="w-full border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]" placeholder="(555) 555-5555"/>
+                className="w-full border border-[#6b7e95] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#cbd9e9]" placeholder="(555) 555-5555"/>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mindprint input method">
             <button type="button" aria-pressed={inputMode==="paste"}
               onClick={()=>{setInputMode("paste");setError("");}}
-              className={`min-h-11 border px-3 py-2 text-sm font-semibold ${inputMode==="paste"?"border-[#d39266] bg-[#352319] text-white":"border-[#65452f] text-fg-muted"}`}>
+              className={`min-h-11 border px-3 py-2 text-sm font-semibold ${inputMode==="paste"?"border-[#cbd9e9] bg-[#202c3d] text-white":"border-[#6b7e95] text-fg-muted"}`}>
               Quick Paste
             </button>
             <button type="button" aria-pressed={inputMode==="url"}
               onClick={()=>{setInputMode("url");setError("");}}
-              className={`min-h-11 border px-3 py-2 text-sm font-semibold ${inputMode==="url"?"border-[#d39266] bg-[#352319] text-white":"border-[#65452f] text-fg-muted"}`}>
+              className={`min-h-11 border px-3 py-2 text-sm font-semibold ${inputMode==="url"?"border-[#cbd9e9] bg-[#202c3d] text-white":"border-[#6b7e95] text-fg-muted"}`}>
               LinkedIn URL
             </button>
           </div>
@@ -165,7 +165,7 @@ export function PublicScanFunnel() {
               <textarea id="public-paste" required rows={4} maxLength={10000}
                 value={profileText} onChange={e=>setProfileText(e.target.value)}
                 placeholder={"Jane Smith\nOperations Director at Acme Manufacturing\nAbout: I lead cross-functional teams..."}
-                className="w-full resize-y border border-[#65452f] bg-[#101010] p-3 text-base text-white outline-none focus:border-[#d39266]"/>
+                className="w-full resize-y border border-[#6b7e95] bg-[#101010] p-3 text-base text-white outline-none focus:border-[#cbd9e9]"/>
               <p className="text-xs leading-5 text-fg-muted">Name, title and company are enough for a limited contact preview. Add an About section or professional post for stronger evidence. Pasted details are user-provided, not verified LinkedIn data.</p>
             </div>
           ) : (
@@ -174,7 +174,7 @@ export function PublicScanFunnel() {
               <input id="public-linkedin-url" name="linkedin" type="url" inputMode="url" required
                 placeholder="https://www.linkedin.com/in/yourname"
                 value={url} onChange={e=>setUrl(e.target.value)}
-                autoComplete="url" className="w-full min-w-0 border border-[#65452f] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#d39266]"/>
+                autoComplete="url" className="w-full min-w-0 border border-[#6b7e95] bg-black px-4 py-3 text-base text-white outline-none focus:border-[#cbd9e9]"/>
             </div>
           )}
           <button type="submit" disabled={scanning||!permission}
@@ -182,25 +182,25 @@ export function PublicScanFunnel() {
             {scanning ? <><LoaderCircle className="animate-spin" size={17}/> Analyzing…</> : <>Start my free proof <ArrowRight size={16}/></>}
           </button>
           <label className="flex items-start gap-3 text-xs leading-6 text-fg-muted">
-            <input className="mt-1 h-4 w-4 shrink-0 accent-[#d39266]" type="checkbox" checked={permission} onChange={e=>setPermission(e.target.checked)}/>
+            <input className="mt-1 h-4 w-4 shrink-0 accent-[#dce8f7]" type="checkbox" checked={permission} onChange={e=>setPermission(e.target.checked)}/>
             <span>I confirm this is my profile or I have permission to analyze it, and I agree to save the source-backed scan in Aetheris Technology’s Mindprint research intake.</span>
           </label>
           {inputMode==="url" && showPaste && <div className="space-y-2 border border-[color:var(--accent-border)] bg-black p-4">
             <label htmlFor="public-additional-text" className="block text-xs font-semibold text-white">Additional authorized professional writing (optional)</label>
             <textarea id="public-additional-text" value={profileText} onChange={e=>setProfileText(e.target.value)}
               rows={4} maxLength={10000} placeholder="Paste an About section or professional post..."
-              className="w-full border border-[#65452f] bg-[#101010] p-3 text-base text-white outline-none focus:border-[#d39266]"/>
+              className="w-full border border-[#6b7e95] bg-[#101010] p-3 text-base text-white outline-none focus:border-[#cbd9e9]"/>
           </div>}
           {inputMode==="url" && !showPaste && <button type="button"
-            className="text-left text-xs text-[#d9a17b] underline underline-offset-4"
+            className="text-left text-xs text-[#c8d9ee] underline underline-offset-4"
             onClick={()=>setShowPaste(true)}>Add professional writing for better evidence</button>}
-          {scanning && <p aria-live="polite" className="flex items-center gap-2 text-sm text-[#d9a17b]"><LoaderCircle size={16} className="animate-spin"/> Saving your request and checking attributable public sources. No fabricated data.</p>}
+          {scanning && <p aria-live="polite" className="flex items-center gap-2 text-sm text-[#c8d9ee]"><LoaderCircle size={16} className="animate-spin"/> Saving your request and checking attributable public sources. No fabricated data.</p>}
         </form>}
       </div>
 
-      {(checkoutSession || preview) && <div className="ms-stencil-frame min-w-0 p-5 sm:p-7">
+      {(checkoutSession || preview) && <div className="ms-stencil-frame mp-glass-card min-w-0 p-5 sm:p-7">
         {checkoutSession ? <div className="space-y-5" role="status">
-          <CheckCircle2 size={29} className="text-[#d39266]"/>
+          <CheckCircle2 size={29} className="text-[#dce8f7]"/>
           <h3 className="font-display text-2xl">Payment confirmation</h3>
           {checking ? <p className="text-sm text-fg-muted">Verifying your Stripe payment and report delivery…</p> :
             receipt === "delivered" ? <p className="text-sm leading-7 text-fg-muted">Your full report has been emailed to your checkout address. The email contains the report, a private printable link, and your Ask This Report assistant.</p> :
@@ -210,34 +210,34 @@ export function PublicScanFunnel() {
         </div> : preview ? <div className="space-y-5" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="ms-stencil-label">{preview.coverage === "report_ready" ? "Free snapshot / completed" : "Free snapshot / limited coverage"}</span>
-            <span className="border border-[#6c4a32] px-2 py-1 font-mono text-[10px] uppercase text-[#e4a273]">{preview.unlockEligible ? "Free preview" : "More evidence needed"}</span>
+            <span className="border border-[#73849b] px-2 py-1 font-mono text-[10px] uppercase text-[#d6e3f2]">{preview.unlockEligible ? "Free preview" : "More evidence needed"}</span>
           </div>
           <h3 className="text-2xl font-bold">{preview.name}</h3>
           <p className="text-sm text-fg-muted">{preview.role} · {preview.company}</p>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {[["Sources",String(preview.sourceCount)],["Distinct passages",String(preview.distinctPassages)],["Words reviewed",String(preview.analyzedWords)],["Coverage",preview.unlockEligible ? "Ready" : "Limited"]].map(([l,v])=>
-              <div key={l} className="min-w-0 border border-[#493729] p-3"><div className="break-words text-lg font-semibold">{v}</div><div className="mt-1 font-mono text-[10px] uppercase text-fg-muted">{l}</div></div>
+              <div key={l} className="min-w-0 border border-[#4f6179] p-3"><div className="break-words text-lg font-semibold">{v}</div><div className="mt-1 font-mono text-[10px] uppercase text-fg-muted">{l}</div></div>
             )}
           </div>
           {map && <PublicQuickMindmap map={map} />}
-          {saveMessage && <div className={"border px-3 py-2 text-xs leading-5 " + (saved ? "border-[#8b6649] bg-[#17130f] text-[#e7bb94]" : "border-[#664330] text-white/65")} role="status">
+          {saveMessage && <div className={"border px-3 py-2 text-xs leading-5 " + (saved ? "border-[#657991] bg-[#151e2c] text-[#dce8f7]" : "border-[#596b83] text-white/65")} role="status">
             {saveMessage}
           </div>}
           <div className="space-y-3">
-            <p className="font-mono text-xs uppercase tracking-wider text-[#d39266]">{preview.highlights.length > 1 ? "Different source-backed examples" : "Available source-backed example"}</p>
+            <p className="font-mono text-xs uppercase tracking-wider text-[#dce8f7]">{preview.highlights.length > 1 ? "Different source-backed examples" : "Available source-backed example"}</p>
             {preview.highlights.length ? preview.highlights.map((item,i)=>
-              <div className="border-l-2 border-[#b8794d] bg-[#111111] px-4 py-3" key={i}>
+              <div className="border-l-2 border-[#a5b8ce] bg-[#111111] px-4 py-3" key={i}>
                 <p className="font-semibold">{item.label}</p>
                 <p className="mt-2 text-xs leading-6 text-white/80">{item.observation}</p>
-                <p className="mt-2 border-l border-[#69472f] pl-3 text-xs leading-6 text-fg-muted">Evidence: “{item.evidence}”</p>
-                <p className="mt-2 break-words font-mono text-[10px] text-[#d9a17b]">{item.source}</p>
+                <p className="mt-2 border-l border-[#60738d] pl-3 text-xs leading-6 text-fg-muted">Evidence: “{item.evidence}”</p>
+                <p className="mt-2 break-words font-mono text-[10px] text-[#c8d9ee]">{item.source}</p>
                 {item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl) &&
-                  <a href={item.sourceUrl} target="_blank" rel="noreferrer noopener" className="mt-2 inline-flex text-[11px] text-[#df9c71] underline underline-offset-4">View cited source <ArrowRight size={13}/></a>}
+                  <a href={item.sourceUrl} target="_blank" rel="noreferrer noopener" className="mt-2 inline-flex text-[11px] text-[#c8d9ee] underline underline-offset-4">View cited source <ArrowRight size={13}/></a>}
               </div>
             ) : <p className="text-xs leading-6 text-fg-muted">The LinkedIn URL is saved as a reference, but no attributable professional text could be retrieved. Paste your About section or posts to build a useful report.</p>}
           </div>
-          {!preview.unlockEligible && <div className="space-y-3 border border-[#805436] bg-[#16110d] p-4" role="status">
-            <p className="font-semibold text-[#e4b08d]">We found your professional footprint, but need more detail.</p>
+          {!preview.unlockEligible && <div className="space-y-3 border border-[#657d98] bg-[#131d2b] p-4" role="status">
+            <p className="font-semibold text-[#dce8f7]">We found your professional footprint, but need more detail.</p>
             <p className="text-sm leading-6 text-white/80">{preview.nextStep}</p>
             <button type="button" onClick={() => {
               setShowPaste(true);
@@ -247,9 +247,9 @@ export function PublicScanFunnel() {
           </div>}
           <p className="text-xs leading-5 text-fg-muted">{preview.limitation}</p>
         </div> : null}
-        {error && <div className="mt-5 border border-[#b06d42] bg-[#1d110d] p-3 text-sm leading-6 text-[#f1c0a3]" role="alert">{error}</div>}
+        {error && <div className="mt-5 border border-[#ae6476] bg-[#221722] p-3 text-sm leading-6 text-[#f5bdc7]" role="alert">{error}</div>}
       </div>}
     </div>
-    {!preview && !checkoutSession && error && <p className="mx-auto mt-4 max-w-2xl text-sm text-[#f1c0a3]" role="alert">{error}</p>}
+    {!preview && !checkoutSession && error && <p className="mx-auto mt-4 max-w-2xl text-sm text-[#f5bdc7]" role="alert">{error}</p>}
   </section>;
 }
