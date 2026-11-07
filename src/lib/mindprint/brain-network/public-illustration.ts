@@ -27,13 +27,13 @@ const themes = [
   'Opportunity assessment', 'Communication style', 'Adaptability',
 ] as const;
 
-// Eight meaningful domains × thirty substantive pattern concepts: 240 descriptive
-// secondary nodes, plus eight primary domains. This keeps the graph dense without
-// inventing psychological findings or rendering labels such as "Signal 47".
-const extraIds = domains.flatMap(domain => themes.map((_, index) => `${domain.id}-${index}`));
+// Eight domains with five distinct concepts each: 48 meaningful nodes total.
+// The anatomical stencil supplies visual density without 240 overlapping labels.
+const featuredThemes = themes.slice(0, 5);
+const extraIds = domains.flatMap(domain => featuredThemes.map((_, index) => `${domain.id}-${index}`));
 const extraNodes: MindprintNode[] = domains.flatMap((domain, domainIndex) =>
-  themes.map((theme, themeIndex) => {
-    const index = domainIndex * themes.length + themeIndex;
+  featuredThemes.map((theme, themeIndex) => {
+    const index = domainIndex * featuredThemes.length + themeIndex;
     const angle = index * Math.PI * (3 - Math.sqrt(5));
     const height = 1 - 2 * (index + 0.5) / extraIds.length;
     const radius = Math.sqrt(1 - height * height);
@@ -49,7 +49,7 @@ const extraNodes: MindprintNode[] = domains.flatMap((domain, domainIndex) =>
     ];
     return {
       id: extraIds[index],
-      label: `${theme} · ${domain.label}`,
+      label: theme,
       fullTitle: `${theme} in ${domain.label.toLowerCase()}`,
       category: domain.category,
       x: Math.cos(angle) * radius * 1.55 * fold,
@@ -77,7 +77,7 @@ const primaryNodes: MindprintNode[] = domains.map((domain, index) => ({
   connections: [
     domains[(index + 1) % domains.length].id,
     domains[(index + domains.length - 1) % domains.length].id,
-    ...extraIds.filter((_, nodeIndex) => Math.floor(nodeIndex / themes.length) === index),
+    ...extraIds.filter((_, nodeIndex) => Math.floor(nodeIndex / featuredThemes.length) === index),
   ],
 }));
 
