@@ -21,13 +21,14 @@ describe("expanded 3D Brain layout", () => {
     expect(JSON.stringify(nodes)).toBe(before);
     const points = [...spaced.values()];
     const xSpread = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
-    const ySpread = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
-    expect(xSpread + ySpread).toBeGreaterThan(0.8);
+    const zSpread = Math.max(...points.map(p => p.z)) - Math.min(...points.map(p => p.z));
+    expect(xSpread).toBeGreaterThan(2.5);
+    expect(zSpread).toBeGreaterThan(1.5);
     expect(points.filter(p => p.x < -0.3).length).toBeGreaterThan(4);
     expect(points.filter(p => p.x > 0.3).length).toBeGreaterThan(4);
     const first = spaced.get("n:0")!;
     expect(first.x).toBeCloseTo(0.25, 3);
-    expect(first.y).toBeCloseTo(0.15, 3);
+    expect(first.y).toBeGreaterThan(0.5);
   });
   it("stays stable when input order changes", () => {
     const nodes = Array.from({ length: 24 }, (_, i) => node(i));
@@ -47,6 +48,9 @@ describe("expanded 3D Brain layout", () => {
     expect(canvas).toContain("spreadBrainNodePositions(profile.nodes)");
     expect(canvas).toContain("new ResizeObserver");
     expect(canvas).toContain("maxLabels");
+    // The default view must look down on both Z-sign hemispheres.
+    expect(canvas).toContain("camera.up.set(1, 0, 0)");
+    expect(canvas).toContain("camera.position.set(0.05, initialDistance, 0.08)");
   });
   it("keeps brain descriptions direct rather than repeating scenario/test caveats", () => {
     const source = readFileSync(new URL("../thinking-graph.ts", import.meta.url), "utf8");
@@ -61,12 +65,17 @@ describe("expanded 3D Brain layout", () => {
     const positions = [...spreadBrainNodePositions(publicBrainIllustration.nodes).values()];
     expect(positions).toHaveLength(48);
     expect(Math.max(...positions.map(p => p.x)) - Math.min(...positions.map(p => p.x))).toBeGreaterThan(3.1);
-    expect(Math.max(...positions.map(p => p.y)) - Math.min(...positions.map(p => p.y))).toBeGreaterThan(1.8);
-    expect(Math.max(...positions.map(p => p.z)) - Math.min(...positions.map(p => p.z))).toBeGreaterThan(0.22);
-    expect(positions.filter(p => p.x < -0.35).length).toBeGreaterThan(10);
-    expect(positions.filter(p => p.x > 0.35).length).toBeGreaterThan(10);
+    expect(Math.max(...positions.map(p => p.y)) - Math.min(...positions.map(p => p.y))).toBeGreaterThan(0.35);
+    expect(Math.max(...positions.map(p => p.z)) - Math.min(...positions.map(p => p.z))).toBeGreaterThan(2.0);
+    expect(positions.filter(p => p.z < -0.25).length).toBeGreaterThanOrEqual(23);
+    expect(positions.filter(p => p.z > 0.25).length).toBeGreaterThanOrEqual(23);
+    // Each hemisphere separately covers the anterior/posterior length.
+    for (const side of [-1, 1]) {
+      const half = positions.filter(p => p.z * side > 0.25);
+      expect(Math.max(...half.map(p => p.x)) - Math.min(...half.map(p => p.x))).toBeGreaterThan(2.7);
+    }
     expect(new Set(positions.map(p => p.x.toFixed(2))).size).toBeGreaterThan(32);
-    expect(new Set(positions.map(p => p.y.toFixed(2))).size).toBeGreaterThan(32);
+    expect(new Set(positions.map(p => p.z.toFixed(2))).size).toBeGreaterThan(32);
     for (const point of positions) {
       expect(brainSDF(point.x, point.y, point.z, false)).toBeLessThan(0.12);
     }
