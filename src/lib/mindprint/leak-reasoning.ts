@@ -1,4 +1,4 @@
-import type { CompanyGoldenReport, EvidenceRecord, Mindprint } from "./types";
+import type { CompanyGoldenReport, Mindprint } from "./types";
 import { sharedReportTerms } from "./person-golden-connections";
 
 export type LeakReasoningItem = {
@@ -18,6 +18,13 @@ export type LeakReasoningItem = {
   followUp: string[];
   assessment: "documented_overlap" | "unconfirmed";
   rationale: string;
+  personName: string;
+  recordKind: "finding" | "page_excerpt" | "leak";
+  reportVerified: boolean;
+  reportConfidence?: number;
+  pageReferences: number[];
+  verificationGaps: string[];
+  recommendations: string[];
 };
 const relevantTokens = (a: string, b: string) => sharedReportTerms(a, b).slice(0, 12);
 const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
@@ -37,6 +44,8 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
         summary: finding.summary,
         reportEvidence: finding.evidence,
         verified: finding.verified,
+        confidence: finding.confidence,
+        recommendations: finding.recommendations,
         key: "finding-" + index,
         low: undefined as number | undefined,
         high: undefined as number | undefined,
@@ -44,18 +53,20 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
       ...report.leaks.map((leak, index) => ({
         title: leak.name, summary: leak.rootCause || "",
         reportEvidence: [] as string[], verified: false,
+        confidence: undefined,
+        recommendations: [] as string[],
         key: "leak-" + index, low: leak.annualLow, high: leak.annualHigh,
       })),
     ];
-    return cases.slice(0, 55).map(c => {
+    return cases.map(c => {
       const text = [c.title, c.summary, ...c.reportEvidence].join(" ");
       const matches = mp.evidence.map(e => ({
         source: e,
         sharedTerms: relevantTokens(text, [e.rawExcerpt, e.normalizedSignal].join(" ")),
-      })).filter(x => x.sharedTerms.length >= 2 && x.source.rawExcerpt.trim().length >= 30)
+      })).filter(x => x.sharedTerms.length >= 2 && x.source.rawExcerpt.trim().length >= 30 && Boolean(x.source.sourceId && x.source.sourceName))
         .sort((a,b) => b.sharedTerms.length - a.sharedTerms.length)
-        .slice(0, 4);
-      const reportEvidence = c.reportEvidence.map(e => clean(e, 300)).filter(Boolean).slice(0, 5);
+        ;
+      const reportEvidence = c.reportEvidence.map(e => clean(e, 2000)).filter(Boolean);
       const blindSpots: string[] = [];
       if (!matches.length) blindSpots.push("No source-attributed Mindprint passage overlaps this issue strongly enough to establish a research lead.");
       if (!reportEvidence.length) blindSpots.push("This report finding has no separate evidence quotations attached; request the original underlying records.");
@@ -66,6 +77,7 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
       if (c.low === undefined && c.high === undefined && report.exposureLow === undefined && report.exposureHigh === undefined) {
         blindSpots.push("No independently supported financial impact amount is attached to this finding.");
       }
+      const verificationGaps = [...blindSpots];
       if (matches.length) blindSpots.push("Shared terminology is not evidence that this person made a decision or caused the company issue.");
       const followUp = [
         "Obtain the process owner, decision log, timestamped handoff records and affected-system audit trail.",
@@ -74,12 +86,19 @@ export function runLeakReasoning(mp: Mindprint, reports: CompanyGoldenReport[]):
       ];
       return {
         id: report.id + ":" + c.key, reportId: report.id,
+        personName: mp.subject.name,
+        recordKind: /^Pages? \d+.*source excerpts?$/i.test(c.title) ? "page_excerpt" : c.key.startsWith("leak-") ? "leak" : "finding",
+        reportVerified: c.verified,
+        ...(typeof c.confidence === "number" && Number.isFinite(c.confidence) && c.confidence >= 0 && c.confidence <= 1 ? { reportConfidence: c.confidence } : {}),
+        pageReferences: [...new Set([...text.matchAll(/\[Page (\d+)\]/gi)].map(m => Number(m[1])))].sort((a,b) => a-b),
+        verificationGaps,
+        recommendations: c.recommendations,
         reportName: report.fileName, company: report.companyName || mp.subject.company,
         issue: clean(c.title, 200), documentedFinding: clean(c.summary, 1600),
         ...(c.low !== undefined || c.high !== undefined ? { ...(c.low !== undefined ? { estimatedLow: c.low } : {}), ...(c.high !== undefined ? { estimatedHigh: c.high } : {}), financialExposure: [c.low, c.high].filter((x): x is number => x !== undefined).map(money).join(" – ") + " (report estimate, unverified)" } : {}),
         evidence: matches.map(({source,sharedTerms}) => ({
           id: source.id, source: source.sourceName, url: source.sourceUrl,
-          excerpt: clean(source.rawExcerpt, 650), sharedTerms,
+          excerpt: clean(source.rawExcerpt, 8000), sharedTerms,
           confidence: source.confidence,
         })),
         reportEvidence, blindSpots, followUp,
