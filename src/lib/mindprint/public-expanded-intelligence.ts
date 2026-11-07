@@ -61,6 +61,17 @@ export function expandPublicMindprint(url:string,data:AutofillResult,createdAt:s
     ...(thinking.slice(0,2).map(x=>"Thinking signal: "+x.label+". "+x.evidenceCount+" supporting excerpt(s).")),
     ...(priorities.slice(0,1).map(x=>"Priority mentioned: "+x.label+".")),
   ] : [];
+  // Professional background is separate from inferred behavioral patterns.
+  // Display it only when a concrete document URL supports the claimed role
+  // or school. Missing sources remain missing instead of being invented.
+  const background = {
+    career: (mp.dossier?.career ?? []).filter(x => x.sourceUrl?.startsWith("https://")).slice(0, 12)
+      .map(x => ({ title: x.title, organization: x.organization, years: x.years, sourceUrl: x.sourceUrl })),
+    education: (mp.dossier?.education ?? []).filter(x => x.sourceUrl?.startsWith("https://")).slice(0, 10)
+      .map(x => ({ school: x.school, detail: x.detail, years: x.years, sourceUrl: x.sourceUrl })),
+    businesses: (mp.dossier?.businesses ?? []).filter(x => x.sourceUrl?.startsWith("https://")).slice(0, 8)
+      .map(x => ({ name: x.name, relationship: x.relationship, sourceUrl: x.sourceUrl })),
+  };
   const questions=[
     ...friction.slice(0,3).map(x=>"Would "+x.alternative.toLowerCase()+" work better than "+x.example.toLowerCase()+"?"),
     ...decisions.slice(0,2).map(x=>"When does "+x.label.toLowerCase()+" matter most in your work?"),
@@ -81,7 +92,7 @@ export function expandPublicMindprint(url:string,data:AutofillResult,createdAt:s
       // This percentage is evidence-model confidence, not probability that
       // someone will behave a certain way.
       modelConfidenceScore:hasEvidence?m.overall.score:null},
-    summary,spectrum,thinking,trust,proof,leadership,priorities,decisions,decisionFlow,
+    summary,background,spectrum,thinking,trust,proof,leadership,priorities,decisions,decisionFlow,
     friction,contradictions,questions,
     language:hasEvidence?{
       averageSentenceWords:m.language.avgSentenceLength,readingComplexity:m.language.readingComplexity,
