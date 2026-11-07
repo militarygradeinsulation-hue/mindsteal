@@ -5,10 +5,9 @@ describe('public illustration privacy boundary', () => {
   it('contains no person identity or claimed citations', () => {
     expect(graph.name).toBe('');
     expect(graph.reportId).toBeUndefined();
-    // The public stencil deliberately contains eight primary domains and 240
-    // descriptive secondary concepts. Keep the dense brain without claims about
-    // any real person.
-    expect(graph.nodes.length).toBeGreaterThanOrEqual(248);
+    // Keep a readable 48-node public graph, not 248 overlapping labels.
+    expect(graph.nodes).toHaveLength(48);
+    expect(new Set(graph.nodes.map(n => n.label.toLowerCase())) .size).toBe(graph.nodes.length);
     expect(graph.nodes.filter(n => n.significance === 'Core' || n.significance === 'High')).toHaveLength(8);
     expect(graph.nodes.every(n => n.citations === 0)).toBe(true);
   });
