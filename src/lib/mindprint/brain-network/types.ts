@@ -29,6 +29,8 @@ export interface MindprintNode {
   citations: number;
   connections: string[]; // target node IDs
   connectionKinds?: Record<string, 'same_excerpt' | 'same_source'>; // exact quote vs same document
+  /** Illustration-only heat weight for uncited demo nodes; never evidence. */
+  visualWeight?: number;
 }
 
 export interface MindprintProfile {

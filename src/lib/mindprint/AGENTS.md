@@ -1,0 +1,1 @@
+- LinkedIn connector (src/lib/mindprint/linkedin.functions.ts) is owner-vault-only and limited to the owner's own profile sync and feed posts; post drafts about other subjects never name them or include their findings. Why: it is Joseph's personal account, and publishing behavioral inferences about third parties breaks the product doctrine.

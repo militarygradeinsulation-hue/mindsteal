@@ -165,14 +165,14 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   onSelectNodeRef.current = onSelectNode;
 
   // Generate the anatomical 3D human brain network once and memoize
-  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(presentation && typeof window !== 'undefined' && window.innerWidth >= 640 ? 1.5 : 1), [presentation]);
+  const brainNet = useMemo(() => generateAnatomicalBrainNetwork(1), []);
 
   // Pre-compute anatomically fitted positions and normalized neural activity scores for the profile's nodes
   const { anatomicalNodePositions, nodeActivityMap, neuralSources, peakNode } = useMemo(() => {
     const posMap = new Map<string, THREE.Vector3>();
     const actMap = new Map<string, number>();
 
-    const maxCitations = Math.max(1, ...profile.nodes.map((n) => n.citations || 1));
+    const maxCitations = Math.max(1, ...profile.nodes.map((n) => n.citations || n.visualWeight || 1));
     const maxConn = Math.max(1, ...profile.nodes.map((n) => n.connections.length || 1));
 
     const sources: {
@@ -190,7 +190,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const fitted = distributedPositions.get(node.id) ?? new THREE.Vector3(node.x, node.y, node.z);
       posMap.set(node.id, fitted);
 
-      const citNorm = (node.citations || 1) / maxCitations;
+      const citNorm = (node.citations || node.visualWeight || 1) / maxCitations;
       const connNorm = node.connections.length / maxConn;
       const sigBonus =
         node.significance === 'Core' ? 0.30 : node.significance === 'High' ? 0.18 : 0.05;
@@ -290,7 +290,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
     // Camera positioned to frame the iconic lateral/slightly-3/4 human brain profile
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.05 / camera.aspect) : 6.35);
+    camera.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.2 / camera.aspect) : 6.35);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
@@ -1044,7 +1044,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   useEffect(() => {
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     if (resetCameraTrigger > 0) {
-      cameraRef.current.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.05 / cameraRef.current.aspect) : 6.35);
+      cameraRef.current.position.set(-0.25, 0.15, presentation ? 6.35 * Math.max(1, 1.2 / cameraRef.current.aspect) : 6.35);
       controlsRef.current.target.set(0.05, -0.08, 0);
       brainRootRef.current.rotation.set(0.04, 0.12, 0);
       controlsRef.current.update();
