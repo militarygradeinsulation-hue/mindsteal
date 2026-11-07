@@ -82,27 +82,27 @@ function Shared() {
   }, [data, token]);
 
   if (!data) return <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
-    <div className="max-w-md border border-[#8b5026] p-8 text-center">
+    <div className="max-w-md border border-[#71839a] p-8 text-center">
       <h1 className="text-2xl font-semibold">Report unavailable</h1>
       <p className="mt-3 text-sm text-white/70">This link has expired, was revoked, or is invalid. Request a new Intel Report link from the sender.</p>
     </div>
   </main>;
   return <div className="ms-shared-intel min-h-screen bg-black text-white">
-    <div className="no-print border-b border-[#8b5026] bg-[#16100c] px-4 py-3 sm:px-6">
+    <div className="mp-glass-header no-print border-b px-4 py-3 sm:px-6">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <div className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Aetheris Technology · Business Forensics</div>
+          <div className="font-mono text-[10px] uppercase tracking-[.16em] text-[#dce8f7]">Aetheris Technology · Business Forensics</div>
           <p className="mt-1 text-sm font-semibold text-white">What is your company losing through its people, processes, and systems?</p>
           <p className="mt-1 text-xs leading-relaxed text-white/70">I study how your company operates as one connected system, identify where value slips away, and show you how I would help recover it.</p>
         </div>
         <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer"
           aria-label="Discover how Aetheris Technology can help your company"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center border border-[#e1a16f] bg-[#e1a16f] px-4 py-3 text-center font-mono text-xs font-bold uppercase tracking-wide text-black hover:bg-[#f3be8e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          className="mp-glass-primary inline-flex min-h-11 shrink-0 items-center justify-center border px-4 py-3 text-center font-mono text-xs font-bold uppercase tracking-wide text-black hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           See how I can help your company ↗
         </a>
       </div>
     </div>
-    <nav className="no-print sticky top-0 z-[70] flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#e1a16f] bg-[#111] px-3 py-3 shadow-lg sm:px-6" aria-label="Shared report views">
+    <nav className="no-print sticky top-0 z-[70] flex flex-wrap items-center justify-between gap-2 border-b border-[#71839a]/40 bg-[#0b1320]/90 backdrop-blur-xl px-3 py-3 shadow-lg sm:px-6" aria-label="Shared report views">
       <Button asChild variant="ghost" className="min-h-11 shrink-0 text-foreground">
         <Link to="/" preload={false}><ArrowLeft aria-hidden="true" />Back to homepage</Link>
       </Button>
@@ -110,12 +110,12 @@ function Shared() {
         {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
           aria-pressed={format === view} onClick={() => { setFormat(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}
           className={"min-h-10 border px-3 py-2 font-mono text-xs uppercase tracking-wider " +
-            (format === view ? "border-[#e1a16f] bg-[#e1a16f] font-semibold text-black" : "border-[#8b5026] text-white")}>
+            (format === view ? "border-[#dce8f7] bg-[#e8f1fc] font-semibold text-black" : "border-[#71839a] text-white")}>
           {view === "quick" ? "Quick Report" : view === "full" ? "Full Report" : "Intel Report"}
         </button>)}
       </div>
     </nav>
-    <div className="no-print border-b border-[#5b3d29] px-4 py-2 text-xs text-white/65">
+    <div className="no-print border-b border-[#53647a] px-4 py-2 text-xs text-white/65">
       Report-only access · Anonymous link openings are counted and shown to the sender · No Mindprint login required · This link includes the approved report only, never the owner's private questions or conversations
     </div>
     <SharedIntelReport report={data.report} mp={data.mp} format={format} onBrandTap={markOwnView} ownerMarked={ownerMarked} />
