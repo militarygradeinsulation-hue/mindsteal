@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import type { AutofillResult } from "../src/lib/mindprint/autofill.functions";
 import { mergePublicScanWriting, namesCompatibleForPublicScan } from "../src/lib/mindprint/public-scan-source-merge";
+import { factualDossier } from "../src/lib/mindprint/professional-facts";
+import { expandPublicMindprint } from "../src/lib/mindprint/public-expanded-intelligence";
 
 const url = "https://www.linkedin.com/in/jane-example";
 const common = {
@@ -41,6 +43,18 @@ describe("public Mindprint scanner content integrity", () => {
     expect(namesCompatibleForPublicScan("Jane Example", "John Example")).toBe(false);
     expect(namesCompatibleForPublicScan("Joe Toney", "Joseph Toney")).toBe(true);
     expect(namesCompatibleForPublicScan("Jane Example", "Megan Example")).toBe(false);
+  });
+
+  it("preserves sourced career and education records in the expanded report", () => {
+    const dossier = factualDossier([{
+      url, title: "Professional profile",
+      text: "Experience\nRole: Operations Director\nCompany: Example Manufacturing\nDates: 2020 - Present\nEducation\nSchool: Example University\nDegree: Master of Business Administration",
+    }]);
+    expect(dossier).not.toBeNull();
+    const expanded = expandPublicMindprint(url, { ...research, dossier }, "2026-11-07T15:00:00Z");
+    expect(expanded.background.career.some(x => x.organization === "Example Manufacturing")).toBe(true);
+    expect(expanded.background.education.some(x => x.school === "Example University")).toBe(true);
+    expect(expanded.background.career.every(x => x.sourceUrl.startsWith("https://"))).toBe(true);
   });
 
   it("always renders actual scan findings despite CRM lead capture", () => {
