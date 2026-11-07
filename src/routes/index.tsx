@@ -86,46 +86,59 @@ function Landing() {
       </header>
 
       <main className="mx-auto max-w-[1240px]">
-        <section aria-label="Proof first business intelligence offer" className="mp-glass-hero px-4 py-12 sm:px-6 sm:py-16 md:px-8 md:py-20">
-          <div className="max-w-5xl">
-            <p className="mp-glass-eyebrow font-mono text-[11px] font-semibold uppercase tracking-[.17em]">Mindprint by Aetheris · Proof first</p>
-            <h1 className="mp-glass-headline ms-stencil-heading mt-5 max-w-4xl text-[clamp(32px,5.3vw,66px)] leading-[1.06] text-white">
-              I’ll show you what’s broken.
-              <span className="mp-glass-headline-accent mt-2 block">Then I’ll show you how to win.</span>
-            </h1>
-            <p className="mt-6 max-w-3xl text-base leading-8 text-white/80 sm:text-lg">
-              I’ll show you where your business is breaking down and prove I understand how you think. You verify the evidence. If you’re not blown away, we stop right there.
-            </p>
+        <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
+          <h1 className="sr-only">I'll show you how to get in front of your target companies with intelligence your competitors don't have. No pitch, just proof.</h1>
+          <div className="mp-proof-hero-media relative isolate overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] sm:rounded-[24px]">
+            <img
+              src="/mindprint-proof-hero.webp"
+              alt="Joseph Toney seated against a charcoal studio background. The graphic offers free competitive intelligence for reaching target companies, with partnership discussed only if the results work."
+              width={1125}
+              height={625}
+              fetchPriority="high"
+              decoding="async"
+              className="block h-auto w-full"
+            />
+            <div className="mp-proof-hero-cta absolute bottom-[6%] left-[4.5%] hidden md:flex">
+              <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                Start with free proof <ArrowDown size={16} aria-hidden="true" />
+              </a>
+            </div>
           </div>
-          <div className="mt-11 grid gap-4 md:grid-cols-3">
+          <div className="mt-5 flex flex-col items-start gap-4 md:hidden">
+            <p className="max-w-lg text-base leading-7 text-white/85">I'll show you how to reach the companies you want using intelligence your competitors may be missing. Free. No pitch. Just proof.</p>
+            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
+              Start with free proof <ArrowDown size={16} aria-hidden="true" />
+            </a>
+          </div>
+        </section>
+
+        <section aria-labelledby="proof-steps-heading" className="mp-glass-section border-b px-4 py-9 sm:px-6 md:px-8 md:py-14">
+          <div className="mb-6">
+            <p className="mp-glass-eyebrow font-mono text-[11px] font-semibold uppercase tracking-[.17em]">How it works</p>
+            <h2 id="proof-steps-heading" className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Proof first. Partnership only if it works.</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-white/65">You verify the evidence before we discuss doing business together.</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
             <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
               <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">01 / Proof</p>
-              <h2 className="mt-4 text-xl font-semibold text-white">I prove it first.</h2>
+              <h3 className="mt-4 text-xl font-semibold text-white">I prove it first.</h3>
               <p className="mt-3 text-sm leading-7 text-white/75">I show you the business friction and decision patterns the evidence supports. You check my work. Not impressed? We stop.</p>
             </article>
             <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
               <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">02 / Three prospects</p>
-              <h2 className="mt-4 text-xl font-semibold text-white">Give me three companies.</h2>
-              <p className="mt-3 text-sm leading-7 text-white/75">Name three companies you want to land. I’ll show you how I’d get in front of the right people using intelligence your competitors may be missing. Free.</p>
+              <h3 className="mt-4 text-xl font-semibold text-white">Give me three companies.</h3>
+              <p className="mt-3 text-sm leading-7 text-white/75">Name three companies you want to land. I'll show you how I'd get in front of the right people using intelligence your competitors may be missing. Free.</p>
             </article>
             <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
               <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">03 / Partnership</p>
-              <h2 className="mt-4 text-xl font-semibold text-white">Then we talk business.</h2>
+              <h3 className="mt-4 text-xl font-semibold text-white">Then we talk business.</h3>
               <p className="mt-3 text-sm leading-7 text-white/75">If it works, we talk partnership. Money-back guarantee, with the terms in writing.</p>
             </article>
           </div>
-          <div className="mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <a href="#try-mindprint"
-              className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 text-center font-mono text-xs font-bold uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto">
-              Start with free proof <ArrowDown size={16} aria-hidden="true" />
-            </a>
-            <a href="#public-examples-heading"
-              className="mp-glass-action inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 text-center font-mono text-xs font-semibold uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto">
-              See the evidence <ArrowRight size={16} aria-hidden="true" />
-            </a>
-            <p className="font-mono text-xs font-bold uppercase tracking-[.13em] text-[#dce8f7]">No pitch. Just proof.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <a href="#public-examples-heading" className="mp-glass-action inline-flex min-h-11 items-center gap-2 px-5 py-2 font-mono text-xs font-semibold uppercase tracking-wide">See the evidence <ArrowRight size={15} aria-hidden="true" /></a>
+            <p className="text-xs leading-6 text-white/55">Findings are evidence-based interpretations, not private mind reading or guaranteed sales outcomes.</p>
           </div>
-          <p className="mt-5 max-w-3xl text-xs leading-6 text-white/55">Start with your business and professional details below. The three target companies come after you’ve seen the first proof. Findings are evidence-based interpretations, not private mind reading or guaranteed sales outcomes.</p>
         </section>
         <HomepageBrain />
         <section aria-labelledby="public-examples-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
