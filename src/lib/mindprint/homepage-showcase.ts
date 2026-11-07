@@ -5,10 +5,10 @@
  * Revocation, report deletion and owner-vault access checks still apply.
  */
 export const HOMEPAGE_SHOWCASE = [
-  { id: "featured-01", token: "b3duZXI.XOkkyYu5Cuw3_sdeX6zAMiN3vD7uWP3X8q6Dh6pA1-M" },
-  { id: "featured-02", token: "b3duZXI._SWaQWj6_udrvjQG5Z-fpobIX-Ef-jB6kCtQHjscD8g" },
-  { id: "featured-03", token: "b3duZXI.49YOAHG-6GHVsh7KBf6DkQn7XIr9OXyupzN34WjkAbI" },
-  { id: "featured-04", token: "b3duZXI.PAT1Ereym5t2C_35SnyhGT-yQU49QJnF4L8AL5q55OI" },
+  { id: "featured-01", slug: "alex-hormozi", token: "b3duZXI.XOkkyYu5Cuw3_sdeX6zAMiN3vD7uWP3X8q6Dh6pA1-M" },
+  { id: "featured-02", slug: "codie-sanchez", token: "b3duZXI._SWaQWj6_udrvjQG5Z-fpobIX-Ef-jB6kCtQHjscD8g" },
+  { id: "featured-03", slug: "gary-vaynerchuk", token: "b3duZXI.49YOAHG-6GHVsh7KBf6DkQn7XIr9OXyupzN34WjkAbI" },
+  { id: "featured-04", slug: "justin-welsh", token: "b3duZXI.PAT1Ereym5t2C_35SnyhGT-yQU49QJnF4L8AL5q55OI" },
 ] as const;
 
 const permanentTokens = new Set<string>(HOMEPAGE_SHOWCASE.map(item => item.token));
@@ -40,6 +40,40 @@ export function homepagePortraitUrl(value: string | null | undefined): string {
 // display name. Curated sources are also the same portraits used by the original
 // example cards; source 2 is kept for browsers rejecting hotlinked primary photos.
 import { PUBLIC_EXAMPLES } from "./public-examples";
+
+/** Public, identity-verified fallback metadata when the private report vault is unavailable. */
+export type HomepageShowcaseCard = {
+  id: string;
+  url: string;
+  name: string;
+  headline: string;
+  photoUrl: string;
+  fallbackPhotoUrl: string;
+  portraitSources: string[];
+  isSharedReport: boolean;
+};
+
+export function homepageShowcaseFallback(): HomepageShowcaseCard[] {
+  return HOMEPAGE_SHOWCASE.map(item => {
+    const example = PUBLIC_EXAMPLES.find(person => person.slug === item.slug);
+    if (!example) throw new Error("Missing curated homepage example: " + item.slug);
+    const portraits = [...new Set([
+      homepagePortraitUrl(example.portrait),
+      homepagePortraitUrl(example.portraitFallback),
+    ].filter(Boolean))];
+    return {
+      id: item.id,
+      url: "/examples/" + item.slug,
+      name: example.name,
+      headline: example.headline,
+      photoUrl: portraits[0] || "",
+      fallbackPhotoUrl: portraits[1] || "",
+      portraitSources: portraits,
+      isSharedReport: false,
+    };
+  });
+}
+
 
 const exampleOrganizations: Record<string, RegExp> = {
   "alex hormozi": /acquisition(?:[.]com)?|gym launch/i,
