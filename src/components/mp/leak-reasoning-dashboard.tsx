@@ -15,7 +15,7 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
     gaps:items.filter(x=>x.assessment==="unconfirmed").length,
     quoted:items.filter(x=>x.reportEvidence.length>0).length,
     citations:items.reduce((n,x)=>n+x.evidence.length,0),
-    blindSpots:items.reduce((n,x)=>n+x.blindSpots.length,0),
+    themes:new Set(items.map(item => item.investigationFocus)).size,
   }),[items]);
   const priorities = [...new Set(items.map(item => item.investigationFocus))].slice(0, 3);
   const shown=items.filter(x=>view==="all"||(view==="overlap"?x.assessment==="documented_overlap":x.assessment==="unconfirmed"));
@@ -60,8 +60,8 @@ export function LeakReasoningDashboard({items,onClose}:{items:LeakReasoningItem[
       </div>
       <div className={CARD}>
         <p className={TAG}>Investigation priorities</p>
-        <p className="mt-3 font-mono text-2xl tabular-nums">{metrics.blindSpots}</p>
-        <p className="text-xs text-fg-muted">Specific verification questions across report issues, not proven undiscovered problems.</p>
+        <p className="mt-3 font-mono text-2xl tabular-nums">{metrics.themes}</p>
+        <p className="text-xs text-fg-muted">Distinct investigation themes in these report issues. Each opens concrete verification questions and records to check.</p>
         <ul className="mt-3 space-y-2 text-xs text-fg-muted">
           {priorities.map(focus => <li key={focus} className="flex gap-2"><Eye className="h-4 w-4 shrink-0 text-amber"/>{focus}</li>)}
         </ul>
