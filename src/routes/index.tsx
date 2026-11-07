@@ -113,7 +113,7 @@ function Landing() {
             <article className="flex h-full flex-col border border-[#63422d] bg-[#0b0a09] p-5 sm:p-6">
               <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#e1a16f]">03 / Partnership</p>
               <h2 className="mt-4 text-xl font-semibold text-white">Then we talk business.</h2>
-              <p className="mt-3 text-sm leading-7 text-white/75">If the intelligence works, we discuss a partnership. Any money-back guarantee goes in the agreement, in writing.</p>
+              <p className="mt-3 text-sm leading-7 text-white/75">If it works, we talk partnership. Money-back guarantee, with the terms in writing.</p>
             </article>
           </div>
           <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
