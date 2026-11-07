@@ -877,7 +877,9 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         );
         nodeHex = heatColor.getHex();
       }
-      if (presentation && isCore) nodeHex = BURNT_ORANGE_HEX;
+      // Public homepage: monochrome stencil with burnt-orange primary pattern dots.
+      // Report rendering is unchanged because only the homepage uses presentation mode.
+      if (presentation && (isCore || node.significance === 'High')) nodeHex = BURNT_ORANGE_HEX;
 
       const sphereMat = new THREE.MeshBasicMaterial({
         color: nodeHex,
