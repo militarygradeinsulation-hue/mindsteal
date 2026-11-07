@@ -4,17 +4,15 @@ import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
 import { HomepageBrain } from "@/components/mp/homepage-brain";
-import { PackageCheckout } from "@/components/mp/package-checkout";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.functions";
-import { getHomepageGoldenShowcase } from "@/lib/mindprint/golden-showcase.functions";
 
 export const Route = createFileRoute("/")({
-  loader: async () => { const [mindprints,goldenReports]=await Promise.all([getHomepageMindprintShowcase(),getHomepageGoldenShowcase()]); return {mindprints,goldenReports}; },
+  loader: async () => ({ mindprints: await getHomepageMindprintShowcase() }),
   head: () => ({
     meta: [
       { title: "Mindprint by Aetheris | No Pitch. Just Proof." },
-      { name: "description", content: "I will show you what is broken in your business, prove the evidence, and map a free approach to three target companies. Explore real Mindprints, company reports and the free intake." },
+      { name: "description", content: "I will show you what is broken in your business, prove the evidence, and map a free approach to three target companies. Explore four real Mindprints and start with the free intake." },
       { property: "og:title", content: "Mindprint by Aetheris | No Pitch. Just Proof." },
       { property: "og:description", content: "Proof first. Three target accounts next. Partnership only if it works. See the evidence before any pitch." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
@@ -61,7 +59,7 @@ function FeaturedReportCard({ person, index }: {
 
 
 function Landing() {
-  const {mindprints: featuredReports, goldenReports} = Route.useLoaderData();
+  const {mindprints: featuredReports} = Route.useLoaderData();
   const navigationRef = useRef<HTMLDetailsElement>(null);
 
   return (
@@ -144,27 +142,7 @@ function Landing() {
           </div>
           <p className="mt-4 text-xs leading-5 text-white/55">These shared reports contain evidence-based professional interpretations, not psychological diagnoses. Report owners may revoke a link at any time.</p>
         </section>
-              <section aria-labelledby="golden-examples-heading" className="border-b border-[color:var(--accent-border)] bg-[#0b0b0b] px-4 py-7 sm:px-8 md:py-10">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#e1a16f]">Business friction / Golden Reports</p>
-              <h2 id="golden-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See the Business Forensics</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">See how I investigate operations, decisions and where value may be slipping away. Check the evidence in reports approved for public viewing.</p>
-            </div>
-            {goldenReports.length>0&&<span className="font-mono text-[10px] uppercase text-white/55">{goldenReports.length} public examples</span>}
-          </div>
-          {goldenReports.length>0 ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {goldenReports.map(report=><a key={report.url} href={report.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-56 flex-col border border-[#553b2c] bg-[#11100e] p-5 transition-colors hover:border-[#e1a16f] hover:bg-[#1b130e]">
-              <div className="font-mono text-[10px] uppercase tracking-widest text-[#e1a16f]">{report.industry||"Company analysis"}</div>
-              <h3 className="mt-5 text-lg font-semibold leading-snug text-white">{report.title}</h3>
-              <p className="mt-3 flex-1 text-xs leading-6 text-white/65">{report.summary||"Open the approved public Golden Report to examine the company intelligence."}</p>
-              <span className="mt-5 inline-flex items-center gap-2 text-xs font-semibold uppercase text-[#e1a16f]">View Golden Report <ArrowRight size={15}/></span>
-            </a>)}
-          </div> : <div className="border border-[#553b2c] bg-[#11100e] p-6 text-sm text-white/65">
-            Public Golden Report examples are being prepared. Private company reports are never displayed without approval.
-          </div>}
-        </section>
         <PublicScanFunnel />
-        <PackageCheckout />
       </main>
 
 
