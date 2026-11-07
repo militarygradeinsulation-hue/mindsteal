@@ -9,6 +9,7 @@ import type { Mindprint } from "../types";
 import type { Model } from "../model";
 import { buildThinkingGraph, type ThinkingGraph, type ThinkingLayer } from "../thinking-graph";
 import type { MindprintNode, MindprintProfile, CategoryType } from "./types";
+import { BRAIN_CORE_POSITION, BRAIN_MAX_NODES, BRAIN_NODES_PER_LAYER, placeBrainNode } from "./layer-layout";
 
 export const BRAIN_CATEGORIES: { layer: ThinkingLayer; category: CategoryType }[] = [
   { layer: "thinking", category: "How they think" },
@@ -25,31 +26,6 @@ export const BRAIN_CATEGORIES: { layer: ThinkingLayer; category: CategoryType }[
 ];
 const categoryByLayer: Record<ThinkingLayer, CategoryType> =
   Object.fromEntries(BRAIN_CATEGORIES.map(x => [x.layer, x.category])) as Record<ThinkingLayer, CategoryType>;
-const coordinates: Record<ThinkingLayer, [number, number, number]> = {
-  thinking: [0.66, 0.82, 0.68],
-  communication: [-1.45, 0.69, 0.60],
-  decisions: [-0.53, 0.72, 0.70],
-  trust: [-0.91, -0.25, 0.70],
-  proof: [-1.10, 0.06, 0.65],
-  leadership: [-0.32, 0.01, 1.12],
-  risk: [1.01, -0.39, 0.76],
-  drivers: [-1.35, 0.33, 0.61],
-  friction: [0.88, -0.26, 0.77],
-  hypotheses: [1.40, 0.38, 0.60],
-  situations: [0.20, -0.87, 0.65],
-};
-function hash(s: string) {
-  let value = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    value ^= s.charCodeAt(i);
-    value = Math.imul(value, 16777619);
-  }
-  return value >>> 0;
-}
-function jitter(seed: number, offset: number) {
-  const value = Math.imul(seed ^ (seed >>> (offset + 1)), 2654435761 + offset * 17);
-  return ((value >>> 0) % 1000) / 1000 - 0.5;
-}
 export type BrainLink = {
   id: string;
   edgeId: string;
@@ -83,8 +59,8 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
         const x = evidence.details[a.id], y = evidence.details[b.id];
         return y.sourceCount - x.sourceCount || y.evidenceCount - x.evidenceCount ||
           (y.confidence ?? 0) - (x.confidence ?? 0);
-      }).slice(0, 8),
-  ).slice(0, 88);
+      }).slice(0, BRAIN_NODES_PER_LAYER),
+  ).slice(0, BRAIN_MAX_NODES);
 
   const included = new Set(candidates.map(n => n.id));
   const linked: Record<string, BrainLink[]> = {};
@@ -157,16 +133,13 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
 
   const nodes: MindprintNode[] = candidates.map(candidate => {
     const d = evidence.details[candidate.id];
-    const base = coordinates[d.layer as ThinkingLayer] ?? coordinates.thinking;
-    const seed = hash(candidate.id);
+    const pos = placeBrainNode(candidate.id, d.layer as ThinkingLayer);
     return {
       id: candidate.id,
       label: d.label.length > 23 ? d.label.slice(0, 21).trim() + "…" : d.label,
       fullTitle: d.label,
       category: categoryByLayer[d.layer as ThinkingLayer] ?? "Deeper hypotheses",
-      x: base[0] + jitter(seed, 3) * 0.66,
-      y: base[1] + jitter(seed, 8) * 0.54,
-      z: base[2] + jitter(seed, 12) * 0.38,
+      x: pos.x, y: pos.y, z: pos.z,
       significance: d.sourceCount >= 2 && d.evidenceCount >= 3 ? "High" : "Medium",
       description: d.interpretation,
       citations: d.evidenceCount,
@@ -178,7 +151,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   const core = evidence.details[rootId];
   const coreNode: MindprintNode = {
     id: rootId, label: "Thinking core", fullTitle: mp.subject.name + " / Thinking core",
-    category: "All patterns", x: -0.45, y: -0.03, z: 0.48,
+    category: "All patterns", ...BRAIN_CORE_POSITION,
     significance: "Core", description: core?.interpretation ?? "No attributable thinking patterns have been observed yet.",
     citations: core?.evidenceCount ?? 0, connections: [],
   };
