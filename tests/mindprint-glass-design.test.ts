@@ -73,7 +73,7 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(image.toString("ascii", 8, 12)).toBe("WEBP");
     expect(home).toContain('src="/mindprint-proof-hero.webp"');
     const video = readFileSync(new URL("../public/mindprint-proof-hero.mp4", import.meta.url));
-    expect(video.byteLength).toBe(496259); // Preserve uploaded video, no quality-reducing transcode.
+    expect(video.byteLength).toBe(1385569); // 17.6-second HQ upload optimized for smooth delivery.
     expect(video.toString("ascii", 4, 8)).toBe("ftyp");
     expect(home).toContain('src="/mindprint-proof-hero.mp4"');
     expect(home).toContain('poster="/mindprint-proof-hero.webp"');
@@ -81,6 +81,11 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(home).toContain("muted");
     expect(home).toContain("loop");
     expect(home).toContain("playsInline");
+    expect(home).toContain('preload="auto"');
+    expect(home).toContain("video.loop = true");
+    expect(home).toContain('document.addEventListener("visibilitychange", resumeWhenVisible)');
+    expect(home).not.toContain("IntersectionObserver");
+    expect(home).not.toContain("video.pause()");
     expect(home).toContain("setAllowHeroMotion(!reduceMotion && !saveData)");
     expect(home).toContain("onError={() => setHeroVideoFailed(true)}");
     expect(home).toContain('aria-label="Start with free proof. Go to the Mindprint scan form."');
