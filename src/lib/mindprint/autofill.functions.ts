@@ -12,7 +12,7 @@ import { readDossierResponse, normalizeDossierResponse } from "./dossier-respons
 import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
 import {
-  createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary,
+  createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary, searchPublicResearch,
   searchExactLinkedInIdentityFallback,
   readableResearchPage as readablePage,
   retrievePublicResearchPage, retrievePublicResearchText,
@@ -158,6 +158,35 @@ export const researchCompanyCompetitors = createServerFn({ method: "POST" })
     if (!usableCompany(data.company)) return unavailableCompetitiveLandscape(data.company, "company_unresolved");
     try { return await discoverCompetitiveLandscape(data.company, createPublicResearchProviderState()); }
     catch { return unavailableCompetitiveLandscape(data.company); }
+  });
+
+/** Targeted research is a separate, cited appendix. It must never be treated
+ * as evidence about a person's traits or silently merged into their dossier. */
+export const researchRequestedPublicTopic = createServerFn({ method: "POST" })
+  .validator((data) => z.object({
+    company: z.string().trim().min(2).max(120),
+    request: z.string().trim().min(8).max(500),
+  }).parse(data))
+  .handler(async ({ data }): Promise<{ ok: boolean; findings: { title: string; url: string; excerpt: string }[]; error?: string }> => {
+    const { getGateUser } = await import("../gate.server");
+    if (!(await getGateUser())) return { ok: false, findings: [], error: "Unlock your workspace to research public sources." };
+    if (!usableCompany(data.company)) return { ok: false, findings: [], error: "Confirm the employer before researching this topic." };
+    const provider = createPublicResearchProviderState();
+    try {
+      const hits = await searchPublicResearch(`"${data.company}" ${data.request}`, provider, 8, false);
+      const identity = data.company.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const normalized = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const findings = hits.flatMap(hit => {
+        const url = publicResearchUrl(hit.url);
+        const snippet = (hit.description || hit.markdown || "").trim().slice(0, 650);
+        const body = normalized([hit.title, snippet].join(" "));
+        if (!url?.startsWith("https://") || !snippet || !body.includes(identity)) return [];
+        return [{ title: (hit.title || new URL(url).hostname).slice(0, 160), url, excerpt: snippet }];
+      });
+      return { ok: true, findings: [...new Map(findings.map(hit => [hit.url, hit])).values()].slice(0, 5) };
+    } catch {
+      return { ok: false, findings: [], error: "Research provider unavailable. Saved findings remain unchanged." };
+    }
   });
 
 export const autoResearchPerson = createServerFn({ method: "POST" })
