@@ -436,7 +436,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
             {showDetailed ? "Show concise report" : "Explore extended analysis"}
           </button>
         </div>
-        <ReportReadingTools mp={mp} refreshKey={`${id}:${reportFormat(rep)}:${showDetailed}:${mp.updatedAt}`} />
+        <ReportReadingTools refreshKey={`${id}:${reportFormat(rep)}:${showDetailed}:${mp.updatedAt}`} />
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section id="mp-report-cover" className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
             <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : intel ? "MINDPRINT / INTEL REPORT · COMPLETE EVIDENCE EDITION" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
