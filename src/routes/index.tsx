@@ -64,7 +64,7 @@ const goldenReportExamples = [
     name: "Stay Dry Roofing",
     sector: "Roofing / Home Services",
     date: "October 29, 2026",
-    pages: 21,
+    pages: 75,
     exposure: "$865,835–$1,862,291",
     findings: 18,
     keyIssue: "Lead capture, search visibility and proof are not working together.",
