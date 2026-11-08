@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
+import { normalizeLinkedIn } from "@/lib/mindprint/public-report";
 import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { PersonAssistant } from "@/components/mp/person-assistant";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
@@ -219,10 +220,10 @@ function Profile() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-[28px] leading-tight sm:text-4xl">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
-            {mp.subject.linkedinUrl && /^https:\/\/(www\.)?linkedin\.com\/in\//i.test(mp.subject.linkedinUrl) &&
-              <a href={mp.subject.linkedinUrl} target="_blank" rel="noopener noreferrer"
+            {normalizeLinkedIn(mp.subject.linkedinUrl || "") &&
+              <a href={normalizeLinkedIn(mp.subject.linkedinUrl || "")!} target="_blank" rel="noopener noreferrer"
                 className="mt-2 block break-all font-mono text-xs text-amber underline underline-offset-4">
-                LinkedIn: {mp.subject.linkedinUrl}
+                LinkedIn: {normalizeLinkedIn(mp.subject.linkedinUrl || "")}
               </a>}
             <p className="mt-2 max-w-3xl break-words text-[15px] leading-6 text-fg-muted">{mp.subject.headline}</p>
             {mp.competitiveLandscape?.company.toLowerCase() === mp.subject.company.toLowerCase() &&
