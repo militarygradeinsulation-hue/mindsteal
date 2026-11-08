@@ -144,15 +144,40 @@ function Landing() {
             <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">Business Strategist for $5–$25 Million Companies</p>
             <p className="mt-2 text-sm font-medium text-white/80">I sell solutions, not a service.</p>
             <h2 className="mt-3 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
-              I can find why your company is bleeding, your leads aren't converting, and your systems aren't producing. <span className="text-[#e6ad86]">Guaranteed.</span>
+              I can find why your company is bleeding, your leads aren't converting, and your systems aren't producing.
             </h2>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">I show you the evidence. You verify what holds up. If the findings don't earn your attention, we stop there.</p>
+            <p className="mt-4 max-w-4xl text-lg font-medium leading-8 text-white/90 sm:text-2xl sm:leading-9">
+              I can show you why, how to fix it, save you money to cover my cost and increase your productivity by 50% in the first week.
+            </p>
+            <p className="mt-4 font-display text-2xl font-bold tracking-tight text-[#e6ad86] sm:text-3xl">Guaranteed.</p>
+            <p className="mt-3 max-w-4xl text-xs leading-5 text-white/60">The 50% productivity improvement and fee-offset promise are proposed performance targets, not independently verified results. Any binding guarantee requires an agreed baseline, measurement method, scope and written terms.</p>
           </div>
           <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
               See if you qualify <ArrowDown size={16} aria-hidden="true" />
             </a>
             <p className="max-w-lg text-sm leading-6 text-white/75">Most companies can name their competition. Few can show where the advantage actually sits. We are evaluating companies ready to act, not collecting demo requests.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="qualification-rules-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">Rules to qualify first</p>
+          <h2 id="qualification-rules-heading" className="mt-2 max-w-4xl text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">Three requirements. No exceptions to the process.</h2>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">I am looking for companies that have the resources, working systems and willingness to confront what is not working.</p>
+          <div className="mt-7 grid gap-4 md:grid-cols-3">
+            {[
+              { number: "01", title: "$5M to $25M in revenue", description: "A company that can write the checks and act on what we find." },
+              { number: "02", title: "Active CRM, sales and marketing", description: "You have a CRM and active sales and marketing operations. There must be a real system to investigate." },
+              { number: "03", title: "Trust issues with agencies and consultants", description: "You are tired of promises without evidence and want to verify the findings yourself." },
+            ].map(item => <article key={item.number} className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
+              <span className="font-mono text-xs font-bold tracking-widest text-[#e6ad86]">REQUIREMENT / {item.number}</span>
+              <h3 className="mt-4 text-lg font-semibold leading-snug text-white">{item.title}</h3>
+              <p className="mt-3 text-sm leading-6 text-white/70">{item.description}</p>
+            </article>)}
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-11 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">I qualify. Show me the reports <ArrowRight size={15} aria-hidden="true" /></a>
+            <p className="max-w-lg text-xs leading-5 text-white/55">One free look at the report previews before deciding on a paid intelligence package.</p>
           </div>
         </section>
 
