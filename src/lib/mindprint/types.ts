@@ -123,7 +123,12 @@ export interface ScanSnapshot {
 export type StakeholderRole = "Unassigned" | "Economic" | "Technical" | "Operator / User" | "Champion" | "Skeptic / Blocker";
 
 import type { Dossier } from "./dossier";
+export interface RequestedResearchFinding { title: string; url: string; excerpt: string; }
+export interface RequestedResearch { question: string; searchedAt: string; findings: RequestedResearchFinding[]; status: "found" | "not_found"; }
+
 export interface Mindprint {
+  /** User-requested public research is kept separate from behavioral evidence. */
+  requestedResearch?: RequestedResearch[];
   id: string;
   dossier?: Dossier;
   /** Research-backed company and competitor shortlist, never behavioral evidence. */
