@@ -6,6 +6,9 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
+import { discoverCompetitiveLandscape, unavailableCompetitiveLandscape } from "./competitor-research.server";
+import { createPublicResearchProviderState } from "./public-research-provider.server";
+import { usableCompany } from "./research-attribution";
 import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
 import { paidAskReportUrl } from "./report-chat-context";
 import { paidTierLabel, paidTierPrice, packPaidReports, renderIntelAppendix, tierForPaidStripeSession, unpackPaidReport, PAID_MINDPRINT_PRICES } from "./public-paid-tiers";
@@ -181,6 +184,19 @@ export async function publicScan(request: Request): Promise<Response> {
     let result: AutofillResult;
     if (suppliedText) {
       result = fallbackFromText(url || "", suppliedText);
+      // User-provided identity is never automatically treated as verified
+      // professional evidence. Company competition is researched separately.
+      const claimedEmployer = usableCompany(leadCompany) ? leadCompany : result.company;
+      if (usableCompany(claimedEmployer)) {
+        result.company = claimedEmployer;
+        try {
+          result.competitiveLandscape = await discoverCompetitiveLandscape(claimedEmployer, createPublicResearchProviderState());
+        } catch {
+          result.competitiveLandscape = unavailableCompetitiveLandscape(claimedEmployer);
+        }
+      } else {
+        result.competitiveLandscape = unavailableCompetitiveLandscape("", "company_unresolved");
+      }
     } else {
       try {
         const found = await runPublicSourceEnrichment(url!, { name: leadName, company: leadCompany });
