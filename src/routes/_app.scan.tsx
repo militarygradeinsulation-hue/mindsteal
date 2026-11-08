@@ -1,3 +1,5 @@
+import { CompetitorPanel } from "@/components/mp/competitor-panel";
+import { savedLandscape, type CompetitiveLandscape } from "@/lib/mindprint/competitors";
 import { linkScanToMember } from "@/lib/mindprint/company-intake";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -59,6 +61,7 @@ function Scan() {
 
   const [name, setName] = useState(""); const [role, setRole] = useState(""); const [company, setCompany] = useState("");
   const [url, setUrl] = useState("");
+  const [competitiveLandscape, setCompetitiveLandscape] = useState<CompetitiveLandscape>();
   const [profileDraft, setProfileDraft] = useState<AutofillText>({ text: "", auto: false });
   const [postsDraft, setPostsDraft] = useState<AutofillText>({ text: "", auto: false });
   const profile = profileDraft.text; const posts = postsDraft.text;
@@ -281,6 +284,7 @@ function Scan() {
         const subject = keepPhoto ? m.subject : { ...m.subject, ...(savedPortrait ? { photoUrl: savedPortrait, photoSource: photoSource ?? "linkedin_public" } : {}) };
         const refreshed = mergeResearchSources(m.sources, m.evidence, used);
         const merged = { ...m, subject: { ...subject, name: name.trim() || m.subject.name, role: role.trim() || m.subject.role, company: company.trim() || m.subject.company },
+          competitiveLandscape: savedLandscape(competitiveLandscape, { name, company, role }),
           dossier: mergeDossierBackground(m.dossier, filled?.dossier, { previousSubject: m.subject, incomingSubject: { name, linkedinUrl: url } }),
           sources: refreshed.sources, evidence: refreshed.evidence, updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
@@ -292,6 +296,7 @@ function Scan() {
       const mp: Mindprint = {
         id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) },
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
+        competitiveLandscape: savedLandscape(competitiveLandscape, { name, company, role }),
         dossier: filled?.dossier ?? undefined, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
       setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
@@ -466,6 +471,8 @@ function Scan() {
                 })}</ul>}
             </details>}
           </Panel>
+
+          <CompetitorPanel key={name + "|" + company + "|" + role} subject={{ name, company, role }} value={competitiveLandscape} onResult={setCompetitiveLandscape} auto={!!filled?.ok || !!targetMp} />
 
           <Panel title="Subject" eyebrow="02">
             <div className="grid gap-3 sm:grid-cols-3">

@@ -1,3 +1,4 @@
+import { SavedCompetitorPanel } from "@/components/mp/competitor-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -287,6 +288,7 @@ function Profile() {
         <div className="ms-profile-summary mt-5 grid gap-2">{m.synthesis.map((line, i) => <p key={i} className="border-l-2 border-line-strong py-1 pl-3 text-[15px] leading-7 sm:text-base">{line}</p>)}</div>
       </Panel>
 
+      <div className="mt-6"><SavedCompetitorPanel mp={mp} /></div>
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} /></div>}
 
       {m.evidenceCount === 0 ? (

@@ -1,3 +1,4 @@
+import { savedLandscape } from "./competitors";
 import { sanitizeCouncilMemories } from "./council-memory";
 import { mergeResumeStudio, sanitizeResumeStudio } from "./resume-studio";
 import type { AppState } from "./types";
@@ -39,7 +40,7 @@ export function hydrateSavedState(value: unknown): AppState {
   return {
     ...SEED_STATE, ...saved,
     settings: { ...SEED_STATE.settings, ...saved.settings },
-    mindprints: (saved.mindprints ?? []).filter(m => !m.demo),
+    mindprints: (saved.mindprints ?? []).filter(m => !m.demo).map(m => ({ ...m, competitiveLandscape: m.subject ? savedLandscape(m.competitiveLandscape, m.subject) : undefined })),
     notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
     councilMemories: sanitizeCouncilMemories(saved.councilMemories),
     relationships: sanitizeRelationships(saved.relationships),

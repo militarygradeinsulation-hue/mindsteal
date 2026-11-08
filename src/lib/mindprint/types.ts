@@ -102,6 +102,8 @@ import type { Dossier } from "./dossier";
 export interface Mindprint {
   id: string;
   dossier?: Dossier;
+  /** Public company research, kept outside person evidence and behavioral scoring. */
+  competitiveLandscape?: import("./competitors").CompetitiveLandscape;
   /** User-authorized professional decisions; never created from public personality inference. */
   decisionCases?: ProfessionalDecisionCase[];
   subject: Subject;

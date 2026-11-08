@@ -1,3 +1,4 @@
+import { SavedCompetitorPanel } from "@/components/mp/competitor-panel";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import type { Mindprint, ReportVersion } from "@/lib/mindprint/types";
 import type { ReportShare } from "@/lib/mindprint/report-share-policy";
@@ -477,6 +478,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
             {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
 
+          <div id="mp-report-competitors"><SavedCompetitorPanel mp={mp} readOnly={!!shared} /></div>
           <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
 
           {!quick && <section id="mp-report-connection-views" className="ms-report-section no-print">
