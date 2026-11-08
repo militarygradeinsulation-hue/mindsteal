@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { toast } from "sonner";
-import { Star, Pin, Merge, Trash2, ImagePlus, Loader2, X } from "lucide-react";
+import { Star, Pin, Merge, Trash2, ImagePlus, Loader2, X, FileText } from "lucide-react";
 import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { SubjectAvatar } from "@/components/mp/avatar";
 import { audit, setState, useStore } from "@/lib/mindprint/store";
@@ -26,6 +26,20 @@ export const Route = createFileRoute("/_app/mindprints/")({
 function List() {
   const all = useAllModels();
   const folders = useStore((s) => s.folders);
+  const workspaces = useStore((s) => s.companyWorkspaces);
+  const goldenAttachments = useMemo(() => {
+    const reportIds = new Set<string>();
+    const personIds = new Set<string>();
+    for (const workspace of workspaces ?? []) {
+      if (workspace.deletedAt) continue;
+      for (const report of workspace.goldenReports ?? []) {
+        if (report.deletedAt) continue;
+        reportIds.add(report.id);
+        for (const id of report.matchedMindprintIds ?? []) personIds.add(id);
+      }
+    }
+    return { reportIds, personIds };
+  }, [workspaces]);
   const [q, setQ] = useState(""); const [folder, setFolder] = useState("all"); const [tag, setTag] = useState(""); const [favOnly, setFavOnly] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("newest");
@@ -135,7 +149,7 @@ function List() {
       {!rows.length ? <Empty title="No Mindprints match">Adjust filters or create a new scan.</Empty> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map(({ mp, m }) => (
-            <div key={mp.id} className={cn("min-w-0 rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
+            <div key={mp.id} className={cn("relative min-w-0 rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
               <div className="flex items-start gap-3">
                 <input type="checkbox" aria-label={`Select ${mp.subject.name}`} className="mt-1 accent-[var(--amber)]" checked={sel.includes(mp.id)} onChange={() => setSel((s) => s.includes(mp.id) ? s.filter((x) => x !== mp.id) : [...s, mp.id])} />
                 <SubjectAvatar subject={mp.subject} />
@@ -148,7 +162,14 @@ function List() {
                 <span className="font-mono text-[11px] text-fg-dim">{m.evidenceCount} signals · {m.sourceTypes.length} source types</span>
                 {mp.demo && <DemoBadge />}
               </div>
-              <div className="mt-3 flex flex-wrap gap-1">{mp.folder && <span className="rounded-sm bg-panel-3 px-1.5 py-0.5 text-[11px]">{mp.folder}</span>}{mp.tags.map((t) => <span key={t} className="rounded-sm border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">#{t}</span>)}</div>
+              <div className="mt-3 flex min-h-9 flex-wrap content-start gap-1 pr-12">{mp.folder && <span className="rounded-sm bg-panel-3 px-1.5 py-0.5 text-[11px]">{mp.folder}</span>}{mp.tags.map((t) => <span key={t} className="rounded-sm border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">#{t}</span>)}</div>
+              {(goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
+                <span role="img" aria-label="Golden Report attached" title="Golden Report attached"
+                  className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-md border"
+                  style={{ color: "#CC5500", borderColor: "#CC550066", backgroundColor: "#CC550014" }}>
+                  <FileText className="h-6 w-6" aria-hidden="true" />
+                </span>
+              )}
             </div>
           ))}
         </div>
