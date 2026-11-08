@@ -11,10 +11,10 @@ export const Route = createFileRoute("/")({
   loader: async () => ({ mindprints: await getHomepageMindprintShowcase() }),
   head: () => ({
     meta: [
-      { title: "Mindprint by Aetheris | No Pitch. Just Proof." },
-      { name: "description", content: "I will show you what is broken in your business, prove the evidence, and map a free approach to three target companies. Explore four real Mindprints and start with the free intake." },
+      { title: "Mindprint by Aetheris | Competitive Intelligence Partner Selection" },
+      { name: "description", content: "Most businesses think they know their competition. Map the person, the employer, and up to three source-backed market competitors. We evaluate serious partners. Proof first." },
       { property: "og:title", content: "Mindprint by Aetheris | No Pitch. Just Proof." },
-      { property: "og:description", content: "Proof first. Three target accounts next. Partnership only if it works. See the evidence before any pitch." },
+      { property: "og:description", content: "Proof first. Source-linked competitive intelligence. Qualified decision-makers only. Partnership only if the evidence earns it." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
       { property: "og:site_name", content: "Mindprint Software by Aetheris" },
       { property: "og:type", content: "website" },
@@ -112,11 +112,11 @@ function Landing() {
 
       <main className="mx-auto max-w-[1240px]">
         <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
-          <h1 className="sr-only">I'll show you how to get in front of your target companies with intelligence your competitors don't have. No pitch, just proof.</h1>
+          <h1 className="sr-only">Most companies think they know their competition. Few have mapped it. Mindprint is selecting serious partners for proof-first competitive intelligence.</h1>
           <a href="#try-mindprint" aria-label="Start with free proof. Go to the Mindprint scan form." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
             <img
               src="/mindprint-proof-hero.webp"
-              alt="Joseph Toney in a charcoal studio portrait, offering free competitive intelligence for reaching target companies. No pitch, just proof."
+              alt="Joseph Toney introducing proof-first professional and competitive intelligence with a selective partner application."
               width={1125}
               height={625}
               fetchPriority="high"
@@ -142,38 +142,38 @@ function Landing() {
           </a>
           <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
-              Start with free proof <ArrowDown size={16} aria-hidden="true" />
+              See if you qualify <ArrowDown size={16} aria-hidden="true" />
             </a>
-            <p className="max-w-lg text-sm leading-6 text-white/75">Three companies you want to land. Intelligence your competitors may be missing. Free. No pitch. Just proof.</p>
+            <p className="max-w-lg text-sm leading-6 text-white/75">Most companies can name their competition. Few can show where the advantage actually sits. We are evaluating companies ready to act, not collecting demo requests.</p>
           </div>
         </section>
 
         <section aria-labelledby="proof-steps-heading" className="mp-glass-section border-b px-4 py-9 sm:px-6 md:px-8 md:py-14">
           <div className="mb-6">
             <p className="mp-glass-eyebrow font-mono text-[11px] font-semibold uppercase tracking-[.17em]">How it works</p>
-            <h2 id="proof-steps-heading" className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Proof first. Partnership only if it works.</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-white/65">You verify the evidence before we discuss doing business together.</p>
+            <h2 id="proof-steps-heading" className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Not every company is the right partner.</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-white/65">Mindprint maps people, companies and source-backed competitors. We show the evidence. You verify it. We discuss a partnership only when there is a decision-maker ready to turn useful findings into action.</p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">01 / Proof</p>
-              <h3 className="mt-4 text-xl font-semibold text-white">I prove it first.</h3>
-              <p className="mt-3 text-sm leading-7 text-white/75">I show you the business friction and decision patterns the evidence supports. You check my work. Not impressed? We stop.</p>
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">01 / Intelligence</p>
+              <h3 className="mt-4 text-xl font-semibold text-white">See what your competitors are doing.</h3>
+              <p className="mt-3 text-sm leading-7 text-white/75">We start with the person and their organization, then search for up to three competing businesses with publicly attributable evidence. No invented findings or inflated accuracy claims.</p>
             </article>
             <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">02 / Three prospects</p>
-              <h3 className="mt-4 text-xl font-semibold text-white">Give me three companies.</h3>
-              <p className="mt-3 text-sm leading-7 text-white/75">Name three companies you want to land. I'll show you how I'd get in front of the right people using intelligence your competitors may be missing. Free.</p>
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">02 / Verification</p>
+              <h3 className="mt-4 text-xl font-semibold text-white">Challenge the intelligence.</h3>
+              <p className="mt-3 text-sm leading-7 text-white/75">We show where the public record points to potential differences in positioning, decisions and market focus. You verify what holds up against the reality of your business. If it does not earn your attention, we stop.</p>
             </article>
             <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">03 / Partnership</p>
-              <h3 className="mt-4 text-xl font-semibold text-white">Then we talk business.</h3>
-              <p className="mt-3 text-sm leading-7 text-white/75">If it works, we talk partnership. Money-back guarantee, with the terms in writing.</p>
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">03 / Qualification</p>
+              <h3 className="mt-4 text-xl font-semibold text-white">Show us you can act.</h3>
+              <p className="mt-3 text-sm leading-7 text-white/75">We are interested in serious operators with decision authority, a problem worth solving and the ability to implement. We select partners based on fit, not the volume of demo requests.</p>
             </article>
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-4">
-            <a href="#public-examples-heading" className="mp-glass-action inline-flex min-h-11 items-center gap-2 px-5 py-2 font-mono text-xs font-semibold uppercase tracking-wide">See the evidence <ArrowRight size={15} aria-hidden="true" /></a>
-            <p className="text-xs leading-6 text-white/55">Findings are evidence-based interpretations, not private mind reading or guaranteed sales outcomes.</p>
+            <a href="#public-examples-heading" className="mp-glass-action inline-flex min-h-11 items-center gap-2 px-5 py-2 font-mono text-xs font-semibold uppercase tracking-wide">Review real Mindprints <ArrowRight size={15} aria-hidden="true" /></a>
+            <p className="text-xs leading-6 text-white/55">Evidence over hype. Any competitive gaps or performance claims require verification.</p>
           </div>
         </section>
         <HomepageBrain />
