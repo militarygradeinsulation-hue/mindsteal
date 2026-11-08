@@ -467,7 +467,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                     <a href={mp.competitiveLandscape.companyWebsiteUrl} target="_blank" rel="noreferrer noopener"
                       className="mt-3 block break-all font-mono text-xs text-amber underline underline-offset-4">
                       Current company website: {mp.competitiveLandscape.companyWebsiteUrl}
-                    </a>
+                    </a>}
                 </div>
               </div>
               <div className="amber-rule my-6 w-48" />
