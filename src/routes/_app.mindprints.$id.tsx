@@ -219,10 +219,15 @@ function Profile() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-[28px] leading-tight sm:text-4xl">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
+            {mp.subject.linkedinUrl && /^https:\/\/(www\.)?linkedin\.com\/in\//i.test(mp.subject.linkedinUrl) &&
+              <a href={mp.subject.linkedinUrl} target="_blank" rel="noopener noreferrer"
+                className="mt-2 block break-all font-mono text-xs text-amber underline underline-offset-4">
+                LinkedIn: {mp.subject.linkedinUrl}
+              </a>}
             <p className="mt-2 max-w-3xl break-words text-[15px] leading-6 text-fg-muted">{mp.subject.headline}</p>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs leading-5 text-fg-dim">
               <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="break-words hover:text-amber">{mp.subject.company}</Link>
-              {mp.subject.linkedinUrl && <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer" className="hover:text-amber">LinkedIn reference</a>}
+              
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
