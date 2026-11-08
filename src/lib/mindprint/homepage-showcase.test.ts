@@ -79,9 +79,9 @@ describe("homepage Mindprint portraits", () => {
   it("keeps the proof-first brain, four Mindprints and intake without homepage pricing or Golden Reports", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
     const form = readFileSync(new URL("../../components/mp/public-scan-funnel.tsx", import.meta.url), "utf8");
-    expect(route).toContain("No pitch. Just proof.");
-    expect(route).toContain("Give me three companies.");
-    expect(route).toContain("Money-back guarantee");
+    expect(route).toContain("Not every company is the right partner.");
+    expect(route).toContain("Challenge the intelligence.");
+    expect(route).toContain("Show us you can act.");
     expect(route).toContain("<HomepageBrain />");
     expect(route).toContain("featuredReports.map");
     expect(route).toContain("<PublicScanFunnel />");
