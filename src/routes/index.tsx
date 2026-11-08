@@ -203,34 +203,6 @@ function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="proof-steps-heading" className="mp-glass-section border-b px-4 py-9 sm:px-6 md:px-8 md:py-14">
-          <div className="mb-6">
-            <p className="mp-glass-eyebrow font-mono text-[11px] font-semibold uppercase tracking-[.17em]">How it works</p>
-            <h2 id="proof-steps-heading" className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Not every company is the right partner.</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-white/65">Mindprint maps people, companies and source-backed competitors. We show the evidence. You verify it. We discuss a partnership only when there is a decision-maker ready to turn useful findings into action.</p>
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">01 / Intelligence</p>
-              <h3 className="mt-4 text-xl font-semibold text-white">See what your competitors are doing.</h3>
-              <p className="mt-3 text-sm leading-7 text-white/75">We start with the person and their organization, then search for up to three competing businesses with publicly attributable evidence. No invented findings or inflated accuracy claims.</p>
-            </article>
-            <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">02 / Verification</p>
-              <h3 className="mt-4 text-xl font-semibold text-white">Challenge the intelligence.</h3>
-              <p className="mt-3 text-sm leading-7 text-white/75">We show where the public record points to potential differences in positioning, decisions and market focus. You verify what holds up against the reality of your business. If it does not earn your attention, we stop.</p>
-            </article>
-            <article className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">03 / Qualification</p>
-              <h3 className="mt-4 text-xl font-semibold text-white">Show us you can act.</h3>
-              <p className="mt-3 text-sm leading-7 text-white/75">We are interested in serious operators with decision authority, a problem worth solving and the ability to implement. We select partners based on fit, not the volume of demo requests.</p>
-            </article>
-          </div>
-          <div className="mt-7 flex flex-wrap items-center gap-4">
-            <a href="#public-examples-heading" className="mp-glass-action inline-flex min-h-11 items-center gap-2 px-5 py-2 font-mono text-xs font-semibold uppercase tracking-wide">Review real Mindprints <ArrowRight size={15} aria-hidden="true" /></a>
-            <p className="text-xs leading-6 text-white/55">Evidence over hype. Any competitive gaps or performance claims require verification.</p>
-          </div>
-        </section>
         <HomepageBrain />
         <section aria-labelledby="public-examples-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
