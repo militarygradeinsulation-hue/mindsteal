@@ -9,9 +9,9 @@ export const Route = createFileRoute("/methodology")({
   head: () => ({
     meta: [
       { title: "How Mindprint Analyzes Professional Evidence | Methodology" },
-      { name: "description", content: "How MINDPRINT turns observable professional evidence into explainable hypotheses, and what it will never do." },
+      { name: "description", content: "How Mindprint checks source reliability, separates observations from hypotheses and supports professional meeting preparation without claiming psychological certainty." },
       { property: "og:title", content: "MINDPRINT Methodology & Guardrails" },
-      { property: "og:description", content: "Evidence ledger, confidence scoring and safety guardrails behind MINDPRINT." },
+      { property: "og:description", content: "Cited professional communication evidence, uncertainty, meeting preparation and transparent limits behind Mindprint." },
       { property: "og:type", content: "article" },
       { property: "og:url", content: PUBLIC_ORIGIN + "/methodology" },
       { name: "twitter:card", content: "summary" },
@@ -42,9 +42,24 @@ function Methodology() {
 
         <div className="ms-stencil-label mb-5">Methodology</div>
         <h1 className="ms-stencil-heading text-4xl md:text-5xl">How a Mindprint is built</h1>
-        <p className="mt-4 text-fg-muted">Observable professional communication becomes an evidence ledger. Patterns across that ledger become hypotheses. Each hypothesis is scored for how well the evidence supports it.</p>
+        <p className="mt-4 text-fg-muted">Observable professional writing and public business context enter an evidence ledger. Repeated signals become provisional interpretations, then practical meeting questions. Each interpretation retains its source references and its limits.</p>
 
 
+        <section aria-labelledby="meeting-prep-use" className="mt-9 border border-[color:var(--accent-border)] bg-[#0d1016] p-5 md:p-7">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[#e6ad86]">Applied intelligence</p>
+          <h2 id="meeting-prep-use" className="mt-3 text-xl font-semibold text-white">What the evidence helps you do before a meeting</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            {[
+              ["Research priorities", "Identify professional themes that appear in cited interviews, published writing and company materials."],
+              ["Prepare questions", "Turn source-backed observations into questions about business challenges without inventing personal motives."],
+              ["Verify in conversation", "Confirm what remains current, what the person actually means and where the available evidence was incomplete."],
+            ].map(([title, detail]) => <article key={title} className="rounded-lg border border-white/10 bg-white/[.03] p-4">
+              <h3 className="text-sm font-semibold text-[#e6ad86]">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-white/70">{detail}</p>
+            </article>)}
+          </div>
+          <p className="mt-4 text-xs leading-6 text-white/60">Mindprint is not a LinkedIn ranking optimizer, a validated personality test or a prediction of the next decision someone will make.</p>
+        </section>
         <div className="mt-9 border-x border-t border-[color:var(--accent-border)]">
           <PublicCollapsibleSection id="methodology-stages" number="01" label="Method" title="Analysis pipeline" description="The ten stages in a full Mindprint analysis.">
         <ol className="mt-10 grid gap-px overflow-hidden border border-white bg-line sm:grid-cols-2">
