@@ -123,20 +123,42 @@ export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Min
           {data.hypotheses.map(h => <option key={h.id} value={h.id}>{h.label}</option>)}
         </select>}
       </div>
-      <div className="min-w-0 overflow-x-auto rounded border border-line">
-        <table className="w-full min-w-[660px] text-left text-xs">
+      <div className="space-y-3 md:hidden" aria-label="Evidence matrix mobile cards">
+        {(expanded ? rows : rows.slice(0, 40)).map((row, index) => <article key={row.id} className="min-w-0 overflow-hidden rounded-lg border border-line bg-panel-2 p-4">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-amber">Evidence {index + 1}</p>
+              <h4 className="mt-1 break-words text-sm font-semibold leading-6">{row.source}</h4>
+              <p className="mt-1 break-words text-xs leading-5 text-fg-muted">{row.date} · {row.outlet}</p>
+            </div>
+          </div>
+          <details className="mt-3 min-w-0 rounded-md border border-line bg-black/20 p-3">
+            <summary className="cursor-pointer text-xs font-semibold text-amber">Read cited excerpt</summary>
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-fg-muted">“{row.excerpt}”</p>
+          </details>
+          <div className="mt-4 space-y-2" aria-label="Hypothesis comparison">
+            {data.hypotheses.map(h => <div key={h.id} className="flex min-w-0 items-center justify-between gap-3 border-b border-line/70 py-2 last:border-b-0">
+              <span className="min-w-0 flex-1 break-words text-xs leading-5 text-fg-muted">{h.label}</span>
+              <span className={"shrink-0 rounded border px-2 py-1 text-[10px] font-medium " + fitClass[row.fits[h.id]]}>{fitLabel[row.fits[h.id]]}</span>
+            </div>)}
+          </div>
+        </article>)}
+      </div>
+      <div className="hidden min-w-0 overflow-x-auto rounded border border-line md:block">
+
+        <table className="w-full min-w-[760px] table-fixed text-left text-xs">
           <thead className="border-b border-line bg-panel text-fg-muted"><tr>
-            <th className="p-3 font-medium">Source / excerpt</th>
-            {data.hypotheses.map(h => <th key={h.id} className="w-32 p-3 font-medium">{h.label}</th>)}
+            <th className="w-[32%] break-words p-3 font-medium">Source / excerpt</th>
+            {data.hypotheses.map(h => <th key={h.id} className="break-words p-3 font-medium">{h.label}</th>)}
           </tr></thead>
           <tbody>{(expanded ? rows : rows.slice(0, 40)).map(row => <tr key={row.id} className="border-b border-line align-top">
-            <td className="p-3">
+            <td className="min-w-0 break-words p-3">
               <details><summary className="cursor-pointer font-medium">{row.source}</summary>
                 <p className="mt-2 whitespace-pre-wrap break-words text-fg-muted">“{row.excerpt}”</p>
                 <p className="mt-2 font-mono text-[10px] text-fg-dim">{row.date} · {row.outlet}</p>
               </details>
             </td>
-            {data.hypotheses.map(h => <td key={h.id} className="p-2">
+            {data.hypotheses.map(h => <td key={h.id} className="break-words p-2">
               <span className={"inline-flex rounded border px-2 py-1 text-[10px] " + fitClass[row.fits[h.id]]}>{fitLabel[row.fits[h.id]]}</span>
             </td>)}
           </tr>)}</tbody>
