@@ -1,4 +1,5 @@
-import type { CompetitiveLandscape, CompetitorMatch } from "./types";
+import type { CompetitiveLandscape } from "./types";
+import { companyLinksFromHits, type CompanyLinks } from "./company-links";
 import { companyAliases, publicResearchUrl, usableCompany } from "./research-attribution";
 import {
   publicResearchSearchAvailable, searchPublicResearch,
@@ -132,6 +133,26 @@ export function comparisonListCandidates(company: string, evidence: PublicResear
   return out;
 }
 
+/** Company URL lookup is never a guessed link. Reuse indexed competitor
+ * results first, then at most one direct search per confirmed company.
+ * A missing URL stays missing rather than displaying a fabricated link. */
+export async function researchCompanyLinks(
+  company: string, state: PublicResearchProviderState, existing: PublicResearchHit[] = [],
+): Promise<CompanyLinks> {
+  let links = companyLinksFromHits(company, existing);
+  if (!publicResearchSearchAvailable(state) || (links.websiteUrl && links.linkedInUrl)) return links;
+  try {
+    const hits = await searchPublicResearch(
+      '"' + company.replace(/["<>\\]/g, " ").slice(0, 130) + '" official website LinkedIn company',
+      state, 10, false,
+    );
+    const additional = companyLinksFromHits(company, hits);
+    links = { websiteUrl: links.websiteUrl || additional.websiteUrl,
+      linkedInUrl: links.linkedInUrl || additional.linkedInUrl };
+  } catch { /* Keep already corroborated links, if any. */ }
+  return links;
+}
+
 /** At most three search requests, sharing the scan's existing search-provider
  * state. No new Lovable AI inference calls or page-scrape requests. */
 export async function discoverCompetitiveLandscape(
@@ -154,13 +175,28 @@ export async function discoverCompetitiveLandscape(
     catch { results.push([]); }
     if (selectCompetitiveEvidence(target, results.flat()).length >= 12) break;
   }
-  const evidence = selectCompetitiveEvidence(target, results.flat());
-  if (!evidence.length) return unavailableCompetitiveLandscape(target);
+  const allHits = results.flat();
+  const evidence = selectCompetitiveEvidence(target, allHits);
   const candidates = [...comparisonTitleCandidates(target, evidence), ...comparisonListCandidates(target, evidence)];
-  const competitors = validateCompetitorSelections(target, evidence, candidates);
+  const matches = validateCompetitorSelections(target, evidence, candidates);
+  // These link lookups only occur after a company and its candidate
+  // competitors were identified, never for unrelated namesakes.
+  const companyLinks = await researchCompanyLinks(target, state, allHits);
+  const competitors = [];
+  for (const match of matches) {
+    const links = await researchCompanyLinks(match.name, state, allHits);
+    competitors.push({
+      ...match,
+      ...(links.websiteUrl ? { websiteUrl: links.websiteUrl } : {}),
+      ...(links.linkedInUrl ? { linkedInUrl: links.linkedInUrl } : {}),
+    });
+  }
   return {
-    company: target, status: competitors.length === 3 ? "complete" : "partial",
+    company: target,
+    ...(companyLinks.websiteUrl ? { companyWebsiteUrl: companyLinks.websiteUrl } : {}),
+    ...(companyLinks.linkedInUrl ? { companyLinkedInUrl: companyLinks.linkedInUrl } : {}),
+    status: competitors.length === 3 ? "complete" : "partial",
     researchedAt: new Date().toISOString(), competitors, sourceCount: evidence.length,
-    note: competitors.length ? NOTE : "Comparison sources were found, but they did not name enough competitors with attributable evidence. No names were invented.",
+    note: competitors.length ? NOTE : "No competitors with attributable comparison evidence were established. No names were invented.",
   };
 }
