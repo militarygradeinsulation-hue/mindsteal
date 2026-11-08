@@ -1,7 +1,7 @@
 /**
  * Public SEO/AEO descriptions. No private scan, payment, or customer data.
  */
-export const PUBLIC_ORIGIN = "https://mindsteal.lovable.app";
+export const PUBLIC_ORIGIN = "https://businessforensics.tech";
 export const AETHERIS_SITE = "https://businessforensics.tech";
 export const PUBLIC_NAME = "Mindprint Software by Aetheris";
 
