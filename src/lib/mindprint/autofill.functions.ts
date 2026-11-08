@@ -1,6 +1,8 @@
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { createServerFn } from "@tanstack/react-start";
 import { discoverLinkedInFootprint, discoverProfessionalSources } from "./professional-source-search.server";
+import { discoverCompetitiveLandscape, unavailableCompetitiveLandscape } from "./competitor-research.server";
+import type { CompetitiveLandscape } from "./types";
 import { z } from "zod";
 import type { Dossier, Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
@@ -39,6 +41,8 @@ export type AutofillResult = {
   researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
+  /** The employer and source-linked competitors are researched separately from the person. */
+  competitiveLandscape?: CompetitiveLandscape;
 };
 
 const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null, photoUrl: null });
@@ -524,7 +528,23 @@ export async function runPublicSourceEnrichment(
   hint: { name?: string; company?: string } = {},
   providerState?: PublicResearchProviderState,
 ): Promise<AutofillResult> {
-  return runFirecrawlEnrichment(inputUrl, hint, providerState);
+  // Use the same bounded public-search provider as the professional scan.
+  // Do not turn company-market results into evidence about the individual.
+  const state = providerState ?? createPublicResearchProviderState();
+  const result = await runFirecrawlEnrichment(inputUrl, hint, state);
+  if (!result.ok) return result;
+  const employer = usableCompany(result.company) ? result.company.trim()
+    : usableCompany(hint.company || "") ? hint.company!.trim() : "";
+  if (!employer || !result.sources.length) {
+    return { ...result, competitiveLandscape: unavailableCompetitiveLandscape(employer, "company_unresolved") };
+  }
+  try {
+    const competitiveLandscape = await discoverCompetitiveLandscape(employer, state);
+    return { ...result, competitiveLandscape };
+  } catch (error) {
+    console.error("[autofill] competitor research failed:", error instanceof Error ? error.message : "unknown");
+    return { ...result, competitiveLandscape: unavailableCompetitiveLandscape(employer) };
+  }
 }
 
 
