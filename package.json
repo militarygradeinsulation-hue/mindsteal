@@ -9,7 +9,8 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "21st": "npx --yes @21st-dev/cli@1.18.0"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.78",
