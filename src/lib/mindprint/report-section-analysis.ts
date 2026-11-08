@@ -6,7 +6,7 @@ export type SectionAnalysis = {
   title: string;
   simple: string[];
   caveats: string[];
-  chart: { kind: "percent" | "money" | "stages" | "sources" | "claims"; title: string; points: ChartPoint[]; captions: string[] };
+  chart: { kind: "percent" | "money" | "stages" | "sources" | "claims" | "mindmap" | "decision" | "signals" | "proof" | "risks" | "priorities" | "network"; title: string; points: ChartPoint[]; captions: string[] };
 };
 const tidy = (text: string) => text.replace(/\s+/g, " ").replace(/^[•·–\-]\s*/, "").trim();
 const first = (text: string, max = 180) => text.length > max ? text.slice(0, max).replace(/\s+\S*$/, "") + "…" : text;
@@ -83,9 +83,28 @@ export function analyzeReportSection(title: string, blocks: readonly string[], s
   } else if (sourceList.length) {
     chart = { kind: "sources", title: "Sources linked in this section", points: sourceList.map((url, i) => ({ label: url, value: i + 1, display: String(i + 1), context: url })), captions };
   } else {
-    // Text-only content should show its own ideas as a relationship map,
-    // never the same evidence-count bars copied onto every report section.
-    chart = { kind: "claims", title: "Key ideas from this section", points: ranked.slice(0, 5).sort((a,b) => a.index - b.index).map((item, i) => ({
+    // Narrative sections get distinct visual grammars. Every node is taken
+    // from the selected section, not generated from a general personality tag.
+    const lower = title.toLowerCase();
+    const kind: SectionAnalysis["chart"]["kind"] =
+      /decision|objection|question/i.test(lower) ? "decision" :
+      /thinking|mindset|cognitive|attention/i.test(lower) ? "mindmap" :
+      /communication|language|message|voice/i.test(lower) ? "signals" :
+      /trust|proof|credibility|confidence/i.test(lower) ? "proof" :
+      /risk|friction|contradiction|change/i.test(lower) ? "risks" :
+      /priorit|focus|strategy/i.test(lower) ? "priorities" :
+      /leadership|collaboration|stakeholder|relationship/i.test(lower) ? "network" : "claims";
+    const titles: Record<string, string> = {
+      decision: "Decision branches described in this section",
+      mindmap: "Thinking pattern map from this section",
+      signals: "Communication signals in the source text",
+      proof: "Trust and proof statements in this section",
+      risks: "Risk and friction signals to examine",
+      priorities: "Focus areas mentioned in this section",
+      network: "Leadership and relationship signals",
+      claims: "Key ideas from this section",
+    };
+    chart = { kind, title: titles[kind], points: ranked.slice(0, 6).sort((a,b) => a.index - b.index).map((item, i) => ({
       label: first(lessJargon(item.text), 170), value: i + 1, display: String(i + 1), context: item.text,
     })), captions };
   }
