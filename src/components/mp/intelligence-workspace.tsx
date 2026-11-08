@@ -1,7 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import { Activity, ArrowRight, BarChart3, Database, Layers, SearchCheck, ShieldCheck, Target } from "lucide-react";
+import { Activity, ArrowRight, Database, Layers, SearchCheck, ShieldCheck, Target } from "lucide-react";
 import { EVIDENCE_CATEGORIES, type Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
 
