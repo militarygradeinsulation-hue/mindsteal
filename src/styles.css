@@ -54,6 +54,7 @@
   --font-sans: "Times New Roman", Times, serif;
   --font-mono: "Times New Roman", Times, serif;
   --font-display: "Times New Roman", Times, serif;
+  --font-serif: "Times New Roman", Times, serif;
 }
 
 :root {
@@ -1136,6 +1137,11 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 }
 
 
+/* One readable typeface throughout the app, reports, dialogs and chart labels. */
+body, body :where(h1,h2,h3,h4,h5,h6,p,span,a,li,dt,dd,div,button,input,select,textarea,label,legend,table,th,td,pre,code,blockquote,summary,figcaption,text,tspan) {
+  font-family: "Times New Roman", Times, serif !important;
+}
+
 /* MINDPRINT homepage-only graphite glass and color-preserving site refinement.
  * No :root palette replacements: reports, charts, workspaces and company pages
  * keep their own original colors, signal semantics, and background surfaces.
@@ -1374,8 +1380,3 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .mp-glass-site .mp-glass-card { transition:none !important; transform:none !important; }
 }
 
-/* One readable typeface throughout the app, reports, dialogs and chart labels. */
-:root { --font-serif: "Times New Roman", Times, serif; }
-body, body :where(h1,h2,h3,h4,h5,h6,p,span,a,li,dt,dd,div,button,input,select,textarea,label,legend,table,th,td,pre,code,blockquote,summary,figcaption,text,tspan) {
-  font-family: "Times New Roman", Times, serif !important;
-}
