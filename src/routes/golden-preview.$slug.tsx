@@ -19,7 +19,7 @@ type Example = { name: string; sector: string; annualExposure: string; pages: Pa
 const examples: Record<string, Example> = {
   "stay-dry-roofing": {
     name: "Stay Dry Roofing", sector: "Roofing / Home Services", annualExposure: "$865,835–$1,862,291",
-    pages: [...dry1.pages, ...dry2.pages, ...dry3.pages, ...dry4.pages, ...dry5.pages],
+    pages: [...dry1.pages, ...dry2.pages].slice(0, 21),
   },
   "joe-degrandis": {
     name: "Degrandis Consulting", sector: "Professional Services", annualExposure: "$378,065–$469,306",
