@@ -99,6 +99,14 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
         .flatMap(w => w.goldenReports || [])
         .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id));
       const findings = runLeakReasoning(profile, reports);
+      const legacyPdf = reports.filter(report => report.format === "pdf" &&
+        report.findings.length > 0 &&
+        report.findings.every(finding => /^Pages? \\d+(?:[–-]\\d+)? source excerpts?$/i.test(finding.title)));
+      if (legacyPdf.length) {
+        toast.warning("Older Golden PDF imports were saved as clipped page excerpts. Re-upload the original PDF to unlock chapter-by-chapter analysis.", {
+          description: legacyPdf.map(report => report.fileName).slice(0, 2).join(", "),
+        });
+      }
       setReasoning(findings);
       setSyncedFromCloud(cloudSynced);
       setLastSynced(new Date().toLocaleString());
