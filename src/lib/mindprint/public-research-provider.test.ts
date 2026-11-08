@@ -11,6 +11,7 @@ import { exactProfileName } from "./linkedin-profile-evidence";
 import {
   createPublicResearchProviderState, publicResearchProviderSummary, publicResearchSearchConfigured, publicResearchSearchAvailable,
   retrievePublicResearchPage, retrievePublicResearchText, retrievePublicResearchPhoto, searchPublicResearch,
+  searchExactLinkedInIdentityFallback,
 } from "./public-research-provider.server";
 
 const profileUrl = "https://www.linkedin.com/in/jane-example";
@@ -93,6 +94,31 @@ describe("shared public research provider", () => {
     }));
     expect(await retrievePublicResearchPage(profileUrl, createPublicResearchProviderState())).not.toBeNull();
     expect(requested).toEqual(["https://api.firecrawl.dev/v2/scrape"]);
+  });
+
+  it("searches the exact LinkedIn profile once without enrichment, excluding other identities", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "test-identity-key");
+    vi.stubEnv("LOVABLE_API_KEY", "test-lovable-key");
+    vi.stubEnv("PERPLEXITY_API_KEY", "test-perplexity-key");
+    const mock = vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
+      const payload = JSON.parse(String(init?.body));
+      expect(payload.query).toBe('site:linkedin.com/in/nidalhamida "nidalhamida"');
+      expect(payload.limit).toBe(5);
+      expect(payload.scrapeOptions).toBeUndefined();
+      return json({ success: true, data: { web: [
+        { url: "https://www.linkedin.com/in/someoneelse", title: "Different Person | LinkedIn" },
+        { url: "https://www.linkedin.com/in/nidalhamida", title: "Nidal Hamida, AIA - Hamida Architects | LinkedIn" },
+      ] } });
+    });
+    vi.stubGlobal("fetch", mock);
+    const state = createPublicResearchProviderState();
+    const result = await searchExactLinkedInIdentityFallback("nidalhamida", state);
+    expect(result.requests).toBe(1);
+    expect(result.hits).toHaveLength(1);
+    expect(result.hits[0].url).toBe("https://www.linkedin.com/in/nidalhamida");
+    expect(mock).toHaveBeenCalledOnce();
+    expect(publicResearchProviderSummary(state)).toMatchObject({ succeeded: 1, diagnostics: [{ provider: "firecrawl", operation: "search", outcome: "success" }] });
   });
 
   it("sends every configured search/scrape attempt only to Firecrawl, including the Lovable-managed route", async () => {
