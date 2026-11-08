@@ -24,6 +24,7 @@ import { ShareToLinkedIn } from "@/components/mp/linkedin-actions";
 import { AnalysisPipelinePage } from "@/components/mp/analysis-pipeline-page";
 import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { WebReportNavigator } from "@/components/mp/web-report-navigator";
+import { ReportReadingTools } from "@/components/mp/report-reading-tools";
 import { EvidenceTriangulationPanel } from "@/components/mp/evidence-triangulation-panel";
 import { ResearchFootprintPanel } from "@/components/mp/research-footprint-panel";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
@@ -63,88 +64,18 @@ export const Route = createFileRoute("/reports/$id")({
   component: Report,
 });
 
-const SECTION_CATEGORIES: Record<string, string[]> = {
-  "01": ["communication", "decision", "trust", "strategic thinking"],
-  "02": ["communication", "language"],
-  "03": ["strategic thinking", "attention", "learning"],
-  "04": ["decision", "risk"],
-  "05": ["trust", "relationship style"],
-  "06": ["communication", "decision", "trust", "risk", "leadership", "priorities"],
-  "07": ["priorities", "strategic thinking", "buying signals"],
-  "08": ["communication", "decision", "trust"],
-  "09": ["decision", "buying signals"],
-  "10": ["communication", "language"],
-  "11": ["communication", "decision", "trust", "risk"],
-  "12": ["communication", "decision", "trust"],
-  "12a": ["communication", "language"],
-  "12b": ["priorities", "attention"],
-  "12c": ["risk", "relationship style"],
-  "12d": ["risk", "change orientation", "execution"],
-  "12e": ["leadership", "execution"],
-  "12f": ["communication", "decision"],
-  "12g": ["trust", "buying signals"],
-};
-function ReportHeading({ n, t, active, paused, onListen, mp }: { n: string; t: string; active: boolean; paused: boolean; onListen: (section: HTMLElement, key: string) => void; mp: Mindprint }) {
-  const [view, setView] = useState<"text" | "visual" | "simple">("text");
-  const heading = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const section = heading.current?.closest("section");
-    if (!section) return;
-    section.dataset.reportView = view;
-    return () => { if (section.dataset.reportView === view) delete section.dataset.reportView; };
-  }, [view]);
-  const relevant = SECTION_CATEGORIES[n] || (n === "00c" ? ["strategic thinking", "buying signals"] : n === "00r" ? [] : []);
-  const counts = relevant.map(category => ({
-    category,
-    records: mp.evidence.filter(e => e.category === category),
-  })).filter(item => item.records.length > 0).sort((a, b) => b.records.length - a.records.length);
-  const max = Math.max(1, ...counts.map(item => item.records.length));
-  const evidence = counts.flatMap(item => item.records);
-  const distinct = [...new Map(evidence.map(e => [e.normalizedSignal || e.rawExcerpt, e])).values()]
-    .sort((a, b) => b.confidence - a.confidence).slice(0, 3);
-  const controls = [
-    { key: "text" as const, label: "Full text" },
-    { key: "visual" as const, label: "Visual" },
-    { key: "simple" as const, label: "Easy read" },
-  ];
-  return <>
-    <div ref={heading} className="ms-report-heading mb-4 mt-2 flex flex-wrap items-center gap-3 border-b border-line-strong pb-2">
-      <span className="font-mono text-xs text-amber">{n}</span>
-      <h2 className="min-w-0 flex-1 font-display text-2xl font-light">{t}</h2>
-      <div className="no-print flex flex-wrap gap-1.5" role="group" aria-label={`Choose how to view ${t}`}>
-        {controls.map(option => <button key={option.key} type="button" aria-pressed={view === option.key}
-          className={`rounded border px-2.5 py-1.5 text-xs font-semibold ${view === option.key ? "border-amber bg-amber/10 text-amber" : "border-line text-fg-muted hover:border-amber/50"}`}
-          onClick={() => setView(option.key)}>{option.label}</button>)}
-      </div>
-      <Button type="button" size="sm" variant="outline" className="no-print shrink-0" aria-label={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} title={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} onClick={(event) => {
-        const section = event.currentTarget.closest("section");
-        if (section) onListen(section, n);
-      }}>
-        {active ? paused ? <Play /> : <Pause /> : <Volume2 />}
-        {active ? paused ? "Resume" : "Pause" : "Listen"}
-      </Button>
-    </div>
-    {view !== "text" && <div className="ms-section-alternative rounded-lg border border-line bg-panel p-4 sm:p-5">
-      {view === "visual" ? <>
-        <h3 className="text-base font-semibold">Evidence coverage · {t}</h3>
-        <p className="mb-5 mt-1 text-xs leading-5 text-fg-muted">Bars show sourced record counts in related categories. They do not measure personality traits, financial impact or accuracy.</p>
-        {counts.length ? <div className="space-y-4">{counts.map(item => <div key={item.category}>
-          <div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="capitalize">{item.category}</span><span className="font-mono text-amber">{item.records.length} records</span></div>
-          <div className="h-3 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-amber" style={{width: `${item.records.length / max * 100}%`}} /></div>
-        </div>)}</div> : <p className="text-sm text-fg-muted">No attributable evidence has been recorded for this section. A meaningful numerical chart is not available.</p>}
-        <p className="mt-5 text-xs text-fg-muted">Use Full text to inspect the report's complete explanation and citations.</p>
-      </> : <>
-        <h3 className="text-base font-semibold">Easy-read summary · {t}</h3>
-        <p className="mt-2 text-sm text-fg-muted">{evidence.length} supporting records in {counts.length} relevant categories.</p>
-        {distinct.length ? <ul className="mt-4 space-y-3">{distinct.map(item => <li key={item.id} className="border-l-2 border-amber/50 pl-3">
-          <p className="text-sm leading-6">{(item.normalizedSignal || item.rawExcerpt).slice(0, 250)}</p>
-          <p className="mt-1 text-xs text-fg-muted">{item.sourceName} · Evidence confidence {Math.round(item.confidence)}/100</p>
-        </li>)}</ul> : <p className="mt-3 text-sm text-fg-muted">There is not enough relevant source evidence to summarize this section reliably.</p>}
-        <button type="button" className="mt-5 text-sm font-semibold text-amber underline underline-offset-4" onClick={() => setView("text")}>Read full section and sources</button>
-      </>}
-    </div>}
-    <style>{`@media screen { section[data-report-view="visual"] > :not(.ms-report-heading):not(.ms-section-alternative), section[data-report-view="simple"] > :not(.ms-report-heading):not(.ms-section-alternative) { display: none !important; } }`}</style>
-  </>;
+function ReportHeading({ n, t, active, paused, onListen }: { n: string; t: string; active: boolean; paused: boolean; onListen: (section: HTMLElement, key: string) => void }) {
+  return <div className="ms-report-heading mb-4 mt-2 flex flex-wrap items-center gap-3 border-b border-line-strong pb-2">
+    <span className="font-mono text-xs text-amber">{n}</span>
+    <h2 className="min-w-0 flex-1 font-display text-2xl font-light">{t}</h2>
+    <Button type="button" size="sm" variant="outline" className="no-print shrink-0" aria-label={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} title={`${active ? paused ? "Resume" : "Pause" : "Listen to"} ${t}`} onClick={(event) => {
+      const section = event.currentTarget.closest("section");
+      if (section) onListen(section, n);
+    }}>
+      {active ? paused ? <Play /> : <Pause /> : <Volume2 />}
+      {active ? paused ? "Resume" : "Pause" : "Listen"}
+    </Button>
+  </div>;
 }
 
 /** Disclosures live throughout nested report components. Open every one before
@@ -207,7 +138,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const [toolbarCollapsed, setToolbarCollapsed] = useState(true);
   const [embedded, setEmbedded] = useState(false);
   useEffect(() => { setEmbedded(new URLSearchParams(window.location.search).get("embedded") === "1"); }, []);
-  const [showDetailed, setShowDetailed] = useState(false);
+  const [showDetailed, setShowDetailed] = useState(true);
   const [connectionView, setConnectionView] = useState<"mindmap" | "brain">("mindmap");
   const installed = typeof window !== "undefined" && isInstalledApp();
   const saveReadingPdf = async () => {
@@ -403,7 +334,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   };
   const reportShares = [...cloudShares.filter(s => s.reportId === id), ...currentShares.filter(s => s.reportId === id && !cloudShares.some(saved => saved.id === s.id))]
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-  const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} mp={mp} />;
+  const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
     <ExplainProvider expanded={intel}>
@@ -505,6 +436,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
             {showDetailed ? "Show concise report" : "Explore extended analysis"}
           </button>
         </div>
+        <ReportReadingTools mp={mp} refreshKey={`${id}:${reportFormat(rep)}:${showDetailed}:${mp.updatedAt}`} />
         <div className="ms-report-body mx-auto max-w-5xl space-y-10 px-4 py-10 md:px-6">
           <section id="mp-report-cover" className="ms-report-page print-page flex min-h-[80vh] flex-col justify-between gap-6 p-6 md:p-10">
             <div className="font-mono text-xs tracking-[0.3em] text-amber">{quick ? "MINDPRINT / QUICK REPORT" : intel ? "MINDPRINT / INTEL REPORT · COMPLETE EVIDENCE EDITION" : "MINDPRINT / INTELLIGENCE REPORT"}</div>
