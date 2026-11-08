@@ -11,7 +11,6 @@ import { ADAPTERS, EXPANSION_TYPES, readUpload } from "@/lib/mindprint/adapters"
 import { extractEvidence } from "@/lib/mindprint/extract";
 import { autofillTargetKey, mergeAutofillText, mergeAutomaticExpansions, mergeResearchSources, type AutofillText } from "@/lib/mindprint/source-refresh";
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
-import { linkedInAutoResearchUrl } from "@/lib/mindprint/scan-auto-research";
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
@@ -81,9 +80,6 @@ function Scan() {
   const retrieveCandidate = useServerFn(fetchPublicCandidateText);
   const lookupPublicPhoto = useServerFn(findLinkedInPhoto);
   const [filling, setFilling] = useState(false);
-  const [automaticResearch, setAutomaticResearch] = useState<{ url: string; delay: number } | null>(null);
-  const lastAutoResearchUrl = useRef<string | null>(null);
-  const researchRequestSequence = useRef(0);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoSource, setPhotoSource] = useState<"linkedin_public" | "uploaded" | null>(null);
@@ -175,34 +171,11 @@ function Scan() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not read that image."); }
   }
 
-  function updateLinkedInInput(next: string, pasted = false) {
-    if (next !== url) {
-      // Ignore responses from an earlier profile if the visitor edits the URL
-      // while the public research provider is still processing.
-      researchRequestSequence.current += 1;
-      setFilling(false);
-    }
-    setUrl(next);
-    const validLink = linkedInAutoResearchUrl(next);
-    if (!validLink) {
-      lastAutoResearchUrl.current = null;
-      setAutomaticResearch(null);
-      return;
-    }
-    setAutomaticResearch({ url: validLink, delay: pasted ? 75 : 900 });
-  }
-
   async function runAutofill(target = url) {
-    const targetUrl = linkedInAutoResearchUrl(target) ?? target.trim();
-    if (!linkedInAutoResearchUrl(targetUrl) && name.trim().split(/\s+/).length < 2) {
-      toast.error("Paste a LinkedIn profile URL or enter the person’s full name."); return;
-    }
-    const requestId = ++researchRequestSequence.current;
-    lastAutoResearchUrl.current = linkedInAutoResearchUrl(targetUrl);
+    if (!/linkedin\.com\/in\//i.test(target) && name.trim().split(/\s+/).length < 2) { toast.error("Paste a LinkedIn profile URL or enter the person’s full name."); return; }
     setFilling(true); setFilled(null);
     try {
-      const r = await autofill({ data: { url: targetUrl, name: name.trim(), company: company.trim() } });
-      if (requestId !== researchRequestSequence.current) return;
+      const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim() } });
       setFilled(r);
       if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
       if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
@@ -219,27 +192,9 @@ function Scan() {
       lastSuccessfulAutofillTarget.current = sourceKey;
       if (!r.sources.length) toast.info("No strongly corroborated readable source found. You can add a known page or profile text.");
       else toast.success(r.sources.length + " corroborated source(s) added automatically. Ready to analyze.");
-    } catch {
-      if (requestId === researchRequestSequence.current)
-        toast.error("Autofill failed. Try again or paste the profile text.");
-    } finally {
-      if (requestId === researchRequestSequence.current) setFilling(false);
-    }
+    } catch { toast.error("Autofill failed. Try again or paste the profile text."); }
+    finally { setFilling(false); }
   }
-
-  // Android clipboard insertion, browser autofill and ordinary typing may
-  // produce only input/change events, not an onPaste event. Debounce these
-  // edits and automatically research a complete profile URL once.
-  useEffect(() => {
-    if (!automaticResearch || lastAutoResearchUrl.current === automaticResearch.url) return;
-    const timer = window.setTimeout(() => {
-      if (lastAutoResearchUrl.current === automaticResearch.url) return;
-      void runAutofill(automaticResearch.url);
-    }, automaticResearch.delay);
-    return () => window.clearTimeout(timer);
-    // Intentionally driven only by the user's URL edit, not other form fields.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [automaticResearch]);
 
   const dup = duplicateOf(name, url, all);
   const hasContent = !!(profile.trim() || posts.trim() || uploads.length || expansions.some((e) => e.text.trim()));
@@ -436,7 +391,7 @@ function Scan() {
         <div className="space-y-6 xl:col-span-2">
           <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => updateLinkedInInput(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (linkedInAutoResearchUrl(pasted)) { e.preventDefault(); updateLinkedInInput(pasted, true); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
+              <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!filling) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
               <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
