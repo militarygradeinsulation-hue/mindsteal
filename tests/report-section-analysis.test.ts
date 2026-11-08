@@ -32,9 +32,12 @@ describe("section-specific reader and chart logic", () => {
       "Published messages show a preference for clear examples and written context.",
       "A professional interview describes asking for specific definitions before starting work.",
     ]);
-    expect(result.chart.kind).toBe("claims");
+    expect(result.chart.kind).toBe("signals");
     expect(result.chart.points.every(x => x.context.length > 20)).toBe(true);
     expect(result.chart.points[0].label).toContain("Published");
+    expect(analyzeReportSection("Thinking Architecture", ["Thinking patterns emphasize comparing options before making decisions."]).chart.kind).toBe("mindmap");
+    expect(analyzeReportSection("Decision Architecture", ["Decision processes appear to ask for written context and proof."]).chart.kind).toBe("decision");
+    expect(analyzeReportSection("Trust Architecture", ["Trust statements emphasize visible examples and clear outcomes."]).chart.kind).toBe("proof");
   });
   it("simplifies the clicked section and keeps its uncertainty visible", () => {
     const result = analyzeReportSection("Executive summary", [
