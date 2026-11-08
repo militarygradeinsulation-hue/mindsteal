@@ -280,6 +280,36 @@ Example Company
     expect(result.error).toBeUndefined();
   });
 
+  it("recovers Nidal Hamida when primary indexed lookup is empty but Firecrawl finds the exact URL", async () => {
+    vi.stubEnv("LINKEDIN_PROFILE_ENRICHMENT", "off");
+    const target = "https://www.linkedin.com/in/nidalhamida";
+    vi.mocked(discoverLinkedInFootprint).mockResolvedValueOnce({
+      hits: [], requests: 6, provider: "firecrawl",
+    });
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      calls.push(endpoint);
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
+      const payload = JSON.parse(String(init?.body));
+      expect(payload.query).toContain("linkedin.com/in/nidalhamida");
+      expect(payload.scrapeOptions).toBeUndefined();
+      return response({ success: true, data: { web: [
+        { url: "https://www.linkedin.com/in/someoneelse", title: "Nidal Hamida, AIA - Another Profile" },
+        { url: target, title: "Nidal Hamida, AIA - Founder of Hamida Architects | LinkedIn",
+          description: "Nidal Hamida is a registered architect and founder of Hamida Architects." },
+      ] } });
+    }));
+    const result = await runPublicSourceEnrichment(target);
+    expect(result.ok).toBe(true);
+    expect(result.error).toBeUndefined();
+    expect(result.name).toBe("Nidal Hamida");
+    expect(result.sources.some(source => source.url === target)).toBe(true);
+    expect(result.sources.some(source => source.url.endsWith("/someoneelse"))).toBe(false);
+    expect(result.researchStats?.queries).toBe(7);
+    expect(discoverProfessionalSources).toHaveBeenCalled();
+    expect(calls).toEqual(["https://api.firecrawl.dev/v2/search"]);
+  });
+
   it("uses only an exact Firecrawl profile hit when direct retrieval has no identity", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
     vi.mocked(discoverLinkedInFootprint).mockResolvedValueOnce({
