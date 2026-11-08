@@ -18,7 +18,7 @@ with sync_playwright() as p:
         area.screenshot(path=str(out / (section + "-desktop.png")))
         if section == "conversion":
             assert area.locator("svg").get_attribute("aria-label") == "Horizontal bar chart of stated percentages"
-            assert "100%" in area.locator("svg").inner_text()
+            assert "100%" in area.locator("svg").text_content()
         if section == "narrative":
             assert area.locator("svg path").count() > 0
             area.locator("svg g[role=button]").nth(1).click()
