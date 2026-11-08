@@ -49,7 +49,7 @@ export function selectCompetitiveEvidence(company: string, hits: PublicResearchH
     // a fabricated relation (e.g. a banking page mentioning Acme in passing).
     const segments = [
       hit.title || "", hit.description || "",
-      ...(hit.markdown || "").slice(0, 6000).split(/[.!?\\n]+/).slice(0, 30),
+      ...(hit.markdown || "").slice(0, 6000).split(/[.!?\n]+/).slice(0, 30),
     ];
     if (!segments.some(part => competitiveLanguage.test(part) &&
       aliases.some(alias => includesName(part, alias)))) return [];
