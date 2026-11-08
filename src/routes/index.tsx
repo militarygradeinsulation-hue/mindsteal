@@ -4,6 +4,9 @@ import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { QualificationCheck } from "@/components/mp/qualification-check";
 import { HomepageBrain } from "@/components/mp/homepage-brain";
+import HalftoneWordmarkFooter from "@/components/ui/halftone-wordmark-footer";
+import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
+import LiquidMetalShader from "@/components/ui/liquid-metal-shader";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.functions";
 
@@ -208,9 +211,7 @@ function Landing() {
             <p className="mt-3 max-w-4xl text-xs leading-5 text-white/60">The 50% productivity improvement and fee-offset promise are proposed performance targets, not independently verified results. Any binding guarantee requires an agreed baseline, measurement method, scope and written terms.</p>
           </div>
           <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
-              See if you qualify <ArrowDown size={16} aria-hidden="true" />
-            </a>
+            <LiquidMetalButton href="#qualification-rules-heading" label="See if you qualify" className="w-full sm:w-auto" icon={<ArrowDown size={16} aria-hidden="true" />}/>
             <p className="max-w-lg text-sm leading-6 text-white/75">Most companies can name their competition. Few can show where the advantage actually sits. We are evaluating companies ready to act, not collecting demo requests.</p>
           </div>
         </section>
@@ -240,7 +241,7 @@ function Landing() {
               <h3 className="text-xl font-semibold leading-snug text-white">I can find out why and tell you how to fix it.</h3>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Evidence you can examine and verify, not another sales pitch.</p>
             </div>
-            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See if you qualify <ArrowRight size={15} aria-hidden="true" /></a>
+            <LiquidMetalButton href="#qualification-rules-heading" label="See if you qualify" />
           </div>
         </section>
 
@@ -250,6 +251,14 @@ function Landing() {
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#e6ad86]">Real intelligence. Two sides of the same decision.</p>
             <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See what I find about the business and the people behind it.</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-white/70">Start with the company: where revenue, processes and positioning may be leaking. Then see the person: how communication, decisions and professional patterns inform your approach. Open an example below.</p>
+          </div>
+          <div className="relative mb-6 isolate overflow-hidden rounded-2xl border border-[#d39266]/35 bg-[#0c1018] px-5 py-8 shadow-[0_20px_70px_rgba(0,0,0,.4)] sm:px-8 sm:py-10">
+            <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#080b13" metalColor="#815b55" highlightColor="#f2c8a6" speed={0.24} pixelRatio={1} className="pointer-events-none absolute inset-0 -z-10 opacity-45"/>
+            <div className="relative z-10 max-w-3xl">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-[#e6ad86]">Intelligence, connected.</p>
+              <h3 className="mt-3 text-xl font-semibold leading-snug text-white sm:text-3xl">Know the company. Understand the decision-maker. Find the friction.</h3>
+              <p className="mt-3 text-sm leading-6 text-white/75">Two different kinds of intelligence, one evidence-first view. Explore a real Golden Report and then open a Mindprint.</p>
+            </div>
           </div>
           <div className="rounded-2xl border border-white/15 bg-[#0c1018]/80 p-3 sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -340,7 +349,7 @@ function Landing() {
             <div className="shrink-0 font-mono text-3xl font-bold text-white sm:text-4xl">$5,000</div>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-11 items-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See if you qualify <ArrowRight size={15}/></a>
+            <LiquidMetalButton href="#qualification-rules-heading" label="See if you qualify" />
             <span className="text-xs text-white/55">Package prices as listed. Confirm scope and deliverables before purchase.</span>
           </div>
         </section>
@@ -409,6 +418,7 @@ function Landing() {
           </div>
         </div>
       </footer>
+      <HalftoneWordmarkFooter wordmark="mindprint" label="MINDPRINT / AETHERIS" meta="Evidence first · No pitch · Just proof" preset="night" palette={{background:"#07090e",ink:"#eadfd2",warm:"#e6ad86"}} dotGap={5.5} radius={72} crop={0.18} grain={0.26} height="clamp(340px,39vw,510px)" className="border-t border-[#d39266]/30"/>
     </div>
   );
 }
