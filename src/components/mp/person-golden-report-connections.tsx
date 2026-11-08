@@ -4,7 +4,7 @@ import { normalizeGoldenJson, normalizeGoldenText, nextGoldenVersion } from "@/l
 import { readGoldenReportPdf } from "@/lib/mindprint/golden-pdf-reader";
 import { runLeakReasoning } from "@/lib/mindprint/leak-reasoning";
 import { LeakReasoningDashboard } from "@/components/mp/leak-reasoning-dashboard";
-import { setState, uid, useStore } from "@/lib/mindprint/store";
+import { getState, refreshStoreFromCloud, setState, uid, useStore } from "@/lib/mindprint/store";
 import type { Mindprint, CompanyGoldenReport, CompanyWorkspace } from "@/lib/mindprint/types";
 
 const FILE_TYPES = /\.(pdf|json|txt|md)$/i;
@@ -82,20 +82,46 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
     .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id))
     .map(report => ({ w, r: report })));
   const [reasoningOpen, setReasoningOpen] = useState(false);
+  const [reasoningBusy, setReasoningBusy] = useState(false);
+  const [reasoning, setReasoning] = useState<ReturnType<typeof runLeakReasoning>>([]);
+  const [lastSynced, setLastSynced] = useState<string | null>(null);
+  const [syncedFromCloud, setSyncedFromCloud] = useState(false);
   const [runCount, setRunCount] = useState(0);
-  const reasoning = reasoningOpen && runCount > 0
-    ? runLeakReasoning(mp, linked.map(({ r }) => r))
-    : [];
+  async function refreshLeakReasoning() {
+    if (reasoningBusy || busy) return;
+    setReasoningBusy(true);
+    try {
+      const cloudSynced = await refreshStoreFromCloud();
+      const latest = getState();
+      const profile = latest.mindprints.find(person => person.id === mp.id) ?? mp;
+      const reports = latest.companyWorkspaces
+        .filter(w => !w.deletedAt)
+        .flatMap(w => w.goldenReports || [])
+        .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id));
+      const findings = runLeakReasoning(profile, reports);
+      setReasoning(findings);
+      setSyncedFromCloud(cloudSynced);
+      setLastSynced(new Date().toLocaleString());
+      setRunCount(n => n + 1);
+      setReasoningOpen(true);
+      if (!cloudSynced) toast.info("Cloud sync unavailable. Reasoning rebuilt from your latest local saved reports and Mindprint.");
+      else toast.success("Leak Reasoning refreshed with the latest synced profile and reports.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to refresh Leak Reasoning.");
+    } finally {
+      setReasoningBusy(false);
+    }
+  }
 
   return <section className="mt-6 space-y-3 border border-line p-4" aria-label="Golden Report connections">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-lg">Golden Reports linked to {mp.subject.name}</h2>
         <p className="text-sm text-fg-muted">{linked.length} attached reports · Profile analyst context updates automatically after upload</p>
       </div>
-      <button type="button" disabled={linked.length === 0 || busy}
-        onClick={() => { setReasoningOpen(true); setRunCount(n => n + 1); }}
+      <button type="button" disabled={linked.length === 0 || busy || reasoningBusy}
+        onClick={() => void refreshLeakReasoning()}
         className="min-h-10 border border-amber px-3 py-2 text-sm font-semibold text-amber disabled:opacity-50">
-        Run Leak Reasoning
+        {reasoningBusy ? "Syncing sources…" : reasoningOpen ? "Sync & Run Again" : "Run Leak Reasoning"}
       </button>
     </div>
     <label className="inline-flex cursor-pointer items-center border border-line px-3 py-2 text-sm focus-within:border-amber">
@@ -117,6 +143,6 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
         </article>)}
       </div>
     </details>
-    {reasoningOpen && <LeakReasoningDashboard items={reasoning} onClose={() => setReasoningOpen(false)} />}
+    {reasoningOpen && <><p role="status" className="text-xs text-fg-muted">Run {runCount} · {syncedFromCloud ? "Cloud vault synchronized" : "Local data refreshed"} · {lastSynced ?? "Not run"} · {reasoning.length} issues analyzed</p><LeakReasoningDashboard key={mp.id + ":" + runCount} items={reasoning} onClose={() => setReasoningOpen(false)} /></> }
   </section>;
 }
