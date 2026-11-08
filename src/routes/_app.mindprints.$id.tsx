@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
+import { normalizeLinkedIn } from "@/lib/mindprint/public-report";
+import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { PersonAssistant } from "@/components/mp/person-assistant";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
@@ -158,18 +160,22 @@ function Profile() {
         const merged = mergeResearchSources(current.sources, current.evidence, extracted);
         added = merged.added;
         refreshed = merged.refreshed;
-        if (!added && !refreshed && !result.dossier) return current;
+        if (!added && !refreshed && !result.dossier &&
+          !result.competitiveLandscape?.competitors.length) return current;
         return {
           ...current,
           sources: merged.sources,
           evidence: merged.evidence,
           dossier: mergeDossierBackground(current.dossier, result.dossier, { previousSubject: current.subject, incomingSubject: mp.subject }),
+          competitiveLandscape: result.competitiveLandscape && result.competitiveLandscape.company.toLowerCase() === current.subject.company.toLowerCase() &&
+            result.competitiveLandscape.competitors.length >= (current.competitiveLandscape?.competitors.length ?? 0)
+            ? result.competitiveLandscape : current.competitiveLandscape,
           updatedAt: new Date().toISOString(),
           snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
         };
       });
       if (targetChanged) { toast.info("The saved person changed during research. Run research again for the current person."); return; }
-      if (!added && !refreshed && !result.dossier) {
+      if (!added && !refreshed && !result.dossier && !result.competitiveLandscape?.competitors.length) {
         toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;
       }
@@ -214,10 +220,21 @@ function Profile() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-[28px] leading-tight sm:text-4xl">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
+            {normalizeLinkedIn(mp.subject.linkedinUrl || "") &&
+              <a href={normalizeLinkedIn(mp.subject.linkedinUrl || "")!} target="_blank" rel="noopener noreferrer"
+                className="mt-2 block break-all font-mono text-xs text-amber underline underline-offset-4">
+                LinkedIn: {normalizeLinkedIn(mp.subject.linkedinUrl || "")}
+              </a>}
             <p className="mt-2 max-w-3xl break-words text-[15px] leading-6 text-fg-muted">{mp.subject.headline}</p>
+            {mp.competitiveLandscape?.company.toLowerCase() === mp.subject.company.toLowerCase() &&
+              mp.competitiveLandscape.companyWebsiteUrl?.startsWith("https://") &&
+              <a href={mp.competitiveLandscape.companyWebsiteUrl} target="_blank" rel="noreferrer noopener"
+                className="mt-2 block break-all font-mono text-xs text-amber underline underline-offset-4">
+                Current company website: {mp.competitiveLandscape.companyWebsiteUrl}
+              </a>}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs leading-5 text-fg-dim">
               <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="break-words hover:text-amber">{mp.subject.company}</Link>
-              {mp.subject.linkedinUrl && <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer" className="hover:text-amber">LinkedIn reference</a>}
+              
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -228,6 +245,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} />
         <SellToThemPanel mp={mp} model={m} />
         <MessageIntelligencePanel mp={mp} model={m} />
         <LinkedInConversationPanel mp={mp} model={m} />

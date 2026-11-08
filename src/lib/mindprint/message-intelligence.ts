@@ -26,11 +26,17 @@ export function buildMessageIntelligence(mp:Mindprint, strategy:SalesStrategy):M
   const systemicCause="The visible symptom may be a marketing, software or staffing issue. The underlying failure can sit between decisions, ownership and handoffs. Investigate the chain before assigning blame.";
   const failedSolutions="More content, another tool or more activity can leave the underlying handoff unchanged. These are possible failure modes, not claims about what this organization has already tried.";
   const authority="Aetheris starts with the evidence: map the process, isolate the break, establish a baseline and verify whether a proposed fix changes the outcome.";
-  const positioning=`Business friction diagnostics for ${segment.audience}.`;
-  const core=`Most companies don't have an activity problem. They have a problem connecting the activity to an outcome.\n\n${problem}\n\n${systemicCause}\n\n${failedSolutions}\n\n${authority}\n\nFind the friction first.`;
-  const direct=`Most companies try to fix the symptom before they trace the process. That's backwards.\n\n${problem}\n\nI investigate where the decision, information or handoff breaks down. If the evidence doesn't support the assumption, we don't pretend it does.\n\nJoseph Toney | Aetheris`;
+  const rivals = mp.competitiveLandscape?.company.toLowerCase() === mp.subject.company.toLowerCase()
+    ? mp.competitiveLandscape.competitors : [];
+  const rivalProof = rivals.length
+    ? `Public comparison sources name ${rivals.map(r => r.name).join(", ")} as market competitors. This is a research shortlist, not proof of lost revenue or market share.`
+    : "The three-company competitor shortlist has not been established from sufficient sources.";
+  const qualification = "We are evaluating a small number of partners with decision authority and the ability to act on verified findings. We do not sell another demo. We prove the intelligence first.";
+  const positioning=`Proof-first competitive intelligence and business friction diagnostics for ${segment.audience}. Qualify the operator, not just the opportunity.`;
+  const core=`Most businesses think they know their competition. Few have actually mapped it.\n\n${rivalProof}\n\n${problem}\n\n${authority}\n\n${qualification}\n\nYou verify the work. If the evidence doesn't impress you, we stop. No pitch. Just proof.`;
+  const direct=`Most companies can name their competition. Very few can show where an advantage is actually supported by evidence.\n\n${rivalProof}\n\n${problem}\n\nI will show you what the research supports. You verify it. If you're a decision-maker ready to act, we can discuss a limited partnership. Otherwise we stop right there.\n\nJoseph Toney | Aetheris`;
   const article=`# More content won't fix a broken decision chain\n\n${core}\n\n## What to verify\nMap the handoff. Identify who owns the next action. Establish the baseline. Look for repeated delays, rework or missed follow-through. Do not assign a dollar loss until the records support it.\n\n## What changes\nA specific operating problem, a named owner and a measurable next step beat another round of generic activity.\n\n${positioning}`;
-  const script=`Opening: Most companies don't need another campaign. They need to understand why the last one didn't produce the outcome they expected.\n\nThe problem: ${problem}\n\nThe mistaken fix: ${failedSolutions}\n\nThe deeper issue: ${systemicCause}\n\nMy approach: ${authority}\n\nClose: Find the friction first. Don't spend money fixing a symptom you haven't diagnosed.`;
+  const script=`Opening: Most companies don't need another campaign. They need to understand why the last one didn't produce the outcome they expected.\n\nThe problem: ${problem}\n\nThe mistaken fix: ${failedSolutions}\n\nThe deeper issue: ${systemicCause}\n\nMy approach: ${authority}\n\nClose: We qualify partners, not demo requests. If the research withstands scrutiny and you can act, we discuss fit.`;
   return {
     problem,systemicCause,failedSolutions,authority,positioning,
     evidenceStatus:finding?"Linked report marks a finding verified; source review required before publishing.":"Research hypothesis only. No company-specific loss, intent or urgency has been established.",

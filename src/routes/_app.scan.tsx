@@ -15,7 +15,8 @@ import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/doss
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
-import { autoResearchPerson, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
+import { autoResearchPerson, researchCompanyCompetitors, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
+import { usableCompany } from "@/lib/mindprint/research-attribution";
 import { selectScanDocuments } from "@/lib/mindprint/scan-document-selection";
 import { processPortrait } from "@/lib/mindprint/portrait";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
@@ -208,6 +209,7 @@ function Scan() {
     }
   }
 
+  const researchCompetitors = useServerFn(researchCompanyCompetitors);
   async function run() {
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
@@ -238,6 +240,14 @@ function Scan() {
     const msgs = results.map(r => r.message).filter(Boolean);
     const { selected: used, discovered, deferred } = selectScanDocuments(results, uploads.length, depth);
     if (!used.length) { setRunning(false); toast.error("No readable content. Add a source before analyzing."); return; }
+    // A manual scan bypasses Autofill. Research its supplied employer rather
+    // than silently saving a person with no company-market coverage.
+    const companyName = company.trim();
+    const competitiveLandscape = filled?.competitiveLandscape?.company.toLowerCase() === companyName.toLowerCase()
+      ? filled.competitiveLandscape
+      : usableCompany(companyName)
+        ? await researchCompetitors({ data: { company: companyName } }).catch(() => undefined)
+        : undefined;
     const evidence = extractEvidence(used);
     const lines = [
       `${used.length} of ${discovered} readable text source(s) accepted${deferred ? ` (${deferred} deferred)` : ""}.`,
@@ -282,6 +292,9 @@ function Scan() {
         const refreshed = mergeResearchSources(m.sources, m.evidence, used);
         const merged = { ...m, subject: { ...subject, name: name.trim() || m.subject.name, role: role.trim() || m.subject.role, company: company.trim() || m.subject.company },
           dossier: mergeDossierBackground(m.dossier, filled?.dossier, { previousSubject: m.subject, incomingSubject: { name, linkedinUrl: url } }),
+          competitiveLandscape: competitiveLandscape && competitiveLandscape.company.toLowerCase() === (company.trim() || m.subject.company).toLowerCase()
+            ? competitiveLandscape
+            : (companyName.toLowerCase() === m.subject.company.toLowerCase() ? m.competitiveLandscape : undefined),
           sources: refreshed.sources, evidence: refreshed.evidence, updatedAt: new Date().toISOString() };
         const snap = { id: uid("snap"), date: m.updatedAt, ...snapshotOf(m, buildModel(m)) };
         return { ...merged, snapshots: [...m.snapshots, snap] };
@@ -292,7 +305,7 @@ function Scan() {
       const mp: Mindprint = {
         id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) },
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
-        dossier: filled?.dossier ?? undefined, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
+        dossier: filled?.dossier ?? undefined, competitiveLandscape, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
       setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
       audit("Created Mindprint", mp.subject.name);

@@ -4,8 +4,12 @@
  * Resend email delivery, and bearer-protected HTML report.
  */
 import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
+import { discoverCompetitiveLandscape, unavailableCompetitiveLandscape } from "./competitor-research.server";
+import { createPublicResearchProviderState } from "./public-research-provider.server";
+import { usableCompany } from "./research-attribution";
 import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
 import { paidAskReportUrl } from "./report-chat-context";
 import { paidTierLabel, paidTierPrice, packPaidReports, renderIntelAppendix, tierForPaidStripeSession, unpackPaidReport, PAID_MINDPRINT_PRICES } from "./public-paid-tiers";
@@ -181,6 +185,19 @@ export async function publicScan(request: Request): Promise<Response> {
     let result: AutofillResult;
     if (suppliedText) {
       result = fallbackFromText(url || "", suppliedText);
+      // User-provided identity is never automatically treated as verified
+      // professional evidence. Company competition is researched separately.
+      const claimedEmployer = usableCompany(leadCompany) ? leadCompany : result.company;
+      if (usableCompany(claimedEmployer)) {
+        result.company = claimedEmployer;
+        try {
+          result.competitiveLandscape = await discoverCompetitiveLandscape(claimedEmployer, createPublicResearchProviderState());
+        } catch {
+          result.competitiveLandscape = unavailableCompetitiveLandscape(claimedEmployer);
+        }
+      } else {
+        result.competitiveLandscape = unavailableCompetitiveLandscape("", "company_unresolved");
+      }
     } else {
       try {
         const found = await runPublicSourceEnrichment(url!, { name: leadName, company: leadCompany });
@@ -194,12 +211,15 @@ export async function publicScan(request: Request): Promise<Response> {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const report = createPublicReport(id, url || "", result, now);
+    // Supabase JSON columns accept serialized objects; nested typed research
+    // interfaces are converted to their actual JSON representation first.
+    const previewJson: Json = JSON.parse(JSON.stringify(report.preview));
     const intelligence = expandPublicMindprint(url || "", result, now);
     if (leadId) {
       const leadUpdate = await supabaseAdmin.from("mindprint_public_leads").update({
         updated_at: now,
         scan_status: report.preview.unlockEligible ? "completed" : "limited",
-        scan_preview: report.preview,
+        scan_preview: previewJson,
         source_count: report.preview.sourceCount,
       }).eq("id", leadId);
       if (leadUpdate.error) console.error("mindprint lead result update", leadUpdate.error);
@@ -242,7 +262,7 @@ export async function publicScan(request: Request): Promise<Response> {
       });
     }
     const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
-      id, linkedin_url: url || "user-provided-contact:" + await digest(suppliedText), preview: report.preview, report_html: packPaidReports(report.html, report.html + renderIntelAppendix(intelligence)),
+      id, linkedin_url: url || "user-provided-contact:" + await digest(suppliedText), preview: previewJson, report_html: packPaidReports(report.html, report.html + renderIntelAppendix(intelligence)),
       status: "preview", expires_at: new Date(Date.now() + PREVIEW_EXPIRY_HOURS * 3600_000).toISOString(),
     });
     if (stored.error) {
