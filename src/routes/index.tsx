@@ -221,7 +221,7 @@ function Landing() {
         <section aria-labelledby="qualification-rules-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">Rules to qualify first</p>
           <h2 id="qualification-rules-heading" className="mt-2 max-w-4xl text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">Three requirements. No exceptions to the process.</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">I am looking for companies that have the resources, working systems and willingness to confront what is not working.</p>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">I am looking for companies that have the resources, working systems and willingness to confront what is not working. Only a few are truly willing to pay the price for what it takes.</p>
           <QualificationCheck />
         </section>
 

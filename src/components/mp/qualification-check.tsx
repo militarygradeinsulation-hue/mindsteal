@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { submitQualifiedInterest } from "@/lib/mindprint/qualification.functions";
 
 const requirements = [
-  { title: "$5M to $25M in revenue", description: "A company that can write the checks and act on what we find." },
-  { title: "Active CRM, sales and marketing", description: "You have a CRM and active sales and marketing operations. There must be a real system to investigate." },
-  { title: "Trust issues with agencies and consultants", description: "You are tired of promises without evidence and want to verify the findings yourself." },
+  { title: "$5M to $25M in revenue", description: "A company that can write the checks and act on what we find.", noTitle: "Do you want help getting there?", noMessage: "Only a few are truly willing to pay the price for what it takes." },
+  { title: "Active CRM, sales and marketing", description: "You have a CRM and active sales and marketing operations. There must be a real system to investigate.", noTitle: "Why not?", noMessage: "Not using a CRM is a terrible decision." },
+  { title: "Trust issues with agencies and consultants", description: "You are tired of promises without evidence and want to verify the findings yourself.", noTitle: "Denial is a terrible thing.", noMessage: "We’re not interested." },
 ] as const;
 
 export function QualificationCheck() {
   const [answers, setAnswers] = useState<(boolean | null)[]>([null, null, null]);
-  const [showDenial, setShowDenial] = useState(false);
+  const [deniedRequirement, setDeniedRequirement] = useState<number | null>(null);
+  const denial = deniedRequirement === null ? null : requirements[deniedRequirement];
   const [fullName, setFullName] = useState("");
   const [company, setCompany] = useState("");
   const [email, setEmail] = useState("");
@@ -27,11 +29,11 @@ export function QualificationCheck() {
 
   function answer(index: number, yes: boolean) {
     setAnswers(current => current.map((item, i) => i === index ? yes : item));
-    if (!yes) setShowDenial(true);
+    if (!yes) setDeniedRequirement(index);
   }
   function tryAgain() {
     setAnswers([null, null, null]);
-    setShowDenial(false);
+    setDeniedRequirement(null);
     setSubmitted(false);
     setError("");
   }
@@ -85,12 +87,12 @@ export function QualificationCheck() {
       </>}
     </div>}
     <p className="mt-4 text-xs leading-5 text-white/55">One free look at the report previews before deciding on a paid intelligence package.</p>
-    {showDenial && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-labelledby="qualification-denial-title">
-      <div className="w-full max-w-md rounded-2xl border border-[#d39266]/60 bg-[#151923] p-6 text-center shadow-2xl sm:p-8">
-        <h3 id="qualification-denial-title" className="text-2xl font-bold text-white">Denial isn’t a pretty look.</h3>
-        <p className="mt-4 text-lg font-semibold text-white/85">We’re not interested.</p>
+    <Dialog open={denial !== null} onOpenChange={open => { if (!open) setDeniedRequirement(null); }}>
+      <DialogContent className="w-full max-w-md rounded-2xl border border-[#d39266]/60 bg-[#151923] p-6 text-center shadow-2xl sm:p-8">
+        <DialogTitle className="text-2xl font-bold text-white">{denial?.noTitle}</DialogTitle>
+        <DialogDescription className="mt-4 text-lg font-semibold text-white/85">{denial?.noMessage}</DialogDescription>
         <button type="button" onClick={tryAgain} className="mp-glass-primary mt-7 inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 text-sm font-bold"><RotateCcw size={16} /> Try again?</button>
-      </div>
-    </div>}
+      </DialogContent>
+    </Dialog>
   </div>;
 }
