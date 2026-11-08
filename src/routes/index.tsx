@@ -142,7 +142,9 @@ function Landing() {
   }, [allowHeroMotion, heroVideoFailed]);
 
   return (
-    <div className="mp-glass-site min-h-screen text-white">
+    <div className="mp-glass-site relative isolate min-h-screen text-white">
+      <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#05070b" metalColor="#171c29" highlightColor="#5a4b45" distortion={0.75} scale={0.85} speed={0.24} pixelRatio={1} className="mp-ambient-metal fixed inset-0 z-0 h-[100dvh] w-full opacity-55" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-black/55 via-transparent to-black/65" />
       <header className="mp-glass-header sticky top-0 z-40 border-b backdrop-blur-md">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-2 px-3 py-3 md:gap-5 md:px-5">
           <Logo />
@@ -253,8 +255,7 @@ function Landing() {
             <p className="mt-2 max-w-3xl text-sm leading-6 text-white/70">Start with the company: where revenue, processes and positioning may be leaking. Then see the person: how communication, decisions and professional patterns inform your approach. Open an example below.</p>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-[#e6ad86]/90">Research, not résumé optimization: review the sources, prepare more relevant sales conversations and challenge assumptions before making a business decision.</p>
           </div>
-          <div className="relative mb-6 isolate overflow-hidden rounded-2xl border border-[#d39266]/35 bg-[#0c1018] px-5 py-8 shadow-[0_20px_70px_rgba(0,0,0,.4)] sm:px-8 sm:py-10">
-            <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#080b13" metalColor="#815b55" highlightColor="#f2c8a6" speed={0.24} pixelRatio={1} className="pointer-events-none absolute inset-0 -z-10 opacity-45"/>
+          <div className="relative mb-6 px-1 py-6 sm:px-4 sm:py-10">
             <div className="relative z-10 max-w-3xl">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-[#e6ad86]">Intelligence, connected.</p>
               <h3 className="mt-3 text-xl font-semibold leading-snug text-white sm:text-3xl">Know the company. Understand the decision-maker. Find the friction.</h3>
