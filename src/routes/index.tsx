@@ -156,6 +156,29 @@ function Landing() {
           </div>
         </section>
 
+        <section aria-labelledby="business-friction-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">The problems hiding in plain sight</p>
+          <h2 id="business-friction-heading" className="mt-2 max-w-4xl text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">Your team is losing opportunities it doesn't even see.</h2>
+          <div className="mt-7 grid gap-4 md:grid-cols-3">
+            {[
+              { label: "Sales", headline: "Your sales team doesn't understand the person they're selling to.", detail: "They don't know what matters to the buyer or how to reach them faster." },
+              { label: "Leadership", headline: "Your leaders don't understand why competitors keep winning.", detail: "They're making decisions without a clear picture of the competition or the reasons behind lost deals." },
+              { label: "Marketing", headline: "Your marketing team can't see the rookie mistakes damaging your brand.", detail: "Messaging, positioning and conversion problems stay invisible when nobody examines the evidence." },
+            ].map((item, index) => <article key={item.label} className="mp-glass-card flex flex-col p-5 sm:p-6">
+              <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#dce8f7]">{String(index + 1).padStart(2, "0")} / {item.label}</span>
+              <h3 className="mt-4 text-lg font-semibold leading-snug text-white">{item.headline}</h3>
+              <p className="mt-3 text-sm leading-6 text-white/70">{item.detail}</p>
+            </article>)}
+          </div>
+          <div className="mt-6 flex flex-col gap-4 rounded-xl border border-[#d39266]/40 bg-[#d39266]/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div>
+              <h3 className="text-xl font-semibold leading-snug text-white">I can find out why and show you how to fix it.</h3>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Not another agency pitch. Evidence-backed business, buyer and competitor intelligence you can challenge and verify.</p>
+            </div>
+            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See the evidence <ArrowRight size={15} aria-hidden="true" /></a>
+          </div>
+        </section>
+
         <section aria-labelledby="proof-steps-heading" className="mp-glass-section border-b px-4 py-9 sm:px-6 md:px-8 md:py-14">
           <div className="mb-6">
             <p className="mp-glass-eyebrow font-mono text-[11px] font-semibold uppercase tracking-[.17em]">How it works</p>
