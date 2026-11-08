@@ -67,7 +67,7 @@ const goldenReportExamples = [
     name: "Stay Dry Roofing",
     sector: "Roofing / Home Services",
     date: "October 29, 2026",
-    pages: 75,
+    pages: 21,
     exposure: "$865,835–$1,862,291",
     findings: 18,
     keyIssue: "Lead capture, search visibility and proof are not working together.",
@@ -143,7 +143,7 @@ function Landing() {
 
   return (
     <div className="mp-glass-site relative isolate min-h-screen text-white">
-      <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#05070b" metalColor="#171c29" highlightColor="#5a4b45" distortion={0.75} scale={0.85} speed={0.24} pixelRatio={1} className="mp-ambient-metal fixed inset-0 z-0 h-[100dvh] w-full opacity-55" />
+      <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#05070b" metalColor="#171c29" highlightColor="#5a4b45" distortion={0.75} scale={0.85} speed={0.24} pixelRatio={1} className="mp-ambient-metal pointer-events-none fixed inset-0 z-0 h-[100dvh] w-full opacity-70" />
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-black/55 via-transparent to-black/65" />
       <header className="mp-glass-header sticky top-0 z-40 border-b backdrop-blur-md">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-2 px-3 py-3 md:gap-5 md:px-5">
@@ -166,7 +166,7 @@ function Landing() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1240px]">
+      <main className="relative z-10 mx-auto max-w-[1240px]">
         <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
           <h1 className="sr-only">Most companies think they know their competition. Few have mapped it. Mindprint is selecting serious partners for proof-first competitive intelligence.</h1>
           <a href="#qualification-rules-heading" aria-label="See if you qualify. Go to the three qualification requirements." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
@@ -262,7 +262,7 @@ function Landing() {
               <p className="mt-3 text-sm leading-6 text-white/75">Two different kinds of intelligence, one evidence-first view. Explore a real Golden Report and then open a Mindprint.</p>
             </div>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-[#0c1018]/80 p-3 sm:p-5">
+          <div className="rounded-2xl border border-white/15 bg-[#0c1018]/65 p-3 backdrop-blur-md sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-[#e6ad86]">01 / Business intelligence</p>
@@ -356,7 +356,7 @@ function Landing() {
           </div>
         </section>
       </main>
-      <footer aria-label="Owner and professional links" className="mp-glass-footer border-t px-4 py-8 text-white sm:px-6 md:py-10">
+      <footer aria-label="Owner and professional links" className="mp-glass-footer relative z-10 border-t px-4 py-8 text-white sm:px-6 md:py-10">
         <div className="mx-auto flex max-w-[1240px] flex-col justify-between gap-6 md:flex-row md:items-center">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#dce8f7]">Owner</p>
@@ -420,7 +420,7 @@ function Landing() {
           </div>
         </div>
       </footer>
-      <HalftoneWordmarkFooter wordmark="mindprint" label="MINDPRINT / AETHERIS" meta="Evidence first · No pitch · Just proof" preset="night" palette={{background:"#07090e",ink:"#eadfd2",warm:"#e6ad86"}} dotGap={5.5} radius={72} crop={0.18} grain={0.26} height="clamp(340px,39vw,510px)" className="border-t border-[#d39266]/30"/>
+      <HalftoneWordmarkFooter wordmark="mindprint" label="MINDPRINT / AETHERIS" meta="Evidence first · No pitch · Just proof" preset="night" palette={{background:"#07090e",ink:"#eadfd2",warm:"#e6ad86"}} dotGap={5.5} radius={72} crop={0.18} grain={0.26} height="clamp(340px,39vw,510px)" className="relative z-10 border-t border-[#d39266]/30"/>
     </div>
   );
 }
