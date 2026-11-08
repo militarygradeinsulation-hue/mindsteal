@@ -71,6 +71,22 @@ export interface EvidenceRecord {
   newSinceMeeting?: boolean;
 }
 
+/** Company-market research is separate from evidence about a person's thinking. */
+export interface CompetitorMatch {
+  name: string;
+  rationale: string;
+  evidenceUrl: string;
+  evidenceTitle: string;
+}
+export interface CompetitiveLandscape {
+  company: string;
+  status: "complete" | "partial" | "unavailable" | "company_unresolved";
+  researchedAt: string;
+  competitors: CompetitorMatch[];
+  sourceCount: number;
+  note: string;
+}
+
 export interface Subject {
   name: string;
   headline: string;
@@ -102,6 +118,8 @@ import type { Dossier } from "./dossier";
 export interface Mindprint {
   id: string;
   dossier?: Dossier;
+  /** Research-backed company and competitor shortlist, never behavioral evidence. */
+  competitiveLandscape?: CompetitiveLandscape;
   /** User-authorized professional decisions; never created from public personality inference. */
   decisionCases?: ProfessionalDecisionCase[];
   subject: Subject;
