@@ -214,6 +214,11 @@ export function PublicScanFunnel() {
             <span className="border border-[#73849b] px-2 py-1 font-mono text-[10px] uppercase text-[#d6e3f2]">{preview.unlockEligible ? "Free preview" : "More evidence needed"}</span>
           </div>
           <h3 className="text-2xl font-bold">{preview.name}</h3>
+          {/^https:\/\/(www\.)?linkedin\.com\/in\//i.test(preview.url) &&
+            <a href={preview.url} target="_blank" rel="noopener noreferrer"
+              className="block break-all font-mono text-xs text-amber underline underline-offset-4">
+              LinkedIn: {preview.url}
+            </a>}
           <p className="text-sm text-fg-muted">{preview.role} · {preview.company}</p>
           <CompetitiveLandscapePanel company={preview.company} landscape={preview.competitiveLandscape} compact />
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
