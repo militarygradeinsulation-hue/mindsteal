@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, FileText, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, BookOpen, Download, ExternalLink, FileText, Search } from "lucide-react";
 import dry1 from "@/data/golden-stay-dry-roofing-1.json";
 import dry2 from "@/data/golden-stay-dry-roofing-2.json";
 import dry3 from "@/data/golden-stay-dry-roofing-3.json";
@@ -49,6 +49,26 @@ function GoldenPreview() {
   const report = examples[slug];
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [pdfAvailable, setPdfAvailable] = useState(false);
+  const [mode, setMode] = useState<"pdf" | "text">("pdf");
+  const originalPdfUrl = report ? "/golden-reports/" + slug + ".pdf" : "";
+  useEffect(() => {
+    let cancelled = false;
+    setPdfAvailable(false);
+    setMode("pdf");
+    if (!report) return;
+    // SPA hosts may answer missing assets with index.html and HTTP 200.
+    // Verify the actual PDF content type before presenting the original.
+    fetch(originalPdfUrl, { method: "HEAD" })
+      .then(response => {
+        if (cancelled) return;
+        const isPdf = response.ok && (response.headers.get("content-type") || "").toLowerCase().includes("application/pdf");
+        setPdfAvailable(isPdf);
+        if (!isPdf) setMode("text");
+      })
+      .catch(() => { if (!cancelled) setMode("text"); });
+    return () => { cancelled = true; };
+  }, [slug, originalPdfUrl, report]);
   if (!report) {
     return <main className="min-h-screen bg-[#080a10] p-6 text-white">
       <h1 className="text-2xl font-semibold">Report example not found</h1>
@@ -68,17 +88,27 @@ function GoldenPreview() {
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
         <Link to="/" hash="public-examples-heading" className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-[#e6ad86] underline underline-offset-4"><ArrowLeft size={16} /> All examples</Link>
         <div className="font-mono text-[10px] uppercase tracking-[.14em] text-white/60">Aetheris / Golden Report</div>
-        <span className="rounded-full border border-[#d39266]/50 px-3 py-1 font-mono text-xs text-[#e6ad86]">PAGE {currentPage} OF {report.pages.length}</span>
+        <span className="rounded-full border border-[#d39266]/50 px-3 py-1 font-mono text-xs text-[#e6ad86]">{mode === "pdf" && pdfAvailable ? "ORIGINAL PDF" : "TEXT PREVIEW"}</span>
       </div>
     </header>
     <main className="mx-auto max-w-5xl px-4 pb-14 pt-8 sm:px-6">
       <div className="mb-7 border-b border-white/15 pb-7">
         <div className="mb-3 flex items-center gap-2 font-mono text-xs uppercase tracking-[.13em] text-[#e6ad86]"><BookOpen size={17}/> Business Forensics / Report Example</div>
         <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">{report.name}</h1>
-        <p className="mt-3 text-sm text-white/70">{report.sector} · {report.pages.length} PDF pages represented as extracted text</p>
+        <p className="mt-3 text-sm text-white/70">{report.sector} · {slug === "stay-dry-roofing" ? 21 : report.pages.length} original PDF pages</p>
         <p className="mt-4 text-sm font-semibold text-[#e6ad86]">Report's modeled annual exposure: {report.annualExposure}</p>
-        <p className="mt-2 max-w-3xl text-xs leading-6 text-white/60">This is a text-only reading view based on the supplied Golden Report PDF. The original PDF's charts, photographs and page design are not reproduced here. Estimated financial losses are report scenarios, not verified business results. Review the source claims and assumptions before relying on them.</p>
+        <p className="mt-2 max-w-3xl text-xs leading-6 text-white/60">Original PDF files retain all pages, design, graphics and charts once the source asset is hosted. If the original is unavailable, the existing extracted-text preview remains accessible. Financial exposure is modeled, not verified.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          {pdfAvailable && <a href={originalPdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#d39266] px-4 text-sm font-bold text-black"><ExternalLink size={16}/> Open original PDF</a>}
+          {pdfAvailable && <a href={originalPdfUrl} download={slug + ".pdf"} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#d39266]/50 px-4 text-sm font-semibold"><Download size={16}/> Download PDF</a>}
+          {pdfAvailable && <button type="button" onClick={() => setMode(mode === "pdf" ? "text" : "pdf")} className="min-h-11 rounded-lg border border-[#d39266]/50 px-4 text-sm font-semibold">{mode === "pdf" ? "Text-only view" : "Original PDF view"}</button>}
+        </div>
+        {!pdfAvailable && <p role="status" className="mt-3 text-xs text-[#e6ad86]">Original PDF is not hosted at this address yet. Showing the extracted-text preview rather than a broken PDF link.</p>
       </div>
+      {mode === "pdf" && pdfAvailable ? <div className="overflow-hidden rounded-xl border border-[#d39266]/40 bg-[#101319]">
+        <iframe src={originalPdfUrl + "#toolbar=1"} title={report.name + " original Golden Report PDF"} className="h-[78vh] min-h-[560px] w-full bg-white" />
+        <p className="p-3 text-xs text-white/60">If the embedded PDF is not supported on your device, use “Open original PDF” above.</p>
+      </div> : <>
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-white/70 sm:max-w-sm">
           Find text in the report
@@ -111,6 +141,7 @@ function GoldenPreview() {
         <span className="font-mono text-xs text-white/65">{currentPage} / {report.pages.length}</span>
         <button type="button" disabled={currentPage === report.pages.length} onClick={() => go(currentPage + 1)} className="flex min-h-11 items-center gap-2 rounded-lg border border-[#d39266]/50 px-4 text-sm text-white disabled:opacity-30">Next <ArrowRight size={16}/></button>
       </nav>
+      </>}
     </main>
   </div>;
 }
