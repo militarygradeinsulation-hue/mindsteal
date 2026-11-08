@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
+import { QualificationCheck } from "@/components/mp/qualification-check";
 import { HomepageBrain } from "@/components/mp/homepage-brain";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
 import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.functions";
@@ -192,7 +193,7 @@ function Landing() {
             )}
           </a>
           <div className="mt-4 flex flex-col gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
-            <p className="text-sm leading-6 text-white/85">I sign NDAs with all clients. Here’s my portfolio so you can research me and not waste your time.</p>
+            <p className="text-sm leading-6 text-white/85">I sign NDAs with all clients. I’m not going to have you bother them. So here’s my portfolio with proof instead so you can research me and not waste your time.</p>
             <a href="https://josephtoneymsbaibm.com" target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#e6ad86] underline underline-offset-4 hover:text-white">View my portfolio <ArrowRight size={15} aria-hidden="true" /></a>
           </div>
           <div className="mt-6 max-w-5xl border-l-4 border-[#d39266] pl-5 sm:pl-7">
@@ -219,21 +220,7 @@ function Landing() {
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">Rules to qualify first</p>
           <h2 id="qualification-rules-heading" className="mt-2 max-w-4xl text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">Three requirements. No exceptions to the process.</h2>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">I am looking for companies that have the resources, working systems and willingness to confront what is not working.</p>
-          <div className="mt-7 grid gap-4 md:grid-cols-3">
-            {[
-              { number: "01", title: "$5M to $25M in revenue", description: "A company that can write the checks and act on what we find." },
-              { number: "02", title: "Active CRM, sales and marketing", description: "You have a CRM and active sales and marketing operations. There must be a real system to investigate." },
-              { number: "03", title: "Trust issues with agencies and consultants", description: "You are tired of promises without evidence and want to verify the findings yourself." },
-            ].map(item => <article key={item.number} className="mp-glass-card flex h-full flex-col p-5 sm:p-6">
-              <span className="font-mono text-xs font-bold tracking-widest text-[#e6ad86]">REQUIREMENT / {item.number}</span>
-              <h3 className="mt-4 text-lg font-semibold leading-snug text-white">{item.title}</h3>
-              <p className="mt-3 text-sm leading-6 text-white/70">{item.description}</p>
-            </article>)}
-          </div>
-          <div className="mt-6 flex flex-wrap items-center gap-4">
-            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-11 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">I qualify. Show me the reports <ArrowRight size={15} aria-hidden="true" /></a>
-            <p className="max-w-lg text-xs leading-5 text-white/55">One free look at the report previews before deciding on a paid intelligence package.</p>
-          </div>
+          <QualificationCheck />
         </section>
 
         <section aria-labelledby="business-friction-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
