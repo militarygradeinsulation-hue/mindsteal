@@ -18,7 +18,8 @@ import { mergeResearchSources } from "@/lib/mindprint/source-refresh";
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
-import { autoResearchPerson } from "@/lib/mindprint/autofill.functions";
+import { autoResearchPerson, researchRequestedPublicTopic } from "@/lib/mindprint/autofill.functions";
+import { mergeCompetitiveLandscape } from "@/lib/mindprint/competitor-merge";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
@@ -71,6 +72,7 @@ function Profile() {
   const [transcript, setTranscript] = useState(false);
   const [htmlDialog, setHtmlDialog] = useState(false);
   const [researching, setResearching] = useState(false);
+  const [researchRequest, setResearchRequest] = useState("");
   const [inlineReportId, setInlineReportId] = useState<string | null>(null);
   const [inlineFormat, setInlineFormat] = useState<ReportFormat>("quick");
   const reportPreviewRef = useRef<HTMLElement>(null);
@@ -122,6 +124,7 @@ function Profile() {
   useEffect(() => { if (inlineReportId) reportPreviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [inlineReportId]);
   useEffect(() => { setInlineReportId(null); }, [id]);
   const research = useServerFn(autoResearchPerson);
+  const researchTopic = useServerFn(researchRequestedPublicTopic);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
   const companyWorkspace = useStore((s) => (s.companyWorkspaces ?? []).find((w) => !w.deletedAt && (w.members.some((member) => member.mindprintId === id) || (!!mp?.subject.company && w.name.toLowerCase() === mp.subject.company.toLowerCase()))));
@@ -154,22 +157,32 @@ function Profile() {
       );
       let added = 0;
       let refreshed = 0;
+      const request = researchRequest.trim();
+      const custom = request && mp.subject.company && mp.subject.company !== "Company not provided"
+        ? await researchTopic({ data: { company: mp.subject.company, request } })
+        : null;
       let targetChanged = false;
       update(mp.id, current => {
         if (!sameDossierSubject(current.subject, mp.subject)) { targetChanged = true; return current; }
         const merged = mergeResearchSources(current.sources, current.evidence, extracted);
         added = merged.added;
         refreshed = merged.refreshed;
+        const landscape = mergeCompetitiveLandscape(current.competitiveLandscape, result.competitiveLandscape, current.subject.company);
+        const priorRequests = current.requestedResearch ?? [];
+        const requestedResearch = custom?.ok ? [...priorRequests.filter(item => item.question.toLowerCase() !== request.toLowerCase()), {
+          question: request, searchedAt: new Date().toISOString(), findings: custom.findings,
+          status: (custom.findings.length ? "found" : "not_found") as "found" | "not_found",
+        }] : priorRequests;
         if (!added && !refreshed && !result.dossier &&
-          !result.competitiveLandscape?.competitors.length) return current;
+          landscape?.competitors.length === (current.competitiveLandscape?.competitors.length ?? 0) &&
+          requestedResearch === priorRequests) return current;
         return {
           ...current,
           sources: merged.sources,
           evidence: merged.evidence,
           dossier: mergeDossierBackground(current.dossier, result.dossier, { previousSubject: current.subject, incomingSubject: mp.subject }),
-          competitiveLandscape: result.competitiveLandscape && result.competitiveLandscape.company.toLowerCase() === current.subject.company.toLowerCase() &&
-            result.competitiveLandscape.competitors.length >= (current.competitiveLandscape?.competitors.length ?? 0)
-            ? result.competitiveLandscape : current.competitiveLandscape,
+          competitiveLandscape: landscape,
+          requestedResearch,
           updatedAt: new Date().toISOString(),
           snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
         };
@@ -179,6 +192,8 @@ function Profile() {
         toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;
       }
+      if (request && custom?.ok) setResearchRequest("");
+      if (request && !custom?.ok) toast.info(custom?.error || "Your requested research could not be completed. Existing data is unchanged.");
       audit("Automatically researched saved Mindprint", mp.subject.name);
       toast.success(added + " new public source(s) added, " + refreshed + " saved source(s) refreshed. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.", { description: providerNotice || undefined });
     } catch {
@@ -245,6 +260,23 @@ function Profile() {
             </div>
           </div>
         </div>
+        <section className="mb-5 rounded-lg border border-line bg-panel p-4">
+          <h3 className="text-sm font-semibold">Update public sources and fill research gaps</h3>
+          <p className="mt-1 text-xs leading-5 text-fg-muted">Each update searches for attributable public sources and competitors. Add a specific missing topic below; source-linked findings are stored in a separate research appendix, not as behavioral evidence.</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input className={inputCls + " min-w-0 flex-1"} value={researchRequest} maxLength={500} onChange={event => setResearchRequest(event.target.value)}
+              placeholder="What else should we research? e.g. competitors, distribution, brand reputation" aria-label="Additional public research request"/>
+            <button type="button" className={btnPrimary} disabled={researching} onClick={() => void rescan()}>{researching ? "Researching…" : "Update public sources"}</button>
+          </div>
+          {!!mp.requestedResearch?.length && <div className="mt-4 space-y-3">
+            <h4 className="font-mono text-xs uppercase tracking-wider text-amber">Requested research</h4>
+            {mp.requestedResearch.map(item => <div key={item.question} className="rounded border border-line p-3">
+              <p className="text-sm font-semibold">{item.question}</p>
+              <p className="mt-1 text-xs text-fg-muted">{item.findings.length ? item.findings.length + " source-linked result(s)" : "Not found in available public sources"}</p>
+              {item.findings.map(hit => <a key={hit.url} href={hit.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-amber underline underline-offset-2">{hit.title}</a>)}
+            </div>)}
+          </div>}
+        </section>
         <CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} />
         <SellToThemPanel mp={mp} model={m} />
         <MessageIntelligencePanel mp={mp} model={m} />
