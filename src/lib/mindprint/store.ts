@@ -21,10 +21,10 @@ function scheduleSave() {
 
 const USER_KEY = "mindprint.user";
 
-async function syncFromCloud() {
+async function syncFromCloud(): Promise<boolean> {
   try {
     const { json, user } = await loadVault();
-    if (!user) return;
+    if (!user) return false;
     let remote: unknown = null;
     try { remote = json ? JSON.parse(json) : null; } catch { /* corrupt vault: preserve this owner's valid local copy */ }
     // A different code on this browser: never merge another person's local data into this vault.
@@ -37,7 +37,14 @@ async function syncFromCloud() {
     notify();
     synced = true;
     scheduleSave();
-  } catch { /* offline: stay local */ }
+    return true;
+  } catch { return false; /* offline: stay local */ }
+}
+
+/** Explicit refresh for tools that must re-read the current vault on every run. */
+export async function refreshStoreFromCloud(): Promise<boolean> {
+  hydrateStore();
+  return await syncFromCloud();
 }
 
 export function hydrateStore() {
