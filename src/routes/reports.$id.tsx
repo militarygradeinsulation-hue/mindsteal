@@ -93,7 +93,7 @@ function ReportHeading({ n, t, active, paused, onListen, mp }: { n: string; t: s
     section.dataset.reportView = view;
     return () => { if (section.dataset.reportView === view) delete section.dataset.reportView; };
   }, [view]);
-  const relevant = SECTION_CATEGORIES[n] || [];
+  const relevant = SECTION_CATEGORIES[n] || (n === "00c" ? ["strategic thinking", "buying signals"] : n === "00r" ? [] : []);
   const counts = relevant.map(category => ({
     category,
     records: mp.evidence.filter(e => e.category === category),
@@ -581,7 +581,19 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           {showDetailed && <div className="space-y-10">
           {!quick && <div id="mp-report-quality"><ResearchReadinessPanel mp={mp} /></div>}
 
-          <section id="mp-report-competition" className="ms-report-section"><CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} compact /></section>
+          <section id="mp-report-competition" className="ms-report-section"><H n="00c" t="Competitor Intelligence" /><CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} compact /></section>
+          {!!mp.requestedResearch?.length && <section id="mp-report-requested" className="ms-report-section">
+            <H n="00r" t="Requested Public Research" />
+            <p className="mb-4 text-sm text-fg-muted">Additional topics requested by the report owner. Findings are public research references, not claims about private behavior or proof of business outcomes.</p>
+            <div className="space-y-4">{mp.requestedResearch.map(item => <div key={item.question} className="rounded-lg border border-line p-4">
+              <h3 className="text-base font-semibold">{item.question}</h3>
+              <p className="mt-1 text-xs text-fg-muted">{item.searchedAt.slice(0, 10)} · {item.findings.length} cited public sources</p>
+              {item.findings.length ? <ul className="mt-3 space-y-3">{item.findings.map(hit => <li key={hit.url} className="border-l-2 border-amber/50 pl-3">
+                <a href={hit.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-amber underline underline-offset-2">{hit.title}</a>
+                <p className="mt-1 text-xs leading-5 text-fg-muted">{hit.excerpt}</p>
+              </li>)}</ul> : <p className="mt-3 text-sm text-fg-muted">No matching public-source result was established. This is a research gap, not a negative finding.</p>}
+            </div>)}</div>
+          </section>}
           <div id="mp-report-method"><AnalysisPipelinePage mp={mp} model={m} report={rep} /></div>
 
           {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div><div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div></> : <>
