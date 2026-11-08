@@ -60,6 +60,47 @@ export function normalizeGoldenPdfPages(pages: string[]): GoldenDraft {
       // A parsed cover summary alone is not enough for connection analysis.
     } catch { /* PDF page layout may contain no recognizable Markdown structure. */ }
   }
+  // Native Aetheris PDFs use CHAPTER headings rather than Markdown. Extract
+  // the actual named findings instead of turning every page into an anonymous
+  // "Page 1 source excerpt". Do not interpret estimates as verified losses.
+  const chapterText = pages.join("\n");
+  const chapterMarker = /\\bCHAPTER\\s+0?([1-9]|1[0-9]|2[0-9])\\s*\\n/gi;
+  const markers = [...chapterText.matchAll(chapterMarker)];
+  const chapters = markers.slice(0, 40).flatMap((match, index) => {
+    const start = (match.index ?? 0) + match[0].length;
+    const end = index + 1 < markers.length ? markers[index + 1].index! : chapterText.length;
+    const raw = chapterText.slice(start, end).replace(/\\s+/g, " ").trim();
+    const boundary = raw.search(/\\b(?:Chapter annual allocation|Category:|VERDICT|WHAT WE FOUND|WHY IT.S LEAKING|WHAT TO DO)\\b/i);
+    const title = (boundary >= 0 ? raw.slice(0, boundary) : raw.slice(0, 100)).trim().slice(0, 100);
+    const detail = raw.slice(Math.max(0, boundary)).trim();
+    if (!title || title.length < 5 || !detail || /^(?:index|appendix|page\\s+\\d+)$/i.test(title)) return [];
+    const foundAt = detail.search(/\\bWHAT WE FOUND\\b/i);
+    const endFound = foundAt >= 0 ? detail.slice(foundAt + "WHAT WE FOUND".length).search(/\\b(?:WHY IT.S LEAKING|WHAT IT.S COSTING|WHAT TO DO|EVIDENCE|CHAPTER)\\b/i) : -1;
+    const whatFound = foundAt >= 0
+      ? detail.slice(foundAt + "WHAT WE FOUND".length, endFound < 0 ? undefined : foundAt + "WHAT WE FOUND".length + endFound)
+      : "";
+    const verdictMatch = detail.match(/\\bVERDICT\\s+([\\s\\S]*?)(?=\\bWHAT WE FOUND\\b|\\bWHY IT.S LEAKING\\b|$)/i);
+    const summary = [verdictMatch?.[1] || "", whatFound].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim().slice(0, 1900);
+    const evidenceMatch = detail.match(/\\bEVIDENCE\\s+([\\s\\S]*?)(?=\\bCHAPTER\\b|$)/i);
+    const evidence = evidenceMatch?.[1]
+      ? [evidenceMatch[1].replace(/\\s+/g, " ").trim().slice(0, 230)].filter(Boolean)
+      : [];
+    return summary.length >= 35 ? [{
+      title: title.replace(/^\\d+\\.\\s*/, "").trim(),
+      summary,
+      verified: false,
+      evidence,
+      recommendations: [],
+    }] : [];
+  });
+  if (chapters.length >= 3) {
+    return {
+      title: "Golden Report (PDF)",
+      executiveSummary: pages.slice(0, 6).join(" ").replace(/\\s+/g, " ").slice(0, 2000),
+      findings: chapters,
+      leaks: [],
+    };
+  }
   const substantive = pages.map((page, index) => ({
     index,
     text: page.replace(/\s+/g, " ").trim(),
