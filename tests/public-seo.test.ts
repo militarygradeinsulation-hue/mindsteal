@@ -19,6 +19,9 @@ describe("public Mindprint SEO and AEO", () => {
     expect(sitemap).not.toContain("/reports/");
     expect(sitemap).not.toContain("/brief/");
     expect(sitemap).not.toContain("token=");
+    for (const slug of ["stay-dry-roofing", "joe-degrandis", "joe-ciuni", "hamida-architects"]) {
+      expect(sitemap).toContain("<loc>" + PUBLIC_ORIGIN + "/golden-preview/" + slug + "</loc>");
+    }
   });
   it("exposes source-grounded application identity without outdated checkout offers", () => {
     const json = JSON.parse(jsonLd(homepageStructuredData)) as {
@@ -47,6 +50,14 @@ describe("public Mindprint SEO and AEO", () => {
     expect(mindprintFAQ.some(x => x.answer.includes("does not read thoughts"))).toBe(true);
     expect(mindprintFAQ.some(x => x.answer.includes("meeting"))).toBe(true);
     expect(mindprintFAQ.some(x => x.answer.includes("LinkedIn ranking"))).toBe(true);
+  });
+  it("links the existing public branded icon from the root and manifest", () => {
+    const root = file("src/routes/__root.tsx");
+    const manifest = JSON.parse(file("public/manifest.webmanifest")) as { icons: Array<{src: string}> };
+    expect(root).toContain('href: "/favicon.svg"');
+    expect(file("public/favicon.svg")).toContain("<svg");
+    expect(manifest.icons.some(icon => icon.src === "/favicon.svg")).toBe(true);
+    expect(file("src/routes/how-it-works.tsx")).not.toContain("$20 Report");
   });
   it("allows publicly useful content but discourages crawling confidential routes", () => {
     const robots = file("public/robots.txt");
