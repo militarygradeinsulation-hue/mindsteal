@@ -140,6 +140,10 @@ function Landing() {
               />
             )}
           </a>
+          <div className="mt-4 flex flex-col gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+            <p className="text-sm leading-6 text-white/85">I sign NDAs with all clients. Here’s my portfolio so you can research me and not waste your time.</p>
+            <a href="https://josephtoneymsbaibm.com" target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#e6ad86] underline underline-offset-4 hover:text-white">View my portfolio <ArrowRight size={15} aria-hidden="true" /></a>
+          </div>
           <div className="mt-6 max-w-5xl border-l-4 border-[#d39266] pl-5 sm:pl-7">
             <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">Business Strategist for $5–$25 Million Companies</p>
             <p className="mt-2 text-sm font-medium text-white/80">I sell solutions, not a service.</p>
