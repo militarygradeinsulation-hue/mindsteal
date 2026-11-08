@@ -77,9 +77,17 @@ export interface CompetitorMatch {
   rationale: string;
   evidenceUrl: string;
   evidenceTitle: string;
+  /** Publicly indexed home page, not a guessed domain. */
+  websiteUrl?: string;
+  /** Exact company page returned by public lookup, not a personal profile. */
+  linkedInUrl?: string;
 }
 export interface CompetitiveLandscape {
   company: string;
+  /** Employer site found in public results. */
+  companyWebsiteUrl?: string;
+  /** LinkedIn company page found in public results. */
+  companyLinkedInUrl?: string;
   status: "complete" | "partial" | "unavailable" | "company_unresolved";
   researchedAt: string;
   competitors: CompetitorMatch[];
