@@ -143,8 +143,8 @@ function Landing() {
 
   return (
     <div className="mp-glass-site relative isolate min-h-screen text-white">
-      <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#05070b" metalColor="#171c29" highlightColor="#5a4b45" distortion={0.75} scale={0.85} speed={0.24} pixelRatio={1} className="mp-ambient-metal pointer-events-none fixed inset-0 z-0 h-[100dvh] w-full opacity-70" />
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-black/55 via-transparent to-black/65" />
+      <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#05070b" metalColor="#26394d" highlightColor="#9b674f" distortion={0.86} scale={0.9} speed={0.3} pixelRatio={1} className="mp-ambient-metal pointer-events-none fixed inset-0 z-0 h-[100dvh] w-full opacity-85" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-black/25 via-black/30 to-black/55" />
       <header className="mp-glass-header sticky top-0 z-40 border-b backdrop-blur-md">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-2 px-3 py-3 md:gap-5 md:px-5">
           <Logo />
