@@ -280,7 +280,7 @@ function Landing() {
                   </div>
                   <div className="mt-4 text-sm font-semibold leading-5 text-white">{report.name}</div>
                   <div className="mt-1 text-[11px] text-white/55">{report.sector} · {report.pages} pages</div>
-                  <div className="mt-3 flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#e6ad86]">Open report <ArrowRight size={13} aria-hidden="true" /></div>
+                  <div className="mt-3 flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#e6ad86]">Preview report <ArrowRight size={13} aria-hidden="true" /></div>
                 </div>
               </a>)}
             </div>
