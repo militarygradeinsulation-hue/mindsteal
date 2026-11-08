@@ -116,11 +116,11 @@ export function comparisonListCandidates(company: string, evidence: PublicResear
       ];
       for (const pattern of patterns) {
         for (const m of summary.matchAll(pattern)) {
-          const names = (m[1] || "").replace(/^(?:the following|including)\\s+/i, "")
-            .split(/,\\s*|\\s+and\\s+|\\s*&\\s+|\\s*[|]\\s*/i).slice(0, 8);
+          const names = (m[1] || "").replace(/^(?:the following|including)\s+/i, "")
+            .split(/,\s*|\s+and\s+|\s*&\s+|\s*[|]\s*/i).slice(0, 8);
           for (const raw of names) {
-            const name = raw.replace(/^(?:\\d+[.)]\\s*|including\\s+|such as\\s+|the\\s+)/i, "")
-              .replace(/\\s+(?:which|that|with|provides?|offer|are|is|has|have)\\b.*$/i, "")
+            const name = raw.replace(/^(?:\d+[.)]\s*|including\s+|such as\s+|the\s+)/i, "")
+              .replace(/\s+(?:which|that|with|provides?|offer|are|is|has|have)\b.*$/i, "")
               .replace(/[.:\s]+$/g, "").trim();
             if (name.length >= 3 && name.length <= 65 && /[a-z]/i.test(name))
               out.push({ name, source });
