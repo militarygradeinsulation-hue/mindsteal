@@ -225,6 +225,12 @@ function Profile() {
                 LinkedIn: {mp.subject.linkedinUrl}
               </a>}
             <p className="mt-2 max-w-3xl break-words text-[15px] leading-6 text-fg-muted">{mp.subject.headline}</p>
+            {mp.competitiveLandscape?.company.toLowerCase() === mp.subject.company.toLowerCase() &&
+              mp.competitiveLandscape.companyWebsiteUrl?.startsWith("https://") &&
+              <a href={mp.competitiveLandscape.companyWebsiteUrl} target="_blank" rel="noreferrer noopener"
+                className="mt-2 block break-all font-mono text-xs text-amber underline underline-offset-4">
+                Current company website: {mp.competitiveLandscape.companyWebsiteUrl}
+              </a>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs leading-5 text-fg-dim">
               <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="break-words hover:text-amber">{mp.subject.company}</Link>
               
