@@ -230,7 +230,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // exact supplied LinkedIn profile. Before showing "full name not found",
     // try ONE bounded Firecrawl search for that literal URL. This does not
     // enable paid profile enrichment or search for unrelated namesakes.
-    if (slug && !identityNameUsable(identityName)) {
+    if (slug && !identityNameUsable(identityName) &&
+        ![directProfile, exactIdentityHit].some(page => page && readablePage(page))) {
       const rescue = await searchExactLinkedInIdentityFallback(slug, ring);
       identityQueries += rescue.requests;
       const identified = rescue.hits.map(hit => ({
