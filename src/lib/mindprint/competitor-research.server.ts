@@ -1,5 +1,4 @@
-import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
-import { readDossierResponse } from "./dossier-response.server";
+import type { CompetitiveLandscape, CompetitorMatch } from "./types";
 import { companyAliases, publicResearchUrl, usableCompany } from "./research-attribution";
 import {
   publicResearchSearchAvailable, searchPublicResearch,
@@ -10,20 +9,6 @@ import {
  * Competitor research is company evidence, NOT evidence about the scanned
  * person's behavior. Never append these search snippets to their dossier.
  */
-export type CompetitorMatch = {
-  name: string;
-  rationale: string;
-  evidenceUrl: string;
-  evidenceTitle: string;
-};
-export type CompetitiveLandscape = {
-  company: string;
-  status: "complete" | "partial" | "unavailable" | "company_unresolved";
-  researchedAt: string;
-  competitors: CompetitorMatch[];
-  sourceCount: number;
-  note: string;
-};
 export type CompetitorSelection = { name: string; source: number };
 
 const normalized = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -115,54 +100,40 @@ export function comparisonTitleCandidates(company: string, evidence: PublicResea
   return out;
 }
 
-const extractionSchema = {
-  type: "object", additionalProperties: false, required: ["competitors"],
-  properties: {
-    competitors: {
-      type: "array", items: {
-        type: "object", additionalProperties: false, required: ["name", "source"],
-        properties: { name: { type: "string" }, source: { type: "integer" } },
-      },
-    },
-  },
-} as const;
-
-async function modelCandidates(company: string, evidence: PublicResearchHit[]): Promise<CompetitorSelection[]> {
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey || !evidence.length) return [];
-  const sourceText = evidence.map((h, i) =>
-    "[" + i + "] " + (h.title || "") + "\nURL: " + h.url +
-    "\nSNIPPET: " + (h.description || "").slice(0, 950) +
-    "\nPUBLIC PAGE: " + (h.markdown || "").slice(0, 2200)).join("\n\n");
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 18000);
-  try {
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-      method: "POST", signal: abort.signal,
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
-      body: JSON.stringify({
-        model: MINDPRINT_TEXT_AI_MODEL, store: false, stream: true,
-        reasoning: { effort: "low" },
-        instructions: "Identify up to three actual company competitors of " + company + " from ONLY the numbered public research extracts. Each company must be literally named in its cited source with an explicit competitor/alternative/versus relationship to " + company + ". Do not derive competitors just because they share an industry. Exclude the target company itself, directories, products unless they are the competing company, and unsupported names. Return an empty list when sources do not establish competitors. Prefer clearly direct commercial competitors. 'Top' is a relevance shortlist, not a market-share claim. Return unique names and exact zero-based source indexes.",
-        input: sourceText.slice(0, 19000),
-        text: { format: { type: "json_schema", name: "competitor_research", strict: true, schema: extractionSchema } },
-      }),
-    });
-    if (!response.ok) return [];
-    const raw = await readDossierResponse(response);
-    if (!raw || typeof raw !== "object" || !("competitors" in raw) ||
-        !Array.isArray(raw.competitors)) return [];
-    return raw.competitors.filter((row: unknown): row is CompetitorSelection =>
-      !!row && typeof row === "object" && "name" in row && "source" in row &&
-      typeof row.name === "string" && typeof row.source === "number");
-  } catch {
-    return [];
-  } finally { clearTimeout(timer); }
+/** Constrained extraction from explicitly comparative public text.
+ * The scanner does not add an LLM call, token costs, or extra page scrapes. */
+export function comparisonListCandidates(company: string, evidence: PublicResearchHit[]): CompetitorSelection[] {
+  const aliases = companyAliases(company).filter(a => normalized(a).length >= 4);
+  const out: CompetitorSelection[] = [];
+  evidence.forEach((hit, source) => {
+    // Comparison list passages, not arbitrary adjacent named entities.
+    const summary = [hit.description, hit.markdown?.slice(0, 4000)].filter(Boolean).join("\n");
+    for (const alias of aliases) {
+      const q = quote(alias);
+      const patterns = [
+        new RegExp("\\b" + q + "(?:'s)?\\s+(?:(?:top|main|direct|biggest|major)\\s+)?(?:competitors|alternatives|rivals)\\s*(?::|are|include|such as)\\s*([^.;\\n]{3,210})", "gi"),
+        new RegExp("\\b(?:competitors|alternatives|rivals)\\s+(?:of|to|for)\\s+" + q + "\\s*(?::|are|include|such as)\\s*([^.;\\n]{3,210})", "gi"),
+      ];
+      for (const pattern of patterns) {
+        for (const m of summary.matchAll(pattern)) {
+          const names = (m[1] || "").replace(/^(?:the following|including)\\s+/i, "")
+            .split(/,\\s*|\\s+and\\s+|\\s*&\\s+|\\s*[|]\\s*/i).slice(0, 8);
+          for (const raw of names) {
+            const name = raw.replace(/^(?:\\d+[.)]\\s*|including\\s+|such as\\s+|the\\s+)/i, "")
+              .replace(/\\s+(?:which|that|with|provides?|offer|are|is|has|have)\\b.*$/i, "")
+              .replace(/[.:\s]+$/g, "").trim();
+            if (name.length >= 3 && name.length <= 65 && /[a-z]/i.test(name))
+              out.push({ name, source });
+          }
+        }
+      }
+    }
+  });
+  return out;
 }
 
-/** At most three search requests plus one bounded extraction, sharing the
- * scan's existing Perplexity -> Firecrawl provider state and spending no
- * additional page-scrape quota. */
+/** At most three search requests, sharing the scan's existing search-provider
+ * state. No new Lovable AI inference calls or page-scrape requests. */
 export async function discoverCompetitiveLandscape(
   company: string, state: PublicResearchProviderState,
 ): Promise<CompetitiveLandscape> {
@@ -185,12 +156,8 @@ export async function discoverCompetitiveLandscape(
   }
   const evidence = selectCompetitiveEvidence(target, results.flat());
   if (!evidence.length) return unavailableCompetitiveLandscape(target);
-  const deterministic = comparisonTitleCandidates(target, evidence);
-  let competitors = validateCompetitorSelections(target, evidence, deterministic);
-  if (competitors.length < 3) {
-    const ai = await modelCandidates(target, evidence);
-    competitors = validateCompetitorSelections(target, evidence, [...deterministic, ...ai]);
-  }
+  const candidates = [...comparisonTitleCandidates(target, evidence), ...comparisonListCandidates(target, evidence)];
+  const competitors = validateCompetitorSelections(target, evidence, candidates);
   return {
     company: target, status: competitors.length === 3 ? "complete" : "partial",
     researchedAt: new Date().toISOString(), competitors, sourceCount: evidence.length,
