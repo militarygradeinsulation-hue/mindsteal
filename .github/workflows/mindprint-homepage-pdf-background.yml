@@ -1,0 +1,38 @@
+name: Mindprint homepage PDF and animated background smoke check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/routes/index.tsx"
+      - "src/components/ui/liquid-metal-button.tsx"
+      - "src/components/ui/liquid-metal-shader-utils/liquid-metal-shader.module.css"
+      - "tests/mindprint-homepage-pdf-background.test.ts"
+      - "public/golden-reports/**"
+      - ".github/workflows/mindprint-homepage-pdf-background.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/routes/index.tsx"
+      - "src/components/ui/liquid-metal-button.tsx"
+      - "src/components/ui/liquid-metal-shader-utils/liquid-metal-shader.module.css"
+      - "tests/mindprint-homepage-pdf-background.test.ts"
+      - "public/golden-reports/**"
+      - ".github/workflows/mindprint-homepage-pdf-background.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  homepage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Check real public PDFs, CTA controls, and full-page background
+        run: bunx vitest run tests/mindprint-homepage-pdf-background.test.ts tests/premium-homepage-effects.test.ts
+      - name: Verify Vite production build
+        run: bun run build
