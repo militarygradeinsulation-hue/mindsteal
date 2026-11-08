@@ -6,7 +6,7 @@ const load = (path: string) => JSON.parse(readFileSync(new URL("../src/data/" + 
 describe("Golden Report preview books", () => {
   it("links every book directly to the dedicated viewer", () => {
     expect(home).toContain('href={"/golden-preview/" + report.id}');
-    expect(home).toContain("Open report");
+    expect(home).toContain("Preview report");
     expect(home).not.toContain("goldenReportExamples.map((report, index) => <details");
     expect(viewer).toContain('createFileRoute("/golden-preview/$slug")');
   });
