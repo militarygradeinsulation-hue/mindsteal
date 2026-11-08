@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
+import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { PersonAssistant } from "@/components/mp/person-assistant";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
@@ -158,18 +159,22 @@ function Profile() {
         const merged = mergeResearchSources(current.sources, current.evidence, extracted);
         added = merged.added;
         refreshed = merged.refreshed;
-        if (!added && !refreshed && !result.dossier) return current;
+        if (!added && !refreshed && !result.dossier &&
+          !result.competitiveLandscape?.competitors.length) return current;
         return {
           ...current,
           sources: merged.sources,
           evidence: merged.evidence,
           dossier: mergeDossierBackground(current.dossier, result.dossier, { previousSubject: current.subject, incomingSubject: mp.subject }),
+          competitiveLandscape: result.competitiveLandscape && result.competitiveLandscape.company.toLowerCase() === current.subject.company.toLowerCase() &&
+            result.competitiveLandscape.competitors.length >= (current.competitiveLandscape?.competitors.length ?? 0)
+            ? result.competitiveLandscape : current.competitiveLandscape,
           updatedAt: new Date().toISOString(),
           snapshots: [...current.snapshots, { id: uid("snap"), date: current.updatedAt, ...snapshotOf(current, buildModel(current)) }],
         };
       });
       if (targetChanged) { toast.info("The saved person changed during research. Run research again for the current person."); return; }
-      if (!added && !refreshed && !result.dossier) {
+      if (!added && !refreshed && !result.dossier && !result.competitiveLandscape?.competitors.length) {
         toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;
       }
@@ -228,6 +233,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} />
         <SellToThemPanel mp={mp} model={m} />
         <MessageIntelligencePanel mp={mp} model={m} />
         <LinkedInConversationPanel mp={mp} model={m} />
