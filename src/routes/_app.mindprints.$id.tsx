@@ -188,14 +188,14 @@ function Profile() {
         };
       });
       if (targetChanged) { toast.info("The saved person changed during research. Run research again for the current person."); return; }
-      if (!added && !refreshed && !result.dossier && !result.competitiveLandscape?.competitors.length) {
+      if (!added && !refreshed && !result.dossier && !result.competitiveLandscape?.competitors.length && !custom?.ok) {
         toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;
       }
       if (request && custom?.ok) setResearchRequest("");
       if (request && !custom?.ok) toast.info(custom?.error || "Your requested research could not be completed. Existing data is unchanged.");
       audit("Automatically researched saved Mindprint", mp.subject.name);
-      toast.success(added + " new public source(s) added, " + refreshed + " saved source(s) refreshed. " + (result.researchStats?.excluded ?? 0) + " unsuitable match(es) filtered.", { description: providerNotice || undefined });
+      toast.success(added + " new public source(s), " + refreshed + " refreshed, " + (result.competitiveLandscape?.competitors.length ?? 0) + " competitor candidate(s), " + (custom?.findings.length ?? 0) + " requested finding(s).", { description: providerNotice || undefined });
     } catch {
       toast.error("Could not complete public research. Existing evidence is unchanged.");
     } finally { setResearching(false); }
@@ -273,7 +273,7 @@ function Profile() {
             {mp.requestedResearch.map(item => <div key={item.question} className="rounded border border-line p-3">
               <p className="text-sm font-semibold">{item.question}</p>
               <p className="mt-1 text-xs text-fg-muted">{item.findings.length ? item.findings.length + " source-linked result(s)" : "Not found in available public sources"}</p>
-              {item.findings.map(hit => <a key={hit.url} href={hit.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-amber underline underline-offset-2">{hit.title}</a>)}
+              {item.findings.map(hit => <div key={hit.url} className="mt-2"><a href={hit.url} target="_blank" rel="noopener noreferrer" className="block text-xs text-amber underline underline-offset-2">{hit.title}</a><p className="mt-1 text-xs leading-5 text-fg-muted">{hit.excerpt}</p></div>)}
             </div>)}
           </div>}
         </section>
