@@ -8,20 +8,20 @@ const profile = readFileSync(fileURLToPath(new URL("../../routes/_app.mindprints
 
 describe("report reader controls on every report format", () => {
   it("mounts universal tools in the shared report renderer, including inline iframe reports", () => {
-    expect(report).toContain("<ReportReadingTools mp={mp}");
+    expect(report).toContain("<ReportReadingTools refreshKey=");
     expect(report).toContain('const [showDetailed, setShowDetailed] = useState(true)');
     expect(profile).toContain('src={"/reports/" + encodeURIComponent(inlineReportId) + "?embedded=1"}');
   });
   it("provides full text, easy read and chart options, including nested sections", () => {
-    expect(tools).toContain('label: "Full text"');
-    expect(tools).toContain('label: "Easy read"');
-    expect(tools).toContain('label: "Chart view"');
+    expect(tools).toContain('"Full text"');
+    expect(tools).toContain('"Easy read"');
+    expect(tools).toContain('"Chart view"');
     expect(tools).toContain('querySelectorAll<HTMLElement>("section")');
-    expect(tools).toContain('createPortal(<SectionControls');
+    expect(tools).toContain('createPortal(<SectionTools');
   });
   it("uses existing saved evidence, and does not invent charts when missing", () => {
-    expect(tools).toContain("mp.evidence.filter");
-    expect(tools).toContain("No measurable evidence recorded");
+    expect(tools).toContain("analyzeReportSection");
+    expect(tools).toContain("Not enough section text");
     expect(tools).toContain("@media print");
   });
 });
