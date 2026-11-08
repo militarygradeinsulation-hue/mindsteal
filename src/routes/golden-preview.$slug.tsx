@@ -103,7 +103,7 @@ function GoldenPreview() {
           {pdfAvailable && <a href={originalPdfUrl} download={slug + ".pdf"} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#d39266]/50 px-4 text-sm font-semibold"><Download size={16}/> Download PDF</a>}
           {pdfAvailable && <button type="button" onClick={() => setMode(mode === "pdf" ? "text" : "pdf")} className="min-h-11 rounded-lg border border-[#d39266]/50 px-4 text-sm font-semibold">{mode === "pdf" ? "Text-only view" : "Original PDF view"}</button>}
         </div>
-        {!pdfAvailable && <p role="status" className="mt-3 text-xs text-[#e6ad86]">Original PDF is not hosted at this address yet. Showing the extracted-text preview rather than a broken PDF link.</p>
+        {!pdfAvailable && <p role="status" className="mt-3 text-xs text-[#e6ad86]">Original PDF is not hosted at this address yet. Showing the extracted-text preview rather than a broken PDF link.</p>}
       </div>
       {mode === "pdf" && pdfAvailable ? <div className="overflow-hidden rounded-xl border border-[#d39266]/40 bg-[#101319]">
         <iframe src={originalPdfUrl + "#toolbar=1"} title={report.name + " original Golden Report PDF"} className="h-[78vh] min-h-[560px] w-full bg-white" />
