@@ -140,6 +140,13 @@ function Landing() {
               />
             )}
           </a>
+          <div className="mt-6 max-w-5xl border-l-4 border-[#d39266] pl-5 sm:pl-7">
+            <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">I sell solutions, not a service.</p>
+            <h2 className="mt-3 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
+              I can find why your company is bleeding, your leads aren't converting, and your systems aren't producing. <span className="text-[#e6ad86]">Guaranteed.</span>
+            </h2>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">I show you the evidence. You verify what holds up. If the findings don't earn your attention, we stop there.</p>
+          </div>
           <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
               See if you qualify <ArrowDown size={16} aria-hidden="true" />
