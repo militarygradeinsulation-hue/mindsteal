@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Link2, LoaderCircle } from "lucide-react";
 import type { PublicPreview } from "@/lib/mindprint/public-report";
 import type { QuickMindmap } from "@/lib/mindprint/embed-mindmap";
 import { PublicQuickMindmap } from "@/components/mp/public-quick-mindmap";
+import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 
 type PreviewResult = { preview?: PublicPreview; priceCents?: number; checkoutReady?: boolean; needsMoreEvidence?: boolean; map?: QuickMindmap | null; saved?: boolean; saveMessage?: string; leadCaptured?: boolean; error?: string };
 const ENDPOINT = "/api/public/mindprint";
@@ -113,13 +114,13 @@ export function PublicScanFunnel() {
   return <section id="try-mindprint" className="mp-glass-section mp-glass-scan border-b p-5 sm:p-8 md:p-12" aria-labelledby="self-scan-heading">
     <div className={preview || checkoutSession ? "grid gap-10 lg:grid-cols-[1fr_.96fr]" : "mx-auto max-w-2xl"}>
       <div className="flex flex-col">
-        <div className="mb-5 flex items-center gap-2 text-[#dce8f7]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Start with proof</span></div>
-        <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">Let me show you what I know.</h2>
-        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Give me your professional details or LinkedIn URL. I’ll use publicly attributable evidence to look for decision and communication patterns, then review what the evidence actually supports. You verify it. If it doesn’t impress you, we stop. Your detailed results are not displayed publicly.</p>
+        <div className="mb-5 flex items-center gap-2 text-[#dce8f7]"><Link2 size={18}/><span className="font-mono text-xs tracking-[.1em] uppercase">01 / Request consideration</span></div>
+        <h2 id="self-scan-heading" className="ms-stencil-heading max-w-2xl text-[clamp(32px,4.2vw,52px)] leading-[1.12]">We qualify partners. You verify the proof.</h2>
+        <p className="mt-5 max-w-xl text-sm leading-7 text-fg-muted">Show us who you are and where you work. Mindprint looks for attributable professional evidence and source-backed company competitors. You decide whether the findings hold up. We are looking for operators who can move on a real opportunity, not people gathering another demo. Your detailed results are not displayed publicly.</p>
         {leadSubmitted ? <div className="mp-glass-card mt-8 space-y-5 p-5">
           <CheckCircle2 size={28} className="text-[#dce8f7]"/>
-          <h2 className="text-2xl font-bold">Your proof request is in.</h2>
-          <p className="text-sm leading-7 text-white/80">Your information is saved for review. Verify the evidence first. If it earns your attention, the next step is three companies you want to land. No pitch. Just proof.</p>
+          <h2 className="text-2xl font-bold">Your intelligence request is in.</h2>
+          <p className="text-sm leading-7 text-white/80">Your information is saved for review. Verify what the evidence supports. If there is a meaningful competitive advantage to pursue and you can act on it, we can discuss whether a partnership makes sense. No pitch. Just proof.</p>
           <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noreferrer noopener"
             className="ms-action ms-action-primary inline-flex min-h-12 items-center justify-center px-5">
             Review your results with me <ArrowRight size={16}/>
@@ -214,6 +215,7 @@ export function PublicScanFunnel() {
           </div>
           <h3 className="text-2xl font-bold">{preview.name}</h3>
           <p className="text-sm text-fg-muted">{preview.role} · {preview.company}</p>
+          <CompetitiveLandscapePanel company={preview.company} landscape={preview.competitiveLandscape} compact />
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {[["Sources",String(preview.sourceCount)],["Distinct passages",String(preview.distinctPassages)],["Words reviewed",String(preview.analyzedWords)],["Coverage",preview.unlockEligible ? "Ready" : "Limited"]].map(([l,v])=>
               <div key={l} className="min-w-0 border border-[#4f6179] p-3"><div className="break-words text-lg font-semibold">{v}</div><div className="mt-1 font-mono text-[10px] uppercase text-fg-muted">{l}</div></div>
