@@ -22,11 +22,11 @@ const lessJargon = (text: string) => tidy(text)
   .replace(/\bindicates\b/gi, "suggests")
   .replace(/\bimplications\b/gi, "what this could mean")
   .replace(/\butilize\b/gi, "use");
-const uncertain = (s: string) => /\b(?:estimated|estimate|hypothes|unverified|not (?:proven|confirmed|verified|measured)|limited|uncertain|might|could|may |insufficient|missing sources|not a diagnosis|model.estimat)\b/i.test(s);
+const uncertain = (s: string) => /\b(?:estimated|estimate|hypothes|unverified|not (?:been )?(?:proven|confirmed|verified|measured)|limited|uncertain|might|could|may |insufficient|missing sources|not a diagnosis|model.estimat)\b/i.test(s);
 const terms = (s: string) => [...new Set((s.toLowerCase().match(/[a-z]{5,}/g) ?? []).filter(v => !/^(their|there|where|which|these|those|would|could|should|about|report|section|sources|source|evidence|person|people|using)$/.test(v)))];
 function keyLines(blocks: readonly string[]) {
   return [...new Set(blocks.flatMap(b => tidy(b).split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map(tidy))
-    .filter(s => s.length >= 24 && s.length <= 1600 && !/^(?:source:|http|www\.|view more|show more|listen|download)/i.test(s)))].slice(0, 90);
+    .filter(s => (s.length >= 24 || (s.length >= 4 && /%|\$/.test(s))) && s.length <= 1600 && !/^(?:source:|http|www\.|view more|show more|listen|download)/i.test(s)))].slice(0, 90);
 }
 function labeledValue(line: string, offset: number, length: number) {
   const before = tidy(line.slice(Math.max(0, offset - 95), offset)).replace(/[,:;\-– ]+$/, "");
@@ -88,7 +88,9 @@ export function analyzeReportSection(title: string, blocks: readonly string[], s
   const caveats = lines.filter(uncertain).slice(0, 3).map(v => first(lessJargon(v), 230));
   const percent = numericPoints(lines, "percent");
   const money = numericPoints(lines, "money");
-  const sourceList = [...new Set(sources.filter(url => /^https?:\/\//.test(url)))].slice(0, 10);
+  const sourceList = [...new Set(sources.filter(url => { try { return /^https?:$/.test(new URL(url).protocol); } catch { return false; } }))].slice(0, 100);
+  const sourceDomains = new Map<string, string[]>();
+  for (const url of sourceList) { const host = new URL(url).hostname.replace(/^www\./, ""); sourceDomains.set(host, [...(sourceDomains.get(host) || []), url]); }
   const captions = lines.slice(0, 5).map(v => first(lessJargon(v), 180));
   let chart: SectionAnalysis["chart"];
   if (percent.length >= 1) {
@@ -98,7 +100,7 @@ export function analyzeReportSection(title: string, blocks: readonly string[], s
   } else if (/\b(?:steps?|process|sequence|stage|workflow|plan|roadmap|strategy|meeting|timeline|implementation|priorities|actions)\b/i.test(title) && lines.length >= 2) {
     chart = { kind: "stages", title: "Section process, in reading order", points: lines.slice(0, 5).map((line, i) => ({ label: first(line, 105), value: i + 1, display: String(i + 1), context: line })), captions };
   } else if (sourceList.length && /source|evidence|appendix|citation|reference|research footprint/i.test(title)) {
-    chart = { kind: "sources", title: "Sources linked in this section", points: sourceList.map((url, i) => ({ label: url, value: i + 1, display: String(i + 1), context: url })), captions };
+    chart = { kind: "sources", title: "Source pages by website", points: [...sourceDomains].map(([host, urls]) => ({ label: host, value: urls.length, display: String(urls.length), context: urls.join("\n") })), captions };
   } else {
     // Narrative sections get distinct visual grammars. Every node is taken
     // from the selected section, not generated from a general personality tag.
@@ -119,7 +121,7 @@ export function analyzeReportSection(title: string, blocks: readonly string[], s
       risks: "Risk and friction signals to examine",
       priorities: "Focus areas mentioned in this section",
       network: "Leadership and relationship signals",
-      claims: "Key ideas from this section",
+      claims: "Section evidence graph",
     };
     chart = { kind, title: titles[kind], points: ranked.slice(0, 6).sort((a,b) => a.index - b.index).map((item, i) => ({
       label: first(lessJargon(item.text), 170), value: i + 1, display: String(i + 1), context: item.text,

@@ -43,7 +43,7 @@ const css=[
 export default function HalftoneWordmarkFooter({
  wordmark="mindprint",label="MINDPRINT / AETHERIS",meta="Business intelligence · Human intelligence",
  columns=columnsDefault,backToTop=true,preset="night",palette,dotGap=6,radius=80,crop=.2,grain=.5,interactive=true,
- fontFamily='"Arial Black",Impact,Arial,sans-serif',fontWeight=900,monoFamily='"JetBrains Mono",ui-monospace,monospace',
+ fontFamily='"Times New Roman",Times,serif',fontWeight=700,monoFamily='"Times New Roman",Times,serif',
  height="440px",className=""
 }:HalftoneWordmarkFooterProps){
  const colors={...PRESETS[preset],...palette};

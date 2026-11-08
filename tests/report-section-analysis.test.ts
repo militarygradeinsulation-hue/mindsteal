@@ -39,6 +39,15 @@ describe("section-specific reader and chart logic", () => {
     expect(analyzeReportSection("Decision Architecture", ["Decision processes appear to ask for written context and proof."]).chart.kind).toBe("decision");
     expect(analyzeReportSection("Trust Architecture", ["Trust statements emphasize visible examples and clear outcomes."]).chart.kind).toBe("proof");
   });
+  it("counts distinct linked pages per website instead of using reading-order numbers", () => {
+    const result = analyzeReportSection("Evidence sources", ["Linked source material can be reviewed in full."],
+      ["https://alpha.example/a", "https://alpha.example/b", "https://alpha.example/a", "https://beta.example/a", "not-a-url"]);
+    expect(result.chart.kind).toBe("sources");
+    expect(result.chart.points.map(p => [p.label, p.value])).toEqual([["alpha.example", 2], ["beta.example", 1]]);
+  });
+  it("retains short numeric statements for real quantitative axes", () => {
+    expect(analyzeReportSection("Results", ["Sales: 18%", "Renewals: 32%"]).chart.points.map(p => p.value)).toEqual([18,32]);
+  });
   it("simplifies the clicked section and keeps its uncertainty visible", () => {
     const result = analyzeReportSection("Executive summary", [
       "The available data indicates conversion friction in the onboarding process.",

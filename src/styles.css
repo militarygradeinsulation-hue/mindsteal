@@ -51,9 +51,9 @@
   --color-sidebar-primary: var(--amber);
   --color-sidebar-primary-foreground: var(--bg);
   --color-sidebar-ring: var(--amber);
-  --font-sans: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
-  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
-  --font-display: "Saira Stencil One", "JetBrains Mono", Impact, sans-serif;
+  --font-sans: "Times New Roman", Times, serif;
+  --font-mono: "Times New Roman", Times, serif;
+  --font-display: "Times New Roman", Times, serif;
 }
 
 :root {
@@ -94,7 +94,7 @@
   --chart-8: #d99a70;
   --panel-glow: linear-gradient(180deg,rgba(255,255,255,.025),transparent 75%);
   --elevation: none;
-  --theme-font-sans: "JetBrains Mono","IBM Plex Mono",ui-monospace,monospace;
+  --theme-font-sans: "Times New Roman", Times, serif;
 }
 
 
@@ -370,12 +370,12 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   --company-green: #80b88e;
   background: var(--bg);
   color: var(--fg);
-  font-family: "IBM Plex Sans", ui-sans-serif, sans-serif;
+  font-family: "Times New Roman", Times, serif;
   letter-spacing: 0;
   padding: 1rem;
 }
 .company-ledger :where(h1,h2,h3,h4,button,input,select,textarea,.eyebrow) {letter-spacing:0;}
-.company-ledger :where(h1,h2,h3,h4) {font-family:"IBM Plex Sans",ui-sans-serif,sans-serif;font-weight:600;}
+.company-ledger :where(h1,h2,h3,h4) {font-family: "Times New Roman", Times, serif;font-weight:600;}
 .company-ledger .ms-field {background:var(--panel-2);color:var(--fg);border-color:var(--line-strong);}
 .company-ledger .ms-action-primary {background:var(--amber);color:var(--bg);border-color:var(--amber);clip-path:none;border-radius:4px;}
 .company-ledger .ms-action-primary:hover {background:var(--gold-2);color:var(--bg);}
@@ -914,7 +914,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .ms-report, .ms-report .ms-report-body {
     background: #fff !important;
     color: #151719 !important;
-    font-family: Arial, Helvetica, sans-serif !important;
+    font-family: "Times New Roman", Times, serif !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: none !important;
@@ -1061,7 +1061,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
    This editorial paper palette avoids an ink-heavy black background. */
 @media print {
   .ms-intel-report .ms-report-body {
-    font-family: Arial, Helvetica, sans-serif !important;
+    font-family: "Times New Roman", Times, serif !important;
   }
   .ms-intel-report .ms-report-body .ms-report-page {
     border-top: 4px solid #8b5026 !important;
@@ -1187,7 +1187,7 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
     background: #000000 !important;
   }
   .mp-glass-site :where(.ms-stencil-heading) {
-    font-family: ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-family: "Times New Roman", Times, serif;
     font-weight: 750;
     letter-spacing: -.052em;
     line-height: 1.08;
@@ -1372,4 +1372,10 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 @media (prefers-reduced-motion:reduce) {
   .mp-glass-site .lmb-control,
   .mp-glass-site .mp-glass-card { transition:none !important; transform:none !important; }
+}
+
+/* One readable typeface throughout the app, reports, dialogs and chart labels. */
+:root { --font-serif: "Times New Roman", Times, serif; }
+body, body :where(h1,h2,h3,h4,h5,h6,p,span,a,li,dt,dd,div,button,input,select,textarea,label,legend,table,th,td,pre,code,blockquote,summary,figcaption,text,tspan) {
+  font-family: "Times New Roman", Times, serif !important;
 }
