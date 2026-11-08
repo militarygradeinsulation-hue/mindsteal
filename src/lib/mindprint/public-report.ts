@@ -173,7 +173,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
   const p = (text:string) => "<p style='line-height:1.65;color:#ddd'>" + escapeHtml(text) + "</p>";
   const h = (text:string) => "<h2 style='color:#d98c56;margin-top:30px;border-bottom:1px solid #513d32;padding-bottom:8px'>" + escapeHtml(text) + "</h2>";
   const items: string[] = [
-    "<div style='background:#080808;color:#fff;max-width:760px;margin:auto;padding:32px;font-family:Arial,Helvetica,sans-serif'>",
+    "<div style='background:#080808;color:#fff;max-width:760px;margin:auto;padding:32px;font-family:Times New Roman,Times,serif'>",
     "<div style='color:#d98c56;letter-spacing:2px'>MINDPRINT SOFTWARE BY AETHERIS</div>",
     "<h1>" + escapeHtml(mp.subject.name) + "</h1>",
     externalLink("Person LinkedIn", normalizeLinkedIn(url) || undefined),

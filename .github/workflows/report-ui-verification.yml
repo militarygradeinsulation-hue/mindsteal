@@ -11,6 +11,10 @@ on:
       - "src/routes/index.tsx"
       - "src/routes/__root.tsx"
       - "src/components/ui/halftone-wordmark-footer.tsx"
+      - "src/lib/mindprint/portable-html.ts"
+      - "src/lib/mindprint/public-report.ts"
+      - "src/lib/mindprint/public-funnel.server.ts"
+      - "src/routes/_app.resume-studio.tsx"
       - "tests/report-ui/**"
       - ".github/workflows/report-ui-verification.yml"
   pull_request:
