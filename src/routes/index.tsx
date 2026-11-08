@@ -306,16 +306,6 @@ function Landing() {
             <p className="mt-4 text-xs leading-5 text-white/55">Golden Reports are public-site research examples with estimated, unverified financial scenarios. Mindprints interpret professional public sources and are not psychological diagnoses. Shared examples remain accessible only while owner-approved links remain valid.</p>
           </div>
         </section>
-        <section aria-label="One-time free report preview" className="mp-glass-section border-b px-4 py-8 sm:px-6 md:px-8">
-          <div className="flex flex-col gap-4 rounded-xl border border-[#d39266]/60 bg-[#d39266]/10 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-            <div className="max-w-3xl">
-              <p className="font-mono text-xs font-bold uppercase tracking-[.16em] text-[#e6ad86]">One-time free look</p>
-              <h2 className="mt-2 text-2xl font-semibold leading-tight text-white sm:text-3xl">I’ll show you the reports for free. One time.</h2>
-              <p className="mt-3 text-sm leading-6 text-white/75">See what the intelligence can reveal before you pay. Review the evidence, then decide whether you want the full reports.</p>
-            </div>
-            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-12 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See if you qualify <ArrowRight size={15} aria-hidden="true" /></a>
-          </div>
-        </section>
         <section aria-labelledby="report-pricing-title" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">Intelligence packages</p>
           <h2 id="report-pricing-title" className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Know your business. Know your competition.</h2>
