@@ -148,6 +148,18 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
 }
 
 /** Research a known professional even when no LinkedIn URL exists. */
+/** Research only a confirmed employer when a user runs a manual source scan.
+ * This avoids unrelated-person discovery and uses no additional page scrape. */
+export const researchCompanyCompetitors = createServerFn({ method: "POST" })
+  .validator((data) => z.object({ company: z.string().trim().max(140) }).parse(data))
+  .handler(async ({ data }): Promise<CompetitiveLandscape> => {
+    const { getGateUser } = await import("../gate.server");
+    if (!(await getGateUser())) return unavailableCompetitiveLandscape(data.company);
+    if (!usableCompany(data.company)) return unavailableCompetitiveLandscape(data.company, "company_unresolved");
+    try { return await discoverCompetitiveLandscape(data.company, createPublicResearchProviderState()); }
+    catch { return unavailableCompetitiveLandscape(data.company); }
+  });
+
 export const autoResearchPerson = createServerFn({ method: "POST" })
   .validator((d) => z.object({
     url: z.string().trim().max(500).optional().default(""),
