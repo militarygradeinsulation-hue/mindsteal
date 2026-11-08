@@ -456,6 +456,11 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                     {ownerMarked && <span className="ml-1 font-mono text-xs text-white/60">Own view</span>}
                   </button>}
                   <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
+                  {mp.subject.linkedinUrl && /^https:\/\/(www\.)?linkedin\.com\/in\//i.test(mp.subject.linkedinUrl) &&
+                    <a href={mp.subject.linkedinUrl} target="_blank" rel="noreferrer noopener"
+                      className="mt-3 block break-all font-mono text-xs text-amber underline underline-offset-4">
+                      LinkedIn: {mp.subject.linkedinUrl}
+                    </a>}
                   <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
                 </div>
               </div>
