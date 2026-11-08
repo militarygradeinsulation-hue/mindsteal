@@ -53,6 +53,7 @@ import { Route as ApiSimulateRouteImport } from './routes/api/simulate'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as EmbedMindprintRouteImport } from './routes/embed.mindprint'
 import { Route as ExamplesSlugRouteImport } from './routes/examples.$slug'
+import { Route as GoldenPreviewSlugRouteImport } from './routes/golden-preview.$slug'
 import { Route as MindprintRunRouteImport } from './routes/mindprint.run'
 import { Route as ReportsIdRouteImport } from './routes/reports.$id'
 import { Route as SharedIntelTokenRouteImport } from './routes/shared-intel.$token'
@@ -285,6 +286,11 @@ const ExamplesSlugRoute = ExamplesSlugRouteImport.update({
   path: '/examples/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GoldenPreviewSlugRoute = GoldenPreviewSlugRouteImport.update({
+  id: '/golden-preview/$slug',
+  path: '/golden-preview/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MindprintRunRoute = MindprintRunRouteImport.update({
   id: '/mindprint/run',
   path: '/mindprint/run',
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
+  '/golden-preview/$slug': typeof GoldenPreviewSlugRoute
   '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
   '/shared-intel/$token': typeof SharedIntelTokenRoute
@@ -441,6 +448,7 @@ export interface FileRoutesByTo {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
+  '/golden-preview/$slug': typeof GoldenPreviewSlugRoute
   '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
   '/shared-intel/$token': typeof SharedIntelTokenRoute
@@ -499,6 +507,7 @@ export interface FileRoutesById {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
+  '/golden-preview/$slug': typeof GoldenPreviewSlugRoute
   '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
   '/shared-intel/$token': typeof SharedIntelTokenRoute
@@ -557,6 +566,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
+    | '/golden-preview/$slug'
     | '/mindprint/run'
     | '/reports/$id'
     | '/shared-intel/$token'
@@ -613,6 +623,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
+    | '/golden-preview/$slug'
     | '/mindprint/run'
     | '/reports/$id'
     | '/shared-intel/$token'
@@ -670,6 +681,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
+    | '/golden-preview/$slug'
     | '/mindprint/run'
     | '/reports/$id'
     | '/shared-intel/$token'
@@ -708,6 +720,7 @@ export interface RootRouteChildren {
   BriefTokenRoute: typeof BriefTokenRoute
   EmbedMindprintRoute: typeof EmbedMindprintRoute
   ExamplesSlugRoute: typeof ExamplesSlugRoute
+  GoldenPreviewSlugRoute: typeof GoldenPreviewSlugRoute
   MindprintRunRoute: typeof MindprintRunRoute
   ReportsIdRoute: typeof ReportsIdRoute
   SharedIntelTokenRoute: typeof SharedIntelTokenRoute
@@ -1027,6 +1040,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamplesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/golden-preview/$slug': {
+      id: '/golden-preview/$slug'
+      path: '/golden-preview/$slug'
+      fullPath: '/golden-preview/$slug'
+      preLoaderRoute: typeof GoldenPreviewSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mindprint/run': {
       id: '/mindprint/run'
       path: '/mindprint/run'
@@ -1189,6 +1209,7 @@ const rootRouteChildren: RootRouteChildren = {
   BriefTokenRoute: BriefTokenRoute,
   EmbedMindprintRoute: EmbedMindprintRoute,
   ExamplesSlugRoute: ExamplesSlugRoute,
+  GoldenPreviewSlugRoute: GoldenPreviewSlugRoute,
   MindprintRunRoute: MindprintRunRoute,
   ReportsIdRoute: ReportsIdRoute,
   SharedIntelTokenRoute: SharedIntelTokenRoute,
