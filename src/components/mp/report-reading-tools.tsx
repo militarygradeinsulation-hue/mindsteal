@@ -89,7 +89,10 @@ export function ReportReadingTools({ mp, refreshKey }: { mp: Mindprint; refreshK
     const root = document.querySelector(".ms-report-body");
     if (!root) return;
     const created: HTMLDivElement[] = [];
-    const matches = Array.from(root.querySelectorAll<HTMLElement>(".ms-report-section"));
+    const matches = Array.from(root.querySelectorAll<HTMLElement>("section")).filter(section =>
+      section.classList.contains("ms-report-section") ||
+      (!!section.querySelector(":scope > h2, :scope > h3, :scope > div > h2, :scope > div > h3") &&
+        (section.textContent?.trim().length ?? 0) > 80));
     const next = matches.map(section => {
       const title = compact(section.querySelector("h2, h3")?.textContent || section.getAttribute("aria-label") || "Report section", 85);
       const paragraphs = Array.from(section.querySelectorAll<HTMLElement>("p, li"))
@@ -121,14 +124,14 @@ export function ReportReadingTools({ mp, refreshKey }: { mp: Mindprint; refreshK
   return <>
     <style>{`
       @media screen {
-        .ms-report-section[data-read-mode="simple"] > :not(.report-section-tools),
-        .ms-report-section[data-read-mode="visual"] > :not(.report-section-tools) { display: none !important; }
-        .ms-report-section[data-read-mode="simple"] > .report-section-tools,
-        .ms-report-section[data-read-mode="visual"] > .report-section-tools { display: block !important; }
+        .ms-report-body section[data-read-mode="simple"] > :not(.report-section-tools),
+        .ms-report-body section[data-read-mode="visual"] > :not(.report-section-tools) { display: none !important; }
+        .ms-report-body section[data-read-mode="simple"] > .report-section-tools,
+        .ms-report-body section[data-read-mode="visual"] > .report-section-tools { display: block !important; }
       }
       @media print {
         .report-section-tools { display: none !important; }
-        .ms-report-section[data-read-mode] > * { display: revert !important; }
+        .ms-report-body section[data-read-mode] > * { display: revert !important; }
       }
     `}</style>
     {targets.map((target, index) => createPortal(<SectionControls key={index} target={target} />, target.node))}
