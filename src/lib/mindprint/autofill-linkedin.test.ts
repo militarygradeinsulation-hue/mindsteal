@@ -257,6 +257,29 @@ Example Company
     expect(result.dossier).toBeNull();
   });
 
+  it("recovers Nidal Hamida from the exact indexed AIA LinkedIn title without requiring manual name input", async () => {
+    vi.stubEnv("LINKEDIN_PROFILE_ENRICHMENT", "off");
+    const target = "https://www.linkedin.com/in/nidalhamida";
+    vi.mocked(discoverLinkedInFootprint).mockResolvedValueOnce({
+      hits: [
+        { url: "https://www.linkedin.com/in/someoneelse", title: "Someone Else - Architect" },
+        {
+          url: target,
+          title: "Nidal Hamida, AIA - Founder at Hamida Architects | LinkedIn",
+          description: "Nidal Hamida is the principal of Hamida Architects.",
+        },
+      ],
+      requests: 6, provider: "firecrawl",
+    });
+    const result = await runPublicSourceEnrichment(target);
+    expect(result.ok).toBe(true);
+    expect(result.name).toBe("Nidal Hamida");
+    expect(result.sources.some(source => source.url === target)).toBe(true);
+    expect(result.sources.some(source => source.url.endsWith("/someoneelse"))).toBe(false);
+    expect(discoverProfessionalSources).toHaveBeenCalledWith("Nidal Hamida", expect.any(String), expect.anything(), expect.any(String));
+    expect(result.error).toBeUndefined();
+  });
+
   it("uses only an exact Firecrawl profile hit when direct retrieval has no identity", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
     vi.mocked(discoverLinkedInFootprint).mockResolvedValueOnce({
