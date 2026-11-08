@@ -383,6 +383,48 @@ function Landing() {
             </a>)}
           </nav>
         </div>
+        <div className="mx-auto mt-8 max-w-[1240px] border-t border-white/15 pt-7">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e6ad86]">Background & qualifications</p>
+              <h2 className="mt-2 text-lg font-semibold text-white sm:text-xl">Education, certifications & experience</h2>
+            </div>
+            <p className="text-xs text-white/50">Professional credentials as provided by Joseph Toney</p>
+          </div>
+          <div className="mt-5 grid gap-5 md:grid-cols-3">
+            {[
+              { heading: "Education & academic training", items: [
+                "Master’s of Science (Business)",
+                "Bachelor’s of Psychology",
+                "Write & Cite Training Module and Competency Exam (APA)",
+                "BMAL 590 Academic Leveling Course (15 Modules, 8 Weeks)",
+              ] },
+              { heading: "AI, software & cloud", items: [
+                "IBM MQ Developer",
+                "IBM Istio Cloud Kubernetes Service",
+                "AI Coding & Marketing Semrush Certification",
+                "Gemini 3 AI Synthesis Certification",
+                "Harvard AI Python Certification",
+                "Lovable 5 Diamond Coder Certification",
+                "Gamma Software Top 10% Ranked",
+              ] },
+              { heading: "Research, marketing & professional", items: [
+                "CITI Biomedical & Health Science Researcher Certification",
+                "Google Analytics Individual Certification",
+                "Digital Academy Marketing & Analytics Certification",
+                "HubSpot Inbound Marketing Certification",
+                "National Academy of Sports Medicine Personal Trainer Certification",
+                "United States Marine, Retired",
+              ] },
+            ].map(group => <section key={group.heading} className="min-w-0 rounded-xl border border-white/10 bg-white/[.035] p-4 sm:p-5">
+              <h3 className="border-b border-white/10 pb-3 text-sm font-semibold text-[#e6ad86]">{group.heading}</h3>
+              <ul className="mt-3 space-y-2.5">{group.items.map(item => <li key={item} className="flex gap-2 text-xs leading-5 text-white/75 sm:text-sm">
+                <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#d39266]"/>
+                <span>{item}</span>
+              </li>)}</ul>
+            </section>)}
+          </div>
+        </div>
       </footer>
     </div>
   );
