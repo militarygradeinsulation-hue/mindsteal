@@ -12,6 +12,17 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("./professional-source-search.server", () => ({ discoverProfessionalSources: vi.fn(), discoverLinkedInFootprint: vi.fn() }));
 vi.mock("../gate.server", () => ({ getGateUser: vi.fn(async () => "owner") }));
+// Identity regression tests must not consume competitor-search requests.
+vi.mock("./competitor-research.server", () => ({
+  discoverCompetitiveLandscape: vi.fn(async (company: string) => ({
+    company, status: "unavailable", researchedAt: "2026-11-08T00:00:00Z",
+    competitors: [], sourceCount: 0, note: "Not in scope for identity regression",
+  })),
+  unavailableCompetitiveLandscape: vi.fn((company: string) => ({
+    company, status: "unavailable", researchedAt: "2026-11-08T00:00:00Z",
+    competitors: [], sourceCount: 0, note: "Not in scope for identity regression",
+  })),
+}));
 
 import { runPublicSourceEnrichment, fetchPublicCandidateText } from "./autofill.functions";
 import { getGateUser } from "../gate.server";
