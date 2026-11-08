@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ExplainProvider, ConfidenceBadge, EvidenceCard, btnGhost, btnPrimary } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
+import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { BrainConnectionPathPanel } from "@/components/mp/brain-connection-path-panel";
 import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
@@ -498,6 +499,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           {showDetailed && <div className="space-y-10">
           {!quick && <div id="mp-report-quality"><ResearchReadinessPanel mp={mp} /></div>}
 
+          <section id="mp-report-competition" className="ms-report-section"><CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} compact /></section>
           <div id="mp-report-method"><AnalysisPipelinePage mp={mp} model={m} report={rep} /></div>
 
           {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div><div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div></> : <>
