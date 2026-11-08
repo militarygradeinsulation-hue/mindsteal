@@ -58,6 +58,57 @@ function FeaturedReportCard({ person, index }: {
 }
 
 
+const goldenReportExamples = [
+  {
+    id: "stay-dry-roofing",
+    name: "Stay Dry Roofing",
+    sector: "Roofing / Home Services",
+    date: "October 29, 2026",
+    pages: 21,
+    exposure: "$865,835–$1,862,291",
+    findings: 18,
+    keyIssue: "Lead capture, search visibility and proof are not working together.",
+    summary: "A 21-page business forensic review of sales conversion, lead hygiene, search visibility and brand messaging.",
+    highlights: ["Contact routes exist but vary across pages", "Lead workflow and response ownership need verification", "Review volume is strong, but website proof could be clearer"],
+  },
+  {
+    id: "joe-degrandis",
+    name: "Degrandis Consulting",
+    sector: "Professional Services",
+    date: "September 25, 2026",
+    pages: 22,
+    exposure: "$378,065–$469,306",
+    findings: 20,
+    keyIssue: "Unclear contact paths and insufficient conversion proof.",
+    summary: "A 22-page review of the website, acquisition friction, positioning, lead capture and remediation priorities.",
+    highlights: ["Primary call to action requires a clearer next step", "Public-facing case studies were not surfaced in the scan", "Website crawl limitations require additional validation"],
+  },
+  {
+    id: "joe-ciuni",
+    name: "GPD Group",
+    sector: "Architecture / Engineering",
+    date: "September 28, 2026",
+    pages: 24,
+    exposure: "$333,101–$437,080",
+    findings: 20,
+    keyIssue: "Conversion friction despite a substantive service offering.",
+    summary: "A 24-page audit of positioning, sales-path clarity, search visibility and brand performance.",
+    highlights: ["Initial call to action can be more decisive", "Website search descriptions and structured data need review", "More direct outcome proof can support buyer confidence"],
+  },
+  {
+    id: "hamida-architects",
+    name: "Hamida Architects",
+    sector: "Architecture / Design",
+    date: "November 8, 2026",
+    pages: 71,
+    exposure: "$217,651–$353,599",
+    findings: 18,
+    keyIssue: "A combined business audit and growth-asset blueprint.",
+    summary: "A 71-page report covering business friction, brand direction, imagery, content plans and priority improvements.",
+    highlights: ["The public-site audit reviewed five pages", "Growth assets include brand direction and prepared content", "Operational revenue assumptions require internal validation"],
+  },
+] as const;
+
 function Landing() {
   const {mindprints: featuredReports} = Route.useLoaderData();
   const navigationRef = useRef<HTMLDetailsElement>(null);
@@ -208,19 +259,66 @@ function Landing() {
         </section>
 
         <HomepageBrain />
-        <section aria-labelledby="public-examples-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
-          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#dce8f7]">You verify the intelligence</p>
-              <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See the Proof: Real Mindprints</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Explore four named Mindprints and their public sources. When a shared Intel report is unavailable, the original public-source example remains accessible. No login required.</p>
+        <section aria-labelledby="public-examples-heading" className="mp-glass-section border-b px-4 pb-9 pt-8 sm:px-6 md:px-8 md:pb-12 md:pt-10">
+          <div className="mb-5">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#e6ad86]">Real intelligence. Two sides of the same decision.</p>
+            <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See what I find about the business and the people behind it.</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-white/70">Start with the company: where revenue, processes and positioning may be leaking. Then see the person: how communication, decisions and professional patterns inform your approach. Open an example below.</p>
+          </div>
+          <div className="rounded-2xl border border-white/15 bg-[#0c1018]/80 p-3 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-[#e6ad86]">01 / Business intelligence</p>
+                <h3 className="mt-1 text-xl font-semibold text-white sm:text-2xl">Golden Reports</h3>
+                <p className="mt-1 text-xs leading-5 text-white/60">Four actual forensic reports. Select a book for the key findings.</p>
+              </div>
+              <span className="rounded-full border border-white/20 px-3 py-1 font-mono text-[10px] text-white/65">4 BOOKS</span>
             </div>
-            <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-white/55">4 featured examples</span>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-5">
+              {goldenReportExamples.map((report, index) => <details key={report.id} className="group min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/30 open:border-[#d39266]/60">
+                <summary className="cursor-pointer list-none p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-amber [&::-webkit-details-marker]:hidden">
+                  <div className="relative mx-auto w-full max-w-[205px] transition-transform duration-300 group-hover:-translate-y-1" style={{ perspective: "900px" }}>
+                    <div className="relative flex aspect-[3/4] flex-col overflow-hidden rounded-[3px_9px_9px_3px] border border-[#a16d42]/60 bg-[#0c0a11] shadow-[8px_12px_20px_rgba(0,0,0,.6)]" style={{ transform: "rotateY(-7deg)" }}>
+                      <div className="absolute inset-y-0 left-0 w-[8%] border-r border-[#d39266]/40 bg-gradient-to-r from-black via-[#302018] to-[#141018]" />
+                      <div className="absolute right-0 top-0 h-5 w-5 border-r-2 border-t-2 border-[#d39266]" />
+                      <div className="flex h-full flex-col px-[14%] pb-[11%] pt-[14%]">
+                        <p className="border-b border-[#d39266]/70 pb-2 font-mono text-[7px] uppercase tracking-[.13em] text-[#e6ad86] sm:text-[9px]">AETHERIS / BUSINESS FORENSICS</p>
+                        <div className="mt-[15%] text-[clamp(12px,1.7vw,18px)] font-bold leading-tight tracking-tight text-white">Forensic Audit Report</div>
+                        <div className="mt-2 text-[clamp(9px,1.15vw,12px)] font-medium leading-tight text-white/70">{report.name}</div>
+                        <div className="mt-auto rounded border border-[#a44e45]/60 bg-[#310b10]/60 p-2">
+                          <div className="font-mono text-[7px] uppercase text-[#e6ad86]">Estimated annual exposure</div>
+                          <div className="mt-1 break-words font-mono text-[clamp(9px,1.2vw,12px)] font-semibold text-[#e69c93]">{report.exposure}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-4 text-sm font-semibold leading-5 text-white">{report.name}</div>
+                  <div className="mt-1 text-[11px] text-white/55">{report.sector} · {report.pages} pages</div>
+                  <div className="mt-3 flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#e6ad86]">Preview report <ArrowRight size={13} aria-hidden="true" /></div>
+                </summary>
+                <div className="border-t border-white/10 px-3 pb-4 pt-3">
+                  <p className="text-xs font-semibold leading-5 text-white">{report.keyIssue}</p>
+                  <p className="mt-2 text-xs leading-5 text-white/70">{report.summary}</p>
+                  <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#e6ad86]">{report.findings} findings · {report.date}</p>
+                  <ul className="mt-2 space-y-2">{report.highlights.map(item => <li key={item} className="border-l-2 border-[#d39266]/50 pl-2 text-xs leading-5 text-white/65">{item}</li>)}</ul>
+                  <p className="mt-3 text-[10px] leading-4 text-white/50">Financial exposure is modeled from scan assumptions, not verified business losses. Preview highlights only.</p>
+                </div>
+              </details>)}
+            </div>
+            <div className="my-6 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-white/15" /><span className="font-mono text-[10px] uppercase tracking-[.13em] text-[#e6ad86]">Company intelligence meets human intelligence</span><span className="h-px flex-1 bg-white/15" /></div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-[#e6ad86]">02 / People intelligence</p>
+                <h3 className="mt-1 text-xl font-semibold text-white sm:text-2xl">Mindprint Dossiers</h3>
+                <p className="mt-1 text-xs leading-5 text-white/60">Four real people. Explore their professional evidence and communication patterns.</p>
+              </div>
+              <span className="rounded-full border border-white/20 px-3 py-1 font-mono text-[10px] text-white/65">4 PEOPLE</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-5">
+              {featuredReports.map((person: Parameters<typeof FeaturedReportCard>[0]["person"], index: number) => <FeaturedReportCard key={person.id} person={person} index={index} />)}
+            </div>
+            <p className="mt-4 text-xs leading-5 text-white/55">Golden Reports are public-site research examples with estimated, unverified financial scenarios. Mindprints interpret professional public sources and are not psychological diagnoses. Shared examples remain accessible only while owner-approved links remain valid.</p>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-            {featuredReports.map((person: Parameters<typeof FeaturedReportCard>[0]["person"], index: number) => <FeaturedReportCard key={person.id} person={person} index={index} />)}
-          </div>
-          <p className="mt-4 text-xs leading-5 text-white/55">These are public-source professional interpretations, not psychological diagnoses. Shared Intel reports are displayed only while their owner-approved links remain valid.</p>
         </section>
         <section aria-label="One-time free report preview" className="mp-glass-section border-b px-4 py-8 sm:px-6 md:px-8">
           <div className="flex flex-col gap-4 rounded-xl border border-[#d39266]/60 bg-[#d39266]/10 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
