@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
-import { PublicScanFunnel } from "@/components/mp/public-scan-funnel";
 import { QualificationCheck } from "@/components/mp/qualification-check";
 import { HomepageBrain } from "@/components/mp/homepage-brain";
 import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
@@ -165,7 +164,7 @@ function Landing() {
       <main className="mx-auto max-w-[1240px]">
         <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
           <h1 className="sr-only">Most companies think they know their competition. Few have mapped it. Mindprint is selecting serious partners for proof-first competitive intelligence.</h1>
-          <a href="#try-mindprint" aria-label="Start with free proof. Go to the Mindprint scan form." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
+          <a href="#qualification-rules-heading" aria-label="See if you qualify. Go to the three qualification requirements." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
             <img
               src="/mindprint-proof-hero.webp"
               alt="Joseph Toney introducing proof-first professional and competitive intelligence with a selective partner application."
@@ -209,7 +208,7 @@ function Landing() {
             <p className="mt-3 max-w-4xl text-xs leading-5 text-white/60">The 50% productivity improvement and fee-offset promise are proposed performance targets, not independently verified results. Any binding guarantee requires an agreed baseline, measurement method, scope and written terms.</p>
           </div>
           <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
+            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wide sm:w-auto">
               See if you qualify <ArrowDown size={16} aria-hidden="true" />
             </a>
             <p className="max-w-lg text-sm leading-6 text-white/75">Most companies can name their competition. Few can show where the advantage actually sits. We are evaluating companies ready to act, not collecting demo requests.</p>
@@ -241,7 +240,7 @@ function Landing() {
               <h3 className="text-xl font-semibold leading-snug text-white">I can find out why and tell you how to fix it.</h3>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Evidence you can examine and verify, not another sales pitch.</p>
             </div>
-            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See the evidence <ArrowRight size={15} aria-hidden="true" /></a>
+            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See if you qualify <ArrowRight size={15} aria-hidden="true" /></a>
           </div>
         </section>
 
@@ -314,7 +313,7 @@ function Landing() {
               <h2 className="mt-2 text-2xl font-semibold leading-tight text-white sm:text-3xl">I’ll show you the reports for free. One time.</h2>
               <p className="mt-3 text-sm leading-6 text-white/75">See what the intelligence can reveal before you pay. Review the evidence, then decide whether you want the full reports.</p>
             </div>
-            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-12 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See my free preview <ArrowRight size={15} aria-hidden="true" /></a>
+            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-12 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See if you qualify <ArrowRight size={15} aria-hidden="true" /></a>
           </div>
         </section>
         <section aria-labelledby="report-pricing-title" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
@@ -358,11 +357,10 @@ function Landing() {
             <div className="shrink-0 font-mono text-3xl font-bold text-white sm:text-4xl">$5,000</div>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-11 items-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">Start with proof <ArrowRight size={15}/></a>
+            <a href="#qualification-rules-heading" className="mp-glass-primary inline-flex min-h-11 items-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">See if you qualify <ArrowRight size={15}/></a>
             <span className="text-xs text-white/55">Package prices as listed. Confirm scope and deliverables before purchase.</span>
           </div>
         </section>
-        <PublicScanFunnel />
       </main>
       <footer aria-label="Owner and professional links" className="mp-glass-footer border-t px-4 py-8 text-white sm:px-6 md:py-10">
         <div className="mx-auto flex max-w-[1240px] flex-col justify-between gap-6 md:flex-row md:items-center">
