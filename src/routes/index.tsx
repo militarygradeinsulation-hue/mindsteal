@@ -267,31 +267,39 @@ function Landing() {
               <div>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-[#e6ad86]">01 / Business intelligence</p>
                 <h3 className="mt-1 text-xl font-semibold text-white sm:text-2xl">Golden Reports</h3>
-                <p className="mt-1 text-xs leading-5 text-white/60">Four actual forensic reports. Select a book for the key findings.</p>
+                <p className="mt-1 text-xs leading-5 text-white/60">Four original, full-length forensic report PDFs. Tap a real cover to open the complete document.</p>
               </div>
               <span className="rounded-full border border-white/20 px-3 py-1 font-mono text-[10px] text-white/65">4 BOOKS</span>
             </div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-5">
-              {goldenReportExamples.map((report) => <a key={report.id} href={"/golden-preview/" + report.id} aria-label={"Open " + report.name + " Golden Report preview"} className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-black/30 p-3 transition-all hover:border-[#d39266]/80 hover:bg-white/[.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d39266]">
-                <div className="flex h-full min-w-0 flex-col text-left">
-                  <div className="relative mx-auto w-full max-w-[205px] transition-transform duration-300 group-hover:-translate-y-1" style={{ perspective: "900px" }}>
-                    <div className="relative flex aspect-[3/4] flex-col overflow-hidden rounded-[3px_9px_9px_3px] border border-[#a16d42]/60 bg-[#0c0a11] shadow-[8px_12px_20px_rgba(0,0,0,.6)]" style={{ transform: "rotateY(-7deg)" }}>
-                      <div className="absolute inset-y-0 left-0 w-[8%] border-r border-[#d39266]/40 bg-gradient-to-r from-black via-[#302018] to-[#141018]" />
-                      <div className="absolute right-0 top-0 h-5 w-5 border-r-2 border-t-2 border-[#d39266]" />
-                      <div className="flex h-full flex-col px-[14%] pb-[11%] pt-[14%]">
-                        <p className="border-b border-[#d39266]/70 pb-2 font-mono text-[7px] uppercase tracking-[.13em] text-[#e6ad86] sm:text-[9px]">AETHERIS / BUSINESS FORENSICS</p>
-                        <div className="mt-[15%] text-[clamp(12px,1.7vw,18px)] font-bold leading-tight tracking-tight text-white">Forensic Audit Report</div>
-                        <div className="mt-2 text-[clamp(9px,1.15vw,12px)] font-medium leading-tight text-white/70">{report.name}</div>
-                        <div className="mt-auto rounded border border-[#a44e45]/60 bg-[#310b10]/60 p-2">
-                          <div className="font-mono text-[7px] uppercase text-[#e6ad86]">Estimated annual exposure</div>
-                          <div className="mt-1 break-words font-mono text-[clamp(9px,1.2vw,12px)] font-semibold text-[#e69c93]">{report.exposure}</div>
-                        </div>
-                      </div>
-                    </div>
+              {goldenReportExamples.map((report) => <a
+                key={report.id}
+                href={"/golden-reports/" + report.id + ".pdf"}
+                target="_blank"
+                rel="noopener noreferrer"
+                type="application/pdf"
+                aria-label={"Open the original " + report.pages + "-page Golden Report PDF for " + report.name}
+                className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#d39266]/25 bg-[#07080e]/75 p-3 shadow-[0_14px_35px_rgba(0,0,0,.45)] transition-all duration-300 hover:-translate-y-1 hover:border-[#d39266]/80 hover:shadow-[0_24px_55px_rgba(0,0,0,.65)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d39266] sm:p-4"
+              >
+                <div className="relative mx-auto w-full max-w-[235px]" style={{ perspective: "900px" }}>
+                  <div className="relative aspect-[595/842] overflow-hidden rounded-[3px_8px_8px_3px] border border-[#a16d42]/70 bg-[#0d0e15] shadow-[9px_12px_22px_rgba(0,0,0,.65)] transition-transform duration-300 group-hover:rotate-y-0" style={{ transform: "rotateY(-5deg)" }}>
+                    <img
+                      src={"/golden-reports/" + report.id + "-cover.jpg"}
+                      alt={"Original cover page of the Golden Report for " + report.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-contain"
+                    />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-[7%] border-r border-[#d39266]/35 bg-gradient-to-r from-black/80 via-black/20 to-transparent" />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/[.07] via-transparent to-black/10" />
                   </div>
-                  <div className="mt-4 text-sm font-semibold leading-5 text-white">{report.name}</div>
-                  <div className="mt-1 text-[11px] text-white/55">{report.sector} · {report.pages} pages</div>
-                  <div className="mt-3 flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#e6ad86]">Preview report <ArrowRight size={13} aria-hidden="true" /></div>
+                  <span className="absolute -bottom-2 right-2 rounded-md border border-[#d39266]/55 bg-[#07080e]/95 px-2.5 py-1 font-mono text-[10px] font-semibold text-[#e6ad86]">{report.pages} PAGES</span>
+                </div>
+                <h4 className="mt-6 break-words text-sm font-semibold leading-5 text-white sm:text-base">{report.name}</h4>
+                <p className="mt-1 text-xs leading-5 text-white/55">{report.sector}</p>
+                <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[.08em] text-[#e6ad86]">Open original PDF</span>
+                  <ArrowRight size={17} className="shrink-0 text-[#e6ad86] transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
                 </div>
               </a>)}
             </div>
