@@ -11,7 +11,7 @@ export const Route = createFileRoute("/")({
   loader: async () => ({ mindprints: await getHomepageMindprintShowcase() }),
   head: () => ({
     meta: [
-      { title: "Mindprint by Aetheris | Competitive Intelligence Partner Selection" },
+      { title: "Mindprint by Aetheris | Business Strategist for $5M–$25M Companies" },
       { name: "description", content: "Most businesses think they know their competition. Map the person, the employer, and up to three source-backed market competitors. We evaluate serious partners. Proof first." },
       { property: "og:title", content: "Mindprint by Aetheris | No Pitch. Just Proof." },
       { property: "og:description", content: "Proof first. Source-linked competitive intelligence. Qualified decision-makers only. Partnership only if the evidence earns it." },
@@ -141,7 +141,8 @@ function Landing() {
             )}
           </a>
           <div className="mt-6 max-w-5xl border-l-4 border-[#d39266] pl-5 sm:pl-7">
-            <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">I sell solutions, not a service.</p>
+            <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">Business Strategist for $5–$25 Million Companies</p>
+            <p className="mt-2 text-sm font-medium text-white/80">I sell solutions, not a service.</p>
             <h2 className="mt-3 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
               I can find why your company is bleeding, your leads aren't converting, and your systems aren't producing. <span className="text-[#e6ad86]">Guaranteed.</span>
             </h2>
@@ -198,6 +199,51 @@ function Landing() {
           </div>
           <p className="mt-4 text-xs leading-5 text-white/55">These are public-source professional interpretations, not psychological diagnoses. Shared Intel reports are displayed only while their owner-approved links remain valid.</p>
         </section>
+        <section aria-labelledby="report-pricing-title" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">Intelligence packages</p>
+          <h2 id="report-pricing-title" className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Know your business. Know your competition.</h2>
+          <p className="mt-3 max-w-3xl text-sm leading-7 text-white/70">Choose the intelligence you need. Business reports examine companies and their operating problems. Mindprint dossiers examine publicly supported professional patterns. Every finding should be checked against its evidence.</p>
+          <div className="mt-7 grid gap-4 lg:grid-cols-2">
+            <article className="mp-glass-card p-5 sm:p-6">
+              <div className="font-mono text-xs font-semibold uppercase tracking-widest text-[#dce8f7]">Your business</div>
+              <div className="mt-5 space-y-3">
+                {[
+                  { name: "Business Report", price: "$2,000" },
+                  { name: "Mindprint Dossier", price: "$1,000" },
+                  { name: "Both reports", price: "$1,500" },
+                ].map(item => <div key={item.name} className="flex items-center justify-between gap-4 border-b border-white/10 py-3 last:border-0">
+                  <span className="text-sm font-medium text-white">{item.name}</span>
+                  <span className="shrink-0 font-mono text-xl font-semibold text-[#e6ad86]">{item.price}</span>
+                </div>)}
+              </div>
+            </article>
+            <article className="mp-glass-card p-5 sm:p-6">
+              <div className="font-mono text-xs font-semibold uppercase tracking-widest text-[#dce8f7]">Your competitors</div>
+              <div className="mt-5 space-y-3">
+                {[
+                  { name: "Competitors Report", price: "$2,500" },
+                  { name: "Competitors Dossier", price: "$3,000" },
+                  { name: "Both competitor reports", price: "$3,000" },
+                ].map(item => <div key={item.name} className="flex items-center justify-between gap-4 border-b border-white/10 py-3 last:border-0">
+                  <span className="text-sm font-medium text-white">{item.name}</span>
+                  <span className="shrink-0 font-mono text-xl font-semibold text-[#e6ad86]">{item.price}</span>
+                </div>)}
+              </div>
+            </article>
+          </div>
+          <div className="mt-4 flex flex-col gap-4 rounded-xl border border-[#d39266]/60 bg-[#d39266]/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+            <div>
+              <p className="font-mono text-xs font-bold uppercase tracking-[.17em] text-[#e6ad86]">Complete intelligence package</p>
+              <h3 className="mt-2 text-xl font-semibold text-white sm:text-2xl">Both of your reports + 2 competitor reports</h3>
+              <p className="mt-2 text-sm text-white/70">Choose any competitor for each of the two additional reports.</p>
+            </div>
+            <div className="shrink-0 font-mono text-3xl font-bold text-white sm:text-4xl">$5,000</div>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <a href="#try-mindprint" className="mp-glass-primary inline-flex min-h-11 items-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wide">Start with proof <ArrowRight size={15}/></a>
+            <span className="text-xs text-white/55">Package prices as listed. Confirm scope and deliverables before purchase.</span>
+          </div>
+        </section>
         <PublicScanFunnel />
       </main>
       <footer aria-label="Owner and professional links" className="mp-glass-footer border-t px-4 py-8 text-white sm:px-6 md:py-10">
@@ -205,7 +251,8 @@ function Landing() {
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#dce8f7]">Owner</p>
             <p className="mt-2 text-xl font-semibold leading-snug text-white sm:text-2xl">Joseph Toney</p>
-            <p className="mt-1 text-sm font-semibold leading-6 text-[#dce8f7]">AI Systems Architect</p>
+            <p className="mt-1 text-sm font-semibold leading-6 text-[#dce8f7]">Business Strategist for $5–$25 Million Companies</p>
+            <p className="mt-1 text-sm leading-6 text-white/75">AI Systems Architect</p>
             <p className="mt-2 text-sm leading-6 text-white/65">MS, BA, IBM AI Coding Certified</p>
           </div>
           <nav aria-label="Joseph Toney professional websites" className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
