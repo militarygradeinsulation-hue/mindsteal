@@ -8,6 +8,9 @@ on:
       - "src/components/mp/qualification-check.tsx"
       - "src/lib/mindprint/report-section-analysis.ts"
       - "src/styles.css"
+      - "src/routes/index.tsx"
+      - "src/routes/__root.tsx"
+      - "src/components/ui/halftone-wordmark-footer.tsx"
       - "tests/report-ui/**"
       - ".github/workflows/report-ui-verification.yml"
   pull_request:

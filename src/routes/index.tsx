@@ -372,6 +372,10 @@ function Landing() {
             <p className="mt-1 text-sm font-semibold leading-6 text-[#dce8f7]">Business Strategist for $5–$25 Million Companies</p>
             <p className="mt-1 text-sm leading-6 text-white/75">AI Systems Architect</p>
             <p className="mt-2 text-sm leading-6 text-white/65">MS, BA, IBM AI Coding Certified</p>
+            <div className="mt-4 flex flex-col items-start gap-2 text-sm">
+              <a href="https://www.linkedin.com/in/thejosephtoney" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-[#e6ad86] underline underline-offset-4 hover:text-white">LinkedIn · Joseph Toney</a>
+              <a href="mailto:aetheris.technology@outlook.com" className="inline-flex min-h-10 max-w-full items-center break-all text-[#e6ad86] underline underline-offset-4 hover:text-white">aetheris.technology@outlook.com</a>
+            </div>
           </div>
           <nav aria-label="Joseph Toney professional websites" className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             {[
