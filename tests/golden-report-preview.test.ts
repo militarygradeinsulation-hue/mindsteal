@@ -1,37 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-const home = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
-const viewer = readFileSync(new URL("../src/routes/golden-preview.$slug.tsx", import.meta.url), "utf8");
-const load = (path: string) => JSON.parse(readFileSync(new URL("../src/data/" + path, import.meta.url), "utf8")) as { pages: Array<{ number: number; text: string }>; pageCount: number };
-describe("Golden Report preview books", () => {
-  it("links every book directly to the dedicated viewer", () => {
-    expect(home).toContain('href={"/golden-preview/" + report.id}');
-    expect(home).toContain("Preview report");
+
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url));
+const home = read("src/routes/index.tsx").toString("utf8");
+const viewer = read("src/routes/golden-preview.$slug.tsx").toString("utf8");
+const sourceFiles = [
+  ["stay-dry-roofing", 21],
+  ["joe-degrandis", 22],
+  ["joe-ciuni", 24],
+  ["hamida-architects", 71],
+] as const;
+
+describe("Original Golden Report PDF gallery", () => {
+  it("links real cover thumbnails directly to the actual PDFs", () => {
+    expect(home).toContain('href={"/golden-reports/" + report.id + ".pdf"}');
+    expect(home).toContain('src={"/golden-reports/" + report.id + "-cover.jpg"}');
+    expect(home).toContain("Open original PDF");
+    expect(home).toContain("goldenReportExamples.map");
     expect(home).not.toContain("goldenReportExamples.map((report, index) => <details");
-    expect(viewer).toContain('createFileRoute("/golden-preview/$slug")');
   });
-  it("keeps the page-by-page text from all four original PDFs", () => {
-    const check = (name: string, count: number) => {
-      const chunks = Array.from({ length: Math.ceil(count / 15) }, (_, i) => load("golden-" + name + "-" + (i+1) + ".json"));
-      const pages = chunks.flatMap(x => x.pages);
-      expect(pages).toHaveLength(count);
-      expect(pages.map(p => p.number)).toEqual(Array.from({ length: count }, (_, i) => i+1));
-      expect(pages.every(p => p.text.length >= 0)).toBe(true);
-    };
-    check("stay-dry-roofing", 75);
-    check("hamida-architects", 71);
-    for (const [name, count] of [["joe-degrandis",22],["joe-ciuni",24]] as const) {
-      const pages = load("golden-" + name + ".json").pages;
-      expect(pages).toHaveLength(count);
-      expect(pages[0].number).toBe(1);
-      expect(pages[pages.length-1].number).toBe(count);
-    }
+
+  it.each(sourceFiles)("ships a real PDF and corresponding JPEG cover for %s", (slug) => {
+    const pdf = read("public/golden-reports/" + slug + ".pdf");
+    const cover = read("public/golden-reports/" + slug + "-cover.jpg");
+    expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pdf.length).toBeGreaterThan(100_000);
+    expect(cover[0]).toBe(0xff);
+    expect(cover[1]).toBe(0xd8);
+    expect(cover.length).toBeGreaterThan(5_000);
   });
-  it("supports search, mobile-friendly reading, and page navigation", () => {
-    expect(viewer).toContain('type="search"');
-    expect(viewer).toContain('Jump to page');
+
+  it("retains a route that can embed the original and fallback to extracted text", () => {
+    expect(viewer).toContain('src={originalPdfUrl + "#toolbar=1"}');
+    expect(viewer).toContain("Open original PDF");
+    expect(viewer).toContain('content-type');
+    expect(viewer).toContain('setMode("text")');
     expect(viewer).toContain('aria-label="Report page navigation"');
-    expect(viewer).toContain("whitespace-pre-wrap break-words");
-    expect(viewer).toContain("original PDF's charts, photographs and page design are not reproduced");
   });
 });
