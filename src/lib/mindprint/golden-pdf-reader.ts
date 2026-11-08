@@ -53,13 +53,6 @@ export async function readGoldenReportPdf(file: File, onProgress?: (read: number
  */
 export function normalizeGoldenPdfPages(pages: string[]): GoldenDraft {
   const raw = pages.join("\n\n");
-  if (pages.length <= 40) {
-    try {
-      const parsed = normalizeGoldenText(raw);
-      if (parsed.findings.length > 0 || parsed.leaks.length > 0) return parsed;
-      // A parsed cover summary alone is not enough for connection analysis.
-    } catch { /* PDF page layout may contain no recognizable Markdown structure. */ }
-  }
   // Native Aetheris PDFs use CHAPTER headings rather than Markdown. Extract
   // the actual named findings instead of turning every page into an anonymous
   // "Page 1 source excerpt". Do not interpret estimates as verified losses.
@@ -100,6 +93,13 @@ export function normalizeGoldenPdfPages(pages: string[]): GoldenDraft {
       findings: chapters,
       leaks: [],
     };
+  }
+  if (pages.length <= 40) {
+    try {
+      const parsed = normalizeGoldenText(raw);
+      if (parsed.findings.length > 0 || parsed.leaks.length > 0) return parsed;
+      // A parsed cover summary alone is not enough for connection analysis.
+    } catch { /* PDF page layout may contain no recognizable Markdown structure. */ }
   }
   const substantive = pages.map((page, index) => ({
     index,
