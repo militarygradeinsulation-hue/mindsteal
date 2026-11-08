@@ -11,6 +11,7 @@ import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
 import {
   createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary,
+  searchExactLinkedInIdentityFallback,
   readableResearchPage as readablePage,
   retrievePublicResearchPage, retrievePublicResearchText,
   type PublicResearchHit as Hit, type PublicResearchProviderState,
@@ -224,6 +225,24 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         .map(hit => nameFromExactLinkedInReference(hit, slug))
         .filter(identityNameUsable)));
       if (names.length === 1) identityName = names[0]!;
+    }
+    // A Perplexity search can return 200/empty even when Firecrawl indexes the
+    // exact supplied LinkedIn profile. Before showing "full name not found",
+    // try ONE bounded Firecrawl search for that literal URL. This does not
+    // enable paid profile enrichment or search for unrelated namesakes.
+    if (slug && !identityNameUsable(identityName)) {
+      const rescue = await searchExactLinkedInIdentityFallback(slug, ring);
+      identityQueries += rescue.requests;
+      const identified = rescue.hits.map(hit => ({
+        hit, name: exactProfileName(hit.title, hit.markdown || hit.description),
+      })).find(item => identityNameUsable(item.name));
+      if (identified) {
+        identityName = identified.name;
+        const previous = exactIdentityHit;
+        exactIdentityHit = previous && (previous.markdown?.length ?? 0) > (identified.hit.markdown?.length ?? 0)
+          ? { ...previous, title: identified.hit.title, description: identified.hit.description || previous.description }
+          : identified.hit;
+      }
     }
     if (!suppliedName && identityName) identityName = completeTruncatedName(identityName, slug);
     identityName ||= identityNameUsable(slugName) ? slugName : "";
