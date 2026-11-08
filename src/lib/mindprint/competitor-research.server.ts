@@ -44,8 +44,15 @@ export function selectCompetitiveEvidence(company: string, hits: PublicResearchH
   return hits.flatMap(hit => {
     const url = publicResearchUrl(hit.url);
     if (!url || !url.startsWith("https://") || seen.has(url)) return [];
-    const description = textOf(hit);
-    if (!competitiveLanguage.test(description) || !aliases.some(alias => includesName(description, alias))) return [];
+    // Title, snippet or the same paragraph must independently connect the
+    // target name to competition. Do not combine unrelated fragments into
+    // a fabricated relation (e.g. a banking page mentioning Acme in passing).
+    const segments = [
+      hit.title || "", hit.description || "",
+      ...(hit.markdown || "").slice(0, 6000).split(/[.!?\\n]+/).slice(0, 30),
+    ];
+    if (!segments.some(part => competitiveLanguage.test(part) &&
+      aliases.some(alias => includesName(part, alias)))) return [];
     seen.add(url);
     return [{ ...hit, url, title: (hit.title || "").slice(0, 180),
       description: (hit.description || "").slice(0, 1200), markdown: hit.markdown?.slice(0, 6000) }];
@@ -112,8 +119,8 @@ export function comparisonListCandidates(company: string, evidence: PublicResear
     for (const alias of aliases) {
       const q = quote(alias);
       const patterns = [
-        new RegExp("\\b" + q + "(?:'s)?\\s+(?:(?:top|main|direct|biggest|major)\\s+)?(?:competitors|alternatives|rivals)\\s*(?::|are|include|such as)\\s*([^.;\\n]{3,210})", "gi"),
-        new RegExp("\\b(?:competitors|alternatives|rivals)\\s+(?:of|to|for)\\s+" + q + "\\s*(?::|are|include|such as)\\s*([^.;\\n]{3,210})", "gi"),
+        new RegExp("\\b" + q + "(?:'s)?\\s+(?:(?:top|main|direct|biggest|major)\\s+)?(?:competitors|alternatives|rivals)\\s*(?::|are|includes?|such as)\\s*([^.;\\n]{3,210})", "gi"),
+        new RegExp("\\b(?:competitors|alternatives|rivals)\\s+(?:of|to|for)\\s+" + q + "\\s*(?::|are|includes?|such as)\\s*([^.;\\n]{3,210})", "gi"),
       ];
       for (const pattern of patterns) {
         for (const m of summary.matchAll(pattern)) {
