@@ -20,18 +20,19 @@ describe("public Mindprint SEO and AEO", () => {
     expect(sitemap).not.toContain("/brief/");
     expect(sitemap).not.toContain("token=");
   });
-  it("exposes source-grounded application identity and accurate free and paid pricing", () => {
+  it("exposes source-grounded application identity without outdated checkout offers", () => {
     const json = JSON.parse(jsonLd(homepageStructuredData)) as {
-      "@graph": Array<{ "@type": string; name?: string; offers?: {price: string}; provider?: unknown; }>
+      "@graph": Array<{ "@type": string; name?: string; offers?: unknown; provider?: unknown; }>
     };
-    const app = json["@graph"].find(node => node["@type"] === "WebApplication");
+    const app = json["@graph"].find(node => node["@type"] === "SoftwareApplication");
     const service = json["@graph"].find(node => node["@type"] === "Service");
     expect(app?.name).toBe(PUBLIC_NAME);
-    expect(app?.offers?.price).toBe("0");
-    expect(service?.offers?.price).toBe("49");
-    expect(json["@graph"].some(node => node["@type"] === "Service" && node.offers?.price === "99")).toBe(true);
+    expect(service?.name).toContain("Golden Report");
+    expect(app?.offers).toBeUndefined();
+    expect(service?.offers).toBeUndefined();
     expect(json["@graph"].find(node => node["@type"] === "Organization")?.name).toBe("Aetheris Technology");
     expect(JSON.stringify(json)).not.toContain("aggregateRating");
+    expect(JSON.stringify(json)).not.toContain('"/#try-mindprint"');
   });
   it("all FAQ answers in structured data come from the same visible content", () => {
     const faq = JSON.parse(jsonLd(faqStructuredData)) as {
@@ -44,6 +45,8 @@ describe("public Mindprint SEO and AEO", () => {
       expect(item.acceptedAnswer.text).toBe(mindprintFAQ[i].answer);
     });
     expect(mindprintFAQ.some(x => x.answer.includes("does not read thoughts"))).toBe(true);
+    expect(mindprintFAQ.some(x => x.answer.includes("meeting"))).toBe(true);
+    expect(mindprintFAQ.some(x => x.answer.includes("LinkedIn ranking"))).toBe(true);
   });
   it("allows publicly useful content but discourages crawling confidential routes", () => {
     const robots = file("public/robots.txt");
