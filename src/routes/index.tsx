@@ -15,9 +15,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Mindprint by Aetheris | Business Strategist for $5M–$25M Companies" },
-      { name: "description", content: "Most businesses think they know their competition. Map the person, the employer, and up to three source-backed market competitors. We evaluate serious partners. Proof first." },
+      { name: "description", content: "Evidence-backed business and professional communication intelligence for $5M–$25M companies. Investigate conversion friction, examine competitors, and prepare better conversations with cited Mindprints and Golden Reports." },
       { property: "og:title", content: "Mindprint by Aetheris | No Pitch. Just Proof." },
-      { property: "og:description", content: "Proof first. Source-linked competitive intelligence. Qualified decision-makers only. Partnership only if the evidence earns it." },
+      { property: "og:description", content: "Explore cited Golden Reports and professional Mindprints. Understand business friction, communication patterns and meeting preparation with visible evidence and limitations." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
       { property: "og:site_name", content: "Mindprint Software by Aetheris" },
       { property: "og:type", content: "website" },
@@ -251,6 +251,7 @@ function Landing() {
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#e6ad86]">Real intelligence. Two sides of the same decision.</p>
             <h2 id="public-examples-heading" className="ms-stencil-heading mt-2 text-2xl sm:text-3xl">See what I find about the business and the people behind it.</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-white/70">Start with the company: where revenue, processes and positioning may be leaking. Then see the person: how communication, decisions and professional patterns inform your approach. Open an example below.</p>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-[#e6ad86]/90">Research, not résumé optimization: review the sources, prepare more relevant sales conversations and challenge assumptions before making a business decision.</p>
           </div>
           <div className="relative mb-6 isolate overflow-hidden rounded-2xl border border-[#d39266]/35 bg-[#0c1018] px-5 py-8 shadow-[0_20px_70px_rgba(0,0,0,.4)] sm:px-8 sm:py-10">
             <LiquidMetalShader aria-hidden="true" interactive={false} baseColor="#080b13" metalColor="#815b55" highlightColor="#f2c8a6" speed={0.24} pixelRatio={1} className="pointer-events-none absolute inset-0 -z-10 opacity-45"/>
