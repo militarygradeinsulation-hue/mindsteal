@@ -261,8 +261,8 @@ function Landing() {
               <span className="rounded-full border border-white/20 px-3 py-1 font-mono text-[10px] text-white/65">4 BOOKS</span>
             </div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-5">
-              {goldenReportExamples.map((report, index) => <details key={report.id} className="group min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/30 open:border-[#d39266]/60">
-                <summary className="cursor-pointer list-none p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-amber [&::-webkit-details-marker]:hidden">
+              {goldenReportExamples.map((report) => <a key={report.id} href={"/golden-preview/" + report.id} aria-label={"Open " + report.name + " Golden Report preview"} className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-black/30 p-3 transition-all hover:border-[#d39266]/80 hover:bg-white/[.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d39266]">
+                <div className="flex h-full min-w-0 flex-col text-left">
                   <div className="relative mx-auto w-full max-w-[205px] transition-transform duration-300 group-hover:-translate-y-1" style={{ perspective: "900px" }}>
                     <div className="relative flex aspect-[3/4] flex-col overflow-hidden rounded-[3px_9px_9px_3px] border border-[#a16d42]/60 bg-[#0c0a11] shadow-[8px_12px_20px_rgba(0,0,0,.6)]" style={{ transform: "rotateY(-7deg)" }}>
                       <div className="absolute inset-y-0 left-0 w-[8%] border-r border-[#d39266]/40 bg-gradient-to-r from-black via-[#302018] to-[#141018]" />
@@ -280,16 +280,9 @@ function Landing() {
                   </div>
                   <div className="mt-4 text-sm font-semibold leading-5 text-white">{report.name}</div>
                   <div className="mt-1 text-[11px] text-white/55">{report.sector} · {report.pages} pages</div>
-                  <div className="mt-3 flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#e6ad86]">Preview report <ArrowRight size={13} aria-hidden="true" /></div>
-                </summary>
-                <div className="border-t border-white/10 px-3 pb-4 pt-3">
-                  <p className="text-xs font-semibold leading-5 text-white">{report.keyIssue}</p>
-                  <p className="mt-2 text-xs leading-5 text-white/70">{report.summary}</p>
-                  <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#e6ad86]">{report.findings} findings · {report.date}</p>
-                  <ul className="mt-2 space-y-2">{report.highlights.map(item => <li key={item} className="border-l-2 border-[#d39266]/50 pl-2 text-xs leading-5 text-white/65">{item}</li>)}</ul>
-                  <p className="mt-3 text-[10px] leading-4 text-white/50">Financial exposure is modeled from scan assumptions, not verified business losses. Preview highlights only.</p>
+                  <div className="mt-3 flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#e6ad86]">Open report <ArrowRight size={13} aria-hidden="true" /></div>
                 </div>
-              </details>)}
+              </a>)}
             </div>
             <div className="my-6 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-white/15" /><span className="font-mono text-[10px] uppercase tracking-[.13em] text-[#e6ad86]">Company intelligence meets human intelligence</span><span className="h-px flex-1 bg-white/15" /></div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
