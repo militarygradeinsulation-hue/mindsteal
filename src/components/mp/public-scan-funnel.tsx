@@ -220,6 +220,12 @@ export function PublicScanFunnel() {
               LinkedIn: {preview.url}
             </a>}
           <p className="text-sm text-fg-muted">{preview.role} · {preview.company}</p>
+          {preview.competitiveLandscape?.company.toLowerCase() === preview.company.toLowerCase() &&
+            preview.competitiveLandscape.companyWebsiteUrl?.startsWith("https://") &&
+            <a href={preview.competitiveLandscape.companyWebsiteUrl} target="_blank" rel="noreferrer noopener"
+              className="block break-all font-mono text-xs text-amber underline underline-offset-4">
+              Current company website: {preview.competitiveLandscape.companyWebsiteUrl}
+            </a>
           <CompetitiveLandscapePanel company={preview.company} landscape={preview.competitiveLandscape} compact />
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {[["Sources",String(preview.sourceCount)],["Distinct passages",String(preview.distinctPassages)],["Words reviewed",String(preview.analyzedWords)],["Coverage",preview.unlockEligible ? "Ready" : "Limited"]].map(([l,v])=>
