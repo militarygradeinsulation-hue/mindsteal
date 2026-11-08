@@ -1,4 +1,4 @@
-import type { CompetitiveLandscape } from "./types";
+import type { CompetitiveLandscape, CompetitorMatch } from "./types";
 import { companyLinksFromHits, type CompanyLinks } from "./company-links";
 import { companyAliases, publicResearchUrl, usableCompany } from "./research-attribution";
 import {
