@@ -21,4 +21,4 @@ Disallow: /simulator
 Disallow: /integrations
 Disallow: /onboarding
 
-Sitemap: https://mindsteal.lovable.app/sitemap.xml
+Sitemap: https://businessforensics.tech/sitemap.xml
