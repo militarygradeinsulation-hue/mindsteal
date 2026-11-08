@@ -15,6 +15,22 @@ describe("exact LinkedIn profile evidence", () => {
     }
   });
 
+  it("accepts exact LinkedIn names with verified professional credentials", () => {
+    // Actual public title shape from the Nidal Hamida scan that was rejected.
+    expect(exactProfileName("Nidal Hamida, AIA - Crafting spaces that transform the way ..."))
+      .toBe("Nidal Hamida");
+    expect(exactProfileName("Nidal Hamida, AIA | LinkedIn")).toBe("Nidal Hamida");
+    expect(exactProfileName("", "Title: Nidal Hamida, AIA - Hamida Architects | LinkedIn\n# Experience"))
+      .toBe("Nidal Hamida");
+    expect(exactProfileName("Nidal Hamida, AIA, NCARB - Principal Architect"))
+      .toBe("Nidal Hamida");
+    expect(exactProfileName("Morgan Chen, Ph.D. - University Profile")).toBe("Morgan Chen");
+    expect(exactProfileName("Jane Example, MBA, CPA - Finance Leader")).toBe("Jane Example");
+    // Do not treat a place name or arbitrary suffix as a person's identity.
+    expect(exactProfileName("Los Angeles, CA - Architecture")).toBe("");
+    expect(exactProfileName("Nidal Hamida, Other Person - LinkedIn")).toBe("");
+  });
+
   it("retains the middle of a long exact profile within the existing 24k bound", () => {
     const text = "A".repeat(8000) + "Education: Example University" + "B".repeat(20000);
     const profile = sourceTextForExtraction(text, "exact_linkedin");
