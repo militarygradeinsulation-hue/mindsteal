@@ -349,6 +349,47 @@ export async function searchPublicResearch(
   return [];
 }
 
+/**
+ * One narrowly scoped rescue search when a healthy Perplexity response does
+ * not index the exact LinkedIn profile. Ordinary searchPublicResearch() does
+ * not fall back after 200/empty, which is correct for broad searches but was
+ * blocking legitimate, searchable identities such as /in/nidalhamida.
+ *
+ * This invokes at most one successful Firecrawl search request per caller,
+ * asks for snippets only (not profile enrichment), and accepts ONLY the
+ * literal profile URL supplied by the user. No namesakes are promoted.
+ */
+export async function searchExactLinkedInIdentityFallback(
+  slug: string, state: PublicResearchProviderState,
+): Promise<{ hits: PublicResearchHit[]; requests: number }> {
+  if (!/^[a-z0-9][a-z0-9._-]{2,100}$/i.test(slug)) return { hits: [], requests: 0 };
+  const canonicalSlug = slug.toLowerCase();
+  const query = 'site:linkedin.com/in/' + canonicalSlug + ' "' + canonicalSlug + '"';
+  let requests = 0;
+  for (const key of credentials.get(state) ?? []) {
+    if (key.unavailable) continue;
+    requests++;
+    const result = await firecrawlRequest(state, key, "search", {
+      query, limit: 5, timeout: 30000,
+      // Search listing only. Direct LinkedIn enrichment requires separate
+      // provider permissions and must not be activated by this fallback.
+    }, false);
+    if (!result) continue;
+    const root = object(result.payload);
+    const raw = object(root?.data)?.web ?? root?.data;
+    if (!Array.isArray(raw)) {
+      recordFailure(state, key, "search", "invalid_response", result.status, result.upstreamProvider);
+      continue;
+    }
+    const hits = raw.map(normalizedHit)
+      .filter((hit): hit is PublicResearchHit => hit !== null && linkedInProfileSlug(hit.url) === canonicalSlug);
+    state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "search", outcome: "success", status: result.status,
+      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
+    return { hits, requests };
+  }
+  return { hits: [], requests };
+}
+
 export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   const safe = publicResearchUrl(url);
   if (!safe || new URL(safe).protocol !== "https:") return null;
