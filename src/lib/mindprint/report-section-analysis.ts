@@ -80,7 +80,7 @@ export function analyzeReportSection(title: string, blocks: readonly string[], s
     chart = { kind: "money", title: "Dollar amounts stated in this section", points: money, captions };
   } else if (/\b(?:steps?|process|sequence|stage|workflow|plan|roadmap|strategy|meeting|timeline|implementation|priorities|actions)\b/i.test(title) && lines.length >= 2) {
     chart = { kind: "stages", title: "Section process, in reading order", points: lines.slice(0, 5).map((line, i) => ({ label: first(line, 105), value: i + 1, display: String(i + 1), context: line })), captions };
-  } else if (sourceList.length) {
+  } else if (sourceList.length && /source|evidence|appendix|citation|reference|research footprint/i.test(title)) {
     chart = { kind: "sources", title: "Sources linked in this section", points: sourceList.map((url, i) => ({ label: url, value: i + 1, display: String(i + 1), context: url })), captions };
   } else {
     // Narrative sections get distinct visual grammars. Every node is taken
