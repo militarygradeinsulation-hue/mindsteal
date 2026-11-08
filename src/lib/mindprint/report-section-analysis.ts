@@ -67,15 +67,14 @@ export function analyzeReportSection(title: string, blocks: readonly string[], s
       (/\b\d+(?:\.\d+)?%|\$[\d,]+/.test(text) ? 2 : 0) -
       (text.length > 400 ? 3 : 0),
   })).sort((a,b) => b.score - a.score || a.index - b.index);
-  const main = (ranked.filter(v => !uncertain(v.text)).length ? ranked.filter(v => !uncertain(v.text)) : ranked)
-    .slice(0, 4).sort((a,b) => a.index - b.index).map(v => first(lessJargon(v.text), 220));
+  const main = ranked.slice(0, 4).sort((a,b) => a.index - b.index).map(v => first(lessJargon(v.text), 220));
   const caveats = lines.filter(uncertain).slice(0, 3).map(v => first(lessJargon(v), 230));
   const percent = numericPoints(lines, "percent");
   const money = numericPoints(lines, "money");
   const sourceList = [...new Set(sources.filter(url => /^https?:\/\//.test(url)))].slice(0, 10);
   const captions = lines.slice(0, 5).map(v => first(lessJargon(v), 180));
   let chart: SectionAnalysis["chart"];
-  if (percent.length >= 2) {
+  if (percent.length >= 1) {
     chart = { kind: "percent", title: "Percentages stated in this section", points: percent, captions };
   } else if (money.length >= 1) {
     chart = { kind: "money", title: "Dollar amounts stated in this section", points: money, captions };
