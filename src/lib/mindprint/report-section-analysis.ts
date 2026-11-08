@@ -67,7 +67,24 @@ export function analyzeReportSection(title: string, blocks: readonly string[], s
       (/\b\d+(?:\.\d+)?%|\$[\d,]+/.test(text) ? 2 : 0) -
       (text.length > 400 ? 3 : 0),
   })).sort((a,b) => b.score - a.score || a.index - b.index);
-  const main = ranked.slice(0, 4).sort((a,b) => a.index - b.index).map(v => first(lessJargon(v.text), 220));
+  // Produce a section-specific reading guide rather than simply copying the
+  // first four paragraphs. Every sentence still originates in this section.
+  const selected = new Set<number>();
+  const take = (pattern: RegExp, label: string) => {
+    const hit = ranked.find(v => !selected.has(v.index) && pattern.test(v.text));
+    if (!hit) return "";
+    selected.add(hit.index);
+    return label + ": " + first(lessJargon(hit.text), 210);
+  };
+  const main: string[] = [
+    take(/\b(?:found|shows|indicates|suggests|observed|documents|describes|appears|pattern|evidence)\b/i, "Main finding"),
+    take(/\b(?:because|leads to|results? in|means|reduces|increases|limits|prevents|impact|consequence|risk|costs?)\b/i, "Why it matters"),
+    take(/\b(?:check|verify|compare|review|recommend|should|next step|test|confirm|ask|look for|consider)\b/i, "What to check"),
+  ].filter(Boolean);
+  for (const v of ranked) {
+    if (main.length >= 4) break;
+    if (!selected.has(v.index)) { main.push(first(lessJargon(v.text), 210)); selected.add(v.index); }
+  }
   const caveats = lines.filter(uncertain).slice(0, 3).map(v => first(lessJargon(v), 230));
   const percent = numericPoints(lines, "percent");
   const money = numericPoints(lines, "money");
