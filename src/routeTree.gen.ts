@@ -65,6 +65,7 @@ import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$i
 import { Route as ApiPublicImportRouteImport } from './routes/api/public/import'
 import { Route as ApiPublicMindprintRouteImport } from './routes/api/public/mindprint'
 import { Route as ApiPublicPackagesRouteImport } from './routes/api/public/packages'
+import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -346,6 +347,12 @@ const ApiPublicPackagesRoute = ApiPublicPackagesRouteImport.update({
   path: '/api/public/packages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailTransactionalPreviewRoute =
+  LovableEmailTransactionalPreviewRouteImport.update({
+    id: '/lovable/email/transactional/preview',
+    path: '/lovable/email/transactional/preview',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -403,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/api/public/packages': typeof ApiPublicPackagesRoute
   '/accounts/': typeof AppAccountsIndexRoute
   '/mindprints/': typeof AppMindprintsIndexRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -460,6 +468,7 @@ export interface FileRoutesByTo {
   '/api/public/packages': typeof ApiPublicPackagesRoute
   '/accounts': typeof AppAccountsIndexRoute
   '/mindprints': typeof AppMindprintsIndexRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -519,6 +528,7 @@ export interface FileRoutesById {
   '/api/public/packages': typeof ApiPublicPackagesRoute
   '/_app/accounts/': typeof AppAccountsIndexRoute
   '/_app/mindprints/': typeof AppMindprintsIndexRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -578,6 +588,7 @@ export interface FileRouteTypes {
     | '/api/public/packages'
     | '/accounts/'
     | '/mindprints/'
+    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -635,6 +646,7 @@ export interface FileRouteTypes {
     | '/api/public/packages'
     | '/accounts'
     | '/mindprints'
+    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
@@ -693,6 +705,7 @@ export interface FileRouteTypes {
     | '/api/public/packages'
     | '/_app/accounts/'
     | '/_app/mindprints/'
+    | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -728,6 +741,7 @@ export interface RootRouteChildren {
   ApiPublicImportRoute: typeof ApiPublicImportRoute
   ApiPublicMindprintRoute: typeof ApiPublicMindprintRoute
   ApiPublicPackagesRoute: typeof ApiPublicPackagesRoute
+  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1124,6 +1138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPackagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1217,6 +1238,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicImportRoute: ApiPublicImportRoute,
   ApiPublicMindprintRoute: ApiPublicMindprintRoute,
   ApiPublicPackagesRoute: ApiPublicPackagesRoute,
+  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
