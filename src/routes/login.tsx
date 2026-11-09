@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
@@ -62,12 +63,15 @@ function Login() {
     } finally { setBusy(false); }
   }
 
-  async function social(provider: "google" | "lovable") {
-    setError(null);
-    const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: absoluteNext() });
-    if (result.error) { setError(result.error.message ?? "Sign-in failed."); return; }
-    if (result.redirected) return;
-    await router.navigate({ href: next });
+  async function social(provider: "google" | "lovable" | "microsoft" | "apple") {
+    setError(null); setNotice(null); setBusy(true);
+    try {
+      const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: `${window.location.origin}/login?next=${encodeURIComponent(next)}` });
+      if (result.error) throw result.error;
+      if (!result.redirected) await router.navigate({ href: next });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed. Please try again.");
+    } finally { setBusy(false); }
   }
 
   const field = "w-full rounded-md border border-input bg-background px-4 py-3 text-foreground outline-none focus:border-primary";
@@ -80,8 +84,10 @@ function Login() {
           <p className="mt-2 text-sm text-muted-foreground">Your account lets AI assistants you approve read your own Mindprints. Your access code still opens the workspace.</p>
         </div>
         {mode !== "reset" && <div className="grid gap-2">
-          <button type="button" onClick={() => social("google")} className="w-full rounded-md border border-border py-3 text-sm text-foreground hover:border-primary">Continue with Google</button>
-          <button type="button" onClick={() => social("lovable")} className="w-full rounded-md border border-border py-3 text-sm text-foreground hover:border-primary">Continue with Lovable</button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => social("google")} className="h-11 w-full">Continue with Google</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => social("lovable")} className="h-11 w-full">Continue with Lovable</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => social("microsoft")} className="h-11 w-full">Continue with Microsoft</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => social("apple")} className="h-11 w-full border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background">Continue with Apple</Button>
         </div>}
         <form onSubmit={submit} className="space-y-3">
           <input type="email" required autoComplete="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
