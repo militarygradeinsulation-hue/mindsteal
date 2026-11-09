@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { publicStorefrontReadiness } from "@/lib/mindprint/public-commerce.functions";
@@ -59,6 +59,16 @@ function Integrations() {
     <div>
       <PageHeader eyebrow="Workflow" title="Integrations" description="Live connections require authorization by a workspace admin. Demo mode simulates connected states so every workflow can be tested." />
       <div className="space-y-8">
+        <Panel title="Free Intelligence Outreach | Email Campaign Studio">
+          <p className="text-sm leading-6 text-fg-muted">
+            Create free report outreach drafts, tailor them by industry, preview the actual email, send a test to your approved inbox, and launch to a permissioned Resend segment after explicit approval.
+            Imported Mindprint leads remain separate from email subscriptions.
+          </p>
+          <Link to="/campaigns" className="ms-action ms-action-primary mt-4 inline-flex min-h-11 items-center px-4 py-2 text-sm font-semibold">
+            Open Campaign Studio
+          </Link>
+          <p className="mt-3 text-xs text-fg-dim">Owner-only. Required server settings are shown inside Campaign Studio. No bulk campaigns are sent automatically.</p>
+        </Panel>
         <Panel title="Public Mindprint storefront | scan → pay → email">
           {!readiness ? <p className="text-sm text-fg-muted">Checking live server integration readiness...</p> :
             !readiness.authorized ? <p className="text-sm text-fg-muted">Only the site owner can view production purchase readiness.</p> :
