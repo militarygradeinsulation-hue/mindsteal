@@ -125,6 +125,51 @@ export type Database = {
         }
         Relationships: []
       }
+      mindprint_campaigns: {
+        Row: {
+          body_text: string
+          created_at: string
+          id: string
+          last_error: string | null
+          name: string
+          provider_broadcast_id: string | null
+          queued_at: string | null
+          segment_id: string | null
+          status: string
+          subject: string
+          test_sent_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          body_text: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          name: string
+          provider_broadcast_id?: string | null
+          queued_at?: string | null
+          segment_id?: string | null
+          status?: string
+          subject: string
+          test_sent_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body_text?: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          name?: string
+          provider_broadcast_id?: string | null
+          queued_at?: string | null
+          segment_id?: string | null
+          status?: string
+          subject?: string
+          test_sent_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       mindprint_conversations: {
         Row: {
           id: string
@@ -148,51 +193,6 @@ export type Database = {
           mindprint_id?: string
           owner_id?: string
           subject_name?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      mindprint_campaigns: {
-        Row: {
-          id: string
-          name: string
-          subject: string
-          body_text: string
-          segment_id: string | null
-          status: "draft" | "sending" | "queued" | "delivery_unknown"
-          provider_broadcast_id: string | null
-          test_sent_at: string | null
-          queued_at: string | null
-          last_error: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          name: string
-          subject: string
-          body_text: string
-          segment_id?: string | null
-          status?: "draft" | "sending" | "queued" | "delivery_unknown"
-          provider_broadcast_id?: string | null
-          test_sent_at?: string | null
-          queued_at?: string | null
-          last_error?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          name?: string
-          subject?: string
-          body_text?: string
-          segment_id?: string | null
-          status?: "draft" | "sending" | "queued" | "delivery_unknown"
-          provider_broadcast_id?: string | null
-          test_sent_at?: string | null
-          queued_at?: string | null
-          last_error?: string | null
-          created_at?: string
           updated_at?: string
         }
         Relationships: []
