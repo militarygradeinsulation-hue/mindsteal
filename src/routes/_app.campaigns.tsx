@@ -23,6 +23,28 @@ const input = "w-full min-w-0 rounded-lg border border-white/20 bg-[#0b0d13] px-
 const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#d39266]/55 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#d39266]/15 disabled:cursor-not-allowed disabled:opacity-35";
 const label = "mb-2 block font-mono text-[11px] uppercase tracking-wider text-white/60";
 const formatDate = (date: string | null) => date ? new Date(date).toLocaleString() : "Not yet";
+const writingTemplates = [
+  {
+    label: "General CEO",
+    subject: FREE_INTELLIGENCE_TEMPLATE.subject,
+    body: FREE_INTELLIGENCE_TEMPLATE.body,
+  },
+  {
+    label: "Manufacturing",
+    subject: "Free look: where manufacturing margin may be escaping",
+    body: "Your operational dashboard can look strong while quotes, handoffs and follow-through eat into margin. That's the gap I'm studying.\n\nI’m offering a free, source-backed intelligence preview that highlights potential friction in how a manufacturing company converts opportunities into actual business.\n\nYou verify the observations. If they do not hold up, we stop there.\n\nStop Guessing. Start Knowing.\nhttps://mindsteal.lovable.app/#qualification-rules-heading",
+  },
+  {
+    label: "Professional services",
+    subject: "A free look at the gap between leads and signed work",
+    body: "A full pipeline is not the same as a healthy return. I'm studying where professional services firms lose momentum between marketing activity, sales conversations and closed engagements.\n\nI can share a no-cost intelligence preview based on attributable evidence. You challenge the findings. There is no obligation to go further.\n\nStop Guessing. Start Knowing.\nhttps://mindsteal.lovable.app/#qualification-rules-heading",
+  },
+  {
+    label: "Engineering / IT",
+    subject: "Free intelligence preview: handoffs, deals and delivery friction",
+    body: "More activity in the CRM does not automatically mean better deals or smoother delivery. For engineering and technology firms, I look for signals of friction between positioning, the buying conversation and execution.\n\nI'm offering a free preview with source-linked assumptions that you can verify. If the evidence doesn't earn your attention, we stop there.\n\nStop Guessing. Start Knowing.\nhttps://mindsteal.lovable.app/#qualification-rules-heading",
+  },
+] as const;
 
 function Readiness({ label: title, active }: { label: string; active: boolean }) {
   return <div className="flex items-center gap-2 text-xs text-white/75">
@@ -136,7 +158,7 @@ function CampaignStudio() {
           <div className="flex items-center gap-2 text-sm font-semibold"><Mail size={17} className="text-[#e6ad86]" /> Email connection</div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <Readiness label="Resend API" active={status.configured.resend} />
-            <Readiness label="Verified sender" active={status.configured.sender} />
+            <Readiness label="Sender address setting" active={status.configured.sender} />
             <Readiness label="Test inbox" active={status.configured.testAddress} />
             <Readiness label="Business address" active={status.configured.mailingAddress} />
           </div>
@@ -179,6 +201,17 @@ function CampaignStudio() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2 className="text-xl font-semibold">Write the free offer</h2><p className="mt-2 text-xs text-white/55">A draft cannot launch without a test and manual approval.</p></div>
             <span className="rounded-full border border-white/25 px-3 py-1 font-mono text-xs uppercase text-white/70">{selected?.status || "new draft"}</span>
+          </div>
+          <div className="mt-5">
+            <p className={label}>Start with an industry-specific free intelligence message</p>
+            <div className="flex flex-wrap gap-2">
+              {writingTemplates.map(template => <button key={template.label} type="button" className={btn+" !min-h-9 !px-3 !text-xs"}
+                disabled={!!pending || selected?.status !== "draft" && !!selected}
+                onClick={() => { setSubject(template.subject); setBodyText(template.body); setName("Free intelligence / "+template.label); setDirty(true); }}>
+                {template.label}
+              </button>)}
+            </div>
+            <p className="mt-2 text-xs leading-5 text-white/50">These are outreach drafts, not claims that a particular company has a verified problem. Review evidence and segment permission before sending.</p>
           </div>
           <div className="mt-5 space-y-4">
             <div><label className={label} htmlFor="campaign-name">Internal campaign name</label>
