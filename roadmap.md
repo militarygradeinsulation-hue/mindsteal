@@ -1,4 +1,5 @@
 # MINDPRINT roadmap
+- [ ] Verify and repair short-topic research failure; verify current photo-provider finding.
 - [x] Set up all six branded authentication email templates; compilation passes. Delivery activation remains pending verification/publication.
 - [x] Enable Microsoft and Apple and add sign-in buttons; preserve the access-code gate. Desktop/mobile rendering checked; real provider account completion unverified.
 - [x] Configure managed app-email support for businessforensics.tech; retain API-key-protected previews and no generic send endpoint.
