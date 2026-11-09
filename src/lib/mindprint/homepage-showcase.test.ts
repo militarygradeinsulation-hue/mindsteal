@@ -91,7 +91,7 @@ describe("homepage Mindprint portraits", () => {
     expect(route).not.toContain("<PublicScanFunnel />");
     expect(qualification).toContain("submitQualifiedInterest");
     expect(qualification).toContain("contact");
-    expect(qualification).toContain("Three"); // audience eligibility is verified in the same component.
+    expect(qualification).toContain("requirements.map("); // the three-rule decision UI
   });
 
   it("gives all four exact featured identities verified portrait fallbacks", () => {
