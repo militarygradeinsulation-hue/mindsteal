@@ -1,4 +1,6 @@
 # MINDPRINT roadmap
+- [x] Fix publication build failure: all four entities imports resolve; automatic build OK; protected email preview returns 401.
+- [ ] Enable Stripe: awaiting confirmation for built-in test setup; leave current checkout unchanged.
 - [x] Configure managed app-email support for businessforensics.tech; retain API-key-protected previews and no generic send endpoint.
 - [ ] Email delivery activation: waiting for businessforensics.tech DNS verification; monitor More → Emails.
 - [x] New request: denser anonymous anatomical brain, existing heatmap/core rendering, responsive density/pixel cap and WebGL fallback; 55 tests and desktop/mobile interactions/screenshots; no publish

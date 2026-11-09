@@ -1,1 +1,2 @@
 Managed app emails use the server-only send-email helper from fixed feature triggers; do not create queues, generic send endpoints, or unsubscribe infrastructure because Lovable manages delivery and recipient suppression.
+Entities compatibility aliases must match only the exact root and legacy deep imports; preserve modern subpath resolution so parse5 can use its version-specific exports.

@@ -17,11 +17,13 @@ export default defineConfig({
   },
   vite: {
     resolve: {
-      alias: {
-        "entities/lib/decode.js": fileURLToPath(new URL("./node_modules/entities/lib/decode.js", import.meta.url)),
-        "entities/lib/encode.js": fileURLToPath(new URL("./node_modules/entities/lib/encode.js", import.meta.url)),
-        entities: fileURLToPath(new URL("./node_modules/entities", import.meta.url)),
-      },
+      // Match only legacy imports. Modern parse5 must retain its own entities
+      // subpath exports (entities/escape and entities/decode).
+      alias: [
+        { find: /^entities\/lib\/decode\.js$/, replacement: fileURLToPath(new URL("./node_modules/entities/lib/decode.js", import.meta.url)) },
+        { find: /^entities\/lib\/encode\.js$/, replacement: fileURLToPath(new URL("./node_modules/entities/lib/encode.js", import.meta.url)) },
+        { find: /^entities$/, replacement: fileURLToPath(new URL("./node_modules/entities/lib/esm/index.js", import.meta.url)) },
+      ],
     },
   },
   plugins: [mcpPlugin(), {
