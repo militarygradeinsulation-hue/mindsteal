@@ -49,7 +49,7 @@ describe("public Mindprint SEO and AEO", () => {
     });
     expect(mindprintFAQ.some(x => x.answer.includes("does not read thoughts"))).toBe(true);
     expect(mindprintFAQ.some(x => x.answer.includes("meeting"))).toBe(true);
-    expect(mindprintFAQ.some(x => x.answer.includes("LinkedIn ranking"))).toBe(true);
+    expect(mindprintFAQ.some(x => x.answer.includes("LinkedIn profile ranking"))).toBe(true);
   });
   it("links the existing public branded icon from the root and manifest", () => {
     const root = file("src/routes/__root.tsx");
