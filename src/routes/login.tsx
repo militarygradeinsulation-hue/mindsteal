@@ -87,7 +87,7 @@ function Login() {
           <Button type="button" variant="outline" disabled={busy} onClick={() => social("google")} className="h-11 w-full">Continue with Google</Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => social("lovable")} className="h-11 w-full">Continue with Lovable</Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => social("microsoft")} className="h-11 w-full">Continue with Microsoft</Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => social("apple")} className="h-11 w-full border-primary-foreground bg-primary-foreground text-background hover:bg-primary-foreground/90 hover:text-background">Continue with Apple</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => social("apple")} className="h-11 w-full border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background">Continue with Apple</Button>
         </div>}
         <form onSubmit={submit} className="space-y-3">
           <input type="email" required autoComplete="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
