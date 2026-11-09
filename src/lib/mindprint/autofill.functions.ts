@@ -22,6 +22,7 @@ import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, us
 import { parseHeadlineRoleCompany } from "./linkedin-headline";
 import { triagePublicSources } from "./auto-source-triage";
 import { researchDocumentKind } from "./research-source-kind";
+import { requestedResearchInput } from "./requested-research";
 
 
 /** Hosts Firecrawl refuses with "we do not support this site" (403). */
@@ -163,10 +164,7 @@ export const researchCompanyCompetitors = createServerFn({ method: "POST" })
 /** Targeted research is a separate, cited appendix. It must never be treated
  * as evidence about a person's traits or silently merged into their dossier. */
 export const researchRequestedPublicTopic = createServerFn({ method: "POST" })
-  .validator((data) => z.object({
-    company: z.string().trim().min(2).max(120),
-    request: z.string().trim().min(8).max(500),
-  }).parse(data))
+  .validator((data) => requestedResearchInput.parse(data))
   .handler(async ({ data }): Promise<{ ok: boolean; findings: { title: string; url: string; excerpt: string }[]; error?: string }> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return { ok: false, findings: [], error: "Unlock your workspace to research public sources." };

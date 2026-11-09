@@ -42,3 +42,4 @@
 - The free public reader (r.jina.ai) is paced to 2 in-flight reads with one 429 retry, and every reader records explicit status/reason diagnostics; the "pages could not be read" notice uses the final post-cascade count. Why: burst 429s were shown as unreadable pages even when Firecrawl/Scrape.do later read them.
 - The edge-function ai-router is Lovable AI Gateway only. Why: Abacus/OpenAI keys were never configured, so those stages were dead code.
 - Research search prefers the Lovable-managed Perplexity connection when linked; page reads cascade free public reader → Firecrawl keys (firecrawl3 first) → Scrape.do (SCRAPEDO_API_KEY, scrapedo-reader.server.ts), never for LinkedIn/social pages. Why: the owner re-enabled Firecrawl and added Scrape.do so blocked public pages still yield full text.
+- Optional topic research uses the shared requested-research validator and failure-isolating helper. Why: an appendix failure must never discard completed profile research.
