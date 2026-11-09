@@ -15,6 +15,11 @@ export const Route = createFileRoute("/_app/campaigns")({
   },
   head: () => ({ meta: [
     { title: "Campaign Studio | Mindprint by Aetheris" },
+    { name: "description", content: "Private Mindprint campaign drafts, test deliveries, and approved audience broadcasts." },
+    { property: "og:title", content: "Campaign Studio | Mindprint by Aetheris" },
+    { property: "og:description", content: "Private Mindprint campaign drafts, test deliveries, and approved audience broadcasts." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex, nofollow, noarchive" },
   ] }),
   component: CampaignStudio,
