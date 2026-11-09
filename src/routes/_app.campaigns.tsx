@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { checkUnlocked } from "@/lib/gate.functions";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, CheckCircle2, CircleAlert, FilePenLine, Mail, RefreshCw, Save, Send, ShieldCheck, Users, XCircle } from "lucide-react";
@@ -8,6 +9,10 @@ import {
 } from "@/lib/mindprint/campaign-studio.functions";
 
 export const Route = createFileRoute("/_app/campaigns")({
+  beforeLoad: async () => {
+    const { user } = await checkUnlocked();
+    if (user !== "owner") throw redirect({ to: "/overview" });
+  },
   head: () => ({ meta: [
     { title: "Campaign Studio | Mindprint by Aetheris" },
     { name: "robots", content: "noindex, nofollow, noarchive" },
@@ -99,9 +104,9 @@ function CampaignStudio() {
     setPending("launch"); setError("");
     try {
       const result = await launchCampaign({ data: {
-        id: selectedId, confirmedAudience: true, verifiedAudience: true,
+        id: selectedId, verifiedAudience: true,
         confirmation: "SEND TO OPTED-IN SEGMENT",
-      } as Parameters<typeof launchCampaign>[0]["data"] });
+      } });
       await refresh();
       toast.success("Resend accepted the broadcast. ID: " + result.broadcastId);
       setShowLaunch(false);
