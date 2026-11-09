@@ -22,6 +22,7 @@ import { Route as PurchaseInfoRouteImport } from './routes/purchase-info'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AppCampaignsRouteImport } from './routes/_app.campaigns'
 import { Route as AppCompaniesRouteImport } from './routes/_app.companies'
 import { Route as AppCompanyMindprintRouteImport } from './routes/_app.company-mindprint'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
@@ -134,6 +135,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AppCampaignsRoute = AppCampaignsRouteImport.update({
+  id: '/campaigns',
+  path: '/campaigns',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCompaniesRoute = AppCompaniesRouteImport.update({
   id: '/companies',
   path: '/companies',
@@ -379,6 +385,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/campaigns': typeof AppCampaignsRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
@@ -439,6 +446,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/campaigns': typeof AppCampaignsRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
@@ -501,6 +509,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/_app/campaigns': typeof AppCampaignsRoute
   '/_app/companies': typeof AppCompaniesRoute
   '/_app/company-mindprint': typeof AppCompanyMindprintRoute
   '/_app/compare': typeof AppCompareRoute
@@ -563,6 +572,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/unlock'
     | '/.well-known/oauth-protected-resource'
+    | '/campaigns'
     | '/companies'
     | '/company-mindprint'
     | '/compare'
@@ -623,6 +633,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/unlock'
     | '/.well-known/oauth-protected-resource'
+    | '/campaigns'
     | '/companies'
     | '/company-mindprint'
     | '/compare'
@@ -684,6 +695,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/unlock'
     | '/.well-known/oauth-protected-resource'
+    | '/_app/campaigns'
     | '/_app/companies'
     | '/_app/company-mindprint'
     | '/_app/compare'
@@ -862,6 +874,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/.well-known/oauth-protected-resource'
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/campaigns': {
+      id: '/_app/campaigns'
+      path: '/campaigns'
+      fullPath: '/campaigns'
+      preLoaderRoute: typeof AppCampaignsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/companies': {
       id: '/_app/companies'
@@ -1189,6 +1208,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCampaignsRoute: typeof AppCampaignsRoute
   AppCompaniesRoute: typeof AppCompaniesRoute
   AppCompanyMindprintRoute: typeof AppCompanyMindprintRoute
   AppCompareRoute: typeof AppCompareRoute
@@ -1216,6 +1236,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCampaignsRoute: AppCampaignsRoute,
   AppCompaniesRoute: AppCompaniesRoute,
   AppCompanyMindprintRoute: AppCompanyMindprintRoute,
   AppCompareRoute: AppCompareRoute,
