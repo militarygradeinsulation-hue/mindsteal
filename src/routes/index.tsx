@@ -14,9 +14,9 @@ export const Route = createFileRoute("/")({
   loader: async () => ({ mindprints: await getHomepageMindprintShowcase() }),
   head: () => ({
     meta: [
-      { title: "Mindprint by Aetheris | Business Strategist for $5M–$25M Companies" },
+      { title: "Mindprint by Aetheris | Stop Guessing. Start Knowing." },
       { name: "description", content: "Evidence-backed business and professional communication intelligence for $5M–$25M companies. Investigate conversion friction, examine competitors, and prepare better conversations with cited Mindprints and Golden Reports." },
-      { property: "og:title", content: "Mindprint by Aetheris | No Pitch. Just Proof." },
+      { property: "og:title", content: "Mindprint by Aetheris | Stop Guessing. Start Knowing." },
       { property: "og:description", content: "Explore cited Golden Reports and professional Mindprints. Understand business friction, communication patterns and meeting preparation with visible evidence and limitations." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
       { property: "og:site_name", content: "Mindprint Software by Aetheris" },
@@ -168,7 +168,6 @@ function Landing() {
 
       <main className="relative z-10 mx-auto max-w-[1240px]">
         <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
-          <h1 className="sr-only">Most companies think they know their competition. Few have mapped it. Mindprint is selecting serious partners for proof-first competitive intelligence.</h1>
           <a href="#qualification-rules-heading" aria-label="See if you qualify. Go to the three qualification requirements." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
             <img
               src="/mindprint-proof-hero.webp"
@@ -200,21 +199,19 @@ function Landing() {
             <p className="text-sm leading-6 text-white/85">I sign NDAs with all clients. I’m not going to have you bother them. So here’s my portfolio with proof instead so you can research me and not waste your time.</p>
             <a href="https://josephtoneymsbaibm.com" target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#e6ad86] underline underline-offset-4 hover:text-white">View my portfolio <ArrowRight size={15} aria-hidden="true" /></a>
           </div>
-          <div className="mt-6 max-w-5xl border-l-4 border-[#d39266] pl-5 sm:pl-7">
-            <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">Business Strategist for $5–$25 Million Companies</p>
-            <p className="mt-2 text-sm font-medium text-white/80">I sell solutions, not a service.</p>
-            <h2 className="mt-3 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
-              I can find why your company is bleeding, your leads aren't converting, and your systems aren't producing.
-            </h2>
-            <p className="mt-4 max-w-4xl text-lg font-medium leading-8 text-white/90 sm:text-2xl sm:leading-9">
-              I can show you why, how to fix it, save you money to cover my cost and increase your productivity by 50% in the first week.
+          <div className="relative mt-7 max-w-5xl border-l-4 border-[#d39266] pl-5 sm:pl-7">
+            <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">Mindprint by Aetheris · Business intelligence for CEOs</p>
+            <p className="mt-4 max-w-4xl text-lg font-medium leading-relaxed text-white/90 sm:text-2xl sm:leading-relaxed">
+              We’re an advocate for intelligent CEOs who are fed up with their teams &amp; dashboards saying their numbers are up but their ROI and deals say otherwise…
             </p>
-            <p className="mt-4 font-display text-2xl font-bold tracking-tight text-[#e6ad86] sm:text-3xl">Guaranteed.</p>
-            <p className="mt-3 max-w-4xl text-xs leading-5 text-white/60">The 50% productivity improvement and fee-offset promise are proposed performance targets, not independently verified results. Any binding guarantee requires an agreed baseline, measurement method, scope and written terms.</p>
+            <h1 className="mt-7 flex flex-col gap-1 font-display text-[clamp(2.5rem,7vw,5.75rem)] font-extrabold leading-[1.04] tracking-[-.045em]">
+              <span className="text-white">Stop Guessing.</span>
+              <span className="text-[#e6ad86]">Start Knowing.</span>
+            </h1>
           </div>
-          <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <LiquidMetalButton href="#qualification-rules-heading" label="See if you qualify" className="w-full sm:w-auto" icon={<ArrowDown size={16} aria-hidden="true" />}/>
-            <p className="max-w-lg text-sm leading-6 text-white/75">Most companies can name their competition. Few can show where the advantage actually sits. We are evaluating companies ready to act, not collecting demo requests.</p>
+          <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-6">
+            <LiquidMetalButton href="#qualification-rules-heading" label="Stop Guessing. Start Knowing." ariaLabel="Stop Guessing. Start Knowing. See if your business qualifies." className="w-full sm:w-auto" icon={<ArrowDown size={16} aria-hidden="true" />} />
+            <p className="max-w-lg text-sm leading-6 text-white/75">See if your business qualifies. Three answers. Then the evidence.</p>
           </div>
         </section>
 
