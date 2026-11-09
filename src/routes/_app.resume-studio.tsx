@@ -36,9 +36,9 @@ function styledResumeHtml(text: string): string {
     return "<p>" + escaped + "</p>";
   }).join("\n");
   return '<!doctype html><html><head><meta charset="utf-8"><title>Mindprint Resume</title><style>' +
-    '@page{size:letter;margin:.7in}body{font-family:"Times New Roman",Times,serif;color:#25252c;font-size:10.5pt;line-height:1.35;max-width:7.2in;margin:auto}' +
-    'h1{font:700 20pt Times New Roman,Times,serif;text-align:center;letter-spacing:.03em;margin:0 0 5pt}' +
-    'h2{font:700 10.5pt Times New Roman,Times,serif;color:#873e58;border-bottom:1px solid #ae788d;margin:13pt 0 6pt;padding-bottom:3pt}' +
+    '@page{size:letter;margin:.7in}body{font-family:Georgia,"Times New Roman",serif;color:#25252c;font-size:10.5pt;line-height:1.35;max-width:7.2in;margin:auto}' +
+    'h1{font:700 20pt Arial,sans-serif;text-align:center;letter-spacing:.03em;margin:0 0 5pt}' +
+    'h2{font:700 10.5pt Georgia,serif;color:#873e58;border-bottom:1px solid #ae788d;margin:13pt 0 6pt;padding-bottom:3pt}' +
     'p{margin:0 0 5pt;white-space:pre-wrap}.bullet{padding-left:13pt;text-indent:-9pt}.gap{height:5pt}' +
     '</style></head><body>' + body + "</body></html>";
 }

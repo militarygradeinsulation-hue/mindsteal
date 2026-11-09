@@ -22,7 +22,7 @@ export function buildPortableMindprintHtml(mp: Mindprint): string {
 <meta name="robots" content="noindex,nofollow">
 <title>${heading} · Quick Mindprint</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#090909;color:#f3ede7;font:15px/1.55 Times New Roman,Times,serif}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#090909;color:#f3ede7;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
 .mindprint-card{max-width:850px;margin:0 auto;padding:clamp(20px,5vw,42px)}
 .mindprint-brand{color:#d5915f;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
 h1{font-size:clamp(25px,5vw,38px);line-height:1.15;font-weight:550;margin:12px 0 5px}

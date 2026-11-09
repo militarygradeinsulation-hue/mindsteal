@@ -14,7 +14,7 @@ with sync_playwright() as p:
         area.get_by_role("button", name="Chart view", exact=True).click()
         expect(area.locator("[data-chart-kind]")).to_have_attribute("data-chart-kind", expected)
         expect(area.locator("svg")).to_be_visible()
-        assert area.locator("svg").evaluate("(node) => getComputedStyle(node.querySelector('text')).fontFamily").startswith('"Times New Roman"')
+        assert area.locator("svg").evaluate("(node) => getComputedStyle(node.querySelector('text')).fontFamily").startswith('"JetBrains Mono"')
         area.screenshot(path=str(out / (section + "-desktop.png")))
         if section == "conversion":
             assert area.locator("svg").get_attribute("aria-label") == "Horizontal bar chart of stated percentages"
@@ -24,7 +24,7 @@ with sync_playwright() as p:
             area.locator("svg g[role=button]").nth(1).click()
             expect(area.locator("[aria-live=polite]").last).to_contain_text("not been verified")
         area.get_by_role("button", name="Return to full section").click()
-    assert "Times New Roman" in page.locator("body").evaluate("(node) => getComputedStyle(node).fontFamily")
+    assert "JetBrains Mono" in page.locator("body").evaluate("(node) => getComputedStyle(node).fontFamily")
     for i, (title, message) in enumerate([
         ("Do you want help getting there?", "Only a few are truly willing to pay the price for what it takes."),
         ("Why not?", "Not using a CRM is a terrible decision."),
@@ -43,4 +43,4 @@ with sync_playwright() as p:
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors, errors
     browser.close()
-print("PASS: actual SVG bar/donut/flow/connected charts, section switching, Times New Roman, three distinct No dialogs, mobile width.")
+print("PASS: actual SVG bar/donut/flow/connected charts, section switching, restored Mindprint fonts, three distinct No dialogs, mobile width.")
