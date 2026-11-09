@@ -27,6 +27,7 @@ describe("Mindprint Campaign Studio", () => {
     expect(server).toContain('send: true');
     expect(server).toContain('status: "delivery_unknown"');
     expect(route).toContain('verifiedAudience: true');
+    for (const industry of ["Manufacturing", "Professional services", "Engineering / IT"]) expect(route).toContain(industry);
     expect(route).toContain('disabled={!canLaunch || !!pending}');
   });
   it("includes required unsubscribe controls and sender information", () => {
