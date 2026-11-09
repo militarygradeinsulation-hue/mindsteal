@@ -8,6 +8,7 @@ on:
       - "src/components/mp/qualification-check.tsx"
       - "src/lib/mindprint/report-section-analysis.ts"
       - "src/styles.css"
+      - "vite.config.ts"
       - "src/routes/index.tsx"
       - "src/routes/__root.tsx"
       - "src/components/ui/halftone-wordmark-footer.tsx"
