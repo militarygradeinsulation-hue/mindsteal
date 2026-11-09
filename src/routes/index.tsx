@@ -240,7 +240,7 @@ function Landing() {
               <h3 className="text-xl font-semibold leading-snug text-white">I can find out why and tell you how to fix it.</h3>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Evidence you can examine and verify, not another sales pitch.</p>
             </div>
-            <LiquidMetalButton href="#qualification-rules-heading" label="See if you qualify" />
+            <LiquidMetalButton href="#qualification-rules-heading" label="Stop Guessing. Start Knowing." ariaLabel="Stop Guessing. Start Knowing. Check the three qualification requirements." />
           </div>
         </section>
 
@@ -356,7 +356,7 @@ function Landing() {
             <div className="shrink-0 font-mono text-3xl font-bold text-white sm:text-4xl">$5,000</div>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <LiquidMetalButton href="#qualification-rules-heading" label="See if you qualify" />
+            <LiquidMetalButton href="#qualification-rules-heading" label="Stop Guessing. Start Knowing." ariaLabel="Stop Guessing. Start Knowing. Check the three qualification requirements." />
             <span className="text-xs text-white/55">Package prices as listed. Confirm scope and deliverables before purchase.</span>
           </div>
         </section>
