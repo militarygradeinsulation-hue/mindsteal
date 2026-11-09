@@ -9,6 +9,7 @@ import { useStore, hydrateStore } from "@/lib/mindprint/store";
 import { ExplainProvider } from "./kit";
 import { cn } from "@/lib/utils";
 import { ReportViewBell } from "./report-view-bell";
+import { checkUnlocked } from "@/lib/gate.functions";
 
 export const NAV = [
   { to: "/overview", label: "Overview", icon: LayoutGrid },
@@ -51,11 +52,13 @@ export function Logo({ small }: { small?: boolean }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const settings = useStore((s) => s.settings);
   const profileId = /^\/mindprints\/([^/]+)\/?$/.exec(path)?.[1];
 
   useEffect(() => { hydrateStore(); }, []);
+  useEffect(() => { void checkUnlocked().then(result => setIsOwner(result.user === "owner")).catch(() => setIsOwner(false)); }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); } };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
@@ -64,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const nav = (
     <nav className="flex flex-col gap-0.5 px-3" aria-label="Main">
-      {NAV.map((n) => {
+      {NAV.filter(n => n.to !== "/campaigns" || isOwner).map((n) => {
         const active = path === n.to || path.startsWith(n.to + "/");
         return (
           <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px] transition-colors", active ? "border-white bg-white text-black" : "text-fg-muted hover:border-white hover:bg-panel-2 hover:text-white")}>
@@ -111,13 +114,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </header>
           <main className="ms-app-main mx-auto w-full max-w-[1400px] min-w-0 px-4 py-6 md:px-8 md:py-8">{children}</main>
         </div>
-        <Palette open={open} setOpen={setOpen} />
+        <Palette open={open} setOpen={setOpen} isOwner={isOwner} />
       </div>
     </ExplainProvider>
   );
 }
 
-function Palette({ open, setOpen }: { open: boolean; setOpen: (b: boolean) => void }) {
+function Palette({ open, setOpen, isOwner }: { open: boolean; setOpen: (b: boolean) => void; isOwner: boolean }) {
   const navigate = useNavigate();
   const mps = useStore((s) => s.mindprints);
   const go = (fn: () => void) => { setOpen(false); fn(); };
@@ -137,7 +140,7 @@ function Palette({ open, setOpen }: { open: boolean; setOpen: (b: boolean) => vo
           <CommandItem onSelect={() => go(() => navigate({ to: "/simulator" }))}>Simulator</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/evidence" }))}>Search Evidence</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/golden-library" }))}>Golden Report Library</CommandItem>
-          <CommandItem onSelect={() => go(() => navigate({ to: "/campaigns" }))}>Campaign Studio / Free Intelligence Outreach</CommandItem>
+          {isOwner && <CommandItem onSelect={() => go(() => navigate({ to: "/campaigns" }))}>Campaign Studio / Free Intelligence Outreach</CommandItem>}
           <CommandItem onSelect={() => go(() => navigate({ to: "/search" }))}>Natural-language search</CommandItem>
         </CommandGroup>
         <CommandGroup heading="People">
