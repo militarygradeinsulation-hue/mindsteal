@@ -152,6 +152,51 @@ export type Database = {
         }
         Relationships: []
       }
+      mindprint_campaigns: {
+        Row: {
+          id: string
+          name: string
+          subject: string
+          body_text: string
+          segment_id: string | null
+          status: "draft" | "sending" | "queued" | "delivery_unknown"
+          provider_broadcast_id: string | null
+          test_sent_at: string | null
+          queued_at: string | null
+          last_error: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          subject: string
+          body_text: string
+          segment_id?: string | null
+          status?: "draft" | "sending" | "queued" | "delivery_unknown"
+          provider_broadcast_id?: string | null
+          test_sent_at?: string | null
+          queued_at?: string | null
+          last_error?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          subject?: string
+          body_text?: string
+          segment_id?: string | null
+          status?: "draft" | "sending" | "queued" | "delivery_unknown"
+          provider_broadcast_id?: string | null
+          test_sent_at?: string | null
+          queued_at?: string | null
+          last_error?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       mindprint_import_contacts: {
         Row: {
           company_name: string | null
