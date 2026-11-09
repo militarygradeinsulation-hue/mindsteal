@@ -10,7 +10,7 @@ import { getGateUser } from "@/lib/gate.server";
 const draftSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(2).max(120),
-  subject: z.string().trim().min(3).max(160),
+  subject: z.string().trim().min(3).max(160).refine(value => !/[\r\n]/.test(value), "Subject must be on one line."),
   bodyText: z.string().trim().min(15).max(12000),
   segmentId: z.union([z.string().uuid(), z.literal("")]).default(""),
 });
@@ -47,6 +47,8 @@ async function database() {
   return supabaseAdmin;
 }
 const escapeHtml = (v: string) => v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+class ResendHttpError extends Error { constructor(readonly status: number) { super("Email provider rejected the request (HTTP " + status + ")."); } }
+
 function config() {
   return {
     key: process.env["RESEND_API_KEY"] || "",
@@ -90,7 +92,7 @@ async function resend<T>(path: string, method: "GET" | "POST", body?: unknown, i
     });
     if (!response.ok) {
       // Avoid displaying raw provider error responses that might include data.
-      throw new Error("Resend returned HTTP " + response.status + ". Check verified sender, limits and segment.");
+      throw new ResendHttpError(response.status);
     }
     return await response.json() as T;
   } finally {
@@ -162,6 +164,7 @@ export const sendCampaignTest = createServerFn({ method: "POST" })
     await ownerOnly();
     const draft = await findDraft(data.id);
     if (draft.status !== "draft") throw new Error("Only draft campaigns can be tested.");
+    if (draft.test_sent_at && Date.now() - new Date(draft.test_sent_at).getTime() < 60_000) throw new Error("A test was just sent. Check your inbox before sending another.");
     const cfg = config();
     if (!readyForBroadcast(cfg) || !cfg.testAddress) {
       throw new Error("Add RESEND_API_KEY, CAMPAIGN_FROM_EMAIL, CAMPAIGN_TEST_EMAIL and CAMPAIGN_POSTAL_ADDRESS as server secrets.");
@@ -213,7 +216,13 @@ export const launchCampaign = createServerFn({ method: "POST" })
       }).eq("id", draft.id).eq("status", "sending");
       if (saved.error) throw new Error("Provider accepted the campaign, but local status could not be updated.");
       return { queued: true, broadcastId: result.id };
-    } catch {
+    } catch (error) {
+      if (error instanceof ResendHttpError && error.status >= 400 && error.status < 500) {
+        await db.from("mindprint_campaigns").update({
+          status: "draft", last_error: "Provider rejected the request (HTTP " + error.status + "). Check the verified sender and segment.",
+        }).eq("id", draft.id).eq("status", "sending");
+        throw new Error("Resend rejected the request (HTTP " + error.status + "). No launch was accepted. Review settings and try again.");
+      }
       await db.from("mindprint_campaigns").update({
         status: "delivery_unknown", last_error: "Provider outcome uncertain. Check Resend before any retry.",
       }).eq("id", draft.id).eq("status", "sending");
