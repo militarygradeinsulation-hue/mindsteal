@@ -35,6 +35,15 @@ describe("premium homepage effects integration", () => {
     expect(styles).toContain(".mp-glass-site .lmb-control");
     expect(button).toContain('aria-label');
   });
+  it("pins the shader behind the entire viewport instead of allowing a framed thumbnail", () => {
+    expect(homepage).toContain('className="mp-ambient-metal pointer-events-none fixed inset-0');
+    expect(homepage).toContain('h-[100dvh] w-full');
+    expect(styles).toContain(".mp-glass-site > .mp-ambient-metal {");
+    expect(styles).toContain("position: fixed !important;");
+    expect(styles).toContain("height: 100dvh !important;");
+    expect(styles).toContain("border-radius: 0 !important;");
+    expect(styles).toContain("pointer-events: none !important;");
+  });
   it("keeps the style effects scoped to the homepage and component classes", () => {
     expect(homepage).toContain('className="mp-glass-site');
     expect(footer).toContain(".hwf-root");
