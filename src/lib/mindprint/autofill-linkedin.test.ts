@@ -321,6 +321,32 @@ Example Company
     expect(calls).toEqual(["https://api.firecrawl.dev/v2/search"]);
   });
 
+  it("resolves Andy Vanderpool's exact URL from the name fallback and uses the supplied role", async () => {
+    vi.stubEnv("LINKEDIN_PROFILE_ENRICHMENT", "off");
+    const target = "https://www.linkedin.com/in/andy-vanderpool-5641342bb";
+    const queries: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
+      const query = JSON.parse(String(init?.body)).query;
+      queries.push(query);
+      return response({ success: true, data: { web: queries.length === 1 ? [] : [
+        { url: "https://www.linkedin.com/in/andy-vanderpool-other",
+          title: "Andy Vanderpool - Unrelated employer | LinkedIn" },
+        { url: target, title: "Andy Vanderpool | LinkedIn",
+          description: "Andy Vanderpool is an experienced senior mortgage underwriter associated with Wells Fargo. Public career and underwriting background." },
+      ] } });
+    }));
+    const result = await runPublicSourceEnrichment(target, { role: "Senior Mortgage Underwriter" });
+    expect(result.ok).toBe(true);
+    expect(result.name).toBe("Andy Vanderpool");
+    expect(result.sources.some(source => source.url === target)).toBe(true);
+    expect(result.sources.some(source => source.url.endsWith("andy-vanderpool-other"))).toBe(false);
+    expect(discoverProfessionalSources).toHaveBeenCalledWith(
+      "Andy Vanderpool", "", expect.anything(), "Senior Mortgage Underwriter",
+    );
+    expect(queries).toHaveLength(2);
+  });
+
   it("uses only an exact Firecrawl profile hit when direct retrieval has no identity", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
     vi.mocked(discoverLinkedInFootprint).mockResolvedValueOnce({
