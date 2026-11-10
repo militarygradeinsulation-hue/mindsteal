@@ -121,6 +121,33 @@ describe("shared public research provider", () => {
     expect(publicResearchProviderSummary(state)).toMatchObject({ succeeded: 1, diagnostics: [{ provider: "firecrawl", operation: "search", outcome: "success" }] });
   });
 
+  it("recovers Andy Vanderpool by a readable-name search without accepting another LinkedIn profile", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "test-identity-key");
+    const exact = "https://www.linkedin.com/in/andy-vanderpool-5641342bb";
+    const queries: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
+      const body = JSON.parse(String(init?.body));
+      queries.push(body.query);
+      expect(body.scrapeOptions).toBeUndefined();
+      return json({ success: true, data: { web: queries.length === 1
+        ? [{ url: "https://www.linkedin.com/in/andy-vanderpool-other", title: "Andy Vanderpool | Different person" }]
+        : [
+          { url: exact, title: "Andy Vanderpool - Wells Fargo | LinkedIn",
+            description: "Senior Mortgage Underwriter at Wells Fargo in Minnesota with extensive underwriting experience." },
+          { url: "https://www.linkedin.com/in/andy-vanderpool-other", title: "Andy Vanderpool - Other Company" },
+        ] } });
+    }));
+    const result = await searchExactLinkedInIdentityFallback("andy-vanderpool-5641342bb", createPublicResearchProviderState());
+    expect(queries).toEqual([
+      'site:linkedin.com/in/andy-vanderpool-5641342bb "andy-vanderpool-5641342bb"',
+      'site:linkedin.com/in/ "andy vanderpool"',
+    ]);
+    expect(result.requests).toBe(2);
+    expect(result.hits).toHaveLength(1);
+    expect(result.hits[0].url).toBe(exact);
+  });
+
   it("sends every configured search/scrape attempt only to Firecrawl, including the Lovable-managed route", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY_2", "preferred-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
