@@ -1373,3 +1373,27 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
   .mp-glass-site .lmb-control,
   .mp-glass-site .mp-glass-card { transition:none !important; transform:none !important; }
 }
+
+/* Homepage liquid-metal layer: full viewport, never a thumbnail. */
+.mp-glass-site > .mp-ambient-metal {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+.mp-glass-site > .mp-ambient-metal canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-glass-site > .mp-ambient-metal {
+    opacity: .6 !important;
+  }
+}
