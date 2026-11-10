@@ -192,11 +192,12 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     url: z.string().trim().max(500).optional().default(""),
     name: z.string().trim().max(120).optional().default(""),
     company: z.string().trim().max(120).optional().default(""),
+    role: z.string().trim().max(120).optional().default(""),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -204,15 +205,16 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
     name: z.string().trim().max(120).optional(),
     company: z.string().trim().max(120).optional(),
+    role: z.string().trim().max(120).optional(),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use this scan. Public previews are available on the homepage.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role });
   });
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
-async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string } = {}, providerState?: PublicResearchProviderState): Promise<AutofillResult> {
+async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string; role?: string } = {}, providerState?: PublicResearchProviderState): Promise<AutofillResult> {
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
     const extractorConfigured = publicResearchSearchConfigured(ring);
@@ -231,12 +233,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const slugName = simplifySlugDerivedName(slug.replace(/-[0-9a-f]{5,}$/i, "").replace(/[-_]+/g, " ").replace(/\d+/g, "").trim());
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const suppliedCompany = (hint.company ?? "").trim();
+    const suppliedRole = (hint.role ?? "").trim();
     const profileReadEnabled = !!slug && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on";
     // When both a usable name and company are already supplied, start broad
     // discovery in parallel with LinkedIn footprint lookup instead of waiting
     // for footprint queries to finish first.
-    const earlyDiscoveryPromise = suppliedName && usableCompany(suppliedCompany)
-      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, "").catch(() => ({
+    const earlyDiscoveryPromise = suppliedName && (usableCompany(suppliedCompany) || suppliedRole)
+      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole).catch(() => ({
           hits: [] as Hit[], requests: 0, provider: "none" as const,
         }))
       : null;
@@ -300,7 +303,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const identityTail = identityParts.slice(1).join(" - ");
     // "CEO at X", "Founder of X", "CEO ~ X is a ..." headlines.
     const headline = parseHeadlineRoleCompany(identityTail);
-    titleResolvedRole = headline.role;
+    titleResolvedRole = headline.role || suppliedRole;
     if (!company) company = headline.company;
     // Identity is anchored only by a user-typed name, the exact profile in the
     // search index, a readable exact profile, or an external page linking that
@@ -334,8 +337,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // A common name guessed from the URL slug with no employer cannot tell one
     // person from another. Reading dozens of pages about namesakes spends
     // credits and can never attach anything, so stop and ask for the company.
-    if (slug && !identityAnchored && !usableCompany(company)) {
-      return providerFailure("Several people share the name \"" + person + "\". Add their company or job title so Mindprint can research the right person; pages about namesakes were not attached.", 0, identityQueries);
+    if (slug && !identityAnchored && !usableCompany(company) && !suppliedRole) {
+      return providerFailure("The exact LinkedIn profile for \"" + person + "\" was not verified by available public search results. Add the company or role to narrow the search. No unrelated profiles were attached.", 0, identityQueries);
     }
 
     const t0 = Date.now();
@@ -564,7 +567,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
  */
 export async function runPublicSourceEnrichment(
   inputUrl: string,
-  hint: { name?: string; company?: string } = {},
+  hint: { name?: string; company?: string; role?: string } = {},
   providerState?: PublicResearchProviderState,
 ): Promise<AutofillResult> {
   // Use the same bounded public-search provider as the professional scan.
