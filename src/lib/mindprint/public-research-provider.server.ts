@@ -355,7 +355,7 @@ export async function searchPublicResearch(
  * not fall back after 200/empty, which is correct for broad searches but was
  * blocking legitimate, searchable identities such as /in/nidalhamida.
  *
- * This invokes at most one successful Firecrawl search request per caller,
+ * This makes at most two successful targeted Firecrawl search requests,
  * asks for snippets only (not profile enrichment), and accepts ONLY the
  * literal profile URL supplied by the user. No namesakes are promoted.
  */
@@ -364,28 +364,42 @@ export async function searchExactLinkedInIdentityFallback(
 ): Promise<{ hits: PublicResearchHit[]; requests: number }> {
   if (!/^[a-z0-9][a-z0-9._-]{2,100}$/i.test(slug)) return { hits: [], requests: 0 };
   const canonicalSlug = slug.toLowerCase();
-  const query = 'site:linkedin.com/in/' + canonicalSlug + ' "' + canonicalSlug + '"';
+  // Indexed profiles often contain a readable name but not their opaque URL
+  // suffix in searchable text. If the exact-handle query is empty, try the
+  // human-readable name from a hyphenated slug. The returned URL must STILL
+  // match the supplied profile exactly: a namesake is never an identity.
+  const tokens = canonicalSlug.replace(/-[0-9a-f]{5,}$/i, "").split(/[-_.]+/g).filter(Boolean);
+  const name = tokens.length >= 2 && tokens.length <= 4 && tokens.every(token => /^[a-z]{2,}$/.test(token))
+    ? tokens.join(" ") : "";
+  const queries = [
+    'site:linkedin.com/in/' + canonicalSlug + ' "' + canonicalSlug + '"',
+    ...(name ? ['site:linkedin.com/in/ "' + name + '"'] : []),
+  ];
   let requests = 0;
-  for (const key of credentials.get(state) ?? []) {
-    if (key.unavailable) continue;
-    requests++;
-    const result = await firecrawlRequest(state, key, "search", {
-      query, limit: 5, timeout: 30000,
-      // Search listing only. Direct LinkedIn enrichment requires separate
-      // provider permissions and must not be activated by this fallback.
-    }, false);
-    if (!result) continue;
-    const root = object(result.payload);
-    const raw = object(root?.data)?.web ?? root?.data;
-    if (!Array.isArray(raw)) {
-      recordFailure(state, key, "search", "invalid_response", result.status, result.upstreamProvider);
-      continue;
+  for (const query of queries) {
+    for (const key of credentials.get(state) ?? []) {
+      if (key.unavailable) continue;
+      requests++;
+      const result = await firecrawlRequest(state, key, "search", {
+        query, limit: 5, timeout: 30000,
+        // Search listings only: no LinkedIn profile enrichment or paid scrape.
+      }, false);
+      if (!result) continue;
+      const root = object(result.payload);
+      const raw = object(root?.data)?.web ?? root?.data;
+      if (!Array.isArray(raw)) {
+        recordFailure(state, key, "search", "invalid_response", result.status, result.upstreamProvider);
+        continue;
+      }
+      const hits = raw.map(normalizedHit)
+        .filter((hit): hit is PublicResearchHit => hit !== null && linkedInProfileSlug(hit.url) === canonicalSlug);
+      state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "search", outcome: "success", status: result.status,
+        ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
+      if (hits.length) return { hits, requests };
+      // A valid empty result is a search-query issue, not a broken key.
+      // Try the readable-name query without switching credentials.
+      break;
     }
-    const hits = raw.map(normalizedHit)
-      .filter((hit): hit is PublicResearchHit => hit !== null && linkedInProfileSlug(hit.url) === canonicalSlug);
-    state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "search", outcome: "success", status: result.status,
-      ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
-    return { hits, requests };
   }
   return { hits: [], requests };
 }
