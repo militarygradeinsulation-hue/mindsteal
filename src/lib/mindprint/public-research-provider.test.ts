@@ -10,6 +10,7 @@ vi.mock("./public-reader.server", async (importOriginal) => {
 import { exactProfileName } from "./linkedin-profile-evidence";
 import {
   createPublicResearchProviderState, publicResearchProviderSummary, publicResearchSearchConfigured, publicResearchSearchAvailable,
+  MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN,
   retrievePublicResearchPage, retrievePublicResearchText, retrievePublicResearchPhoto, searchPublicResearch,
   searchExactLinkedInIdentityFallback,
 } from "./public-research-provider.server";
@@ -168,20 +169,39 @@ describe("shared public research provider", () => {
     expect(keys).toEqual(Array(2).fill(["Bearer preferred-test-secret", "Bearer personal-test-secret", "Bearer managed-test-secret"]).flat());
   });
 
-  it("requests Firecrawl search-result markdown with the current v2 scrapeOptions format", async () => {
+  it("does not scrape search result pages when discovering professional sources", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
       expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
       const body = JSON.parse(String(init?.body));
       expect(body.timeout).toBe(45000);
-      expect(body.scrapeOptions).toEqual({ formats: [{ type: "markdown" }], onlyMainContent: true });
-      return json({ success: true, data: { web: [{ url: publicUrl, title: "Jane Example biography", markdown }] } });
+      expect(body.scrapeOptions).toBeUndefined();
+      return json({ success: true, data: { web: [{ url: publicUrl, title: "Jane Example biography",
+        description: "Public biography of Jane Example, a professional leader." }] } });
     });
     vi.stubGlobal("fetch", fetchMock);
     const results = await searchPublicResearch("Jane Example", createPublicResearchProviderState(), 5, true);
     expect(results).toHaveLength(1);
-    expect(results[0].markdown).toBe(markdown);
+    expect(results[0].description).toContain("Public biography");
+    expect(results[0].markdown).toBe("");
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("caps parallel Firecrawl searches even without Perplexity configured", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toBeUndefined();
+      return json({ success: true, data: { web: [{ url: publicUrl, title: "Jane Example" }] } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState();
+    const queries = Array.from({ length: MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN + 10 },
+      (_, index) => searchPublicResearch("Jane Example " + index, state, 5, true));
+    const results = await Promise.all(queries);
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN);
+    expect(results.filter(hits => hits.length > 0)).toHaveLength(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN);
+    expect(publicResearchSearchAvailable(state)).toBe(false);
   });
 
   it("uses the Lovable-managed direct connection when no personal key exists", async () => {

@@ -66,12 +66,18 @@ const publicReaderRateLimited = new WeakSet<PublicResearchProviderState>();
 // The counter is per provider state (one scan), not shared across accounts.
 const MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS = 10;
 const firecrawlFallbackRequests = new WeakMap<PublicResearchProviderState, number>();
+// Account protection applies even when Perplexity is not configured.
+// All Firecrawl search paths (identity rescue, discovery and competitors) use
+// this shared per-scan state, so parallel lanes cannot exceed the ceiling.
+export const MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN = 30;
+const firecrawlSearchRequests = new WeakMap<PublicResearchProviderState, number>();
 
 export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
   return perplexityConfigured() || !!credentials.get(state)?.length;
 }
 export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
   if (perplexityConfigured() && !perplexityDown.has(state)) return true;
+  if ((firecrawlSearchRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN) return false;
   if (perplexityConfigured() &&
       (firecrawlFallbackRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS) return false;
   return !!credentials.get(state)?.some(key => !key.unavailable);
@@ -256,6 +262,12 @@ async function firecrawlRequest(
   state: PublicResearchProviderState, key: ConfiguredKey, operation: "search" | "scrape",
   body: JsonObject, profile: boolean,
 ): Promise<{ payload: unknown; status: number; upstreamProvider?: string } | null> {
+  if (operation === "search") {
+    const used = firecrawlSearchRequests.get(state) ?? 0;
+    if (used >= MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN) return null;
+    // Reserve synchronously, before parallel search workers can dispatch.
+    firecrawlSearchRequests.set(state, used + 1);
+  }
   const abort = new AbortController();
   // Firecrawl's own page timeout is 15s; bound client abort so stalled requests fail over faster.
   const timer = setTimeout(() => abort.abort(), operation === "search" ? 20000 : 12000);
@@ -311,7 +323,7 @@ function normalizedHit(raw: unknown): PublicResearchHit | null {
 }
 
 export async function searchPublicResearch(
-  query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
+  query: string, state: PublicResearchProviderState, limit: number, _scrape: boolean,
 ): Promise<PublicResearchHit[]> {
   const viaLovable = await searchPerplexity(query, state, limit);
   // A healthy 200 with zero hits is NOT a provider failure: do not purchase
@@ -329,10 +341,9 @@ export async function searchPublicResearch(
       firecrawlFallbackRequests.set(state, used + 1);
     }
     const result = await firecrawlRequest(state, key, "search", {
-      query, limit: fallback ? Math.min(Math.max(limit, 1), 10) : limit, timeout: 45000,
-      // In fallback mode, return candidate URLs/snippets only. Do NOT use
-      // Firecrawl search+scrape; let Jina, Firecrawl, Scrape.do read pages.
-      ...(!fallback && scrape ? { scrapeOptions: { formats: [{ type: "markdown" }], onlyMainContent: true } } : {}),
+      query, limit: Math.min(Math.max(limit, 1), 10), timeout: 45000,
+      // SEARCH ONLY: never scrape every result page as part of discovery.
+      // Source triage reads only selected attributable pages, free reader first.
     }, false);
     if (!result) continue;
     const root = object(result.payload);
