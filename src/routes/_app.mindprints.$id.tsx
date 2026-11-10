@@ -17,6 +17,7 @@ import { extractEvidence } from "@/lib/mindprint/extract";
 import { mergeResearchSources } from "@/lib/mindprint/source-refresh";
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
+import { optionalRequestedResearch } from "@/lib/mindprint/requested-research";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson, researchRequestedPublicTopic } from "@/lib/mindprint/autofill.functions";
 import { mergeCompetitiveLandscape } from "@/lib/mindprint/competitor-merge";
@@ -159,7 +160,7 @@ function Profile() {
       let refreshed = 0;
       const request = researchRequest.trim();
       const custom = request && mp.subject.company && mp.subject.company !== "Company not provided"
-        ? await researchTopic({ data: { company: mp.subject.company, request } })
+        ? await optionalRequestedResearch({ company: mp.subject.company, request }, researchTopic)
         : null;
       let targetChanged = false;
       update(mp.id, current => {
@@ -193,7 +194,7 @@ function Profile() {
         return;
       }
       if (request && custom?.ok) setResearchRequest("");
-      if (request && !custom?.ok) toast.info(custom?.error || "Your requested research could not be completed. Existing data is unchanged.");
+      if (request && !custom?.ok) toast.info(custom?.error || "Confirm the employer to research the additional topic. Other completed public research is retained.");
       audit("Automatically researched saved Mindprint", mp.subject.name);
       toast.success(added + " new public source(s), " + refreshed + " refreshed, " + (result.competitiveLandscape?.competitors.length ?? 0) + " competitor candidate(s), " + (custom?.findings.length ?? 0) + " requested finding(s).", { description: providerNotice || undefined });
     } catch {
