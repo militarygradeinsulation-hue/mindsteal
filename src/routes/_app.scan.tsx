@@ -176,7 +176,7 @@ function Scan() {
     if (!/linkedin\.com\/in\//i.test(target) && name.trim().split(/\s+/).length < 2) { toast.error("Paste a LinkedIn profile URL or enter the person’s full name."); return; }
     setFilling(true); setFilled(null);
     try {
-      const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim() } });
+      const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim(), role: role.trim() } });
       setFilled(r);
       if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
       if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
@@ -419,7 +419,7 @@ function Scan() {
                     </li>)}
                   </ul>
                 </> : <>
-                  <p className="text-sm font-medium text-fg">Add the person's full name and company, or paste a professional statement below.</p>
+                  <p className="text-sm font-medium text-fg">{url.trim() ? "This LinkedIn profile was not verified. Add the company or role and search again, or paste a professional statement below." : "Add the person's full name and company, or paste a professional statement below."}</p>
                   <p className="mt-1 text-xs text-fg-muted">A LinkedIn address alone may not expose readable professional writing.</p>
                 </>}
                 <details className="mt-3 border-t border-line pt-2 text-fg-muted">
