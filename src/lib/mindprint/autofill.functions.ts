@@ -44,7 +44,7 @@ export type AutofillResult = {
   candidates?: SearchCandidate[];
   /** Source-verified extracted facts. Runs beside, not instead of, Mindprint synthesis. */
   graphEvidence?: ResearchGraphResult;
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; cacheHits?: number; cacheWrites?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
   /** The employer and source-linked competitors are researched separately from the person. */
@@ -227,15 +227,17 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // An explicit Sync & Research Again bypasses it and updates page fingerprints.
     const { getGateUser } = await import("../gate.server");
     const cacheOwner = await getGateUser().catch(() => null);
+    let cacheHits = 0;
+    let cacheWrites = 0;
     const retrieveWithMemory = async (pageUrl: string): Promise<string | null> => {
       const safe = publicResearchUrl(pageUrl);
       if (!safe || new URL(safe).protocol !== "https:") return null;
       if (!options.forceRefresh) {
         const cached = await cachedPublicPage(cacheOwner, safe);
-        if (cached) return cached;
+        if (cached) { cacheHits += 1; return cached; }
       }
       const text = await retrievePublicResearchText(safe, ring);
-      if (text) await savePublicPage(cacheOwner, safe, text);
+      if (text && cacheOwner) { await savePublicPage(cacheOwner, safe, text); cacheWrites += 1; }
       return text;
     };
     const extractorConfigured = publicResearchSearchConfigured(ring);
@@ -456,6 +458,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       inaccessible: triage.inaccessible + Number(profileReadEnabled && !directProfile && !profileAttemptCountedByTriage),
       attempted: triage.attempted + Number(profileReadEnabled && !profileAttemptCountedByTriage),
       searchExcerpts: triage.searchExcerpts,
+      cacheHits, cacheWrites,
       extractorConfigured,
       providerSummary: publicResearchProviderSummary(ring),
     };
