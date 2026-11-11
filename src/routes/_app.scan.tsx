@@ -97,6 +97,7 @@ function Scan() {
   const lastSuccessfulAutofillTarget = useRef<string | null>(null);
   const researchRequestId = useRef(0);
   const inFlightResearch = useRef(false);
+  const lastResearchSlug = useRef<string | null>(null);
   const [activeQueueId, setActiveQueueId] = useState<string | null>(null);
   const [researchLoadError, setResearchLoadError] = useState("");
   useEffect(() => {
@@ -182,9 +183,11 @@ function Scan() {
     overrideHints?: { name?: string; company?: string; role?: string },
   ): Promise<boolean> {
     const slug = linkedInProfileSlug(target);
-    const suppliedName = overrideHints?.name ?? name.trim();
-    const suppliedCompany = overrideHints?.company ?? company.trim();
-    const suppliedRole = overrideHints?.role ?? role.trim();
+    const previousProfile = lastResearchSlug.current;
+    const switchingPerson = !!slug && !!previousProfile && previousProfile !== slug;
+    const suppliedName = overrideHints?.name ?? (switchingPerson ? "" : name.trim());
+    const suppliedCompany = overrideHints?.company ?? (switchingPerson ? "" : company.trim());
+    const suppliedRole = overrideHints?.role ?? (switchingPerson ? "" : role.trim());
     if (target.trim() && !slug) {
       toast.error("Use a valid LinkedIn profile URL, such as linkedin.com/in/username.");
       return false;
@@ -197,6 +200,15 @@ function Scan() {
       toast.info("Research is already running. Try Load again after it completes.");
       return false;
     }
+    if (switchingPerson) {
+      setName(""); setCompany(""); setRole("");
+      setProfileDraft({ text: "", auto: false });
+      setPostsDraft({ text: "", auto: false });
+      setExpansions([]); setPhotoUrl(null); setPhotoSource(null);
+      lastSuccessfulAutofillTarget.current = null;
+      setDupDecision(null);
+    }
+    lastResearchSlug.current = slug;
     inFlightResearch.current = true;
     const requestId = ++researchRequestId.current;
     const canonical = slug ? "https://www.linkedin.com/in/" + slug : "";
@@ -277,7 +289,7 @@ function Scan() {
       return;
     }
     const canonical = "https://www.linkedin.com/in/" + slug;
-    const otherSubject = url.trim() && linkedInProfileSlug(url) !== slug;
+    const otherSubject = !!(url.trim() || name.trim() || company.trim() || role.trim()) && linkedInProfileSlug(url) !== slug;
     if (otherSubject) {
       // Never silently mix the previous person's text and sources into a new Mindprint.
       setName(""); setRole(""); setCompany("");
@@ -290,6 +302,7 @@ function Scan() {
       setPhotoUrl(null);
       setPhotoSource(null);
     }
+    lastResearchSlug.current = slug;
     setUrl(canonical);
     setActiveQueueId(entry.id);
     // Use no prior person's identity as hints. Keep the queue entry for retry
@@ -529,7 +542,7 @@ function Scan() {
         <div className="space-y-6 xl:col-span-2">
           <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!filling) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
+              <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!inFlightResearch.current) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
               <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
