@@ -323,7 +323,7 @@ function Scan() {
     }
     setState(state => ({
       ...state,
-      queue: [{ id: uid("q"), input: canonical, status: "awaiting_content", createdAt: new Date().toISOString() }, ...state.queue],
+      queue: [{ id: uid("q"), input: canonical, status: "awaiting_content" as const, createdAt: new Date().toISOString() }, ...state.queue],
     }));
     toast.success("LinkedIn URL saved to the queue. No research credits were used.");
   }
