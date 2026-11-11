@@ -26,7 +26,7 @@ describe("additive ScrapeGraphAI integration", () => {
     const scan = src("src/routes/_app.scan.tsx");
     const detail = src("src/routes/_app.mindprints.$id.tsx");
     expect(scan).toContain("Sync & Research Again");
-    expect(scan).toContain("Research graph");
+    expect(scan).toContain("Verified research graph");
     expect(scan).toContain("researchGraph: filled?.graphEvidence");
     expect(detail).toContain("forceRefresh: true");
     expect(detail).toContain("researchGraph: result.graphEvidence ?? current.researchGraph");
