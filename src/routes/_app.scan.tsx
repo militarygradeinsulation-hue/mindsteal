@@ -96,6 +96,8 @@ function Scan() {
   const candidateRef = useRef<string | null>(null);
   const lastSuccessfulAutofillTarget = useRef<string | null>(null);
   const researchRequestId = useRef(0);
+  const inFlightResearch = useRef(false);
+  const [activeQueueId, setActiveQueueId] = useState<string | null>(null);
   const [researchLoadError, setResearchLoadError] = useState("");
   useEffect(() => {
     if (!targetMp) return;
@@ -187,14 +189,15 @@ function Scan() {
       toast.error("Use a valid LinkedIn profile URL, such as linkedin.com/in/username.");
       return false;
     }
-    if (!slug && suppliedName.split(/\\s+/).filter(Boolean).length < 2) {
+    if (!slug && suppliedName.trim().split(/\s+/).filter(Boolean).length < 2) {
       toast.error("Paste a LinkedIn profile URL or enter the person's full name.");
       return false;
     }
-    if (filling) {
+    if (inFlightResearch.current) {
       toast.info("Research is already running. Try Load again after it completes.");
       return false;
     }
+    inFlightResearch.current = true;
     const requestId = ++researchRequestId.current;
     const canonical = slug ? "https://www.linkedin.com/in/" + slug : "";
     setFilling(true);
@@ -252,8 +255,64 @@ function Scan() {
       toast.error(message);
       return false;
     } finally {
-      if (requestId === researchRequestId.current) setFilling(false);
+      if (requestId === researchRequestId.current) {
+        inFlightResearch.current = false;
+        setFilling(false);
+      }
     }
+  }
+
+  async function loadQueuedEntry(entry: { id: string; input: string }) {
+    if (inFlightResearch.current) {
+      toast.info("Wait for the current research to finish before loading another entry.");
+      return;
+    }
+    const target = entry.input.trim();
+    const slug = linkedInProfileSlug(target);
+    if (!slug) {
+      setName(target);
+      setUrl("");
+      setActiveQueueId(entry.id);
+      toast.info("Name loaded. Add the person's company or role, then run public research.");
+      return;
+    }
+    const canonical = "https://www.linkedin.com/in/" + slug;
+    const otherSubject = url.trim() && linkedInProfileSlug(url) !== slug;
+    if (otherSubject) {
+      // Never silently mix the previous person's text and sources into a new Mindprint.
+      setName(""); setRole(""); setCompany("");
+      setProfileDraft({ text: "", auto: false });
+      setPostsDraft({ text: "", auto: false });
+      setExpansions([]);
+      setFilled(null);
+      lastSuccessfulAutofillTarget.current = null;
+      setDupDecision(null);
+      setPhotoUrl(null);
+      setPhotoSource(null);
+    }
+    setUrl(canonical);
+    setActiveQueueId(entry.id);
+    // Use no prior person's identity as hints. Keep the queue entry for retry
+    // and remove it only after the Mindprint is actually saved.
+    await runAutofill(canonical, otherSubject ? { name: "", company: "", role: "" } : undefined);
+  }
+
+  function queueUrlForLater() {
+    const slug = linkedInProfileSlug(url);
+    if (!slug) {
+      toast.error("Enter a valid LinkedIn profile URL before saving it for later.");
+      return;
+    }
+    const canonical = "https://www.linkedin.com/in/" + slug;
+    if (queue.some(item => linkedInProfileSlug(item.input) === slug)) {
+      toast.info("This LinkedIn URL is already saved in the scan queue.");
+      return;
+    }
+    setState(state => ({
+      ...state,
+      queue: [{ id: uid("q"), input: canonical, status: "awaiting_content", createdAt: new Date().toISOString() }, ...state.queue],
+    }));
+    toast.success("LinkedIn URL saved to the queue. No research credits were used.");
   }
 
   const dup = duplicateOf(name, url, all);
@@ -369,6 +428,13 @@ function Scan() {
       setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
       audit("Created Mindprint", mp.subject.name);
     }
+    // A queued URL is complete only after a real Mindprint has been saved.
+    const savedSlug = linkedInProfileSlug(url);
+    if (savedSlug) setState(state => ({
+      ...state,
+      queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== savedSlug),
+    }));
+    setActiveQueueId(null);
     setStage(STAGES.length);
     toast.success(used.length + " source(s) submitted. " + (evidence.length ? "Evidence signals extracted." : "Source text saved; no categorized signals yet."));
     if (companyWorkspace && companyMember) {
@@ -467,6 +533,16 @@ function Scan() {
               <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button type="button" className={cn(btnGhost, "min-h-10 text-xs")} onClick={queueUrlForLater} disabled={!linkedInProfileSlug(url)}>
+                Save URL for later (no research credits)
+              </button>
+              {activeQueueId && <span className="text-xs text-fg-muted">Queued entry retained until Mindprint is saved.</span>}
+            </div>
+            {researchLoadError && <div role="alert" className="mt-3 rounded border border-amber/40 bg-amber/5 p-3 text-sm leading-6 text-fg">
+              <p>{researchLoadError}</p>
+              <p className="mt-2 text-xs text-fg-muted">The URL has not been discarded. You can retry, enter the person's company or role, or save the URL without scanning.</p>
+            </div>}
             {filled && (filled.ok || filled.researchStats || filled.error) && (
               <section className="mt-3 rounded-sm border border-line px-3 py-3 text-xs" aria-label="Research results">
                 {filled.sources.length ? <>
@@ -632,7 +708,7 @@ function Scan() {
                   <span className="truncate">{q.input}</span>
                   <span className="flex items-center gap-2">
                     <span className="font-mono text-[10px] uppercase text-gold-2">Awaiting content</span>
-                    <button className="text-amber hover:underline" onClick={() => { if (q.input.startsWith("http")) setUrl(q.input); else setName(q.input); setState((s) => ({ ...s, queue: s.queue.filter((x) => x.id !== q.id) })); if (q.input.includes("linkedin.com/in/")) runAutofill(q.input); }}>Load</button>
+                    <button type="button" disabled={filling} className="text-amber hover:underline disabled:opacity-50" onClick={() => void loadQueuedEntry(q)}>{filling && activeQueueId === q.id ? "Loading…" : "Load"}</button>
                   </span>
                 </div>
               ))}
