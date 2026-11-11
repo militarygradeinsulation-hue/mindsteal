@@ -17,6 +17,7 @@ import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
 import { autoResearchPerson, researchCompanyCompetitors, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
 import { usableCompany } from "@/lib/mindprint/research-attribution";
+import { linkedInProfileSlug } from "@/lib/mindprint/public-source-discovery";
 import { selectScanDocuments } from "@/lib/mindprint/scan-document-selection";
 import { processPortrait } from "@/lib/mindprint/portrait";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
@@ -94,6 +95,8 @@ function Scan() {
   const [retrievalMessage, setRetrievalMessage] = useState("");
   const candidateRef = useRef<string | null>(null);
   const lastSuccessfulAutofillTarget = useRef<string | null>(null);
+  const researchRequestId = useRef(0);
+  const [researchLoadError, setResearchLoadError] = useState("");
   useEffect(() => {
     if (!targetMp) return;
     setName(targetMp.subject.name);
@@ -172,29 +175,85 @@ function Scan() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not read that image."); }
   }
 
-  async function runAutofill(target = url) {
-    if (!/linkedin\.com\/in\//i.test(target) && name.trim().split(/\s+/).length < 2) { toast.error("Paste a LinkedIn profile URL or enter the person’s full name."); return; }
-    setFilling(true); setFilled(null);
+  async function runAutofill(
+    target = url,
+    overrideHints?: { name?: string; company?: string; role?: string },
+  ): Promise<boolean> {
+    const slug = linkedInProfileSlug(target);
+    const suppliedName = overrideHints?.name ?? name.trim();
+    const suppliedCompany = overrideHints?.company ?? company.trim();
+    const suppliedRole = overrideHints?.role ?? role.trim();
+    if (target.trim() && !slug) {
+      toast.error("Use a valid LinkedIn profile URL, such as linkedin.com/in/username.");
+      return false;
+    }
+    if (!slug && suppliedName.split(/\\s+/).filter(Boolean).length < 2) {
+      toast.error("Paste a LinkedIn profile URL or enter the person's full name.");
+      return false;
+    }
+    if (filling) {
+      toast.info("Research is already running. Try Load again after it completes.");
+      return false;
+    }
+    const requestId = ++researchRequestId.current;
+    const canonical = slug ? "https://www.linkedin.com/in/" + slug : "";
+    setFilling(true);
+    setFilled(null);
+    setResearchLoadError("");
     try {
-      const r = await autofill({ data: { url: target.trim(), name: name.trim(), company: company.trim(), role: role.trim() } });
-      setFilled(r);
-      if (!r.ok) { toast.error(r.error ?? "Autofill failed."); return; }
-      if (r.name) setName(r.name); if (r.role) setRole(r.role); if (r.company) setCompany(r.company);
-      if (r.photoUrl) { setPhotoUrl(r.photoUrl); setPhotoSource("linkedin_public"); }
-      const li = r.sources.filter((s) => s.kind === "linkedin");
-      const foundProfile = [r.headline, r.about, ...li.flatMap(s => s.excerpts)].filter(Boolean).join("\n\n");
-      const sourceKey = autofillTargetKey(target || li[0]?.url || "", r.name || name, r.company || company);
+      const result = await autofill({ data: {
+        url: canonical, name: suppliedName.trim(), company: suppliedCompany.trim(), role: suppliedRole.trim(),
+      } });
+      if (requestId !== researchRequestId.current) return false;
+      setFilled(result);
+      if (!result.ok) {
+        const message = result.error || "Research sources are unavailable. Your input was kept so you can retry.";
+        setResearchLoadError(message);
+        toast.error(message);
+        return false;
+      }
+      // Preserve user-entered values when the research result is incomplete.
+      if (result.name) setName(result.name);
+      if (result.role) setRole(result.role);
+      if (result.company) setCompany(result.company);
+      if (result.photoUrl) { setPhotoUrl(result.photoUrl); setPhotoSource("linkedin_public"); }
+      const li = result.sources.filter(source => source.kind === "linkedin");
+      const foundProfile = [result.headline, result.about, ...li.flatMap(source => source.excerpts)].filter(Boolean).join("\n\n");
+      const sourceKey = autofillTargetKey(canonical || li[0]?.url || "", result.name || suppliedName, result.company || suppliedCompany);
       const targetChanged = lastSuccessfulAutofillTarget.current !== null && lastSuccessfulAutofillTarget.current !== sourceKey;
       setProfileDraft(current => mergeAutofillText(current, foundProfile, sourceKey));
-      setPostsDraft(current => mergeAutofillText(current, r.sources.some(source => source.kind === "linkedin_post") ? "" : r.posts.join("\n\n"), sourceKey));
-      const newSources = r.sources.filter(x => x.kind !== "linkedin" && x.excerpts.some(t => t.trim()))
-        .map(x => ({ type: x.kind as SourceType, name: x.title.slice(0, 80), url: x.url, text: x.excerpts.join("\n\n"), auto: true }));
+      setPostsDraft(current => mergeAutofillText(current,
+        result.sources.some(source => source.kind === "linkedin_post") ? "" : result.posts.join("\n\n"), sourceKey));
+      const newSources = result.sources.filter(source => source.kind !== "linkedin" && source.excerpts.some(text => text.trim()))
+        .map(source => ({ type: source.kind as SourceType, name: source.title.slice(0, 80),
+          url: source.url, text: source.excerpts.join("\n\n"), auto: true }));
       setExpansions(current => mergeAutomaticExpansions(current, newSources, targetChanged));
       lastSuccessfulAutofillTarget.current = sourceKey;
-      if (!r.sources.length) toast.info("No strongly corroborated readable source found. You can add a known page or profile text.");
-      else toast.success(r.sources.length + " corroborated source(s) added automatically. Ready to analyze.");
-    } catch { toast.error("Autofill failed. Try again or paste the profile text."); }
-    finally { setFilling(false); }
+      if (!result.sources.length) {
+        const message = "The URL was accepted, but no attributable public text was found. Add a verified name and company, retry, or save this URL for later research.";
+        setResearchLoadError(message);
+        toast.info(message);
+        return false;
+      }
+      toast.success(result.sources.length + " source(s) found. Review them, then save the Mindprint.");
+      return true;
+    } catch (cause) {
+      if (requestId !== researchRequestId.current) return false;
+      const original = cause instanceof Error ? cause.message : "";
+      const message = /timeout|abort/i.test(original)
+        ? "Research timed out. The URL is still here. Retry with the person's name and company, or save the URL for later."
+        : /401|403|unauthoriz|unlock/i.test(original)
+          ? "Research access was rejected. Unlock Mindprint again, then retry."
+          : /429|quota|rate.limit|402/i.test(original)
+            ? "The research provider is rate-limited or out of credits. Retry later or save the URL without running a paid scan."
+            : "The research service could not load this person. Your URL is preserved. Retry or save it for later.";
+      setResearchLoadError(message);
+      console.error("[mindprint scan] public research request failed", original.slice(0, 180));
+      toast.error(message);
+      return false;
+    } finally {
+      if (requestId === researchRequestId.current) setFilling(false);
+    }
   }
 
   const dup = duplicateOf(name, url, all);
