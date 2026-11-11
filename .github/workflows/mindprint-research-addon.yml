@@ -1,0 +1,23 @@
+name: Mindprint research add-on checks
+on:
+  push:
+    paths:
+      - "src/lib/mindprint/scrapegraph-**"
+      - "src/lib/mindprint/research-cache.server**"
+      - "src/lib/mindprint/autofill.functions.ts"
+      - "src/routes/_app.scan.tsx"
+      - "tools/scrapegraphai_worker.py"
+      - ".github/workflows/mindprint-research-addon.yml"
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Test additive evidence graph and cache
+        run: bunx vitest run src/lib/mindprint/scrapegraph-evidence.test.ts src/lib/mindprint/research-cache.server.test.ts tests/mindprint-queued-url-load.test.ts
+      - name: Verify production build
+        run: bun run build
