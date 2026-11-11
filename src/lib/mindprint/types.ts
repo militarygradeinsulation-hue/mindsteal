@@ -123,6 +123,7 @@ export interface ScanSnapshot {
 export type StakeholderRole = "Unassigned" | "Economic" | "Technical" | "Operator / User" | "Champion" | "Skeptic / Blocker";
 
 import type { Dossier } from "./dossier";
+import type { ResearchGraphResult } from "./scrapegraph-evidence";
 export interface RequestedResearchFinding { title: string; url: string; excerpt: string; }
 export interface RequestedResearch { question: string; searchedAt: string; findings: RequestedResearchFinding[]; status: "found" | "not_found"; }
 
@@ -131,6 +132,8 @@ export interface Mindprint {
   requestedResearch?: RequestedResearch[];
   id: string;
   dossier?: Dossier;
+  /** Additive, source-verified extraction preserved with this Mindprint. */
+  researchGraph?: ResearchGraphResult;
   /** Research-backed company and competitor shortlist, never behavioral evidence. */
   competitiveLandscape?: CompetitiveLandscape;
   /** User-authorized professional decisions; never created from public personality inference. */
