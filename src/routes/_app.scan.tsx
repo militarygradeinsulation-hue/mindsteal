@@ -600,6 +600,8 @@ function Scan() {
                         ["Attached", filled.researchStats.autoAdded ?? filled.researchStats.attributed],
                         ["Excluded", filled.researchStats.excluded ?? 0],
                         ["Review", filled.researchStats.forReview],
+                        ["Reused pages", filled.researchStats.cacheHits ?? 0],
+                        ["Updated pages", filled.researchStats.cacheWrites ?? 0],
                       ] as const).map(([label, count]) =>
                         <div key={label} className="border border-line p-2">
                           <dt>{label}</dt><dd className="font-mono text-fg">{count}</dd>
