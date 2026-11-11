@@ -424,6 +424,7 @@ function Scan() {
         const refreshed = mergeResearchSources(m.sources, m.evidence, used);
         const merged = { ...m, subject: { ...subject, name: name.trim() || m.subject.name, role: role.trim() || m.subject.role, company: company.trim() || m.subject.company },
           dossier: mergeDossierBackground(m.dossier, filled?.dossier, { previousSubject: m.subject, incomingSubject: { name, linkedinUrl: url } }),
+          researchGraph: filled?.graphEvidence ?? m.researchGraph,
           competitiveLandscape: competitiveLandscape && competitiveLandscape.company.toLowerCase() === (company.trim() || m.subject.company).toLowerCase()
             ? competitiveLandscape
             : (companyName.toLowerCase() === m.subject.company.toLowerCase() ? m.competitiveLandscape : undefined),
@@ -437,7 +438,7 @@ function Scan() {
       const mp: Mindprint = {
         id, subject: { name: name.trim(), role: role.trim() || "Role not provided", company: company.trim() || "Company not provided", headline: [role, company].filter(Boolean).join(", ") || "Headline not provided", linkedinUrl: url || undefined, ...(photoUrl ? { photoUrl, photoSource: photoSource ?? "linkedin_public" } : {}) },
         goal, depth, sources: used, evidence, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), demo: false, favorite: false, pinned: false,
-        dossier: filled?.dossier ?? undefined, competitiveLandscape, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
+        dossier: filled?.dossier ?? undefined, researchGraph: filled?.graphEvidence, competitiveLandscape, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced", aboutMe: about,
       };
       setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
       audit("Created Mindprint", mp.subject.name);
