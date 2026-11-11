@@ -181,6 +181,7 @@ function Scan() {
   async function runAutofill(
     target = url,
     overrideHints?: { name?: string; company?: string; role?: string },
+    forceRefresh = false,
   ): Promise<boolean> {
     const slug = linkedInProfileSlug(target);
     const previousProfile = lastResearchSlug.current;
@@ -217,7 +218,7 @@ function Scan() {
     setResearchLoadError("");
     try {
       const result = await autofill({ data: {
-        url: canonical, name: suppliedName.trim(), company: suppliedCompany.trim(), role: suppliedRole.trim(),
+        url: canonical, name: suppliedName.trim(), company: suppliedCompany.trim(), role: suppliedRole.trim(), forceRefresh,
       } });
       if (requestId !== researchRequestId.current) return false;
       setFilled(result);
@@ -543,7 +544,7 @@ function Scan() {
           <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!inFlightResearch.current) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
-              <button className={cn(btnPrimary, "shrink-0")} onClick={() => runAutofill()} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating (≈30–60s)…" : "Research Public Web"}</button>
+              <button className={cn(btnPrimary, "shrink-0")} type="button" onClick={() => void runAutofill(url, undefined, !!filled?.ok)} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating…" : filled?.ok ? "Sync & Research Again" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -570,6 +571,20 @@ function Scan() {
                   <p className="text-sm font-medium text-fg">{url.trim() ? "This LinkedIn profile was not verified. Add the company or role and search again, or paste a professional statement below." : "Add the person's full name and company, or paste a professional statement below."}</p>
                   <p className="mt-1 text-xs text-fg-muted">A LinkedIn address alone may not expose readable professional writing.</p>
                 </>}
+                {filled.graphEvidence && <div className="mt-3 rounded-lg border border-[#d39266]/30 bg-[#d39266]/5 p-3" aria-label="Source-verified research graph">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-sm text-fg">Verified research graph</strong>
+                    <span className="font-mono text-[10px] uppercase text-amber">{filled.graphEvidence.facts.length} extracted facts · {filled.graphEvidence.engine === "scrapegraphai" ? "ScrapeGraphAI + local" : "Local evidence graph"}</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-fg-muted">Quoted directly from identity-matched public webpages. These facts supplement existing Mindprint sources and are not psychological diagnoses or confirmed business outcomes.</p>
+                  {filled.graphEvidence.facts.length ? <div className="mt-3 grid gap-2">
+                    {filled.graphEvidence.facts.slice(0, 6).map((fact, index) => <div key={fact.sourceUrl + ":" + index} className="min-w-0 rounded border border-line bg-black/20 p-3">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-amber">{fact.kind}</p>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-fg">“{fact.quote}”</p>
+                      <a className="mt-2 block break-all text-xs text-amber underline" href={fact.sourceUrl} target="_blank" rel="noopener noreferrer">{fact.sourceTitle}</a>
+                    </div>)}
+                  </div> : <p className="mt-3 text-xs text-fg-muted">No exact-quote findings passed verification. Existing retrieved sources remain available.</p>}
+                </div>}
                 <details className="mt-3 border-t border-line pt-2 text-fg-muted">
                   <summary className="cursor-pointer text-xs text-amber">
                     Research diagnostics and source details
