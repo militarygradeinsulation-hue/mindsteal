@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import * as M from "@/components/mp/modules";
 import { DossierView } from "@/components/mp/dossier-view";
+import { ResearchGraphPanel } from "@/components/mp/research-graph-panel";
 import { normalizeLinkedIn } from "@/lib/mindprint/public-report";
 import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { PersonAssistant } from "@/components/mp/person-assistant";
@@ -144,6 +145,7 @@ function Profile() {
         url: mp.subject.linkedinUrl || "",
         name: mp.subject.name,
         company: mp.subject.company === "Company not provided" ? "" : mp.subject.company,
+        forceRefresh: true,
       } });
       const providerNotice = researchProviderNotices(result, { includeProvider: true }).join(" ");
       if (!result.ok) { toast.error(result.error || "Automatic research is unavailable.", { description: providerNotice || undefined }); return; }
@@ -176,11 +178,12 @@ function Profile() {
         }] : priorRequests;
         if (!added && !refreshed && !result.dossier &&
           landscape?.competitors.length === (current.competitiveLandscape?.competitors.length ?? 0) &&
-          requestedResearch === priorRequests) return current;
+          requestedResearch === priorRequests && !result.graphEvidence?.facts.length) return current;
         return {
           ...current,
           sources: merged.sources,
           evidence: merged.evidence,
+          researchGraph: result.graphEvidence ?? current.researchGraph,
           dossier: mergeDossierBackground(current.dossier, result.dossier, { previousSubject: current.subject, incomingSubject: mp.subject }),
           competitiveLandscape: landscape,
           requestedResearch,
@@ -189,7 +192,7 @@ function Profile() {
         };
       });
       if (targetChanged) { toast.info("The saved person changed during research. Run research again for the current person."); return; }
-      if (!added && !refreshed && !result.dossier && !result.competitiveLandscape?.competitors.length && !custom?.ok) {
+      if (!added && !refreshed && !result.dossier && !result.competitiveLandscape?.competitors.length && !custom?.ok && !result.graphEvidence?.facts.length) {
         toast.info("Search completed, but no new attributable source text was available. Review the candidate sources or configure a search and extraction provider; no evidence was invented.", { description: providerNotice || undefined });
         return;
       }
@@ -339,6 +342,7 @@ function Profile() {
       </Panel>
 
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} /></div>}
+      <ResearchGraphPanel graph={mp.researchGraph} />
 
       {m.evidenceCount === 0 ? (
         <div className="mt-6 space-y-5">
