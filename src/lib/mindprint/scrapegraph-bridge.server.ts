@@ -48,6 +48,7 @@ export async function extractResearchGraph(
           SCRAPEGRAPHAI_MODEL: process.env.SCRAPEGRAPHAI_MODEL || "ollama/llama3.2",
         },
       });
+      if (!child.stdout || !child.stdin) { child.kill(); finish([]); return; }
       const timer = setTimeout(() => { child.kill("SIGKILL"); finish([]); }, MAX_TIMEOUT);
       child.on("error", () => { clearTimeout(timer); finish([]); });
       child.stdout.setEncoding("utf8");
