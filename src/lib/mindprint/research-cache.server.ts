@@ -13,17 +13,9 @@ export function researchPageCacheKey(url: string): string | null {
   if (!safe || new URL(safe).protocol !== "https:") return null;
   return createHash("sha256").update("page:" + safe).digest("hex");
 }
-function cacheClient(): SupabaseClient {
-  // Generated DB types may lag behind migrations; use untyped PostgREST
-  // client only for this one dedicated server-owned table.
-  const { supabaseAdmin } = requireAdmin();
+async function cacheClient(): Promise<SupabaseClient> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as unknown as SupabaseClient;
-}
-function requireAdmin() {
-  // Not imported into any client route or client-side module.
-  // All Supabase credentials remain in the server-only module.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return require("@/integrations/supabase/client.server") as typeof import("@/integrations/supabase/client.server");
 }
 
 /** Returns a valid, unexpired public page body or null. */
@@ -31,7 +23,7 @@ export async function cachedPublicPage(owner: string | null, url: string): Promi
   const key = researchPageCacheKey(url);
   if (!owner || !key) return null;
   try {
-    const { data, error } = await cacheClient().from("mindprint_research_cache")
+    const { data, error } = await (await cacheClient()).from("mindprint_research_cache")
       .select("payload,expires_at")
       .eq("owner_id", owner).eq("cache_key", key)
       .gt("expires_at", new Date().toISOString()).maybeSingle();
@@ -48,7 +40,7 @@ export async function savePublicPage(owner: string | null, url: string, text: st
   const body = text.trim().slice(0, MAX_TEXT);
   const hash = createHash("sha256").update(body).digest("hex");
   try {
-    const db = cacheClient().from("mindprint_research_cache");
+    const db = (await cacheClient()).from("mindprint_research_cache");
     const { data: previous } = await db.select("content_hash,first_seen_at,changed_at")
       .eq("owner_id", owner).eq("cache_key", key).maybeSingle();
     const now = new Date().toISOString();
