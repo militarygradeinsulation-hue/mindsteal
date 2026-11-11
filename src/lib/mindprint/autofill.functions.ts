@@ -23,6 +23,9 @@ import { parseHeadlineRoleCompany } from "./linkedin-headline";
 import { triagePublicSources } from "./auto-source-triage";
 import { researchDocumentKind } from "./research-source-kind";
 import { requestedResearchInput } from "./requested-research";
+import type { ResearchGraphResult } from "./scrapegraph-evidence";
+import { extractResearchGraph } from "./scrapegraph-bridge.server";
+import { cachedPublicPage, savePublicPage } from "./research-cache.server";
 
 
 /** Hosts Firecrawl refuses with "we do not support this site" (403). */
@@ -39,6 +42,8 @@ export type AutofillResult = {
   posts: string[]; sources: AutofillSource[]; searched: number; dossier: Dossier | null;
   /** Search suggestions needing human identity confirmation: never analyzed as subject evidence. */
   candidates?: SearchCandidate[];
+  /** Source-verified extracted facts. Runs beside, not instead of, Mindprint synthesis. */
+  graphEvidence?: ResearchGraphResult;
   researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
@@ -193,11 +198,12 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     name: z.string().trim().max(120).optional().default(""),
     company: z.string().trim().max(120).optional().default(""),
     role: z.string().trim().max(120).optional().default(""),
+    forceRefresh: z.boolean().optional().default(false),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -214,9 +220,24 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
   });
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
-async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string; role?: string } = {}, providerState?: PublicResearchProviderState): Promise<AutofillResult> {
+async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string; role?: string } = {}, providerState?: PublicResearchProviderState, options: { forceRefresh?: boolean } = {}): Promise<AutofillResult> {
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
+    // Persistent public-source cache is used only for unlocked workspaces.
+    // An explicit Sync & Research Again bypasses it and updates page fingerprints.
+    const { getGateUser } = await import("../gate.server");
+    const cacheOwner = await getGateUser().catch(() => null);
+    const retrieveWithMemory = async (pageUrl: string): Promise<string | null> => {
+      const safe = publicResearchUrl(pageUrl);
+      if (!safe || new URL(safe).protocol !== "https:") return null;
+      if (!options.forceRefresh) {
+        const cached = await cachedPublicPage(cacheOwner, safe);
+        if (cached) return cached;
+      }
+      const text = await retrievePublicResearchText(safe, ring);
+      if (text) await savePublicPage(cacheOwner, safe, text);
+      return text;
+    };
     const extractorConfigured = publicResearchSearchConfigured(ring);
     const slug = linkedInProfileSlug(data.url) ?? "";
     const providerFailure = (error: string, attempted = 0, queries = 0): AutofillResult => ({
@@ -397,7 +418,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         // The shared retrieval provider now invokes the free public reader
         // first, then Firecrawl only when the reader cannot obtain usable text.
         // A second free-reader call here duplicated timeouts and diagnostics.
-        return retrievePublicResearchText(pageUrl, ring);
+        return retrieveWithMemory(pageUrl);
       },
       // Firecrawl refuses LinkedIn and major social pages; the exact profile
       // above is reused, other social posts keep only their search preview.
@@ -472,9 +493,15 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       ok: true, name: searchName, role: resolvedRole, company,
       headline: own?.title || exactIdentityHit?.title || "", about: "", posts: [],
       searched: triage.examined, dossier: recoveredDossier, photoUrl,
-      sources: attributedSources, candidates, researchStats: { ...stats, analysisStatus },
+      sources: attributedSources, candidates, graphEvidence, researchStats: { ...stats, analysisStatus },
     });
     const fullPageEvidence = docs.filter(doc => doc.evidenceClass !== "search_excerpt");
+    // Optional open-source ScrapeGraphAI runs only on already accepted pages.
+    // The zero-cost local extractor remains active without Python or Ollama.
+    const graphEvidence = await extractResearchGraph(fullPageEvidence.map(doc => ({
+      url: doc.url, title: doc.title, text: doc.text, evidenceClass: doc.evidenceClass,
+    })));
+
     if (!docs.length || !aiKey || !fullPageEvidence.length) return concise(!aiKey ? "not_configured" : "no_full_pages");
 
     try {
@@ -552,7 +579,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
-      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, researchStats: { ...stats, analysisStatus: "complete" } };
+      return { ok: true, name: x.name || searchName, role: x.role, company: x.company || company, headline: x.headline, about: real(x.about) ? x.about : "", posts: x.posts.filter(real), sources, searched: triage.examined, dossier: completeDossier, photoUrl, candidates, graphEvidence, researchStats: { ...stats, analysisStatus: "complete" } };
     } catch (e) {
       console.error("[autofill] source enrichment unavailable:", e instanceof Error ? e.message : "unknown error");
       const message = e instanceof Error ? e.message : "";
@@ -569,11 +596,12 @@ export async function runPublicSourceEnrichment(
   inputUrl: string,
   hint: { name?: string; company?: string; role?: string } = {},
   providerState?: PublicResearchProviderState,
+  options: { forceRefresh?: boolean } = {},
 ): Promise<AutofillResult> {
   // Use the same bounded public-search provider as the professional scan.
   // Do not turn company-market results into evidence about the individual.
   const state = providerState ?? createPublicResearchProviderState();
-  const result = await runFirecrawlEnrichment(inputUrl, hint, state);
+  const result = await runFirecrawlEnrichment(inputUrl, hint, state, options);
   if (!result.ok) return result;
   const employer = usableCompany(result.company) ? result.company.trim()
     : usableCompany(hint.company || "") ? hint.company!.trim() : "";
