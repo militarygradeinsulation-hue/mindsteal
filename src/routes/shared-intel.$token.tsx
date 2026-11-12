@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
@@ -15,19 +15,15 @@ import { SharedIntelReport } from "./reports.$id";
  */
 export const Route = createFileRoute("/shared-intel/$token")({
   loader: async ({ params }) => {
-    // Preserve the actual owner-approved report while it exists. Never restore
-    // a revoked/deleted private report from public data or bypass vault checks.
+    // Open ONLY the saved owner-approved Intel Report. Do not replace an
+    // unavailable or transiently failing full report with an editorial
+    // /examples/ page, since that presents a snippet as the original report.
+    // Revoked and deleted shares still remain inaccessible.
     try {
-      const original = await readSharedIntelReport({ data: { token: params.token } });
-      if (original) return original;
-    } catch { /* Missing vault, provider failure, or invalid share. */ }
-    // Only the four explicitly featured historical links have a public
-    // canonical example. Everything else retains the unavailable state.
-    const publicSlug = permanentHomepageExampleSlug(params.token);
-    if (publicSlug) {
-      throw redirect({ to: "/examples/$slug", params: { slug: publicSlug }, replace: true });
+      return await readSharedIntelReport({ data: { token: params.token } });
+    } catch {
+      return null;
     }
-    return null;
   },
   head: () => ({
     meta: [
@@ -98,7 +94,8 @@ function Shared() {
   if (!data) return <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
     <div className="max-w-md border border-[#8b5026] p-8 text-center">
       <h1 className="text-2xl font-semibold">Report unavailable</h1>
-      <p className="mt-3 text-sm text-white/70">This link has expired, was revoked, or is invalid. Request a new Intel Report link from the sender.</p>
+      <p className="mt-3 text-sm text-white/70">The original saved Intel Report could not be loaded. It may have been revoked or temporarily unavailable. A short public example is not a substitute for this report.</p>
+      <a className="mt-6 inline-flex min-h-11 items-center border border-[#e1a16f] px-4 py-2 text-sm font-semibold text-[#e1a16f]" href="https://every-business-leaks.lovable.app/#work">Return to Mindprints</a>
     </div>
   </main>;
   return <div className="ms-shared-intel min-h-screen bg-black text-white">
