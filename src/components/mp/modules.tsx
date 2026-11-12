@@ -173,8 +173,8 @@ export function PrioritySignals({ m }: { m: Model }) {
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p.label}</div><div className="flex items-center gap-2"><ConfidenceBadge score={p.confidence.score} /><WhyButton claim={p} /></div></div>
             <p className="mt-1 text-sm text-fg-muted">Hypothesis: {p.statement}</p>
             <div className="mt-2 grid gap-2 text-xs md:grid-cols-2">
-              <div><span className="eyebrow text-signal-ok">Supporting ({p.evidence.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">“{p.evidence[0]?.rawExcerpt}”</p></div>
-              <div><span className="eyebrow text-danger">Contradictory ({p.contradicting.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">{p.contradicting[0] ? `“${p.contradicting[0].rawExcerpt}”` : "None observed."}</p></div>
+              <div><span className="eyebrow text-signal-ok">Supporting ({p.evidence.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">“{readableReportIndicator(p.evidence[0]?.rawExcerpt ?? "")}”</p></div>
+              <div><span className="eyebrow text-danger">Contradictory ({p.contradicting.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">{p.contradicting[0] ? `“${readableReportIndicator(p.contradicting[0].rawExcerpt)}”` : "None observed."}</p></div>
             </div>
           </div>
         ))}
@@ -212,7 +212,7 @@ export function RiskChange({ m }: { m: Model }) {
           <div key={r.key} className="rounded-sm border border-line p-3">
             <div className="flex items-center justify-between gap-2"><span className="font-medium">{r.label}</span><ConfidenceBadge score={r.claim.confidence.score} compact /></div>
             <p className="mt-1 text-xs text-fg-muted">{r.claim.evidence.length ? `Observed language: ${r.description.toLowerCase()}.` : "Not observed in available material."}</p>
-            {r.claim.evidence[0] ? <p className="mt-3 line-clamp-3 border-l border-amber/50 pl-2 text-xs">“{r.claim.evidence[0].rawExcerpt}”</p> : <p className="mt-3 text-xs text-fg-dim">Add public writing or interview excerpts to assess this signal.</p>}
+            {r.claim.evidence[0] ? <p className="mt-3 line-clamp-3 border-l border-amber/50 pl-2 text-xs">“{readableReportIndicator(r.claim.evidence[0].rawExcerpt)}”</p> : <p className="mt-3 text-xs text-fg-dim">Add public writing or interview excerpts to assess this signal.</p>}
             <div className="mt-3 flex items-center justify-between gap-2 text-xs"><span className="font-mono text-fg-dim">{r.claim.evidence.length} records {r.claim.evidence[0] ? `· ${r.claim.evidence[0].sourceName}` : ""}</span><WhyButton claim={r.claim} /></div>
           </div>
         ))}
