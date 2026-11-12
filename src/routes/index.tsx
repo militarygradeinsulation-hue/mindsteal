@@ -312,7 +312,7 @@ function Landing() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-5">
               {featuredReports.map((person: Parameters<typeof FeaturedReportCard>[0]["person"], index: number) => <FeaturedReportCard key={person.id} person={person} index={index} />)}
             </div>
-            <p className="mt-4 text-xs leading-5 text-white/55">Golden Reports are public-site research examples with estimated, unverified financial scenarios. Mindprints interpret professional public sources and are not psychological diagnoses. Shared examples remain accessible only while owner-approved links remain valid.</p>
+            <p className="mt-4 text-xs leading-5 text-white/55">Golden Reports are public-site research examples with estimated, unverified financial scenarios. Mindprints interpret professional public sources and are not psychological diagnoses. These four public examples have permanent, vault-independent links. Original private share links still require owner approval; fresh research is available on request.</p>
           </div>
         </section>
         <section aria-labelledby="report-pricing-title" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
