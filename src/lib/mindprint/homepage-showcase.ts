@@ -3,7 +3,7 @@
  * The tokens remain supported only for legacy viewer links. Homepage cards
  * always use public /examples/{slug} routes, independent of private vault state.
  * The original report is returned on /shared-intel/{token} only while authorized;
- * a missing curated report falls back to its public professional example.
+ * a missing curated shared report displays an unavailable state, never a short public example.
  */
 export const HOMEPAGE_SHOWCASE = [
   { id: "featured-01", slug: "alex-hormozi", token: "b3duZXI.XOkkyYu5Cuw3_sdeX6zAMiN3vD7uWP3X8q6Dh6pA1-M" },
