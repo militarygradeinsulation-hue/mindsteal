@@ -1,15 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ExternalLink, ShieldCheck } from "lucide-react";
 import { getPublicExample } from "@/lib/mindprint/public-examples";
-import { readPublicExampleMindprint } from "@/lib/mindprint/public-example-report.functions";
+import { readPublicExampleMindprint, type PublicExampleReport } from "@/lib/mindprint/public-example-report.functions";
+import { useEffect, useState } from "react";
 import { SharedIntelReport } from "./reports.$id";
 
 export const Route = createFileRoute("/examples/$slug")({
   loader: async ({ params }) => {
     const person = getPublicExample(params.slug);
     if (!person) return null;
-    const result = await readPublicExampleMindprint({ data: { slug: person.slug as "alex-hormozi" | "codie-sanchez" | "gary-vaynerchuk" | "justin-welsh" } });
-    return { person, result };
+    // Return the published source-backed editorial example immediately.
+    // No private vault access or paid provider call occurs on navigation.
+    // Visitors may explicitly request the live research report afterwards.
+    return { person };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -27,7 +30,42 @@ function PublicExampleReportPage() {
     <h1 className="text-2xl font-semibold">Report unavailable</h1>
     <Link to="/" className="border border-[#c58d60] px-5 py-3 text-sm text-[#e1a16f]">Back to Mindprint</Link>
   </main>;
-  const { person, result } = loaded;
+  const { person } = loaded;
+  return <PublicExampleContent key={person.slug} person={person} />;
+}
+
+function PublicExampleContent({ person }: { person: NonNullable<ReturnType<typeof getPublicExample>> }) {
+  const [result, setResult] = useState<PublicExampleReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [researchError, setResearchError] = useState(false);
+
+  useEffect(() => {
+    setResult(null);
+    setLoading(false);
+    setAttempted(false);
+    setResearchError(false);
+  }, [person.slug]);
+
+  const loadLiveResearch = async () => {
+    if (loading) return;
+    setLoading(true);
+    setResearchError(false);
+    try {
+      const next = await readPublicExampleMindprint({ data: {
+        slug: person.slug as "alex-hormozi" | "codie-sanchez" | "gary-vaynerchuk" | "justin-welsh",
+      } });
+      setResult(next);
+    } catch {
+      setResult(null);
+      setResearchError(true);
+    } finally {
+      setAttempted(true);
+      setLoading(false);
+    }
+  };
+
+  const fullReportReady = !!result && result.retrieved > 0 && result.report.evidenceCount > 0;
   return <main className="min-h-screen bg-black text-white">
     <header className="no-print border-b border-[#493224] bg-[#090909] px-4 py-4 sm:px-8">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
@@ -40,25 +78,50 @@ function PublicExampleReportPage() {
         <div className="flex items-start gap-3">
           <ShieldCheck size={20} className="mt-1 shrink-0 text-[#e1a16f]"/>
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Actual Mindprint report engine · Public evidence only</p>
+            <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Permanent public example · No login · No expiring share token</p>
             <h1 className="mt-2 text-xl font-semibold">{person.name}</h1>
-            <p className="mt-2 text-sm text-white/75">The report below is generated from retrieved public pages through Mindprint's regular evidence extraction, scoring and Intel Report renderer. It is not the earlier hand-written example.</p>
-            <p className="mt-3 text-xs text-white/65">Retrieved sources: {result?.retrieved ?? 0} of {result?.attempted ?? person.sources.length}. A professional biography written by someone else does not establish this person's communication style.</p>
+            <p className="mt-2 text-sm text-white/75">{person.introduction}</p>
+            <p className="mt-3 text-xs text-white/65">This fixed public example opens without contacting a private report vault or running a new scan. Live research is optional and uses the regular Mindprint engine with cited source evidence.</p>
+            <button type="button" onClick={() => void loadLiveResearch()} disabled={loading}
+              className="mt-5 inline-flex min-h-11 items-center justify-center border border-[#e1a16f] bg-[#e1a16f] px-5 py-3 font-mono text-xs font-semibold uppercase tracking-wide text-black hover:bg-[#f3be8e] disabled:cursor-wait disabled:opacity-60">
+              {loading ? "Researching public sources…" : attempted ? "Refresh live Intel report" : "Load live Intel report"}
+            </button>
+            {attempted && <p role="status" className="mt-3 text-xs text-white/70">
+              {fullReportReady ? "Full sourced report available below." : researchError ? "Live research is temporarily unavailable. The cited public example below remains accessible." : "Not enough readable, attributable evidence was retrieved for a full report. The public example below remains accessible."}
+            </p>}
           </div>
         </div>
       </div>
     </section>
-    {result && result.retrieved > 0 && result.report.evidenceCount > 0 ? (
+    {fullReportReady && result && (
       <SharedIntelReport report={result.report} mp={result.mp} format="intel"/>
-    ) : (
-      <section className="mx-auto max-w-5xl px-4 py-10">
-        <div className="border border-[#734a2e] p-6">
-          <h2 className="text-2xl font-semibold">Full report not yet supported by retrieved evidence</h2>
-          <p className="mt-3 text-sm leading-7 text-white/75">The scan could not obtain enough readable, attributable text to generate actual evidence-backed findings. Mindprint will not substitute made-up scores or observations.</p>
-          <p className="mt-4 text-sm text-white/65">Check the public sources below or revisit the page after extraction is restored.</p>
-        </div>
-      </section>
     )}
+    <section className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
+      <div className="border border-[#734a2e] bg-[#11100f] p-5 sm:p-7">
+        <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Saved public example / Always available</p>
+        <h2 className="mt-2 text-2xl font-semibold">Published professional overview</h2>
+        <p className="mt-3 text-sm leading-7 text-white/75">{person.headline}</p>
+        <h3 className="mt-6 text-lg font-semibold">Documented career context</h3>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-white/75">
+          {person.experience.map(item => <li key={item}>{item}</li>)}
+        </ul>
+        {person.education.length > 0 && <>
+          <h3 className="mt-6 text-lg font-semibold">Published education</h3>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-white/75">
+            {person.education.map(item => <li key={item}>{item}</li>)}
+          </ul>
+        </>}
+        <h3 className="mt-7 text-lg font-semibold">Six research lenses</h3>
+        <p className="mt-2 text-xs leading-5 text-white/55">Editorial observations based on the cited public professional record. These are not private psychological measurements or new live findings.</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {person.lenses.map(item => <article key={item.lens} className="border border-[#4d3629] bg-[#0b0b0b] p-4">
+            <h4 className="text-sm font-semibold text-[#e1a16f]">{item.lens}</h4>
+            <p className="mt-2 text-sm leading-6 text-white/80">{item.observation}</p>
+            <p className="mt-2 text-xs text-white/50">Evidence: {item.evidence}</p>
+          </article>)}
+        </div>
+      </div>
+    </section>
     <section className="mx-auto max-w-5xl px-4 pb-12">
       <div className="border border-[#503626] bg-[#0e0e0e] p-5 sm:p-7">
         <h2 className="text-xl font-semibold">Research coverage and source verification</h2>
