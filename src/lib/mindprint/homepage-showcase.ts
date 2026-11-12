@@ -1,8 +1,9 @@
 /**
- * Four owner-selected Intel reports intentionally featured on the public home page.
- * Their capability URLs are public by design. Do not add arbitrary shared links here:
- * homepage publication also grants these exact links an expiry exception.
- * Revocation, report deletion and owner-vault access checks still apply.
+ * Four owner-selected Mindprint identities with historical shared report tokens.
+ * The tokens remain supported only for legacy viewer links. Homepage cards
+ * always use public /examples/{slug} routes, independent of private vault state.
+ * The original report is returned on /shared-intel/{token} only while authorized;
+ * a missing curated report falls back to its public professional example.
  */
 export const HOMEPAGE_SHOWCASE = [
   { id: "featured-01", slug: "alex-hormozi", token: "b3duZXI.XOkkyYu5Cuw3_sdeX6zAMiN3vD7uWP3X8q6Dh6pA1-M" },
@@ -12,6 +13,20 @@ export const HOMEPAGE_SHOWCASE = [
 ] as const;
 
 const permanentTokens = new Set<string>(HOMEPAGE_SHOWCASE.map(item => item.token));
+
+/** The four durable, vault-independent public examples are the canonical
+ * destinations for homepage cards and outside portfolio links.
+ * Existing shared tokens continue serving their approved original report while
+ * present in the vault; if missing, they redirect to these public examples.
+ */
+export function publicHomepageExampleUrl(slug: string): string {
+  const featured = HOMEPAGE_SHOWCASE.find(item => item.slug === slug);
+  return featured ? "/examples/" + featured.slug : "";
+}
+
+export function permanentHomepageExampleSlug(token: string): string | null {
+  return HOMEPAGE_SHOWCASE.find(item => item.token === token)?.slug ?? null;
+}
 
 /** Only explicitly featured tokens bypass the usual 1-30 day expiry. */
 export function isPermanentHomepageReport(token: string): boolean {
@@ -63,7 +78,7 @@ export function homepageShowcaseFallback(): HomepageShowcaseCard[] {
     ].filter(Boolean))];
     return {
       id: item.id,
-      url: "/examples/" + item.slug,
+      url: publicHomepageExampleUrl(item.slug),
       name: example.name,
       headline: example.headline,
       photoUrl: portraits[0] || "",
