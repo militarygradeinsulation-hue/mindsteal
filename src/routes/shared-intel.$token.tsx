@@ -1,10 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { registerSharedReportView, suppressSharedReportOwnView } from "@/lib/mindprint/report-view-notifications.functions";
 import type { ReportFormat } from "@/lib/mindprint/reports";
 import { readSharedIntelReport } from "@/lib/mindprint/report-share.functions";
+import { permanentHomepageExampleSlug } from "@/lib/mindprint/homepage-showcase";
 import { SharedIntelReport } from "./reports.$id";
 
 /**
@@ -14,8 +15,19 @@ import { SharedIntelReport } from "./reports.$id";
  */
 export const Route = createFileRoute("/shared-intel/$token")({
   loader: async ({ params }) => {
-    try { return await readSharedIntelReport({ data: { token: params.token } }); }
-    catch { return null; }
+    // Preserve the actual owner-approved report while it exists. Never restore
+    // a revoked/deleted private report from public data or bypass vault checks.
+    try {
+      const original = await readSharedIntelReport({ data: { token: params.token } });
+      if (original) return original;
+    } catch { /* Missing vault, provider failure, or invalid share. */ }
+    // Only the four explicitly featured historical links have a public
+    // canonical example. Everything else retains the unavailable state.
+    const publicSlug = permanentHomepageExampleSlug(params.token);
+    if (publicSlug) {
+      throw redirect({ to: "/examples/$slug", params: { slug: publicSlug }, replace: true });
+    }
+    return null;
   },
   head: () => ({
     meta: [
