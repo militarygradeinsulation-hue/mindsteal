@@ -52,13 +52,13 @@ describe("homepage Mindprint portraits", () => {
     expect(handler).not.toContain("homepageShowcaseUrl(item.token)");
   });
 
-  it("redirects only the four missing historic shared URLs to public examples", () => {
+  it("never silently substitutes a short example when a complete shared Intel Report is unavailable", () => {
     const route = readFileSync(new URL("../../routes/shared-intel.$token.tsx", import.meta.url), "utf8");
-    expect(route).toContain("permanentHomepageExampleSlug(params.token)");
-    expect(route).toContain('to: "/examples/$slug"');
-    expect(route).toContain("if (original) return original");
-    expect(route).toContain("if (publicSlug)");
-    expect(route).toContain("return null;");
+    expect(route).toContain("return await readSharedIntelReport");
+    expect(route).toContain("<SharedIntelReport report={data.report}");
+    expect(route).toContain("A short public example is not a substitute");
+    expect(route).not.toContain('to: "/examples/$slug"');
+    expect(route).not.toContain("throw redirect(");
   });
 
   it("opens the permanent example immediately, with live research only by request", () => {
