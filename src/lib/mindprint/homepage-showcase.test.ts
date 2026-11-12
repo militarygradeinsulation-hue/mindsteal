@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, homepageShowcaseFallback, verifiedExamplePortrait, verifiedExamplePortraitSources } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, homepageShowcaseFallback, publicHomepageExampleUrl, permanentHomepageExampleSlug, verifiedExamplePortrait, verifiedExamplePortraitSources } from "./homepage-showcase";
 import { PUBLIC_EXAMPLES } from "./public-examples";
 
 describe("homepage Mindprint portraits", () => {
@@ -31,6 +31,45 @@ describe("homepage Mindprint portraits", () => {
       expect(card.fallbackPhotoUrl).toBe(card.portraitSources[1]);
       expect(card.portraitSources.every(photo => photo.startsWith("https://"))).toBe(true);
     }
+  });
+
+  it("keeps all four canonical links stable regardless of the old report vault", () => {
+    const slugs = ["alex-hormozi", "codie-sanchez", "gary-vaynerchuk", "justin-welsh"];
+    expect(HOMEPAGE_SHOWCASE.map(item => item.slug)).toEqual(slugs);
+    expect(HOMEPAGE_SHOWCASE.map(item => publicHomepageExampleUrl(item.slug))).toEqual(
+      slugs.map(slug => "/examples/" + slug)
+    );
+    for (const item of HOMEPAGE_SHOWCASE) {
+      expect(permanentHomepageExampleSlug(item.token)).toBe(item.slug);
+    }
+    expect(permanentHomepageExampleSlug("unknown-or-revoked-token")).toBeNull();
+    expect(publicHomepageExampleUrl("unknown-person")).toBe("");
+    const server = readFileSync(new URL("./report-share.functions.ts", import.meta.url), "utf8");
+    const handler = server.slice(server.indexOf("export const getHomepageMindprintShowcase"));
+    expect(handler).toContain("homepageShowcaseFallback()");
+    expect(handler).not.toContain("mindprint_vault");
+    expect(handler).not.toContain("supabaseAdmin");
+    expect(handler).not.toContain("homepageShowcaseUrl(item.token)");
+  });
+
+  it("redirects only the four missing historic shared URLs to public examples", () => {
+    const route = readFileSync(new URL("../../routes/shared-intel.$token.tsx", import.meta.url), "utf8");
+    expect(route).toContain("permanentHomepageExampleSlug(params.token)");
+    expect(route).toContain('to: "/examples/$slug"');
+    expect(route).toContain("if (original) return original");
+    expect(route).toContain("if (publicSlug)");
+    expect(route).toContain("return null;");
+  });
+
+  it("opens the permanent example immediately, with live research only by request", () => {
+    const route = readFileSync(new URL("../../routes/examples.$slug.tsx", import.meta.url), "utf8");
+    expect(route).toContain("return { person };");
+    expect(route).toContain("person.experience.map");
+    expect(route).toContain("person.lenses.map");
+    expect(route).toContain("person.sources.map");
+    expect(route).toContain("onClick={() => void loadLiveResearch()}");
+    const loader = route.slice(route.indexOf("loader: async"), route.indexOf("head: ("));
+    expect(loader).not.toContain("readPublicExampleMindprint(");
   });
 
   it("keeps the complete owner signature and all four live outbound links in the footer", () => {
