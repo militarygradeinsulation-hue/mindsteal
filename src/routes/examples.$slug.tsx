@@ -5,6 +5,9 @@ import { readPublicExampleMindprint, type PublicExampleReport } from "@/lib/mind
 import { useEffect, useState } from "react";
 import { SharedIntelReport } from "./reports.$id";
 
+// Canonical originating portfolio. A fixed URL avoids an open redirect.
+const BUSINESS_LEAKS_HOME = "https://every-business-leaks.lovable.app/";
+
 export const Route = createFileRoute("/examples/$slug")({
   loader: async ({ params }) => {
     const person = getPublicExample(params.slug);
@@ -29,6 +32,7 @@ function PublicExampleReportPage() {
   if (!loaded) return <main className="flex min-h-screen flex-col items-center justify-center gap-5 bg-black px-5 text-white">
     <h1 className="text-2xl font-semibold">Report unavailable</h1>
     <Link to="/" className="border border-[#c58d60] px-5 py-3 text-sm text-[#e1a16f]">Back to Mindprint</Link>
+    <a href={BUSINESS_LEAKS_HOME} className="border border-[#c58d60] px-5 py-3 text-sm text-[#e1a16f]">← Back to Business Leaks Home</a>
   </main>;
   const { person } = loaded;
   return <PublicExampleContent key={person.slug} person={person} />;
@@ -70,7 +74,10 @@ function PublicExampleContent({ person }: { person: NonNullable<ReturnType<typeo
     <header className="no-print border-b border-[#493224] bg-[#090909] px-4 py-4 sm:px-8">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
         <Link to="/" className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-wider text-white hover:text-[#e1a16f]"><ArrowLeft size={16}/> Mindprint</Link>
-        <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 border border-[#e1a16f] bg-[#e1a16f] px-4 py-2 text-xs font-semibold uppercase text-black">How I can help your company <ExternalLink size={14}/></a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a href={BUSINESS_LEAKS_HOME} aria-label="Back to Business Leaks website home" className="inline-flex min-h-11 items-center gap-2 border border-[#e1a16f] px-4 py-2 font-mono text-xs font-semibold uppercase text-[#e1a16f] hover:bg-[#23180f]"><ArrowLeft size={16}/> Back to Business Leaks Home</a>
+          <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 border border-[#e1a16f] bg-[#e1a16f] px-4 py-2 text-xs font-semibold uppercase text-black">How I can help your company <ExternalLink size={14}/></a>
+        </div>
       </div>
     </header>
     <section className="no-print mx-auto max-w-5xl px-4 pt-6">
@@ -133,6 +140,7 @@ function PublicExampleContent({ person }: { person: NonNullable<ReturnType<typeo
         <div className="no-print mt-7 flex flex-col gap-3 sm:flex-row">
           <Link to="/" hash="try-mindprint" className="inline-flex min-h-12 items-center justify-center gap-2 bg-[#e1a16f] px-5 py-3 text-center font-mono text-xs font-semibold uppercase text-black">Create your Mindprint <ArrowRight size={16}/></Link>
           <a href="https://aetheris.technology/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#e1a16f] px-5 py-3 text-center font-mono text-xs font-semibold uppercase text-white">Explore Aetheris <ExternalLink size={16}/></a>
+          <a href={BUSINESS_LEAKS_HOME} className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#e1a16f] px-5 py-3 text-center font-mono text-xs font-semibold uppercase text-white"><ArrowLeft size={16}/> Back to Business Leaks Home</a>
         </div>
       </div>
     </section>

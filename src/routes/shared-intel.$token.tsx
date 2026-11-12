@@ -48,6 +48,8 @@ function Shared() {
   const data = Route.useLoaderData();
   const [format, setFormat] = useState<ReportFormat>("intel");
   const { token } = Route.useParams();
+  const isFeaturedPublicExample = Boolean(permanentHomepageExampleSlug(token));
+  const businessLeaksHome = "https://every-business-leaks.lovable.app/";
   const [ownerMarked, setOwnerMarked] = useState(false);
   const ownerMarkedRef = useRef(false);
   const tapState = useRef({ count: 0, last: 0 });
@@ -118,6 +120,11 @@ function Shared() {
       <Button asChild variant="ghost" className="min-h-11 shrink-0 text-foreground">
         <Link to="/" preload={false}><ArrowLeft aria-hidden="true" />Back to homepage</Link>
       </Button>
+      {isFeaturedPublicExample && (
+        <a href={businessLeaksHome} aria-label="Back to Business Leaks website home" className="inline-flex min-h-11 items-center gap-2 border border-[#e1a16f] px-4 py-2 font-mono text-xs font-semibold uppercase text-[#e1a16f] hover:bg-[#23180f]">
+          <ArrowLeft size={16} aria-hidden="true" /> Back to Business Leaks Home
+        </a>
+      )}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose Quick, Full or Intel report">
         {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
           aria-pressed={format === view} onClick={() => { setFormat(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}
