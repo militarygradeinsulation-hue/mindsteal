@@ -78,17 +78,18 @@ function ReportHeading({ n, t, active, paused, onListen }: { n: string; t: strin
   </div>;
 }
 
-/** Disclosures live throughout nested report components. Open every one before
- * reading/printing the Intel Report; do not change interaction in normal reports. */
+/** Expand clean evidence only for print, then restore the reader's choices. */
 function IntelDetailsExpander() {
   useEffect(() => {
-    const expand = () => document.querySelectorAll<HTMLDetailsElement>(".ms-intel-report .ms-report-body details").forEach(node => { node.open = true; });
-    expand();
-    const observer = new MutationObserver(() => expand());
-    const root = document.querySelector(".ms-intel-report .ms-report-body");
-    if (root) observer.observe(root, { childList: true, subtree: true });
+    const previous = new Map<HTMLDetailsElement, boolean>();
+    const expand = () => document.querySelectorAll<HTMLDetailsElement>(".ms-intel-report .ms-report-body details:not(.no-print)").forEach(node => {
+      if (!previous.has(node)) previous.set(node, node.open);
+      node.open = true;
+    });
+    const restore = () => { previous.forEach((open, node) => { node.open = open; }); previous.clear(); };
     window.addEventListener("beforeprint", expand);
-    return () => { observer.disconnect(); window.removeEventListener("beforeprint", expand); };
+    window.addEventListener("afterprint", restore);
+    return () => { restore(); window.removeEventListener("beforeprint", expand); window.removeEventListener("afterprint", restore); };
   }, []);
   return null;
 }
@@ -158,8 +159,6 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   /** The screenshot-style/native PDF must be produced by the browser print
    * renderer. The lightweight reading PDF loses all SVG charts and panels. */
   const saveVisualPdf = () => {
-    document.querySelectorAll<HTMLDetailsElement>(".ms-intel-report .ms-report-body details")
-      .forEach(node => { node.open = true; });
     // Installed iOS PWAs are inconsistent about window.print(). Open a fresh
     // printable route from the actual tap, before the browser blocks popups.
     if (installed) {
@@ -337,7 +336,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
-    <ExplainProvider expanded={intel}>
+    <ExplainProvider expanded={intel && !shared}>
       <div className={cn("ms-report min-h-screen bg-black text-white", intel ? "ms-intel-report" : quick ? "ms-quick-report" : "ms-full-report")}>
         {shared ? <div className="ms-report-toolbar no-print flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3"><span className="font-mono text-xs text-amber">MINDPRINT / SHARED INTEL REPORT · READ ONLY</span><button type="button" className={btnPrimary} onClick={saveVisualPdf}><Printer className="h-4 w-4"/>Print / Save PDF</button></div> : <div className={cn("ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6", embedded && "hidden")}> 
           <div className="flex w-full flex-wrap items-center gap-2">
@@ -507,7 +506,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                   className={connectionView === "brain" ? "border border-amber bg-amber/10 px-3 py-2 text-sm text-amber" : "border border-line px-3 py-2 text-sm text-fg-muted"}>3D Brain</button>
               </div>
             </div>
-            {connectionView === "mindmap" ? <ThinkingGraphPanel mp={mp} model={m} expanded={intel} /> : <BrainConnectionPathPanel mp={mp} model={m} />}
+            {connectionView === "mindmap" ? <ThinkingGraphPanel mp={mp} model={m} expanded={intel && !shared} /> : <BrainConnectionPathPanel mp={mp} model={m} />}
           </section>}
 
           {showDetailed && <div className="space-y-10">
@@ -534,8 +533,8 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           <div id="mp-report-footprint"><ResearchFootprintPanel mp={mp} /></div>
           <div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div>
 
-          <section id="mp-report-casebook" className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel} /></section>
-          <section id="mp-report-decision-lab" className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel} readOnly={!!shared} /></section>
+          <section id="mp-report-casebook" className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel && !shared} /></section>
+          <section id="mp-report-decision-lab" className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel && !shared} readOnly={!!shared} /></section>
 
           {m.evidenceCount > 0 && <section id="mp-report-visuals" className="ms-report-section">
             <H n="01c" t="Evidence Visualization" />

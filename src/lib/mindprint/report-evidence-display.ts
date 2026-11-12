@@ -1,4 +1,17 @@
 /**
+ * Remove script/style payloads before formatting. Some readers flatten scripts
+ * into transcript prose without HTML tags. Keep only the passage before that
+ * payload rather than risk presenting configuration data as evidence.
+ */
+export function stripPageCode(input: string): string {
+  const text = input
+    .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ");
+  const marker = /(?:\(?function\s+ytBootstrapConfig\b|\bytcfg\s*\.\s*set\s*\(|\b(?:var|let|const)\s+(?:ytInitialPlayerResponse|ytInitialData)\b|\bwindow\s*\.\s*(?:ytplayer|ytInitialData|ytInitialPlayerResponse|__INITIAL_STATE__|__NEXT_DATA__)\b|["'](?:CLIENT_CANARY_STATE|INNERTUBE_API_KEY|EXPERIMENT_FLAGS)["']\s*:|<(?:script|style)\b)/i;
+  const index = text.search(marker);
+  return index < 0 ? text : text.slice(0, index).trimEnd();
+}
+
+/**
  * Presentation-only formatting for scraped research evidence.
  *
  * The saved rawExcerpt and the evidence model remain unchanged. Search
@@ -6,12 +19,12 @@
  * nested links and navigation controls. Such URLs can be thousands of
  * characters long and cause Chromium print-to-PDF layout overflow.
  *
- * Render human-readable wording and retain the unchanged raw text behind a
- * disclosure control on screen, along with the clickable source link.
+ * Render bounded, readable excerpts with the original source link. Raw source
+ * data stays saved for research but is never printed in the report.
  */
 export function readableReportEvidence(input: string): string {
   if (!input) return "";
-  const clean = input
+  const clean = stripPageCode(input)
     .replace(/\r\n?/g, "\n")
     // Drop Markdown image embeddings: their URLs are not readable evidence.
     .replace(/!\[[^\]\n]*\]\((?:[^)]{1,20000})\)/g, "")
@@ -30,7 +43,8 @@ export function readableReportEvidence(input: string): string {
     .replace(/[ \t]*\n[ \t]*/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return clean || "This record contains embedded links or navigation rather than a readable statement. Open the original source to inspect it.";
+  const bounded = clean.length > 900 ? clean.slice(0, clean.lastIndexOf(" ", 900) > 540 ? clean.lastIndexOf(" ", 900) : 900).trimEnd() + "…" : clean;
+  return bounded || "This record contains embedded links or navigation rather than a readable statement. Open the original source to inspect it.";
 }
 
 /** A short on-screen indicator, never a replacement for original evidence. */
