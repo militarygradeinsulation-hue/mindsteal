@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { isInternalCall, isPublicHttpUrl } from "../_shared/internal-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +10,10 @@ const corsHeaders = {
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  if (!isInternalCall(req)) {
+    return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
   try {
@@ -37,6 +42,9 @@ serve(async (req) => {
     let formattedUrl = url.trim();
     if (!formattedUrl.startsWith("http://") && !formattedUrl.startsWith("https://")) {
       formattedUrl = `https://${formattedUrl}`;
+    }
+    if (!isPublicHttpUrl(formattedUrl)) {
+      return new Response(JSON.stringify({ error: "A public website URL is required." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const firecrawlScrape = async (waitFor?: number) => {
