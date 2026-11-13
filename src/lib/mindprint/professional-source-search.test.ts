@@ -39,6 +39,36 @@ describe("Firecrawl and Lovable professional discovery", () => {
     for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
   });
 
+  it("spreads early searches across career, education, and authored work", () => {
+    const queries = discoveryQueries("Jane Coverage", "Example Works");
+    expect(queries.slice(0, 10).some(query => query.includes("professional experience"))).toBe(true);
+    expect(queries.slice(0, 10).some(query => query.includes("education university"))).toBe(true);
+    expect(queries.slice(0, 10).some(query => query.includes("article publication author"))).toBe(true);
+    expect(queries.slice(0, 10).some(query => query.includes("published articles"))).toBe(true);
+    expect(queries.slice(0, 10).some(query => query.includes("site:linkedin.com/posts"))).toBe(true);
+  });
+
+  it("conserves fallback searches when primary search fails during the LinkedIn footprint", async () => {
+    let outage = false;
+    provider.search.mockImplementation(async () => {
+      outage = true;
+      return [];
+    });
+    const ring = state();
+    // The mock state records the provider failure, as the real shared provider does.
+    provider.search.mockImplementation(async (_query: string, scan: PublicResearchProviderState) => {
+      if (!outage) {
+        outage = true;
+        scan.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason: "rate_limited" });
+      }
+      return [];
+    });
+    const result = await discoverLinkedInFootprint("jane-fallback-coverage", ring);
+    expect(result.requests).toBe(3);
+    expect(provider.search).toHaveBeenCalledTimes(3);
+    expect(provider.search.mock.calls.every(call => call[1] === ring)).toBe(true);
+  });
+
   it("preserves all twenty-two research lanes and requires a usable name", () => {
     const queries = discoveryQueries("Jane Example", "Example Works");
     expect(queries).toHaveLength(22);
