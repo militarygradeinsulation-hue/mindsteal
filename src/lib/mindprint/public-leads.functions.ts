@@ -23,7 +23,7 @@ export type PublicLeadRow = {
 };
 
 export const listPublicLeads = createServerFn({ method: "GET" }).handler(async () => {
-  if (!(await getGateUser())) throw new Error("Unauthorized");
+  if ((await getGateUser()) !== "owner") throw new Error("Unauthorized");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("mindprint_public_leads")
     .select("id,created_at,updated_at,status,full_name,email,company,phone,linkedin_url,input_mode,profile_text,scan_status,scan_preview,source_count,notes")
@@ -35,7 +35,7 @@ export const listPublicLeads = createServerFn({ method: "GET" }).handler(async (
 export const updatePublicLeadStatus = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string; status: string }) => z.object({ id: z.string().uuid(), status: leadStatus }).parse(input))
   .handler(async ({ data }) => {
-    if (!(await getGateUser())) throw new Error("Unauthorized");
+    if ((await getGateUser()) !== "owner") throw new Error("Unauthorized");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("mindprint_public_leads")
       .update({ status: data.status, updated_at: new Date().toISOString() }).eq("id", data.id);

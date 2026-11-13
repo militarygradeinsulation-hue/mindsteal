@@ -449,7 +449,10 @@ export async function purchaseStatus(request: Request): Promise<Response> {
   try {
     const session = await stripe("checkout/sessions/" + encodeURIComponent(sessionId));
     if (session.payment_status !== "paid") return ok({status:"pending"});
-    const status = await fulfill(session);
+    // Read-only: delivery happens exclusively from the signature-verified webhook.
+    const q = await supabaseAdmin.from("mindprint_public_orders").select("status").eq("stripe_session_id", session.id).maybeSingle();
+    if (q.error) throw q.error;
+    const status = q.data?.status === "delivered" ? "delivered" : "processing";
     return ok({ status, note: status === "delivered" ? "Your full report has been sent to the checkout email address." : "Payment received. Report delivery is being processed." });
   } catch(e) { console.error("payment status",e); return failure("Unable to verify payment. If you were charged, contact support with your payment receipt.",503); }
 }
