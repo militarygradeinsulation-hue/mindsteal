@@ -11,36 +11,31 @@ export function discoveryQueries(name: string, company: string): string[] {
   if (!usableProfessionalName(name)) return [];
   const person = '"' + clean(name) + '"';
   const org = company && !/not provided|unknown/i.test(company) ? ' "' + clean(company) + '"' : "";
+  // Spread the first fallback searches across distinct evidence classes.
+  // Provider outages must not spend the allowance only on biography variants.
   return [
-    // Core professional identity and chronology.
     person + org + " biography profile leadership team",
-    person + org + " professional career company",
     person + org + " professional experience employment work history",
     person + org + " education university school degree alumni",
-    person + " school university alumni career background",
-    person + " nonprofit board advisor leadership projects",
-
-    // First-person and long-form communication.
-    person + org + " interview podcast speaking",
     person + org + " article publication author project",
     person + " published articles essays writing research",
     person + " speaking conferences podcasts transcript",
-    person + org + " authored interview transcript podcast episode",
     person + org + " newsletter blog essay personal website",
-
-    // News, public appearances, books, products and training.
     person + " news interview press company history",
-    person + org + " news press release announcement media",
     person + " books publications lectures presentations",
-    person + org + " conference event speaker keynote webinar panel",
-    person + org + " training course workshop store product book",
-
-    // Explicit platform lanes retained from the richer legacy Mindprint search.
     person + org + " site:linkedin.com/posts",
     person + org + " (site:youtube.com OR site:instagram.com OR site:x.com OR site:twitter.com)",
     person + org + " (site:tiktok.com OR site:github.com)",
     person + org + " (site:medium.com OR site:substack.com)",
     person + org + " (site:podcasts.apple.com OR site:open.spotify.com OR site:podchaser.com)",
+    person + org + " professional career company",
+    person + " school university alumni career background",
+    person + " nonprofit board advisor leadership projects",
+    person + org + " interview podcast speaking",
+    person + org + " authored interview transcript podcast episode",
+    person + org + " news press release announcement media",
+    person + org + " conference event speaker keynote webinar panel",
+    person + org + " training course workshop store product book",
   ];
 }
 
@@ -96,6 +91,8 @@ export async function discoverLinkedInFootprint(
       if (!publicResearchSearchAvailable(state)) return;
       const index = next++;
       if (index >= queries.length) return;
+      // Reserve paid fallback searches for independent professional sources.
+      if (index >= 3 && state.diagnostics.some(d => d.provider === "perplexity" && d.outcome === "failure")) return;
       requests++;
       try { rounds[index] = await searchPublicResearch(queries[index], state, 10, true); }
       catch { rounds[index] = []; }
