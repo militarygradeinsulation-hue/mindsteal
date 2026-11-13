@@ -50,10 +50,6 @@ describe("Firecrawl and Lovable professional discovery", () => {
 
   it("conserves fallback searches when primary search fails during the LinkedIn footprint", async () => {
     let outage = false;
-    provider.search.mockImplementation(async () => {
-      outage = true;
-      return [];
-    });
     const ring = state();
     // The mock state records the provider failure, as the real shared provider does.
     provider.search.mockImplementation(async (_query: string, scan: PublicResearchProviderState) => {
