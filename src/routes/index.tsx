@@ -1,3 +1,4 @@
+import { LovablePartnerSpotlight } from "@/components/LovablePartnerSpotlight";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
@@ -167,6 +168,7 @@ function Landing() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1240px]">
+        <LovablePartnerSpotlight />
         <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
           <a href="#qualification-rules-heading" aria-label="See if you qualify. Go to the three qualification requirements." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
             <img
