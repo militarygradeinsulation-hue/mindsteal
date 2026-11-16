@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { normalizeGoldenJson, normalizeGoldenText, nextGoldenVersion } from "@/lib/mindprint/golden-report";
+import { normalizeGoldenJson, normalizeGoldenText } from "@/lib/mindprint/golden-report";
+import { attachGoldenReportToPerson, getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { readGoldenReportPdf } from "@/lib/mindprint/golden-pdf-reader";
 import { runLeakReasoning } from "@/lib/mindprint/leak-reasoning";
 import { LeakReasoningDashboard } from "@/components/mp/leak-reasoning-dashboard";
 import { getState, refreshStoreFromCloud, setState, uid, useStore } from "@/lib/mindprint/store";
-import type { Mindprint, CompanyGoldenReport, CompanyWorkspace } from "@/lib/mindprint/types";
+import type { Mindprint, CompanyGoldenReport } from "@/lib/mindprint/types";
 
 const FILE_TYPES = /\.(pdf|json|txt|md)$/i;
 export function isGoldenReportFile(file: File): boolean {
@@ -28,36 +29,11 @@ export function usePersonGoldenReportUpload(mp: Mindprint | undefined) {
       const draft = extension === "pdf" ? await readGoldenReportPdf(file, (read, total) => setPdfProgress("Reading PDF page " + read + " of " + total))
         : extension === "json" ? normalizeGoldenJson(JSON.parse(await file.text()))
         : normalizeGoldenText(await file.text());
-      const company = (draft.companyName || mp.subject.company || "").trim();
-      if (!company || company.toLowerCase() === "company not provided") {
-        throw new Error("Set this person's company in the profile before attaching the Golden Report.");
-      }
-      const now = new Date().toISOString();
-      setState(state => {
-        // Do not apply the file to another person if the user changed profiles while parsing.
-        if (!state.mindprints.some(person => person.id === mp.id)) return state;
-        const previous = state.companyWorkspaces.find(w => !w.deletedAt && w.name.trim().toLowerCase() === company.toLowerCase());
-        const report: CompanyGoldenReport = {
-          ...draft,
-          id: uid("gr"),
-          fileName: file.name,
-          format: extension,
-          version: nextGoldenVersion(previous?.goldenReports, file.name),
-          uploadedAt: now,
-          matchedMindprintIds: [mp.id],
-          companyName: company,
-        };
-        const next: CompanyWorkspace = previous
-          ? { ...previous, goldenReports: [...(previous.goldenReports || []), report], updatedAt: now }
-          : { id: uid("cw"), name: company, members: [], actions: [], relationships: [], goldenReports: [report], createdAt: now, updatedAt: now };
-        return {
-          ...state,
-          companyWorkspaces: previous ? state.companyWorkspaces.map(w => w.id === previous.id ? next : w) : [...state.companyWorkspaces, next],
-          mindprints: state.mindprints.map(person => person.id === mp.id
-            ? { ...person, goldenReportIds: [...new Set([...(person.goldenReportIds || []), report.id])], updatedAt: now }
-            : person),
-        };
-      });
+      // Attach to this person directly. No employer, company workspace or
+      // inferred business relationship is required to import a report.
+      setState(state => attachGoldenReportToPerson(
+        state, mp.id, draft, file.name, extension, new Date().toISOString(), () => uid("gr"),
+      ));
       toast.success("Golden Report attached to " + mp.subject.name + ". Connections updated.", {
         description: extension === "pdf" ? "PDF text extracted locally. Page excerpts are unverified research leads, not conclusions about this person." : undefined,
       });
@@ -78,9 +54,8 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
   pdfProgress?: string;
 }) {
   const workspaces = useStore(state => state.companyWorkspaces);
-  const linked = workspaces.flatMap(w => (w.goldenReports || [])
-    .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id))
-    .map(report => ({ w, r: report })));
+  const attached = useStore(state => state.mindprints.find(person => person.id === mp.id)?.attachedGoldenReports);
+  const linked = getPersonGoldenReportLinks({ ...mp, attachedGoldenReports: attached }, workspaces);
   const [reasoningOpen, setReasoningOpen] = useState(false);
   const [reasoningBusy, setReasoningBusy] = useState(false);
   const [reasoning, setReasoning] = useState<ReturnType<typeof runLeakReasoning>>([]);
@@ -94,10 +69,8 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
       const cloudSynced = await refreshStoreFromCloud();
       const latest = getState();
       const profile = latest.mindprints.find(person => person.id === mp.id) ?? mp;
-      const reports = latest.companyWorkspaces
-        .filter(w => !w.deletedAt)
-        .flatMap(w => w.goldenReports || [])
-        .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id));
+      const reports = getPersonGoldenReportLinks(profile, latest.companyWorkspaces)
+        .map(link => link.report);
       const findings = runLeakReasoning(profile, reports);
       const legacyPdf = reports.filter(report => report.format === "pdf" &&
         report.findings.length > 0 &&
@@ -124,7 +97,7 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
   return <section className="mt-6 space-y-3 border border-line p-4" aria-label="Golden Report connections">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-lg">Golden Reports linked to {mp.subject.name}</h2>
-        <p className="text-sm text-fg-muted">{linked.length} attached reports · Profile analyst context updates automatically after upload</p>
+        <p className="text-sm text-fg-muted">{linked.length} attached reports · No company required · Profile analyst context updates automatically after upload</p>
       </div>
       <button type="button" disabled={linked.length === 0 || busy || reasoningBusy}
         onClick={() => void refreshLeakReasoning()}
@@ -142,8 +115,8 @@ export function PersonGoldenReportConnections({ mp, upload, busy, pdfProgress }:
       <summary className="cursor-pointer text-sm font-semibold">Attached Golden Reports ({linked.length}) · Expand details</summary>
       <div className="mt-3 space-y-2">
         {linked.length === 0 && <p className="text-sm text-fg-muted">No Golden Reports attached yet.</p>}
-        {linked.map(({r,w}) => <article key={r.id} className="border-l-2 border-line pl-3 text-sm">
-          <p><strong>{r.fileName}</strong> · {w.name}</p>
+        {linked.map(({report: r,workspaceName}) => <article key={r.id} className="border-l-2 border-line pl-3 text-sm">
+          <p><strong>{r.fileName}</strong> · {workspaceName || r.companyName || "Person upload"}</p>
           <p className="text-xs text-fg-muted">{r.findings.length} findings · {r.leaks.length} reported leaks · Attached {r.uploadedAt.slice(0,10)}</p>
           <details className="mt-2"><summary className="cursor-pointer text-xs text-amber">View findings</summary>
             <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">{r.findings.map((f,i) => <p key={i} className="text-xs"><strong>{f.title}</strong>: {f.summary}</p>)}</div>
