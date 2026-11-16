@@ -7,6 +7,7 @@ import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from ".
 import { triangulateDecisionTraits, type DecisionEstimate } from "./decision-triangulation";
 import type { DossierTrait } from "./dossier";
 import { extractEvidence, splitSentences, topPhrases, topTerms } from "./extract";
+import { isResearchSearchPreview } from "./research-source-provenance";
 
 export interface Claim {
   key: string;
@@ -108,7 +109,7 @@ export interface LanguageMetrics {
 function syllables(w: string) { return Math.max(1, (w.toLowerCase().match(/[aeiouy]+/g) ?? []).length); }
 
 export function languageMetrics(mp: Mindprint): LanguageMetrics {
-  const texts = mp.sources.filter((s) => s.observationType !== "inferred").map((s) => s.text);
+  const texts = mp.sources.filter((s) => s.observationType !== "inferred" && !isResearchSearchPreview(s)).map((s) => s.text);
   const sentences = texts.flatMap(splitSentences);
   const words = sentences.flatMap((s) => s.split(/\s+/));
   const n = Math.max(1, sentences.length);
@@ -132,7 +133,9 @@ export function languageMetrics(mp: Mindprint): LanguageMetrics {
     humorRate: rate(/\b(haha|lol|joke|confession)\b|😂|😅/i), metaphorRate: rate(/\b(like a|north star|flywheel|muscle|engine|compass)\b/i),
     ctaStyle: cta > 10 ? "Explicit invitations to engage" : q > 15 ? "Soft CTA via questions" : "Rarely asks for action publicly",
     recurringWords: topTerms(texts, 14), phrases: topPhrases(texts, 6), framing,
-    samples: mp.evidence.filter((e) => e.observationType === "observed").slice(0, 4),
+    samples: mp.evidence.filter((e) => e.observationType === "observed" &&
+      mp.sources.some((s) => s.id === e.sourceId && !isResearchSearchPreview(s) &&
+        s.text.replace(/\s+/g, " ").toLowerCase().includes(e.rawExcerpt.replace(/\s+/g, " ").toLowerCase()))).slice(0, 4),
   };
 }
 
@@ -154,8 +157,17 @@ const STATED: { re: RegExp; stated: string; expect: string; opposite: string; op
 export function buildModel(mp: Mindprint): Model {
   // Rebuild legacy scans from their saved source text without mutating the vault.
   // Merge by source + excerpt so an existing record is never counted twice.
+  const usableSources = mp.sources.filter((s) =>
+    s.observationType !== "inferred" && !isResearchSearchPreview(s));
+  const sourcesById = new Map(usableSources.map(s => [s.id, s]));
+  const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+  const savedEvidence = mp.evidence.filter(e => {
+    const source = sourcesById.get(e.sourceId);
+    return e.observationType !== "inferred" && !!source && e.rawExcerpt.trim().length >= 12 &&
+      normalize(source.text).includes(normalize(e.rawExcerpt));
+  });
   const records = new Map<string, EvidenceRecord>();
-  for (const e of [...mp.evidence, ...extractEvidence(mp.sources.filter((s) => s.observationType !== "inferred" && s.type !== "enrichment"))]) {
+  for (const e of [...savedEvidence, ...extractEvidence(usableSources.filter((s) => s.type !== "enrichment"))]) {
     const key = `${e.sourceId}:${e.rawExcerpt.trim()}`;
     const previous = records.get(key);
     records.set(key, previous ? { ...previous, signals: Array.from(new Set([...previous.signals, ...e.signals])) } : e);
@@ -242,7 +254,7 @@ export function buildModel(mp: Mindprint): Model {
   if (byKey.register.position < 45) addFriction("Stiff language", "Sampled writing uses conversational language.", "A boilerplate corporate introduction", "Write plainly and get to the point.", byKey.register.claim);
 
   const contradictions: Model["contradictions"] = [];
-  const statedText = `${mp.subject.headline} ${mp.sources.filter((s) => s.type === "company_bio" || s.type === "profile_export" || s.type === "linkedin_manual").map((s) => s.text.slice(0, 400)).join(" ")}`;
+  const statedText = `${mp.subject.headline} ${usableSources.filter((s) => s.type === "company_bio" || s.type === "profile_export" || s.type === "linkedin_manual").map((s) => s.text.slice(0, 400)).join(" ")}`;
   for (const s of STATED) {
     if (!s.re.test(mp.subject.headline) && !s.re.test(statedText.slice(0, 300))) continue;
     const exp = pick(ev, s.expect), opp = pick(ev, s.opposite);
@@ -265,7 +277,7 @@ export function buildModel(mp: Mindprint): Model {
     claim(ev, "timing.hiring", "Hiring", "Publicly hiring or building the team."),
   ].filter((c) => c.evidence.length);
 
-  const allTypes = Array.from(new Set(mp.sources.map((s) => s.type)));
+  const allTypes = Array.from(new Set(usableSources.map((s) => s.type)));
   const coverage = EVIDENCE_CATEGORIES.map((c) => {
     const bySource: Partial<Record<SourceType, number>> = {};
     for (const e of ev.filter((x) => x.category === c)) bySource[e.sourceType] = (bySource[e.sourceType] ?? 0) + 1;
@@ -306,7 +318,7 @@ export function buildModel(mp: Mindprint): Model {
     `In the available communication samples, ${mp.subject.name} appears ${lean(lead(1))} in length and ${lean(lead(3))} in presentation. Directness is ${lean(lead(0))}.`,
     thinking.some((t) => t.claim.evidence.length) ? `The strongest thinking signals are ${thinking.filter((t) => t.claim.evidence.length).slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}, based on observable language rather than self-description.` : "Thinking signals are not yet supported. Add writing or an interview transcript.",
     decisionFlow.length > 2 ? `Decisions appear to move through ${decisionFlow.slice(1, -1).map((s) => s.step.toLowerCase()).join(", then ")}.` : "Decision sequence is not yet clear from available evidence.",
-    `Trust appears to be earned mainly through ${trust.slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}.`,
+    trust.some((t) => t.claim.evidence.length) ? `Trust-related language emphasizes ${trust.filter((t) => t.claim.evidence.length).slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}.` : "Trust preferences are not yet supported by attributable source text.",
     priorities[0] ? `The most consistent priority signal is ${priorities[0].label.toLowerCase()} (${priorities[0].confidence.label.toLowerCase()} confidence).` : "Priority signals are still emerging.",
     `This is a hypothesis built from ${ev.length} signals across ${types.length} source type(s) — not a statement of who they are.`,
   ];
