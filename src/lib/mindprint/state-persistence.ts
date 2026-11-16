@@ -1,4 +1,5 @@
 import { sanitizeCouncilMemories } from "./council-memory";
+import { sanitizeGoldenReports } from "./golden-report";
 import { mergeResumeStudio, sanitizeResumeStudio } from "./resume-studio";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
@@ -39,7 +40,15 @@ export function hydrateSavedState(value: unknown): AppState {
   return {
     ...SEED_STATE, ...saved,
     settings: { ...SEED_STATE.settings, ...saved.settings },
-    mindprints: (saved.mindprints ?? []).filter(m => !m.demo),
+    // Person-uploaded Golden Reports remain private and survive cloud hydration.
+    // Validate bounded content just as company-workspace imports are validated.
+    mindprints: (saved.mindprints ?? []).filter(m => !m.demo).map(person => ({
+      ...person,
+      ...(person.attachedGoldenReports
+        ? { attachedGoldenReports: sanitizeGoldenReports(person.attachedGoldenReports)
+            .filter(report => report.matchedMindprintIds?.includes(person.id)) }
+        : {}),
+    })),
     notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
     councilMemories: sanitizeCouncilMemories(saved.councilMemories),
     relationships: sanitizeRelationships(saved.relationships),
