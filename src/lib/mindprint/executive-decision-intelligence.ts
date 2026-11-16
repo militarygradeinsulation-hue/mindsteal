@@ -2,6 +2,7 @@ import type { AppState, Mindprint } from "./types";
 import type { Model } from "./model";
 import { buildOrganizationalIntelligence } from "./organizational-intelligence";
 import { buildSellToThem } from "./sell-to-them";
+import { isResearchSearchPreview } from "./research-source-provenance";
 
 export type EvidenceGrade = "observed" | "corroborated" | "hypothesis" | "not_assessed";
 export type IntelligenceDimension = {
@@ -37,8 +38,11 @@ const uniq = <T,>(items:T[],key:(v:T)=>string)=>items.filter((x,i)=>items.findIn
 export function buildExecutiveDecisionIntelligence(
   mp: Mindprint, model: Model, state: Pick<AppState,"settings"|"memories"|"companyWorkspaces">,
 ): ExecutiveDecisionIntelligence {
+  const canonical = (value: string) => value.replace(/\\s+/g, " ").trim().toLowerCase();
   const eligible = uniq(mp.evidence.filter(e=>e.observationType!=="inferred" &&
-    e.rawExcerpt.trim().length>12 && mp.sources.some(s=>s.id===e.sourceId && s.observationType!=="inferred")),
+    e.rawExcerpt.trim().length>12 && mp.sources.some(s=>s.id===e.sourceId &&
+      s.observationType!=="inferred" && !isResearchSearchPreview(s) &&
+      canonical(s.text).includes(canonical(e.rawExcerpt)))),
     e=>e.sourceId+"|"+e.rawExcerpt);
   const dimensions = defs.map(d=>{
     const hits = eligible.filter(e=>d.pattern.test(e.rawExcerpt));
