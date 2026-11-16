@@ -61,6 +61,7 @@ export function publicSharePerson(person: Mindprint): Mindprint {
     decisionCases: [],
     dossier: undefined,
     goldenReportIds: [],
+    attachedGoldenReports: [],
     sources: person.sources.filter(s => sourceIds.has(s.id)),
     evidence: person.evidence.filter(e => sourceIds.has(e.sourceId)),
     snapshots: [],

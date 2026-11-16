@@ -34,6 +34,8 @@ describe("person Golden Report PDF import", () => {
     expect(reader).toContain("MAX_PDF_PAGES = 500");
     expect(reader).toContain("onProgress?.(number, document.numPages)");
     expect(uploader).toContain("50 * 1024 * 1024");
+    expect(uploader).toContain("attachGoldenReportToPerson(");
+    expect(uploader).not.toContain("Set this person\'s company in the profile");
   });
 
   it("rejects a PDF without substantial extracted text", () => {

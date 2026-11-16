@@ -114,7 +114,7 @@ describe("person Golden Report leak reasoning", () => {
     const ui=readFileSync(new URL("../src/components/mp/person-assistant.tsx",import.meta.url),"utf8");
     const server=readFileSync(new URL("../src/lib/mindprint/chat.server.ts",import.meta.url),"utf8");
     expect(ui).toContain("goldenReports:");
-    expect(ui).toContain("matchedMindprintIds?.includes(mp.id)");
+    expect(ui).toContain("getPersonGoldenReportLinks(");
     expect(server).toContain("r.linkedMindprintId === mindprintId");
     expect(server).toContain("Uploaded estimates are not independently verified");
   });

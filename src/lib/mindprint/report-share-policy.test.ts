@@ -77,7 +77,14 @@ describe("isolated public Intel report capabilities", () => {
     expect(findShare(makeState(token, { revokedAt: new Date().toISOString() }), token)).toBeNull();
   });
   it("exports professional report data without unrelated owner or meeting details", () => {
-    const sanitized = publicSharePerson(person);
+    const sanitized = publicSharePerson({
+      ...person,
+      attachedGoldenReports: [{
+        id: "private-upload", fileName: "private.pdf", format: "pdf", version: 1,
+        uploadedAt: "2026-11-16", title: "Confidential", executiveSummary: "Private report",
+        findings: [], leaks: [], matchedMindprintIds: [person.id],
+      }],
+    });
     expect(sanitized.subject.name).toBe(person.subject.name);
     expect(sanitized.evidence.map(e => e.id)).toEqual(["ev_public"]);
     expect(sanitized.sources.map(s => s.id)).toEqual(["source_public"]);
@@ -86,6 +93,7 @@ describe("isolated public Intel report capabilities", () => {
     expect(sanitized.aboutMe).toBeUndefined();
     expect(sanitized.dossier).toBeUndefined();
     expect(sanitized.goldenReportIds).toEqual([]);
+    expect(sanitized.attachedGoldenReports).toEqual([]);
     expect(sanitized.assignee).toBeUndefined();
     expect(sanitized.tags).toEqual([]);
   });
