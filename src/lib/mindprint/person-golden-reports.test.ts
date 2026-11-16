@@ -70,6 +70,16 @@ describe("Golden Reports attached directly to a person", () => {
     expect(links[1].workspaceName).toBe("Legacy Company");
   });
 
+  it("keeps independent uploads from two devices when the same profile merges", () => {
+    const remote = attachGoldenReportToPerson(base(), "p1", draft, "first.pdf",
+      "pdf", "2026-11-16T20:00:00Z", () => "remote");
+    const local = attachGoldenReportToPerson(base(), "p1", draft, "second.pdf",
+      "pdf", "2026-11-16T20:00:01Z", () => "local");
+    const merged = mergeSavedState(remote, local);
+    expect(merged.mindprints[0].attachedGoldenReports?.map(report => report.id).sort()).toEqual(["local", "remote"]);
+    expect(merged.mindprints[0].goldenReportIds?.sort()).toEqual(["local", "remote"]);
+  });
+
   it("does not import into a deleted or missing Mindprint", () => {
     const original = base();
     expect(attachGoldenReportToPerson(original, "missing", draft, "file.md", "md",
