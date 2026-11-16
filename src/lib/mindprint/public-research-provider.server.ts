@@ -436,7 +436,9 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // Website Golden Report scanner. It returns real page text for the
   // existing identity/evidence pipeline, not new unverified conclusions.
   // Free reader stays first; paid Firecrawl and Scrape.do remain fallbacks.
-  if (publicReaderEligible(safe)) {
+  // Production has a secure in-process reader even without AC_CRAWL_BASE_URL.
+  // Unit tests use isolated mocked providers, not live network requests.
+  if (publicReaderEligible(safe) && process.env.NODE_ENV !== "test") {
     const direct = await readWithAetherisInternal(safe);
     if (direct) {
       state.diagnostics.push({ provider: "aetheris_internal", route: "personal",
