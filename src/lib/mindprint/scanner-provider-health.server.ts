@@ -6,8 +6,9 @@
  * Checks are NOT run on page load because Firecrawl and Scrape.do may bill.
  */
 import { htmlToReadableText } from "./scrapedo-reader.server";
+import { aetherisCrawlConfigured, readWithAetherisCrawl } from "./aetheris-crawl.server";
 
-export type ScannerService = "web_reader" | "firecrawl" | "scrapedo";
+export type ScannerService = "web_reader" | "aetheris_crawl" | "firecrawl" | "scrapedo";
 export type ScannerProbe = {
   service: ScannerService;
   configured: boolean;
@@ -25,6 +26,7 @@ const key = (env: Record<string, string | undefined>, name: string) => env[name]
 export function scannerProviderConfigured(env: Record<string, string | undefined>): Record<ScannerService, boolean> {
   return {
     web_reader: true, // public Jina reader; does not use a server credential
+    aetheris_crawl: aetherisCrawlConfigured(env),
     firecrawl: Boolean(
       key(env, "firecrawl3") || key(env, "FIRECRAWL_API_KEY_2") ||
       key(env, "FIRECRAWL_API_KEY") || key(env, "FIRECRAWL_API_KEY_1")
@@ -91,6 +93,20 @@ export async function checkScannerConnections(
     check("web_reader", "https://r.jina.ai/" + TEST_URL, {
       headers: { Accept: "text/plain", "X-Return-Format": "markdown" },
     }, text => text),
+    (async (): Promise<ScannerProbe> => {
+      if (!configured.aetheris_crawl) return missing("aetheris_crawl");
+      const result = await readWithAetherisCrawl(TEST_URL, fetcher, env);
+      if (!result) return missing("aetheris_crawl");
+      return {
+        service: "aetheris_crawl", configured: true, healthy: result.ok &&
+          contentLooksRight(result.text),
+        status: result.status ?? null,
+        readableCharacters: result.ok ? result.text.length : 0,
+        failure: !result.ok ? (result.reason === "timeout" || result.reason === "upstream_error" ?
+          "timeout_or_network" : result.reason === "unreadable_content" ? "unreadable" : "http_error")
+          : contentLooksRight(result.text) ? null : "unreadable",
+      };
+    })(),
     check("firecrawl", "https://api.firecrawl.dev/v2/scrape", {
       method: "POST",
       headers: { Authorization: "Bearer " + firecrawlApiKey, "Content-Type": "application/json" },
