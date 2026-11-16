@@ -163,7 +163,7 @@ function List() {
                 {mp.demo && <DemoBadge />}
               </div>
               <div className="mt-3 flex min-h-9 flex-wrap content-start gap-1 pr-12">{mp.folder && <span className="rounded-sm bg-panel-3 px-1.5 py-0.5 text-[11px]">{mp.folder}</span>}{mp.tags.map((t) => <span key={t} className="rounded-sm border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">#{t}</span>)}</div>
-              {(goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
+              {(mp.attachedGoldenReports?.some(report => !report.deletedAt) || goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
                 <span role="img" aria-label="Golden Report attached" title="Golden Report attached"
                   className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-md border"
                   style={{ color: "#CC5500", borderColor: "#CC550066", backgroundColor: "#CC550014" }}>
