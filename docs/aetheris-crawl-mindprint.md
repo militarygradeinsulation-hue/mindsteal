@@ -2,9 +2,9 @@
 
 Mindprint can now reuse the self-hosted crawler already integrated into the Aetheris Website Golden Report scanning code. Both projects use **the same configuration names**, but their deployment environments are separate.
 
-## Required production configuration
+## Optional hosted crawler configuration
 
-Set these **server-only** settings on the Mindprint server (not `VITE_*` browser variables):
+The built-in reader runs in production **without new settings**. If a separate Aetheris Chromium crawler is deployed later, set these **server-only** settings on the Mindprint server (not `VITE_*` browser variables):
 
 - `AC_CRAWL_BASE_URL=https://YOUR-CRAWL-SERVER` (origin only; no `/v1/scrape` suffix)
 - `AC_API_KEY=YOUR_PRIVATE_API_KEY` (optional if Aetheris Crawl has no auth; strongly recommended for internet-accessible deployments)
@@ -21,7 +21,7 @@ Mindprint keeps its search engine unchanged: Perplexity, with bounded Firecrawl 
 4. Paid Firecrawl keys, as already configured.
 5. Scrape.do, as already configured.
 
-No service is contacted automatically on dashboard load. Retries and quotas continue to be bounded by the existing research-selection process. Aetheris Crawl failures do **not** stop Firecrawl/Scrape.do from operating.
+No service is contacted automatically on dashboard load; the built-in reader runs only when a scan selects a previously discovered public page. Retries and quotas continue to be bounded by the existing research-selection process. Aetheris Crawl failures do **not** stop Firecrawl/Scrape.do from operating.
 
 The response accepts the same text fields handled by the Aetheris Website code: `data.markdown`, `data.content`, or `data.text`, optionally with `metadata.title`. It rejects errors, target HTTP failures, short/blocked/login-only content, and oversized responses. The raw response and the API token are never included in report diagnostics. Its source text then passes through Mindprint's **existing identity attribution and quoted-evidence extraction**, so a successful crawl is not proof that a page belongs to the scanned person.
 
