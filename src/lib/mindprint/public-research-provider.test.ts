@@ -27,7 +27,7 @@ const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Au
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
+  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY", "AC_CRAWL_BASE_URL", "AC_API_KEY"]) vi.stubEnv(name, "");
   // Historical Firecrawl transport cases test only Firecrawl behavior.
   // Dedicated free-reader-first tests below verify production's default.
   readerMode.off = true;
@@ -51,6 +51,60 @@ describe("shared public research provider", () => {
     expect(publicResearchProviderSummary(state)).toMatchObject({
       attempted: 1, succeeded: 1, diagnostics: [{ provider: "public_reader", operation: "scrape", outcome: "success" }],
     });
+  });
+
+  it("uses Aetheris Crawl after the free reader fails, without spending Firecrawl credits", async () => {
+    readerMode.off = false;
+    vi.stubEnv("AC_CRAWL_BASE_URL", "https://crawl.aetheris.example");
+    vi.stubEnv("AC_API_KEY", "self-hosted-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      requested.push(endpoint);
+      if (endpoint.startsWith("https://r.jina.ai/"))
+        return new Response("Read error", { status: 503 });
+      expect(endpoint).toBe("https://crawl.aetheris.example/v1/scrape");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer self-hosted-secret");
+      return json({ success: true, data: { markdown, metadata: { title: "Jane Example bio", statusCode: 200 } } });
+    }));
+    const state = createPublicResearchProviderState();
+    const result = await retrievePublicResearchPage(publicUrl, state);
+    expect(result?.markdown).toContain("Example University");
+    expect(requested).toEqual(["https://r.jina.ai/" + publicUrl, "https://crawl.aetheris.example/v1/scrape"]);
+    expect(publicResearchProviderSummary(state).diagnostics.map(d => d.provider))
+      .toEqual(["public_reader", "aetheris_crawl"]);
+    expect(JSON.stringify(publicResearchProviderSummary(state))).not.toContain("self-hosted-secret");
+  });
+
+  it("falls back from failed Aetheris Crawl to Firecrawl without suppressing the page", async () => {
+    readerMode.off = false;
+    vi.stubEnv("AC_CRAWL_BASE_URL", "https://crawl.aetheris.example");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const endpoints: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      endpoints.push(endpoint);
+      if (endpoint.startsWith("https://r.jina.ai/")) return new Response("Not found", { status: 404 });
+      if (endpoint.includes("crawl.aetheris.example")) return new Response("Unavailable", { status: 502 });
+      return page();
+    }));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchText(publicUrl, state)).toContain("Example University");
+    expect(endpoints).toEqual([
+      "https://r.jina.ai/" + publicUrl, "https://crawl.aetheris.example/v1/scrape",
+      "https://api.firecrawl.dev/v2/scrape",
+    ]);
+    expect(publicResearchProviderSummary(state).diagnostics.map(d => d.provider))
+      .toEqual(["public_reader", "aetheris_crawl", "firecrawl"]);
+  });
+
+  it("never sends a LinkedIn URL to Aetheris Crawl even when enabled", async () => {
+    readerMode.off = false;
+    vi.stubEnv("AC_CRAWL_BASE_URL", "https://crawl.aetheris.example");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const endpoints: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => { endpoints.push(endpoint); return page(); }));
+    await retrievePublicResearchPage(profileUrl, createPublicResearchProviderState());
+    expect(endpoints).toEqual(["https://api.firecrawl.dev/v2/scrape"]);
   });
 
   it("uses Firecrawl only when the free public reader fails", async () => {

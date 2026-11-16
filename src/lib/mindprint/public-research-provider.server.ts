@@ -1,5 +1,6 @@
 import { validPublicPageText } from "./public-page-validation";
 import { publicReaderEligible } from "./public-reader.server";
+import { aetherisCrawlConfigured, readWithAetherisCrawl } from "./aetheris-crawl.server";
 import { publicResearchUrl } from "./research-attribution";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { isValidLinkedInPhotoUrl } from "./photo";
@@ -17,7 +18,7 @@ export type PublicResearchFailureReason =
   | "rate_limited" | "authentication" | "blocked" | "upstream_error"
   | "invalid_response" | "unreadable_content" | "timeout";
 export type PublicResearchDiagnostic = {
-  provider: "firecrawl" | "perplexity" | "public_reader" | "scrapedo"; route: PublicResearchRoute; operation: "search" | "scrape";
+  provider: "firecrawl" | "perplexity" | "public_reader" | "aetheris_crawl" | "scrapedo"; route: PublicResearchRoute; operation: "search" | "scrape";
   outcome: "success" | "failure"; status?: number; reason?: PublicResearchFailureReason;
   upstreamProvider?: string;
 };
@@ -61,6 +62,7 @@ function perplexityConfigured(): boolean {
 }
 const perplexityDown = new WeakSet<PublicResearchProviderState>();
 const publicReaderRateLimited = new WeakSet<PublicResearchProviderState>();
+const aetherisCrawlUnavailable = new WeakSet<PublicResearchProviderState>();
 // A hard per-scan ceiling stops a Perplexity outage from turning dozens of
 // career and footprint queries into unbounded paid Firecrawl searches.
 // The counter is per provider state (one scan), not shared across accounts.
@@ -424,10 +426,35 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // pages through this reader; those remain provider-dependent.
   // Perplexity only discovers URLs; it does not retrieve complete pages.
   const hasPaidScraperFallback =
-    Boolean(credentials.get(state)?.some(key => !key.unavailable)) || Boolean(process.env.SCRAPEDO_API_KEY?.trim());
+    Boolean(credentials.get(state)?.some(key => !key.unavailable)) || Boolean(process.env.SCRAPEDO_API_KEY?.trim()) || aetherisCrawlConfigured();
   if (publicReaderEligible(safe) && (!publicReaderRateLimited.has(state) || !hasPaidScraperFallback)) {
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
+  }
+  // Reuse the same self-hosted Aetheris Crawl backend as the Aetheris
+  // Website Golden Report scanner. It returns real page text for the
+  // existing identity/evidence pipeline, not new unverified conclusions.
+  // Free reader stays first; paid Firecrawl and Scrape.do remain fallbacks.
+  if (publicReaderEligible(safe) && !aetherisCrawlUnavailable.has(state)) {
+    const read = await readWithAetherisCrawl(safe);
+    if (read) {
+      if (read.ok) {
+        state.diagnostics.push({
+          provider: "aetheris_crawl", route: "personal", operation: "scrape",
+          outcome: "success", status: read.status,
+        });
+        return { url: safe, ...(read.title ? { title: read.title } : {}), markdown: read.text };
+      }
+      state.diagnostics.push({
+        provider: "aetheris_crawl", route: "personal", operation: "scrape",
+        outcome: "failure", reason: read.reason,
+        ...(read.status ? { status: read.status } : {}),
+      });
+      // A site block is not a disabled service. Bad auth or exhausted quota
+      // should not burn calls on every subsequent URL in the same scan.
+      if (["authentication", "quota_exhausted", "rate_limited"].includes(read.reason))
+        aetherisCrawlUnavailable.add(state);
+    }
   }
   const viaFirecrawl = await retrieveWithFirecrawl(url, safe, state);
   if (viaFirecrawl) return viaFirecrawl;
