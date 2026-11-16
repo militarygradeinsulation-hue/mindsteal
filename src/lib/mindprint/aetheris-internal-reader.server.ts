@@ -18,7 +18,7 @@ import { htmlToReadableText } from "./scrapedo-reader.server";
 import { validPublicPageText } from "./public-page-validation";
 
 const MAX_HTML_BYTES = 400_000;
-const TIMEOUT_MS = 8_000;
+const TIMEOUT_MS = 5_500;
 const DISALLOWED_HOST_SUFFIX = /\.(?:local|localhost|internal|test|invalid|onion)$/i;
 
 export function isPublicAddress(ip: string): boolean {
@@ -76,16 +76,19 @@ async function fetchPublicHtml(safe: string): Promise<string | null> {
       },
       // DNS validation and connect happen together. Never validate one IP and
       // then let a second resolver choose a private IP on the actual request.
-      lookup: (hostname, _options, callback) => {
+      autoSelectFamily: false,
+      lookup: ((hostname: string, _options: unknown, callback: unknown) => {
+        // The lookup is pinned for this socket; auto family selection is off.
+        const done = callback as (error: NodeJS.ErrnoException | null, address: string, family: number) => void;
         lookup(hostname, { all: true }, (error, addresses) => {
           if (error || !addresses.length || addresses.some(entry => !isPublicAddress(entry.address))) {
-            callback(error || new Error("Non-public destination blocked"), "", 4);
+            done(error || Object.assign(new Error("Non-public destination blocked"), { code: "EACCES" }), "", 4);
             return;
           }
           const chosen = addresses[0];
-          callback(null, chosen.address, chosen.family);
+          done(null, chosen.address, chosen.family);
         });
-      },
+      }) as typeof lookup,
     }, response => {
       const status = response.statusCode ?? 0;
       const type = String(response.headers["content-type"] ?? "").toLowerCase();
