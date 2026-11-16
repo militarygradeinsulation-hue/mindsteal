@@ -102,9 +102,14 @@ function nameInPublicPath(url: string, name: string): boolean {
   if (!usableProfessionalName(name)) return false;
   try {
     const expected = norm(name);
+    // Article/episode slugs frequently wrap the full person's name, e.g.
+    // /interview-with-amy-termarsch or /amy-termarsch-story. Match whole
+    // normalized name tokens, not arbitrary substrings or a partial surname.
     return new URL(url).pathname.split("/").some(segment => {
-      try { return norm(decodeURIComponent(segment)) === expected; }
-      catch { return false; }
+      try {
+        const normalized = norm(decodeURIComponent(segment));
+        return normalized === expected || (" " + normalized + " ").includes(" " + expected + " ");
+      } catch { return false; }
     });
   } catch { return false; }
 }
@@ -148,8 +153,11 @@ export function classifyResearchHit(
     // when LinkedIn publishes no current employer. Do not treat it as
     // verified authorship or a privately disclosed psychological fact.
     usableProfessionalName(name) &&
-    phrase(title, name) && nameInPublicPath(url, name) &&
-    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader/i.test(title + " " + url) &&
+    nameInPublicPath(url, name) &&
+    // Body text must mention the full name at its opening, even when the
+    // podcast episode's SEO title does not. The title/URL alone is not enough.
+    (phrase(title, name) || phrase(text.slice(0, 2600), name)) &&
+    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader|guest|episode|story/i.test(title + " " + url) &&
     text.length >= 170
   ) {
     attribution = "name_and_url"; score = 60;
