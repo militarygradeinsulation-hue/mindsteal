@@ -83,12 +83,10 @@ export function mergeResearchSources(
     .filter(index => index < existingSources.length &&
       isResearchSearchPreview(existingSources[index]) && !isResearchSearchPreview(sources[index]))
     .map(index => sources[index].id));
-  for (const record of [...existingEvidence.filter(record => {
-    if (!promotedIds.has(record.sourceId)) return true;
-    const source = sources.find(source => source.id === record.sourceId);
-    const clean = (value: string) => value.replace(/\\s+/g, " ").toLowerCase().trim();
-    return !!source && clean(source.text).includes(clean(record.rawExcerpt));
-  }), ...extractEvidence([...changed].map(index => sources[index]))]) {
+  // Previous preview signals must never survive promotion. Rebuild directly
+  // from the full verified body with its current source name and metadata.
+  for (const record of [...existingEvidence.filter(record => !promotedIds.has(record.sourceId)),
+    ...extractEvidence([...changed].map(index => sources[index]))]) {
     const key = `${record.sourceId}:${record.rawExcerpt.trim()}`;
     const saved = records.get(key);
     records.set(key, saved ? {
