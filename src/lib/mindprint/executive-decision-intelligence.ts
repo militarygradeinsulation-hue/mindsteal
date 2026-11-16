@@ -38,7 +38,7 @@ const uniq = <T,>(items:T[],key:(v:T)=>string)=>items.filter((x,i)=>items.findIn
 export function buildExecutiveDecisionIntelligence(
   mp: Mindprint, model: Model, state: Pick<AppState,"settings"|"memories"|"companyWorkspaces">,
 ): ExecutiveDecisionIntelligence {
-  const canonical = (value: string) => value.replace(/\\s+/g, " ").trim().toLowerCase();
+  const canonical = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
   const eligible = uniq(mp.evidence.filter(e=>e.observationType!=="inferred" &&
     e.rawExcerpt.trim().length>12 && mp.sources.some(s=>s.id===e.sourceId &&
       s.observationType!=="inferred" && !isResearchSearchPreview(s) &&
