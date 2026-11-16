@@ -1,4 +1,5 @@
 import { extractEvidence } from "./extract";
+import { isResearchSearchPreview } from "./research-source-provenance";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { samePublicUrl } from "./source-candidate-review";
 import type { EvidenceRecord, SourceDocument, SourceType } from "./types";
@@ -56,6 +57,20 @@ export function mergeResearchSources(
       continue;
     }
     const saved = sources[index];
+    const wasPreview = isResearchSearchPreview(saved);
+    const isPreview = isResearchSearchPreview(incoming);
+    // A search preview is an identity clue, not source-page evidence. Never
+    // replace or append it to an already retrieved full page.
+    if (!wasPreview && isPreview) continue;
+    if (wasPreview && !isPreview) {
+      // Promote the same URL and stable ID when a full page is finally read.
+      // The old preview may be unrelated page metadata: do not merge it into
+      // the verified body or retain its "Search result" extraction block.
+      sources[index] = { ...saved, type: incoming.type, name: incoming.name,
+        text: incoming.text.trim(), reliability: incoming.reliability, date: incoming.date };
+      changed.add(index);
+      continue;
+    }
     const text = mergeCapturedText(saved.text, incoming.text);
     if (text === saved.text) continue;
     // Preserve IDs and citation metadata, including the user's source name.
@@ -64,7 +79,16 @@ export function mergeResearchSources(
   }
 
   const records = new Map<string, EvidenceRecord>();
-  for (const record of [...existingEvidence, ...extractEvidence([...changed].map(index => sources[index]))]) {
+  const promotedIds = new Set([...changed]
+    .filter(index => index < existingSources.length &&
+      isResearchSearchPreview(existingSources[index]) && !isResearchSearchPreview(sources[index]))
+    .map(index => sources[index].id));
+  for (const record of [...existingEvidence.filter(record => {
+    if (!promotedIds.has(record.sourceId)) return true;
+    const source = sources.find(source => source.id === record.sourceId);
+    const clean = (value: string) => value.replace(/\\s+/g, " ").toLowerCase().trim();
+    return !!source && clean(source.text).includes(clean(record.rawExcerpt));
+  }), ...extractEvidence([...changed].map(index => sources[index]))]) {
     const key = `${record.sourceId}:${record.rawExcerpt.trim()}`;
     const saved = records.get(key);
     records.set(key, saved ? {
