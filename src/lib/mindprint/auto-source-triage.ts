@@ -240,6 +240,16 @@ export async function triagePublicSources(args: {
     resultMentionsFullName({ title: hit.title || "", description: hit.description || "" }, name)
   );
   const sorted = [...bodies.values()];
+  // Some LinkedIn profiles are not indexed at all. Two independently hosted
+  // full-name author/guest URLs with the same person's name in the retrieved
+  // opening passage provide a limited cross-publisher identity anchor. A
+  // single name-only page still goes to review, never auto-attachment.
+  const nameUrlFamilies = new Set(sorted.flatMap(hit => {
+    const match = classifyResearchHit(hit, linkedinUrl, name, "");
+    return match?.attribution === "name_and_url" && 
+      !LISTING_TITLE.test(hit.title || "") ? [researchSourceFamily(hit.url)] : [];
+  }));
+  const independentlyNameCorroborated = nameUrlFamilies.size >= 2;
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
     const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
@@ -252,7 +262,8 @@ export async function triagePublicSources(args: {
     // carry the guest's name.
     if (match && (direct || (match.attribution === "name_and_company" &&
           (titleNameMatch || (nameNearCompany(match.text, name, company) && !LISTING_TITLE.test(hit.title || "")))) ||
-        (match.attribution === "name_and_url" && confirmedProfileName &&
+        (match.attribution === "name_and_url" &&
+          (confirmedProfileName || independentlyNameCorroborated) &&
           !LISTING_TITLE.test(hit.title || "") &&
           // classifyResearchHit already requires name in the canonical path
           // and full name in title OR independently fetched opening text.
