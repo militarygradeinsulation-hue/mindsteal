@@ -239,13 +239,16 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const retrieveWithMemory = async (pageUrl: string): Promise<string | null> => {
       const safe = publicResearchUrl(pageUrl);
       if (!safe || new URL(safe).protocol !== "https:") return null;
-      if (!options.forceRefresh) {
-        const cached = await cachedPublicPage(cacheOwner, safe);
-        if (cached) { cacheHits += 1; return cached; }
-      }
+      // Refresh must request a new publisher body, but must not discard a
+      // previously verified capture when every live reader is blocked.
+      const cached = await cachedPublicPage(cacheOwner, safe);
+      if (cached && !options.forceRefresh) { cacheHits += 1; return cached; }
       const text = await retrievePublicResearchText(safe, ring);
       if (text && cacheOwner) { await savePublicPage(cacheOwner, safe, text); cacheWrites += 1; }
-      return text;
+      if (text) return text;
+      if (cached) cacheHits += 1;
+      return cached;
+
     };
     const extractorConfigured = publicResearchSearchConfigured(ring);
     const slug = linkedInProfileSlug(data.url) ?? "";

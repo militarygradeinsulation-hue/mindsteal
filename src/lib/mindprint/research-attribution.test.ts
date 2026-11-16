@@ -47,6 +47,28 @@ describe("broader research attribution and safety", () => {
     expect(saved).toContain("Police2Peace");
     expect(saved.length).toBeGreaterThan(2200);
   });
+  it("recognizes an interview URL with the full name inside a longer slug and the name in the publisher body", () => {
+    const doc = classifyResearchHit({
+      url: "https://podcast.example.com/episodes/meet-sibel-terhaar-and-her-career",
+      title: "A conversation about publishing | Podcast episode",
+      description: "Editorial guest",
+      markdown: ("Sibel Terhaar discusses her published work and professional projects. " +
+        "She describes practical challenges and lessons from authorship and speaking. ").repeat(4),
+    }, linkedin, name, "");
+    expect(doc).toMatchObject({ attribution: "name_and_url", evidenceClass: "page" });
+  });
+
+  it("does not promote an unrelated episode based only on a name in search snippets or path", () => {
+    const doc = classifyResearchHit({
+      url: "https://podcast.example.com/episodes/sibel-terhaar-story",
+      title: "A working conversation | Podcast episode",
+      description: "Sibel Terhaar, guest speaker",
+      markdown: ("The professional interview features entirely different speakers, " +
+        "and discusses unrelated projects and news. ").repeat(4),
+    }, linkedin, name, "");
+    expect(doc).toBeNull();
+  });
+
   it("recovers an exact-name author page without employer details and labels it a lower-strength URL match", () => {
     const doc = classifyResearchHit(companyArticle, linkedin, name, "");
     expect(doc?.attribution).toBe("name_and_url");
