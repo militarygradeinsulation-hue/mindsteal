@@ -1,5 +1,6 @@
 import { validPublicPageText } from "./public-page-validation";
 import { publicReaderEligible } from "./public-reader.server";
+import { readWithAetherisInternal } from "./aetheris-internal-reader.server";
 import { aetherisCrawlConfigured, readWithAetherisCrawl } from "./aetheris-crawl.server";
 import { publicResearchUrl } from "./research-attribution";
 import { linkedInProfileSlug } from "./public-source-discovery";
@@ -18,7 +19,7 @@ export type PublicResearchFailureReason =
   | "rate_limited" | "authentication" | "blocked" | "upstream_error"
   | "invalid_response" | "unreadable_content" | "timeout";
 export type PublicResearchDiagnostic = {
-  provider: "firecrawl" | "perplexity" | "public_reader" | "aetheris_crawl" | "scrapedo"; route: PublicResearchRoute; operation: "search" | "scrape";
+  provider: "firecrawl" | "perplexity" | "public_reader" | "aetheris_internal" | "aetheris_crawl" | "scrapedo"; route: PublicResearchRoute; operation: "search" | "scrape";
   outcome: "success" | "failure"; status?: number; reason?: PublicResearchFailureReason;
   upstreamProvider?: string;
 };
@@ -435,6 +436,16 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // Website Golden Report scanner. It returns real page text for the
   // existing identity/evidence pipeline, not new unverified conclusions.
   // Free reader stays first; paid Firecrawl and Scrape.do remain fallbacks.
+  if (publicReaderEligible(safe)) {
+    const direct = await readWithAetherisInternal(safe);
+    if (direct) {
+      state.diagnostics.push({ provider: "aetheris_internal", route: "personal",
+        operation: "scrape", outcome: "success", status: 200 });
+      return { url: safe, ...(direct.title ? { title: direct.title } : {}), markdown: direct.text };
+    }
+    state.diagnostics.push({ provider: "aetheris_internal", route: "personal",
+      operation: "scrape", outcome: "failure", reason: "unreadable_content" });
+  }
   if (publicReaderEligible(safe) && !aetherisCrawlUnavailable.has(state)) {
     const read = await readWithAetherisCrawl(safe);
     if (read) {
