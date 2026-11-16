@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Firecrawl-transport cases switch the free reader off (the removed
 // PUBLIC_READER_FIRST flag used to do this); reader-first cases switch it on.
 const readerMode = vi.hoisted(() => ({ off: true }));
+const directMode = vi.hoisted(() => ({ page: null as null | { title: string; text: string } }));
+vi.mock("./aetheris-internal-reader.server", () => ({ readWithAetherisInternal: vi.fn(async () => directMode.page) }));
 vi.mock("./public-reader.server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./public-reader.server")>();
   return { ...actual, publicReaderEligible: (url: string) => !readerMode.off && actual.publicReaderEligible(url) };
@@ -31,11 +33,36 @@ beforeEach(() => {
   // Historical Firecrawl transport cases test only Firecrawl behavior.
   // Dedicated free-reader-first tests below verify production's default.
   readerMode.off = true;
+  directMode.page = null;
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected provider request"); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("shared public research provider", () => {
+  it("uses the first-party Aetheris reader in production with no crawler server or paid key", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    directMode.page = { title: "Jane Example interview", text: markdown };
+    const state = createPublicResearchProviderState();
+    const result = await retrievePublicResearchPage(publicUrl, state);
+    expect(result?.markdown).toContain("Example University");
+    expect(publicResearchProviderSummary(state).diagnostics).toMatchObject([
+      { provider: "aetheris_internal", outcome: "success", operation: "scrape" },
+    ]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("falls through from the built-in reader to Firecrawl when a direct page is blocked", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const endpoints: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      endpoints.push(endpoint); return page();
+    }));
+    const result = await retrievePublicResearchPage(publicUrl, createPublicResearchProviderState());
+    expect(result?.markdown).toContain("Example University");
+    expect(endpoints).toEqual(["https://api.firecrawl.dev/v2/scrape"]);
+  });
+
   it("uses the free page reader before any Firecrawl credit for accessible public articles", async () => {
     readerMode.off = false;
     vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
