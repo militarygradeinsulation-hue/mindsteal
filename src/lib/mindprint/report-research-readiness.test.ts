@@ -38,6 +38,20 @@ const sample = (sources: SourceDocument[]): Mindprint => ({
 });
 
 describe("full-report research readiness", () => {
+  it("does not count eleven saved search excerpts as eleven readable publisher pages", () => {
+    const previews = Array.from({ length: 11 }, (_, i) => ({
+      ...make(i), name: "Search result corroboration: Interview " + i,
+    }));
+    const quality = reportResearchReadiness(sample(previews));
+    expect(quality.totalSources).toBe(11);
+    expect(quality.searchPreviews).toBe(11);
+    expect(quality.substantiveSources).toBe(0);
+    expect(quality.sourceDomains).toBe(0);
+    expect(quality.independentDomains).toBe(0);
+    expect(quality.traceableEvidence).toBe(0);
+    expect(quality.grade).toBe("limited");
+  });
+
   it("recognizes diverse, substantiated, independently observed professional source text", () => {
     const result = reportResearchReadiness(sample(Array.from({ length: 6 }, (_, i) => make(i, i < 4))));
     expect(result.grade).toBe("ready");
