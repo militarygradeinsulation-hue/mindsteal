@@ -402,7 +402,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const retryHits: Hit[] = (options.savedPreviews ?? []).slice(0, 8).flatMap(saved => {
       const url = publicResearchUrl(saved.url);
       if (!url || !url.startsWith("https://") || unreadableSocialHost(url)) return [];
-      return [{ url, title: saved.title.replace(/^Search result corroboration:\\s*/i, "").slice(0, 170),
+      return [{ url, title: saved.title.replace(/^Search result corroboration:\s*/i, "").slice(0, 170),
         description: saved.excerpt.slice(0, 480) }];
     });
     const allHits = [
