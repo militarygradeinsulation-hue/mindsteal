@@ -98,7 +98,7 @@ function textOf(h: ResearchHit) {
   return (h.markdown?.trim() || h.description || "")
     .replace(/\r\n?/g, "\n").trim().slice(0, 24000);
 }
-function nameInPublicPath(url: string, name: string): boolean {
+export function nameInPublicPath(url: string, name: string): boolean {
   if (!usableProfessionalName(name)) return false;
   try {
     const expected = norm(name);
