@@ -16,9 +16,10 @@ Set these **server-only** settings on the Mindprint server (not `VITE_*` browser
 Mindprint keeps its search engine unchanged: Perplexity, with bounded Firecrawl search fallback, identifies potential public source URLs. For a selected public article, interview, biography or podcast page, its retrieval order is:
 
 1. Public reader (no Firecrawl credits).
-2. **Aetheris Crawl** `POST /v1/scrape` with `{ "url": "...", "force": false, "include_html": false }`.
-3. Paid Firecrawl keys, as already configured.
-4. Scrape.do, as already configured.
+2. **Built-in Aetheris HTML reader**: no separate service, secret, API credits, or Lovable building credits. Uses a limited direct public HTTPS request with validated and pinned public DNS; it does not render JavaScript.
+3. **Aetheris Crawl (hosted)** `POST /v1/scrape` with `{ "url": "...", "force": false, "include_html": false }`.
+4. Paid Firecrawl keys, as already configured.
+5. Scrape.do, as already configured.
 
 No service is contacted automatically on dashboard load. Retries and quotas continue to be bounded by the existing research-selection process. Aetheris Crawl failures do **not** stop Firecrawl/Scrape.do from operating.
 
@@ -32,7 +33,7 @@ The separate Aetheris Website `forensic-scan-all` Golden Report service already 
 
 ## Verify
 
-As the Mindprint owner, open **Integrations → Live page-retrieval tests → Test scanner APIs**. The results now include **Aetheris Crawl** along with the free reader, Firecrawl, and Scrape.do. Each manual health check reads one public IANA documentation page and reports only status and readable character count. A configured token or server address does not prove the service is healthy; the manual test does.
+As the Mindprint owner, open **Integrations → Live page-retrieval tests → Test scanner APIs**. The results now include the **Aetheris built-in reader**, optional **Aetheris Crawl (hosted)**, free reader, Firecrawl, and Scrape.do. Each manual health check reads one public IANA documentation page and reports only status and readable character count. A configured token or server address does not prove the service is healthy; the manual test does.
 
 Then rescan a saved Mindprint with a publicly readable interview and verify:
 
@@ -40,4 +41,4 @@ Then rescan a saved Mindprint with a publicly readable interview and verify:
 - The evidence ledger cites the actual publisher URL and its retrieved text.
 - Reports do not convert search previews or unrelated content into behavioral claims.
 
-If `AC_CRAWL_BASE_URL` is missing, the new provider stays off and **the previous pipeline continues**. No Lovable AI-building credits are required for these GitHub changes.
+If `AC_CRAWL_BASE_URL` is missing, the optional hosted Chromium crawler stays off, but Mindprint still uses the built-in Aetheris HTML reader in production before paid provider fallbacks. It requires outbound HTTPS access from Mindprint's hosting. No Lovable AI-building credits are required for these GitHub changes.
