@@ -108,7 +108,10 @@ async function fetchPublicHtml(safe: string): Promise<string | null> {
       response.on("end", () => settle(Buffer.concat(chunks).toString("utf8")));
       response.on("error", () => settle(null));
     });
-    req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error("Timed out")));
+    // A socket timeout alone does not cover a stalled DNS lookup. Apply a
+    // full request deadline, including DNS and TLS negotiation.
+    const watchdog = setTimeout(() => req.destroy(new Error("Timed out")), TIMEOUT_MS);
+    req.on("close", () => clearTimeout(watchdog));
     req.on("error", () => settle(null));
     req.end();
   });
