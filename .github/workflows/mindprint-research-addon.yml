@@ -5,6 +5,15 @@ on:
       - "src/lib/mindprint/scrapegraph-**"
       - "src/lib/mindprint/research-cache.server**"
       - "src/lib/mindprint/autofill.functions.ts"
+      - "src/lib/mindprint/model.ts"
+      - "src/lib/mindprint/model-search-preview.test.ts"
+      - "src/lib/mindprint/source-refresh.ts"
+      - "src/lib/mindprint/source-refresh.test.ts"
+      - "src/lib/mindprint/report-research-readiness.ts"
+      - "src/lib/mindprint/report-research-readiness.test.ts"
+      - "src/lib/mindprint/research-source-provenance.ts"
+      - "src/lib/mindprint/research-attribution.ts"
+      - "src/lib/mindprint/research-attribution.test.ts"
       - "src/routes/_app.scan.tsx"
       - "src/routes/_app.mindprints.$id.tsx"
       - "src/lib/mindprint/types.ts"
@@ -22,6 +31,6 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Test additive evidence graph and cache
-        run: bunx vitest run src/lib/mindprint/scrapegraph-evidence.test.ts src/lib/mindprint/research-cache.server.test.ts tests/mindprint-queued-url-load.test.ts tests/scrapegraph-integration.test.ts
+        run: bunx vitest run src/lib/mindprint/scrapegraph-evidence.test.ts src/lib/mindprint/research-cache.server.test.ts tests/mindprint-queued-url-load.test.ts tests/scrapegraph-integration.test.ts src/lib/mindprint/source-refresh.test.ts src/lib/mindprint/report-research-readiness.test.ts src/lib/mindprint/research-attribution.test.ts src/lib/mindprint/model-search-preview.test.ts
       - name: Verify production build
         run: bun run build

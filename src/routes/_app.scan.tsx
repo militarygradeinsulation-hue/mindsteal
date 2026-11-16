@@ -233,8 +233,12 @@ function Scan() {
       if (result.role) setRole(result.role);
       if (result.company) setCompany(result.company);
       if (result.photoUrl) { setPhotoUrl(result.photoUrl); setPhotoSource("linkedin_public"); }
-      const li = result.sources.filter(source => source.kind === "linkedin");
-      const foundProfile = [result.headline, result.about, ...li.flatMap(source => source.excerpts)].filter(Boolean).join("\n\n");
+      // Search listings are identity context only. Do not import their
+      // headline or snippet as if it were an authored LinkedIn profile.
+      const li = result.sources.filter(source => source.kind === "linkedin" &&
+        source.evidenceClass !== "search_excerpt" &&
+        !source.title.startsWith("Search result corroboration:"));
+      const foundProfile = [result.about, ...li.flatMap(source => source.excerpts)].filter(Boolean).join("\n\n");
       const sourceKey = autofillTargetKey(canonical || li[0]?.url || "", result.name || suppliedName, result.company || suppliedCompany);
       const targetChanged = lastSuccessfulAutofillTarget.current !== null && lastSuccessfulAutofillTarget.current !== sourceKey;
       setProfileDraft(current => mergeAutofillText(current, foundProfile, sourceKey));

@@ -93,8 +93,10 @@ export function publicResearchUrl(value: string): string | null {
   } catch { return null; }
 }
 function textOf(h: ResearchHit) {
-  const parts = [h.description, h.markdown].filter(Boolean);
-  return parts.join("\n\n").replace(/\r\n?/g, "\n").trim().slice(0, 24000);
+  // A retrieved page is primary evidence. The search description may mention
+  // names or roles absent from the page; it must never become page evidence.
+  return (h.markdown?.trim() || h.description || "")
+    .replace(/\r\n?/g, "\n").trim().slice(0, 24000);
 }
 function nameInPublicPath(url: string, name: string): boolean {
   if (!usableProfessionalName(name)) return false;

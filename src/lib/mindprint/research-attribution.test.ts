@@ -16,6 +16,18 @@ const companyArticle = {
   markdown: "# Sibel Terhaar at Example Editorial\n" + summary + "\nRecent releases and interviews cover public events and published work.",
 };
 describe("broader research attribution and safety", () => {
+  it("does not let a search description establish facts absent from retrieved page text", () => {
+    const hit = {
+      url: "https://publisher.example.com/editorial/interview",
+      title: "Interview with Sibel Terhaar",
+      description: "Sibel Terhaar of Example Editorial discusses company operations.",
+      markdown: "Sibel Terhaar is interviewed about writing and editorial work. " +
+        "The story describes a series of published articles and practical projects, " +
+        "with remarks on research, professional development and public speaking.".repeat(2),
+    };
+    expect(classifyResearchHit(hit, linkedin, name, company)).toBeNull();
+  });
+
   it("does not require a third-party page to link to LinkedIn when independent name and company corroboration exists", () => {
     const doc = classifyResearchHit(companyArticle, linkedin, name, company);
     expect(doc?.attribution).toBe("name_and_company");

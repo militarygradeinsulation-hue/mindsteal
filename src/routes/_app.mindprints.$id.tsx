@@ -146,6 +146,14 @@ function Profile() {
         name: mp.subject.name,
         company: mp.subject.company === "Company not provided" ? "" : mp.subject.company,
         forceRefresh: true,
+        // Retry up to eight previously saved candidate URLs. Search providers
+        // may no longer return the same results when a user rescans.
+        savedPreviews: mp.sources
+          .filter(source => source.observationType === "observed" &&
+            source.name.startsWith("Search result corroboration:") && !!source.url)
+          .slice(0, 8).map(source => ({
+            url: source.url!, title: source.name, excerpt: source.text.slice(0, 480),
+          })),
       } });
       const providerNotice = researchProviderNotices(result, { includeProvider: true }).join(" ");
       if (!result.ok) { toast.error(result.error || "Automatic research is unavailable.", { description: providerNotice || undefined }); return; }

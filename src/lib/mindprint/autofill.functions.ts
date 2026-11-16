@@ -35,7 +35,7 @@ const unreadableSocialHost = (url: string): boolean => {
 };
 import { identityNameUsable, resultMentionsFullName, platformForPublicUrl, type SearchCandidate } from "./public-search-candidates";
 
-export type AutofillSource = { url: string; title: string; kind: "linkedin" | "linkedin_connector" | "linkedin_post" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[] };
+export type AutofillSource = { url: string; title: string; kind: "linkedin" | "linkedin_connector" | "linkedin_post" | "company_bio" | "article" | "website" | "podcast_transcript" | "video_transcript" | "x_post"; excerpts: string[]; evidenceClass?: "page" | "search_excerpt" };
 export type AutofillResult = {
   ok: boolean; error?: string;
   name: string; role: string; company: string; headline: string; about: string;
@@ -199,11 +199,16 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     company: z.string().trim().max(120).optional().default(""),
     role: z.string().trim().max(120).optional().default(""),
     forceRefresh: z.boolean().optional().default(false),
+    savedPreviews: z.array(z.object({
+      url: z.string().trim().max(700),
+      title: z.string().trim().max(180),
+      excerpt: z.string().trim().max(480),
+    })).max(8).optional().default([]),
   }).parse(d))
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -219,8 +224,10 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
     return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role });
   });
 
+export type SavedSearchPreview = { url: string; title: string; excerpt: string };
+
 /** Server-only source enrichment shared with the public self-scan funnel. */
-async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string; role?: string } = {}, providerState?: PublicResearchProviderState, options: { forceRefresh?: boolean } = {}): Promise<AutofillResult> {
+async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string; role?: string } = {}, providerState?: PublicResearchProviderState, options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[] } = {}): Promise<AutofillResult> {
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
     // Persistent public-source cache is used only for unlocked workspaces.
@@ -247,7 +254,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         attempted, retrieved: 0, inaccessible: attempted, extractorConfigured,
         providerSummary: publicResearchProviderSummary(ring) },
     });
-    if (!extractorConfigured) return providerFailure(
+    if (!extractorConfigured && !options.savedPreviews?.length) return providerFailure(
       "Connect Firecrawl or Lovable's Firecrawl connection to scan public sources.");
     // LinkedIn may block direct scraping, so use Lovable/Firecrawl search as
     // the primary identity/discovery layer and treat direct profile retrieval
@@ -389,8 +396,18 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       .split(/\s[-–|]\s/).map(v => v.trim()).filter(Boolean);
     const searchName = person;
     console.log("[autofill] Lovable/Firecrawl discovery " + (Date.now() - t0) + "ms, footprintHits=" + footprint.hits.length + ", broadHits=" + discovery.hits.length + ", queries=" + (footprint.requests + discovery.requests));
+    // Retry known preview-only URLs even when search no longer returns them.
+    // A URL remains only a candidate until a reader returns a real page body
+    // and the existing identity attribution checks accept it.
+    const retryHits: Hit[] = (options.savedPreviews ?? []).slice(0, 8).flatMap(saved => {
+      const url = publicResearchUrl(saved.url);
+      if (!url || !url.startsWith("https://") || unreadableSocialHost(url)) return [];
+      return [{ url, title: saved.title.replace(/^Search result corroboration:\s*/i, "").slice(0, 170),
+        description: saved.excerpt.slice(0, 480) }];
+    });
     const allHits = [
       ...liHits,
+      ...retryHits,
       ...footprint.hits,
       ...discovery.hits,
     ].map(hit => {
@@ -474,7 +491,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         : doc.attribution === "links_exact_linkedin"
           ? "Exact-profile-linked page: " : "Public LinkedIn excerpt: ") + doc.title,
       kind: researchDocumentKind(doc),
-      excerpts: [fallbackResearchExcerpt(doc)],
+      excerpts: [fallbackResearchExcerpt(doc)], evidenceClass: doc.evidenceClass ?? "page",
     });
     const attributedSources = triage.accepted.map(asSource);
     // Literal fallback is limited to the exact submitted profile. Broader
@@ -535,7 +552,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           kind: asSource({ ...docs[s.index], attribution: docs[s.index].sourceAttribution } as ResearchDocument).kind,
           // Keep the full bounded source first; clients retain only the first
           // few excerpts. Selected quotes supplement, never replace, its text.
-          excerpts: [...asSource({ ...docs[s.index], attribution: docs[s.index].sourceAttribution } as ResearchDocument).excerpts, ...s.excerpts.filter((q) => inDoc(q, s.index))] }))
+          excerpts: [...asSource({ ...docs[s.index], attribution: docs[s.index].sourceAttribution } as ResearchDocument).excerpts, ...s.excerpts.filter((q) => inDoc(q, s.index))],
+          evidenceClass: docs[s.index].evidenceClass as "page" | "search_excerpt" }))
         .filter((s) => s.excerpts.length);
 
       const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
@@ -599,7 +617,7 @@ export async function runPublicSourceEnrichment(
   inputUrl: string,
   hint: { name?: string; company?: string; role?: string } = {},
   providerState?: PublicResearchProviderState,
-  options: { forceRefresh?: boolean } = {},
+  options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[] } = {},
 ): Promise<AutofillResult> {
   // Use the same bounded public-search provider as the professional scan.
   // Do not turn company-market results into evidence about the individual.

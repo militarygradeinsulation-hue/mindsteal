@@ -12,6 +12,44 @@ const source = (overrides: Partial<SourceDocument> = {}): SourceDocument => ({
 });
 
 describe("research source refresh", () => {
+  it("promotes a saved search preview into a full page and extracts new evidence", () => {
+    const preview = source({
+      id: "preview", url: "https://publisher.example.com/interview",
+      name: "Search result corroboration: Interview about operations",
+      type: "article", text: "A public search listing for a professional.",
+    });
+    const full = source({
+      id: "new-retrieval", url: preview.url, type: "article",
+      name: "Exact-profile-linked page: Interview about operations",
+      text: "The executive described system architecture and team decisions. " +
+        "Our team tests each operational assumption before approving a rollout.",
+    });
+    const erroneousPreviewEvidence = extractEvidence([{ ...preview, name: "Wrongly accepted preview" }]);
+    const result = mergeResearchSources([preview], erroneousPreviewEvidence, [full]);
+    expect(result).toMatchObject({ added: 0, refreshed: 1 });
+    expect(result.sources).toHaveLength(1);
+    expect(result.sources[0]).toMatchObject({ id: preview.id, name: full.name, text: full.text });
+    expect(result.evidence.length).toBeGreaterThan(0);
+    expect(result.evidence.every(e => e.sourceId === preview.id && e.sourceName === full.name)).toBe(true);
+    expect(result.evidence.every(e => full.text.includes(e.rawExcerpt))).toBe(true);
+  });
+
+  it("does not downgrade a retrieved page when search later returns only a preview", () => {
+    const full = source({
+      name: "Public publisher page", url: "https://publisher.example.com/interview",
+      text: education,
+    });
+    const preview = source({
+      id: "short-search", name: "Search result corroboration: Public publisher page",
+      url: full.url, text: "Search snippet with unverified content.",
+    });
+    const evidence = extractEvidence([full]);
+    const result = mergeResearchSources([full], evidence, [preview]);
+    expect(result.sources).toEqual([full]);
+    expect(result.evidence).toEqual(evidence);
+    expect(result).toMatchObject({ added: 0, refreshed: 0 });
+  });
+
   it("refreshes richer text from the same URL under the saved source ID", () => {
     const saved = source();
     const result = mergeResearchSources([saved], extractEvidence([saved]), [source({

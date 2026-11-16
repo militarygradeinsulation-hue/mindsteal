@@ -3,6 +3,7 @@
 
 import type { EvidenceCategory, EvidenceRecord, SourceDocument } from "./types";
 import { SCORING, recencyWeight } from "./scoring";
+import { isResearchSearchPreview } from "./research-source-provenance";
 
 interface Rule { re: RegExp; signals: string[]; category: EvidenceCategory; label: string; weight: number; }
 
@@ -71,7 +72,7 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // snippet are valuable factual material, but they are not direct observed
     // professional communication and must not become behavioral evidence.
     if (src.type === "linkedin_connector" ||
-        src.name.startsWith("Search result corroboration:") ||
+        isResearchSearchPreview(src) ||
         src.observationType === "inferred") continue;
     const sentences = splitSentences(src.text);
     for (const sentence of sentences) {
