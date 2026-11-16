@@ -158,6 +158,8 @@ export interface Mindprint {
   aboutMe?: string;
   /** Golden Reports deterministically linked to this person by exact identity/company evidence. */
   goldenReportIds?: string[];
+  /** Reports manually attached to this profile, regardless of company. Private owner-vault data. */
+  attachedGoldenReports?: CompanyGoldenReport[];
 }
 
 export interface Note { id: string; mindprintId: string; author: string; text: string; createdAt: string; private: boolean; }
