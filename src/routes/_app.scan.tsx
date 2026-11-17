@@ -21,7 +21,6 @@ import { usableCompany } from "@/lib/mindprint/research-attribution";
 import { linkedInProfileSlug } from "@/lib/mindprint/public-source-discovery";
 import { selectScanDocuments } from "@/lib/mindprint/scan-document-selection";
 import { processPortrait } from "@/lib/mindprint/portrait";
-import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
@@ -81,7 +80,6 @@ function Scan() {
   }, [contextMember?.id, contextWorkspace?.id]);
   const autofill = useServerFn(autoResearchPerson);
   const retrieveCandidate = useServerFn(fetchPublicCandidateText);
-  const lookupPublicPhoto = useServerFn(findLinkedInPhoto);
   const [filling, setFilling] = useState(false);
   const [researchingCompetitors, setResearchingCompetitors] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
