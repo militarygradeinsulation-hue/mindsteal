@@ -208,7 +208,9 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<AutofillResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews });
+    // Return verified person sources before the optional multi-query
+    // competitor search. The UI has a separate endpoint for company research.
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -630,7 +632,7 @@ export async function runPublicSourceEnrichment(
   inputUrl: string,
   hint: { name?: string; company?: string; role?: string } = {},
   providerState?: PublicResearchProviderState,
-  options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[] } = {},
+  options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[]; skipCompetitors?: boolean } = {},
 ): Promise<AutofillResult> {
   // Use the same bounded public-search provider as the professional scan.
   // Do not turn company-market results into evidence about the individual.
@@ -639,6 +641,7 @@ export async function runPublicSourceEnrichment(
   if (!result.ok) return result;
   const employer = usableCompany(result.company) ? result.company.trim()
     : usableCompany(hint.company || "") ? hint.company!.trim() : "";
+  if (options.skipCompetitors) return result;
   if (!employer || !result.sources.length) {
     return { ...result, competitiveLandscape: unavailableCompetitiveLandscape(employer, "company_unresolved") };
   }
