@@ -273,7 +273,10 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // When both a usable name and company are already supplied, start broad
     // discovery in parallel with LinkedIn footprint lookup instead of waiting
     // for footprint queries to finish first.
-    const earlyDiscoveryPromise = suppliedName && (usableCompany(suppliedCompany) || suppliedRole)
+    // The initial scan already has a trustworthy user-entered full name.
+    // Discover public source candidates alongside the LinkedIn footprint,
+    // instead of spending another sequential search round on the same name.
+    const earlyDiscoveryPromise = suppliedName && (options.quickResearch || usableCompany(suppliedCompany) || suppliedRole)
       ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 4 : 100).catch(() => ({
           hits: [] as Hit[], requests: 0, provider: "none" as const,
         }))
