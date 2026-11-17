@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-const source = (path: string) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+const source = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 describe("Scan runtime reliability", () => {
   it("never imports unavailable Node network sockets into the Cloudflare research reader", () => {
