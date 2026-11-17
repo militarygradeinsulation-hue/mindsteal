@@ -75,6 +75,22 @@ describe("Firecrawl and Lovable professional discovery", () => {
     for (const call of provider.search.mock.calls) expect(call.slice(1)).toEqual([ring, 10, true]);
   });
 
+  it("returns a bounded initial research pass without contaminating the full-depth cache", async () => {
+    provider.search.mockResolvedValue([
+      { url: "https://publisher.example.org/interviews/jane-boundary", title: "Jane Boundary interview" },
+    ]);
+    const first = await discoverProfessionalSources("Jane Boundary", "Example Works", state(), "", 4);
+    expect(first.requests).toBe(4);
+    expect(first.hits).toHaveLength(1);
+    const deep = await discoverProfessionalSources("Jane Boundary", "Example Works", state());
+    expect(deep.requests).toBe(22);
+    const footFirst = await discoverLinkedInFootprint("jane-boundary", state(), 2);
+    expect(footFirst.requests).toBe(2);
+    const footDeep = await discoverLinkedInFootprint("jane-boundary", state());
+    expect(footDeep.requests).toBe(6);
+    expect(provider.search).toHaveBeenCalledTimes(34);
+  });
+
   it("keeps the richest bounded body and provider provenance while discarding unsafe URLs", async () => {
     const markdown = "Retrieved professional history. ".repeat(720) + "\n## Education\nExample University";
     provider.search.mockResolvedValueOnce([
