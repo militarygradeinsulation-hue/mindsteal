@@ -61,7 +61,7 @@ export function eligibleDirectPage(input: string): string | null {
   } catch { return null; }
 }
 
-async function fetchPublicHtml(safe: string, fetcher: typeof fetch = fetch): Promise<string | null> {
+export async function fetchPublicHtml(safe: string, fetcher: typeof fetch = fetch): Promise<string | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
