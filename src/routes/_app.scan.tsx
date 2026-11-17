@@ -12,6 +12,7 @@ import { extractEvidence } from "@/lib/mindprint/extract";
 import { autofillTargetKey, mergeAutofillText, mergeAutomaticExpansions, mergeResearchSources, type AutofillText } from "@/lib/mindprint/source-refresh";
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
+import { isUsableScanExpansion, readyAutofillSources } from "@/lib/mindprint/scan-evidence-bridge";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
@@ -244,18 +245,16 @@ function Scan() {
       setProfileDraft(current => mergeAutofillText(current, foundProfile, sourceKey));
       setPostsDraft(current => mergeAutofillText(current,
         result.sources.some(source => source.kind === "linkedin_post") ? "" : result.posts.join("\n\n"), sourceKey));
-      const newSources = result.sources.filter(source => source.kind !== "linkedin" && source.excerpts.some(text => text.trim()))
-        .map(source => ({ type: source.kind as SourceType, name: source.title.slice(0, 80),
-          url: source.url, text: source.excerpts.join("\n\n"), auto: true }));
+      const newSources = readyAutofillSources(result.sources, result.graphEvidence);
       setExpansions(current => mergeAutomaticExpansions(current, newSources, targetChanged));
       lastSuccessfulAutofillTarget.current = sourceKey;
-      if (!result.sources.length) {
-        const message = "The URL was accepted, but no attributable public text was found. Add a verified name and company, retry, or save this URL for later research.";
+      if (!newSources.length && !foundProfile.trim() && !result.posts.length) {
+        const message = "Research found no attributable page or verified quote ready for analysis. Add a confirmed public source, retry with the employer, or save the URL for later.";
         setResearchLoadError(message);
         toast.info(message);
         return false;
       }
-      toast.success(result.sources.length + " source(s) found. Review them, then save the Mindprint.");
+      toast.success(newSources.length + " verified public text source(s) ready for Mindprint analysis.");
       return true;
     } catch (cause) {
       if (requestId !== researchRequestId.current) return false;
@@ -334,7 +333,8 @@ function Scan() {
   }
 
   const dup = duplicateOf(name, url, all);
-  const hasContent = !!(profile.trim() || posts.trim() || uploads.length || expansions.some((e) => e.text.trim()));
+  const readyExpansions = expansions.filter(isUsableScanExpansion);
+  const hasContent = !!(profile.trim() || posts.trim() || uploads.length || readyExpansions.length);
 
   async function onUpload(files: FileList | null) {
     if (!files) return;
@@ -371,7 +371,7 @@ function Scan() {
         : ADAPTERS[1].ingest({ text: profile, url }, ctx),
       postSources,
       ...uploads.map((u) => ADAPTERS[3].ingest({ text: u.text, name: u.name }, ctx)),
-      ...expansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url, observationType: e.auto ? "observed" : "user_provided" }, ctx)),
+      ...readyExpansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url, observationType: e.auto ? "observed" : "user_provided" }, ctx)),
     ];
     const msgs = results.map(r => r.message).filter(Boolean);
     const { selected: used, discovered, deferred } = selectScanDocuments(results, uploads.length, depth);
@@ -726,12 +726,13 @@ function Scan() {
              </div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
-            <p className="mt-3 text-xs text-fg-muted">{expansions.filter(x => x.text.trim()).length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
+            <p className="mt-3 text-xs text-fg-muted">{readyExpansions.length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
             <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || !hasContent} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
             </button>
-            {!hasContent && <p className="mt-2 text-xs text-amber">No readable text ready. Review and add a public source to produce an evidence-backed scan.</p>}
+            {!hasContent && <p className="mt-2 text-xs text-amber">No attributable page text or verified quotes ready. Run public research or add a reviewed source before analysis.</p>}
+            {readyExpansions.some(source => source.name.startsWith("Verified quoted excerpts:")) && <p className="mt-2 text-xs text-fg-muted">Some sources contain verified quotes rather than full pages. You can save them now; unsupported behavioral dimensions remain unassessed until more full text is available.</p>}
           </Panel>
 
           <Panel title="Batch scan queue" eyebrow="Upgrade">
