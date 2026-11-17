@@ -369,6 +369,7 @@ function Scan() {
     if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
     setRunning(true); setLog([]);
+    try {
     const ctx = { connected };
     const ingestedPosts = ADAPTERS[2].ingest({ text: posts }, ctx);
     const postSources = postsDraft.auto ? {
@@ -411,14 +412,9 @@ function Scan() {
       setStage(i); setLog((l) => [...l, lines[i] ?? ""]);
       await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 40 : 70));
     }
-    // A scan can run without the Autofill button. Fill in its exact-profile
-    // portrait before saving, without delaying analysis when a photo exists
-    // or when Autofill already checked this URL.
-    const discoveredPhoto = !photoUrl && !filled && /linkedin\.com\/in\//i.test(url)
-      ? await lookupPublicPhoto({ data: { url } }).then(result => result.ok ? result.photoUrl : null).catch(() => null)
-      : null;
-    const savedPortrait = photoUrl || discoveredPhoto;
-    if (discoveredPhoto) { setPhotoUrl(discoveredPhoto); setPhotoSource("linkedin_public"); }
+    // A headshot is optional. Do not make a finished person's evidence wait
+    // on an additional LinkedIn photo request at the final Save step.
+    const savedPortrait = photoUrl;
     let id: string;
     let companyLinked = false;
     const linkCompany = (s: AppState, scanId: string): AppState => {
@@ -473,6 +469,14 @@ function Scan() {
       return;
     }
     setTimeout(() => navigate({ to: "/mindprints/$id", params: { id }, search: { view: "brain" } }), 500);
+    } catch (cause) {
+      // A failed optional step must not strand the user on the analyzing screen.
+      // Preserve research inputs so a second attempt never needs a new scrape.
+      console.error("[mindprint scan] save pipeline failed",
+        cause instanceof Error ? cause.message.slice(0, 200) : "unknown");
+      setRunning(false);
+      toast.error("Mindprint could not be saved. Your source text is still here. Retry Analyze & Save.");
+    }
   }
 
   function addBatch() {
@@ -559,7 +563,7 @@ function Scan() {
           <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!inFlightResearch.current) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
-              <button className={cn(btnPrimary, "shrink-0")} type="button" onClick={() => void runAutofill(url, undefined, !!filled?.ok)} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating…" : filled?.ok ? "Sync & Research Again" : "Research Public Web"}</button>
+              <button className={cn(btnPrimary, "shrink-0")} type="button" onClick={() => void runAutofill(url, undefined, !!filled?.ok)} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? "Investigating…" : filled?.ok ? "Sync & Research Again (deep)" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -743,6 +747,7 @@ function Scan() {
              </div>
             <label className="eyebrow mb-1.5 mt-4 block">About me / my company (two-sided fit)</label>
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
+            {filled?.researchStats?.analysisStatus === "source_only" && <p className="mt-3 text-xs text-amber">First-pass sources are ready. Save this Mindprint now, or use Sync & Research Again (deep) to run longer AI analysis.</p>}
             <p className="mt-3 text-xs text-fg-muted">{readyExpansions.length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
             <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || !hasContent} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
