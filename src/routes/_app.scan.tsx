@@ -83,6 +83,7 @@ function Scan() {
   const retrieveCandidate = useServerFn(fetchPublicCandidateText);
   const lookupPublicPhoto = useServerFn(findLinkedInPhoto);
   const [filling, setFilling] = useState(false);
+  const [researchingCompetitors, setResearchingCompetitors] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoSource, setPhotoSource] = useState<"linkedin_public" | "uploaded" | null>(null);
@@ -346,6 +347,17 @@ function Scan() {
   }
 
   const researchCompetitors = useServerFn(researchCompanyCompetitors);
+  async function loadCompetitors() {
+    if (!usableCompany(company) || researchingCompetitors) return;
+    setResearchingCompetitors(true);
+    try {
+      const result = await researchCompetitors({ data: { company: company.trim() } });
+      setFilled(current => current ? { ...current, competitiveLandscape: result } : current);
+      toast.info(result.competitors.length + " corroborated competitor(s) found. You can now save the Mindprint.");
+    } catch {
+      toast.error("Competitor lookup did not complete. Person research remains ready to save.");
+    } finally { setResearchingCompetitors(false); }
+  }
   async function run() {
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
@@ -376,14 +388,12 @@ function Scan() {
     const msgs = results.map(r => r.message).filter(Boolean);
     const { selected: used, discovered, deferred } = selectScanDocuments(results, uploads.length, depth);
     if (!used.length) { setRunning(false); toast.error("No readable content. Add a source before analyzing."); return; }
-    // A manual scan bypasses Autofill. Research its supplied employer rather
-    // than silently saving a person with no company-market coverage.
+    // Person scan/save must never wait on optional competitor lookup:
+    // that endpoint makes several sequential public searches and can exceed
+    // the request lifetime. Operators can request it separately if needed.
     const companyName = company.trim();
     const competitiveLandscape = filled?.competitiveLandscape?.company.toLowerCase() === companyName.toLowerCase()
-      ? filled.competitiveLandscape
-      : usableCompany(companyName)
-        ? await researchCompetitors({ data: { company: companyName } }).catch(() => undefined)
-        : undefined;
+      ? filled.competitiveLandscape : undefined;
     const evidence = extractEvidence(used);
     const lines = [
       `${used.length} of ${discovered} readable text source(s) accepted${deferred ? ` (${deferred} deferred)` : ""}.`,
@@ -576,6 +586,13 @@ function Scan() {
                   <p className="text-sm font-medium text-fg">{url.trim() ? "This LinkedIn profile was not verified. Add the company or role and search again, or paste a professional statement below." : "Add the person's full name and company, or paste a professional statement below."}</p>
                   <p className="mt-1 text-xs text-fg-muted">A LinkedIn address alone may not expose readable professional writing.</p>
                 </>}
+                {usableCompany(company) && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <button type="button" className={cn(btnGhost, "min-h-9")} disabled={researchingCompetitors} onClick={() => void loadCompetitors()}>
+                    {researchingCompetitors ? "Finding competitors…" : "Find 3 competitors (optional)"}
+                  </button>
+                  <span className="text-fg-muted">Optional company research never blocks saving this person.</span>
+                  {filled.competitiveLandscape && <span className="text-amber">{filled.competitiveLandscape.competitors.length} corroborated competitor(s)</span>}
+                </div>}
                 {filled.graphEvidence && <div className="mt-3 rounded-lg border border-[#d39266]/30 bg-[#d39266]/5 p-3" aria-label="Source-verified research graph">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="text-sm text-fg">Verified research graph</strong>
