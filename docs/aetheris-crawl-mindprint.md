@@ -16,7 +16,7 @@ The built-in reader runs in production **without new settings**. If a separate A
 Mindprint keeps its search engine unchanged: Perplexity, with bounded Firecrawl search fallback, identifies potential public source URLs. For a selected public article, interview, biography or podcast page, its retrieval order is:
 
 1. Public reader (no Firecrawl credits).
-2. **Built-in Aetheris HTML reader**: no separate service, secret, API credits, or Lovable building credits. Uses a limited direct public HTTPS request with validated and pinned public DNS; it does not render JavaScript.
+2. **Built-in Aetheris HTML reader**: no separate service, secret, API credits, or Lovable building credits. Uses a limited direct public HTTPS request with Cloudflare outbound-network restrictions and application-side public-host checks; it does not render JavaScript.
 3. **Aetheris Crawl (hosted)** `POST /v1/scrape` with `{ "url": "...", "force": false, "include_html": false }`.
 4. Paid Firecrawl keys, as already configured.
 5. Scrape.do, as already configured.
