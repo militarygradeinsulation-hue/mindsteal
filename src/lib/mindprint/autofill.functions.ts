@@ -44,7 +44,7 @@ export type AutofillResult = {
   candidates?: SearchCandidate[];
   /** Source-verified extracted facts. Runs beside, not instead of, Mindprint synthesis. */
   graphEvidence?: ResearchGraphResult;
-  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; cacheHits?: number; cacheWrites?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; analysisStatus?: "complete" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
+  researchStats?: { discovered: number; attributed: number; forReview: number; analyzed: number; queries: number; autoAdded?: number; excluded?: number; retrieved?: number; inaccessible?: number; attempted?: number; searchExcerpts?: number; cacheHits?: number; cacheWrites?: number; extractorConfigured?: boolean; providerSummary?: ReturnType<typeof publicResearchProviderSummary>; analysisStatus?: "complete" | "source_only" | "no_full_pages" | "not_configured" | "credits_exhausted" | "rate_limited" | "failed"; };
   /** Public headshot from the exact LinkedIn profile, when LinkedIn exposes one. */
   photoUrl: string | null;
   /** The employer and source-linked competitors are researched separately from the person. */
@@ -210,7 +210,7 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
     // Return verified person sources before the optional multi-query
     // competitor search. The UI has a separate endpoint for company research.
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -229,7 +229,7 @@ export const autofillFromLinkedIn = createServerFn({ method: "POST" })
 export type SavedSearchPreview = { url: string; title: string; excerpt: string };
 
 /** Server-only source enrichment shared with the public self-scan funnel. */
-async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string; role?: string } = {}, providerState?: PublicResearchProviderState, options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[] } = {}): Promise<AutofillResult> {
+async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; company?: string; role?: string } = {}, providerState?: PublicResearchProviderState, options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[]; quickResearch?: boolean } = {}): Promise<AutofillResult> {
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
     // Persistent public-source cache is used only for unlocked workspaces.
@@ -274,7 +274,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // discovery in parallel with LinkedIn footprint lookup instead of waiting
     // for footprint queries to finish first.
     const earlyDiscoveryPromise = suppliedName && (usableCompany(suppliedCompany) || suppliedRole)
-      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole).catch(() => ({
+      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 4 : 100).catch(() => ({
           hits: [] as Hit[], requests: 0, provider: "none" as const,
         }))
       : null;
@@ -287,7 +287,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // Paid enrichment is opt-in only (LINKEDIN_PROFILE_ENRICHMENT=on).
       profileReadEnabled ? retrievePublicResearchPage(data.url, ring)
         : Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
-      slug ? discoverLinkedInFootprint(slug, ring).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
+      slug ? discoverLinkedInFootprint(slug, ring, options.quickResearch ? 2 : 100).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);
     let identityQueries = footprint.requests;
@@ -382,7 +382,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // the parallel discovery promise when name+company were supplied upfront).
     const discovery = earlyDiscoveryPromise
       ? await earlyDiscoveryPromise
-      : await discoverProfessionalSources(person, company, ring, titleResolvedRole).catch(() => ({
+      : await discoverProfessionalSources(person, company, ring, titleResolvedRole, options.quickResearch ? 4 : 100).catch(() => ({
           hits: [], requests: 0, provider: "none" as const,
         }));
     const exactListing = exactIdentityHit ??
@@ -451,7 +451,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         // is a search/identity seed, not a page-read attempt. Previously it
         // silently consumed one of 20 retrieval slots and counted as failed.
         (!profileReadEnabled || !(slug && linkedInProfileSlug(pageUrl) === slug)),
-      budget: 12, maxDocs: 22, concurrency: 5,
+      budget: options.quickResearch ? 4 : 12, maxDocs: 22, concurrency: options.quickResearch ? 4 : 5,
     });
     const candidates: SearchCandidate[] = triage.review
       .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))
@@ -527,7 +527,11 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       url: doc.url, title: doc.title, text: doc.text, evidenceClass: doc.evidenceClass,
     })));
 
-    if (!docs.length || !aiKey || !fullPageEvidence.length) return concise(!aiKey ? "not_configured" : "no_full_pages");
+    // First pass is source-first and bounded. A full dossier can be requested
+    // explicitly via Sync & Research Again; it must not hold the first usable
+    // Mindprint behind a long AI stream or optional competitor searches.
+    if (options.quickResearch && fullPageEvidence.length) return concise("source_only");
+    if (!docs.length || !aiKey || !fullPageEvidence.length) return concise(!fullPageEvidence.length ? "no_full_pages" : "not_configured");
 
     try {
       const t1 = Date.now();
@@ -632,7 +636,7 @@ export async function runPublicSourceEnrichment(
   inputUrl: string,
   hint: { name?: string; company?: string; role?: string } = {},
   providerState?: PublicResearchProviderState,
-  options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[]; skipCompetitors?: boolean } = {},
+  options: { forceRefresh?: boolean; savedPreviews?: SavedSearchPreview[]; skipCompetitors?: boolean; quickResearch?: boolean } = {},
 ): Promise<AutofillResult> {
   // Use the same bounded public-search provider as the professional scan.
   // Do not turn company-market results into evidence about the individual.
