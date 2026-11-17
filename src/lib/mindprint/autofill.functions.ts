@@ -602,9 +602,14 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         // The research graph is built from the identity-checked retrieved
         // page corpus. AI may omit a page from its limited synthesis output,
         // or mark a true interview "irrelevant" despite triage attribution.
-        // Keep those source pages available to the Scan form and evidence
-        // ledger; only preview-only results remain non-behavioral context.
-        if (irrelevant.has(index) && attributed.evidenceClass !== "page") continue;
+        // Keep only pages with an independently verified source quote if
+        // the AI flags them as irrelevant. This resolves the graph-vs-form
+        // mismatch without overriding a negative identity judgment for pages
+        // that have no matching quoted evidence.
+        if (irrelevant.has(index) &&
+          (attributed.evidenceClass !== "page" ||
+            !graphEvidence.facts.some(fact => fact.sourceUrl === attributed.url)))
+          continue;
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
