@@ -79,11 +79,11 @@ const footprintCache = new Map<string, { time: number; hits: PublicResearchHit[]
 
 
 export async function discoverLinkedInFootprint(
-  slug: string, state: PublicResearchProviderState,
+  slug: string, state: PublicResearchProviderState, maxQueries = 100,
 ): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
-  const queries = linkedInFootprintQueries(slug);
+  const queries = linkedInFootprintQueries(slug).slice(0, Math.max(1, maxQueries));
   if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
-  const cacheKey = slug.toLowerCase().trim();
+  const cacheKey = slug.toLowerCase().trim() + "|" + maxQueries;
   const saved = footprintCache.get(cacheKey);
   if (saved && Date.now() - saved.time < 10 * 60 * 1000) {
     return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };
@@ -121,11 +121,12 @@ export async function discoverLinkedInFootprint(
 /** Keep every professional research lane on the shared Firecrawl/Lovable
  * credential chain. Search finds candidates; triage retrieves relevant pages. */
 export async function discoverProfessionalSources(
-  name: string, company: string, state: PublicResearchProviderState, title = "",
+  name: string, company: string, state: PublicResearchProviderState, title = "", maxQueries = 100,
 ): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
-  const queries = [...discoveryQueries(name, company), ...titleQueries(name, company, title)];
+  const queries = [...discoveryQueries(name, company), ...titleQueries(name, company, title)]
+    .slice(0, Math.max(1, maxQueries));
   if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
-  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim();
+  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim() + "|" + maxQueries;
   const saved = cache.get(cacheKey);
   if (saved && Date.now() - saved.time < 15 * 60 * 1000) {
     return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };
