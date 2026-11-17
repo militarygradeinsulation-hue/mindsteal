@@ -599,7 +599,12 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // Keep every corroborated source even when AI source selection omits it.
       // Each fallback is literal retrieved text with its attribution label.
       for (const [index, attributed] of attributedSources.entries()) {
-        if (irrelevant.has(index)) continue;
+        // The research graph is built from the identity-checked retrieved
+        // page corpus. AI may omit a page from its limited synthesis output,
+        // or mark a true interview "irrelevant" despite triage attribution.
+        // Keep those source pages available to the Scan form and evidence
+        // ledger; only preview-only results remain non-behavioral context.
+        if (irrelevant.has(index) && attributed.evidenceClass !== "page") continue;
         if (!sources.some(src => src.url === attributed.url)) sources.push(attributed);
       }
       if (!sources.length) return concise();
