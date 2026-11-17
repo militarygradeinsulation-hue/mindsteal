@@ -1,17 +1,12 @@
 /**
- * First-party fallback adapted from Aetheris Website's internal crawler.
+ * Server-only direct HTML fallback for Mindprint public research.
  *
- * Unlike the optional Chromium/Aetheris Crawl service, this reads ordinary
- * server-rendered HTML. It needs no separate worker, URL or API key. All
- * responses remain untrusted text until Mindprint's existing attribution and
- * evidence checks accept them.
- *
- * Public DNS is validated inside the TLS socket's lookup callback, pinning
- * the approved address for the connection. Redirects are NEVER followed.
+ * Lovable's Nitro deployment targets Cloudflare workers. Node's https/dns/net
+ * socket modules are not supported there; use the runtime-standard fetch API.
+ * This reader never runs a crawler over unknown links or bypasses authentication.
+ * Retrieved text remains untrusted until Mindprint verifies the person's identity
+ * and extracts source-backed evidence.
  */
-import { lookup } from "node:dns";
-import { request } from "node:https";
-import { isIP } from "node:net";
 import { publicReaderEligible } from "./public-reader.server";
 import { publicResearchUrl } from "./research-attribution";
 import { htmlToReadableText } from "./scrapedo-reader.server";
@@ -21,9 +16,11 @@ const MAX_HTML_BYTES = 400_000;
 const TIMEOUT_MS = 5_500;
 const DISALLOWED_HOST_SUFFIX = /\.(?:local|localhost|internal|test|invalid|onion)$/i;
 
+/** Defensive literal-address classification; direct reads never accept IP hosts. */
 export function isPublicAddress(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a, b, c] = ip.split(".").map(Number);
+  const parts = ip.split(".");
+  if (parts.length === 4 && parts.every(p => /^\d{1,3}$/.test(p) && Number(p) <= 255)) {
+    const [a, b, c] = parts.map(Number);
     if ([0, 10, 127].includes(a) || a >= 224) return false;
     if (a === 100 && b >= 64 && b <= 127) return false;
     if (a === 169 && b === 254) return false;
@@ -33,9 +30,7 @@ export function isPublicAddress(ip: string): boolean {
     if (a === 203 && b === 0 && c === 113) return false;
     return true;
   }
-  if (isIP(ip) === 6) {
-    // Permit ordinary global-unicast only: block ULA, IPv4 mapped, local,
-    // link local, documentation and NAT64 networks.
+  if (ip.includes(":")) {
     return /^[23][0-9a-f]{0,3}:/i.test(ip) &&
       !ip.toLowerCase().startsWith("2001:db8:") &&
       !ip.toLowerCase().startsWith("64:ff9b:");
@@ -43,6 +38,11 @@ export function isPublicAddress(ip: string): boolean {
   return false;
 }
 
+/**
+ * Browser/browser-worker redirects, private addresses, token-bearing URLs,
+ * credentials and user-controlled ports are never forwarded to this reader.
+ * Cloudflare's outbound fetch layer additionally blocks private-network egress.
+ */
 export function eligibleDirectPage(input: string): string | null {
   if (!publicReaderEligible(input)) return null;
   const safe = publicResearchUrl(input);
@@ -51,73 +51,57 @@ export function eligibleDirectPage(input: string): string | null {
     const target = new URL(safe);
     const host = target.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
     if (target.protocol !== "https:" || target.port || target.username || target.password ||
-        !host.includes(".") || isIP(host) || DISALLOWED_HOST_SUFFIX.test(host) ||
-        host === "metadata.google.internal" || host === "host.docker.internal")
+        !host.includes(".") || /^\d+(?:\.\d+)*$/.test(host) || host.includes(":") ||
+        DISALLOWED_HOST_SUFFIX.test(host) ||
+        host === "metadata.google.internal" || host === "host.docker.internal" ||
+        [...target.searchParams.keys()].some(key =>
+          /(?:token|auth|secret|session|signature|api[_-]?key|access[_-]?key)/i.test(key)))
       return null;
     return safe;
   } catch { return null; }
 }
 
-async function fetchPublicHtml(safe: string): Promise<string | null> {
-  const url = new URL(safe);
-  return new Promise(resolve => {
-    let finished = false;
-    const settle = (value: string | null) => {
-      if (finished) return;
-      finished = true;
-      resolve(value);
-    };
-    const req = request(url, {
+async function fetchPublicHtml(safe: string, fetcher: typeof fetch = fetch): Promise<string | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetcher(safe, {
       method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
       headers: {
         Accept: "text/html,text/plain,application/xhtml+xml",
         "Accept-Encoding": "identity",
-        "User-Agent": "AetherisMindprintResearch/1.0 (+public-page-reader)",
       },
-      // DNS validation and connect happen together. Never validate one IP and
-      // then let a second resolver choose a private IP on the actual request.
-      autoSelectFamily: false,
-      lookup: ((hostname: string, _options: unknown, callback: unknown) => {
-        // The lookup is pinned for this socket; auto family selection is off.
-        const done = callback as (error: NodeJS.ErrnoException | null, address: string, family: number) => void;
-        lookup(hostname, { all: true }, (error, addresses) => {
-          if (error || !addresses.length || addresses.some(entry => !isPublicAddress(entry.address))) {
-            done(error || Object.assign(new Error("Non-public destination blocked"), { code: "EACCES" }), "", 4);
-            return;
-          }
-          const chosen = addresses[0];
-          done(null, chosen.address, chosen.family);
-        });
-      }) as typeof lookup,
-    }, response => {
-      const status = response.statusCode ?? 0;
-      const type = String(response.headers["content-type"] ?? "").toLowerCase();
-      const encoding = String(response.headers["content-encoding"] ?? "identity").toLowerCase();
-      if (status !== 200 || (type && !/^(?:text\/(?:html|plain)|application\/xhtml\+xml)/.test(type)) ||
-          !["identity", ""].includes(encoding)) {
-        response.resume();
-        settle(null);
-        return;
-      }
-      const chunks: Buffer[] = [];
-      let size = 0;
-      response.on("data", (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > MAX_HTML_BYTES) {
-          response.destroy();
-          settle(null);
-        } else chunks.push(chunk);
-      });
-      response.on("end", () => settle(Buffer.concat(chunks).toString("utf8")));
-      response.on("error", () => settle(null));
     });
-    // A socket timeout alone does not cover a stalled DNS lookup. Apply a
-    // full request deadline, including DNS and TLS negotiation.
-    const watchdog = setTimeout(() => req.destroy(new Error("Timed out")), TIMEOUT_MS);
-    req.on("close", () => clearTimeout(watchdog));
-    req.on("error", () => settle(null));
-    req.end();
-  });
+    const type = (response.headers.get("content-type") ?? "").toLowerCase();
+    const sizeHeader = Number(response.headers.get("content-length") || 0);
+    if (response.status !== 200 ||
+        (type && !/^(?:text\/(?:html|plain)|application\/xhtml\+xml)/.test(type)) ||
+        (sizeHeader > MAX_HTML_BYTES)) return null;
+
+    const stream = response.body;
+    if (!stream) return null;
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let text = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_HTML_BYTES) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export async function readWithAetherisInternal(
