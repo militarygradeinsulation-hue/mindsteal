@@ -135,7 +135,13 @@ Fill EVERY field you can support from the sources:
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
 
 HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered source it cites. Never invent facts; use "" or [] when unknown. Never infer or mention health, mental-health diagnoses, religion, politics, ethnicity, sexual orientation, family, or other sensitive traits. Keep the whole response under 5000 words.`;
+  // Deep analysis is optional. Bound the entire model stream so a stalled
+  // gateway cannot leave the person scanner spinning indefinitely.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 25000);
+  try {
   const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+    signal: abort.signal,
     method: "POST",
     headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
     body: JSON.stringify({
@@ -151,6 +157,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
     throw new Error(r.status === 402 ? "AI credits are used up. Add credits in Settings → Plans & credits." : r.status === 429 ? "Too many requests right now. Try again in a minute." : `AI analysis failed (${r.status}).`);
   }
   return normalizeDossierResponse(await readDossierResponse(r), docs.length) as Raw;
+  } finally { clearTimeout(timer); }
 }
 
 /** Research a known professional even when no LinkedIn URL exists. */
