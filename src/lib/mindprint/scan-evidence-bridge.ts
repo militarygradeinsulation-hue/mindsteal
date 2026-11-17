@@ -28,14 +28,19 @@ export function isUsableScanExpansion(
   // Older sessions could retain these automatic preview records. They still
   // must not make the analysis button clickable or enter the evidence model.
   return Boolean(source.text.trim()) &&
-    !(source.auto && /^Search result corroboration:/i.test(source.name.trim()));
+    !/^Search result corroboration:/i.test(source.name.trim());
 }
 
 function publicHttps(input: string): string | null {
   const url = publicResearchUrl(input);
   if (!url) return null;
-  try { return new URL(url).protocol === "https:" ? url : null; }
-  catch { return null; }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" ||
+      [...parsed.searchParams.keys()].some(key => /^(?:token|auth|key|secret|session|signature|code|access_token)$/i.test(key)))
+      return null;
+    return url;
+  } catch { return null; }
 }
 
 function sourceTypeFromUrl(url: string): SourceType {
