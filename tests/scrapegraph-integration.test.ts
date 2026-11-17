@@ -33,6 +33,16 @@ describe("additive ScrapeGraphAI integration", () => {
     expect(detail).toContain("<ResearchGraphPanel graph={mp.researchGraph} />");
   });
 
+  it("connects source-verified graph quotes to the actual scan readiness and save inputs", () => {
+    const scan = src("src/routes/_app.scan.tsx");
+    const autofill = src("src/lib/mindprint/autofill.functions.ts");
+    expect(scan).toContain("readyAutofillSources(result.sources, result.graphEvidence)");
+    expect(scan).toContain("const readyExpansions = expansions.filter(isUsableScanExpansion)");
+    expect(scan).toContain("readyExpansions.map((e) => ADAPTERS[6].ingest");
+    expect(scan).toContain('disabled={running || !hasContent}');
+    expect(autofill).toContain('attributed.evidenceClass !== "page"');
+  });
+
   it("keeps the external Python worker strictly optional and local", () => {
     const bridge = src("src/lib/mindprint/scrapegraph-bridge.server.ts");
     const python = src("tools/scrapegraphai_worker.py");
