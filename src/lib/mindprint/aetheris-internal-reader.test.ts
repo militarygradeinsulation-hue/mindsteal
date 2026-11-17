@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { eligibleDirectPage, isPublicAddress, readWithAetherisInternal } from "./aetheris-internal-reader.server";
+import { eligibleDirectPage, isPublicAddress, readWithAetherisInternal, fetchPublicHtml } from "./aetheris-internal-reader.server";
 
 const page = "https://publisher.example.org/interview";
 const html = '<html><head><title>Professional Interview</title></head><body><nav>Subscribe</nav><main><article><h1>Professional Interview</h1><p>' +
@@ -44,6 +44,30 @@ describe("Aetheris secure built-in public reader", () => {
     expect(await readWithAetherisInternal("https://10.0.0.1/page", network)).toBeNull();
     expect(network).toHaveBeenCalledOnce();
   });
+  it("fetches real public HTML with Cloudflare-compatible fetch and never follows redirects", async () => {
+    const request = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(init?.method).toBe("GET");
+      expect(init?.redirect).toBe("manual");
+      expect(init?.signal).toBeDefined();
+      return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    });
+    const result = await fetchPublicHtml(page, request as typeof fetch);
+    expect(result).toContain("Professional Interview");
+    expect(request).toHaveBeenCalledOnce();
+    const redirected = vi.fn(async () =>
+      new Response(null, { status: 302, headers: { Location: "https://private.internal/" } }));
+    expect(await fetchPublicHtml(page, redirected as typeof fetch)).toBeNull();
+    expect(redirected).toHaveBeenCalledOnce();
+  });
+
+  it("rejects oversized streamed bodies and non-HTML content without importing Node sockets", async () => {
+    const oversized = vi.fn(async () =>
+      new Response("x".repeat(420000), { headers: { "content-type": "text/html" } }));
+    expect(await fetchPublicHtml(page, oversized as typeof fetch)).toBeNull();
+    const json = vi.fn(async () => Response.json({ text: "not a page" }));
+    expect(await fetchPublicHtml(page, json as typeof fetch)).toBeNull();
+  });
+
   it("does not promote oversized or empty provider responses", async () => {
     expect(await readWithAetherisInternal(page, async () => "x".repeat(410000))).toBeNull();
     expect(await readWithAetherisInternal(page, async () => null)).toBeNull();
