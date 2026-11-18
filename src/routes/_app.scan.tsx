@@ -267,6 +267,9 @@ function Scan() {
           if (requestId !== researchRequestId.current) return false;
           if (deep.ok) {
             const merged = mergeAutofillResearch(result, deep);
+            if (merged === result) {
+              toast.warning("Extended sources did not match the same verified person; they were not added.");
+            } else {
             setFilled(merged);
             if (deep.name) setName(deep.name);
             if (deep.role) setRole(deep.role);
@@ -285,6 +288,7 @@ function Scan() {
             setExpansions(current => mergeAutomaticExpansions(current, extra, false));
             totalReady = readyAutofillSources(merged.sources, merged.graphEvidence).length;
             hasProfileOrPosts ||= !!(deepProfile || deep.posts.length);
+            }
           } else {
             toast.info("Extended research was unavailable. The first verified sources remain ready; the report will disclose missing evidence.");
           }
