@@ -206,6 +206,8 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     company: z.string().trim().max(120).optional().default(""),
     role: z.string().trim().max(120).optional().default(""),
     forceRefresh: z.boolean().optional().default(false),
+    /** Explicit second stage after the bounded first research pass. */
+    deepResearch: z.boolean().optional().default(false),
     savedPreviews: z.array(z.object({
       url: z.string().trim().max(700),
       title: z.string().trim().max(180),
@@ -217,7 +219,7 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
     // Return verified person sources before the optional multi-query
     // competitor search. The UI has a separate endpoint for company research.
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })

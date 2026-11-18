@@ -14,7 +14,7 @@ describe("Scan runtime reliability", () => {
 
   it("returns first-pass person sources without waiting on company competitors or deep AI", () => {
     const autofill = source("src/lib/mindprint/autofill.functions.ts");
-    expect(autofill).toContain("skipCompetitors: true, quickResearch: !data.forceRefresh");
+    expect(autofill).toContain("skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch");
     expect(autofill).toContain('return concise("source_only")');
     expect(autofill).toContain("if (options.skipCompetitors) return result");
     expect(autofill).toContain("options.quickResearch ? 4 : 12");
@@ -30,5 +30,9 @@ describe("Scan runtime reliability", () => {
     expect(part).not.toContain("await lookupPublicPhoto(");
     expect(scan).toContain("Find 3 competitors (optional)");
     expect(scan).toContain("Sync & Research Again (deep)");
+    expect(scan).toContain('depth !== "Quick Scan" && !forceRefresh');
+    expect(scan).toContain('deepResearch: true');
+    expect(scan).toContain('mergeAutofillResearch(result, deep)');
+    expect(scan).toContain('disabled={running || filling || !hasContent}');
   });
 });
