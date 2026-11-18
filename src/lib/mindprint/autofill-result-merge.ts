@@ -13,7 +13,7 @@ export function mergeAutofillResearch(first: AutofillResult, next: AutofillResul
 
   const sources: AutofillSource[] = [];
   for (const source of [...first.sources, ...next.sources]) {
-    const index = sources.findIndex(saved => saved.kind === source.kind && samePublicUrl(saved.url, source.url));
+    const index = sources.findIndex(saved => samePublicUrl(saved.url, source.url));
     if (index < 0) { sources.push(source); continue; }
     const earlier = sources[index];
     const laterPage = source.evidenceClass === "page";
