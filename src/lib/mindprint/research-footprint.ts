@@ -1,4 +1,5 @@
-import type { Mindprint } from "./types";
+import type { Mindprint, SourceType } from "./types";
+import { isResearchSearchPreview } from "./research-source-provenance";
 
 /** The report's source universe includes saved text, cited research pages,
  * and profile/platform pointers. Those are DIFFERENT evidence strengths.
@@ -29,27 +30,38 @@ const normalized = (value: string): string => {
     return "https://" + host + url.pathname.replace(/\/+$/, "") + url.search;
   } catch { return ""; }
 };
-export function professionalFootprintChannel(urlValue: string, title: string): FootprintChannel {
+export function professionalFootprintChannel(
+  urlValue: string, title: string, sourceType?: SourceType,
+): FootprintChannel {
   const url = normalized(urlValue).toLowerCase(), label = title.toLowerCase();
-  if (/linkedin\.com\/in\//.test(url)) return "LinkedIn profile";
-  if (/linkedin\.com\/posts\/|linkedin\.com\/feed\/update\/|\bx\.com\/[^/]+\/status\//.test(url))
+  // Provider and exact URL identities outrank generic titles such as "Research
+  // about Jane"; the old title regex classified those as book publications.
+  if (/linkedin\.com\/in\//.test(url) || ["linkedin_manual", "linkedin_connector", "profile_export"].includes(sourceType || ""))
+    return "LinkedIn profile";
+  if (sourceType === "linkedin_post" || sourceType === "x_post" ||
+    /linkedin\.com\/posts\/|linkedin\.com\/feed\/update\/|\bx\.com\/[^/]+\/status\//.test(url))
     return "Professional posts";
-  if (/\b(university|college|alumni|commencement|academy|school)\b/.test(label) ||
-      /\/alumni\/|\/education\/|\.edu\//.test(url)) return "Education & alumni";
-  if (/podcast|spotify\.com|podchaser\.com|mixergy\.com|podcasts\.apple\.com|\/episode\//.test(url + " " + label))
+  if (sourceType === "podcast_transcript" ||
+    /podcast|spotify\.com|podchaser\.com|mixergy\.com|podcasts\.apple\.com|\/episode\//.test(url + " " + label))
     return "Podcasts & interviews";
-  if (/youtube\.com|youtu\.be|vimeo\.com|webinar|keynote|conference|speaker|talks?\b|panel\b/.test(url + " " + label))
+  if (sourceType === "video_transcript" ||
+    /youtube\.com|youtu\.be|vimeo\.com|webinar|keynote|conference|speaker|talks?\b|panel\b/.test(url + " " + label))
     return "Video & talks";
+  if (/\/alumni\/|\/education\/|\.edu\/|(?:university|college|alumni|commencement|academy|school)\b/.test(url + " " + label))
+    return "Education & alumni";
   if (/github\.com|gitlab\.com|stackoverflow\.com/.test(url)) return "Developer & technical";
   if (/substack\.com|medium\.com|newsletter|\/blog\//.test(url + " " + label))
     return "Newsletters & blogs";
   if (/instagram\.com|tiktok\.com|facebook\.com|twitter\.com|x\.com/.test(url))
     return "Social platforms";
-  if (/\b(book|publication|author|paper|research)\b/.test(label)) return "Books & publications";
-  if (/\b(news|press|article|story|interview|media|feature)\b/.test(label) ||
-      /\/news\/|\/press\/|\/articles?\//.test(url)) return "News & articles";
-  if (/\b(company|acquisition|business|training|course|workshop|product|shop|store|team|leadership|venture)\b/.test(label) ||
-      /\/training\/|\/company\/|\/team\//.test(url)) return "Company & training";
+  if (/\/(?:books?|publications?|whitepapers?|papers?)\/|(?:^|\W)(?:book|books|publication|publications|author biography|journal paper|whitepaper)(?:\W|$)/.test(url + " " + label))
+    return "Books & publications";
+  if (sourceType === "article" ||
+    /\b(news|press|article|story|interview|media|feature)\b|\/news\/|\/press\/|\/articles?\//.test(url + " " + label))
+    return "News & articles";
+  if (sourceType === "company_bio" ||
+    /\b(company|acquisition|business|training|course|workshop|product|shop|store|team|leadership|venture)\b|\/training\/|\/company\/|\/team\//.test(url + " " + label))
+    return "Company & training";
   return "Other professional web";
 }
 
@@ -83,16 +95,40 @@ export function mindprintResearchFootprint(mp: Mindprint): {
       channel: professionalFootprintChannel(url,cited.title || ""),
       state: "cited_page", textCharacters: 0, evidenceCount: 0 });
   }
+  // Pages mentioned in validated research quotes and supported dossier
+  // history must appear in the source register even if their full body was
+  // not retained in this particular report. Count them as cited references,
+  // not captured texts or independently retrieved publisher pages.
+  for (const fact of mp.researchGraph?.facts ?? []) {
+    if (fact.basis !== "source_quote" || !fact.quote.trim()) continue;
+    const url = normalized(fact.sourceUrl);
+    if (!url || records.has(url)) continue;
+    records.set(url, { url, title: fact.sourceTitle || url,
+      channel: professionalFootprintChannel(url, fact.sourceTitle || ""),
+      state: "cited_page", textCharacters: 0, evidenceCount: 0 });
+  }
+  for (const row of [...(mp.dossier?.career ?? []), ...(mp.dossier?.education ?? []),
+    ...(mp.dossier?.businesses ?? [])]) {
+    const url = normalized(row.sourceUrl);
+    if (!url || records.has(url)) continue;
+    records.set(url, { url, title: new URL(url).hostname,
+      channel: professionalFootprintChannel(url, ""), state: "cited_page",
+      textCharacters: 0, evidenceCount: 0 });
+  }
   const count = new Map<string, number>();
   for (const evidence of mp.evidence) count.set(evidence.sourceId, (count.get(evidence.sourceId) || 0) + 1);
   // Preserve unique source records even if the same canonical URL was supplied
   // manually and independently retrieved. The composite key reflects origin.
   for (const source of mp.sources) {
+    // Search descriptions were never retrieved publisher pages. A historical
+    // preview can remain in the vault for identity review without inflating
+    // the displayed "captured" total or occupying a false publication lane.
+    if (source.observationType === "inferred" || isResearchSearchPreview(source) || !source.text?.trim()) continue;
     const url = normalized(source.url || "");
     if (!url) continue;
     const key = url + "|" + source.observationType + "|" + source.type;
     records.set(key, {
-      url, title: source.name, channel: professionalFootprintChannel(url,source.name),
+      url, title: source.name, channel: professionalFootprintChannel(url, source.name, source.type),
       state: "saved_text", provenance: source.observationType,
       textCharacters: source.text?.length || 0,
       evidenceCount: count.get(source.id) || 0,
