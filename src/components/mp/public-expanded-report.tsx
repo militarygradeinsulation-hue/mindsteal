@@ -93,13 +93,13 @@ export function DeepMindprintReport({data}:{data:DeepMindprintData}){
     </div>}
     <div className="mt-5 grid gap-4">
     {tab==="Overview"&&<>
-      <Section title="Executive intelligence readout" note="Evidence-based interpretations; validate working preferences with the person">
+      {Boolean(data.summary.length)&&<Section title="Executive intelligence readout" note="Evidence-based interpretations; validate working preferences with the person">
         {data.summary.length?<ol className="space-y-2">{data.summary.map((x,i)=><li key={i} className="flex gap-3 rounded border border-[#4d382b] bg-black/25 p-3 text-sm leading-6">
           <span className="font-mono text-[#e7aa78]">{String(i+1).padStart(2,"0")}</span>{x}
         </li>)}</ol>:<p className="text-sm text-white/65">No reliable summary yet; the available source text was insufficient.</p>}
-      </Section>
-      <Section title="Six-lens intelligence map" note="Each lens contains only themes supported in the sample">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{lenses.map(([name,count,detail],i)=><div key={name} className="rounded-lg border border-[#60432f] bg-black/30 p-4">
+      </Section>}
+      {Boolean(lenses.some(([,count])=>count>0))&&<Section title="Six-lens intelligence map" note="Each lens contains only themes supported in the sample">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{lenses.filter(([,count])=>count>0).map(([name,count,detail],i)=><div key={name} className="rounded-lg border border-[#60432f] bg-black/30 p-4">
           <span className="font-mono text-xs text-[#e0a777]">{String(i+1).padStart(2,"0")}</span>
           <strong className="mt-2 block">{name}</strong>
           <p className="mt-2 min-h-12 text-sm leading-6 text-white/70">{count?detail:"Not established from this sample"}</p>
@@ -107,19 +107,19 @@ export function DeepMindprintReport({data}:{data:DeepMindprintData}){
             {count} supported dimensions <CheckCircle2 className={"size-4 "+(count?"text-[#e0a777]":"text-white/30")}/>
           </div>
         </div>)}</div>
-      </Section>
-      <Section title="Where their words concentrate" note="Signal counts from actual writing, not personality or competency ratings">
-        {data.evidence.categories.length?<div className="grid gap-3 sm:grid-cols-2">{data.evidence.categories.map(c=><div key={c.category}>
+      </Section>}
+      {Boolean(data.evidence.categories.some(c=>c.count>0))&&<Section title="Where their words concentrate" note="Signal counts from actual writing, not personality or competency ratings">
+        {data.evidence.categories.length?<div className="grid gap-3 sm:grid-cols-2">{data.evidence.categories.filter(c=>c.count>0).map(c=><div key={c.category}>
           <div className="flex justify-between text-xs capitalize"><span>{c.category}</span><span className="text-white/60">{c.count} signals</span></div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#554034]">
             <div className="h-full rounded-full bg-[#d8a079]" style={{width:(c.count/catMax*100)+"%"}}/>
           </div>
         </div>)}</div>:<p className="text-sm text-white/65">No source-backed categories detected.</p>}
-      </Section>
-      <Section title="Thinking signals"><InsightCards items={data.thinking}/></Section>
+      </Section>}
+      {Boolean(data.thinking.length)&&<Section title="Thinking signals"><InsightCards items={data.thinking}/></Section>}
     </>}
     {tab==="Communication"&&<>
-      <Section title="Communication architecture" note="Relative balance in sampled writing. No fixed trait is inferred.">
+      {Boolean(data.spectrum.length)&&<Section title="Communication architecture" note="Relative balance in sampled writing. No fixed trait is inferred.">
         {data.spectrum.length?<div className="space-y-5">{data.spectrum.map(s=><div key={s.label}>
           <div className="flex justify-between gap-2 text-xs font-semibold"><span>{s.left}</span><span>{s.right}</span></div>
           <div role="img" aria-label={s.label+" sample position "+s.position+" out of 100"}
@@ -130,8 +130,8 @@ export function DeepMindprintReport({data}:{data:DeepMindprintData}){
           <p className="mt-2 text-xs leading-6 text-white/70">{s.finding} · {s.evidenceCount} supporting / {s.contraryCount} contrasting samples</p>
           <QuoteEvidence items={s.citations}/>
         </div>)}</div>:<p className="text-sm text-white/65">Need additional attributable language for the communication spectrum.</p>}
-      </Section>
-      <Section title="Language fingerprint" note="Statistics describe the submitted sentences only">
+      </Section>}
+      {Boolean(data.language)&&<Section title="Language fingerprint" note="Statistics describe the submitted sentences only">
         {data.language?<><p className="text-sm leading-6 text-white/75">{data.language.framing}</p>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
@@ -146,25 +146,25 @@ export function DeepMindprintReport({data}:{data:DeepMindprintData}){
           <p className="mt-3 text-xs text-white/65">Reading style: {data.language.readingComplexity}. Questions occur in {data.language.questionRate}% of sampled sentences.</p>
           <div className="mt-4 flex flex-wrap gap-2">{data.language.recurringWords.map(w=><span key={w.term} className="rounded-full border border-[#634831] px-3 py-1 text-xs">{w.term} <b className="text-[#efba8e]">{w.count}</b></span>)}</div>
         </>:<p className="text-sm text-white/65">Writing sample unavailable.</p>}
-      </Section>
-      <Section title="Thinking dimensions"><InsightCards items={data.thinking}/></Section>
+      </Section>}
+      {Boolean(data.thinking.length)&&<Section title="Thinking dimensions"><InsightCards items={data.thinking}/></Section>}
     </>}
     {tab==="Decision making"&&<>
-      <Section title="Decision process evidence" note="Only stages explicitly found in sampled language are shown">
+      {Boolean(data.decisionFlow.length)&&<Section title="Decision process evidence" note="Only stages explicitly found in sampled language are shown">
         {data.decisionFlow.length?<div className="flex flex-wrap gap-2">{data.decisionFlow.map((s,i)=><div key={i} className="rounded-lg border border-[#8c5e38] bg-black/25 p-3 text-center text-sm">
           <strong>{s.step}</strong><p className="mt-1 text-[11px] text-white/60">{s.evidenceCount} signals</p>
         </div>)}</div>:<p className="text-sm text-white/65">A decision sequence cannot be established yet.</p>}
-      </Section>
-      <Section title="How choices are described"><InsightCards items={data.decisions}/></Section>
+      </Section>}
+      {Boolean(data.decisions.length)&&<Section title="How choices are described"><InsightCards items={data.decisions}/></Section>}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Trust cues"><InsightCards items={data.trust}/></Section>
-        <Section title="Preferred kinds of proof"><InsightCards items={data.proof}/></Section>
+        {Boolean(data.trust.length)&&<Section title="Trust cues"><InsightCards items={data.trust}/></Section>}
+        {Boolean(data.proof.length)&&<Section title="Preferred kinds of proof"><InsightCards items={data.proof}/></Section>}
       </div>
     </>}
     {tab==="Working together"&&<>
-      <Section title="Expressed priorities"><InsightCards items={data.priorities}/></Section>
-      <Section title="Leadership and collaboration"><InsightCards items={data.leadership}/></Section>
-      <Section title="Potential communication friction" note="Illustrative situations to test in conversation, not actual interpersonal problems">
+      {Boolean(data.priorities.length)&&<Section title="Expressed priorities"><InsightCards items={data.priorities}/></Section>}
+      {Boolean(data.leadership.length)&&<Section title="Leadership and collaboration"><InsightCards items={data.leadership}/></Section>}
+      {Boolean(data.friction.length)&&<Section title="Potential communication friction" note="Illustrative situations to test in conversation, not actual interpersonal problems">
         {data.friction.length?<div className="grid gap-3">{data.friction.map((f,i)=><article key={i} className="rounded border border-[#654731] bg-black/30 p-4">
           <h4 className="font-semibold text-[#efba8e]">{f.label}</h4><p className="mt-2 text-sm leading-6">{f.why}</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -172,12 +172,12 @@ export function DeepMindprintReport({data}:{data:DeepMindprintData}){
             <div className="rounded bg-[#303020] p-3 text-xs leading-6"><b className="text-[#efd6a1]">Try instead</b><p>{f.alternative}</p></div>
           </div><QuoteEvidence items={f.citations}/>
         </article>)}</div>:<p className="text-sm text-white/65">No source-backed friction hypotheses yet.</p>}
-      </Section>
-      <Section title="Questions to ask this person">
+      </Section>}
+      {Boolean(data.questions.length)&&<Section title="Questions to ask this person">
         {data.questions.length?<ol className="space-y-3">{data.questions.map((q,i)=><li key={i} className="flex gap-3 text-sm leading-6">
           <span className="font-mono text-[#e0a778]">{String(i+1).padStart(2,"0")}</span>{q}
         </li>)}</ol>:<p className="text-sm text-white/65">Ask directly about preferred communication, collaboration and decision practices.</p>}
-      </Section>
+      </Section>}
       {data.contradictions.length>0&&<Section title="Possible tensions to clarify" note="Not accusations or established contradictions">
         {data.contradictions.map((x,i)=><div key={i} className="mb-4 border-l-2 border-[#ce9061] pl-3 text-sm leading-6">
           <strong>{x.stated}</strong><p>{x.observed}</p><p className="text-white/60">{x.interpretation}</p><QuoteEvidence items={x.citations}/>
@@ -185,21 +185,21 @@ export function DeepMindprintReport({data}:{data:DeepMindprintData}){
       </Section>}
     </>}
     {tab==="Evidence"&&<>
-      <Section title="Evidence atlas" note="Original public or explicitly user-provided passages">
+      {Boolean(data.observedSamples.length)&&<Section title="Evidence atlas" note="Original public or explicitly user-provided passages">
         {data.observedSamples.length?<div className="grid gap-3">{data.observedSamples.map((e,i)=><blockquote key={i} className="rounded border border-[#604330] bg-black/30 p-4">
           <span className="text-xs uppercase tracking-wide text-[#edb482]">{e.category}</span>
           <p className="mt-2 text-sm leading-7">“{e.excerpt}”</p>
           <p className="mt-2 text-xs text-white/60">{e.source}</p>
           {e.sourceUrl&&<a href={e.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-[#edb482] underline">Open original source</a>}
         </blockquote>)}</div>:<p className="text-sm text-white/65">No suitable original evidence excerpts were found.</p>}
-      </Section>
+      </Section>}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="What remains unknown">
+        <details className="rounded-xl border border-[#554031] p-4"><summary className="cursor-pointer text-sm">Research limitations</summary><Section title="What remains unknown">
           <ul className="space-y-3">{data.blindSpots.map((x,i)=><li key={i} className="flex gap-2 text-sm leading-6"><ShieldAlert className="mt-1 size-4 shrink-0 text-[#dea579]"/>{x}</li>)}</ul>
         </Section>
         <Section title="How to improve the analysis">
           <ul className="space-y-3">{data.improveEvidence.map((x,i)=><li key={i} className="flex gap-2 text-sm leading-6"><CheckCircle2 className="mt-1 size-4 shrink-0 text-[#dea579]"/>{x}</li>)}</ul>
-        </Section>
+        </Section></details>
       </div>
     </>}
     </div>
