@@ -12,7 +12,7 @@ export function buildPortableMindprintHtml(mp: Mindprint): string {
   })[char] ?? char);
   const heading = escape(data.name || "Mindprint profile");
   const subtitle = [data.role, data.company].filter(Boolean).map(escape).join(" · ");
-  const nodes = data.nodes.map((item) => `
+  const nodes = data.nodes.filter((item) => item.evidenceCount > 0).map((item) => `
     <section class="mindprint-lens"><h3>${escape(item.label)}</h3>
       <p>${escape(item.detail)}</p>
       <small>${item.evidenceCount ? `${item.evidenceCount} evidence record(s)` : "Evidence gap — not established"}</small>
