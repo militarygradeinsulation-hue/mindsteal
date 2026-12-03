@@ -268,6 +268,23 @@ describe("shared public research provider", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("restores full publisher markdown for manually requested Mindprint discovery", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("LOVABLE_API_KEY", "gateway-test");
+    const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toEqual({
+        formats: [{ type: "markdown" }], onlyMainContent: true,
+      });
+      return json({ data: { web: [{ url: publicUrl, title: "Jane Example biography", markdown }] } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const results = await searchPublicResearch("Jane Example", createPublicResearchProviderState({ fullText: true }), 5, true);
+    expect(results[0]?.markdown).toContain("Example University");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("caps parallel Firecrawl searches even without Perplexity configured", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
