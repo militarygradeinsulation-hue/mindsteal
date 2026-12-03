@@ -12,7 +12,7 @@ import { readDossierResponse, normalizeDossierResponse } from "./dossier-respons
 import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
 import {
-  createPublicResearchProviderState, publicResearchSearchConfigured, publicResearchProviderSummary, searchPublicResearch,
+  createPublicResearchProviderState, fullTextResearchEnabled, publicResearchSearchConfigured, publicResearchProviderSummary, searchPublicResearch,
   searchExactLinkedInIdentityFallback,
   readableResearchPage as readablePage,
   retrievePublicResearchPage, retrievePublicResearchText,
@@ -219,7 +219,7 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
     // Return verified person sources before the optional multi-query
     // competitor search. The UI has a separate endpoint for company research.
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, undefined, { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, createPublicResearchProviderState({ fullText: true }), { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -278,7 +278,8 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const suppliedCompany = (hint.company ?? "").trim();
     const suppliedRole = (hint.role ?? "").trim();
-    const profileReadEnabled = !!slug && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on";
+    const profileReadEnabled = !!slug && (process.env.LINKEDIN_PROFILE_ENRICHMENT === "on" ||
+      (fullTextResearchEnabled(ring) && process.env.LINKEDIN_PROFILE_ENRICHMENT !== "off"));
     // When both a usable name and company are already supplied, start broad
     // discovery in parallel with LinkedIn footprint lookup instead of waiting
     // for footprint queries to finish first.
@@ -469,7 +470,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // usable publisher text. On a user-requested deep scan, try two narrowly
     // scoped alternate-index queries for independent professional sources.
     // The existing provider cap, attribution and evidence checks still apply.
-    if (!options.quickResearch && slug && identityAnchored &&
+    if (fullTextResearchEnabled(ring) && !options.quickResearch && slug && identityAnchored &&
         !triage.accepted.some(doc => doc.evidenceClass === "page")) {
       const safeName = searchName.replace(/["<>\\]/g, " ").trim().slice(0, 120);
       const safeCompany = company.replace(/["<>\\]/g, " ").trim().slice(0, 120);
@@ -479,7 +480,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         identity + " podcast article speaker company -site:linkedin.com",
       ];
       const alternative = (await Promise.all(queries.map(query =>
-        searchPublicResearch(query, ring, 8, false, true).catch(() => [] as Hit[])
+        searchPublicResearch(query, ring, 8, true, true).catch(() => [] as Hit[])
       ))).flat().filter(hit => !unreadableSocialHost(hit.url));
       identityQueries += queries.length;
       const previouslyExamined = new Set(allHits.map(hit => publicResearchUrl(hit.url)));
