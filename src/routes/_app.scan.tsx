@@ -409,6 +409,9 @@ function Scan() {
     } finally { setResearchingCompetitors(false); }
   }
   async function run() {
+    // The first verified sources are enough to save. Optional extended research
+    // must never lock the user out of a report that is already ready.
+    if (running || (filling && !expandingCoverage)) return;
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
     const mergeTarget = targetMp || (dupDecision === "merge" ? dup : undefined);
@@ -418,6 +421,13 @@ function Scan() {
     }
     if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
+    // Ignore any late extended response after the user chooses to save.
+    if (expandingCoverage) {
+      ++researchRequestId.current;
+      inFlightResearch.current = false;
+      setExpandingCoverage(false);
+      setFilling(false);
+    }
     setRunning(true); setLog([]);
     try {
     const ctx = { connected };
@@ -799,7 +809,7 @@ function Scan() {
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
             {filled?.researchStats?.analysisStatus === "source_only" && <p className="mt-3 text-xs text-amber">First-pass sources are ready. Save this Mindprint now, or use Sync & Research Again (deep) to run longer AI analysis.</p>}
             <p className="mt-3 text-xs text-fg-muted">{readyExpansions.length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
-            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || filling || !hasContent} onClick={run}>
+            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || (filling && !expandingCoverage) || !hasContent} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
             </button>
