@@ -329,12 +329,13 @@ function normalizedHit(raw: unknown): PublicResearchHit | null {
 
 export async function searchPublicResearch(
   query: string, state: PublicResearchProviderState, limit: number, _scrape: boolean,
+  preferFirecrawl = false,
 ): Promise<PublicResearchHit[]> {
-  const viaLovable = await searchPerplexity(query, state, limit);
+  const viaLovable = preferFirecrawl ? null : await searchPerplexity(query, state, limit);
   // A healthy 200 with zero hits is NOT a provider failure: do not purchase
   // Firecrawl searches for a legitimate empty result. 402/429/5xx, malformed
   // payloads and network timeouts mark Perplexity down for this scan instead.
-  const fallback = perplexityConfigured() && perplexityDown.has(state);
+  const fallback = perplexityConfigured() && (preferFirecrawl || perplexityDown.has(state));
   if (perplexityConfigured() && !fallback) return viaLovable ?? [];
 
   for (const key of credentials.get(state) ?? []) {
