@@ -48,10 +48,11 @@ export function createPublicResearchProviderState(options: { fullText?: boolean 
   // Firecrawl's existing /v2/search endpoint becomes a bounded fallback.
   // The zero-credit public reader still precedes paid page scraping.
   const configured: Array<[string | undefined, PublicResearchRoute]> = [
-    [process.env.firecrawl3, "personal"],
+    // firecrawl3 ran out of credits; try it last so working keys go first.
     [process.env.FIRECRAWL_API_KEY_2, "personal"],
     [process.env.FIRECRAWL_API_KEY, "personal"],
     [process.env.FIRECRAWL_API_KEY_1, "lovable_managed"],
+    [process.env.firecrawl3, "personal"],
   ];
   credentials.set(state, configured.flatMap(([raw, route]) => {
     const secret = raw?.trim();

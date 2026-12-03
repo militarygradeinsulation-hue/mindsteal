@@ -22,7 +22,7 @@ export type FindPhotoResult = { ok: true; photoUrl: string } | { ok: false; erro
 
 /** Explicit photo lookup for an unlocked workspace through its scanning connections. */
 export const findLinkedInPhoto = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ url: z.string().trim().min(1).max(500) }).parse(d))
+  .inputValidator((d) => z.object({ url: z.string().trim().min(1).max(500) }).parse(d))
   .handler(async ({ data }): Promise<FindPhotoResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return { ok: false, error: "Unlock Mindprint before looking up profile photos." };

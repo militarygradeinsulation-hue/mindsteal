@@ -1,5 +1,8 @@
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+
+// Shared research helpers run outside handlers; keep the session read server-only.
+const currentGateUser = createServerOnlyFn(async () => (await import("../gate.server")).getGateUser());
 import { discoverLinkedInFootprint, discoverProfessionalSources } from "./professional-source-search.server";
 import { discoverCompetitiveLandscape, unavailableCompetitiveLandscape } from "./competitor-research.server";
 import type { CompetitiveLandscape } from "./types";
@@ -164,7 +167,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
 /** Research only a confirmed employer when a user runs a manual source scan.
  * This avoids unrelated-person discovery and uses no additional page scrape. */
 export const researchCompanyCompetitors = createServerFn({ method: "POST" })
-  .validator((data) => z.object({ company: z.string().trim().max(140) }).parse(data))
+  .inputValidator((data) => z.object({ company: z.string().trim().max(140) }).parse(data))
   .handler(async ({ data }): Promise<CompetitiveLandscape> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return unavailableCompetitiveLandscape(data.company);
@@ -176,7 +179,7 @@ export const researchCompanyCompetitors = createServerFn({ method: "POST" })
 /** Targeted research is a separate, cited appendix. It must never be treated
  * as evidence about a person's traits or silently merged into their dossier. */
 export const researchRequestedPublicTopic = createServerFn({ method: "POST" })
-  .validator((data) => requestedResearchInput.parse(data))
+  .inputValidator((data) => requestedResearchInput.parse(data))
   .handler(async ({ data }): Promise<{ ok: boolean; findings: { title: string; url: string; excerpt: string }[]; error?: string }> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return { ok: false, findings: [], error: "Unlock your workspace to research public sources." };
@@ -200,7 +203,7 @@ export const researchRequestedPublicTopic = createServerFn({ method: "POST" })
   });
 
 export const autoResearchPerson = createServerFn({ method: "POST" })
-  .validator((d) => z.object({
+  .inputValidator((d) => z.object({
     url: z.string().trim().max(500).optional().default(""),
     name: z.string().trim().max(120).optional().default(""),
     company: z.string().trim().max(120).optional().default(""),
@@ -223,7 +226,7 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
-  .validator((d) => z.object({
+  .inputValidator((d) => z.object({
     url: z.string().trim().min(1).max(500).transform((u) => (/^https?:\/\//i.test(u) ? u : `https://${u.replace(/^\/+/, "")}`)),
     name: z.string().trim().max(120).optional(),
     company: z.string().trim().max(120).optional(),
@@ -243,8 +246,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
     // Persistent public-source cache is used only for unlocked workspaces.
     // An explicit Sync & Research Again bypasses it and updates page fingerprints.
-    const { getGateUser } = await import("../gate.server");
-    const cacheOwner = await getGateUser().catch(() => null);
+    const cacheOwner = await currentGateUser().catch(() => null);
     let cacheHits = 0;
     let cacheWrites = 0;
     const retrieveWithMemory = async (pageUrl: string): Promise<string | null> => {
@@ -721,7 +723,7 @@ export async function runPublicSourceEnrichment(
  */
 export type CandidateTextResult = { ok: boolean; text: string; error?: string };
 export const fetchPublicCandidateText = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ url: z.string().trim().url().max(700) }).parse(d))
+  .inputValidator((d) => z.object({ url: z.string().trim().url().max(700) }).parse(d))
   .handler(async ({ data }): Promise<CandidateTextResult> => {
     const { getGateUser } = await import("../gate.server");
     if (!(await getGateUser())) return { ok: false, text: "", error: "Unlock Mindprint before retrieving source content." };
