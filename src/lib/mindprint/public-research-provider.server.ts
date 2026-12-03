@@ -33,10 +33,14 @@ export type PublicResearchProviderSummary = {
 type ConfiguredKey = { secret: string; route: PublicResearchRoute; unavailable: boolean };
 // Public state is safe to summarize/serialize. Credentials never enter it.
 const credentials = new WeakMap<PublicResearchProviderState, ConfiguredKey[]>();
+// Only explicitly requested, unlocked person research uses full-text discovery.
+const fullTextScans = new WeakSet<PublicResearchProviderState>();
+export function fullTextResearchEnabled(state: PublicResearchProviderState): boolean { return fullTextScans.has(state); }
 const FIRECRAWL = "https://api.firecrawl.dev/v2";
 
-export function createPublicResearchProviderState(): PublicResearchProviderState {
+export function createPublicResearchProviderState(options: { fullText?: boolean } = {}): PublicResearchProviderState {
   const state: PublicResearchProviderState = { diagnostics: [] };
+  if (options.fullText) fullTextScans.add(state);
   const seen = new Set<string>();
   // This project's Lovable connection uses legacy DIRECT mode, with its
   // managed Firecrawl credential in _1. It is not the Lovable AI gateway.
@@ -328,15 +332,19 @@ function normalizedHit(raw: unknown): PublicResearchHit | null {
 }
 
 export async function searchPublicResearch(
-  query: string, state: PublicResearchProviderState, limit: number, _scrape: boolean,
+  query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
   preferFirecrawl = false,
 ): Promise<PublicResearchHit[]> {
-  const viaLovable = preferFirecrawl ? null : await searchPerplexity(query, state, limit);
+  const fullText = fullTextResearchEnabled(state) && scrape;
+  const firecrawlReady = !!credentials.get(state)?.some(key => !key.unavailable) &&
+    (firecrawlSearchRequests.get(state) ?? 0) < MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN;
+  const useFullText = fullText && firecrawlReady;
+  const viaLovable = (preferFirecrawl || useFullText) ? null : await searchPerplexity(query, state, limit);
   // A healthy 200 with zero hits is NOT a provider failure: do not purchase
   // Firecrawl searches for a legitimate empty result. 402/429/5xx, malformed
   // payloads and network timeouts mark Perplexity down for this scan instead.
-  const fallback = perplexityConfigured() && (preferFirecrawl || perplexityDown.has(state));
-  if (perplexityConfigured() && !fallback) return viaLovable ?? [];
+  const fallback = !useFullText && perplexityConfigured() && (preferFirecrawl || perplexityDown.has(state));
+  if (perplexityConfigured() && !fallback && !useFullText) return viaLovable ?? [];
 
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
@@ -348,8 +356,9 @@ export async function searchPublicResearch(
     }
     const result = await firecrawlRequest(state, key, "search", {
       query, limit: Math.min(Math.max(limit, 1), 10), timeout: 45000,
-      // SEARCH ONLY: never scrape every result page as part of discovery.
-      // Source triage reads only selected attributable pages, free reader first.
+      // Restore the original search + publisher markdown for manual person scans.
+      // Scheduled and public discovery still use search-only mode.
+      ...(useFullText ? { scrapeOptions: { formats: [{ type: "markdown" }], onlyMainContent: true } } : {}),
     }, false);
     if (!result) continue;
     const root = object(result.payload);
@@ -361,8 +370,11 @@ export async function searchPublicResearch(
     const hits = raw.map(normalizedHit).filter((hit): hit is PublicResearchHit => hit !== null);
     state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "search", outcome: "success", status: result.status,
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
-    return hits;
+    if (hits.length || !useFullText) return hits;
+    break;
   }
+  // If Firecrawl cannot return full results, retain Perplexity discovery.
+  if (useFullText) return (await searchPerplexity(query, state, limit)) ?? [];
   return [];
 }
 
