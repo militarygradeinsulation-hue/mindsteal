@@ -442,7 +442,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // Auto-retrieve and attach strongly attributed public pages. Ambiguous
     // and inaccessible links are not loaded into the person's Mindprint.
     let profileAttemptCountedByTriage = false;
-    const triage = await triagePublicSources({
+    let triage = await triagePublicSources({
       hits: allHits, linkedinUrl: data.url, name: searchName, company,
       retrieve: pageUrl => {
         if (slug && linkedInProfileSlug(pageUrl) === slug) {
@@ -465,6 +465,48 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         (!profileReadEnabled || !(slug && linkedInProfileSlug(pageUrl) === slug)),
       budget: options.quickResearch ? 4 : 12, maxDocs: 22, concurrency: options.quickResearch ? 4 : 5,
     });
+    // A healthy search engine can return only LinkedIn listings, leaving no
+    // usable publisher text. On a user-requested deep scan, try two narrowly
+    // scoped alternate-index queries for independent professional sources.
+    // The existing provider cap, attribution and evidence checks still apply.
+    if (!options.quickResearch && slug && identityAnchored &&
+        !triage.accepted.some(doc => doc.evidenceClass === "page")) {
+      const safeName = searchName.replace(/["<>\\]/g, " ").trim().slice(0, 120);
+      const safeCompany = company.replace(/["<>\\]/g, " ").trim().slice(0, 120);
+      const identity = '"' + safeName + '"' + (usableCompany(safeCompany) ? ' "' + safeCompany + '"' : "");
+      const queries = [
+        identity + " professional biography interview -site:linkedin.com",
+        identity + " podcast article speaker company -site:linkedin.com",
+      ];
+      const alternative = (await Promise.all(queries.map(query =>
+        searchPublicResearch(query, ring, 8, false, true).catch(() => [] as Hit[])
+      ))).flat().filter(hit => !unreadableSocialHost(hit.url));
+      identityQueries += queries.length;
+      const previouslyExamined = new Set(allHits.map(hit => publicResearchUrl(hit.url)));
+      const newHits = alternative.filter(hit => !previouslyExamined.has(publicResearchUrl(hit.url)));
+      if (newHits.length) {
+        const recovered = await triagePublicSources({
+          hits: [...liHits, ...newHits.map(hit => hit.markdown && !readablePage(hit)
+            ? { ...hit, markdown: undefined } : hit)],
+          linkedinUrl: data.url, name: searchName, company,
+          retrieve: retrieveWithMemory, budget: 4, maxDocs: 22, concurrency: 2,
+          skipRetrieval: unreadableSocialHost,
+        });
+        const accepted = [...new Map([...triage.accepted, ...recovered.accepted]
+          .map(doc => [doc.url, doc])).values()];
+        triage = {
+          ...triage, accepted,
+          review: [...new Map([...triage.review, ...recovered.review]
+            .map(hit => [hit.url, hit])).values()].filter(hit => !accepted.some(doc => doc.url === hit.url)).slice(0, 6),
+          examined: triage.examined + newHits.length,
+          autoAdded: accepted.length,
+          retrieved: triage.retrieved + recovered.retrieved,
+          attempted: triage.attempted + recovered.attempted,
+          inaccessible: triage.inaccessible + recovered.inaccessible,
+          searchExcerpts: accepted.filter(doc => doc.evidenceClass === "search_excerpt").length,
+        };
+      }
+    }
     const candidates: SearchCandidate[] = triage.review
       .filter(h => resultMentionsFullName(h, searchName) && !!publicResearchUrl(h.url))
       .map(h => ({
