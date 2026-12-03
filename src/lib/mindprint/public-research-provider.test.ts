@@ -623,7 +623,7 @@ describe("Perplexity-only scanner regression", () => {
     expect(JSON.stringify(publicResearchProviderSummary(state))).not.toContain("paid-firecrawl-test");
   });
 
-  it.each([429, 500])("falls back to Firecrawl search when Perplexity returns HTTP %s", async status => {
+  it.each([400, 403, 404, 429, 500])("falls back to Firecrawl search when Perplexity returns HTTP %s", async status => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
     vi.stubEnv("firecrawl3", "firecrawl-fallback-test");
