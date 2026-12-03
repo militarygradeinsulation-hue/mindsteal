@@ -105,11 +105,11 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
     const text = await response.text();
     if (!response.ok) {
       const reason: PublicResearchFailureReason = response.status === 402 ? "quota_exhausted"
-        : response.status === 429 ? "rate_limited" : response.status === 401 ? "authentication" : "upstream_error";
-      console.error("[research] perplexity search failed", response.status, text.slice(0, 300));
+        : response.status === 429 ? "rate_limited" : [401, 403].includes(response.status) ? "authentication" : "upstream_error";
+      console.error("[research] perplexity search failed", response.status);
       state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason, status: response.status });
       // Do not send every remaining discovery lane to a failing or unbillable connection.
-      if (reason !== "upstream_error" || response.status >= 500) perplexityDown.add(state);
+      perplexityDown.add(state);
       return [];
     }
     const payload = object(JSON.parse(text));
@@ -117,7 +117,9 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
     // Lovable connector and direct search responses may wrap results differently.
     const results = Array.isArray(payload?.results) ? payload.results
       : Array.isArray(nested?.results) ? nested.results
-      : Array.isArray(nested?.web) ? nested.web : null;
+      : Array.isArray(nested?.web) ? nested.web
+      : Array.isArray(payload?.web) ? payload.web
+      : Array.isArray(payload?.data) ? payload.data : null;
     if (!results) {
       state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "failure", reason: "invalid_response", status: response.status });
       perplexityDown.add(state);
@@ -126,7 +128,7 @@ async function searchPerplexity(query: string, state: PublicResearchProviderStat
     const hits: PublicResearchHit[] = results.flatMap(raw => {
       const item = object(raw);
       if (!item || typeof item.url !== "string" || !publicResearchUrl(item.url)) return [];
-      return [{ url: item.url, title: string(item.title), description: string(item.snippet).slice(0, 1200) }];
+      return [{ url: item.url, title: string(item.title), description: (string(item.snippet) || string(item.description)).slice(0, 1200) }];
     });
     state.diagnostics.push({ provider: "perplexity", route: "lovable_managed", operation: "search", outcome: "success", status: response.status });
     return hits;
