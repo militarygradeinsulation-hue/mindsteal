@@ -1,5 +1,7 @@
 import type { Mindprint } from "../../lib/mindprint/types";
-import { buildModel } from "../../lib/mindprint/model";
+import { triangulateDecisionTraits } from "../../lib/mindprint/decision-triangulation";
+import { evidenceOnlyDossier } from "../../lib/mindprint/dossier";
+import { isResearchSearchPreview } from "../../lib/mindprint/research-source-provenance";
 import { readableReportEvidence } from "../../lib/mindprint/report-evidence-display";
 
 /** Never promote text or citations missing from the saved source record.
@@ -7,8 +9,16 @@ import { readableReportEvidence } from "../../lib/mindprint/report-evidence-disp
  * the number represents evidence support, not probability of hidden behavior.
  */
 export function evidenceVerifiedDecisionTraits(mp: Mindprint) {
-  // Reuse the model's source verification and re-extraction for legacy scans.
-  return buildModel(mp).decisionTraits;
+  const docs = new Map(mp.sources.filter(s => !isResearchSearchPreview(s)).map(s => [s.id, s]));
+  const normalized = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const valid = mp.evidence.filter(e => {
+    if (e.observationType === "inferred" || !e.rawExcerpt?.trim()) return false;
+    const source = docs.get(e.sourceId);
+    if (!source || source.observationType === "inferred") return false;
+    const phrase = normalized(e.rawExcerpt);
+    return phrase.length >= 12 && normalized(source.text || "").includes(phrase);
+  });
+  return triangulateDecisionTraits(valid, mp.dossier ? evidenceOnlyDossier(mp.dossier, mp.sources) : undefined);
 }
 const hostname = (url: string) => {
   try { return new URL(url).hostname.replace(/^www\./,""); }
