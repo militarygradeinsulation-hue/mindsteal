@@ -110,7 +110,10 @@ export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: 
     const opposing = other.evidence.length;
     const close = opposing > 0 && (other.evidence.length + other.families * 0.5) >=
       (best.evidence.length + best.families * 0.5) * 0.8;
-    const citedTraits = dossier?.psychology?.decisionStyle ?? [];
+    // Cross-check both work-style and decision-style interpretations. The
+    // caller verifies these citations against the saved source corpus.
+    const citedTraits = [...(dossier?.psychology?.decisionStyle ?? []),
+      ...(dossier?.psychology?.workingStyle ?? [])];
     const relevantTraits = citedTraits.filter(trait => def.dossierTerms.test(trait.label + " " + trait.explanation));
     const dossierCitations = relevantTraits.flatMap(trait => trait.evidence ?? []).filter(cite => {
       try { return cite.text.trim().length >= 12 && ["https:", "http:"].includes(new URL(cite.sourceUrl).protocol); }
