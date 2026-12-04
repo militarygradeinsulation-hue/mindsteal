@@ -48,3 +48,27 @@ export function saveLocalConversation(id: string, messages: UIMessage[]): boolea
     return true;
   } catch { return false; }
 }
+
+
+/** Send a bounded, text-only working window without changing the saved chat.
+ * Keep the newest question verbatim so server-side input validation still applies.
+ * Older provider reasoning and tool payloads are not needed for conversation.
+ */
+export function chatWorkingWindow(messages: UIMessage[]): UIMessage[] {
+  const recent = messages.slice(-16);
+  const selected: UIMessage[] = [];
+  let remaining = 24_000;
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const message = recent[i];
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    const text = message.parts.filter(part => part.type === "text").map(part => part.text).join("");
+    if (!text.trim()) continue;
+    const latest = i === recent.length - 1;
+    const limit = latest ? text.length : Math.min(remaining, 6000);
+    if (limit <= 0) break;
+    const excerpt = text.slice(0, limit);
+    selected.unshift({ id: message.id, role: message.role, parts: [{ type: "text", text: excerpt }] });
+    remaining -= excerpt.length;
+  }
+  return selected;
+}
