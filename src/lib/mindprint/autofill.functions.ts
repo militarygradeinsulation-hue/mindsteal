@@ -131,8 +131,8 @@ Fill EVERY field you can support from the sources:
 - links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
 - topics: recurring professional themes they talk about.
 - psychology: a professional behavioral read (motivators, working style, decision style, pressure points = what frustrates or stresses them professionally, howToEngage = concrete tips). Each trait: confidence 0-100 reflecting evidence strength, plus 1-3 evidence quotes.
-- mbti: estimate a Myers-Briggs type from observable communication. ALWAYS commit to exactly one letter per axis (never blank) — if evidence is thin, pick the more likely pole with lean 50-60 and low confidence. For each axis give the letter, lean 50-100 (how far toward that letter), confidence 0-100, a plain-English explanation, and 1-3 evidence quotes. Overall confidence should be modest (rarely above 70) because this is a hypothesis, not a test result.
-- inferences: TRIANGULATE. Fill the gaps the sources don't state directly by combining 2+ independent clues (e.g. career path + language + ventures + schools). Produce 8-12 inferences across categories such as: risk appetite, how they evaluate vendors/partners, likely current priorities, likely objections, preferred meeting format, pace/urgency, autonomy vs consensus, status/recognition drivers, learning style, conflict style, how they measure success, what they'd likely say no to, career ambition direction. For each: claim (a concrete statement), probability 5-95 (a calibrated % that it's true — use LOW numbers for weak hunches too; include some below 50), basis (direct = stated, triangulated = combined clues, extrapolated = pattern-based guess), reasoning (plain English: "Because X and Y, and Z, therefore..."), chain (2-5 short logical steps from clue to conclusion), supporting and contradicting verbatim quotes, wouldChangeIf (what evidence would flip it).
+- mbti: do not force a personality type from limited professional samples. Return an empty letters array unless all four axes have independent, relevant, attributable evidence. This is not a validated assessment.
+- inferences: systematically review each professional decision, communication, trust, priorities, leadership, proof preference, implementation and meeting-preparation category. First identify directly documented statements. For unresolved categories, cross-check independently attributed passages from different sources, compare plausible explanations and actively look for contradictory passages. Return only conclusions with relevant verbatim supporting quotes. Use at least two distinct passages from independent documents for triangulated conclusions. If the evidence is too weak, omit the item entirely. No quota, invented details, unsupported guesses or private motives. Label direct statements and tentative cross-source interpretations distinctly; percentages represent heuristic evidence support, not measured probability. Explain the chain, competing evidence and what could change the conclusion.
 - mindset: a portable "mindset profile" describing how they appear to think, for use by other systems to understand and communicate WITH them (not to impersonate them): coreBeliefs they express, mentalModels/frameworks they use, valuesHierarchy (ordered), vocabulary (signature words/phrases they actually use), communicationRules (how they structure messages), decisionHeuristics, persuadedBy, turnedOffBy.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
@@ -598,7 +598,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       const allText = docNorm.join(" ");
       const behavioralText = docs.filter(d => d.evidenceClass !== "search_excerpt").map(d => norm(d.text)).join(" ");
       const inDoc = (q: string, i: number) => q.trim().length > 12 &&
-        docs[i]?.evidenceClass !== "search_excerpt" && !!docNorm[i]?.includes(norm(q).slice(0, 120));
+        docs[i]?.evidenceClass !== "search_excerpt" && !!docNorm[i]?.includes(norm(q));
       const real = (q: string) => q.trim().length > 12 && behavioralText.includes(norm(q).slice(0, 120));
       const urlOf = (i: number) => docs[i]?.url ?? "";
       // Verify each quote against its cited source, falling back to any retrieved source.
@@ -607,7 +607,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         const j = docNorm.findIndex((_, k) => inDoc(e.text, k));
         return j >= 0 ? [{ text: e.text, sourceUrl: urlOf(j) }] : [];
       });
-      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) }));
+      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => t.evidence.length > 0);
       const knownUrls = new Set(docs.map((d) => d.url));
       const linkOk = (u: string) => !!u && (knownUrls.has(u) || allText.includes(norm(u).slice(0, 60)) || docs.some((d) => d.text.includes(u)));
 
@@ -622,7 +622,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           evidenceClass: docs[s.index].evidenceClass as "page" | "search_excerpt" }))
         .filter((s) => s.excerpts.length);
 
-      const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
+      const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) })).filter(l => l.evidence.length > 0);
       // Overall confidence is capped by the weakest supported letter and by evidence volume.
       const evCount = letters.reduce((s, l) => s + l.evidence.length, 0);
       const mbtiConf = letters.length === 4 ? Math.round(Math.min(x.mbti.confidence, ...letters.map((l) => l.confidence), 30 + evCount * 5, 75)) : 0;
@@ -647,7 +647,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           if (f.basis === "extrapolated") p = Math.min(p, 70);
           if (contradicting.length) p = Math.round(p - (p - 50) * Math.min(0.6, contradicting.length * 0.25));
           return { ...f, probability: p, supporting, contradicting };
-        }).sort((a, b) => b.probability - a.probability),
+        }).filter(f => f.supporting.length > 0 && (f.basis === "direct" || (new Set(f.supporting.map(c => c.sourceUrl)).size >= 2 && new Set(f.supporting.map(c => norm(c.text))).size >= 2))).sort((a, b) => b.probability - a.probability),
         mindset: x.mindset,
       };
       const subject = { name: searchName, linkedinUrl: data.url };
