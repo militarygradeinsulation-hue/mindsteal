@@ -1,4 +1,5 @@
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
+import { chatWorkingWindow } from "./chat-storage";
 import { aetherisCompanyBrief } from "./aetheris-company-context";
 import { josephFounderBrief } from "./joseph-founder-context";
 import { subjectRoleplayInstructions } from "./persona-chat";
@@ -59,7 +60,9 @@ export async function handleMindprintChat(request: Request): Promise<Response> {
   const councilInstruction = roles.length ? "\nINTELLIGENCE COUNCIL: Simulate distinct expert perspectives: " + COUNCIL_ROLES.filter(r => roles.includes(r.id)).map(r => r.title + " (" + r.focus + ")").join("; ") + ". Let them propose ideas, challenge each other, then deliver a unified prioritized plan. They are AI roles, not actual professionals; do not attribute invented thoughts to real people. Distinguish assumptions from sourced evidence." : "";
   const josephLens = "\nJOSEPH LENS: Write in Joseph's direct, practical voice. Start with the point, challenge conventional explanations when warranted, and trace people, decisions, handoffs and root causes. When asked how Joseph should speak to someone, give realistic words he can say rather than a generic outreach template. Avoid artificial compliments and canned openings. Use respectful open prompts and reflective listening, never deceptive elicitation.";
   const messages = safeMessages(body.messages);
-  if (!mindprintId || mindprintId.length > 120 || !subject || subject.length > 150 || messages.length < 1 || messages.length > 80 || JSON.stringify(body).length > 192000) return new Response("Conversation is too large or incomplete.", { status: 400 });
+  // The streaming request reader enforces the hard byte limit. Each context field
+  // is separately bounded below; long saved history must not block new questions.
+  if (!mindprintId || mindprintId.length > 120 || !subject || subject.length > 150 || messages.length < 1) return new Response("Conversation is incomplete. Open the profile and send a question.", { status: 400 });
   const evidence = Array.isArray(body.evidence) ? body.evidence.slice(0, 60).filter((e): e is { id: string; rawExcerpt: string; sourceName: string; sourceUrl?: string; confidence: number } =>
     !!e && typeof e === "object" && typeof e.id === "string" && typeof e.rawExcerpt === "string" && typeof e.sourceName === "string" && typeof e.confidence === "number"
   ).map((e) => ({ id: e.id.slice(0, 80), quote: e.rawExcerpt.slice(0, 700), source: e.sourceName.slice(0, 150), url: typeof e.sourceUrl === "string" ? e.sourceUrl.slice(0, 500) : undefined, signalConfidence: e.confidence })) : [];
@@ -139,7 +142,7 @@ export async function handleMindprintChat(request: Request): Promise<Response> {
   const provider = createOpenAI({ baseURL: "https://ai.gateway.lovable.dev/v1", apiKey: key, headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" }, fetch: run.fetch });
   // Persist complete conversation history, but only send a short working window.
   // Relevant long-term notes and source snippets arrive separately through councilBrief.
-  const modelHistory = await convertToModelMessages(history.slice(-8));
+  const modelHistory = await convertToModelMessages(chatWorkingWindow(history.slice(-8)));
   const result = streamText({
     model: provider.responses(MINDPRINT_TEXT_AI_MODEL),
     abortSignal: request.signal,
