@@ -1,5 +1,5 @@
 import type { Mindprint } from "@/lib/mindprint/types";
-import type { Cited } from "@/lib/mindprint/dossier";
+import { evidenceOnlyDossier, type Cited } from "@/lib/mindprint/dossier";
 import { quickReportContent } from "@/lib/mindprint/reports";
 
 function Quotes({ title, items }: { title: string; items: Cited[] }) {
@@ -11,7 +11,7 @@ function Quotes({ title, items }: { title: string; items: Cited[] }) {
 
 /** Quick Report body: saved dossier inferences and mindset only. No generation. */
 export function QuickReportBody({ mp }: { mp: Mindprint }) {
-  const { inferences, mindset } = quickReportContent(mp.dossier);
+  const { inferences, mindset } = quickReportContent(mp.dossier ? evidenceOnlyDossier(mp.dossier, mp.sources) : undefined);
   return <>
     {inferences.length > 0 && <section className="ms-report-section">
       <div className="ms-report-heading mb-4 mt-2 border-b border-line-strong pb-2">
