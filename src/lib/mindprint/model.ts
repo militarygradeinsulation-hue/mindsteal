@@ -177,7 +177,7 @@ export function buildModel(mp: Mindprint): Model {
   // Only expose interpretations with a usable source citation.
   const citedTraits = (items: DossierTrait[] = []) => items.flatMap((t) => {
     const evidence = (t.evidence ?? []).filter((e) => {
-      try { return e.text.trim().length > 12 && ["http:", "https:"].includes(new URL(e.sourceUrl).protocol); }
+      try { return e.text.trim().length > 12 && ["http:", "https:"].includes(new URL(e.sourceUrl).protocol) && usableSources.some(source => source.url === e.sourceUrl && normalize(source.text).includes(normalize(e.text))); }
       catch { return false; }
     });
     return evidence.length && t.label.trim() && Number.isFinite(t.confidence)
@@ -220,7 +220,7 @@ export function buildModel(mp: Mindprint): Model {
     .sort((a, b) => mass(b.claim.evidence) - mass(a.claim.evidence)).slice(0, 4);
   const decisionFlow = [{ step: "Problem Recognition" }, ...steps, { step: "Decision" }];
 
-  const decisionTraits = triangulateDecisionTraits(ev, mp.dossier);
+  const decisionTraits = triangulateDecisionTraits(ev, mp.dossier ? { ...mp.dossier, psychology: { ...mp.dossier.psychology, decisionStyle: decisionInsights, workingStyle: thinkingInsights } } : undefined);
 
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
   const language = languageMetrics({ ...mp, evidence: ev });
@@ -309,19 +309,13 @@ export function buildModel(mp: Mindprint): Model {
   const allClaims = [...spectrum.map((s) => s.claim), ...thinking.slice(0, 4).map((t) => t.claim), ...priorities];
   const weakest = allClaims.filter((c) => c.evidence.length > 0).sort((a, b) => a.confidence.score - b.confidence.score).slice(0, 5);
 
-  const lead = (i: number) => spectrum[i];
-  const lean = (d: SpectrumDim) => (!d.claim.evidence.length ? "not yet observed" : d.position < 45 ? d.left.toLowerCase() : d.position > 55 ? d.right.toLowerCase() : "mixed");
-  const synthesis = ev.length === 0 ? [
-    "No observable evidence has been ingested yet, so no behavioral model can be generated.",
-    "MINDPRINT does not fabricate profile content. Add pasted posts, a profile export or public sources to begin.",
-  ] : [
-    `In the available communication samples, ${mp.subject.name} appears ${lean(lead(1))} in length and ${lean(lead(3))} in presentation. Directness is ${lean(lead(0))}.`,
-    thinking.some((t) => t.claim.evidence.length) ? `The strongest thinking signals are ${thinking.filter((t) => t.claim.evidence.length).slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}, based on observable language rather than self-description.` : "Thinking signals are not yet supported. Add writing or an interview transcript.",
-    decisionFlow.length > 2 ? `Decisions appear to move through ${decisionFlow.slice(1, -1).map((s) => s.step.toLowerCase()).join(", then ")}.` : "Decision sequence is not yet clear from available evidence.",
-    trust.some((t) => t.claim.evidence.length) ? `Trust-related language emphasizes ${trust.filter((t) => t.claim.evidence.length).slice(0, 2).map((t) => t.label.toLowerCase()).join(" and ")}.` : "Trust preferences are not yet supported by attributable source text.",
-    priorities[0] ? `The most consistent priority signal is ${priorities[0].label.toLowerCase()} (${priorities[0].confidence.label.toLowerCase()} confidence).` : "Priority signals are still emerging.",
-    `This is a hypothesis built from ${ev.length} signals across ${types.length} source type(s) — not a statement of who they are.`,
-  ];
+  const synthesis = ev.length === 0 ? [] : [
+    ...spectrum.filter(d => d.claim.evidence.length || d.claim.contradicting.length).slice(0, 4).map(d => d.claim.statement),
+    thinking.some(t => t.claim.evidence.length) ? `The strongest thinking signals are ${thinking.filter(t => t.claim.evidence.length).slice(0, 2).map(t => t.label.toLowerCase()).join(" and ")}.` : "",
+    decisionFlow.length > 2 ? `Documented decision considerations include ${decisionFlow.slice(1, -1).map(s => s.step.toLowerCase()).join(", ")}.` : "",
+    trust.some(t => t.claim.evidence.length) ? `Trust-related language emphasizes ${trust.filter(t => t.claim.evidence.length).slice(0, 2).map(t => t.label.toLowerCase()).join(" and ")}.` : "",
+    priorities[0] ? `The most consistent priority signal is ${priorities[0].label.toLowerCase()} (${priorities[0].confidence.label.toLowerCase()} confidence).` : "",
+  ].filter(Boolean);
 
   return {
     overall, evidenceCount: ev.length, sourceTypes: types, synthesis, spectrum, thinking, trust, proof, leadership, risk,
