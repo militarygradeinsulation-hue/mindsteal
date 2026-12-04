@@ -19,7 +19,7 @@ import type { Mindprint } from "@/lib/mindprint/types";
 import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
 import { captureCouncilMemory, addCouncilMemory } from "@/lib/mindprint/council-memory";
-import { readLocalConversation, saveLocalConversation, sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
+import { readLocalConversation, saveLocalConversation, sanitizeChatMessages, chatWorkingWindow } from "@/lib/mindprint/chat-storage";
 
 const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
 
@@ -199,7 +199,9 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
     } catch { /* A missing optional account session must not block gate-only users. */ }
     return headers;
-  }, body: () => ({ contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name,
+  }, prepareSendMessagesRequest: ({ body, messages }) => ({
+    body: { ...body, messages: chatWorkingWindow(messages) },
+  }), body: () => ({ contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name,
     goldenReports: getPersonGoldenReportLinks(
       getState().mindprints.find(person => person.id === mp.id) ?? mp,
       getState().companyWorkspaces || [],
@@ -216,7 +218,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
           annualLow: l.annualLow, annualHigh: l.annualHigh,
         })),
       })).slice(0, 4),
-    mindset: mindsetRef.current, autoCouncil: councilRef.current && autoCouncilRef.current, councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
+    mindset: mindsetRef.current, autoCouncil: councilRef.current && autoCouncilRef.current, councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.slice(0, 60).map((e) => ({ id: e.id.slice(0, 80), rawExcerpt: e.rawExcerpt.slice(0, 700), sourceName: e.sourceName.slice(0, 150), sourceUrl: e.sourceUrl?.slice(0, 500), confidence: e.confidence })) }) })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
     const ask = [...all].reverse().find((m) => m.role === "user");
