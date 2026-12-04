@@ -1,3 +1,4 @@
+import { fetchDataFuelPage } from "./datafuel-reader.server";
 import { validPublicPageText } from "./public-page-validation";
 import { publicReaderEligible } from "./public-reader.server";
 import { readWithAetherisInternal } from "./aetheris-internal-reader.server";
@@ -19,7 +20,7 @@ export type PublicResearchFailureReason =
   | "rate_limited" | "authentication" | "blocked" | "upstream_error"
   | "invalid_response" | "unreadable_content" | "timeout";
 export type PublicResearchDiagnostic = {
-  provider: "firecrawl" | "perplexity" | "public_reader" | "aetheris_internal" | "aetheris_crawl" | "scrapedo"; route: PublicResearchRoute; operation: "search" | "scrape";
+  provider: "firecrawl" | "perplexity" | "public_reader" | "aetheris_internal" | "aetheris_crawl" | "scrapedo" | "datafuel"; route: PublicResearchRoute; operation: "search" | "scrape";
   outcome: "success" | "failure"; status?: number; reason?: PublicResearchFailureReason;
   upstreamProvider?: string;
 };
@@ -69,6 +70,9 @@ function perplexityConfigured(): boolean {
 const perplexityDown = new WeakSet<PublicResearchProviderState>();
 const publicReaderRateLimited = new WeakSet<PublicResearchProviderState>();
 const aetherisCrawlUnavailable = new WeakSet<PublicResearchProviderState>();
+const datafuelUnavailable = new WeakSet<PublicResearchProviderState>();
+const datafuelRequests = new WeakMap<PublicResearchProviderState, number>();
+const MAX_DATAFUEL_PAGES_PER_SCAN = 4;
 // A hard per-scan ceiling stops a Perplexity outage from turning dozens of
 // career and footprint queries into unbounded paid Firecrawl searches.
 // The counter is per provider state (one scan), not shared across accounts.
@@ -443,7 +447,7 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
   // pages through this reader; those remain provider-dependent.
   // Perplexity only discovers URLs; it does not retrieve complete pages.
   const hasPaidScraperFallback =
-    Boolean(credentials.get(state)?.some(key => !key.unavailable)) || Boolean(process.env.SCRAPEDO_API_KEY?.trim()) || aetherisCrawlConfigured();
+    Boolean(credentials.get(state)?.some(key => !key.unavailable)) || Boolean(process.env.SCRAPEDO_API_KEY?.trim()) || aetherisCrawlConfigured() || Boolean(process.env.DATAFUEL_API_KEY?.trim());
   if (publicReaderEligible(safe) && (!publicReaderRateLimited.has(state) || !hasPaidScraperFallback)) {
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
@@ -500,6 +504,24 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
     }
     if (process.env.SCRAPEDO_API_KEY?.trim())
       state.diagnostics.push({ provider: "scrapedo", route: "personal", operation: "scrape", outcome: "failure", reason: html ? "unreadable_content" : "blocked" });
+  }
+  // DataFuel is a final, bounded, Basic-only public-page fallback.
+  const datafuelKey = process.env.DATAFUEL_API_KEY?.trim();
+  const used = datafuelRequests.get(state) ?? 0;
+  if (datafuelKey && publicReaderEligible(safe) && !datafuelUnavailable.has(state) && used < MAX_DATAFUEL_PAGES_PER_SCAN) {
+    datafuelRequests.set(state, used + 1);
+    const result = await fetchDataFuelPage(safe, datafuelKey);
+    if (result.ok) {
+      const page: PublicResearchHit = { url: safe, markdown: result.text, upstreamProvider: "datafuel" };
+      if (readableResearchPage(page)) {
+        state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "success", status: result.status });
+        return page;
+      }
+      state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "failure", reason: "unreadable_content" });
+    } else {
+      state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "failure", reason: result.reason, status: result.status });
+      if (["authentication", "quota_exhausted", "rate_limited", "timeout"].includes(result.reason)) datafuelUnavailable.add(state);
+    }
   }
   return null;
 }
