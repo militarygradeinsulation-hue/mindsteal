@@ -280,11 +280,11 @@ function Profile() {
               placeholder="What else should we research? e.g. competitors, distribution, brand reputation" aria-label="Additional public research request"/>
             <button type="button" className={btnPrimary} disabled={researching} onClick={() => void rescan()}>{researching ? "Researching…" : "Update public sources"}</button>
           </div>
-          {!!mp.requestedResearch?.length && <div className="mt-4 space-y-3">
+          {!!mp.requestedResearch?.some(item => item.findings.length) && <div className="mt-4 space-y-3">
             <h4 className="font-mono text-xs uppercase tracking-wider text-amber">Requested research</h4>
-            {mp.requestedResearch.map(item => <div key={item.question} className="rounded border border-line p-3">
+            {mp.requestedResearch?.filter(item => item.findings.length).map(item => <div key={item.question} className="rounded border border-line p-3">
               <p className="text-sm font-semibold">{item.question}</p>
-              <p className="mt-1 text-xs text-fg-muted">{item.findings.length ? item.findings.length + " source-linked result(s)" : "Not found in available public sources"}</p>
+              <p className="mt-1 text-xs text-fg-muted">{item.findings.length} source-linked result(s)</p>
               {item.findings.map(hit => <div key={hit.url} className="mt-2"><a href={hit.url} target="_blank" rel="noopener noreferrer" className="block text-xs text-amber underline underline-offset-2">{hit.title}</a><p className="mt-1 text-xs leading-5 text-fg-muted">{hit.excerpt}</p></div>)}
             </div>)}
           </div>}
@@ -349,7 +349,7 @@ function Profile() {
         <div className="ms-profile-summary mt-5 grid gap-2">{m.synthesis.map((line, i) => <p key={i} className="border-l-2 border-line-strong py-1 pl-3 text-[15px] leading-7 sm:text-base">{line}</p>)}</div>
       </Panel>
 
-      {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} /></div>}
+      {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} sources={mp.sources} name={mp.subject.name} /></div>}
       <ResearchGraphPanel graph={mp.researchGraph} />
 
       {m.evidenceCount === 0 ? (
