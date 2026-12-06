@@ -68,3 +68,26 @@ export function publicSharePerson(person: Mindprint): Mindprint {
   };
 }
 
+
+
+/** Only a selected Intel Report and its matching profile may be restored from
+ * the current owner's browser when the full vault exceeds its save limit. */
+export const MISSING_INTEL_REPORT = "Only saved Intel Reports can be shared.";
+export type ShareSnapshot = { owner: string; report: ReportVersion; person: Mindprint };
+
+export function addMissingShareReport(state: AppState, owner: string, reportId: string, snapshot?: ShareSnapshot): AppState {
+  if (state.reports.some(r => r.id === reportId && reportFormat(r) === "intel" &&
+      state.mindprints.some(p => p.id === r.mindprintId && !p.demo))) return state;
+  if (!snapshot || snapshot.owner !== owner || snapshot.report.id !== reportId ||
+      reportFormat(snapshot.report) !== "intel" || snapshot.person.demo !== false ||
+      snapshot.report.mindprintId !== snapshot.person.id) throw new Error(MISSING_INTEL_REPORT);
+  const priorReport = state.reports.find(r => r.id === reportId);
+  const priorPerson = state.mindprints.find(p => p.id === snapshot.person.id);
+  if ((priorReport && (priorReport.mindprintId !== snapshot.person.id || reportFormat(priorReport) !== "intel")) ||
+      priorPerson?.demo) throw new Error(MISSING_INTEL_REPORT);
+  return {
+    ...state,
+    reports: priorReport ? state.reports : [...state.reports, snapshot.report],
+    mindprints: priorPerson ? state.mindprints : [...state.mindprints, snapshot.person],
+  };
+}

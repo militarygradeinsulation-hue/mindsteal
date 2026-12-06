@@ -40,7 +40,7 @@ import { withRecoveredProfessionalFacts } from "@/lib/mindprint/dossier-recovery
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
-import { getState, hydrateStore, useStore } from "@/lib/mindprint/store";
+import { getState, getSyncedVaultOwner, hydrateStore, useStore } from "@/lib/mindprint/store";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { cn, printPage, autoPrint } from "@/lib/utils";
 import { isInstalledApp, reportPrintUrl, reportBlocksFromElement, saveReportPdf } from "@/lib/mindprint/report-mobile-export";
@@ -276,11 +276,21 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
     if (shareBusy || !rep || !mp || !canShareReport) return;
     setShareBusy(true);
     try {
-      // Ensure the report exists on the owner's cloud vault before issuing
-      // the capability link. The server independently verifies ownership.
-      const synced = await saveVault({ data: { state: getState() } });
-      if (!synced.ok) throw new Error("Could not save your report to the cloud.");
-      const link = await createIntelReportLink({ data: { reportId: rep.id, days: shareDays } });
+      // A share must not depend on uploading the entire workspace.
+      // Recover only the selected report when its cloud copy is missing.
+      const request = { reportId: rep.id, days: shareDays };
+      let link: ReportShare;
+      try {
+        link = await createIntelReportLink({ data: request });
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes("Only saved Intel Reports can be shared.")) throw error;
+        const owner = getSyncedVaultOwner();
+        const local = getState();
+        const report = local.reports.find(r => r.id === rep.id && reportFormat(r) === "intel");
+        const person = local.mindprints.find(p => p.id === report?.mindprintId && !p.demo);
+        if (!owner || !report || !person) throw new Error("Open the saved Intel Report after your workspace loads, then try sharing again.");
+        link = await createIntelReportLink({ data: { ...request, snapshot: { owner, report, person } } });
+      }
       const shareUrl = sharedReportUrl(window.location.origin, link.token);
       // Reflect the server-side share into the local store, preventing the
       // ordinary debounced vault sync from inadvertently dropping this link.
