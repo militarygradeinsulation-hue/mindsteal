@@ -3,7 +3,7 @@ import { recordReportView, unseenReportViews, preserveServerViews } from "./repo
 import { readFileSync } from "node:fs";
 import { SEED_STATE } from "./seed";
 import type { AppState, Mindprint, ReportVersion } from "./types";
-import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
+import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, addMissingShareReport, type ReportShare } from "./report-share-policy";
 import { HOMEPAGE_SHOWCASE, isPermanentHomepageReport, homepageShowcaseUrl } from "./homepage-showcase";
 
 const person = {
@@ -108,5 +108,29 @@ describe("isolated public Intel report capabilities", () => {
     expect(route).not.toContain("Ask This Report");
     expect(document).toContain('!shared && <ReportAssistant');
     expect(document).toContain("Share Intel Report Only");
+  });
+});
+
+describe("targeted Intel report sharing", () => {
+  it("uses the saved cloud report without needing any browser snapshot", () => {
+    const state = makeState(makeReportShareToken("owner"));
+    expect(addMissingShareReport(state, "owner", intel.id)).toBe(state);
+  });
+  it("adds only a missing report and matching profile while preserving unrelated state and existing links", () => {
+    const state = makeState(makeReportShareToken("owner"));
+    const nextPerson = { ...person, id: "person_2" };
+    const nextReport = { ...intel, id: "report_2", mindprintId: nextPerson.id };
+    const next = addMissingShareReport(state, "owner", nextReport.id, { owner: "owner", person: nextPerson, report: nextReport });
+    expect(next.reports).toEqual([intel, nextReport]);
+    expect(next.mindprints).toEqual([person, nextPerson]);
+    expect(next.shares).toBe(state.shares);
+    expect(state.reports).toHaveLength(1);
+  });
+  it("rejects cross-owner snapshots, mismatched profiles and non-Intel reports", () => {
+    const state = { ...makeState(makeReportShareToken("owner")), reports: [] };
+    const snapshot = { owner: "other", person, report: intel };
+    expect(() => addMissingShareReport(state, "owner", intel.id, snapshot)).toThrow();
+    expect(() => addMissingShareReport(state, "owner", intel.id, { ...snapshot, owner: "owner", person: { ...person, id: "other" } })).toThrow();
+    expect(() => addMissingShareReport(state, "owner", intel.id, { ...snapshot, owner: "owner", report: { ...intel, format: "quick" } })).toThrow();
   });
 });
