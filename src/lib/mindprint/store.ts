@@ -64,6 +64,12 @@ export function hydrateStore() {
 
 export function getState() { return state; }
 
+/** Only offer a local report for sharing after the current vault has synced. */
+export function getSyncedVaultOwner(): string | null {
+  if (!synced || typeof window === "undefined") return null;
+  try { return localStorage.getItem(USER_KEY); } catch { return null; }
+}
+
 export function setState(fn: (s: AppState) => AppState) {
   state = fn(state);
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota */ }
