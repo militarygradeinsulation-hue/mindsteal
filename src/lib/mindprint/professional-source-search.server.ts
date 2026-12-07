@@ -1,6 +1,6 @@
 import { publicResearchUrl, usableProfessionalName } from "./research-attribution";
 import {
-  publicResearchSearchAvailable, searchPublicResearch, fullTextResearchEnabled,
+  publicResearchSearchAvailable, searchPublicResearch,
   type PublicResearchHit, type PublicResearchProviderState,
 } from "./public-research-provider.server";
 
@@ -83,7 +83,7 @@ export async function discoverLinkedInFootprint(
 ): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
   const queries = linkedInFootprintQueries(slug).slice(0, Math.max(1, maxQueries));
   if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
-  const cacheKey = slug.toLowerCase().trim() + "|" + maxQueries + "|" + (fullTextResearchEnabled(state) ? "full" : "preview");
+  const cacheKey = slug.toLowerCase().trim() + "|" + maxQueries;
   const saved = footprintCache.get(cacheKey);
   if (saved && Date.now() - saved.time < 10 * 60 * 1000) {
     return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };
@@ -97,7 +97,7 @@ export async function discoverLinkedInFootprint(
       const index = next++;
       if (index >= queries.length) return;
       requests++;
-      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, true); }
+      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, false); }
       catch { rounds[index] = []; }
     }
   }));
@@ -113,7 +113,7 @@ export async function discoverLinkedInFootprint(
     }
   }
   const hits = [...found.values()].slice(0, 60);
-  if (hits.length && (!fullTextResearchEnabled(state) || hits.some(hit => hit.markdown?.trim()))) footprintCache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
+  if (hits.length) footprintCache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
   if (footprintCache.size > 100) footprintCache.delete(footprintCache.keys().next().value!);
   return { hits, requests, provider: "firecrawl" };
 }
@@ -126,7 +126,7 @@ export async function discoverProfessionalSources(
   const queries = [...discoveryQueries(name, company), ...titleQueries(name, company, title)]
     .slice(0, Math.max(1, maxQueries));
   if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
-  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim() + "|" + maxQueries + "|" + (fullTextResearchEnabled(state) ? "full" : "preview");
+  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim() + "|" + maxQueries;
   const saved = cache.get(cacheKey);
   if (saved && Date.now() - saved.time < 15 * 60 * 1000) {
     return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };
@@ -142,7 +142,7 @@ export async function discoverProfessionalSources(
       const index = next++;
       if (index >= queries.length) return;
       requests++;
-      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, true); }
+      try { rounds[index] = await searchPublicResearch(queries[index], state, 10, false); }
       catch { rounds[index] = []; }
     }
   }));
@@ -156,7 +156,7 @@ export async function discoverProfessionalSources(
   }
   const hits = [...found.values()].slice(0, 130);
   // Do not turn an upstream outage or empty response into a cached blank scan.
-  if (hits.length && (!fullTextResearchEnabled(state) || hits.some(hit => hit.markdown?.trim()))) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
+  if (hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
   return { hits, requests, provider: "firecrawl" };
 }
