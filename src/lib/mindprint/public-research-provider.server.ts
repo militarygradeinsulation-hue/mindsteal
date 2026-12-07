@@ -90,6 +90,8 @@ const scrapeDoRequests = new WeakMap<PublicResearchProviderState, number>();
 const hostedCrawlRequests = new WeakMap<PublicResearchProviderState, number>();
 const pageRequests = new WeakMap<PublicResearchProviderState, Map<string, Promise<PublicResearchHit | null>>>();
 const searchRequests = new WeakMap<PublicResearchProviderState, Map<string, Promise<PublicResearchHit[]>>>();
+// Reuse successful public search listings across the quick/deep passes in the same worker.
+const publicSearchMemo = new Map<string, { expiresAt: number; hits: PublicResearchHit[] }>();
 const firecrawlSearchRequests = new WeakMap<PublicResearchProviderState, number>();
 const searchCap = (state: PublicResearchProviderState) => quickScans.has(state) ? 3 : MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN;
 const scrapeCap = (state: PublicResearchProviderState) => quickScans.has(state) ? 1 : MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN;
@@ -356,7 +358,15 @@ export function searchPublicResearch(query: string, state: PublicResearchProvide
   const key = query.trim().replace(/\s+/g, " ") + "|" + limit + "|" + preferFirecrawl;
   const prior = memo.get(key);
   if (prior) return prior;
-  const request = searchPublicResearchUncached(query, state, limit, preferFirecrawl);
+  const cached = process.env.NODE_ENV !== "test" ? publicSearchMemo.get(key) : undefined;
+  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.hits.map(hit => ({ ...hit })));
+  const request = searchPublicResearchUncached(query, state, limit, preferFirecrawl).then(hits => {
+    if (hits.length && process.env.NODE_ENV !== "test") {
+      publicSearchMemo.set(key, { expiresAt: Date.now() + 15 * 60_000, hits: hits.map(hit => ({ ...hit })) });
+      if (publicSearchMemo.size > 150) publicSearchMemo.delete(publicSearchMemo.keys().next().value!);
+    }
+    return hits;
+  });
   memo.set(key, request);
   return request;
 }
