@@ -485,17 +485,8 @@ async function retrievePublicResearchPageUncached(safe: string, state: PublicRes
   // Perplexity only discovers URLs; it does not retrieve complete pages.
   const hasPaidScraperFallback =
     Boolean(credentials.get(state)?.some(key => !key.unavailable)) || Boolean(process.env.SCRAPEDO_API_KEY?.trim()) || aetherisCrawlConfigured() || Boolean(process.env.DATAFUEL_API_KEY?.trim());
-  if (publicReaderEligible(safe) && (!publicReaderRateLimited.has(state) || !hasPaidScraperFallback)) {
-    const freePage = await readWithPublicReader(safe, state);
-    if (freePage) return freePage;
-  }
-  // Reuse the same self-hosted Aetheris Crawl backend as the Aetheris
-  // Website Golden Report scanner. It returns real page text for the
-  // existing identity/evidence pipeline, not new unverified conclusions.
-  // Free reader stays first; paid Firecrawl and Scrape.do remain fallbacks.
-  // Production has a secure in-process reader even without AC_CRAWL_BASE_URL.
-  // Unit tests use isolated mocked providers, not live network requests.
-  if (publicReaderEligible(safe) && process.env.NODE_ENV !== "test") {
+  // Prefer the built-in Aetheris web viewer: no external crawl credits.
+  if (publicPageEligible(safe) && !/(^|\.)linkedin\.com$/i.test(new URL(safe).hostname) && process.env.NODE_ENV !== "test") {
     const direct = await readWithAetherisInternal(safe);
     if (direct) {
       state.diagnostics.push({ provider: "aetheris_internal", route: "personal",
@@ -504,6 +495,10 @@ async function retrievePublicResearchPageUncached(safe: string, state: PublicRes
     }
     state.diagnostics.push({ provider: "aetheris_internal", route: "personal",
       operation: "scrape", outcome: "failure", reason: "unreadable_content" });
+  }
+  if (publicReaderEligible(safe) && (!publicReaderRateLimited.has(state) || !hasPaidScraperFallback)) {
+    const freePage = await readWithPublicReader(safe, state);
+    if (freePage) return freePage;
   }
   if (publicReaderEligible(safe) && aetherisCrawlConfigured() && !aetherisCrawlUnavailable.has(state) && (hostedCrawlRequests.get(state) ?? 0) < 8) {
     hostedCrawlRequests.set(state, (hostedCrawlRequests.get(state) ?? 0) + 1);
