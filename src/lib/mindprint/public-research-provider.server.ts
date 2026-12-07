@@ -36,12 +36,14 @@ type ConfiguredKey = { secret: string; route: PublicResearchRoute; unavailable: 
 const credentials = new WeakMap<PublicResearchProviderState, ConfiguredKey[]>();
 // Only explicitly requested, unlocked person research uses full-text discovery.
 const fullTextScans = new WeakSet<PublicResearchProviderState>();
+const quickScans = new WeakSet<PublicResearchProviderState>();
 export function fullTextResearchEnabled(state: PublicResearchProviderState): boolean { return fullTextScans.has(state); }
 const FIRECRAWL = "https://api.firecrawl.dev/v2";
 
-export function createPublicResearchProviderState(options: { fullText?: boolean } = {}): PublicResearchProviderState {
+export function createPublicResearchProviderState(options: { fullText?: boolean; quick?: boolean } = {}): PublicResearchProviderState {
   const state: PublicResearchProviderState = { diagnostics: [] };
   if (options.fullText) fullTextScans.add(state);
+  if (options.quick) quickScans.add(state);
   const seen = new Set<string>();
   // This project's Lovable connection uses legacy DIRECT mode, with its
   // managed Firecrawl credential in _1. It is not the Lovable AI gateway.
@@ -89,13 +91,15 @@ const hostedCrawlRequests = new WeakMap<PublicResearchProviderState, number>();
 const pageRequests = new WeakMap<PublicResearchProviderState, Map<string, Promise<PublicResearchHit | null>>>();
 const searchRequests = new WeakMap<PublicResearchProviderState, Map<string, Promise<PublicResearchHit[]>>>();
 const firecrawlSearchRequests = new WeakMap<PublicResearchProviderState, number>();
+const searchCap = (state: PublicResearchProviderState) => quickScans.has(state) ? 3 : MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN;
+const scrapeCap = (state: PublicResearchProviderState) => quickScans.has(state) ? 1 : MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN;
 
 export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
   return perplexityConfigured() || !!credentials.get(state)?.length;
 }
 export function publicResearchSearchAvailable(state: PublicResearchProviderState): boolean {
   if (perplexityConfigured() && !perplexityDown.has(state)) return true;
-  if ((firecrawlSearchRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN) return false;
+  if ((firecrawlSearchRequests.get(state) ?? 0) >= Math.max(1, searchCap(state) - 1)) return false;
   if (perplexityConfigured() &&
       (firecrawlFallbackRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS) return false;
   return !!credentials.get(state)?.some(key => !key.unavailable);
@@ -280,16 +284,16 @@ function pageLevelFailure(state: PublicResearchProviderState): boolean {
 
 async function firecrawlRequest(
   state: PublicResearchProviderState, key: ConfiguredKey, operation: "search" | "scrape",
-  body: JsonObject, profile: boolean,
+  body: JsonObject, profile: boolean, identityRescue = false,
 ): Promise<{ payload: unknown; status: number; upstreamProvider?: string } | null> {
   if (operation === "search") {
     const used = firecrawlSearchRequests.get(state) ?? 0;
-    if (used >= MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN) return null;
+    if (used >= (identityRescue ? searchCap(state) : Math.max(1, searchCap(state) - 1))) return null;
     // Reserve synchronously, before parallel search workers can dispatch.
     firecrawlSearchRequests.set(state, used + 1);
   } else {
     const used = firecrawlScrapeRequests.get(state) ?? 0;
-    if (used >= MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN) return null;
+    if (used >= scrapeCap(state)) return null;
     firecrawlScrapeRequests.set(state, used + 1);
   }
   const abort = new AbortController();
@@ -367,6 +371,7 @@ async function searchPublicResearchUncached(query: string, state: PublicResearch
   if (perplexityConfigured() && !fallback) return viaLovable ?? [];
 
   for (const key of credentials.get(state) ?? []) {
+    if ((firecrawlSearchRequests.get(state) ?? 0) >= Math.max(1, searchCap(state) - 1)) break;
     if (key.unavailable) continue;
     if (fallback) {
       const used = firecrawlFallbackRequests.get(state) ?? 0;
@@ -378,7 +383,7 @@ async function searchPublicResearchUncached(query: string, state: PublicResearch
       query, limit: Math.min(Math.max(limit, 1), 10), timeout: 45000,
       // Search results only. Select and retrieve relevant pages separately.
     }, false);
-    if (!result) continue;
+    if (!result) { if (key.unavailable) continue; return []; }
     const root = object(result.payload);
     const raw = object(root?.data)?.web ?? root?.data;
     if (!Array.isArray(raw)) {
@@ -422,12 +427,13 @@ export async function searchExactLinkedInIdentityFallback(
   let requests = 0;
   for (const query of queries) {
     for (const key of credentials.get(state) ?? []) {
+      if ((firecrawlSearchRequests.get(state) ?? 0) >= searchCap(state)) break;
       if (key.unavailable) continue;
       requests++;
       const result = await firecrawlRequest(state, key, "search", {
         query, limit: 5, timeout: 30000,
         // Search listings only: no LinkedIn profile enrichment or paid scrape.
-      }, false);
+      }, false, true);
       if (!result) continue;
       const root = object(result.payload);
       const raw = object(root?.data)?.web ?? root?.data;
@@ -552,7 +558,7 @@ async function retrievePublicResearchPageUncached(safe: string, state: PublicRes
 
 async function retrieveWithFirecrawl(url: string, safe: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   for (const key of credentials.get(state) ?? []) {
-    if ((firecrawlScrapeRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN) break;
+    if ((firecrawlScrapeRequests.get(state) ?? 0) >= scrapeCap(state)) break;
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
       url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
@@ -592,7 +598,7 @@ export async function retrievePublicResearchPhoto(url: string, state: PublicRese
   const safe = publicResearchUrl(url);
   if (!safe || !safe.startsWith("https:") || !linkedInProfileSlug(safe)) return null;
   for (const key of credentials.get(state) ?? []) {
-    if ((firecrawlScrapeRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN) break;
+    if ((firecrawlScrapeRequests.get(state) ?? 0) >= scrapeCap(state)) break;
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
       url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
