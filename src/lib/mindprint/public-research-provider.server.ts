@@ -76,12 +76,18 @@ const MAX_DATAFUEL_PAGES_PER_SCAN = 4;
 // A hard per-scan ceiling stops a Perplexity outage from turning dozens of
 // career and footprint queries into unbounded paid Firecrawl searches.
 // The counter is per provider state (one scan), not shared across accounts.
-const MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS = 10;
+const MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS = 4;
 const firecrawlFallbackRequests = new WeakMap<PublicResearchProviderState, number>();
 // Account protection applies even when Perplexity is not configured.
 // All Firecrawl search paths (identity rescue, discovery and competitors) use
 // this shared per-scan state, so parallel lanes cannot exceed the ceiling.
-export const MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN = 30;
+export const MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN = 6;
+export const MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN = 3;
+const firecrawlScrapeRequests = new WeakMap<PublicResearchProviderState, number>();
+const scrapeDoRequests = new WeakMap<PublicResearchProviderState, number>();
+const hostedCrawlRequests = new WeakMap<PublicResearchProviderState, number>();
+const pageRequests = new WeakMap<PublicResearchProviderState, Map<string, Promise<PublicResearchHit | null>>>();
+const searchRequests = new WeakMap<PublicResearchProviderState, Map<string, Promise<PublicResearchHit[]>>>();
 const firecrawlSearchRequests = new WeakMap<PublicResearchProviderState, number>();
 
 export function publicResearchSearchConfigured(state: PublicResearchProviderState): boolean {
@@ -281,6 +287,10 @@ async function firecrawlRequest(
     if (used >= MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN) return null;
     // Reserve synchronously, before parallel search workers can dispatch.
     firecrawlSearchRequests.set(state, used + 1);
+  } else {
+    const used = firecrawlScrapeRequests.get(state) ?? 0;
+    if (used >= MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN) return null;
+    firecrawlScrapeRequests.set(state, used + 1);
   }
   const abort = new AbortController();
   // Firecrawl's own page timeout is 15s; bound client abort so stalled requests fail over faster.
@@ -336,20 +346,25 @@ function normalizedHit(raw: unknown): PublicResearchHit | null {
   return hit;
 }
 
-export async function searchPublicResearch(
-  query: string, state: PublicResearchProviderState, limit: number, scrape: boolean,
-  preferFirecrawl = false,
-): Promise<PublicResearchHit[]> {
-  const fullText = fullTextResearchEnabled(state) && scrape;
-  const firecrawlReady = !!credentials.get(state)?.some(key => !key.unavailable) &&
-    (firecrawlSearchRequests.get(state) ?? 0) < MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN;
-  const useFullText = fullText && firecrawlReady;
-  const viaLovable = (preferFirecrawl || useFullText) ? null : await searchPerplexity(query, state, limit);
+export function searchPublicResearch(query: string, state: PublicResearchProviderState, limit: number, _scrape: boolean, preferFirecrawl = false): Promise<PublicResearchHit[]> {
+  let memo = searchRequests.get(state);
+  if (!memo) { memo = new Map(); searchRequests.set(state, memo); }
+  const key = query.trim().replace(/\s+/g, " ") + "|" + limit + "|" + preferFirecrawl;
+  const prior = memo.get(key);
+  if (prior) return prior;
+  const request = searchPublicResearchUncached(query, state, limit, preferFirecrawl);
+  memo.set(key, request);
+  return request;
+}
+
+async function searchPublicResearchUncached(query: string, state: PublicResearchProviderState, limit: number, preferFirecrawl: boolean): Promise<PublicResearchHit[]> {
+  // Full-text retrieval is a separate step, never bundled into paid discovery.
+  const viaLovable = await searchPerplexity(query, state, limit);
   // A healthy 200 with zero hits is NOT a provider failure: do not purchase
   // Firecrawl searches for a legitimate empty result. 402/429/5xx, malformed
   // payloads and network timeouts mark Perplexity down for this scan instead.
-  const fallback = !useFullText && perplexityConfigured() && (preferFirecrawl || perplexityDown.has(state));
-  if (perplexityConfigured() && !fallback && !useFullText) return viaLovable ?? [];
+  const fallback = perplexityConfigured() && (perplexityDown.has(state) || (preferFirecrawl && !viaLovable?.length));
+  if (perplexityConfigured() && !fallback) return viaLovable ?? [];
 
   for (const key of credentials.get(state) ?? []) {
     if (key.unavailable) continue;
@@ -361,9 +376,7 @@ export async function searchPublicResearch(
     }
     const result = await firecrawlRequest(state, key, "search", {
       query, limit: Math.min(Math.max(limit, 1), 10), timeout: 45000,
-      // Restore the original search + publisher markdown for manual person scans.
-      // Scheduled and public discovery still use search-only mode.
-      ...(useFullText ? { scrapeOptions: { formats: [{ type: "markdown" }], onlyMainContent: true } } : {}),
+      // Search results only. Select and retrieve relevant pages separately.
     }, false);
     if (!result) continue;
     const root = object(result.payload);
@@ -375,11 +388,8 @@ export async function searchPublicResearch(
     const hits = raw.map(normalizedHit).filter((hit): hit is PublicResearchHit => hit !== null);
     state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "search", outcome: "success", status: result.status,
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
-    if (hits.length || !useFullText) return hits;
-    break;
+    return hits;
   }
-  // If Firecrawl cannot return full results, retain Perplexity discovery.
-  if (useFullText) return (await searchPerplexity(query, state, limit)) ?? [];
   return [];
 }
 
@@ -438,9 +448,20 @@ export async function searchExactLinkedInIdentityFallback(
   return { hits: [], requests };
 }
 
-export async function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
+export function retrievePublicResearchPage(url: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   const safe = publicResearchUrl(url);
-  if (!safe || new URL(safe).protocol !== "https:") return null;
+  if (!safe || new URL(safe).protocol !== "https:") return Promise.resolve(null);
+  let memo = pageRequests.get(state);
+  if (!memo) { memo = new Map(); pageRequests.set(state, memo); }
+  const prior = memo.get(safe);
+  if (prior) return prior;
+  const request = retrievePublicResearchPageUncached(safe, state);
+  memo.set(safe, request);
+  return request;
+}
+
+async function retrievePublicResearchPageUncached(safe: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
+  const url = safe;
   // The zero-Firecrawl-credit reader is the first retrieval path for public
   // professional articles, interviews and biographies, regardless of which
   // search provider discovered the URL. Never attempt restricted LinkedIn
@@ -468,7 +489,8 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
     state.diagnostics.push({ provider: "aetheris_internal", route: "personal",
       operation: "scrape", outcome: "failure", reason: "unreadable_content" });
   }
-  if (publicReaderEligible(safe) && !aetherisCrawlUnavailable.has(state)) {
+  if (publicReaderEligible(safe) && aetherisCrawlConfigured() && !aetherisCrawlUnavailable.has(state) && (hostedCrawlRequests.get(state) ?? 0) < 8) {
+    hostedCrawlRequests.set(state, (hostedCrawlRequests.get(state) ?? 0) + 1);
     const read = await readWithAetherisCrawl(safe);
     if (read) {
       if (read.ok) {
@@ -489,10 +511,9 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
         aetherisCrawlUnavailable.add(state);
     }
   }
-  const viaFirecrawl = await retrieveWithFirecrawl(url, safe, state);
-  if (viaFirecrawl) return viaFirecrawl;
-  // Last tier: Scrape.do proxy fetch for bot-protected public pages.
-  if (publicReaderEligible(safe)) {
+  // Use the other configured crawler before spending Firecrawl credits.
+  if (publicReaderEligible(safe) && process.env.SCRAPEDO_API_KEY?.trim() && (scrapeDoRequests.get(state) ?? 0) < 8) {
+    scrapeDoRequests.set(state, (scrapeDoRequests.get(state) ?? 0) + 1);
     const { readWithScrapeDo } = await import("./scrapedo-reader.server");
     const html = await readWithScrapeDo(safe);
     if (html) {
@@ -523,32 +544,36 @@ export async function retrievePublicResearchPage(url: string, state: PublicResea
       if (["authentication", "quota_exhausted", "rate_limited", "timeout"].includes(result.reason)) datafuelUnavailable.add(state);
     }
   }
-  return null;
+  // Firecrawl is the last resort, with a hard per-pass request ceiling.
+  // Do not route unrelated social/login pages through paid crawlers.
+  if (!publicReaderEligible(safe) && !linkedInProfileSlug(safe)) return null;
+  return retrieveWithFirecrawl(url, safe, state);
 }
 
 async function retrieveWithFirecrawl(url: string, safe: string, state: PublicResearchProviderState): Promise<PublicResearchHit | null> {
   for (const key of credentials.get(state) ?? []) {
+    if ((firecrawlScrapeRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN) break;
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
       url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
     }, !!linkedInProfileSlug(safe));
     if (!result) {
-      // The page itself refused; another key would only spend more credits.
-      if (pageLevelFailure(state)) return null;
+      // Retry on another account only for a credential/quota failure.
+      if (pageLevelFailure(state) || !key.unavailable) return null;
       continue;
     }
     const root = object(result.payload);
     const data = object(root?.data) ?? root;
     if (!data || typeof data.markdown !== "string") {
       recordFailure(state, key, "scrape", "invalid_response", result.status, result.upstreamProvider);
-      continue;
+      return null;
     }
     const page: PublicResearchHit = { url, title: string(metadataOf(root)?.title), markdown: data.markdown.trim(),
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}),
       ...(profilePhoto(root, safe) ? { photoUrl: profilePhoto(root, safe) } : {}) };
     if (!readableResearchPage(page)) {
       recordFailure(state, key, "scrape", "unreadable_content", result.status, result.upstreamProvider);
-      continue;
+      return null;
     }
     state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "scrape", outcome: "success", status: result.status,
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
@@ -567,6 +592,7 @@ export async function retrievePublicResearchPhoto(url: string, state: PublicRese
   const safe = publicResearchUrl(url);
   if (!safe || !safe.startsWith("https:") || !linkedInProfileSlug(safe)) return null;
   for (const key of credentials.get(state) ?? []) {
+    if ((firecrawlScrapeRequests.get(state) ?? 0) >= MAX_FIRECRAWL_SCRAPE_REQUESTS_PER_SCAN) break;
     if (key.unavailable) continue;
     const result = await firecrawlRequest(state, key, "scrape", {
       url: safe, formats: ["markdown"], onlyMainContent: true, timeout: 15000,
@@ -575,7 +601,7 @@ export async function retrievePublicResearchPhoto(url: string, state: PublicRese
     const photoUrl = profilePhoto(result.payload, safe);
     if (!photoUrl) {
       recordFailure(state, key, "scrape", "unreadable_content", result.status, result.upstreamProvider);
-      continue;
+      return null;
     }
     state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "scrape", outcome: "success", status: result.status,
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
