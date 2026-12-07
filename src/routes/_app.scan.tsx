@@ -253,9 +253,9 @@ function Scan() {
       let hasProfileOrPosts = !!(foundProfile.trim() || result.posts.length);
       // A Full/Deep report must not stop at the 4-query preview that made
       // earlier reports look complete while every research channel was empty.
-      // Show the first verified sources immediately; then run all professional
-      // discovery lanes as a separate request that cannot erase this result.
-      if (depth !== "Quick Scan" && !forceRefresh) {
+      // Show the first verified sources immediately. Extend automatically only
+      // when fewer than four source documents are ready; manual deep research remains available.
+      if (depth !== "Quick Scan" && !forceRefresh && totalReady < 4) {
         setExpandingCoverage(true);
         try {
           const deep = await autofill({ data: {
