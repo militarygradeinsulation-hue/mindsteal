@@ -222,7 +222,7 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
     // Return verified person sources before the optional multi-query
     // competitor search. The UI has a separate endpoint for company research.
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, createPublicResearchProviderState({ fullText: true }), { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, createPublicResearchProviderState({ fullText: true, quick: !data.forceRefresh && !data.deepResearch }), { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -245,17 +245,16 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
     // Persistent public-source cache is used only for unlocked workspaces.
-    // An explicit Sync & Research Again bypasses it and updates page fingerprints.
+    // An explicit research refresh discovers new sources, while recently verified page text is reused.
     const cacheOwner = await currentGateUser().catch(() => null);
     let cacheHits = 0;
     let cacheWrites = 0;
     const retrieveWithMemory = async (pageUrl: string): Promise<string | null> => {
       const safe = publicResearchUrl(pageUrl);
       if (!safe || new URL(safe).protocol !== "https:") return null;
-      // Refresh must request a new publisher body, but must not discard a
-      // previously verified capture when every live reader is blocked.
+      // Reuse unexpired, previously verified publisher text, including during deep research.
       const cached = await cachedPublicPage(cacheOwner, safe);
-      if (cached && !options.forceRefresh) { cacheHits += 1; return cached; }
+      if (cached) { cacheHits += 1; return cached; }
       const text = await retrievePublicResearchText(safe, ring);
       if (text && cacheOwner) { await savePublicPage(cacheOwner, safe, text); cacheWrites += 1; }
       if (text) return text;
@@ -280,8 +279,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const suppliedCompany = (hint.company ?? "").trim();
     const suppliedRole = (hint.role ?? "").trim();
-    const profileReadEnabled = !!slug && (process.env.LINKEDIN_PROFILE_ENRICHMENT === "on" ||
-      (fullTextResearchEnabled(ring) && process.env.LINKEDIN_PROFILE_ENRICHMENT !== "off"));
+    const profileReadEnabled = !!slug && !options.quickResearch && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on";
     // When both a usable name and company are already supplied, start broad
     // discovery in parallel with LinkedIn footprint lookup instead of waiting
     // for footprint queries to finish first.
@@ -289,7 +287,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // Discover public source candidates alongside the LinkedIn footprint,
     // instead of spending another sequential search round on the same name.
     const earlyDiscoveryPromise = suppliedName && (options.quickResearch || usableCompany(suppliedCompany) || suppliedRole)
-      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 4 : 100).catch(() => ({
+      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 4 : 14).catch(() => ({
           hits: [] as Hit[], requests: 0, provider: "none" as const,
         }))
       : null;
@@ -302,7 +300,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // Paid enrichment is opt-in only (LINKEDIN_PROFILE_ENRICHMENT=on).
       profileReadEnabled ? retrievePublicResearchPage(data.url, ring)
         : Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
-      slug ? discoverLinkedInFootprint(slug, ring, options.quickResearch ? 2 : 100).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
+      slug ? discoverLinkedInFootprint(slug, ring, options.quickResearch ? 2 : 4).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);
     let identityQueries = footprint.requests;
