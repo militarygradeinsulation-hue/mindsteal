@@ -1,5 +1,5 @@
 import { fetchDataFuelPage } from "./datafuel-reader.server";
-import { validPublicPageText } from "./public-page-validation";
+import { validPublicPageText, publicPageEligible } from "./public-page-validation";
 import { publicReaderEligible } from "./public-reader.server";
 import { readWithAetherisInternal } from "./aetheris-internal-reader.server";
 import { aetherisCrawlConfigured, readWithAetherisCrawl } from "./aetheris-crawl.server";
@@ -517,42 +517,52 @@ async function retrievePublicResearchPageUncached(safe: string, state: PublicRes
         aetherisCrawlUnavailable.add(state);
     }
   }
-  // Use the other configured crawler before spending Firecrawl credits.
-  if (publicReaderEligible(safe) && process.env.SCRAPEDO_API_KEY?.trim() && (scrapeDoRequests.get(state) ?? 0) < 8) {
-    scrapeDoRequests.set(state, (scrapeDoRequests.get(state) ?? 0) + 1);
-    const { readWithScrapeDo } = await import("./scrapedo-reader.server");
-    const html = await readWithScrapeDo(safe);
-    if (html) {
-      const page: PublicResearchHit = { url, title: html.title, markdown: html.text };
-      if (readableResearchPage(page)) {
-        state.diagnostics.push({ provider: "scrapedo", route: "personal", operation: "scrape", outcome: "success", status: 200 });
-        return { ...page, markdown: page.markdown!.slice(0, 24000) };
+  // Share the remaining public-page work between alternate providers.
+  // Choose a stable first provider per URL, never call both after a success.
+  const alternateReaders = [
+    async (): Promise<PublicResearchHit | null> => {
+      if (!publicReaderEligible(safe) || !process.env.SCRAPEDO_API_KEY?.trim() || (scrapeDoRequests.get(state) ?? 0) >= 8) return null;
+      scrapeDoRequests.set(state, (scrapeDoRequests.get(state) ?? 0) + 1);
+      const { readWithScrapeDo } = await import("./scrapedo-reader.server");
+      const html = await readWithScrapeDo(safe);
+      if (html) {
+        const page: PublicResearchHit = { url, title: html.title, markdown: html.text };
+        if (readableResearchPage(page)) {
+          state.diagnostics.push({ provider: "scrapedo", route: "personal", operation: "scrape", outcome: "success", status: 200 });
+          return { ...page, markdown: page.markdown!.slice(0, 24000) };
+        }
       }
-    }
-    if (process.env.SCRAPEDO_API_KEY?.trim())
       state.diagnostics.push({ provider: "scrapedo", route: "personal", operation: "scrape", outcome: "failure", reason: html ? "unreadable_content" : "blocked" });
-  }
-  // DataFuel is a final, bounded, Basic-only public-page fallback.
-  const datafuelKey = process.env.DATAFUEL_API_KEY?.trim();
-  const used = datafuelRequests.get(state) ?? 0;
-  if (datafuelKey && publicReaderEligible(safe) && !datafuelUnavailable.has(state) && used < MAX_DATAFUEL_PAGES_PER_SCAN) {
-    datafuelRequests.set(state, used + 1);
-    const result = await fetchDataFuelPage(safe, datafuelKey);
-    if (result.ok) {
-      const page: PublicResearchHit = { url: safe, markdown: result.text, upstreamProvider: "datafuel" };
-      if (readableResearchPage(page)) {
-        state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "success", status: result.status });
-        return page;
+      return null;
+    },
+    async (): Promise<PublicResearchHit | null> => {
+      const key = process.env.DATAFUEL_API_KEY?.trim();
+      const used = datafuelRequests.get(state) ?? 0;
+      if (!key || !publicReaderEligible(safe) || datafuelUnavailable.has(state) || used >= MAX_DATAFUEL_PAGES_PER_SCAN) return null;
+      datafuelRequests.set(state, used + 1);
+      const result = await fetchDataFuelPage(safe, key);
+      if (result.ok) {
+        const page: PublicResearchHit = { url: safe, markdown: result.text, upstreamProvider: "datafuel" };
+        if (readableResearchPage(page)) {
+          state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "success", status: result.status });
+          return page;
+        }
+        state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "failure", reason: "unreadable_content" });
+      } else {
+        state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "failure", reason: result.reason, status: result.status });
+        if (["authentication", "quota_exhausted", "rate_limited", "timeout"].includes(result.reason)) datafuelUnavailable.add(state);
       }
-      state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "failure", reason: "unreadable_content" });
-    } else {
-      state.diagnostics.push({ provider: "datafuel", route: "personal", operation: "scrape", outcome: "failure", reason: result.reason, status: result.status });
-      if (["authentication", "quota_exhausted", "rate_limited", "timeout"].includes(result.reason)) datafuelUnavailable.add(state);
-    }
+      return null;
+    },
+  ];
+  const alternateFirst = Array.from(safe).reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 0) % alternateReaders.length;
+  for (let i = 0; i < alternateReaders.length; i++) {
+    const hit = await alternateReaders[(alternateFirst + i) % alternateReaders.length]();
+    if (hit) return hit;
   }
   // Firecrawl is the last resort, with a hard per-pass request ceiling.
   // Do not route unrelated social/login pages through paid crawlers.
-  if (!publicReaderEligible(safe) && !linkedInProfileSlug(safe)) return null;
+  if (!publicPageEligible(safe) && !linkedInProfileSlug(safe)) return null;
   return retrieveWithFirecrawl(url, safe, state);
 }
 
