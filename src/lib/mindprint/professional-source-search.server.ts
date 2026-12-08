@@ -12,7 +12,8 @@ export function discoveryQueries(name: string, company: string): string[] {
   const person = '"' + clean(name) + '"';
   const org = company && !/not provided|unknown/i.test(company) ? ' "' + clean(company) + '"' : "";
   return [
-    // Core professional identity and chronology.
+    // Prioritize independently readable evidence before narrow biography lanes.
+    person + org + " (interview OR podcast OR biography OR article) -site:linkedin.com",
     person + org + " biography profile leadership team",
     person + org + " professional career company",
     person + org + " professional experience employment work history",
