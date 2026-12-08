@@ -279,14 +279,14 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const suppliedCompany = (hint.company ?? "").trim();
     const suppliedRole = (hint.role ?? "").trim();
-    const profileReadEnabled = !!slug && !options.quickResearch && process.env.LINKEDIN_PROFILE_ENRICHMENT === "on";
+    const profileReadEnabled = !!slug && !options.quickResearch && process.env.LINKEDIN_PROFILE_ENRICHMENT !== "off";
     // When both a usable name and company are already supplied, start broad
     // discovery in parallel with LinkedIn footprint lookup instead of waiting
     // for footprint queries to finish first.
     // The initial scan already has a trustworthy user-entered full name.
     // Discover public source candidates alongside the LinkedIn footprint,
     // instead of spending another sequential search round on the same name.
-    const earlyDiscoveryPromise = suppliedName && (options.quickResearch || usableCompany(suppliedCompany) || suppliedRole)
+    const earlyDiscoveryPromise = !slug && suppliedName && (options.quickResearch || usableCompany(suppliedCompany) || suppliedRole)
       ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 4 : 14).catch(() => ({
           hits: [] as Hit[], requests: 0, provider: "none" as const,
         }))
@@ -300,7 +300,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // Paid enrichment is opt-in only (LINKEDIN_PROFILE_ENRICHMENT=on).
       profileReadEnabled ? retrievePublicResearchPage(data.url, ring)
         : Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
-      slug ? discoverLinkedInFootprint(slug, ring, options.quickResearch ? 2 : 4).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
+      slug ? discoverLinkedInFootprint(slug, ring, options.quickResearch ? 1 : 2).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);
     let identityQueries = footprint.requests;
@@ -395,7 +395,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // the parallel discovery promise when name+company were supplied upfront).
     const discovery = earlyDiscoveryPromise
       ? await earlyDiscoveryPromise
-      : await discoverProfessionalSources(person, company, ring, titleResolvedRole, options.quickResearch ? 4 : 100).catch(() => ({
+      : await discoverProfessionalSources(person, company, ring, titleResolvedRole, options.quickResearch ? 4 : 12).catch(() => ({
           hits: [], requests: 0, provider: "none" as const,
         }));
     const exactListing = exactIdentityHit ??
@@ -476,11 +476,10 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       const safeCompany = company.replace(/["<>\\]/g, " ").trim().slice(0, 120);
       const identity = '"' + safeName + '"' + (usableCompany(safeCompany) ? ' "' + safeCompany + '"' : "");
       const queries = [
-        identity + " professional biography interview -site:linkedin.com",
-        identity + " podcast article speaker company -site:linkedin.com",
+        identity + " professional biography interview podcast article speaker -site:linkedin.com",
       ];
       const alternative = (await Promise.all(queries.map(query =>
-        searchPublicResearch(query, ring, 8, true, true).catch(() => [] as Hit[])
+        searchPublicResearch(query, ring, 6, false, true).catch(() => [] as Hit[])
       ))).flat().filter(hit => !unreadableSocialHost(hit.url));
       identityQueries += queries.length;
       const previouslyExamined = new Set(allHits.map(hit => publicResearchUrl(hit.url)));
