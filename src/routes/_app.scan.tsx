@@ -13,7 +13,6 @@ import { autofillTargetKey, mergeAutofillText, mergeAutomaticExpansions, mergeRe
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { isUsableScanExpansion, readyAutofillSources } from "@/lib/mindprint/scan-evidence-bridge";
-import { mergeAutofillResearch } from "@/lib/mindprint/autofill-result-merge";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
 import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
 import { duplicateOf } from "@/lib/mindprint/generators";
@@ -82,7 +81,6 @@ function Scan() {
   const autofill = useServerFn(autoResearchPerson);
   const retrieveCandidate = useServerFn(fetchPublicCandidateText);
   const [filling, setFilling] = useState(false);
-  const [expandingCoverage, setExpandingCoverage] = useState(false);
   const [researchingCompetitors, setResearchingCompetitors] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -221,6 +219,7 @@ function Scan() {
     try {
       const result = await autofill({ data: {
         url: canonical, name: suppliedName.trim(), company: suppliedCompany.trim(), role: suppliedRole.trim(), forceRefresh,
+        deepResearch: depth !== "Quick Scan",
       } });
       if (requestId !== researchRequestId.current) return false;
       setFilled(result);
@@ -249,56 +248,10 @@ function Scan() {
       const newSources = readyAutofillSources(result.sources, result.graphEvidence);
       setExpansions(current => mergeAutomaticExpansions(current, newSources, targetChanged));
       lastSuccessfulAutofillTarget.current = sourceKey;
-      let totalReady = newSources.length;
-      let hasProfileOrPosts = !!(foundProfile.trim() || result.posts.length);
-      // A Full/Deep report must not stop at the 4-query preview that made
-      // earlier reports look complete while every research channel was empty.
-      // Show the first verified sources immediately. Extend automatically only
-      // when fewer than four source documents are ready; manual deep research remains available.
-      if (depth !== "Quick Scan" && !forceRefresh && totalReady < 4) {
-        setExpandingCoverage(true);
-        try {
-          const deep = await autofill({ data: {
-            url: canonical, name: result.name || suppliedName.trim(),
-            company: result.company || suppliedCompany.trim(),
-            role: result.role || suppliedRole.trim(),
-            forceRefresh: false, deepResearch: true,
-          } });
-          if (requestId !== researchRequestId.current) return false;
-          if (deep.ok) {
-            const merged = mergeAutofillResearch(result, deep);
-            if (merged === result) {
-              toast.warning("Extended sources did not match the same verified person; they were not added.");
-            } else {
-            setFilled(merged);
-            if (deep.name) setName(deep.name);
-            if (deep.role) setRole(deep.role);
-            if (deep.company) setCompany(deep.company);
-            if (deep.photoUrl) { setPhotoUrl(deep.photoUrl); setPhotoSource("linkedin_public"); }
-            const deepLi = deep.sources.filter(source => source.kind === "linkedin" &&
-              source.evidenceClass !== "search_excerpt" &&
-              !source.title.startsWith("Search result corroboration:"));
-            const deepProfile = [deep.about, ...deepLi.flatMap(source => source.excerpts)]
-              .filter(Boolean).join("\n\n");
-            setProfileDraft(current => mergeAutofillText(current, deepProfile, sourceKey));
-            setPostsDraft(current => mergeAutofillText(current,
-              deep.sources.some(source => source.kind === "linkedin_post")
-                ? "" : deep.posts.join("\n\n"), sourceKey));
-            const extra = readyAutofillSources(deep.sources, deep.graphEvidence);
-            setExpansions(current => mergeAutomaticExpansions(current, extra, false));
-            totalReady = readyAutofillSources(merged.sources, merged.graphEvidence).length;
-            hasProfileOrPosts ||= !!(deepProfile || deep.posts.length);
-            }
-          } else {
-            toast.info("Extended research was unavailable. The first verified sources remain ready; the report will disclose missing evidence.");
-          }
-        } catch {
-          if (requestId !== researchRequestId.current) return false;
-          toast.info("The extended research request could not finish. First-pass sources remain available; no results were erased.");
-        } finally {
-          if (requestId === researchRequestId.current) setExpandingCoverage(false);
-        }
-      }
+      const totalReady = newSources.length;
+      const hasProfileOrPosts = !!(foundProfile.trim() || result.posts.length);
+      // Honor the chosen research depth in a single server request instead
+      // of spending the quick-pass budget before starting the same scan again.
       if (!totalReady && !hasProfileOrPosts) {
         const message = "Research did not retrieve attributable source text. Missing categories will remain unverified. Add public source documents or try another confirmed employer.";
         setResearchLoadError(message);
@@ -411,7 +364,7 @@ function Scan() {
   async function run() {
     // The first verified sources are enough to save. Optional extended research
     // must never lock the user out of a report that is already ready.
-    if (running || (filling && !expandingCoverage)) return;
+    if (running || filling) return;
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
     const mergeTarget = targetMp || (dupDecision === "merge" ? dup : undefined);
@@ -421,13 +374,6 @@ function Scan() {
     }
     if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
-    // Ignore any late extended response after the user chooses to save.
-    if (expandingCoverage) {
-      ++researchRequestId.current;
-      inFlightResearch.current = false;
-      setExpandingCoverage(false);
-      setFilling(false);
-    }
     setRunning(true); setLog([]);
     try {
     const ctx = { connected };
@@ -623,7 +569,7 @@ function Scan() {
           <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!inFlightResearch.current) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
-              <button className={cn(btnPrimary, "shrink-0")} type="button" onClick={() => void runAutofill(url, undefined, !!filled?.ok)} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? (expandingCoverage ? "Expanding all research pathways…" : "Finding sources…") : filled?.ok ? "Sync & Research Again (deep)" : "Research Public Web"}</button>
+              <button className={cn(btnPrimary, "shrink-0")} type="button" onClick={() => void runAutofill(url, undefined, !!filled?.ok)} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? (depth === "Quick Scan" ? "Finding sources…" : "Researching public sources…") : filled?.ok ? "Sync & Research Again (deep)" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -809,7 +755,7 @@ function Scan() {
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
             {filled?.researchStats?.analysisStatus === "source_only" && <p className="mt-3 text-xs text-amber">First-pass sources are ready. Save this Mindprint now, or use Sync & Research Again (deep) to run longer AI analysis.</p>}
             <p className="mt-3 text-xs text-fg-muted">{readyExpansions.length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
-            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || (filling && !expandingCoverage) || !hasContent} onClick={run}>
+            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || filling || !hasContent} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
             </button>
