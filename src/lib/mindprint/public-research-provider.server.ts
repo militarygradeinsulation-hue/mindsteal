@@ -373,26 +373,26 @@ export function searchPublicResearch(query: string, state: PublicResearchProvide
 
 async function searchPublicResearchUncached(query: string, state: PublicResearchProviderState, limit: number, preferFirecrawl: boolean): Promise<PublicResearchHit[]> {
   // Full-text retrieval is a separate step, never bundled into paid discovery.
-  const viaLovable = await searchPerplexity(query, state, limit);
-  // A healthy 200 with zero hits is NOT a provider failure: do not purchase
-  // Firecrawl searches for a legitimate empty result. 402/429/5xx, malformed
-  // payloads and network timeouts mark Perplexity down for this scan instead.
-  const fallback = perplexityConfigured() && (perplexityDown.has(state) || (preferFirecrawl && !viaLovable?.length));
+  // The explicit coverage-rescue lane must actually consult the alternate index.
+  // Ordinary discovery always prefers Perplexity; rescue is invoked only when
+  // the scan has no attributable page text and uses the existing reserved cap.
+  const viaLovable = preferFirecrawl ? null : await searchPerplexity(query, state, limit);
+  const fallback = perplexityConfigured() && (perplexityDown.has(state) || preferFirecrawl);
   if (perplexityConfigured() && !fallback) return viaLovable ?? [];
 
   for (const key of credentials.get(state) ?? []) {
-    if ((firecrawlSearchRequests.get(state) ?? 0) >= Math.max(1, searchCap(state) - 1)) break;
+    if ((firecrawlSearchRequests.get(state) ?? 0) >= (preferFirecrawl ? searchCap(state) : Math.max(1, searchCap(state) - 1))) break;
     if (key.unavailable) continue;
     if (fallback) {
       const used = firecrawlFallbackRequests.get(state) ?? 0;
-      if (used >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS) return [];
+      if (used >= MAX_FIRECRAWL_SEARCH_FALLBACK_REQUESTS && !preferFirecrawl) break;
       // Reserve BEFORE awaiting: parallel research lanes share the same cap.
       firecrawlFallbackRequests.set(state, used + 1);
     }
     const result = await firecrawlRequest(state, key, "search", {
       query, limit: Math.min(Math.max(limit, 1), 10), timeout: 45000,
       // Search results only. Select and retrieve relevant pages separately.
-    }, false);
+    }, false, preferFirecrawl);
     if (!result) { if (key.unavailable) continue; return []; }
     const root = object(result.payload);
     const raw = object(root?.data)?.web ?? root?.data;
@@ -403,9 +403,10 @@ async function searchPublicResearchUncached(query: string, state: PublicResearch
     const hits = raw.map(normalizedHit).filter((hit): hit is PublicResearchHit => hit !== null);
     state.diagnostics.push({ provider: "firecrawl", route: key.route, operation: "search", outcome: "success", status: result.status,
       ...(result.upstreamProvider ? { upstreamProvider: result.upstreamProvider } : {}) });
-    return hits;
+    if (hits.length || !preferFirecrawl) return hits;
+    break;
   }
-  return [];
+  return preferFirecrawl ? (await searchPerplexity(query, state, limit)) ?? [] : [];
 }
 
 /**
