@@ -681,6 +681,26 @@ describe("Perplexity-only scanner regression", () => {
     ]);
   });
 
+  it("uses one alternate-index search on explicit zero-evidence recovery even when Perplexity is healthy", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      requests.push(url);
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toBeUndefined();
+      return url.includes("perplexity")
+        ? json({ results: [{ url: profileUrl, title: "Jane Example" }] })
+        : json({ data: { web: [{ url: publicUrl, title: "Jane Example interview" }] } });
+    }));
+    const state = createPublicResearchProviderState();
+    await searchPublicResearch("Jane Example", state, 6, false);
+    const result = await searchPublicResearch("Jane Example interview -site:linkedin.com", state, 6, false, true);
+    expect(result[0]?.url).toBe(publicUrl);
+    expect(requests.filter(url => url.includes("firecrawl.dev"))).toHaveLength(1);
+    expect(requests.filter(url => url.includes("perplexity"))).toHaveLength(1);
+  });
+
   it("keeps a healthy empty Perplexity search free of paid Firecrawl fallbacks", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
