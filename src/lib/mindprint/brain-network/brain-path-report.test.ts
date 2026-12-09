@@ -19,7 +19,7 @@ describe("Brain connection paths in every saved Mindprint", () => {
     expect(person).toContain('<ThinkingGraphPanel mp={mp} model={m} />');
     expect(person).toContain('<TabsContent value="mindmap"');
     expect(person).toContain('<TabsContent value="brain"');
-    expect(route).toContain('<ThinkingGraphPanel mp={mp} model={m} expanded={intel && !shared} />');
+    expect(route).toContain('<ThinkingGraphPanel mp={mp} model={m} expanded={!shared} />');
     expect(route).toContain('connectionView === "mindmap"');
     expect(route).toContain('connectionView === "brain"');
   });
@@ -32,8 +32,8 @@ describe("Brain connection paths in every saved Mindprint", () => {
     expect(route).toContain('className="ms-report-section no-print"');
     expect(route).toContain('{quick ?');
     for(const isIntel of [false, true]) {
-      expect(reportSectionLinks(isIntel, false, true, true).some(s => s.id === "mp-report-brain-paths")).toBe(true);
+      expect(reportSectionLinks(isIntel, false, true, true).some(s => s.id === "mp-report-connection-views")).toBe(true);
     }
-    expect(reportSectionLinks(false, true, true, true).some(s => s.id === "mp-report-brain-paths")).toBe(false);
+    expect(reportSectionLinks(false, true, true, true).some(s => s.id === "mp-report-connection-views")).toBe(false);
   });
 });
