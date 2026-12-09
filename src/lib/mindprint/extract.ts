@@ -1,9 +1,9 @@
-import { isSubstantivePassage, isIdentityBoundSource, isStructuredProfessionalRecord, professionalPassageLabel } from "./facts-only";
+import { isSubstantivePassage, isIdentityBoundSource, isStructuredProfessionalRecord, professionalPassageLabel, eligibleEvidence } from "./facts-only";
 import { WEAK_ATTRIBUTION } from "./identity-resolution";
 // Deterministic signal extraction. Placeholder for an AI extraction service:
 // same input/output contract (SourceDocument[] -> EvidenceRecord[]).
 
-import type { EvidenceCategory, EvidenceRecord, SourceDocument } from "./types";
+import type { EvidenceCategory, EvidenceRecord, SourceDocument, Mindprint } from "./types";
 import { SCORING, recencyWeight } from "./scoring";
 import { isResearchSearchPreview } from "./research-source-provenance";
 
@@ -95,7 +95,7 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // snippet are valuable factual material, but they are not direct observed
     // professional communication and must not become behavioral evidence.
     // Weak name-in-URL pages are extracted; render-time identity resolution decides if they count.
-    if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || src.type === "linkedin_connector" ||
+    if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || (src.type === "linkedin_connector" && !isStructuredProfessionalRecord(src)) ||
         isResearchSearchPreview(src) ||
         src.observationType === "inferred") continue;
     const structured = isStructuredProfessionalRecord(src);
@@ -161,4 +161,10 @@ export function topPhrases(texts: string[], n = 6): { phrase: string; count: num
     }
   }
   return [...counts.entries()].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([phrase, count]) => ({ phrase, count }));
+}
+
+/** Rebuild the display evidence from existing captures, including legacy scans. No provider calls. */
+export function withRecoveredEvidence(mp: Mindprint): Mindprint {
+  const sources = (mp.sources ?? []).filter(s => isIdentityBoundSource(s, mp));
+  return { ...mp, evidence: eligibleEvidence({ ...mp, sources }, [...extractEvidence(sources), ...(mp.evidence ?? [])]) };
 }
