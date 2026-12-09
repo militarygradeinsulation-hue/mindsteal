@@ -6,6 +6,10 @@ export type MbtiLetter = { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; 
 export type Inference = {
   category: string; claim: string; probability: number; reasoning: string;
   chain: string[]; supporting: Cited[]; contradicting: Cited[]; wouldChangeIf: string; basis: "direct" | "triangulated" | "extrapolated";
+  /** Observable test: what you would see in a meeting, email or post if the claim is true. */
+  prediction?: string;
+  /** 0-100: specific to this person (high) vs. true of most people in the same role (low). */
+  individuation?: number;
 };
 export type MindsetProfile = {
   coreBeliefs: string[]; mentalModels: string[]; valuesHierarchy: string[]; vocabulary: string[];

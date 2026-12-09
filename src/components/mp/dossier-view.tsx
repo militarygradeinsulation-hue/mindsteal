@@ -2,6 +2,14 @@ import type { Dossier, DossierTrait, Cited, Inference } from "@/lib/mindprint/do
 import { ConfidenceBadge, Panel } from "@/components/mp/kit";
 import { ExternalLink, GraduationCap, Briefcase, Building2, Link2, Download } from "lucide-react";
 import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
+import type { Mindprint } from "@/lib/mindprint/types";
+import { learnedView, withOutcome, withoutLastOutcome, type Calibration, type OutcomeResult } from "@/lib/mindprint/learning";
+import { setState } from "@/lib/mindprint/store";
+
+/** Owner-only learning controls. Shared/public views pass nothing and stay read-only. */
+export type LearningProps = { mp: Mindprint; cal: Calibration };
+const applyToStored = (id: string, fn: (m: Mindprint) => Mindprint) =>
+  setState(s => ({ ...s, mindprints: s.mindprints.map(m => m.id === id ? fn(m) : m) }));
 
 function save(name: string, body: string, type: string) {
   const a = document.createElement("a");
@@ -23,15 +31,30 @@ ${d.mbti ? `\n## Myers-Briggs estimate\n${d.mbti.type} (confidence ${d.mbti.conf
 
 function pctTone(p: number) { return p >= 75 ? "text-amber" : p >= 50 ? "text-foreground" : "text-fg-dim"; }
 
-function InferenceCard({ f }: { f: Inference }) {
+function InferenceCard({ f, learn }: { f: Inference; learn?: LearningProps }) {
+  const v = learn ? learnedView(f, learn.mp, learn.cal) : null;
+  const pct = v?.pct ?? f.probability;
+  const log = (r: OutcomeResult) => learn && applyToStored(learn.mp.id, m => withOutcome(m, { ...f, probability: pct }, r));
+  const hits = v?.outcomes.filter(o => o.result === "confirmed").length ?? 0;
+  const misses = v?.outcomes.filter(o => o.result === "refuted").length ?? 0;
   return (
     <div className="rounded-sm border border-line p-3">
       <div className="flex items-start gap-3">
-        <div className={`w-14 shrink-0 font-mono text-2xl ${pctTone(f.probability)}`}>{f.probability}%</div>
+        <div className={`w-14 shrink-0 font-mono text-2xl ${pctTone(pct)}`}>{pct}%</div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><span className="eyebrow text-amber">{f.category}</span><span className="rounded-sm border border-line px-1.5 font-mono text-[10px] text-fg-dim">{f.basis}</span></div>
+          <div className="flex flex-wrap items-center gap-2"><span className="eyebrow text-amber">{f.category}</span><span className="rounded-sm border border-line px-1.5 font-mono text-[10px] text-fg-dim">{f.basis}</span>
+            {typeof f.individuation === "number" && f.individuation < 40 && <span className="rounded-sm border border-line px-1.5 font-mono text-[10px] text-fg-dim" title="Would also be said of most people in this role">role-typical</span>}
+            {!!v?.decided && <span className="rounded-sm border border-amber/60 px-1.5 font-mono text-[10px] text-amber" title={`Started at ${v.prior}%`}>learned · {hits}✓ {misses}✗</span>}</div>
           <p className="mt-1 text-sm font-medium">{f.claim}</p>
-          <div className="mt-1 h-1 rounded-full bg-line"><div className="h-full rounded-full bg-amber" style={{ width: `${f.probability}%` }} /></div>
+          {f.prediction && <p className="mt-1 text-xs text-fg-muted">Watch for: {f.prediction}</p>}
+          <div className="mt-1 h-1 rounded-full bg-line"><div className="h-full rounded-full bg-amber" style={{ width: `${pct}%` }} /></div>
+          {learn && <div className="no-print mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-fg-dim">Did it happen?</span>
+            <button type="button" className="rounded-sm border border-line px-2 py-0.5 hover:border-amber" onClick={() => log("confirmed")}>Yes</button>
+            <button type="button" className="rounded-sm border border-line px-2 py-0.5 hover:border-amber" onClick={() => log("refuted")}>No</button>
+            <button type="button" className="rounded-sm border border-line px-2 py-0.5 hover:border-amber" onClick={() => log("unclear")}>Unclear</button>
+            {!!v?.outcomes.length && <button type="button" className="px-1 text-fg-dim underline" onClick={() => applyToStored(learn.mp.id, m => withoutLastOutcome(m, v.key))}>Undo</button>}
+          </div>}
         </div>
       </div>
       <details className="mt-2 text-sm">
@@ -83,7 +106,8 @@ function Src({ url }: { url: string }) {
   return url ? <a href={url} target="_blank" rel="noreferrer" className="font-mono text-[10px] text-fg-dim hover:text-amber">{host(url)}</a> : null;
 }
 
-export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string }) {
+export function DossierView({ d, name = "subject", learn }: { d: Dossier; name?: string; learn?: LearningProps }) {
+  const inferences = learn ? [...(d.inferences ?? [])].sort((a, b) => learnedView(b, learn.mp, learn.cal).pct - learnedView(a, learn.mp, learn.cal).pct) : d.inferences ?? [];
   const p = d.psychology; const m = d.mindset; const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <div className="space-y-6">
@@ -105,8 +129,8 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
       </Panel>}
 
       {!!d.inferences?.length && (
-        <Panel eyebrow="Triangulated hypotheses" title="Filling in the missing pieces" action={<span className="text-[11px] text-fg-dim">Higher % = more clues agree. Low % = a hunch worth testing.</span>}>
-          <div className="grid gap-3 xl:grid-cols-2">{d.inferences.map((f) => <InferenceCard key={f.claim} f={f} />)}</div>
+        <Panel eyebrow="Triangulated hypotheses" title="Filling in the missing pieces" action={<span className="text-[11px] text-fg-dim">{learn ? "Log what happens. Each answer updates this person and calibrates every profile." : "Higher % = more clues agree. Low % = a hunch worth testing."}</span>}>
+          <div className="grid gap-3 xl:grid-cols-2">{inferences.map((f) => <InferenceCard key={f.claim} f={f} learn={learn} />)}</div>
         </Panel>
       )}
 
