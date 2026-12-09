@@ -70,7 +70,11 @@ export function eligibleEvidence(mp: Mindprint, records: EvidenceRecord[] = mp.e
     }
     // Third-party descriptions can support documented work, not someone's own voice,
     // private preferences, purchasing intent or an actual decision sequence.
-    const signals = isAttributedSpeech(src, mp) || mp.demo ? e.signals :
+    // First-person sentences in an identity-bound interview, podcast or video transcript are the
+    // subject speaking, so every signal family applies. Third-person descriptions stay limited.
+    const interviewVoice = /\b(?:interview|podcast|episode|transcript|keynote|webinar|talk)\b|_transcript$/i.test(src.type + " " + src.name) &&
+      /^\s*["“]?(?:I|I'm|I've|I'd|We|We're|We've|My|Our)\b/.test(e.rawExcerpt);
+    const signals = isAttributedSpeech(src, mp) || interviewVoice || mp.demo ? e.signals :
       e.signals.filter(k => /^(?:think\.(?:operational|systems|outcome|strategic)|exec\.|lead\.(?:team|customer)|change\.positive)/.test(k));
     if (!signals.length) return [];
     seen.add(quote);

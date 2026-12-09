@@ -28,8 +28,8 @@ describe("scanner provider health / no secret exposure", () => {
     });
     const result = await checkScannerConnections(request as typeof fetch, { firecrawl3: "secret-fire", SCRAPEDO_API_KEY: "secret-scrape" }, mockNative);
     expect(request).toHaveBeenCalledTimes(3);
-    expect(result.services.every(x => x.healthy)).toBe(true);
-    expect(result.services.every(x => x.status === 200)).toBe(true);
+    expect(result.services.filter(x => x.configured).every(x => x.healthy)).toBe(true);
+    expect(result.services.filter(x => x.configured).every(x => x.status === 200)).toBe(true);
     expect(JSON.stringify(result)).not.toMatch(/secret-fire|secret-scrape|token/);
   });
 

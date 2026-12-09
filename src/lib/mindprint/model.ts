@@ -1,4 +1,4 @@
-import { eligibleEvidence, isIdentityBoundSource, isAttributedSpeech, isSubstantivePassage, normalizedText, hasReportValue } from "./facts-only";
+import { eligibleEvidence, isIdentityBoundSource, isAttributedSpeech, isSubstantivePassage, normalizedText, hasReportValue, canonicalSourceUrl } from "./facts-only";
 // Builds the behavioral model from evidence. Every claim carries its supporting
 // evidence and a confidence breakdown so the UI can always answer "Why?".
 
@@ -177,10 +177,12 @@ export function buildModel(mp: Mindprint): Model {
   // Only expose interpretations with a usable source citation.
   const citedTraits = (items: DossierTrait[] = []) => items.flatMap((t) => {
     const evidence = (t.evidence ?? []).filter((e) => {
-      try { return isSubstantivePassage(e.text) && usableSources.some(source => source.url === e.sourceUrl && normalizedText(source.text).includes(normalizedText(e.text))); }
+      try { return isSubstantivePassage(e.text) && usableSources.some(source => !!source.url && canonicalSourceUrl(source.url) === canonicalSourceUrl(e.sourceUrl) && normalizedText(source.text).includes(normalizedText(e.text))); }
       catch { return false; }
     });
-    return evidence.length >= 2 && new Set(evidence.map(c => c.sourceUrl)).size >= 2 && hasReportValue(t.label) && hasReportValue(t.explanation) && Number.isFinite(t.confidence)
+    // One verified quote from an identity-bound source is enough to show an interpretation,
+    // matching the dossier's facts-only gate; uncited interpretations never render.
+    return evidence.length >= 1 && hasReportValue(t.label) && hasReportValue(t.explanation) && Number.isFinite(t.confidence)
       ? [{ ...t, confidence: clamp(t.confidence, 0, 90), evidence }] : [];
   });
   const thinkingInsights = citedTraits(mp.dossier?.psychology?.workingStyle);

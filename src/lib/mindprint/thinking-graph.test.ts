@@ -6,7 +6,11 @@ import type { EvidenceRecord, Mindprint } from "./types";
 function subject(evidence: EvidenceRecord[] = []): Mindprint {
   return {
     id: "subject-1", subject: { name: "Example Person", headline: "Operator", role: "Owner", company: "Example Company" },
-    goal: "Understand", depth: "Full Intelligence", sources: [], evidence,
+    goal: "Understand", depth: "Full Intelligence", evidence,
+    // Evidence counts only when its excerpt is in a saved source.
+    sources: [...new Set(evidence.map(e => e.sourceId))].map(id => { const rs = evidence.filter(e => e.sourceId === id); return {
+      id, type: rs[0]!.sourceType, name: rs[0]!.sourceName, url: rs[0]!.sourceUrl, date: rs[0]!.date,
+      text: rs.map(e => e.rawExcerpt).join(" "), observationType: rs[0]!.observationType, reliability: 0.9 }; }),
     createdAt: "2026-10-30", updatedAt: "2026-10-30", demo: true, favorite: false,
     pinned: false, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced",
   };

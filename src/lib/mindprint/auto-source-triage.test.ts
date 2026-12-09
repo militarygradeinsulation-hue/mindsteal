@@ -203,7 +203,8 @@ describe("automatic source research", () => {
     const visited: string[] = [];
     const result = await triagePublicSources({
       hits: candidates, linkedinUrl: linkedin, name, company: "",
-      retrieve: async url => { visited.push(url); return body; },
+      // Distinct bodies: identical text is collapsed as mirrored content.
+      retrieve: async url => { visited.push(url); return body + " Source: " + url + "."; },
     });
     expect(visited).toHaveLength(2);
     expect(result.retrieved).toBe(2);

@@ -19,7 +19,7 @@ describe("Brain connection paths in every saved Mindprint", () => {
     expect(person).toContain('<ThinkingGraphPanel mp={mp} model={m} />');
     expect(person).toContain('<TabsContent value="mindmap"');
     expect(person).toContain('<TabsContent value="brain"');
-    expect(route).toContain('<ThinkingGraphPanel mp={mp} model={m} expanded={intel} />');
+    expect(route).toContain('<ThinkingGraphPanel mp={mp} model={m} expanded={intel && !shared} />');
     expect(route).toContain('connectionView === "mindmap"');
     expect(route).toContain('connectionView === "brain"');
   });

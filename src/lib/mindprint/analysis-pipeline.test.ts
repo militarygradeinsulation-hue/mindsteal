@@ -95,14 +95,9 @@ describe("universal second-page analysis pipeline", () => {
     expect(full).toContain("Full report");
   });
 
-  it("is inserted immediately between the cover and both format-specific report bodies", () => {
+  it("is not rendered inside the person report, which shows only facts about the person", () => {
     const markup = readFileSync("src/routes/reports.$id.tsx", "utf8");
-    const first = markup.indexOf('<section id="mp-report-cover" className="ms-report-page print-page');
-    const pipeline = markup.indexOf("<AnalysisPipelinePage ");
-    const nextBody = markup.indexOf("{quick ? <>");
-    expect(first).toBeGreaterThan(0);
-    expect(pipeline).toBeGreaterThan(first);
-    expect(nextBody).toBeGreaterThan(pipeline);
+    expect(markup).not.toContain("<AnalysisPipelinePage ");
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toContain(".ms-report .ms-report-pipeline-page");
     expect(css).toMatch(/\.ms-report-pipeline-page\s*\{[\s\S]*?break-after:\s*page/);

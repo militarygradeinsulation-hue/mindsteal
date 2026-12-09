@@ -38,7 +38,7 @@ describe("self-hosted Aetheris Crawl integration", () => {
       });
     });
     const result = await readWithAetherisCrawl(target, request as typeof fetch, env);
-    expect(result).toMatchObject({ ok: true, title: "Reserved Domains", text: pageText, status: 200 });
+    expect(result).toMatchObject({ ok: true, title: "Reserved Domains", text: pageText.trim(), status: 200 });
     expect(request).toHaveBeenCalledOnce();
     expect(JSON.stringify(result)).not.toContain("server-private-key");
   });
