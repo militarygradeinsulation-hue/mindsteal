@@ -75,8 +75,10 @@ export function eligibleEvidence(mp: Mindprint, records: EvidenceRecord[] = mp.e
     // subject speaking, so every signal family applies. Third-person descriptions stay limited.
     const interviewVoice = /\b(?:interview|podcast|episode|transcript|keynote|webinar|talk)\b|_transcript$/i.test(src.type + " " + src.name) &&
       /^\s*["“]?(?:I|I'm|I've|I'd|We|We're|We've|My|Our)\b/.test(e.rawExcerpt);
+    // Identity-bound sources describe how this person works, so behavioral signal families apply.
+    // Communication style, proof preference, trust and emotional-pressure signals still need the person's own voice.
     const signals = isAttributedSpeech(src, mp) || interviewVoice || mp.demo ? e.signals :
-      e.signals.filter(k => /^(?:fact\.professional$|think\.(?:operational|systems|outcome|strategic)|exec\.|lead\.(?:team|customer)|change\.positive)/.test(k));
+      e.signals.filter(k => !/^(?:comm\.|proof\.|trust\.|friction\.|stress\.|emotion\.)/.test(k));
     if (!signals.length) {
       const label = professionalPassageLabel(e.rawExcerpt);
       if (!label) return [];

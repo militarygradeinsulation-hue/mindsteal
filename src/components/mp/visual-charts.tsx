@@ -65,7 +65,8 @@ export function ProfessionalEvidence({ person, privateEvidence }: { person: Visu
   </VisualCard>;
 }
 export function EvidenceMix({ person }: { person: VisualPerson }) {
-  const groups = [{ label: "Observed", value: person.observed, color: SERIES[0] }, { label: "User-provided", value: person.provided, color: SERIES[2] }, { label: "Inferred", value: person.inferred, color: "#a8afb3" }];
+  const groups = [{ label: "Observed", value: person.observed, color: SERIES[0] }, { label: "User-provided", value: person.provided, color: SERIES[2] }, { label: "Inferred", value: person.inferred, color: "#a8afb3" }].filter(g => g.value > 0);
+  if (!person.records.length) return null;
   if (!person.records.length) return null;
   return <VisualCard kicker="04 / Evidence quality" title="Observation is not interpretation" note="Deduplicated cited records behind these visual signals. This mix does not prove that an inference is correct.">
     {person.records.length ? <><div className="viz-mix" role="img" aria-label={groups.map(g => `${g.value} ${g.label}`).join(", ")}>{groups.map(g => <span key={g.label} style={{ width: `${g.value / person.records.length * 100}%`, background: g.color }} />)}</div><div className="viz-mix-key">{groups.map(g => <span key={g.label}><span aria-hidden="true" style={{ color: g.color }}>● </span>{g.label}: <strong>{g.value}</strong></span>)}</div></> : <p className="viz-unknown">No cited records available.</p>}
@@ -96,6 +97,7 @@ export function ProfileHistory({ person }: { person: VisualPerson }) {
   const [metric, setMetric] = useState<"evidence" | "confidence">("evidence");
   const titleId = useId();
   const points = person.history;
+  if (points.length < 2) return null;
   const max = metric === "confidence" ? 100 : Math.max(1, ...points.map(p => p.evidence ?? 0));
   const start = points.length ? Date.parse(points[0].date) : 0, end = points.length ? Date.parse(points[points.length - 1].date) : 1;
   const coord = (p: typeof points[number]) => ({ x: end === start ? 245 : 45 + (Date.parse(p.date) - start) / (end - start) * 400, y: 220 - (p[metric] ?? 0) / max * 170 });
@@ -126,6 +128,7 @@ export function ComparisonHeatmap({ people, pairs, selected, choose }: { people:
 }
 export function RelationshipNetwork({ people, edges, focus, choose }: { people: VisualPerson[]; edges: VisualEdge[]; focus: string; choose: (id: string) => void }) {
   const titleId = useId();
+  if (!edges.length) return null;
   const pos = new Map(people.map((p, i) => [p.id, { x: people.length === 1 ? 240 : 240 + Math.cos(i * Math.PI * 2 / people.length - Math.PI / 2) * 140, y: people.length === 1 ? 155 : 155 + Math.sin(i * Math.PI * 2 / people.length - Math.PI / 2) * 85 }]));
   return <VisualCard kicker="08 / Relationship network" title="Connections you actually recorded" note="Lines come only from explicitly entered relationship records. Solid = user-confirmed; dashed = unverified. Similar profiles do not create a connection.">
     <svg className="viz-chart" viewBox="0 0 480 320" role="img" aria-labelledby={titleId}><title id={titleId}>{edges.length} user-entered connections between selected profiles. Relationship list below.</title>
