@@ -4,7 +4,7 @@
  * Root edges mean "part of this evidence map"; cross-edges mean literal shared
  * evidence, NOT that one characteristic causes another.
  */
-import { withRecoveredEvidence } from "./extract";
+import { splitSentences, withRecoveredEvidence } from "./extract";
 import { canonicalSourceUrl, isIdentityBoundSource, isSubstantivePassage, professionalPassageLabel, normalizedText } from "./facts-only";
 import type { Mindprint, EvidenceRecord } from "./types";
 import type { Claim, Model } from "./model";
@@ -49,21 +49,12 @@ function uniqueCitations(items: ThinkingCitation[]) {
   }).slice(0, 12);
 }
 
-/** Compact canvas labels only; full titles, evidence and IDs stay unchanged. */
-export function compactThinkingLabel(label: string): string {
-  const short = label.replace(/\b(?:evidence of|documented|observed|professional|expressed|published|context|signal|style|pattern)\b/gi, " ")
-    .replace(/\s+/g, " ").replace(/^\W+|\W+$/g, "").trim();
-  const words = (short || label).split(/\s+/);
-  return words.slice(0, 3).join(" ");
-}
-
 export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   const rootId = "core:" + mp.id;
   const nodes: GraphNode[] = [{ id: rootId, kind: "person", label: "Thinking Core", meetings: 0 }];
   const edges: GraphEdge[] = [];
   const details: Record<string, ThinkingDetail> = {};
   const selected: ThinkingDetail[] = [];
-  const visualLabels = new Map<string, number>();
   const make = (layer: ThinkingLayer, key: string, label: string, interpretation: string,
                 citations: ThinkingCitation[], confidence: number | null, whatWouldChange?: string) => {
     const found = uniqueCitations(citations);
@@ -77,11 +68,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     };
     details[id] = detail;
     selected.push(detail);
-    const base = compactThinkingLabel(layer === "professional" ? interpretation.split(":")[0] : label);
-    const occurrence = (visualLabels.get(base.toLowerCase()) ?? 0) + 1;
-    visualLabels.set(base.toLowerCase(), occurrence);
-    const display = occurrence > 1 ? base + " " + occurrence : base;
-    nodes.push({ id, kind: "theme", label: display, meetings: 0 });
+    nodes.push({ id, kind: "theme", label: label.slice(0, 76), meetings: 0 });
     edges.push({ id: "root:" + id, a: rootId, b: id, kind: "theme" });
   };
   const fromClaim = (layer: ThinkingLayer, key: string, label: string, c: Claim, interpretation?: string) =>
@@ -178,14 +165,69 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     addPassage({ excerpt: f.quote.trim(), source: src.name, url: src.url, key: src.id + ":" + clean(f.quote) },
       "Documented " + f.kind);
   }
+  // Recover concrete professional concepts even when the behavioral dictionary
+  // has no matching signal. These are subjects/actions documented in the material,
+  // not a claim about the person's private thinking or an inferred preference.
+  const concepts: [string, RegExp][] = [
+    ["Planning", /\b(?:strategic planning|project planning|business planning|planning process|planning for)\b/i],
+    ["Prioritization", /\b(?:prioritiz\w*|set priorities|priority setting)\b/i],
+    ["Problem solving", /\b(?:problem.solving|solv(?:e|es|ing|ed) (?:a |the |complex |business )?problems?)\b/i],
+    ["Measurement", /\b(?:measur\w* (?:outcomes|results|performance|impact)|key performance indicators|performance metrics|benchmarks?)\b/i],
+    ["Process improvement", /\b(?:process improvement|continuous improvement|workflow optimization|streamlin\w* (?:operations|processes|workflows))\b/i],
+    ["Implementation", /\b(?:implement\w*|rollout|deployment|project delivery)\b/i],
+    ["Research", /\b(?:market research|research methodology|conduct\w* research|data analysis|business intelligence)\b/i],
+    ["Forecasting", /\b(?:forecast\w*|scenario planning|predictive analytics)\b/i],
+    ["Collaboration", /\b(?:collaborat\w*|cross.functional|coordinat\w* (?:teams|projects|departments))\b/i],
+    ["Team development", /\b(?:mentor\w*|coach\w* (?:teams|leaders|employees)|leadership development|employee training)\b/i],
+    ["Customer experience", /\b(?:customer experience|client experience|customer success|customer satisfaction)\b/i],
+    ["Client value", /\b(?:return on investment|client.s dollar|customer value|cost savings|roi)\b/i],
+    ["Product development", /\b(?:product development|product design|software development|engineering design)\b/i],
+    ["Innovation", /\b(?:innovat\w*|experiment\w*|prototype\w*|pilot project)\b/i],
+    ["Business growth", /\b(?:business growth|revenue growth|market expansion|business development|customer acquisition)\b/i],
+    ["Ownership", /\b(?:found(?:ed|ing)|sole owner|business owner|co.founder|founding principal)\b/i],
+    ["Financial planning", /\b(?:financial planning|budget management|financial analysis|capital allocation)\b/i],
+    ["Quality", /\b(?:quality assurance|quality control|quality standards|quality improvement)\b/i],
+    ["Education", /\b(?:educational coordinator|professional development|training programs|educational workshops)\b/i],
+    ["Design", /\b(?:architectural design|community.based design|design strategy|design research|user experience)\b/i],
+    ["Communication", /\b(?:communication strategy|stakeholder communication|public speaking|client communication)\b/i],
+    ["Decision criteria", /\b(?:decision criteria|decision.making process|evaluate alternatives|evaluate options)\b/i],
+    ["Risk management", /\b(?:risk management|risk assessment|risk mitigation|contingency planning)\b/i],
+  ];
+  const conceptQuotes = new Map<string, ThinkingCitation[]>();
+  for (const src of sources) {
+    for (const excerpt of splitSentences(src.text).slice(0, 400)) {
+      if (!isSubstantivePassage(excerpt) || !normalizedText(src.text).includes(normalizedText(excerpt)) ||
+        /\b(?:diagnos\w*|medical|religio\w*|politic\w*|sexual|ethnic\w*|trauma|home address|phone number|personal email)\b/i.test(excerpt)) continue;
+      for (const [label, pattern] of concepts) {
+        if (!pattern.test(excerpt)) continue;
+        const rows = conceptQuotes.get(label) ?? [];
+        if (rows.length >= 12) continue;
+        const quote = { excerpt, source: src.name, url: src.url, key: src.id + ":" + clean(excerpt) };
+        if (!rows.some(c => clean(c.excerpt) === clean(excerpt))) rows.push(quote);
+        conceptQuotes.set(label, rows);
+        addPassage(quote, label);
+      }
+    }
+  }
+  for (const [label, rows] of conceptQuotes) {
+    make("professional", "concept:" + clean(label), label,
+      "Documented professional context: " + rows[0].excerpt, rows, null);
+  }
+  // Restore cited decision considerations without asserting an actual sequence.
+  for (const step of model.decisionFlow) {
+    if (!("claim" in step) || !step.claim?.evidence.length) continue;
+    make("decisions", "consideration:" + clean(step.step), step.step,
+      "Cited professional consideration: " + step.claim.evidence[0].rawExcerpt,
+      citationsFromRecords(step.claim.evidence), step.claim.confidence.score);
+  }
   // Round-robin topics so a single source or keyword does not dominate the view.
   const perTopic = new Map<string, { citation: ThinkingCitation; topic: string }[]>();
   for (const entry of workByQuote.values()) {
     const list = perTopic.get(entry.topic) ?? []; list.push(entry); perTopic.set(entry.topic, list);
   }
   const ordered: { citation: ThinkingCitation; topic: string }[] = [];
-  for (let i = 0; i < 40; i++) for (const list of perTopic.values()) if (list[i]) ordered.push(list[i]);
-  for (const [i, entry] of ordered.slice(0, 40).entries()) {
+  for (let i = 0; i < 64; i++) for (const list of perTopic.values()) if (list[i]) ordered.push(list[i]);
+  for (const [i, entry] of ordered.slice(0, 64).entries()) {
     const text = entry.citation.excerpt.replace(/\s+/g, " ").trim();
     const words = text.split(" ");
     const short = words.slice(0, 11).join(" ");
@@ -213,7 +255,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   ].filter(([category]) => (coverage.get(category as typeof model.coverage[number]["category"]) || 0) === 0)
     .map(([, question]) => question).slice(0, 4);
 
-  const strongest = selected.filter(x => x.layer !== "professional").sort((a, b) => b.sourceCount - a.sourceCount || b.evidenceCount - a.evidenceCount).slice(0, 3);
+  const strongest = selected.filter(x => x.layer !== "professional").sort((a, b) => b.sourceCount - a.sourceCount || b.evidenceCount - a.evidenceCount).slice(0, 6);
   details[rootId] = {
     id: rootId, layer: "root", label: "Thinking Core",
     interpretation: strongest.length
