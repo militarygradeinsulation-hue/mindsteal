@@ -8,6 +8,8 @@ import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, bt
 import { SubjectAvatar } from "@/components/mp/avatar";
 import { audit, setState, useStore } from "@/lib/mindprint/store";
 import { cn } from "@/lib/utils";
+import { useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
+import { needsRebuild } from "@/lib/mindprint/dossier-rebuild";
 
 export const Route = createFileRoute("/_app/mindprints/")({
   head: () => ({
@@ -131,9 +133,31 @@ function List() {
   };
   const del = () => { if (!confirm(`Delete ${sel.length} Mindprint(s) and all underlying source data?`)) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((m) => !sel.includes(m.id)), notes: s.notes.filter((n) => !sel.includes(n.mindprintId)) })); audit("Deleted Mindprints", sel.join(", ")); setSel([]); toast.success("Deleted with underlying source data."); };
 
+  const rebuildOne = useRebuildAnalysis();
+  const [rebuilding, setRebuilding] = useState<{ done: number; total: number } | null>(null);
+  const stopRebuild = useRef(false);
+  const weak = useMemo(() => all.filter(({ mp }) => needsRebuild(mp)).map(({ mp }) => mp.id), [all]);
+  // Sequential and stoppable: one AI call per profile, no search or scraping credits.
+  const rebuildWeak = async () => {
+    stopRebuild.current = false;
+    setRebuilding({ done: 0, total: weak.length });
+    let ok = 0;
+    for (const [i, id] of weak.entries()) {
+      if (stopRebuild.current) break;
+      if (await rebuildOne(id).catch(() => false)) ok++;
+      setRebuilding({ done: i + 1, total: weak.length });
+    }
+    setRebuilding(null);
+    toast.success(`Rebuilt the analysis for ${ok} profile(s).`);
+  };
+
   return (
     <div>
-      <PageHeader eyebrow="Library" title="Mindprints" actions={<Link to="/scan" className={btnPrimary}>New Mindprint</Link>} />
+      <PageHeader eyebrow="Library" title="Mindprints" actions={<div className="flex flex-wrap gap-2">
+        {!!weak.length && (rebuilding
+          ? <button type="button" className={btnGhost} onClick={() => { stopRebuild.current = true; }}><Loader2 className="h-4 w-4 animate-spin" />Rebuilding {rebuilding.done}/{rebuilding.total} · Stop</button>
+          : <button type="button" className={btnGhost} title="Re-analyze saved sources for profiles with no cited hypotheses. No new searches or page reads." onClick={() => void rebuildWeak()}>Rebuild {weak.length} thin {weak.length === 1 ? "analysis" : "analyses"}</button>)}
+        <Link to="/scan" className={btnPrimary}>New Mindprint</Link></div>} />
       <div className="mb-4 flex flex-wrap gap-2">
         <input className={cn(inputCls, "max-w-xs")} placeholder="Filter by name, company, tag" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={cn(inputCls, "w-auto")} value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Folder"><option value="all">All folders</option>{folders.map((f) => <option key={f}>{f}</option>)}</select>

@@ -36,6 +36,7 @@ export type IdentityResolution = {
 
 const norm = (s: string) => ` ${(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 const has = (hay: string, needle: string) => needle.trim().length >= 3 && norm(hay).includes(norm(needle));
+const ROLE_WORD = /\b(?:founder|co-?founder|ceo|cfo|cto|coo|cmo|cro|president|director|manager|partner|vp|vice|chief|officer|head|lead|engineer|owner|principal|consultant|advisor|adviser|coach|analyst|associate|specialist|executive|chair|chairman|member|architect|attorney|lawyer|counsel|broker|agent|professor|teacher|host|editor|writer|designer|developer|scientist|physician|therapist|counselor|nurse|strategist|investor|board)\b/i;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Name variants that appear on directory pages ("Nick" ↔ "Nicholas"). */
@@ -65,7 +66,7 @@ export function headlineCandidates(name: string, text: string): Omit<IdentityCan
     const re = new RegExp(`${escape(variant)}\\s*(?:is\\s+(?:the|a|an)\\s+|,\\s*|[-–—|:]\\s*)?([^.;|]{3,90}?)\\s+(?:at|@)\\s+([^.;|]{2,140})`, "g");
     for (const m of flat.matchAll(re)) {
       const role = m[1]!.replace(/[,\s]+$/, "").trim();
-      if (/'s\b|\b(?:https?|www)\b/i.test(role) || role.split(/\s+/).length > 12) continue;
+      if (/'s\b|\b(?:https?|www)\b/i.test(role) || role.split(/\s+/).length > 12 || !ROLE_WORD.test(role)) continue;
       let tail = m[2]!;
       const cut = stop.exec(tail);
       if (cut) tail = tail.slice(0, cut.index);
@@ -73,32 +74,50 @@ export function headlineCandidates(name: string, text: string): Omit<IdentityCan
       let organization = tail, location: string | undefined;
       const loc = /^(.*?)\s+((?:[A-Z][a-z]+\s?){1,3},\s*(?:[A-Z][a-z]+\s?){1,3}(?:,\s*(?:[A-Z][a-z]+\s?){1,3})?)$/.exec(tail);
       if (loc) { organization = loc[1]!.trim(); location = loc[2]!.trim(); }
-      organization = organization.replace(/[,\s]+$/, "").split(/\s+/).slice(0, 6).join(" ");
-      if (role.length < 3 || organization.length < 2 || /^(?:the|a|an|this|that)$/i.test(organization)) continue;
+      organization = organization.replace(/https?:\/\/\S*/g, " ").replace(/,\s*(?:a|an|the)\s.*$/i, "").replace(/[,\s]+$/, "").split(/\s+/).slice(0, 6).join(" ").trim();
+      if (role.length < 3 || organization.length < 2 || /^(?:the|a|an|this|that|least|most|all|our|their|his|her|its|large|home|work)\b/i.test(organization)) continue;
       out.push({ role, organization, ...(location ? { location } : {}), quote: m[0].trim().slice(0, 240) });
     }
   }
   return out;
 }
 
+const GENERIC = new Set("linkedin founder cofounder co-founder ceo president director company business marketing sales group partners partner inc llc ltd corp podcast episode university united states america american january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday the this that with from about home team about contact privacy terms login sign learn more read view follow share email phone google apple spotify youtube facebook instagram twitter amazon music show guest guests speaker speakers profile profiles experience education skills connections people search executive vice chief officer manager senior global international national north south east west new check website title browse they published description subscribe will what find time today person roles primary related other free five location area development live life your required never create communication insights mindset health leaders change managing board community investor angel".split(" "));
+/** Proper nouns (brands, places, schools) that can tie two pages to one person. */
+export function properNouns(text: string, exclude: string[] = []): Set<string> {
+  const skip = new Set(exclude.flatMap(e => e.toLowerCase().split(/\s+/)));
+  const out = new Set<string>();
+  // Mid-sentence capitals only (after a lowercase word or comma): skips headings, nav and sentence starts.
+  for (const m of (text || "").matchAll(/(?<=[a-z,] )([A-Z][a-zA-Z0-9&'-]{3,})\b/g)) {
+    const w = m[1]!.toLowerCase().replace(/'s$/, "");
+    if (!GENERIC.has(w) && !skip.has(w)) out.add(w);
+  }
+  return out;
+}
+
+const STRONG = /^(?:Exact-profile-linked page|Name \+ company corroborated|Public LinkedIn excerpt|Public website linked to this profile)/i;
 function anchorText(mp: Mindprint): { orgs: string[]; text: string } {
   const s = mp.subject;
   const orgs = usableCompany(s.company || "") ? companyAliases(s.company) : [];
   const slug = s.linkedinUrl ? linkedInProfileSlug(s.linkedinUrl) : "";
   // The exact LinkedIn search preview is the user's chosen identity, even if it
   // is not evidence. Its headline tells us which namesake they meant.
-  const preview = mp.sources.filter(src => slug && src.url && linkedInProfileSlug(src.url) === slug).map(src => src.text).join(" ");
-  const text = [s.company, s.role, s.headline, s.location, preview].filter(v => v && !/not provided/i.test(v)).join(" ");
-  for (const c of headlineCandidates(s.name, preview)) orgs.push(...companyAliases(c.organization));
+  const preview = (mp.sources ?? []).filter(src => slug && src.url && linkedInProfileSlug(src.url) === slug).map(src => src.text).join(" ");
+  // Strongly attributed pages (exact-profile links, name + employer, user-supplied text) are anchors too.
+  const bound = (mp.sources ?? []).filter(src => !WEAK_ATTRIBUTION.test(src.name) && !isResearchSearchPreview(src) &&
+    (STRONG.test(src.name) || src.observationType === "user_provided" || src.type === "linkedin_manual")).map(src => src.text.slice(0, 8000)).join(" ");
+  const text = [s.company, s.role, s.headline, s.location, preview, bound].filter(v => v && !/not provided/i.test(v)).join(" ");
+  for (const c of [...headlineCandidates(s.name, preview), ...headlineCandidates(s.name, bound)]) orgs.push(...companyAliases(c.organization));
   return { orgs: [...new Set(orgs)], text };
 }
 
 export function resolveIdentity(mp: Mindprint): IdentityResolution {
   const confirmed = new Set<string>(), rejected = new Set<string>();
-  const weak = mp.sources.filter(s => WEAK_ATTRIBUTION.test(s.name) && !isResearchSearchPreview(s) && s.text?.trim());
+  const weak = (mp.sources ?? []).filter(s => WEAK_ATTRIBUTION.test(s.name) && !isResearchSearchPreview(s) && s.text?.trim());
   if (!weak.length) return { confirmed, rejected, candidates: [], ambiguous: false };
   const anchor = anchorText(mp);
   const slug = mp.subject.linkedinUrl ? linkedInProfileSlug(mp.subject.linkedinUrl) : "";
+  const anchorNouns = properNouns(anchor.text, [mp.subject.name]);
   const perSource = new Map<string, Omit<IdentityCandidate, "sourceUrls">[]>();
   for (const src of weak) perSource.set(src.id, headlineCandidates(mp.subject.name, src.text));
 
@@ -108,7 +127,13 @@ export function resolveIdentity(mp: Mindprint): IdentityResolution {
     const sharesOrg = anchor.orgs.some(o => has(src.text, o));
     if (linksProfile || sharesOrg) { confirmed.add(src.id); continue; }
     // A page whose headline names only other employers is a namesake.
-    if (anchor.orgs.length && cands.length && !cands.some(c => anchor.orgs.some(o => has(c.organization, o) || has(o, c.organization)))) rejected.add(src.id);
+    const conflicts = anchor.orgs.length > 0 && cands.length > 0 && !cands.some(c => anchor.orgs.some(o => has(c.organization, o) || has(o, c.organization)));
+    if (conflicts) { rejected.add(src.id); continue; }
+    // No conflict: two shared proper nouns (brands, schools, places) tie the page to the subject.
+    const page = properNouns(src.text.slice(0, 6000), [mp.subject.name]);
+    let shared = 0;
+    for (const w of anchorNouns) if (page.has(w) && ++shared >= 2) break;
+    if (shared >= 2) confirmed.add(src.id);
   }
 
   // No anchor: group weak pages by employer. One group = one person; several = ambiguous.
@@ -157,4 +182,14 @@ export function namesakeWeakPages(name: string, company: string, pages: { url: s
     for (const h of heads) if (h.c && !orgs.some(o => has(h.text, o))) drop.add(h.url);
   }
   return drop;
+}
+
+/**
+ * People-search and contact-data brokers. They hold home addresses, phone numbers and
+ * emails, carry no professional voice, and mix namesakes. Never retrieved, never evidence.
+ */
+const PERSON_DATA_HOSTS = /(?:^|\.)(?:whitepages|idcrawl|spokeo|beenverified|truepeoplesearch|fastpeoplesearch|radaris|peoplefinders|intelius|mylife|instantcheckmate|truthfinder|peekyou|thatsthem|clustrmaps|nuwber|signalhire|contactout|lusha|upscrape|wiza|followers|usphonebook|411|addresses|publicrecordsnow|persopo|peoplelooker|familytreenow|cyberbackgroundchecks|voterrecords|arrests|mugshots)\.(?:com|co|org|net|io|fyi|ai)$/i;
+export function personDataBrokerUrl(url?: string): boolean {
+  if (!url) return false;
+  try { return PERSON_DATA_HOSTS.test(new URL(url).hostname.replace(/^www\./, "")); } catch { return false; }
 }

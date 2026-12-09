@@ -28,6 +28,7 @@ import { reportReadinessWarning } from "@/lib/mindprint/report-research-readines
 import { hasReportValue } from "@/lib/mindprint/facts-only";
 import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { IdentityPicker } from "@/components/mp/identity-picker";
+import { RebuildAnalysisButton, useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
@@ -128,6 +129,7 @@ function Profile() {
   useEffect(() => { if (inlineReportId) reportPreviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [inlineReportId]);
   useEffect(() => { setInlineReportId(null); }, [id]);
   const research = useServerFn(autoResearchPerson);
+  const rebuildAnalysis = useRebuildAnalysis();
   const researchTopic = useServerFn(researchRequestedPublicTopic);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
@@ -270,11 +272,12 @@ function Profile() {
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>
+              <RebuildAnalysisButton mp={mp} />
               <button className={cn(btnGhost, "justify-center")} onClick={() => latestIntelReport ? navigate({ to: "/reports/$id", params: { id: latestIntelReport.id } }) : report("intel")} title="Open the Intel report to create a private, expiring report-only link"><Share2 className="h-4 w-4 shrink-0" />Share Intel Report</button>
             </div>
           </div>
         </div>
-        <IdentityPicker mp={mp} onPicked={() => toast.success("Identity set. Run Update public sources to research this person.")} />
+        <IdentityPicker mp={mp} onPicked={() => { toast.info("Identity set. Rebuilding the analysis from this person's pages only…"); void rebuildAnalysis(mp.id).then(ok => ok && toast.success("Analysis rebuilt for the selected person.")); }} />
         <section className="mb-5 rounded-lg border border-line bg-panel p-4">
           <h3 className="text-sm font-semibold">Update public sources and fill research gaps</h3>
           <p className="mt-1 text-xs leading-5 text-fg-muted">Each update searches for attributable public sources and competitors. Add a specific missing topic below; source-linked findings are stored in a separate research appendix, not as behavioral evidence.</p>
