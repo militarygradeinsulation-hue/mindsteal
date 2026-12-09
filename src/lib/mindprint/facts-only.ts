@@ -32,9 +32,23 @@ export function isIdentityBoundSource(source: SourceDocument, ctx?: IdentityCont
   }
   return !!source.text?.trim();
 }
+/** Enrichment providers return a compiled biography, not a transcript of the subject. */
+export function isStructuredProfessionalRecord(source: SourceDocument): boolean {
+  return /(?:^|\n)\s*#{1,3}\s*Employment History\s*(?:\n|$)/i.test(source.text) &&
+    /(?:\*\*Data build\*\*|#{1,3}\s*Contact details|#{1,3}\s*Skills)/i.test(source.text);
+}
+/** Concrete work or stated business practices; this does not establish a personal trait. */
+export function professionalPassageLabel(text: string): string | null {
+  if (!isSubstantivePassage(text) || /\b(?:world-class|our jam|celebrated for)\b/i.test(text)) return null;
+  if (/\b(?:roi|return on investment|client.s dollar|cost savings|project delivery|performance targets|budget)\b/i.test(text)) return "Client value and project delivery";
+  if (/\b(?:sole owner|became an owner|became the owner|founded|started (?:her|his|their|my|our|the) first|founding principal|joined|grown the firm|under construction|certified as)\b/i.test(text)) return "Business development and ownership";
+  if (/\b(?:managed|coordinat\w*|responsible for|project development|construction administration|oversees?|implemented|established)\b/i.test(text)) return "Documented work and responsibilities";
+  if (/\b(?:specializ\w*|collaborat\w*|community based design|community-based design|school districts|educational coordinator|delivers? spaces)\b/i.test(text)) return "Professional focus and practices";
+  return null;
+}
 export function isAttributedSpeech(source: SourceDocument, ctx?: IdentityContext): boolean {
   const subject = asSubject(ctx);
-  if (!isIdentityBoundSource(source, ctx)) return false;
+  if (!isIdentityBoundSource(source, ctx) || isStructuredProfessionalRecord(source)) return false;
   if (source.observationType === "user_provided") return true;
   if (source.type === "linkedin_post" && subject?.linkedinUrl && source.url)
     return linkedInPostBelongsToProfile(source.url, subject.linkedinUrl);
@@ -48,12 +62,19 @@ export function eligibleEvidence(mp: Mindprint, records: EvidenceRecord[] = mp.e
     const quote = normalizedText(e.rawExcerpt);
     if (!src || e.observationType === "inferred" || !isSubstantivePassage(e.rawExcerpt) ||
         !normalizedText(src.text).includes(quote) || seen.has(quote)) return [];
-    seen.add(quote);
+    if (isStructuredProfessionalRecord(src)) {
+      const label = professionalPassageLabel(e.rawExcerpt);
+      if (!label) return [];
+      seen.add(quote);
+      return [{ ...e, normalizedSignal: label, category: "execution" as const, signals: ["fact.professional"] }];
+    }
     // Third-party descriptions can support documented work, not someone's own voice,
     // private preferences, purchasing intent or an actual decision sequence.
     const signals = isAttributedSpeech(src, mp) || mp.demo ? e.signals :
       e.signals.filter(k => /^(?:think\.(?:operational|systems|outcome|strategic)|exec\.|lead\.(?:team|customer)|change\.positive)/.test(k));
-    return signals.length ? [{ ...e, signals }] : [];
+    if (!signals.length) return [];
+    seen.add(quote);
+    return [{ ...e, signals }];
   });
 }
 

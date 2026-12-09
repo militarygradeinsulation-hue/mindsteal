@@ -1,6 +1,7 @@
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
 import { thinkingStyleFindings } from "@/lib/mindprint/thinking-style-evidence";
+import { withRecoveredEvidence } from "@/lib/mindprint/extract";
 import { readableReportIndicator } from "@/lib/mindprint/report-evidence-display";
 
 /**
@@ -12,12 +13,18 @@ export function ThinkingWhySourceReport({ mp, model, compact = false }: {
   mp: Mindprint; model: Model; compact?: boolean;
 }) {
   const findings = thinkingStyleFindings(mp, model, compact ? 5 : 10);
-  if (!findings.length) return null;
+  const facts = withRecoveredEvidence(mp).evidence.filter(e => e.signals.includes("fact.professional")).slice(0, compact ? 5 : 12);
+  if (!findings.length && !facts.length) return null;
   return <section id="mp-report-style" className="ms-report-section" aria-label="Thinking style, why and source">
     <header className="mb-5 border-b border-line-strong pb-3">
       <p className="eyebrow text-amber">Mindprint / Professional patterns</p>
-      <h2 className="mt-2 font-display text-2xl font-semibold">Thinking style. Why. Source.</h2>
+      <h2 className="mt-2 font-display text-2xl font-semibold">Professional work and stated practices</h2>
     </header>
+    {!!facts.length && <div className="mb-5 grid gap-3">{facts.map(f => <article key={f.id} className="break-inside-avoid-page border border-line bg-panel-2/30 p-4">
+      <h3 className="text-lg font-semibold">{f.normalizedSignal}</h3>
+      <p className="mt-2 break-words text-sm leading-6">“{readableReportIndicator(f.rawExcerpt, 600)}”</p>
+      <p className="mt-2 text-xs text-fg-muted">Profile description · {f.sourceUrl ? <a className="text-amber underline" href={f.sourceUrl} target="_blank" rel="noopener noreferrer">{f.sourceName}</a> : f.sourceName}</p>
+    </article>)}</div>}
     {findings.length ? <div className="grid gap-3">
       {findings.map((finding, i) => <article key={finding.id + ":" + i}
         className="break-inside-avoid-page min-w-0 border border-line bg-panel-2/30 p-4">
@@ -45,9 +52,7 @@ export function ThinkingWhySourceReport({ mp, model, compact = false }: {
           </p>
         </div>
       </article>)}
-    </div> : <div className="border border-line px-4 py-5 text-sm leading-6 text-fg-muted">
-      Add a verified professional interview, article, transcript, or authored statement to see thinking-style findings with supporting passages and sources.
-    </div>}
+    </div> : null}
     <p className="mt-3 text-xs text-fg-dim">
       These are observations from published or supplied professional language, not measurements of private thoughts.
     </p>

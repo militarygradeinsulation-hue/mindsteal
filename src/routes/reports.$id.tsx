@@ -38,6 +38,7 @@ import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
 import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
 import { buildModel } from "@/lib/mindprint/model";
+import { withRecoveredEvidence } from "@/lib/mindprint/extract";
 import { factsOnlyMindprint, hasReportValue } from "@/lib/mindprint/facts-only";
 import { withRecoveredProfessionalFacts } from "@/lib/mindprint/dossier-recovery";
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
@@ -215,7 +216,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const baseReport = shared?.report ?? localReport;
   const rep = baseReport && !shared && ownerView ? { ...baseReport, format: ownerView } : baseReport;
   const savedMp = shared?.mp ?? localMp;
-  const mp = useMemo(() => savedMp ? factsOnlyMindprint(withRecoveredProfessionalFacts(savedMp)) : undefined, [savedMp]);
+  const mp = useMemo(() => savedMp ? factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(savedMp))) : undefined, [savedMp]);
   const allMindprints = useStore((s) => s.mindprints);
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
   // Learning controls only for the owner's own live profile, never shared links.
@@ -511,7 +512,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
 
           <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
 
-          {!quick && <section id="mp-report-connection-views" className="ms-report-section no-print">
+          {!quick && m.thinking.some(t => t.claim.evidence.length) && <section id="mp-report-connection-views" className="ms-report-section no-print">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
               <div>
                 <p className="eyebrow text-amber">Interactive connections</p>

@@ -1,9 +1,9 @@
-import { isSubstantivePassage, isIdentityBoundSource } from "./facts-only";
+import { isSubstantivePassage, isIdentityBoundSource, isStructuredProfessionalRecord, professionalPassageLabel, eligibleEvidence } from "./facts-only";
 import { WEAK_ATTRIBUTION } from "./identity-resolution";
 // Deterministic signal extraction. Placeholder for an AI extraction service:
 // same input/output contract (SourceDocument[] -> EvidenceRecord[]).
 
-import type { EvidenceCategory, EvidenceRecord, SourceDocument } from "./types";
+import type { EvidenceCategory, EvidenceRecord, SourceDocument, Mindprint } from "./types";
 import { SCORING, recencyWeight } from "./scoring";
 import { isResearchSearchPreview } from "./research-source-provenance";
 
@@ -54,11 +54,32 @@ export const RULES: Rule[] = [
 ];
 
 export function splitSentences(text: string): string[] {
-  return text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 12);
+  return text.split(/\r?\n\s*\r?\n|\r?\n(?=\s*(?:#{1,6}\s|[-*]\s))/)
+    .flatMap(block => block.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[\p{L}\p{N}"“])/u))
+    .map(s => s.trim()).filter(s => s.length > 12);
+}
+
+/** Keep verbatim text spans from compiled biographies. Provider prose is often
+ * lowercase, with adjacent sentences and Markdown section boundaries. */
+export function structuredProfessionalPassages(text: string): string[] {
+  let section = "";
+  const passages: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const heading = /^#{1,3}\s+(.+)$/.exec(line.trim());
+    if (heading && !line.startsWith("### ")) { section = heading[1].toLowerCase(); continue; }
+    if (heading) continue;
+    let body = line.trim();
+    if (section === "employment history") {
+      const description = /^\s*[-*]\s+\*\*Description\*\*:\s*/i.exec(body);
+      if (!description) continue;
+      body = body.slice(description[0].length);
+    } else if (section !== "about") continue;
+    for (const sentence of body.split(/(?<=[.!?])(?:\s+|(?=[a-z]{2,}\s))/i)) {
+      const quote = sentence.trim();
+      if (professionalPassageLabel(quote)) passages.push(quote);
+    }
+  }
+  return [...new Set(passages)];
 }
 
 function hash(s: string): string {
@@ -74,20 +95,22 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // snippet are valuable factual material, but they are not direct observed
     // professional communication and must not become behavioral evidence.
     // Weak name-in-URL pages are extracted; render-time identity resolution decides if they count.
-    if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || src.type === "linkedin_connector" ||
+    if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || (src.type === "linkedin_connector" && !isStructuredProfessionalRecord(src)) ||
         isResearchSearchPreview(src) ||
         src.observationType === "inferred") continue;
-    const sentences = splitSentences(src.text);
+    const structured = isStructuredProfessionalRecord(src);
+    const sentences = structured ? structuredProfessionalPassages(src.text) : splitSentences(src.text);
     for (const sentence of sentences) {
       if (!isSubstantivePassage(sentence)) continue;
-      const hits = RULES.filter((r) => r.re.test(sentence));
+      const factLabel = structured ? professionalPassageLabel(sentence) : null;
+      const hits: Rule[] = structured ? (factLabel ? [{ re: /./, signals: ["fact.professional"], category: "execution", label: factLabel, weight: 0.6 }] : []) : RULES.filter((r) => r.re.test(sentence));
       if (!hits.length) continue;
       const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));
       const signals = Array.from(new Set(hits.flatMap((h) => h.signals)));
       // long sentences read as detailed; short ones as concise
       const words = sentence.split(/\s+/).length;
-      if (words >= 28) signals.push("comm.detailed");
-      if (words <= 12) signals.push("comm.concise");
+      if (!structured && words >= 28) signals.push("comm.detailed");
+      if (!structured && words <= 12) signals.push("comm.concise");
       const rec = recencyWeight(src.date);
       const weight = Math.min(1.5, primary.weight + (hits.length - 1) * 0.08);
       out.push({
@@ -138,4 +161,10 @@ export function topPhrases(texts: string[], n = 6): { phrase: string; count: num
     }
   }
   return [...counts.entries()].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([phrase, count]) => ({ phrase, count }));
+}
+
+/** Rebuild the display evidence from existing captures, including legacy scans. No provider calls. */
+export function withRecoveredEvidence(mp: Mindprint): Mindprint {
+  const sources = (mp.sources ?? []).filter(s => isIdentityBoundSource(s, mp));
+  return { ...mp, evidence: eligibleEvidence({ ...mp, sources }, [...extractEvidence(sources), ...(mp.evidence ?? [])]) };
 }
