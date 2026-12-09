@@ -97,6 +97,17 @@ describe("isolated public Intel report capabilities", () => {
     expect(sanitized.assignee).toBeUndefined();
     expect(sanitized.tags).toEqual([]);
   });
+  it("does not expose owner-provided documents or derived private information", () => {
+    const quote = "The company managed a private project implementation.";
+    const p = { ...person, sources: [...person.sources, { ...person.sources[0], id: "upload", type: "article" as const, text: quote, name: "Private upload", url: "https://example.org/upload", observationType: "user_provided" as const }],
+      researchGraph: { engine: "local" as const, pages: 1, facts: [{ kind: "process" as const, quote, sourceUrl: "https://example.org/upload", sourceTitle: "Private upload", basis: "source_quote" as const }] },
+      requestedResearch: [{ question: "Private owner question", searchedAt: "2026-12-09", findings: [], status: "not_found" as const }] };
+    const result = publicSharePerson(p);
+    expect(result.sources.some(s => s.id === "upload")).toBe(false);
+    expect(result.researchGraph).toBeUndefined();
+    expect(result.requestedResearch).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain(quote);
+  });
   it("public route never loads app shell, workspace gate, or a report assistant", () => {
     const route = readFileSync(new URL("../../routes/shared-intel.$token.tsx", import.meta.url), "utf8");
     const document = readFileSync(new URL("../../routes/reports.$id.tsx", import.meta.url), "utf8");

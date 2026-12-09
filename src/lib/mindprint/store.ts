@@ -1,5 +1,6 @@
 // Local-first store, synced to the access-code owner's cloud vault so work follows every device.
 import { useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
 import { hydrateSavedState, mergeSavedState } from "./state-persistence";
@@ -10,13 +11,33 @@ let state: AppState = SEED_STATE;
 let hydrated = false;
 let synced = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let saving = false;
+let pendingSave = false;
+const saveWarning = (message: string) => toast.error(message, { id: "mindprint-save-warning", duration: 10000 });
+function persistLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { saveWarning("Browser storage is full or unavailable. Keep this page open until cloud saving succeeds."); }
+}
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
 function scheduleSave() {
   if (!synced || typeof window === "undefined") return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { saveVault({ data: { state } }).catch(() => { /* retry on next change */ }); }, 1200);
+  saveTimer = setTimeout(async () => {
+    if (saving) { pendingSave = true; return; }
+    saving = true;
+    try {
+      const result = await saveVault({ data: { state } });
+      if (!result.ok) throw new Error("Cloud save was not accepted.");
+      toast.dismiss("mindprint-save-warning");
+    } catch {
+      saveWarning(JSON.stringify(state).length > 8_000_000 ? "Cloud vault exceeds its current save limit. Your changes may only exist on this device." : "Cloud save failed. Changes may only exist on this device. Reconnect before closing this page.");
+    } finally {
+      saving = false;
+      if (pendingSave) { pendingSave = false; scheduleSave(); }
+    }
+  }, 1200);
 }
 
 const USER_KEY = "mindprint.user";
@@ -33,12 +54,12 @@ async function syncFromCloud(): Promise<boolean> {
     const base = sameOwner ? state : hydrateSavedState(null);
     state = remote !== null ? mergeSavedState(remote, base) : base;
     localStorage.setItem(USER_KEY, user);
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota */ }
+    persistLocal();
     notify();
     synced = true;
     scheduleSave();
     return true;
-  } catch { return false; /* offline: stay local */ }
+  } catch { saveWarning("Cloud sync unavailable. Working with the local copy."); return false; }
 }
 
 /** Explicit refresh for tools that must re-read the current vault on every run. */
@@ -72,7 +93,7 @@ export function getSyncedVaultOwner(): string | null {
 
 export function setState(fn: (s: AppState) => AppState) {
   state = fn(state);
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota */ }
+  persistLocal();
   notify();
   scheduleSave();
 }

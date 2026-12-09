@@ -1,4 +1,4 @@
-import { isSubstantivePassage, isIdentityBoundSource, isStructuredProfessionalRecord, professionalPassageLabel, eligibleEvidence } from "./facts-only";
+import { isSubstantivePassage, isIdentityBoundSource, isStructuredProfessionalRecord, professionalPassageLabel, eligibleEvidence, isAttributedSpeech, normalizedText } from "./facts-only";
 import { WEAK_ATTRIBUTION } from "./identity-resolution";
 // Deterministic signal extraction. Placeholder for an AI extraction service:
 // same input/output contract (SourceDocument[] -> EvidenceRecord[]).
@@ -97,20 +97,22 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // Weak name-in-URL pages are extracted; render-time identity resolution decides if they count.
     if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || (src.type === "linkedin_connector" && !isStructuredProfessionalRecord(src)) ||
         isResearchSearchPreview(src) ||
+        (src.type === "enrichment" && !isStructuredProfessionalRecord(src)) ||
         src.observationType === "inferred") continue;
     const structured = isStructuredProfessionalRecord(src);
     const sentences = structured ? structuredProfessionalPassages(src.text) : splitSentences(src.text);
     for (const sentence of sentences) {
       if (!isSubstantivePassage(sentence)) continue;
-      const factLabel = structured ? professionalPassageLabel(sentence) : null;
-      const hits: Rule[] = structured ? (factLabel ? [{ re: /./, signals: ["fact.professional"], category: "execution", label: factLabel, weight: 0.6 }] : []) : RULES.filter((r) => r.re.test(sentence));
+      const factLabel = professionalPassageLabel(sentence);
+      const matched = structured ? [] : RULES.filter(r => r.re.test(sentence));
+      const hits: Rule[] = matched.length ? matched : factLabel ? [{ re: /./, signals: ["fact.professional"], category: "execution", label: factLabel, weight: 0.6 }] : [];
       if (!hits.length) continue;
       const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));
       const signals = Array.from(new Set(hits.flatMap((h) => h.signals)));
       // long sentences read as detailed; short ones as concise
       const words = sentence.split(/\s+/).length;
-      if (!structured && words >= 28) signals.push("comm.detailed");
-      if (!structured && words <= 12) signals.push("comm.concise");
+      if (!structured && matched.length && words >= 28) signals.push("comm.detailed");
+      if (!structured && matched.length && words <= 12) signals.push("comm.concise");
       const rec = recencyWeight(src.date);
       const weight = Math.min(1.5, primary.weight + (hits.length - 1) * 0.08);
       out.push({
@@ -163,8 +165,55 @@ export function topPhrases(texts: string[], n = 6): { phrase: string; count: num
   return [...counts.entries()].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([phrase, count]) => ({ phrase, count }));
 }
 
+/**
+ * Measure observable features of attributable writing even when no keyword
+ * rule matches. Do not measure compiled biographies or third-party prose.
+ * The resulting positions describe the sampled language, not personal traits.
+ */
+export function extractCommunicationSamples(mp: Mindprint): EvidenceRecord[] {
+  const rows: EvidenceRecord[] = [];
+  const seen = new Set<string>();
+  for (const src of mp.sources ?? []) {
+    // Notes and multi-speaker transcripts cannot safely establish authorship
+    // for an unlabelled sentence. Use existing explicit evidence for those.
+    if (!isAttributedSpeech(src, mp) ||
+      !(src.type === "linkedin_post" || (src.type === "linkedin_manual" && src.observationType === "user_provided"))) continue;
+    for (const sentence of splitSentences(src.text).slice(0, 200)) {
+      const key = normalizedText(sentence);
+      if (seen.has(key) || !isSubstantivePassage(sentence)) continue;
+      if (/\b(?:diagnos\w*|medical|religio\w*|politic\w*|sexual|ethnic\w*|trauma|home address|phone number|personal email)\b/i.test(sentence)) continue;
+      const words = sentence.split(/\s+/).length;
+      const signals: string[] = [];
+      if (words <= 14 && words >= 5) signals.push("comm.concise");
+      else if (words >= 24) signals.push("comm.detailed");
+      if (/\b(?:I|my|me)\b/i.test(sentence)) signals.push("comm.individual");
+      if (/\b(?:we|our|us)\b/i.test(sentence)) signals.push("comm.collective");
+      if (/\d+(?:\.\d+)?\s*(?:%|percent|hours?|days?|weeks?|months?|years?|customers?|clients?|projects?|employees?|units?)\b|\$\s*\d+|\d+(?:\.\d+)?%/i.test(sentence)) signals.push("comm.data");
+      if (/\b(?:I remember|when I (?:was|started|joined)|when we (?:started|launched)|years ago|early in my career)\b/i.test(sentence)) signals.push("comm.story");
+      if (/\?\s*$/.test(sentence)) signals.push("comm.exploratory");
+      if (/\b(?:hereby|in accordance with|please find attached)\b/i.test(sentence)) signals.push("comm.formal");
+      if (/\b(?:here's the thing|gonna|kinda|let's talk)\b/i.test(sentence)) signals.push("comm.conversational");
+      if (!signals.length) continue;
+      seen.add(key);
+      const rec = recencyWeight(src.date);
+      rows.push({ id: "sample_" + hash(src.id + sentence), sourceId: src.id, sourceType: src.type,
+        sourceName: src.name, sourceUrl: src.url, date: src.date, rawExcerpt: sentence,
+        normalizedSignal: "Observed language features", signals, category: "communication",
+        weight: .55, recencyWeight: rec, confidence: 50, observationType: src.observationType,
+        sourceReliability: src.reliability || SCORING.sourceReliability[src.type] });
+    }
+  }
+  return rows;
+}
+
 /** Rebuild the display evidence from existing captures, including legacy scans. No provider calls. */
 export function withRecoveredEvidence(mp: Mindprint): Mindprint {
   const sources = (mp.sources ?? []).filter(s => isIdentityBoundSource(s, mp));
-  return { ...mp, evidence: eligibleEvidence({ ...mp, sources }, [...extractEvidence(sources), ...(mp.evidence ?? [])]) };
+  const records = new Map<string, EvidenceRecord>();
+  for (const e of [...(mp.evidence ?? []), ...extractEvidence(sources), ...extractCommunicationSamples({ ...mp, sources })]) {
+    const key = e.sourceId + ":" + normalizedText(e.rawExcerpt);
+    const prev = records.get(key);
+    records.set(key, prev ? { ...prev, signals: [...new Set([...prev.signals, ...e.signals])] } : e);
+  }
+  return { ...mp, evidence: eligibleEvidence({ ...mp, sources }, [...records.values()]) };
 }

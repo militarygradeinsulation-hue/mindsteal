@@ -62,6 +62,7 @@ export function eligibleEvidence(mp: Mindprint, records: EvidenceRecord[] = mp.e
     const quote = normalizedText(e.rawExcerpt);
     if (!src || e.observationType === "inferred" || !isSubstantivePassage(e.rawExcerpt) ||
         !normalizedText(src.text).includes(quote) || seen.has(quote)) return [];
+    if (src.type === "enrichment" && !isStructuredProfessionalRecord(src)) return [];
     if (isStructuredProfessionalRecord(src)) {
       const label = professionalPassageLabel(e.rawExcerpt);
       if (!label) return [];
@@ -78,7 +79,12 @@ export function eligibleEvidence(mp: Mindprint, records: EvidenceRecord[] = mp.e
     // Communication style, proof preference, trust and emotional-pressure signals still need the person's own voice.
     const signals = isAttributedSpeech(src, mp) || interviewVoice || mp.demo ? e.signals :
       e.signals.filter(k => !/^(?:comm\.|proof\.|trust\.|friction\.|stress\.|emotion\.)/.test(k));
-    if (!signals.length) return [];
+    if (!signals.length) {
+      const label = professionalPassageLabel(e.rawExcerpt);
+      if (!label) return [];
+      seen.add(quote);
+      return [{ ...e, normalizedSignal: label, category: "execution" as const, signals: ["fact.professional"] }];
+    }
     seen.add(quote);
     return [{ ...e, signals }];
   });
@@ -131,8 +137,8 @@ export function factsOnlyMindprint(mp: Mindprint): Mindprint {
       ? [{ ...f, probability: Math.min(95, Math.round(p)), supporting, contradicting, chain: (f.chain ?? []).filter(hasReportValue) }] : [];
   }).sort((a, b) => b.probability - a.probability);
   const psych = d ? {
-    workingStyle: traits(d.psychology.workingStyle), decisionStyle: traits(d.psychology.decisionStyle),
-    motivators: traits(d.psychology.motivators), pressurePoints: traits(d.psychology.pressurePoints),
+    workingStyle: traits(d.psychology?.workingStyle), decisionStyle: traits(d.psychology?.decisionStyle),
+    motivators: traits(d.psychology?.motivators), pressurePoints: traits(d.psychology?.pressurePoints),
   } : undefined;
   const supported = (psych ? psych.workingStyle.length + psych.decisionStyle.length + psych.motivators.length + psych.pressurePoints.length : 0) + inferences.length;
   const keepList = (xs?: string[]) => (xs ?? []).filter(hasReportValue);
@@ -140,7 +146,7 @@ export function factsOnlyMindprint(mp: Mindprint): Mindprint {
   // Uncited prose (summary, overview, mindset) written from a namesake's page cannot be
   // separated by citation checks. Hide it until a rescan rebuilds the dossier.
   const rejectedUrls = new Set(mp.sources.filter(x => identityFor(mp).rejected.has(x.id)).map(x => x.url).filter(Boolean));
-  const contaminated = !!d && d.sources.some(x => rejectedUrls.has(x.url));
+  const contaminated = !!d && (d.sources ?? []).some(x => rejectedUrls.has(x.url));
   const anyText = (v: string) => sources.some(s => normalizedText(s.text).includes(normalizedText(v)));
   const dossier = d && psych ? {
     ...d,
@@ -149,15 +155,15 @@ export function factsOnlyMindprint(mp: Mindprint): Mindprint {
     topics: (d.topics ?? []).filter(t => hasReportValue(t) && anyText(t)),
     mbti: null,
     mindset: !contaminated && mindset && Object.values(mindset).some(v => (v as string[]).length) ? mindset : undefined,
-    education: d.education.filter(x => hasReportValue(x.school) && contains(x.sourceUrl, x.school)),
-    career: d.career.filter(x => hasReportValue(x.organization) && hasReportValue(x.title) && contains(x.sourceUrl, x.organization, x.title)),
-    businesses: d.businesses.filter(x => hasReportValue(x.name) && contains(x.sourceUrl, x.name, x.relationship)),
-    links: d.links.filter(x => byUrl.has(x.url)),
-    sources: d.sources.filter(x => byUrl.has(x.url)),
+    education: (d.education ?? []).filter(x => hasReportValue(x.school) && contains(x.sourceUrl, x.school)),
+    career: (d.career ?? []).filter(x => hasReportValue(x.organization) && hasReportValue(x.title) && contains(x.sourceUrl, x.organization, x.title)),
+    businesses: (d.businesses ?? []).filter(x => hasReportValue(x.name) && contains(x.sourceUrl, x.name, x.relationship)),
+    links: (d.links ?? []).filter(x => byUrl.has(x.url)),
+    sources: (d.sources ?? []).filter(x => byUrl.has(x.url)),
     inferences,
     psychology: { ...psych,
-      overview: !contaminated && supported && hasReportValue(d.psychology.overview) ? d.psychology.overview : "",
-      howToEngage: !contaminated && supported ? keepList(d.psychology.howToEngage) : [] },
+      overview: !contaminated && supported && hasReportValue(d.psychology?.overview) ? d.psychology.overview : "",
+      howToEngage: !contaminated && supported ? keepList(d.psychology?.howToEngage) : [] },
   } : undefined;
   const hasDossier = dossier && (dossier.education.length || dossier.career.length || dossier.businesses.length || supported);
   const graph = mp.researchGraph;
