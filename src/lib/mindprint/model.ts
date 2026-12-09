@@ -123,7 +123,7 @@ export function languageMetrics(mp: Mindprint): LanguageMetrics {
   const numbers = rate(/\d/);
   const cta = rate(/\b(DM me|reach out|let'?s talk|comment below|join us|link in)\b/i);
   const q = rate(/\?/);
-  const framing = numbers > 30 ? "Evidence-first: claims are usually anchored to a number or result" :
+  const framing = !sentences.length ? "" : numbers > 30 ? "Evidence-first: claims are usually anchored to a number or result" :
     team > first ? "Collective: outcomes are framed as team achievements" :
     q > 20 ? "Inquiry-led: posts open with or pivot on questions" : "Narrative: points are made through experience";
   return {
@@ -220,7 +220,7 @@ export function buildModel(mp: Mindprint): Model {
     .sort((a, b) => mass(b.claim.evidence) - mass(a.claim.evidence)).slice(0, 4);
   const decisionFlow = [{ step: "Problem Recognition" }, ...steps, { step: "Decision" }];
 
-  const decisionTraits = triangulateDecisionTraits(ev, undefined).filter(d => d.basis !== "insufficient" && d.independentSources >= 2 && d.claim.evidence.length >= 2);
+  const decisionTraits = triangulateDecisionTraits(ev.filter(e => { const src = sourcesById.get(e.sourceId); return !!src && isAttributedSpeech(src, mp.subject); }), undefined).filter(d => d.basis !== "insufficient" && d.independentSources >= 2 && d.claim.evidence.length >= 2);
 
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
   const authoredSources = usableSources.filter(s => isAttributedSpeech(s, mp.subject) || mp.demo);
