@@ -175,7 +175,7 @@ export function extractCommunicationSamples(mp: Mindprint): EvidenceRecord[] {
     // Notes and multi-speaker transcripts cannot safely establish authorship
     // for an unlabelled sentence. Use existing explicit evidence for those.
     if (!isAttributedSpeech(src, mp) ||
-      !["linkedin_post", "linkedin_manual"].includes(src.type)) continue;
+      !(src.type === "linkedin_post" || (src.type === "linkedin_manual" && src.observationType === "user_provided"))) continue;
     for (const sentence of splitSentences(src.text).slice(0, 200)) {
       const key = normalizedText(sentence);
       if (seen.has(key) || !isSubstantivePassage(sentence)) continue;
