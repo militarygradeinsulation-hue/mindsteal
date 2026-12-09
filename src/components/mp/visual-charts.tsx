@@ -34,7 +34,7 @@ export function EvidenceRadar({ people }: { people: VisualPerson[] }) {
   </VisualCard>;
 }
 export function ThinkingBars({ person, privateEvidence }: { person: VisualPerson; privateEvidence: boolean }) {
-  const rows = person.signals.model.thinking.filter(t => t.claim.evidence.some(e => e.rawExcerpt?.trim() && e.sourceName?.trim()) && percent(t.strength) !== null).slice(0, 7);
+  const rows = person.signals.model.thinking.filter(t => t.claim.evidence.some(e => e.rawExcerpt?.trim() && e.sourceName?.trim()) && percent(t.strength) !== null);
   if (!rows.length) return null;
   return <VisualCard kicker="02 / Thinking signals" title={`Patterns in ${person.name.split(" ")[0]}'s material`} note="Relative signal weight within this profile. These are observations and interpretations, not intelligence, performance, or role-fit scores.">
     {rows.length ? <div className="viz-bars">{rows.map(row => <div key={row.key}><div className="viz-bar-head"><span>{row.label}</span><span className="flex items-center gap-2"><span>{Math.round(row.strength)} / 100</span>{!privateEvidence && <WhyButton claim={row.claim} />}</span></div><div className="viz-bar-track" role="meter" aria-label={`${row.label} relative signal weight`} aria-valuenow={percent(row.strength) ?? 0} aria-valuemin={0} aria-valuemax={100}><div className="viz-bar-fill" style={{ width: `${percent(row.strength)}%` }} /></div><p className="viz-note">{row.claim.evidence.length} supporting records{row.claim.contradicting.length ? ` · ${row.claim.contradicting.length} counter-signals` : ""}</p></div>)}</div> : <p className="viz-unknown">No cited thinking-pattern signals. No personality shape or strengths have been invented.</p>}

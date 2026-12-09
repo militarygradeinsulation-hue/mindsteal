@@ -1,4 +1,4 @@
-import { eligibleEvidence, isIdentityBoundSource, isAttributedSpeech, isSubstantivePassage, normalizedText, hasReportValue, canonicalSourceUrl } from "./facts-only";
+import { isIdentityBoundSource, isAttributedSpeech, isSubstantivePassage, normalizedText, hasReportValue, canonicalSourceUrl } from "./facts-only";
 // Builds the behavioral model from evidence. Every claim carries its supporting
 // evidence and a confidence breakdown so the UI can always answer "Why?".
 
@@ -7,7 +7,7 @@ import { EVIDENCE_CATEGORIES } from "./types";
 import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
 import { triangulateDecisionTraits, type DecisionEstimate } from "./decision-triangulation";
 import type { DossierTrait } from "./dossier";
-import { extractEvidence, extractCommunicationSamples, splitSentences, topPhrases, topTerms } from "./extract";
+import { withRecoveredEvidence, splitSentences, topPhrases, topTerms } from "./extract";
 import { isResearchSearchPreview } from "./research-source-provenance";
 
 export interface Claim {
@@ -160,19 +160,8 @@ export function buildModel(mp: Mindprint): Model {
   // Merge by source + excerpt so an existing record is never counted twice.
   const usableSources = mp.sources.filter(s => isIdentityBoundSource(s, mp));
   const sourcesById = new Map(usableSources.map(s => [s.id, s]));
-  const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
-  const savedEvidence = mp.evidence.filter(e => {
-    const source = sourcesById.get(e.sourceId);
-    return e.observationType !== "inferred" && !!source && e.rawExcerpt.trim().length >= 12 &&
-      normalize(source.text).includes(normalize(e.rawExcerpt));
-  });
-  const records = new Map<string, EvidenceRecord>();
-  for (const e of [...savedEvidence, ...extractEvidence(usableSources.filter((s) => s.type !== "enrichment")), ...extractCommunicationSamples({ ...mp, sources: usableSources })]) {
-    const key = `${e.sourceId}:${normalize(e.rawExcerpt)}`;
-    const previous = records.get(key);
-    records.set(key, previous ? { ...previous, signals: Array.from(new Set([...previous.signals, ...e.signals])) } : e);
-  }
-  const ev = eligibleEvidence({ ...mp, sources: usableSources }, [...records.values()]);
+  // Use the same read-only recovery pipeline as reports, charts and assistants.
+  const ev = withRecoveredEvidence(mp).evidence;
   // Dossier interpretations stay separate from observed keyword signals.
   // Only expose interpretations with a usable source citation.
   const citedTraits = (items: DossierTrait[] = []) => items.flatMap((t) => {
@@ -198,11 +187,11 @@ export function buildModel(mp: Mindprint): Model {
     const lm = mass(L), rm = mass(R);
     const position = lm + rm === 0 ? 50 : Math.round((rm / (lm + rm)) * 100);
     const leaning = position < 45 ? d.left : position > 55 ? d.right : "Balanced";
-    const support = position === 50 ? [...new Map([...L, ...R].map(e => [e.id, e])).values()] : position < 50 ? L : R;
-    const contra = position === 50 ? [] : position < 50 ? R : L;
+    const support = position < 50 ? L : R;
+    const contra = position < 50 ? R : L;
     return { ...d, position, claim: {
       key: d.key, label: `${d.left} ↔ ${d.right}`,
-      statement: leaning === "Balanced" ? `No clear lean between ${d.left.toLowerCase()} and ${d.right.toLowerCase()} in available evidence.` : `Leans ${leaning.toLowerCase()} (${support.length} supporting vs ${contra.length} opposing records).`,
+      statement: leaning === "Balanced" ? (L.length || R.length ? `Both ${d.left.toLowerCase()} and ${d.right.toLowerCase()} occur in the sampled language (${L.length} and ${R.length} cited records).` : "No supported communication samples.") : `Leans ${leaning.toLowerCase()} (${support.length} supporting vs ${contra.length} opposing records).`,
       evidence: support, contradicting: contra, confidence: scoreClaim(support, contra.slice(0, Math.floor(contra.length / 2))),
     } };
   });

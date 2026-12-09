@@ -1,3 +1,6 @@
+import { factsOnlyMindprint } from "./facts-only";
+import { withRecoveredEvidence } from "./extract";
+import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { buildModel } from "./model";
 import type { Mindprint, ReportVersion } from "./types";
 import type { DossierTrait } from "./dossier";
@@ -42,9 +45,10 @@ const cite = (e: { id?: string; sourceName?: string; sourceUrl?: string; rawExce
 
 /** The model's labels are explicitly observational hypotheses, not measured personality traits. */
 export function buildVaultReportChatContext(report: ReportVersion, mp: Mindprint): ReportChatContext {
+  mp = factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(mp)));
   const model = buildModel(mp);
   const claims = [
-    ...model.thinking, ...model.trust, ...model.proof, ...model.leadership,
+    ...model.thinking, ...model.trust, ...model.proof, ...model.leadership, ...model.risk,
   ].filter(d => d.claim.evidence.length).slice(0, 26).map(d => ({
     label: d.label, interpretation: text(d.claim.statement, 320),
     confidence: d.claim.confidence.label,
@@ -97,7 +101,7 @@ export function buildVaultReportChatContext(report: ReportVersion, mp: Mindprint
     },
     // Evidence IDs are stable references for citations. Sources are bounded
     // separately so the model can inspect surrounding text when necessary.
-    evidence: mp.evidence.slice(0, 75).map(cite),
+    evidence: mp.evidence.slice(0, 100).map(cite),
     sources: mp.sources.slice(0, 18).map(s => ({
       id: text(s.id, 100), name: text(s.name, 170), url: text(s.url, 500),
       observationType: s.observationType, date: text(s.date, 35), text: text(s.text, 800),
@@ -123,7 +127,12 @@ export function buildVaultReportChatContext(report: ReportVersion, mp: Mindprint
     evidence: content.evidence.slice(0, 35),
     sources: content.sources.slice(0, 10),
   };
-  const context = full.length <= 62000 ? full : JSON.stringify(compact);
+  let context = full.length <= 62000 ? full : JSON.stringify(compact);
+  // Compact again if an unusual dossier still exceeds the model context budget.
+  while (context.length > 62000 && (compact.evidence.length || compact.sources.length)) {
+    if (compact.evidence.length > compact.sources.length) compact.evidence.pop(); else compact.sources.pop();
+    context = JSON.stringify(compact);
+  }
   return {
     reportId: report.id, subject: text(mp.subject.name, 150),
     context,

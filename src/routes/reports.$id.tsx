@@ -513,7 +513,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
 
           <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
 
-          {!quick && (m.thinking.some(t => t.claim.evidence.length) || mp.evidence.some(e => e.signals.includes("fact.professional"))) && <section id="mp-report-connection-views" className="ms-report-section no-print">
+          {!quick && (m.evidenceCount > 0 || !!mp.researchGraph?.facts.length || m.thinkingInsights.length > 0 || m.decisionInsights.length > 0) && <section id="mp-report-connection-views" className="ms-report-section no-print">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
               <div>
                 <p className="eyebrow text-amber">Interactive connections</p>
@@ -526,7 +526,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                   className={connectionView === "brain" ? "border border-amber bg-amber/10 px-3 py-2 text-sm text-amber" : "border border-line px-3 py-2 text-sm text-fg-muted"}>3D Brain</button>
               </div>
             </div>
-            {connectionView === "mindmap" ? <ThinkingGraphPanel mp={mp} model={m} expanded={intel && !shared} /> : <BrainConnectionPathPanel mp={mp} model={m} />}
+            {connectionView === "mindmap" ? <ThinkingGraphPanel mp={mp} model={m} expanded={!shared} /> : <BrainConnectionPathPanel mp={mp} model={m} />}
           </section>}
 
           {showDetailed && <div className="space-y-10">

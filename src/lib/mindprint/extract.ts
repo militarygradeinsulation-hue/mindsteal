@@ -97,20 +97,22 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // Weak name-in-URL pages are extracted; render-time identity resolution decides if they count.
     if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || (src.type === "linkedin_connector" && !isStructuredProfessionalRecord(src)) ||
         isResearchSearchPreview(src) ||
+        (src.type === "enrichment" && !isStructuredProfessionalRecord(src)) ||
         src.observationType === "inferred") continue;
     const structured = isStructuredProfessionalRecord(src);
     const sentences = structured ? structuredProfessionalPassages(src.text) : splitSentences(src.text);
     for (const sentence of sentences) {
       if (!isSubstantivePassage(sentence)) continue;
-      const factLabel = structured ? professionalPassageLabel(sentence) : null;
-      const hits: Rule[] = structured ? (factLabel ? [{ re: /./, signals: ["fact.professional"], category: "execution", label: factLabel, weight: 0.6 }] : []) : RULES.filter((r) => r.re.test(sentence));
+      const factLabel = professionalPassageLabel(sentence);
+      const matched = structured ? [] : RULES.filter(r => r.re.test(sentence));
+      const hits: Rule[] = matched.length ? matched : factLabel ? [{ re: /./, signals: ["fact.professional"], category: "execution", label: factLabel, weight: 0.6 }] : [];
       if (!hits.length) continue;
       const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));
       const signals = Array.from(new Set(hits.flatMap((h) => h.signals)));
       // long sentences read as detailed; short ones as concise
       const words = sentence.split(/\s+/).length;
-      if (!structured && words >= 28) signals.push("comm.detailed");
-      if (!structured && words <= 12) signals.push("comm.concise");
+      if (!structured && matched.length && words >= 28) signals.push("comm.detailed");
+      if (!structured && matched.length && words <= 12) signals.push("comm.concise");
       const rec = recencyWeight(src.date);
       const weight = Math.min(1.5, primary.weight + (hits.length - 1) * 0.08);
       out.push({
