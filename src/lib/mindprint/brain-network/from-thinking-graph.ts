@@ -85,21 +85,20 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
         const x = evidence.details[a.id], y = evidence.details[b.id];
         return y.sourceCount - x.sourceCount || y.evidenceCount - x.evidenceCount ||
           (y.confidence ?? 0) - (x.confidence ?? 0);
-      }).slice(0, layer === "professional" ? 40 : 10),
+      }),
   );
   // One visible node per distinct observation. Do not repeat identical labels
   // simply because the source graph assigned them different evidence IDs.
   const seenLabels = new Set<string>();
   const candidates = rankedCandidates.filter(node => {
     const d = evidence.details[node.id];
-    const label = (d?.layer === "professional" ? d.citations[0]?.excerpt ?? d.label : d?.label ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const label = (d?.layer === "professional" && !d.id.startsWith("professional:concept:") ? "passage:" + (d.citations[0]?.excerpt ?? d.label) : d?.layer + ":" + (d?.label ?? "")).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     if (!label || seenLabels.has(label)) return false;
     seenLabels.add(label);
     return true;
   });
-  const factual = candidates.filter(n => evidence.details[n.id].layer === "professional");
-  const patterns = candidates.filter(n => evidence.details[n.id].layer !== "professional");
-  candidates.splice(0, candidates.length, ...patterns.slice(0, 40), ...factual.slice(0, 40), ...patterns.slice(40, 80 - Math.min(40, factual.length)));
+  // All bounded source-backed observations remain accessible in both views.
+  // Canvas callout density is controlled separately by the renderer.
   // Alternate hemispheres within each evidence category, not by overall rank.
   // This keeps both halves readable even when one category dominates the scan.
   const layerIndex = new Map<string, number>();
@@ -163,11 +162,10 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   const contextCounts = new Map<string, number>();
   let contextualLinks = 0;
   for (const candidate of contextCandidates) {
-    // Avoid a hairball: no more than four contextual branches per node and
-    // 100 contextual paths for a large report.
-    if (contextualLinks >= 180) break;
-    if ((contextCounts.get(candidate.a) ?? 0) >= 6 ||
-        (contextCounts.get(candidate.b) ?? 0) >= 4) continue;
+    // Bound contextual branches to keep large mobile graphs responsive.
+    if (contextualLinks >= 320) break;
+    if ((contextCounts.get(candidate.a) ?? 0) >= 8 ||
+        (contextCounts.get(candidate.b) ?? 0) >= 8) continue;
     addLink(candidate.a, candidate.b, "document:" + candidate.a + ":" + candidate.b,
       "same_source", [], candidate.urls);
     contextCounts.set(candidate.a, (contextCounts.get(candidate.a) ?? 0) + 1);
@@ -192,7 +190,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
     const y = Math.max(-0.96, Math.min(1.05, base[1] * 0.48 + jitter(seed, 8) * 1.30 + (column - 1) * 0.15));
     return {
       id: candidate.id,
-      label: node.label,
+      label: d.label.length > 23 ? d.label.slice(0, 21).trim() + "…" : d.label,
       fullTitle: d.label,
       category: categoryByLayer[d.layer as ThinkingLayer] ?? "Deeper hypotheses",
       x,
