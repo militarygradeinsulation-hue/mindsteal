@@ -5,6 +5,7 @@
  * evidence, NOT that one characteristic causes another.
  */
 import { withRecoveredEvidence } from "./extract";
+import { canonicalSourceUrl, isIdentityBoundSource, isSubstantivePassage, professionalPassageLabel, normalizedText } from "./facts-only";
 import type { Mindprint, EvidenceRecord } from "./types";
 import type { Claim, Model } from "./model";
 import type { DossierTrait, Cited } from "./dossier";
@@ -25,9 +26,9 @@ export type ThinkingGraph = {
 const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const sourceKey = (e: ThinkingCitation) => e.url || e.source;
 const citationsFromRecords = (records: EvidenceRecord[]): ThinkingCitation[] => records.map(e => ({
-  excerpt: e.rawExcerpt.trim().slice(0, 420), source: e.sourceName,
+  excerpt: e.rawExcerpt.trim(), source: e.sourceName,
   ...(e.sourceUrl ? { url: e.sourceUrl } : {}),
-  key: e.sourceId + ":" + clean(e.rawExcerpt).slice(0, 180),
+  key: e.sourceId + ":" + clean(e.rawExcerpt),
 }));
 const citationsFromDossier = (citations: Cited[]): ThinkingCitation[] => citations
   .filter(e => {
@@ -35,8 +36,8 @@ const citationsFromDossier = (citations: Cited[]): ThinkingCitation[] => citatio
     catch { return false; }
   })
   .map(e => ({
-    excerpt: e.text.trim().slice(0, 420), source: new URL(e.sourceUrl).hostname,
-    url: e.sourceUrl, key: e.sourceUrl + ":" + clean(e.text).slice(0, 180),
+    excerpt: e.text.trim(), source: new URL(e.sourceUrl).hostname,
+    url: e.sourceUrl, key: e.sourceUrl + ":" + clean(e.text),
   }));
 function uniqueCitations(items: ThinkingCitation[]) {
   const seen = new Set<string>();
@@ -136,20 +137,47 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   // A compiled profile is not authored speech, but its documented work still
   // belongs in the evidence network. Each node is a different saved passage,
   // never a fabricated trait or a duplicate node for the same observation.
-  const work = withRecoveredEvidence(mp).evidence.filter(e => e.signals.includes("fact.professional"));
-  const perTopic = new Map<string, EvidenceRecord[]>();
-  for (const e of work) {
-    const list = perTopic.get(e.normalizedSignal) ?? [];
-    list.push(e); perTopic.set(e.normalizedSignal, list);
+  // Preserve substantive evidence from ALL accepted source formats, not just
+  // compiled profiles. Passage nodes explain what the material actually says.
+  // Never assign extra personality traits simply to increase graph density.
+  const sources = (mp.sources ?? []).filter(src => isIdentityBoundSource(src, mp));
+  const sourceById = new Map(sources.map(src => [src.id, src]));
+  const workByQuote = new Map<string, { citation: ThinkingCitation; topic: string }>();
+  const addPassage = (citation: ThinkingCitation, topic: string) => {
+    if (!isSubstantivePassage(citation.excerpt) ||
+        /\b(?:diagnos\w*|medical|religio\w*|politic\w*|sexual|ethnic\w*|trauma|home address|phone number|personal email)\b/i.test(citation.excerpt)) return;
+    const key = normalizedText(citation.excerpt);
+    if (!workByQuote.has(key)) workByQuote.set(key, { citation, topic });
+  };
+  for (const e of withRecoveredEvidence(mp).evidence) {
+    const src = sourceById.get(e.sourceId);
+    if (!src || !normalizedText(src.text).includes(normalizedText(e.rawExcerpt))) continue;
+    const topic = professionalPassageLabel(e.rawExcerpt) ||
+      ({ execution: "Documented execution", leadership: "Leadership context", "strategic thinking": "Professional strategy", priorities: "Stated professional priorities", "change orientation": "Innovation and change", decision: "Decision context", learning: "Professional learning", communication: "Published communication" } as Record<string,string>)[e.category];
+    if (!topic) continue;
+    addPassage(citationsFromRecords([e])[0], topic);
   }
-  const ordered: EvidenceRecord[] = [];
-  for (let i = 0; i < 24; i++) for (const list of perTopic.values()) if (list[i]) ordered.push(list[i]);
-  for (const e of ordered.slice(0, 24)) {
-    const text = e.rawExcerpt.trim().replace(/\s+/g, " ");
+  for (const f of mp.researchGraph?.facts ?? []) {
+    if (!["role", "organization", "business", "communication", "priority", "process", "technology", "market"].includes(f.kind)) continue;
+    const src = sources.find(s => s.url && canonicalSourceUrl(s.url) === canonicalSourceUrl(f.sourceUrl) &&
+      normalizedText(s.text).includes(normalizedText(f.quote)));
+    if (!src) continue;
+    addPassage({ excerpt: f.quote.trim(), source: src.name, url: src.url, key: src.id + ":" + clean(f.quote) },
+      "Documented " + f.kind);
+  }
+  // Round-robin topics so a single source or keyword does not dominate the view.
+  const perTopic = new Map<string, { citation: ThinkingCitation; topic: string }[]>();
+  for (const entry of workByQuote.values()) {
+    const list = perTopic.get(entry.topic) ?? []; list.push(entry); perTopic.set(entry.topic, list);
+  }
+  const ordered: { citation: ThinkingCitation; topic: string }[] = [];
+  for (let i = 0; i < 40; i++) for (const list of perTopic.values()) if (list[i]) ordered.push(list[i]);
+  for (const [i, entry] of ordered.slice(0, 40).entries()) {
+    const text = entry.citation.excerpt.replace(/\s+/g, " ").trim();
     const words = text.split(" ");
-    const short = words.slice(0, 9).join(" ");
-    make("professional", e.id, short + (words.length > 9 ? "…" : ""),
-      e.normalizedSignal + ": " + text, citationsFromRecords([e]), null);
+    const short = words.slice(0, 11).join(" ");
+    make("professional", "passage:" + i, short + (words.length > 11 ? "…" : ""),
+      entry.topic + ": " + text, [entry.citation], null);
   }
   // Use only a bounded number of grounded observations, keeping the graph readable.
   // Add cross-connections only where the same excerpt is cited by both nodes.
@@ -178,7 +206,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     interpretation: strongest.length
       ? "Leading observed styles: " + strongest.map(x => x.label).join(", ") + ". Select a node to see why and its source."
       : selected.length ? "Explore documented professional work and stated practices. Each node opens a cited passage." : "Add a professional interview, article, writing sample or transcript to populate the Brain.",
-    evidenceCount: selected.reduce((sum, item) => sum + item.evidenceCount, 0),
+    evidenceCount: new Set(selected.flatMap(item => item.citations.map(c => clean(c.excerpt)))).size,
     sourceCount: new Set(selected.flatMap(item => item.citations.map(sourceKey))).size,
     confidence: null, citations: [],
   };

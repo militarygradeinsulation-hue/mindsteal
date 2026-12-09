@@ -43,6 +43,28 @@ describe("structured profile evidence recovery", () => {
     expect(graph.profile.nodes.filter(n => n.category === "How they think")).toHaveLength(0);
     expect(graph.evidence.details[work[0].id].confidence).toBeNull();
   });
+  it("includes distinct work passages from ordinary articles and verifies saved graph quotes", () => {
+    const sentences = [
+      "She managed the delivery of integrated software systems for business customers.",
+      "She coordinated project development and construction administration across teams.",
+      "She established a process to deliver measurable operational improvements.",
+      "She implemented a platform to improve customer onboarding and workflow.",
+    ];
+    const article: SourceDocument = { ...src, id: "article", type: "article",
+      name: "Professional biography", url: "https://example.com/biography", text: sentences.join(" ") };
+    const profile = { ...mp, sources: [article], researchGraph: { engine: "local" as const, pages: 1, facts: [
+      { kind: "process" as const, quote: sentences[1], sourceUrl: article.url!, sourceTitle: article.name, basis: "source_quote" as const },
+      { kind: "process" as const, quote: "She invented a completely unsupported workflow.", sourceUrl: article.url!, sourceTitle: article.name, basis: "source_quote" as const },
+    ] } };
+    const graph = buildNeuralPathData(profile, buildModel(profile));
+    const work = graph.profile.nodes.filter(n => n.category === "Documented work");
+    expect(work.length).toBeGreaterThanOrEqual(3);
+    expect(work.every(n => graph.evidence.details[n.id].citations.every(c => article.text.includes(c.excerpt)))).toBe(true);
+    expect(new Set(work.map(n => graph.evidence.details[n.id].citations[0].excerpt)).size).toBe(work.length);
+    expect(graph.contextualLinks).toBeGreaterThan(0);
+    expect(work.some(n => n.connections.length > 0)).toBe(true);
+    expect(work.some(n => n.description.includes("completely unsupported"))).toBe(false);
+  });
   it("does not accept a profile with a mismatched identity", () => {
     expect(withRecoveredEvidence({ ...mp, sources: [{ ...src, url: "https://www.linkedin.com/in/someone-else" }] }).evidence).toEqual([]);
   });
