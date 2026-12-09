@@ -26,8 +26,8 @@ function CompanyUrls({ website, linkedIn, label }: {
       <ArrowUpRight size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span className="min-w-0 break-all"><span className="font-semibold">{link.label}</span>: {link.href}</span>
     </a>)}
-    {links.length === 0 && <p className="text-xs leading-5 text-fg-dim">Official website and LinkedIn company page not verified.</p>}
-    {links.length === 1 && <p className="text-xs leading-5 text-fg-dim">Other company link not established from indexed sources.</p>}
+
+
   </div>;
 }
 
