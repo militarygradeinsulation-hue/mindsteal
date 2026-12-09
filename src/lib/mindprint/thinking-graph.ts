@@ -67,7 +67,15 @@ export function graphDisplayLabel(layer: ThinkingDetail["layer"], label: string,
     "published communication": "Communication",
     "systems and architecture": "Systems thinking",
     "deliberate / staged": "Deliberate",
-    "expertise / relationship-led": "Expertise / rapport",
+    "expertise / relationship-led": "Expertise/rapport",
+    "strategic": "Strategic thinking",
+    "speed to value": "Speed",
+    "team and talent": "Team development",
+    "risk evaluation": "Risk assessment",
+    "long-horizon positioning": "Long-term strategy",
+    "documented organization": "Organization",
+    "documented technology": "Technology",
+    "documented communication": "Communication",
     "independent ownership": "Autonomy",
     "implementation-focused": "Implementation",
   };
@@ -124,8 +132,10 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     .forEach(x => fromClaim("thinking", x.key, x.label, x.claim,
       x.claim.evidence[0]?.rawExcerpt || x.label));
   model.spectrum.filter(x => x.claim.evidence.length).slice(0, 7)
-    .forEach(x => fromClaim("communication", x.key, x.claim.label, x.claim,
-      "Communication style: " + x.claim.statement));
+    .forEach(x => make("communication", x.key, x.claim.label,
+      x.claim.evidence[0]?.rawExcerpt || "Communication style: " + x.claim.statement,
+      citationsFromRecords(x.claim.evidence), x.claim.confidence.score, undefined,
+      x.position < 50 ? x.left : x.position > 50 ? x.right : x.claim.label));
   model.leadership.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("leadership", x.key, x.label, x.claim,
       "Leadership signal: " + x.claim.statement));
