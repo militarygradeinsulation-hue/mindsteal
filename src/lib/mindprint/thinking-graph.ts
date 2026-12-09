@@ -77,7 +77,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
 
   model.thinking.filter(x => x.claim.evidence.length).slice(0, 9)
     .forEach(x => fromClaim("thinking", x.key, x.label, x.claim,
-      "Evidence of " + x.label.toLowerCase() + " thinking appears in the cited professional language."));
+      x.claim.evidence[0]?.rawExcerpt || x.label));
   model.spectrum.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("communication", x.key, x.claim.label, x.claim,
       "Communication style: " + x.claim.statement));
