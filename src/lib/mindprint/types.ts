@@ -160,6 +160,16 @@ export interface Mindprint {
   goldenReportIds?: string[];
   /** Reports manually attached to this profile, regardless of company. Private owner-vault data. */
   attachedGoldenReports?: CompanyGoldenReport[];
+  /** Owner-logged outcomes of hypothesis predictions. Drives per-person updates and cross-profile calibration. */
+  predictionOutcomes?: PredictionOutcome[];
+}
+
+export interface PredictionOutcome {
+  key: string; category: string; claim: string;
+  /** Probability shown when the outcome was logged (0-100). */
+  stated: number;
+  result: "confirmed" | "refuted" | "unclear";
+  at: string; note?: string;
 }
 
 export interface Note { id: string; mindprintId: string; author: string; text: string; createdAt: string; private: boolean; }

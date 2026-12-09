@@ -28,6 +28,7 @@ import { reportReadinessWarning } from "@/lib/mindprint/report-research-readines
 import { hasReportValue } from "@/lib/mindprint/facts-only";
 import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { IdentityPicker } from "@/components/mp/identity-picker";
+import { calibration } from "@/lib/mindprint/learning";
 import { RebuildAnalysisButton, useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
@@ -131,9 +132,12 @@ function Profile() {
   const research = useServerFn(autoResearchPerson);
   const rebuildAnalysis = useRebuildAnalysis();
   const researchTopic = useServerFn(researchRequestedPublicTopic);
+  const allMindprints = useStore((s) => s.mindprints);
+  const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
   const companyWorkspace = useStore((s) => (s.companyWorkspaces ?? []).find((w) => !w.deletedAt && (w.members.some((member) => member.mindprintId === id) || (!!mp?.subject.company && w.name.toLowerCase() === mp.subject.company.toLowerCase()))));
+  const learnProps = mp && !mp.demo ? { mp, cal } : undefined;
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
@@ -355,7 +359,7 @@ function Profile() {
         <div className="ms-profile-summary mt-5 grid gap-2">{m.synthesis.map((line, i) => <p key={i} className="border-l-2 border-line-strong py-1 pl-3 text-[15px] leading-7 sm:text-base">{line}</p>)}</div>
       </Panel>
 
-      {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} /></div>}
+      {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></div>}
       <ResearchGraphPanel graph={mp.researchGraph} />
 
       {m.evidenceCount === 0 ? (

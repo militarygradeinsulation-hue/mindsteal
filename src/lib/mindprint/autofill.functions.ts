@@ -1,4 +1,5 @@
 import { isSubstantivePassage } from "./facts-only";
+import { scoreInference } from "./learning";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 
@@ -100,7 +101,7 @@ const SCHEMA = obj({
     type: str, confidence: { type: "integer" },
     letters: arr(obj({ axis: { type: "string", enum: ["E/I", "S/N", "T/F", "J/P"] }, letter: str, lean: { type: "integer" }, confidence: { type: "integer" }, explanation: str, evidence: cited })),
   }),
-  inferences: arr(obj({ category: str, claim: str, probability: { type: "integer" }, basis: { type: "string", enum: ["direct", "triangulated", "extrapolated"] }, reasoning: str, chain: arr(str), supporting: cited, contradicting: cited, wouldChangeIf: str })),
+  inferences: arr(obj({ category: str, claim: str, probability: { type: "integer" }, basis: { type: "string", enum: ["direct", "triangulated", "extrapolated"] }, reasoning: str, chain: arr(str), supporting: cited, contradicting: cited, wouldChangeIf: str, prediction: str, individuation: { type: "integer" } })),
   mindset: obj({ coreBeliefs: arr(str), mentalModels: arr(str), valuesHierarchy: arr(str), vocabulary: arr(str), communicationRules: arr(str), decisionHeuristics: arr(str), persuadedBy: arr(str), turnedOffBy: arr(str) }),
   sources: arr(obj({ index: { type: "integer" }, kind: { type: "string", enum: ["linkedin", "company_bio", "article", "website", "podcast_transcript", "video_transcript", "x_post", "irrelevant"] }, excerpts: arr(str) })),
 });
@@ -114,7 +115,7 @@ type Raw = {
   psychology: { overview: string; howToEngage: string[] } & Record<"motivators" | "workingStyle" | "decisionStyle" | "pressurePoints", { label: string; explanation: string; confidence: number; evidence: { text: string; source: number }[] }[]>;
   mbti: { type: string; confidence: number; letters: { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; lean: number; confidence: number; explanation: string; evidence: { text: string; source: number }[] }[] };
   sources: { index: number; kind: AutofillSource["kind"] | "irrelevant"; excerpts: string[] }[];
-  inferences: { category: string; claim: string; probability: number; basis: "direct" | "triangulated" | "extrapolated"; reasoning: string; chain: string[]; supporting: { text: string; source: number }[]; contradicting: { text: string; source: number }[]; wouldChangeIf: string }[];
+  inferences: { category: string; claim: string; probability: number; basis: "direct" | "triangulated" | "extrapolated"; reasoning: string; chain: string[]; supporting: { text: string; source: number }[]; contradicting: { text: string; source: number }[]; wouldChangeIf: string; prediction: string; individuation: number }[];
   mindset: import("./dossier").MindsetProfile;
 };
 
@@ -133,7 +134,7 @@ Fill EVERY field you can support from the sources:
 - topics: recurring professional themes they talk about.
 - psychology: describe HOW THEY THINK AND OPERATE, not that "signals exist". overview = 4-6 sentences a reader could act on: how they approach problems, what they optimize for, how they work with people, how they communicate, what pace they move at. Traits (motivators, workingStyle, decisionStyle, pressurePoints) each name a concrete pattern, explain it in plain language, and cite one or more verbatim passages. howToEngage = specific, practical moves that follow from the cited patterns. Leave out any trait you cannot cite.
 - mbti: leave letters empty and type blank; no forced personality typing.
-- inferences: this is the triangulation layer that fills gaps with high-probability hypotheses. Produce 8-16 when the evidence allows, using these categories: "Thinking style", "Operating rhythm", "Decision style", "Communication", "Motivators", "Trust and proof", "Likely friction", "Likely interests outside work", "Likely next move". Each one: a specific claim, probability 50-95 (how many independent clues agree), basis ("direct" if stated, "triangulated" if two or more clues agree, "extrapolated" if one clue implies it), reasoning, chain = the step-by-step clue path, at least one verbatim supporting passage, any contradicting passage, and wouldChangeIf. "Likely interests outside work" may only use public professional signals (businesses they own, clubs or boards, sports or hobbies they post about, events they speak at); never family, health, religion, politics or other sensitive traits.
+- inferences: this is the triangulation layer that fills gaps with high-probability hypotheses. Produce 8-16 when the evidence allows, using these categories: "Thinking style", "Operating rhythm", "Decision style", "Communication", "Motivators", "Trust and proof", "Likely friction", "Likely interests outside work", "Likely next move". Each one: a specific claim, probability 50-95 (how many independent clues agree), basis ("direct" if stated, "triangulated" if two or more clues agree, "extrapolated" if one clue implies it), reasoning, chain = the step-by-step clue path, at least one verbatim supporting passage, any contradicting passage, wouldChangeIf, prediction (one concrete thing the reader would observe in a meeting, email or post if the claim is true, so it can be tested), and individuation 0-100 (100 = specific to this person; under 40 = you would say the same about most people in the same role or industry). "Likely interests outside work" may only use public professional signals (businesses they own, clubs or boards, sports or hobbies they post about, events they speak at); never family, health, religion, politics or other sensitive traits.
 - mindset: a portable model of how they think: coreBeliefs, mentalModels, valuesHierarchy, vocabulary (their actual recurring words and phrases), communicationRules, decisionHeuristics, persuadedBy, turnedOffBy. Base each item on the cited sources; leave an array empty if nothing supports it.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
@@ -206,11 +207,7 @@ export const rebuildDossierFromSources = createServerFn({ method: "POST" })
         searchedPages: docs.length,
         inferences: (x.inferences ?? []).map(f => {
           const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
-          let p = Math.max(5, Math.min(95, f.probability));
-          if (!supporting.length) p = Math.min(p, f.basis === "extrapolated" ? 45 : 55);
-          if (f.basis === "extrapolated") p = Math.min(p, 70);
-          if (contradicting.length) p = Math.round(p - (p - 50) * Math.min(0.6, contradicting.length * 0.25));
-          return { ...f, probability: p, supporting, contradicting };
+          return { ...f, probability: scoreInference(f, supporting.length, contradicting.length), supporting, contradicting };
         }).sort((a, b) => b.probability - a.probability),
         mindset: x.mindset,
       };
@@ -712,12 +709,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         searchedPages: docs.length,
         inferences: (x.inferences ?? []).map((f) => {
           const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
-          // Calibrate: no verified support caps confidence; contradictions pull toward 50.
-          let p = Math.max(5, Math.min(95, f.probability));
-          if (!supporting.length) p = Math.min(p, f.basis === "extrapolated" ? 45 : 55);
-          if (f.basis === "extrapolated") p = Math.min(p, 70);
-          if (contradicting.length) p = Math.round(p - (p - 50) * Math.min(0.6, contradicting.length * 0.25));
-          return { ...f, probability: p, supporting, contradicting };
+          return { ...f, probability: scoreInference(f, supporting.length, contradicting.length), supporting, contradicting };
         }).sort((a, b) => b.probability - a.probability),
         mindset: x.mindset,
       };

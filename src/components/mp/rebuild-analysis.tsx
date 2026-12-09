@@ -6,20 +6,25 @@ import type { Mindprint } from "@/lib/mindprint/types";
 import { rebuildDossierFromSources } from "@/lib/mindprint/autofill.functions";
 import { rebuildInputs, needsRebuild } from "@/lib/mindprint/dossier-rebuild";
 import { getState, setState } from "@/lib/mindprint/store";
+import { ownerObservationsText, withOwnerObservations } from "@/lib/mindprint/learning";
 import { btnGhost } from "@/components/mp/kit";
 import { cn } from "@/lib/utils";
 
 export function useRebuildAnalysis() {
   const rebuild = useServerFn(rebuildDossierFromSources);
   return async (id: string): Promise<boolean> => {
-    const mp = getState().mindprints.find(m => m.id === id);
-    if (!mp) return false;
+    const stored = getState().mindprints.find(m => m.id === id);
+    if (!stored) return false;
+    // Feed the owner's logged outcomes and notes back in as first-party evidence.
+    const notes = getState().notes.filter(n => n.mindprintId === id);
+    const observed = ownerObservationsText(stored, notes);
+    const mp = withOwnerObservations(stored, observed);
     const sources = rebuildInputs(mp);
     if (!sources.length) { toast.error("No saved source text to analyze. Run Update public sources first."); return false; }
     const r = await rebuild({ data: { name: mp.subject.name, linkedinUrl: mp.subject.linkedinUrl ?? "", sources } });
     if (!r.ok || !r.dossier) { toast.error(r.error ?? "Analysis did not complete."); return false; }
     // Replace: the old dossier may have been written from a namesake's pages.
-    setState(s => ({ ...s, mindprints: s.mindprints.map(m => m.id === id ? { ...m, dossier: r.dossier, updatedAt: new Date().toISOString() } : m) }));
+    setState(s => ({ ...s, mindprints: s.mindprints.map(m => m.id === id ? { ...withOwnerObservations(m, observed), dossier: r.dossier, updatedAt: new Date().toISOString() } : m) }));
     return true;
   };
 }

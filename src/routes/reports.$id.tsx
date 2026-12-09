@@ -28,6 +28,7 @@ import { ReportReadingTools } from "@/components/mp/report-reading-tools";
 import { EvidenceTriangulationPanel } from "@/components/mp/evidence-triangulation-panel";
 import { ResearchFootprintPanel } from "@/components/mp/research-footprint-panel";
 import { IdentityPicker } from "@/components/mp/identity-picker";
+import { calibration } from "@/lib/mindprint/learning";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
@@ -215,6 +216,10 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const rep = baseReport && !shared && ownerView ? { ...baseReport, format: ownerView } : baseReport;
   const savedMp = shared?.mp ?? localMp;
   const mp = useMemo(() => savedMp ? factsOnlyMindprint(withRecoveredProfessionalFacts(savedMp)) : undefined, [savedMp]);
+  const allMindprints = useStore((s) => s.mindprints);
+  const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
+  // Learning controls only for the owner's own live profile, never shared links.
+  const learnProps = !shared && localMp && !localMp.demo ? { mp: localMp, cal } : undefined;
   const about = useStore((s) => s.settings.aboutMe);
   const userName = useStore((s) => s.settings.userName);
   const currentShares = useStore((state) => state.shares);
@@ -542,7 +547,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
 
           {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div></> : <>
           {!!(m.synthesis.length) && <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Documented professional work" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>}
-          {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
+          {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></section>}
 
 
 

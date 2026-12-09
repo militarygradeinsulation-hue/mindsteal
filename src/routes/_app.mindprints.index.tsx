@@ -10,6 +10,7 @@ import { audit, setState, useStore } from "@/lib/mindprint/store";
 import { cn } from "@/lib/utils";
 import { useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
 import { needsRebuild } from "@/lib/mindprint/dossier-rebuild";
+import { CalibrationPanel } from "@/components/mp/calibration-panel";
 
 export const Route = createFileRoute("/_app/mindprints/")({
   head: () => ({
@@ -158,6 +159,7 @@ function List() {
           ? <button type="button" className={btnGhost} onClick={() => { stopRebuild.current = true; }}><Loader2 className="h-4 w-4 animate-spin" />Rebuilding {rebuilding.done}/{rebuilding.total} · Stop</button>
           : <button type="button" className={btnGhost} title="Re-analyze saved sources for profiles with no cited hypotheses. No new searches or page reads." onClick={() => void rebuildWeak()}>Rebuild {weak.length} thin {weak.length === 1 ? "analysis" : "analyses"}</button>)}
         <Link to="/scan" className={btnPrimary}>New Mindprint</Link></div>} />
+      <CalibrationPanel mindprints={all.map(({ mp }) => mp)} />
       <div className="mb-4 flex flex-wrap gap-2">
         <input className={cn(inputCls, "max-w-xs")} placeholder="Filter by name, company, tag" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={cn(inputCls, "w-auto")} value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Folder"><option value="all">All folders</option>{folders.map((f) => <option key={f}>{f}</option>)}</select>
