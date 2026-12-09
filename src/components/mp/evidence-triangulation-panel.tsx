@@ -25,7 +25,8 @@ const hostname = (url: string) => {
 
 export function EvidenceTriangulationPanel({ mp }: { mp: Mindprint }) {
   const estimates = evidenceVerifiedDecisionTraits(mp);
-  const supported = estimates.filter(item => item.claim.evidence.length || item.dossierCitations.length);
+  const supported = estimates.filter(item => item.basis !== "insufficient" && item.independentSources >= 2 && item.claim.evidence.length >= 2);
+  if (!supported.length) return null;
   return <section className="ms-report-section border border-[#865436] bg-[#140f0c] p-4 sm:p-6" aria-label="Triangulated conclusions and missing evidence">
     <div className="font-mono text-[10px] uppercase tracking-[.2em] text-[#dba773]">Triangulated conclusions · Calibrated probabilities</div>
     <h2 className="mt-2 font-display text-2xl font-light text-white">Filling in the missing pieces with evidence expanded</h2>
@@ -34,7 +35,7 @@ export function EvidenceTriangulationPanel({ mp }: { mp: Mindprint }) {
       Support scores are bounded by evidence quantity and agreement. Sources must match the saved text; contradictions and gaps remain visible.
     </p>
     <div className="mt-4 grid gap-3 md:grid-cols-2">
-      {estimates.map(item => {
+      {supported.map(item => {
         const hasEvidence = item.claim.evidence.length > 0 || item.dossierCitations.length > 0;
         return <article key={item.label} className="min-w-0 border border-[#674a38] bg-black/20 p-3 sm:p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
