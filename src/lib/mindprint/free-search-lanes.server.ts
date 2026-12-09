@@ -12,7 +12,20 @@ import { linkedInProfileSlug } from "./public-source-discovery";
  */
 
 const UA = "Mozilla/5.0 (compatible; AetherisMindprint/1.0; +https://forensicai.technology)";
-const TIMEOUT_MS = 7000;
+const TIMEOUT_MS = 3500;
+/** Hard cap for all keyless lanes together. A scan must never wait on them. */
+export const FREE_LANES_DEADLINE_MS = 6000;
+export const FREE_EXACT_DEADLINE_MS = 5000;
+
+export function withDeadline<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p.catch(() => fallback), new Promise<T>(r => { timer = setTimeout(() => r(fallback), ms); })]).finally(() => clearTimeout(timer));
+}
+
+/** Circuit breaker: an engine that blocks or times out is skipped for 10 minutes. */
+const engineDownUntil = new Map<string, number>();
+const engineUp = (e: string) => (engineDownUntil.get(e) ?? 0) < Date.now();
+const engineDown = (e: string) => { if (process.env.NODE_ENV !== "test") engineDownUntil.set(e, Date.now() + 10 * 60_000); };
 export const FREE_LANE_NAMES = ["duckduckgo", "itunes_podcasts", "bluesky", "github", "openalex", "sec_edgar", "wikipedia"] as const;
 export type FreeLane = typeof FREE_LANE_NAMES[number];
 export type FreeLaneHit = PublicResearchHit & { lane: FreeLane };
@@ -72,11 +85,20 @@ export function parseBingHtml(html: string): PublicResearchHit[] {
 }
 
 async function webSearch(f: Fetcher, q: string): Promise<PublicResearchHit[]> {
-  const ddg = await get(f, "https://html.duckduckgo.com/html/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "q=" + encodeURIComponent(q) });
-  const ddgHits = ddg ? parseDuckDuckGoHtml(await ddg.text().catch(() => "")) : [];
-  if (ddgHits.length) return ddgHits;
-  const bing = await get(f, "https://www.bing.com/search?setlang=en&q=" + encodeURIComponent(q));
-  return bing ? parseBingHtml(await bing.text().catch(() => "")) : [];
+  if (engineUp("ddg")) {
+    const ddg = await get(f, "https://html.duckduckgo.com/html/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "q=" + encodeURIComponent(q) });
+    const html = ddg ? await ddg.text().catch(() => "") : "";
+    const hits = parseDuckDuckGoHtml(html);
+    if (hits.length) return hits;
+    if (!ddg || /anomaly|challenge/i.test(html.slice(0, 4000))) engineDown("ddg");
+  }
+  if (engineUp("bing")) {
+    const bing = await get(f, "https://www.bing.com/search?setlang=en&q=" + encodeURIComponent(q));
+    const hits = bing ? parseBingHtml(await bing.text().catch(() => "")) : [];
+    if (hits.length) return hits;
+    if (!bing) engineDown("bing");
+  }
+  return [];
 }
 
 /**
@@ -86,11 +108,14 @@ async function webSearch(f: Fetcher, q: string): Promise<PublicResearchHit[]> {
  */
 export async function freeExactLinkedInListing(slug: string, fetcher: Fetcher = fetch): Promise<PublicResearchHit | null> {
   if (!/^[a-z0-9][a-z0-9._-]{2,100}$/i.test(slug)) return null;
-  for (const q of [`"linkedin.com/in/${slug}"`, `site:linkedin.com/in/${slug}`]) {
-    const hit = (await webSearch(fetcher, q).catch(() => [])).find(h => linkedInProfileSlug(h.url) === slug.toLowerCase());
-    if (hit?.title) return { ...hit, url: `https://www.linkedin.com/in/${slug.toLowerCase()}` };
-  }
-  return null;
+  const run = async () => {
+    for (const q of [`"linkedin.com/in/${slug}"`, `site:linkedin.com/in/${slug}`]) {
+      const hit = (await webSearch(fetcher, q).catch(() => [])).find(h => linkedInProfileSlug(h.url) === slug.toLowerCase());
+      if (hit?.title) return { ...hit, url: `https://www.linkedin.com/in/${slug.toLowerCase()}` };
+    }
+    return null;
+  };
+  return withDeadline(run(), FREE_EXACT_DEADLINE_MS, null);
 }
 
 export function freeLaneQueries(name: string, company: string): string[] {
@@ -109,7 +134,8 @@ async function duckduckgo(f: Fetcher, name: string, company: string): Promise<Fr
   const out: FreeLaneHit[] = [];
   // Sequential and capped: both engines throttle bursts. Stop after two empty pages.
   let empty = 0;
-  for (const q of freeLaneQueries(name, company)) {
+  // Two queries at most: broad name + employer, then interviews/podcasts.
+  for (const q of freeLaneQueries(name, company).slice(0, 2)) {
     const hits = await webSearch(f, q).catch(() => []);
     if (!hits.length && ++empty >= 2) break;
     for (const h of hits.slice(0, 10)) out.push({ ...h, lane: "duckduckgo" });
@@ -177,10 +203,11 @@ async function wikipedia(f: Fetcher, name: string, company: string): Promise<Fre
 /** Runs every keyless lane in parallel. Never throws. */
 export async function freeDiscovery(name: string, company: string, fetcher: Fetcher = fetch): Promise<FreeLaneHit[]> {
   if (!name.trim() || name.trim().split(/\s+/).length < 2) return [];
+  // Each lane is cut at the shared deadline; whatever finished in time is used.
   const lanes = await Promise.all([
     duckduckgo(fetcher, name, company), itunesPodcasts(fetcher, name, company), bluesky(fetcher, name),
     github(fetcher, name), openalex(fetcher, name), secEdgar(fetcher, name, company), wikipedia(fetcher, name, company),
-  ].map(p => p.catch(() => [] as FreeLaneHit[])));
+  ].map(p => withDeadline(p, FREE_LANES_DEADLINE_MS, [] as FreeLaneHit[])));
   const seen = new Map<string, FreeLaneHit>();
   for (const hit of lanes.flat()) {
     // Discovery hits must at least name the person (title or snippet) to enter triage.
