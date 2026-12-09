@@ -85,6 +85,15 @@ describe("structured profile evidence recovery", () => {
       expect(graph.evidence.graph.nodes.some(n => n.id === node!.id)).toBe(true);
     }
   });
+  it("retains documented professional work even without a behavioral keyword match", () => {
+    const quote = "She coordinated project development for several local organizations.";
+    const article: SourceDocument = { ...src, id: "neutral", type: "article", name: "Professional biography", url: "https://example.com/bio", text: quote };
+    const profile = { ...mp, sources: [article], evidence: [] };
+    const recovered = withRecoveredEvidence(profile);
+    expect(recovered.evidence.some(e => e.rawExcerpt === quote && e.signals.includes("fact.professional"))).toBe(true);
+    expect(buildModel(profile).evidenceCount).toBe(recovered.evidence.length);
+    expect(profile.evidence).toEqual([]);
+  });
   it("does not accept a profile with a mismatched identity", () => {
     expect(withRecoveredEvidence({ ...mp, sources: [{ ...src, url: "https://www.linkedin.com/in/someone-else" }] }).evidence).toEqual([]);
   });
