@@ -42,6 +42,7 @@ export function CompetitiveLandscapePanel({
 }) {
   const matches = landscape?.competitors ?? [];
   const employer = landscape?.company || company;
+  if (!matches.length || !employer || /not provided|unknown/i.test(employer)) return null;
   return <section className={compact
     ? "space-y-3"
     : "mt-6 space-y-4 border border-line bg-panel p-4 sm:p-6"} aria-label="Competitive intelligence">
@@ -52,7 +53,7 @@ export function CompetitiveLandscapePanel({
         <p className="mt-2 text-sm leading-6 text-fg-muted">Few have mapped it. We start with the person's identified employer, then research up to three competing businesses from attributable public comparisons.</p>
       </div>
       <span className="shrink-0 rounded-sm border border-line px-2 py-1 font-mono text-[10px] uppercase text-fg-muted">
-        {matches.length}/3 supported
+        {matches.length} source-linked competitors
       </span>
     </div>
     <div className="min-w-0 border border-line-strong bg-black/20 p-4">
@@ -74,10 +75,8 @@ export function CompetitiveLandscapePanel({
         </a>}
       </article>)}
     </div> : <p className="border-l-2 border-line-strong pl-4 text-sm leading-6 text-fg-muted" role="status">{landscape?.note || unavailable}</p>}
-    {matches.length > 0 && matches.length < 3 && <p className="text-xs leading-5 text-fg-muted">
-      The remaining {3 - matches.length} {matches.length === 2 ? "match" : "matches"} could not be supported from current evidence. Nothing was filled in by guesswork.
-    </p>}
-    {matches.length > 0 && <p className="text-xs leading-5 text-fg-muted">{landscape?.note}</p>}
+    
+    
     <p className="border-t border-line pt-3 text-xs leading-5 text-fg-dim">
       Company URLs are shown only when indexed public sources support them. Competitors are research candidates, not a verified rank by revenue or market share, and their evidence is separate from the person's Mindprint.
     </p>
