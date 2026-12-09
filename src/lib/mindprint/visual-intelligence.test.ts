@@ -44,6 +44,26 @@ describe("Mindprint visual evidence adapters", () => {
     expect(buildVisualPeople([person("a", [{ ...evidence("e1", ["comm.data"]), rawExcerpt: "We reviewed the quarterly numbers together before the session started this morning at the office downtown." }])])[0].quadrant).toBeNull();
     expect(buildVisualPeople([person("a", [evidence()])])[0].quadrant).not.toBeNull();
   });
+  it("recovers actual authored communication features without predefined keyword matches", () => {
+    const mp = person();
+    const body = "I completed the first review yesterday. We agreed to revisit the remaining items after our next meeting. I remember when I started this project many years ago. We delivered 20 projects.";
+    mp.sources = [{ id: "writing", type: "linkedin_manual", name: "Writing sample", text: body, date: now, reliability: .9, observationType: "user_provided" }];
+    const p = buildVisualPeople([mp])[0];
+    expect(p.signals.communication.some(d => d.key === "length")).toBe(true);
+    expect(p.signals.communication.some(d => d.key === "voice")).toBe(true);
+    expect(p.quadrant).not.toBeNull();
+    expect(p.records.every(e => body.includes(e.rawExcerpt))).toBe(true);
+    expect(mp.evidence).toEqual([]);
+  });
+  it("preserves compiled professional evidence without claiming the biography is authored speech", () => {
+    const mp = person();
+    mp.sources = [{ id: "bio", type: "linkedin_manual", name: "Compiled profile", date: now, reliability: .8, observationType: "observed",
+      text: "# Person A\n\n## About\n\nShe managed project delivery and coordination for her clients.\n\n## Employment History\n\n### Studio\n- **Description**: She became the sole owner of the company.\n\n## Skills\n\nDesign" }];
+    const p = buildVisualPeople([mp])[0];
+    expect(p.records.length).toBeGreaterThan(0);
+    expect(p.signals.communication).toHaveLength(0);
+    expect(p.quadrant).toBeNull();
+  });
   it("deduplicates cited records repeated across claims", () => {
     const mp = person("a", [evidence()]);
     const p = buildVisualPeople([mp])[0];
