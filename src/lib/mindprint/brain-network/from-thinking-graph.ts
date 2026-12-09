@@ -11,6 +11,7 @@ import { buildThinkingGraph, type ThinkingGraph, type ThinkingLayer } from "../t
 import type { MindprintNode, MindprintProfile, CategoryType } from "./types";
 
 export const BRAIN_CATEGORIES: { layer: ThinkingLayer; category: CategoryType }[] = [
+  { layer: "professional", category: "Documented work" },
   { layer: "thinking", category: "How they think" },
   { layer: "communication", category: "Communication" },
   { layer: "decisions", category: "Decisions" },
@@ -26,6 +27,7 @@ export const BRAIN_CATEGORIES: { layer: ThinkingLayer; category: CategoryType }[
 const categoryByLayer: Record<ThinkingLayer, CategoryType> =
   Object.fromEntries(BRAIN_CATEGORIES.map(x => [x.layer, x.category])) as Record<ThinkingLayer, CategoryType>;
 const coordinates: Record<ThinkingLayer, [number, number, number]> = {
+  professional: [0.44, -0.12, 0.80],
   thinking: [0.66, 0.82, 0.68],
   communication: [-1.45, 0.69, 0.60],
   decisions: [-0.53, 0.72, 0.70],
@@ -83,7 +85,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
         const x = evidence.details[a.id], y = evidence.details[b.id];
         return y.sourceCount - x.sourceCount || y.evidenceCount - x.evidenceCount ||
           (y.confidence ?? 0) - (x.confidence ?? 0);
-      }).slice(0, 8),
+      }).slice(0, layer === "professional" ? 24 : 8),
   ).slice(0, 72);
   // One visible node per distinct observation. Do not repeat identical labels
   // simply because the source graph assigned them different evidence IDs.
@@ -93,7 +95,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
     if (!label || seenLabels.has(label)) return false;
     seenLabels.add(label);
     return true;
-  }).slice(0, 48);
+  }).slice(0, 64);
   // Alternate hemispheres within each evidence category, not by overall rank.
   // This keeps both halves readable even when one category dominates the scan.
   const layerIndex = new Map<string, number>();
@@ -134,7 +136,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   for (let i = 0; i < candidates.length; i++) for (let j = i + 1; j < candidates.length; j++) {
     const a = candidates[i].id, b = candidates[j].id;
     const da = evidence.details[a], db = evidence.details[b];
-    if (da.layer === db.layer || exactPairs.has(pairKey(a, b))) continue;
+    if ((da.layer === db.layer && da.layer !== "professional") || exactPairs.has(pairKey(a, b))) continue;
     const first = documentUrls(da.citations);
     if (!first.size) continue;
     const urls = [...documentUrls(db.citations)].filter(url => {
@@ -183,7 +185,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
     // vertical stagger. Coordinates are illustrative, not brain localization.
     const column = Math.floor(location.index / 2) % 3;
     const x = location.side * (0.68 + column * 0.27 + jitter(seed, 3) * 0.22);
-    const y = Math.max(-0.96, Math.min(1.05, base[1] * 0.48 + jitter(seed, 8) * 0.94 + (column - 1) * 0.15));
+    const y = Math.max(-0.96, Math.min(1.05, base[1] * 0.48 + jitter(seed, 8) * 1.30 + (column - 1) * 0.15));
     return {
       id: candidate.id,
       label: d.label.length > 23 ? d.label.slice(0, 21).trim() + "…" : d.label,
