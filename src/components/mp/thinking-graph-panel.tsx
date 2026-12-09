@@ -96,7 +96,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
     </div>
     {expanded && <section className="ms-intel-graph-details mt-7 border-t border-line pt-5" aria-label="Every thinking graph node and cited rationale">
       <h3 className="mb-2 text-lg font-medium">Complete node-by-node reasoning and evidence</h3>
-      <p className="mb-4 text-xs leading-5 text-fg-muted">All node details are printed below the graph, including source citations, alternative explanations and unknowns. Links mean common source passages, not proven causation.</p>
+      <p className="mb-4 text-xs leading-5 text-fg-muted">All available node details and source citations are included. Links show common evidence, not proven causation.</p>
       <div className="space-y-4">{result.graph.nodes.filter(node => node.id !== root).map(node => {
         const entry = result.details[node.id];
         if (!entry) return null;
