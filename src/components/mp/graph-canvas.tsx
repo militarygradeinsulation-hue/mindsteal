@@ -8,9 +8,9 @@ const MIN = 0.2, MAX = 3;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
-export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onSelect, handle, showLabels = true }: {
+export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onSelect, handle }: {
   graph: Graph; pos: Map<string, Pos>; visible: Set<string>; lit: Set<string> | null; pathEdges: Set<string>;
-  selected: string | null; onSelect: (id: string) => void; handle: Ref<CanvasHandle>; showLabels?: boolean;
+  selected: string | null; onSelect: (id: string) => void; handle: Ref<CanvasHandle>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 560 });
@@ -99,7 +99,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
             return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={onPath ? "var(--amber)" : st.s} strokeWidth={(onPath ? 4 : st.w) / Math.max(0.6, t.k)} strokeDasharray={st.d} strokeOpacity={on ? (onPath ? 1 : st.o) : 0.06} style={{ transition: "stroke-opacity 160ms" }} />;
           })}
           {graph.nodes.map((n) => visible.has(n.id) && (
-            <Node key={n.id} n={n} p={pos.get(n.id)!} k={t.k} dim={!isLit(n.id)} sel={selected === n.id} showLabel={focus === n.id || (showLabels && ((hoverLit?.has(n.id) ?? false) || (lit?.has(n.id) ?? false) || (n.kind === "theme" ? t.k > 0.85 : t.k > 0.5)))}
+            <Node key={n.id} n={n} p={pos.get(n.id)!} k={t.k} dim={!isLit(n.id)} sel={selected === n.id} showLabel={focus === n.id || (hoverLit?.has(n.id) ?? false) || (lit?.has(n.id) ?? false) || (n.kind === "theme" ? t.k > 0.85 : t.k > 0.5)}
               onHover={setHover} onOpen={() => { if (moved.current <= 4) onSelect(n.id); }} />
           ))}
         </g>
