@@ -521,13 +521,13 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           </section>}
 
           {showDetailed && <div className="space-y-10">
-          {!quick && <div id="mp-report-quality"><ResearchReadinessPanel mp={mp} /></div>}
 
-          <section id="mp-report-competition" className="ms-report-section"><H n="00c" t="Competitor Intelligence" /><CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} compact /></section>
-          {!!mp.requestedResearch?.length && <section id="mp-report-requested" className="ms-report-section">
+
+          {!!(mp.competitiveLandscape?.competitors.length && hasReportValue(mp.subject.company)) && <section id="mp-report-competition" className="ms-report-section"><H n="00c" t="Competitor Intelligence" /><CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} compact /></section>}
+          {!!mp.requestedResearch?.some(item => item.findings.length) && <section id="mp-report-requested" className="ms-report-section">
             <H n="00r" t="Requested Public Research" />
             <p className="mb-4 text-sm text-fg-muted">Additional topics requested by the report owner. Findings are public research references, not claims about private behavior or proof of business outcomes.</p>
-            <div className="space-y-4">{mp.requestedResearch.map(item => <div key={item.question} className="rounded-lg border border-line p-4">
+            <div className="space-y-4">{mp.requestedResearch?.filter(item => item.findings.length).map(item => <div key={item.question} className="rounded-lg border border-line p-4">
               <h3 className="text-base font-semibold">{item.question}</h3>
               <p className="mt-1 text-xs text-fg-muted">{item.searchedAt.slice(0, 10)} · {item.findings.length} cited public sources</p>
               {item.findings.length ? <ul className="mt-3 space-y-3">{item.findings.map(hit => <li key={hit.url} className="border-l-2 border-amber/50 pl-3">
@@ -536,16 +536,16 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
               </li>)}</ul> : <p className="mt-3 text-sm text-fg-muted">No matching public-source result was established. This is a research gap, not a negative finding.</p>}
             </div>)}</div>
           </section>}
-          <div id="mp-report-method"><AnalysisPipelinePage mp={mp} model={m} report={rep} /></div>
 
-          {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div><div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div></> : <>
-          <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Executive Snapshot" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>
+
+          {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div></> : <>
+          {!!(m.synthesis.length) && <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Documented professional work" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>}
           {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} /></section>}
-          <div id="mp-report-footprint"><ResearchFootprintPanel mp={mp} /></div>
-          <div id="mp-report-triangulation"><EvidenceTriangulationPanel mp={mp} /></div>
 
-          <section id="mp-report-casebook" className="ms-report-section"><H n="01e" t="Forensic Casebook" /><ForensicCasebookPanel mp={mp} model={m} expanded={intel && !shared} /></section>
-          <section id="mp-report-decision-lab" className="ms-report-section"><H n="01f" t="Decision and Evidence Lab" /><DecisionEvidenceLabPanel mp={mp} model={m} expanded={intel && !shared} readOnly={!!shared} /></section>
+
+
+
+
 
           {m.evidenceCount > 0 && <section id="mp-report-visuals" className="ms-report-section">
             <H n="01c" t="Evidence Visualization" />
@@ -557,33 +557,30 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
               <div className="ms-surface min-w-0 p-4">
                 {m.thinking.filter(t => t.claim.evidence.length).length >= 3
                   ? <ChartRadarDither title="Observed thinking signals" data={m.thinking.filter(t => t.claim.evidence.length).slice(0, 8).map(t => ({ label: t.label, value: t.strength, max: 100 }))} />
-                  : <div className="p-6 text-sm text-fg-muted">Not enough independent thinking signals for a radar chart.</div>}
+                  : null}
               </div>
             </div>
           </section>}
-          <section id="mp-report-communication" className="ms-report-section"><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>
-          <section id="mp-report-thinking" className="ms-report-section"><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>
-          <section id="mp-report-decisions" className="ms-report-section"><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>
-          <section id="mp-report-trust" className="ms-report-section"><H n="05" t="Trust Architecture" /><M.TrustArchitecture m={m} /></section>
-          <section id="mp-report-ledger" className="ms-report-section"><H n="06" t="Evidence Ledger Summary" /><div className="grid gap-6 md:grid-cols-2"><M.ConfidenceBySource m={m} /><M.AttentionMap m={m} /></div><div className="mt-6"><M.CoverageMatrix m={m} mp={mp} /></div></section>
-          <section id="mp-report-why" className="ms-report-section"><H n="07" t="Why Me / Why Them / Why Now" /><div className="grid gap-4 md:grid-cols-3">{([["Why Them", why.whyThem], ["Why Me", why.whyMe], ["Why Now", why.whyNow]] as const).map(([t, items]) => <div key={t} className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2 text-amber">{t}</div>{items.map((i) => <p key={i.text} className="mb-2 text-sm">{i.text} <span className="font-mono text-[10px] text-fg-dim">[{i.evidence.length} ev]</span></p>)}</div>)}</div></section>
-          <section id="mp-report-meeting" className="ms-report-section print-page"><H n="08" t="Meeting Strategy" /><MeetingBrief mp={mp} m={m} /></section>
-          <section id="mp-report-questions" className="ms-report-section"><H n="09" t="Questions & Objections" /><div className="space-y-2">{predictQuestions(m).map((q) => <div key={q.category} className="flex justify-between border-b border-line py-2 text-sm"><span><span className="eyebrow mr-2 text-amber">{q.category}</span>{q.question}</span><ConfidenceBadge score={q.claim.confidence.score} /></div>)}</div></section>
-          <section id="mp-report-messages" className="ms-report-section"><H n="10" t="Message Strategy" /><div className="rounded-md border border-line bg-panel p-4"><div className="eyebrow mb-2">Evidence-first structure</div><pre className="whitespace-pre-wrap font-sans text-sm">{msg.text}</pre><ul className="mt-2 text-xs text-fg-muted">{msg.reasons.map((r) => <li key={r}>› {r}</li>)}</ul></div></section>
-          <section id="mp-report-methodology" className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
-            <div className="mt-4 eyebrow mb-1">Blind spots</div><ul className="text-sm text-fg-muted">{m.blindSpots.map((b) => <li key={b}>· {b}</li>)}</ul>
-            <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>
+          {!!(m.spectrum.some(s => s.claim.evidence.length)) && <section id="mp-report-communication" className="ms-report-section"><H n="02" t="Communication DNA" /><M.CommunicationDNA m={m} /></section>}
+          {!!(m.thinkingInsights.length || m.thinking.some(t => t.claim.evidence.length)) && <section id="mp-report-thinking" className="ms-report-section"><H n="03" t="Thinking Architecture" /><M.ThinkingArchitecture m={m} /></section>}
+          {!!(m.decisionInsights.length || m.decisionTraits.length) && <section id="mp-report-decisions" className="ms-report-section"><H n="04" t="Decision Architecture" /><M.DecisionArchitecture m={m} /></section>}
+          {!!(m.trust.some(t => t.claim.evidence.length)) && <section id="mp-report-trust" className="ms-report-section"><H n="05" t="Trust Architecture" /><M.TrustArchitecture m={m} /></section>}
+          {!!(m.evidenceCount) && <section id="mp-report-ledger" className="ms-report-section"><H n="06" t="Evidence Ledger Summary" /><div className="grid gap-6 md:grid-cols-2"><M.ConfidenceBySource m={m} /><M.AttentionMap m={m} /></div><div className="mt-6"><M.CoverageMatrix m={m} mp={mp} /></div></section>}
+
+          {!!mp.sources.length && <section id="mp-report-methodology" className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
+
+            <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>}
           {intel && <>
             <QuickReportBody mp={mp} />
-            <section id="mp-report-language" className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>
-            <section id="mp-report-priorities" className="ms-report-section"><H n="12b" t="Priorities and Professional Focus" /><M.PrioritySignals m={m} /></section>
-            <section id="mp-report-friction" className="ms-report-section"><H n="12c" t="Friction & Working Differences" /><M.FrictionMap m={m} /></section>
-            <section id="mp-report-risk" className="ms-report-section"><H n="12d" t="Risk, Change & Implementation" /><M.RiskChange m={m} /></section>
-            <section id="mp-report-leadership" className="ms-report-section"><H n="12e" t="Leadership & Collaboration Signals" /><M.LeadershipSignals m={m} /></section>
-            <section id="mp-report-contradictions" className="ms-report-section"><H n="12f" t="Contradictions and Alternative Explanations" /><M.ContradictionEngine m={m} /></section>
-            <section id="mp-report-proof" className="ms-report-section"><H n="12g" t="Proof Preferences" /><M.ProofPreferences m={m} /></section>
+            {!!(m.language.avgSentenceLength > 0) && <section id="mp-report-language" className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>}
+            {!!(m.priorities.length) && <section id="mp-report-priorities" className="ms-report-section"><H n="12b" t="Priorities and Professional Focus" /><M.PrioritySignals m={m} /></section>}
+            {!!(m.friction.length) && <section id="mp-report-friction" className="ms-report-section"><H n="12c" t="Friction & Working Differences" /><M.FrictionMap m={m} /></section>}
+            {!!(m.risk.some(r => r.claim.evidence.length)) && <section id="mp-report-risk" className="ms-report-section"><H n="12d" t="Risk, Change & Implementation" /><M.RiskChange m={m} /></section>}
+            {!!(m.leadership.some(l => l.claim.evidence.length)) && <section id="mp-report-leadership" className="ms-report-section"><H n="12e" t="Leadership & Collaboration Signals" /><M.LeadershipSignals m={m} /></section>}
+            {!!(m.contradictions.length) && <section id="mp-report-contradictions" className="ms-report-section"><H n="12f" t="Contradictions and Alternative Explanations" /><M.ContradictionEngine m={m} /></section>}
+            {!!(m.proof.some(p => p.claim.evidence.length)) && <section id="mp-report-proof" className="ms-report-section"><H n="12g" t="Proof Preferences" /><M.ProofPreferences m={m} /></section>}
           </>}
-          <section id="mp-report-appendix" className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>
+          {!!(mp.evidence.length) && <section id="mp-report-appendix" className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>}
           </>}
           </div>}
         </div>
