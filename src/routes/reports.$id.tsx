@@ -36,6 +36,7 @@ import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
 import { MINDPRINT_CHART_COLORS } from "@/lib/mindprint/design";
 import { buildModel } from "@/lib/mindprint/model";
+import { factsOnlyMindprint, hasReportValue } from "@/lib/mindprint/facts-only";
 import { withRecoveredProfessionalFacts } from "@/lib/mindprint/dossier-recovery";
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
@@ -212,7 +213,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const baseReport = shared?.report ?? localReport;
   const rep = baseReport && !shared && ownerView ? { ...baseReport, format: ownerView } : baseReport;
   const savedMp = shared?.mp ?? localMp;
-  const mp = useMemo(() => savedMp ? withRecoveredProfessionalFacts(savedMp) : undefined, [savedMp]);
+  const mp = useMemo(() => savedMp ? factsOnlyMindprint(withRecoveredProfessionalFacts(savedMp)) : undefined, [savedMp]);
   const about = useStore((s) => s.settings.aboutMe);
   const userName = useStore((s) => s.settings.userName);
   const currentShares = useStore((state) => state.shares);
@@ -473,7 +474,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
                       className="mt-3 block break-all font-mono text-xs text-amber underline underline-offset-4">
                       LinkedIn: {normalizeLinkedIn(mp.subject.linkedinUrl || "")}
                     </a>}
-                  <div className="mt-2 text-fg-muted">{mp.subject.role} · {mp.subject.company}</div>
+                  <div className="mt-2 text-fg-muted">{[mp.subject.role, mp.subject.company].filter(hasReportValue).join(" · ")}</div>
                   {mp.competitiveLandscape?.company.toLowerCase() === mp.subject.company.toLowerCase() &&
                     mp.competitiveLandscape.companyWebsiteUrl?.startsWith("https://") &&
                     <a href={mp.competitiveLandscape.companyWebsiteUrl} target="_blank" rel="noreferrer noopener"
