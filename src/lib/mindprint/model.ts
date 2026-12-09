@@ -7,7 +7,7 @@ import { EVIDENCE_CATEGORIES } from "./types";
 import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
 import { triangulateDecisionTraits, type DecisionEstimate } from "./decision-triangulation";
 import type { DossierTrait } from "./dossier";
-import { extractEvidence, splitSentences, topPhrases, topTerms } from "./extract";
+import { extractEvidence, extractCommunicationSamples, splitSentences, topPhrases, topTerms } from "./extract";
 import { isResearchSearchPreview } from "./research-source-provenance";
 
 export interface Claim {
@@ -167,8 +167,8 @@ export function buildModel(mp: Mindprint): Model {
       normalize(source.text).includes(normalize(e.rawExcerpt));
   });
   const records = new Map<string, EvidenceRecord>();
-  for (const e of [...savedEvidence, ...extractEvidence(usableSources.filter((s) => s.type !== "enrichment"))]) {
-    const key = `${e.sourceId}:${e.rawExcerpt.trim()}`;
+  for (const e of [...savedEvidence, ...extractEvidence(usableSources.filter((s) => s.type !== "enrichment")), ...extractCommunicationSamples({ ...mp, sources: usableSources })]) {
+    const key = `${e.sourceId}:${normalize(e.rawExcerpt)}`;
     const previous = records.get(key);
     records.set(key, previous ? { ...previous, signals: Array.from(new Set([...previous.signals, ...e.signals])) } : e);
   }
@@ -198,8 +198,8 @@ export function buildModel(mp: Mindprint): Model {
     const lm = mass(L), rm = mass(R);
     const position = lm + rm === 0 ? 50 : Math.round((rm / (lm + rm)) * 100);
     const leaning = position < 45 ? d.left : position > 55 ? d.right : "Balanced";
-    const support = position < 50 ? L : R;
-    const contra = position < 50 ? R : L;
+    const support = position === 50 ? [...new Map([...L, ...R].map(e => [e.id, e])).values()] : position < 50 ? L : R;
+    const contra = position === 50 ? [] : position < 50 ? R : L;
     return { ...d, position, claim: {
       key: d.key, label: `${d.left} ↔ ${d.right}`,
       statement: leaning === "Balanced" ? `No clear lean between ${d.left.toLowerCase()} and ${d.right.toLowerCase()} in available evidence.` : `Leans ${leaning.toLowerCase()} (${support.length} supporting vs ${contra.length} opposing records).`,

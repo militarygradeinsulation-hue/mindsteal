@@ -22,6 +22,7 @@ export function EvidenceRadar({ people }: { people: VisualPerson[] }) {
   const point = (i: number, radius: number) => ({ x: 200 + Math.sin(i * Math.PI / 3) * radius, y: 175 - Math.cos(i * Math.PI / 3) * radius });
   const polygon = (r: number) => areas.map((_, i) => { const p = point(i, r); return `${p.x},${p.y}`; }).join(" ");
   const any = people.some(p => p.areas.some(a => a.count > 0));
+  if (!any) return null;
   return <VisualCard kicker="01 / Coverage radar" title="What the sources actually cover" note="Distinct cited records by area. A larger shape means more sampled evidence, not stronger ability. The same record may support more than one area.">
     {!any ? <p className="viz-unknown">No supported signals in these six areas yet. Add source material; missing evidence is not a weakness.</p> : <svg className="viz-chart" viewBox="0 0 400 350" role="img" aria-labelledby={titleId}><title id={titleId}>Evidence coverage by area. Read the chart data table for exact counts.</title>
       {[0.25, 0.5, 0.75, 1].map(r => <polygon key={r} points={polygon(108 * r)} className="viz-grid-line" />)}
@@ -34,21 +35,38 @@ export function EvidenceRadar({ people }: { people: VisualPerson[] }) {
 }
 export function ThinkingBars({ person, privateEvidence }: { person: VisualPerson; privateEvidence: boolean }) {
   const rows = person.signals.model.thinking.filter(t => t.claim.evidence.some(e => e.rawExcerpt?.trim() && e.sourceName?.trim()) && percent(t.strength) !== null).slice(0, 7);
+  if (!rows.length) return null;
   return <VisualCard kicker="02 / Thinking signals" title={`Patterns in ${person.name.split(" ")[0]}'s material`} note="Relative signal weight within this profile. These are observations and interpretations, not intelligence, performance, or role-fit scores.">
     {rows.length ? <div className="viz-bars">{rows.map(row => <div key={row.key}><div className="viz-bar-head"><span>{row.label}</span><span className="flex items-center gap-2"><span>{Math.round(row.strength)} / 100</span>{!privateEvidence && <WhyButton claim={row.claim} />}</span></div><div className="viz-bar-track" role="meter" aria-label={`${row.label} relative signal weight`} aria-valuenow={percent(row.strength) ?? 0} aria-valuemin={0} aria-valuemax={100}><div className="viz-bar-fill" style={{ width: `${percent(row.strength)}%` }} /></div><p className="viz-note">{row.claim.evidence.length} supporting records{row.claim.contradicting.length ? ` · ${row.claim.contradicting.length} counter-signals` : ""}</p></div>)}</div> : <p className="viz-unknown">No cited thinking-pattern signals. No personality shape or strengths have been invented.</p>}
     {privateEvidence && <p className="viz-note">Private excerpts stay hidden in company-scoped comparisons.</p>}
   </VisualCard>;
 }
 export function CommunicationBars({ person, privateEvidence }: { person: VisualPerson; privateEvidence: boolean }) {
+  const supported = person.signals.communication.filter(d => percent(d.position) !== null);
+  if (!supported.length) return null;
   return <VisualCard kicker="03 / Communication" title="How the sampled language leans" note="Positions summarize source material, not fixed preferences. Ask the person what works for this task.">
-    <div className="viz-spectrum">{person.signals.model.spectrum.map(d => {
-      const supported = person.signals.communication.some(x => x.key === d.key), value = supported ? percent(d.position) : null;
+    <div className="viz-spectrum">{supported.map(d => {
+      const value = percent(d.position);
       return <div key={d.key}><div className="viz-spectrum-labels"><span>{d.left}</span><span>{d.right}</span></div>{value === null ? <p className="viz-note">Not established by cited evidence.</p> : <><div className="viz-spectrum-track" role="meter" aria-label={`${d.left} to ${d.right}; sampled position`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="viz-spectrum-marker" style={{ left: `${value}%` }} /></div><div className="flex items-center justify-between gap-2"><p className="viz-note">Position {Math.round(value)} / 100 · {d.claim.evidence.length} supporting records</p>{!privateEvidence && <WhyButton claim={d.claim} />}</div></>}</div>;
     })}</div>
   </VisualCard>;
 }
+/** Concrete captured information, rather than empty style dimensions. */
+export function ProfessionalEvidence({ person, privateEvidence }: { person: VisualPerson; privateEvidence: boolean }) {
+  if (privateEvidence || !person.records.length) return null;
+  const rows = person.records.filter(e => !!e.rawExcerpt?.trim() && !!e.sourceName?.trim());
+  if (!rows.length) return null;
+  return <VisualCard kicker="Professional evidence" title="What the saved sources say" full>
+    <div className="viz-list">{rows.slice(0, 8).map(e => <div key={e.id} className="border-b border-line pb-3">
+      <strong>{e.normalizedSignal}</strong><p className="mt-1 break-words">“{e.rawExcerpt}”</p>
+      {e.sourceUrl && /^https?:\/\//i.test(e.sourceUrl) ? <a className="text-amber underline text-xs" href={e.sourceUrl} target="_blank" rel="noopener noreferrer">{e.sourceName}</a> : <span className="text-xs text-fg-muted">{e.sourceName}</span>}
+    </div>)}</div>
+    {rows.length > 8 && <details className="viz-data"><summary>More cited passages ({rows.length - 8})</summary><div className="viz-list">{rows.slice(8).map(e => <p key={e.id}>“{e.rawExcerpt}”<br/><span className="text-xs text-fg-muted">{e.sourceName}</span></p>)}</div></details>}
+  </VisualCard>;
+}
 export function EvidenceMix({ person }: { person: VisualPerson }) {
   const groups = [{ label: "Observed", value: person.observed, color: SERIES[0] }, { label: "User-provided", value: person.provided, color: SERIES[2] }, { label: "Inferred", value: person.inferred, color: "#a8afb3" }];
+  if (!person.records.length) return null;
   return <VisualCard kicker="04 / Evidence quality" title="Observation is not interpretation" note="Deduplicated cited records behind these visual signals. This mix does not prove that an inference is correct.">
     {person.records.length ? <><div className="viz-mix" role="img" aria-label={groups.map(g => `${g.value} ${g.label}`).join(", ")}>{groups.map(g => <span key={g.label} style={{ width: `${g.value / person.records.length * 100}%`, background: g.color }} />)}</div><div className="viz-mix-key">{groups.map(g => <span key={g.label}><span aria-hidden="true" style={{ color: g.color }}>● </span>{g.label}: <strong>{g.value}</strong></span>)}</div></> : <p className="viz-unknown">No cited records available.</p>}
     <div className="mt-6 grid grid-cols-2 gap-4"><div><div className="text-2xl font-semibold">{person.sourceCount}</div><p className="viz-note">Distinct supporting source documents</p></div><div><div className="text-2xl font-semibold">{person.records.length ? `${Math.round(percent(person.signals.model.overall.score) ?? 0)} / 100` : "Unknown"}</div><p className="viz-note">Existing model confidence heuristic; not personal ability</p></div></div>
@@ -57,7 +75,8 @@ export function EvidenceMix({ person }: { person: VisualPerson }) {
 }
 export function CommunicationQuadrant({ people, choose }: { people: VisualPerson[]; choose: (id: string) => void }) {
   const titleId = useId();
-  const included = people.filter(p => p.quadrant), missing = people.filter(p => !p.quadrant);
+  const included = people.filter(p => p.quadrant);
+  if (!included.length) return null;
   return <VisualCard kicker="05 / Comparison quadrant" title="Briefing formats, side by side" note="Only profiles with cited evidence on both axes are plotted. Matching positions are not compatibility or trust.">
     <svg className="viz-chart" viewBox="0 0 480 320" role="img" aria-labelledby={titleId}><title id={titleId}>Communication quadrant. Horizontal: story to data. Vertical: concise to detailed.</title>
       <rect x={50} y={35} width={380} height={220} fill="none" stroke="#555" />
@@ -70,8 +89,7 @@ export function CommunicationQuadrant({ people, choose }: { people: VisualPerson
       </g>)}
     </svg>
     {!included.length && <p className="viz-unknown">Both dimensions are still unknown. No points were placed at a default midpoint.</p>}
-    {missing.length > 0 && <p className="viz-note">Not plotted: {missing.map(p => p.name).join(", ")}. Add or validate evidence for the missing dimensions.</p>}
-    <VisualTable caption="Supported communication positions" headers={["Person", "Story → data", "Concise → detailed"]} rows={people.map(p => [p.name, p.quadrant ? Math.round(p.quadrant.x) : "Unknown", p.quadrant ? Math.round(p.quadrant.y) : "Unknown"])} />
+    <VisualTable caption="Supported communication positions" headers={["Person", "Story → data", "Concise → detailed"]} rows={included.map(p => [p.name, Math.round(p.quadrant!.x), Math.round(p.quadrant!.y)])} />
   </VisualCard>;
 }
 export function ProfileHistory({ person }: { person: VisualPerson }) {
@@ -84,6 +102,7 @@ export function ProfileHistory({ person }: { person: VisualPerson }) {
   // Missing metrics break the line rather than silently becoming zero.
   let path = "", previous = false;
   for (const p of points) { if (p[metric] === null) { previous = false; continue; } const at = coord(p); path += `${previous ? " L" : " M"}${at.x},${at.y}`; previous = true; }
+  if (points.filter(p => p[metric] !== null).length < 2) return null;
   return <VisualCard kicker="06 / Scan history" title="How the evidence has changed" note="Saved snapshots only. This is a history of evidence and model confidence, not a measure of personal development or stress.">
     <div className="mt-4 flex gap-2 viz-no-print">{(["evidence", "confidence"] as const).map(key => <button key={key} type="button" className="viz-small-button" aria-pressed={metric === key} onClick={() => setMetric(key)}>{key === "evidence" ? "Evidence count" : "Model confidence"}</button>)}</div>
     {points.length < 2 ? <p className="viz-unknown">Only one dated observation is available. Save a later scan to see a real trend; no earlier history has been invented.</p> : <svg className="viz-chart" viewBox="0 0 480 275" role="img" aria-labelledby={titleId}><title id={titleId}>Historical {metric} for {person.name}; exact dates and values are in the table.</title>
