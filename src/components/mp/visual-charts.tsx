@@ -51,6 +51,19 @@ export function CommunicationBars({ person, privateEvidence }: { person: VisualP
     })}</div>
   </VisualCard>;
 }
+/** Concrete captured information, rather than empty style dimensions. */
+export function ProfessionalEvidence({ person, privateEvidence }: { person: VisualPerson; privateEvidence: boolean }) {
+  if (privateEvidence || !person.records.length) return null;
+  const rows = person.records.filter(e => !!e.rawExcerpt?.trim() && !!e.sourceName?.trim());
+  if (!rows.length) return null;
+  return <VisualCard kicker="Professional evidence" title="What the saved sources say" full>
+    <div className="viz-list">{rows.slice(0, 8).map(e => <div key={e.id} className="border-b border-line pb-3">
+      <strong>{e.normalizedSignal}</strong><p className="mt-1 break-words">“{e.rawExcerpt}”</p>
+      {e.sourceUrl && /^https?:\/\//i.test(e.sourceUrl) ? <a className="text-amber underline text-xs" href={e.sourceUrl} target="_blank" rel="noopener noreferrer">{e.sourceName}</a> : <span className="text-xs text-fg-muted">{e.sourceName}</span>}
+    </div>)}</div>
+    {rows.length > 8 && <details className="viz-data"><summary>More cited passages ({rows.length - 8})</summary><div className="viz-list">{rows.slice(8).map(e => <p key={e.id}>“{e.rawExcerpt}”<br/><span className="text-xs text-fg-muted">{e.sourceName}</span></p>)}</div></details>}
+  </VisualCard>;
+}
 export function EvidenceMix({ person }: { person: VisualPerson }) {
   const groups = [{ label: "Observed", value: person.observed, color: SERIES[0] }, { label: "User-provided", value: person.provided, color: SERIES[2] }, { label: "Inferred", value: person.inferred, color: "#a8afb3" }];
   if (!person.records.length) return null;
