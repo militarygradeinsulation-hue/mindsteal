@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { AppState, Mindprint, ReportVersion } from "./types";
+import { canonicalSourceUrl, isIdentityBoundSource, normalizedText } from "./facts-only";
 import { reportFormat } from "./reports";
 import { isPermanentHomepageReport } from "./homepage-showcase";
 
@@ -44,9 +45,10 @@ export function findShare(state: AppState, token: string): { share: ReportShare;
 /** Public shares do NOT return owner settings, private notes, workspaces, chat,
  * unrelated people, or internal decision cases. Meeting notes are not exported. */
 export function publicSharePerson(person: Mindprint): Mindprint {
-  const sourceIds = new Set(person.sources
-    .filter(s => s.observationType === "observed" && s.type !== "meeting_notes" && s.type !== "meeting_transcript")
-    .map(s => s.id));
+  const publicSources = person.sources.filter(s => s.observationType === "observed" && s.type !== "meeting_notes" && s.type !== "meeting_transcript");
+  const sourceIds = new Set(publicSources.map(s => s.id));
+  const publicProfile = { ...person, sources: publicSources };
+  const publicFacts = (person.researchGraph?.facts ?? []).filter(f => publicSources.some(s => s.url && canonicalSourceUrl(s.url) === canonicalSourceUrl(f.sourceUrl) && isIdentityBoundSource(s, publicProfile) && normalizedText(s.text).includes(normalizedText(f.quote))));
   return {
     ...person,
     aboutMe: undefined,
@@ -62,7 +64,7 @@ export function publicSharePerson(person: Mindprint): Mindprint {
     predictionOutcomes: [],
     requestedResearch: undefined,
     competitiveLandscape: undefined,
-    researchGraph: undefined,
+    researchGraph: person.researchGraph && publicFacts.length ? { ...person.researchGraph, facts: publicFacts, pages: new Set(publicFacts.map(f => canonicalSourceUrl(f.sourceUrl))).size } : undefined,
     dossier: undefined,
     goldenReportIds: [],
     attachedGoldenReports: [],
