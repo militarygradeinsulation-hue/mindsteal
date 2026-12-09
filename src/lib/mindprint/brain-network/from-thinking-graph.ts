@@ -85,17 +85,21 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
         const x = evidence.details[a.id], y = evidence.details[b.id];
         return y.sourceCount - x.sourceCount || y.evidenceCount - x.evidenceCount ||
           (y.confidence ?? 0) - (x.confidence ?? 0);
-      }).slice(0, layer === "professional" ? 24 : 8),
-  ).slice(0, 72);
+      }).slice(0, layer === "professional" ? 40 : 10),
+  );
   // One visible node per distinct observation. Do not repeat identical labels
   // simply because the source graph assigned them different evidence IDs.
   const seenLabels = new Set<string>();
   const candidates = rankedCandidates.filter(node => {
-    const label = (evidence.details[node.id]?.label ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const d = evidence.details[node.id];
+    const label = (d?.layer === "professional" ? d.citations[0]?.excerpt ?? d.label : d?.label ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     if (!label || seenLabels.has(label)) return false;
     seenLabels.add(label);
     return true;
-  }).slice(0, 64);
+  });
+  const factual = candidates.filter(n => evidence.details[n.id].layer === "professional");
+  const patterns = candidates.filter(n => evidence.details[n.id].layer !== "professional");
+  candidates.splice(0, candidates.length, ...patterns.slice(0, 40), ...factual.slice(0, 40), ...patterns.slice(40, 80 - Math.min(40, factual.length)));
   // Alternate hemispheres within each evidence category, not by overall rank.
   // This keeps both halves readable even when one category dominates the scan.
   const layerIndex = new Map<string, number>();
@@ -136,7 +140,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   for (let i = 0; i < candidates.length; i++) for (let j = i + 1; j < candidates.length; j++) {
     const a = candidates[i].id, b = candidates[j].id;
     const da = evidence.details[a], db = evidence.details[b];
-    if ((da.layer === db.layer && da.layer !== "professional") || exactPairs.has(pairKey(a, b))) continue;
+    if (exactPairs.has(pairKey(a, b))) continue;
     const first = documentUrls(da.citations);
     if (!first.size) continue;
     const urls = [...documentUrls(db.citations)].filter(url => {
@@ -161,8 +165,8 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   for (const candidate of contextCandidates) {
     // Avoid a hairball: no more than four contextual branches per node and
     // 100 contextual paths for a large report.
-    if (contextualLinks >= 100) break;
-    if ((contextCounts.get(candidate.a) ?? 0) >= 4 ||
+    if (contextualLinks >= 180) break;
+    if ((contextCounts.get(candidate.a) ?? 0) >= 6 ||
         (contextCounts.get(candidate.b) ?? 0) >= 4) continue;
     addLink(candidate.a, candidate.b, "document:" + candidate.a + ":" + candidate.b,
       "same_source", [], candidate.urls);
