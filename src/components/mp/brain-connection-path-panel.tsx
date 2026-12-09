@@ -98,7 +98,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <label className="inline-flex items-center gap-2 text-fg-muted">
             <input type="checkbox" checked={includeContext} onChange={e => setIncludeContext(e.target.checked)} />
-            Show contextual paths
+            Context paths
           </label>
           <select value={category} onChange={e => setCategory(e.target.value as CategoryType)}
             className="min-h-9 border border-line bg-panel-2 px-2 text-fg" aria-label="Filter Brain patterns">
@@ -112,7 +112,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
           ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col overflow-hidden border border-white/20 bg-black pt-16 text-white sm:pt-14"
           : "min-w-0 overflow-hidden border border-white/20 bg-black text-white"}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-3 py-2 text-[11px] font-mono uppercase tracking-wider text-zinc-300">
-            <span>3D Brain · Select a dot to explore its evidence</span>
+            <span>3D Brain · Tap a node</span>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setExpanded(value => !value)}
                 className="inline-flex items-center gap-1 border border-amber/60 px-2 py-1 text-amber hover:border-amber"
@@ -158,13 +158,13 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
             {detail.layer === "root" ? "Thinking core overview" : selected.category + " / evidence node"}
           </div>
           <h3 className="text-lg font-semibold">{detail.label}</h3>
-          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-fg-muted">{detail.interpretation}</p>
+          {detail.layer !== "root" && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-fg-muted">{detail.interpretation}</p>}
           {detail.layer !== "root" && <p className="text-xs text-fg-dim">
             {detail.evidenceCount} distinct cited excerpts · {detail.sourceCount} sources
             {detail.confidence !== null ? " · Evidence confidence " + detail.confidence + "/100" : ""}
           </p>}
           {detail.citations.length > 0 && <div>
-            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Why this node exists</h4>
+            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Evidence</h4>
             <div className="max-h-64 space-y-3 overflow-auto pr-1">
               {detail.citations.map(c => <div key={c.key} className="border-l-2 border-amber/50 pl-3 text-xs leading-5">
                 <p className="break-words text-fg-muted">“{readableReportEvidence(c.excerpt)}”</p>
@@ -174,9 +174,9 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
             </div>
           </div>}
           {links.length > 0 && <div>
-            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Explore connected evidence ({links.length})</h4>
+            <h4 className="mb-2 font-mono text-[10px] uppercase text-amber">Connections ({links.length})</h4>
             <div className="space-y-2">
-              {links.map(link => <div key={link.edgeId} className="border border-line px-3 py-2 text-left text-xs">
+              {links.map(link => <details key={link.edgeId} className="border border-line px-3 py-2 text-left text-xs"><summary className="cursor-pointer text-fg">{neural.profile.nodes.find(n => n.id === link.id)?.label || "Connection"}</summary>
                 <button type="button" onClick={() => openPattern(link.id)} className="block w-full text-left hover:text-amber">
                   <span className="mb-1 block font-mono text-[10px] uppercase text-amber">{link.kind === "same_excerpt" ? "Solid / same quoted passage" : "Dashed / same source document"}</span>
                   <strong className="block text-fg">{neural.evidence.details[link.id]?.label || "Connected pattern"}</strong>
@@ -197,12 +197,12 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
                       </div>;
                     })}
                   </div>}
-              </div>)}
+              </details>)}
             </div>
           </div>}
-          {detail.layer !== "root" && links.length === 0 && <p className="text-xs text-fg-dim">Explore other evidence nodes for additional connections.</p>}
 
-          {detail.layer === "root" && !!mp.dossier && <details open className="border-t border-line pt-3">
+
+          {detail.layer === "root" && !!mp.dossier && <details className="border-t border-line pt-3">
             <summary className="cursor-pointer font-mono text-[10px] uppercase tracking-wider text-amber">Sourced professional context</summary>
 
             <div className="mt-2 max-h-48 space-y-2 overflow-auto pr-1">
@@ -228,33 +228,32 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section className="min-w-0 border border-line bg-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">Explore all {patterns} observed patterns</h3>
+            <h3 className="text-sm font-semibold">Patterns ({patterns})</h3>
             <span className="text-xs text-fg-dim">{visiblePatterns.length} shown</span>
           </div>
           <label className="mb-3 flex items-center gap-2 border border-line bg-panel-2 px-3 py-2 text-xs">
             <Search className="size-4 shrink-0 text-amber" />
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a signal, skill, communication or decision pattern…"
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search patterns…"
               aria-label="Search observed patterns" className="w-full bg-transparent text-fg outline-none" />
           </label>
           <div className="max-h-80 space-y-2 overflow-auto pr-1">
             {visiblePatterns.map(n => <button key={n.id} type="button" onClick={() => openPattern(n.id)}
               className={"block w-full border px-3 py-2 text-left text-xs hover:border-amber/70 " + (selected.id === n.id ? "border-amber bg-amber/5" : "border-line")}>
-              <span className="block font-mono text-[10px] uppercase text-amber">{n.category} · {n.citations} cited excerpts · {n.connections.length} paths</span>
-              <strong className="mt-1 block text-fg">{n.fullTitle}</strong>
-              <span className="mt-1 block line-clamp-2 text-fg-muted">{n.description}</span>
+              <span className="block font-mono text-[10px] uppercase text-amber">{n.citations} excerpts · {n.connections.length} paths</span>
+              <strong className="mt-1 block text-fg">{n.label}</strong>
             </button>)}
             {!visiblePatterns.length && <p className="text-xs text-fg-dim">No observed patterns match the current filter. Clear the search or add more verified sources.</p>}
           </div>
         </section>
         <section className="min-w-0 border border-line bg-panel p-4">
           <h3 className="text-sm font-semibold">Evidence source index</h3>
-          <p className="mt-1 text-xs text-fg-muted">Original source documents behind the Brain nodes. These links are not new claims.</p>
+          <p className="mt-1 text-xs text-fg-muted">Sources behind the nodes.</p>
           <div className="mt-3 max-h-80 space-y-2 overflow-auto pr-1">
             {sourceIndex.map(item => <a key={item.url} href={item.url} target="_blank" rel="noreferrer noopener"
               className="block border border-line px-3 py-2 text-xs hover:border-amber/60">
               <strong className="block break-words text-fg">{item.source}</strong>
               <span className="mt-1 block text-fg-dim">{item.appearances} cited observations</span>
-              <span className="mt-1 block break-all text-amber underline">{item.url}</span>
+
             </a>)}
             {!sourceIndex.length && <p className="text-xs text-fg-dim">No public source URLs are attached to the current nodes. Review the evidence or add authorized material.</p>}
           </div>
@@ -262,8 +261,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
         </section>
       </div>
       <p className="mt-3 text-xs leading-5 text-fg-dim">
-        Derived from the existing Mindprint Thinking Graph. The 3D brain, heat and spatial positions are an illustrative map—not measured brain activity, clinical anatomy, or a claim to read anyone&apos;s mind.
-        Solid paths connect the same passage; dashed paths connect separate passages from the same source.<Link to="/map" className="text-amber underline">Relationship Map</Link>.
+        Illustrative evidence map, not measured brain activity. Solid: same passage. Dashed: same source. <Link to="/map" className="text-amber underline">Relationship Map</Link>.
       </p>
     </Panel>
   );
