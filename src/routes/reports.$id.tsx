@@ -512,7 +512,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
 
           <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
 
-          {!quick && m.thinking.some(t => t.claim.evidence.length) && <section id="mp-report-connection-views" className="ms-report-section no-print">
+          {!quick && (m.thinking.some(t => t.claim.evidence.length) || mp.evidence.some(e => e.signals.includes("fact.professional"))) && <section id="mp-report-connection-views" className="ms-report-section no-print">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
               <div>
                 <p className="eyebrow text-amber">Interactive connections</p>
@@ -578,7 +578,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
           {!!mp.sources.length && <section id="mp-report-methodology" className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
 
             <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>}
-          {intel && <>
+          <>
             <QuickReportBody mp={mp} />
             {!!(m.language.avgSentenceLength > 0) && <section id="mp-report-language" className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>}
             {!!(m.priorities.length) && <section id="mp-report-priorities" className="ms-report-section"><H n="12b" t="Priorities and Professional Focus" /><M.PrioritySignals m={m} /></section>}
@@ -587,7 +587,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
             {!!(m.leadership.some(l => l.claim.evidence.length)) && <section id="mp-report-leadership" className="ms-report-section"><H n="12e" t="Leadership & Collaboration Signals" /><M.LeadershipSignals m={m} /></section>}
             {!!(m.contradictions.length) && <section id="mp-report-contradictions" className="ms-report-section"><H n="12f" t="Contradictions and Alternative Explanations" /><M.ContradictionEngine m={m} /></section>}
             {!!(m.proof.some(p => p.claim.evidence.length)) && <section id="mp-report-proof" className="ms-report-section"><H n="12g" t="Proof Preferences" /><M.ProofPreferences m={m} /></section>}
-          </>}
+          </>
           {!!(mp.evidence.length) && <section id="mp-report-appendix" className="ms-report-section"><H n="12" t="Appendix: Evidence" /><div className="ms-report-evidence-grid grid min-w-0 gap-3 md:grid-cols-2">{mp.evidence.map((e) => <EvidenceCard key={e.id} e={e} />)}</div></section>}
           </>}
           </div>}
