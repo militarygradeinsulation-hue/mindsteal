@@ -110,7 +110,7 @@ export interface LanguageMetrics {
 function syllables(w: string) { return Math.max(1, (w.toLowerCase().match(/[aeiouy]+/g) ?? []).length); }
 
 export function languageMetrics(mp: Mindprint): LanguageMetrics {
-  const texts = mp.sources.filter((s) => isIdentityBoundSource(s, mp.subject)).map((s) => splitSentences(s.text).filter(isSubstantivePassage).join(" "));
+  const texts = mp.sources.filter((s) => isIdentityBoundSource(s, mp)).map((s) => splitSentences(s.text).filter(isSubstantivePassage).join(" "));
   const sentences = texts.flatMap(splitSentences);
   const words = sentences.flatMap((s) => s.split(/\s+/));
   const n = Math.max(1, sentences.length);
@@ -133,7 +133,7 @@ export function languageMetrics(mp: Mindprint): LanguageMetrics {
     questionRate: q, firstPersonRate: first, teamRate: team, numbersRate: numbers,
     humorRate: rate(/\b(haha|lol|joke|confession)\b|😂|😅/i), metaphorRate: rate(/\b(like a|north star|flywheel|muscle|engine|compass)\b/i),
     ctaStyle: cta > 10 ? "Explicit invitations to engage" : q > 15 ? "Soft CTA via questions" : "Rarely asks for action publicly",
-    recurringWords: topTerms(texts, 40).filter(t => !new Set((mp.subject.name + " " + mp.subject.company + " https http www linkedin com website profile").toLowerCase().split(/\s+/)).has(t.term)).slice(0, 14), phrases: topPhrases(texts, 6), framing,
+    recurringWords: topTerms(texts, 40).filter(t => !new Set((mp.subject.name + " " + mp.subject.company + " " + mp.subject.role + " https http www linkedin com website profile vice president director person company executive solutions featured search connections colleagues partners sign demo request trusted biography history village equilar zoominfo rocketreach").toLowerCase().split(/\s+/)).has(t.term)).slice(0, 14), phrases: topPhrases(texts, 6), framing,
     samples: mp.evidence.filter((e) => e.observationType === "observed" &&
       mp.sources.some((s) => s.id === e.sourceId && !isResearchSearchPreview(s) &&
         s.text.replace(/\s+/g, " ").toLowerCase().includes(e.rawExcerpt.replace(/\s+/g, " ").toLowerCase()))).slice(0, 4),
@@ -158,7 +158,7 @@ const STATED: { re: RegExp; stated: string; expect: string; opposite: string; op
 export function buildModel(mp: Mindprint): Model {
   // Rebuild legacy scans from their saved source text without mutating the vault.
   // Merge by source + excerpt so an existing record is never counted twice.
-  const usableSources = mp.sources.filter(s => isIdentityBoundSource(s, mp.subject));
+  const usableSources = mp.sources.filter(s => isIdentityBoundSource(s, mp));
   const sourcesById = new Map(usableSources.map(s => [s.id, s]));
   const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
   const savedEvidence = mp.evidence.filter(e => {
@@ -220,10 +220,10 @@ export function buildModel(mp: Mindprint): Model {
     .sort((a, b) => mass(b.claim.evidence) - mass(a.claim.evidence)).slice(0, 4);
   const decisionFlow = [{ step: "Problem Recognition" }, ...steps, { step: "Decision" }];
 
-  const decisionTraits = triangulateDecisionTraits(ev.filter(e => { const src = sourcesById.get(e.sourceId); return !!src && isAttributedSpeech(src, mp.subject); }), undefined).filter(d => d.basis !== "insufficient" && d.independentSources >= 2 && d.claim.evidence.length >= 2);
+  const decisionTraits = triangulateDecisionTraits(ev.filter(e => { const src = sourcesById.get(e.sourceId); return !!src && isAttributedSpeech(src, mp); }), undefined).filter(d => d.basis !== "insufficient" && d.independentSources >= 2 && d.claim.evidence.length >= 2);
 
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
-  const authoredSources = usableSources.filter(s => isAttributedSpeech(s, mp.subject) || mp.demo);
+  const authoredSources = usableSources.filter(s => isAttributedSpeech(s, mp) || mp.demo);
   const language = languageMetrics({ ...mp, sources: authoredSources, evidence: ev });
 
   const priorityDefs: [string, string, string, string?][] = [

@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import type { Mindprint, SourceDocument } from "./types";
+import { headlineCandidates, resolveIdentity } from "./identity-resolution";
+import { factsOnlyMindprint } from "./facts-only";
+
+const EQUILAR = "Search for an Executive ## Trusted by Featured Profile # Nick Hunter Vice President, Platform Solutions & AI at Rise Growth Partners ### Nick Hunter 's Executive Work History. Nick Hunter is the Director of Technology at Composition Wealth, where he leads the firm's technological advancements and digital infrastructure development. Nick ensures that both internal and client-facing technologies are cutting-edge, secure, and efficient. He and his team were responsible for ensuring that all applications were integrated and aligned with the company's business objectives.";
+const VILLAGE = "# Nick Hunter Founder and CEO at recovr Adelaide, South Australia, Australia Updated 1 month ago. Recovr aims to put the consumer first and create an affordable, accessible, personalised and convenient healthcare experience. We are able to do this by underpinning our digital and Telehealth services with technology.";
+
+const src = (id: string, name: string, url: string, text: string): SourceDocument =>
+  ({ id, type: "website", name, url, date: "2026-12-09", text, observationType: "observed", reliability: 0.7 });
+const mp = (company = "", extra: SourceDocument[] = []): Mindprint => ({
+  id: "m", subject: { name: "Nick Hunter", headline: "", role: "", company, linkedinUrl: "https://www.linkedin.com/in/nicholashunter47" },
+  goal: "understand", depth: "full", evidence: [], createdAt: "2026-12-09", updatedAt: "2026-12-09",
+  sources: [
+    src("a", "Name + author page URL match (review attribution): Nick Hunter - Equilar ExecAtlas", "https://www.equilar.com/nick-hunter", EQUILAR),
+    src("b", "Name + author page URL match (review attribution): Nick Hunter - Founder and CEO | Village", "https://village.do/nick-hunter", VILLAGE),
+    ...extra,
+  ],
+} as unknown as Mindprint);
+
+describe("identity resolution", () => {
+  it("extracts role and employer from directory headlines", () => {
+    const c = headlineCandidates("Nick Hunter", EQUILAR)[0]!;
+    expect(c.organization).toBe("Rise Growth Partners");
+    expect(c.role).toMatch(/Vice President/);
+    expect(headlineCandidates("Nick Hunter", VILLAGE)[0]!.organization).toBe("recovr");
+  });
+
+  it("does not merge two namesakes when no anchor exists", () => {
+    const r = resolveIdentity(mp());
+    expect(r.confirmed.size).toBe(0);
+    expect(r.ambiguous).toBe(true);
+    expect(r.candidates.map(c => c.organization).sort()).toEqual(["Rise Growth Partners", "recovr"]);
+    expect(factsOnlyMindprint(mp()).sources).toHaveLength(0);
+  });
+
+  it("keeps only the page that matches the known employer", () => {
+    const r = resolveIdentity(mp("Rise Growth Partners"));
+    expect([...r.confirmed]).toEqual(["a"]);
+    expect([...r.rejected]).toEqual(["b"]);
+    expect(factsOnlyMindprint(mp("Rise Growth Partners")).sources.map(s => s.id)).toEqual(["a"]);
+  });
+
+  it("uses the exact LinkedIn search preview headline as the anchor", () => {
+    const preview = src("p", "Search result corroboration: Nick Hunter - recovr | LinkedIn", "https://www.linkedin.com/in/nicholashunter47", "Nick Hunter Founder and CEO at recovr. Adelaide.");
+    const r = resolveIdentity(mp("", [preview]));
+    expect(r.confirmed.has("b")).toBe(true);
+    expect(r.rejected.has("a")).toBe(true);
+  });
+});

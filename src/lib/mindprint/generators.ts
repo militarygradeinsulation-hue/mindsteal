@@ -185,7 +185,7 @@ export function meetingBrief(m: Model, mp: Mindprint, aboutMe: string) {
       "What has gotten in the way of similar initiatives before?",
       "Who else needs to be comfortable before this moves forward?",
     ],
-    opening: m.timing[0] ? `Acknowledge the ${m.timing[0].label.toLowerCase()} and connect it to a specific priority.` : `Open with their recurring theme: ${topic(m)}.`,
+    opening: m.timing[0] ? `Acknowledge the ${m.timing[0].label.toLowerCase()} and connect it to a specific priority.` : m.priorities[0] ? `Open on ${m.priorities[0].label.toLowerCase()}, the priority their own material repeats most.` : m.attention.terms.length ? `Open with their recurring theme: ${topic(m)}.` : "Open with a specific question about the work they are doing now.",
     objections: [leansRiskManaged(m) ? "Implementation risk" : "Strategic priority", "Ownership and accountability", data ? "ROI evidence quality" : "Team alignment"],
     nextStep: m.proof.find((p) => p.key === "proof.pilot")?.strength ? "Scoped pilot with a pre-agreed success metric and named owners." : "Follow-up working session with the people who would use it.",
     aboutMe,
