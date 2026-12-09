@@ -192,7 +192,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
     const y = Math.max(-0.96, Math.min(1.05, base[1] * 0.48 + jitter(seed, 8) * 1.30 + (column - 1) * 0.15));
     return {
       id: candidate.id,
-      label: d.label.length > 23 ? d.label.slice(0, 21).trim() + "…" : d.label,
+      label: node.label,
       fullTitle: d.label,
       category: categoryByLayer[d.layer as ThinkingLayer] ?? "Deeper hypotheses",
       x,
