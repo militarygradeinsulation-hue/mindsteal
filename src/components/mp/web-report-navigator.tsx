@@ -104,7 +104,7 @@ export function WebReportNavigator({
           <span className="ml-auto shrink-0 text-[10px] text-white/60">{sections.length} sections</span>
           <ChevronDown className={"h-4 w-4 shrink-0 transition-transform " + (open ? "rotate-180" : "")} aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => jump("mp-report-appendix")} disabled={quick}
+        <button type="button" onClick={() => jump("mp-report-appendix")} disabled={!sections.some(s => s.id === "mp-report-appendix")}
           className="min-h-11 border border-[#8b5634] px-3 font-mono text-[11px] text-white hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40">
           Sources
         </button>
