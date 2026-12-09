@@ -61,3 +61,33 @@ describe("identity resolution", () => {
     expect(linkedInProfileSlug("https://xx.evil.linkedin.com.attacker.io/in/a1b2c")).toBeNull();
   });
 });
+
+describe("identity resolution on saved-profile patterns", () => {
+  it("confirms a distinctive-name page that shares two proper nouns and no conflicting employer", () => {
+    const anchor = src("x", "Exact-profile-linked page: Garth Moulton - Crunchbase", "https://crunchbase.com/person/garth", "Garth co-founded the company with partners at Jigsaw, later acquired by Salesforce, and lives near Charlotte today.");
+    const weak = src("w", "Name + author page URL match (review attribution): Garth Moulton", "https://stjacademy.org/garth-moulton", "This year the speaker co-founded Jigsaw, sold it to Salesforce and serves on the board in Charlotte.");
+    const m = { ...mp(), subject: { name: "Garth Moulton", headline: "", role: "", company: "" }, sources: [anchor, weak] } as unknown as Mindprint;
+    expect(resolveIdentity(m).confirmed.has("w")).toBe(true);
+  });
+  it("ignores junk headline matches such as 'at least'", () => {
+    expect(headlineCandidates("Matt Zinman", "Matt Zinman is a difference-maker devoted to enriching at least 25 million people")).toEqual([]);
+  });
+});
+
+describe("source hygiene", () => {
+  it("never treats people-search brokers as evidence", async () => {
+    const { personDataBrokerUrl } = await import("./identity-resolution");
+    expect(personDataBrokerUrl("https://www.whitepages.com/name/Nick-Hunter")).toBe(true);
+    expect(personDataBrokerUrl("https://www.signalhire.com/profiles/x")).toBe(true);
+    expect(personDataBrokerUrl("https://www.youtube.com/watch?v=1")).toBe(false);
+  });
+  it("matches citations to saved sources across URL spellings", async () => {
+    const { canonicalSourceUrl } = await import("./facts-only");
+    expect(canonicalSourceUrl(" linkedin.com/in/peggy-n-6327a992")).toBe(canonicalSourceUrl("https://www.linkedin.com/in/peggy-n-6327a992/"));
+    expect(canonicalSourceUrl("https://www.example.com/a/")).toBe(canonicalSourceUrl("example.com/a"));
+  });
+  it("does not crash on a saved profile with no sources", () => {
+    const m = { ...mp(), sources: null, evidence: null } as unknown as Mindprint;
+    expect(factsOnlyMindprint(m).sources).toEqual([]);
+  });
+});

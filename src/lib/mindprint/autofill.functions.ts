@@ -164,6 +164,63 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
   } finally { clearTimeout(timer); }
 }
 
+/**
+ * Rebuild "how they think and operate" from text already saved on a Mindprint.
+ * One AI call, zero scraping or search credits. Used for profiles whose first scan
+ * timed out, ran before the hypothesis prompt, or mixed namesakes.
+ */
+export const rebuildDossierFromSources = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({
+    name: z.string().trim().min(2).max(140),
+    linkedinUrl: z.string().trim().max(500).optional().default(""),
+    sources: z.array(z.object({ url: z.string().trim().max(700), title: z.string().trim().max(240), text: z.string().max(24000) })).min(1).max(35),
+  }).parse(data))
+  .handler(async ({ data }): Promise<{ ok: boolean; dossier?: Dossier; error?: string }> => {
+    const { getGateUser } = await import("../gate.server");
+    if (!(await getGateUser())) return { ok: false, error: "Unlock your workspace first." };
+    const aiKey = process.env["LOVABLE_API_KEY"];
+    if (!aiKey) return { ok: false, error: "AI analysis is not configured." };
+    const docs = data.sources.filter(d => d.text.trim().length >= 80).map(d => ({ url: d.url, title: d.title, text: d.text }));
+    if (!docs.length) return { ok: false, error: "No saved source text is long enough to analyze." };
+    try {
+      const x = await extract(docs, data.linkedinUrl || data.name, aiKey);
+      const docNorm = docs.map(d => norm(d.text));
+      const cite = (ev: { text: string; source: number }[]): Cited[] => ev.flatMap(e => {
+        const ok = (i: number) => isSubstantivePassage(e.text) && !!docNorm[i]?.includes(norm(e.text));
+        const j = ok(e.source) ? e.source : docNorm.findIndex((_, k) => ok(k));
+        return j >= 0 ? [{ text: e.text, sourceUrl: docs[j]!.url }] : [];
+      });
+      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map(t => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => t.evidence.length >= 1);
+      const irrelevant = new Set(x.sources.filter(s => s.kind === "irrelevant").map(s => s.index));
+      const urlOf = (i: number) => docs[i]?.url ?? "";
+      const dossier: Dossier = {
+        generatedAt: new Date().toISOString(), summary: x.summary, location: x.location,
+        education: x.education.filter(e => e.school && !irrelevant.has(e.source)).map(e => ({ school: e.school, detail: e.detail, years: e.years, sourceUrl: urlOf(e.source) })),
+        career: x.career.filter(c => c.organization && !irrelevant.has(c.source)).map(c => ({ organization: c.organization, title: c.title, years: c.years, sourceUrl: urlOf(c.source) })),
+        businesses: x.businesses.filter(b => b.name && !irrelevant.has(b.source)).map(b => ({ name: b.name, relationship: b.relationship, description: b.description, url: docs.some(d => d.text.includes(b.url)) ? b.url : "", sourceUrl: urlOf(b.source) })),
+        links: x.links.filter(l => l.url && docs.some(d => d.url === l.url || d.text.includes(l.url))),
+        topics: x.topics.slice(0, 12),
+        psychology: { overview: x.psychology.overview, motivators: traits(x.psychology.motivators), workingStyle: traits(x.psychology.workingStyle), decisionStyle: traits(x.psychology.decisionStyle), pressurePoints: traits(x.psychology.pressurePoints), howToEngage: x.psychology.howToEngage },
+        mbti: null,
+        sources: docs.filter((_, i) => !irrelevant.has(i)).map(d => ({ url: d.url, title: d.title, kind: "" })),
+        searchedPages: docs.length,
+        inferences: (x.inferences ?? []).map(f => {
+          const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
+          let p = Math.max(5, Math.min(95, f.probability));
+          if (!supporting.length) p = Math.min(p, f.basis === "extrapolated" ? 45 : 55);
+          if (f.basis === "extrapolated") p = Math.min(p, 70);
+          if (contradicting.length) p = Math.round(p - (p - 50) * Math.min(0.6, contradicting.length * 0.25));
+          return { ...f, probability: p, supporting, contradicting };
+        }).sort((a, b) => b.probability - a.probability),
+        mindset: x.mindset,
+      };
+      return { ok: true, dossier };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "";
+      return { ok: false, error: message.includes("credits") ? "AI credits are used up." : message.includes("Too many") ? "Too many requests. Try again in a minute." : "Analysis did not complete. Try again." };
+    }
+  });
+
 /** Research a known professional even when no LinkedIn URL exists. */
 /** Research only a confirmed employer when a user runs a manual source scan.
  * This avoids unrelated-person discovery and uses no additional page scrape. */
@@ -430,12 +487,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       return [{ url, title: saved.title.replace(/^Search result corroboration:\s*/i, "").slice(0, 170),
         description: saved.excerpt.slice(0, 480) }];
     });
+    const { personDataBrokerUrl } = await import("./identity-resolution");
     const allHits = [
       ...liHits,
       ...retryHits,
       ...footprint.hits,
       ...discovery.hits,
-    ].map(hit => {
+    ].filter(hit => !personDataBrokerUrl(hit.url)).map(hit => {
       // Keep the richest validated exact-profile body. A provider can return a
       // short preview while a search scrape has the complete career history.
       // Rejected login/error pages remain inaccessible candidates.
@@ -620,7 +678,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         const j = docNorm.findIndex((_, k) => inDoc(e.text, k));
         return j >= 0 ? [{ text: e.text, sourceUrl: urlOf(j) }] : [];
       });
-      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => new Set(t.evidence.map(e => e.sourceUrl)).size >= 2 && new Set(t.evidence.map(e => norm(e.text))).size >= 2);
+      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => t.evidence.length >= 1);
       const knownUrls = new Set(docs.map((d) => d.url));
       const linkOk = (u: string) => !!u && (knownUrls.has(u) || allText.includes(norm(u).slice(0, 60)) || docs.some((d) => d.text.includes(u)));
 

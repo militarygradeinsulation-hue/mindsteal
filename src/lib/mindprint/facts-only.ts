@@ -2,7 +2,7 @@ import type { Mindprint, SourceDocument, EvidenceRecord } from "./types";
 import type { Cited, DossierTrait } from "./dossier";
 import { isResearchSearchPreview } from "./research-source-provenance";
 import { linkedInProfileSlug, linkedInPostBelongsToProfile } from "./public-source-discovery";
-import { weakSourceAccepted, identityFor } from "./identity-resolution";
+import { weakSourceAccepted, identityFor, personDataBrokerUrl } from "./identity-resolution";
 
 type IdentityContext = Mindprint | Mindprint["subject"];
 const asMindprint = (ctx?: IdentityContext): Mindprint | undefined => ctx && "sources" in ctx ? ctx : undefined;
@@ -22,6 +22,7 @@ export function isSubstantivePassage(text: string): boolean {
 export function isIdentityBoundSource(source: SourceDocument, ctx?: IdentityContext): boolean {
   const subject = asSubject(ctx);
   if (!source || source.observationType === "inferred" || isResearchSearchPreview(source)) return false;
+  if (personDataBrokerUrl(source.url)) return false;
   // Name-in-URL pages are often namesakes. They count only after identity resolution
   // ties them to the subject's employer, role or exact LinkedIn profile.
   if (!weakSourceAccepted(source, asMindprint(ctx))) return false;
@@ -56,11 +57,30 @@ export function eligibleEvidence(mp: Mindprint, records: EvidenceRecord[] = mp.e
   });
 }
 
+/** Canonical form for matching a citation URL to a saved source URL. */
+export function canonicalSourceUrl(value: string): string {
+  const raw = (value || "").trim();
+  const slug = linkedInProfileSlug(raw);
+  if (slug) return "linkedin:" + slug;
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
+    return (u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "")).toLowerCase();
+  } catch { return raw.toLowerCase(); }
+}
+
 /** Read-only presentation projection. Original captures and saved records stay intact. */
 export function factsOnlyMindprint(mp: Mindprint): Mindprint {
   if (mp.demo) return mp;
+  mp = { ...mp, sources: mp.sources ?? [], evidence: mp.evidence ?? [] };
   const sources = mp.sources.filter(s => isIdentityBoundSource(s, mp));
-  const byUrl = new Map(sources.filter(s => s.url).map(s => [s.url!, s]));
+  // Saved URLs vary (" linkedin.com/in/x", "https://www.linkedin.com/in/x/", "?utm=…"); compare canonically.
+  // One URL can hold several saved captures (pasted + public profile): match against all of them.
+  const canonMap = new Map<string, SourceDocument>();
+  for (const src of sources.filter(s => s.url)) {
+    const k = canonicalSourceUrl(src.url!), prev = canonMap.get(k);
+    canonMap.set(k, prev ? { ...prev, text: prev.text + "\n\n" + src.text } : src);
+  }
+  const byUrl = { get: (u?: string) => u ? canonMap.get(canonicalSourceUrl(u)) : undefined, has: (u?: string) => !!u && canonMap.has(canonicalSourceUrl(u)) };
   const verified = (c: Cited) => !!c?.sourceUrl && isSubstantivePassage(c.text) &&
     !!byUrl.get(c.sourceUrl) && normalizedText(byUrl.get(c.sourceUrl)!.text).includes(normalizedText(c.text));
   const contains = (url: string, ...fields: string[]) => {

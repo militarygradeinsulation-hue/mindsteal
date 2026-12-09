@@ -1,5 +1,5 @@
 import type { PublicResearchHit } from "./public-research-provider.server";
-import { nameVariants } from "./identity-resolution";
+import { nameVariants, personDataBrokerUrl } from "./identity-resolution";
 import { companyAliases, usableCompany } from "./research-attribution";
 import { linkedInProfileSlug } from "./public-source-discovery";
 
@@ -188,6 +188,7 @@ export async function freeDiscovery(name: string, company: string, fetcher: Fetc
     // Profile lanes return every namesake. With a known employer, keep only profiles that name it,
     // so namesakes never spend page reads.
     if (["bluesky", "github", "openalex"].includes(hit.lane) && usableCompany(company) && !mentionsCompany(hit.description ?? "", company)) continue;
+    if (personDataBrokerUrl(hit.url)) continue;
     if (!seen.has(hit.url)) seen.set(hit.url, hit);
   }
   return [...seen.values()].slice(0, 60);
