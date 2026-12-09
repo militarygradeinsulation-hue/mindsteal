@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
-import { buildThinkingGraph, type ThinkingLayer } from "@/lib/mindprint/thinking-graph";
+import { type ThinkingLayer } from "@/lib/mindprint/thinking-graph";
+import { buildNeuralPathData } from "@/lib/mindprint/brain-network/from-thinking-graph";
 import { layout } from "@/lib/mindprint/graph";
 import { GraphCanvas, type CanvasHandle } from "./graph-canvas";
 import { Panel } from "./kit";
@@ -24,7 +25,13 @@ const groups: { id: ThinkingLayer; name: string }[] = [
 ];
 
 export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
-  const result = useMemo(() => buildThinkingGraph(mp, model), [mp, model]);
+  const neural = useMemo(() => buildNeuralPathData(mp, model), [mp, model]);
+  const [showContext, setShowContext] = useState(true);
+  const result = useMemo(() => {
+    const base = neural.evidence;
+    const context = Object.entries(neural.linked).flatMap(([a, links]) => links.filter(l => l.kind === "same_source" && a.localeCompare(l.id) < 0).map(l => ({ id: l.edgeId, a, b: l.id, kind: "theme" as const })));
+    return { ...base, graph: { ...base.graph, edges: showContext ? [...base.graph.edges, ...context] : base.graph.edges } };
+  }, [neural, showContext]);
   const pos = useMemo(() => layout(result.graph, 200), [result.graph]);
   const canvas = useRef<CanvasHandle>(null);
   const root = "core:" + mp.id;
@@ -36,11 +43,13 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
   const selected = visible.has(selection) ? selection : root;
   const detail = result.details[selected] || result.details[root];
   const crossLinks = result.graph.edges.filter(e => e.id.startsWith("shared:")).length;
+  const contextLinks = result.graph.edges.filter(e => e.id.startsWith("document:")).length;
+  const selectedLinks = (neural.linked[selected] ?? []).filter(l => showContext || l.kind === "same_excerpt");
 
   return <Panel eyebrow="Thinking architecture / Evidence network" title="Thinking Core Graph">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="max-w-2xl text-sm leading-6 text-fg-muted">
-        Explore how observable professional signals overlap. The center organizes the model; connections between outer nodes mean they cite the same material, not that one trait causes another.
+        Explore how observable professional signals overlap. The center organizes the model; Solid links share a cited passage; dashed links show distinct passages in the same source. Neither implies causation.
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.zoomBy(1.25)} aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
@@ -48,6 +57,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
         <button type="button" className="inline-flex items-center gap-2 rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.fit()}><ScanSearch className="h-4 w-4" /> Fit graph</button>
       </div>
     </div>
+    <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={showContext} onChange={e => setShowContext(e.target.checked)} /> Show contextual paths</label>
     <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter thinking domains">
       <button type="button" onClick={() => setLayer("all")} aria-pressed={layer === "all"} className={"rounded border px-3 py-1.5 text-xs " + (layer === "all" ? "border-amber text-amber" : "border-line text-fg-muted")}>All patterns</button>
       {groups.filter(x => Object.values(result.details).some(d => d.layer === x.id)).map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
@@ -61,7 +71,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
             <strong>{result.details[n.id]?.evidenceCount ?? 0} cited</strong>
           </div>)}
         </div>
-        <p className="mt-2 font-mono text-[11px] text-fg-dim">{result.graph.nodes.length - 1} evidence-backed patterns · {crossLinks} shared-citation links · Tap a node to inspect</p>
+        <p className="mt-2 font-mono text-[11px] text-fg-dim">{result.graph.nodes.length - 1} evidence-backed patterns · {crossLinks} shared-citation links · {contextLinks} same-document paths · Tap a node to inspect</p>
       </div>
       <section className="min-w-0 rounded border border-line bg-panel p-4" aria-live="polite">
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber"><Network className="h-4 w-4" /> {detail.layer === "root" ? "Core overview" : detail.layer}</div>
@@ -75,8 +85,9 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
             {c.url?.startsWith("https://") ? <a className="mt-1 inline-block break-all text-amber underline" target="_blank" rel="noreferrer" href={c.url}>{c.source}</a> : <p className="mt-1 text-fg-dim">{c.source}</p>}
           </div>)}
         </div>}
+        {!!selectedLinks.length && <div className="mt-5 space-y-2"><h4 className="text-xs font-semibold text-amber">Connected evidence</h4>{selectedLinks.map(link => <button key={link.edgeId} type="button" onClick={() => { setLayer("all"); setSelection(link.id); }} className="block w-full border border-line p-2 text-left text-xs"><strong>{result.details[link.id]?.label}</strong><span className="mt-1 block text-fg-muted">{link.kind === "same_excerpt" ? "Same cited passage" : "Different passage in the same document"}</span><span className="mt-1 block">{result.details[link.id]?.citations[0]?.excerpt}</span></button>)}</div>}
         {detail.whatWouldChange && <p className="mt-3 text-xs text-fg-muted">What could change this interpretation: {detail.whatWouldChange}</p>}
-        {selected === root && result.unknowns.length > 0 && <div className="mt-5">
+        {false && selected === root && result.unknowns.length > 0 && <div className="mt-5">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Questions that unlock deeper understanding</div>
           <ul className="mt-2 list-disc space-y-2 pl-5 text-xs leading-5 text-fg-muted">{result.unknowns.map(x => <li key={x}>{x}</li>)}</ul>
         </div>}
