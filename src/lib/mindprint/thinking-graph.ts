@@ -4,12 +4,13 @@
  * Root edges mean "part of this evidence map"; cross-edges mean literal shared
  * evidence, NOT that one characteristic causes another.
  */
+import { withRecoveredEvidence } from "./extract";
 import type { Mindprint, EvidenceRecord } from "./types";
 import type { Claim, Model } from "./model";
 import type { DossierTrait, Cited } from "./dossier";
 import type { Graph, GraphNode, GraphEdge } from "./graph";
 
-export type ThinkingLayer = "thinking" | "communication" | "decisions" | "trust" | "proof" | "leadership" | "risk" | "drivers" | "friction" | "hypotheses" | "situations";
+export type ThinkingLayer = "thinking" | "communication" | "decisions" | "trust" | "proof" | "leadership" | "risk" | "drivers" | "friction" | "hypotheses" | "situations" | "professional";
 export type ThinkingCitation = { excerpt: string; source: string; url?: string; key: string };
 export type ThinkingDetail = {
   id: string; layer: ThinkingLayer | "root"; label: string; interpretation: string;
@@ -132,6 +133,24 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   // thinkingInsights; do not duplicate them from the raw dossier.
   model.thinkingInsights.slice(0, 6)
     .forEach((x, i) => fromTrait("thinking", "triangulated:" + i, x));
+  // A compiled profile is not authored speech, but its documented work still
+  // belongs in the evidence network. Each node is a different saved passage,
+  // never a fabricated trait or a duplicate node for the same observation.
+  const work = withRecoveredEvidence(mp).evidence.filter(e => e.signals.includes("fact.professional"));
+  const perTopic = new Map<string, EvidenceRecord[]>();
+  for (const e of work) {
+    const list = perTopic.get(e.normalizedSignal) ?? [];
+    list.push(e); perTopic.set(e.normalizedSignal, list);
+  }
+  const ordered: EvidenceRecord[] = [];
+  for (let i = 0; i < 24; i++) for (const list of perTopic.values()) if (list[i]) ordered.push(list[i]);
+  for (const e of ordered.slice(0, 24)) {
+    const text = e.rawExcerpt.trim().replace(/\s+/g, " ");
+    const words = text.split(" ");
+    const short = words.slice(0, 9).join(" ");
+    make("professional", e.id, short + (words.length > 9 ? "…" : ""),
+      e.normalizedSignal + ": " + text, citationsFromRecords([e]), null);
+  }
   // Use only a bounded number of grounded observations, keeping the graph readable.
   // Add cross-connections only where the same excerpt is cited by both nodes.
   const sharedEvidence: Record<string, string[]> = {};
@@ -153,12 +172,12 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   ].filter(([category]) => (coverage.get(category as typeof model.coverage[number]["category"]) || 0) === 0)
     .map(([, question]) => question).slice(0, 4);
 
-  const strongest = [...selected].sort((a, b) => b.sourceCount - a.sourceCount || b.evidenceCount - a.evidenceCount).slice(0, 3);
+  const strongest = selected.filter(x => x.layer !== "professional").sort((a, b) => b.sourceCount - a.sourceCount || b.evidenceCount - a.evidenceCount).slice(0, 3);
   details[rootId] = {
     id: rootId, layer: "root", label: "Thinking Core",
     interpretation: strongest.length
       ? "Leading observed styles: " + strongest.map(x => x.label).join(", ") + ". Select a node to see why and its source."
-      : "Add a professional interview, article, writing sample or transcript to populate the Brain.",
+      : selected.length ? "Explore documented professional work and stated practices. Each node opens a cited passage." : "Add a professional interview, article, writing sample or transcript to populate the Brain.",
     evidenceCount: selected.reduce((sum, item) => sum + item.evidenceCount, 0),
     sourceCount: new Set(selected.flatMap(item => item.citations.map(sourceKey))).size,
     confidence: null, citations: [],
