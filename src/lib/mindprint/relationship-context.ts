@@ -71,7 +71,7 @@ export function personContext(mp: Mindprint): PersonContext {
 
 export function comparePeople(a: PersonContext, b: PersonContext, rels: Relationship[]): PairContext {
   const recorded = rels.filter(r => (r.fromId === "p:"+a.id && r.toId === "p:"+b.id) || (r.fromId === "p:"+b.id && r.toId === "p:"+a.id));
-  const documented = [...new Map([...a.passages,...b.passages].filter(q =>
+  const documented = normalizedText(a.name) === normalizedText(b.name) ? [] : [...new Map([...a.passages,...b.passages].filter(q =>
     !!q.url && exactName(a.name,q.text) && exactName(b.name,q.text) && directVerb.test(q.text))
     .map(q=>[normalizedText(q.text),q])).values()].slice(0,4);
   const shared = a.capabilities.flatMap(c => {
@@ -89,7 +89,7 @@ export function comparePeople(a: PersonContext, b: PersonContext, rels: Relation
   return {a,b,recorded,documented,shared,opportunities};
 }
 export function relevantPairs(person: PersonContext, people: PersonContext[], rels: Relationship[]): PairContext[] {
-  const priority = (p:PairContext) => p.recorded.filter(r=>r.status==="confirmed").length*1000 + p.documented.length*100 + p.recorded.length*50 + p.opportunities.length*5 + p.shared.length;
+  const priority = (p:PairContext) => p.recorded.filter(r=>r.status==="confirmed").length*1000 + p.documented.length*100 + p.recorded.length*50 + p.opportunities.length*5 + p.shared.length + (p.a.company && normalizedText(p.a.company) === normalizedText(p.b.company) ? 2 : 0);
   return people.filter(p=>p.id!==person.id).map(p=>comparePeople(person,p,rels)).filter(p=>priority(p)>0)
     .sort((a,b)=>priority(b)-priority(a)||a.b.name.localeCompare(b.b.name));
 }
