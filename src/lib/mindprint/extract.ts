@@ -74,7 +74,7 @@ export function structuredProfessionalPassages(text: string): string[] {
       if (!description) continue;
       body = body.slice(description[0].length);
     } else if (section !== "about") continue;
-    for (const sentence of body.split(/(?<=[.!?])(?:\s+|(?=[a-z]{3,}\s))/i)) {
+    for (const sentence of body.split(/(?<=[.!?])(?:\s+|(?=[a-z]{2,}\s))/i)) {
       const quote = sentence.trim();
       if (professionalPassageLabel(quote)) passages.push(quote);
     }
