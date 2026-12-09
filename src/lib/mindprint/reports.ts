@@ -1,5 +1,5 @@
 import type { AppState, EvidenceRecord, ReportVersion } from "./types";
-import { extractEvidence } from "./extract";
+import { extractEvidence, extractCommunicationSamples } from "./extract";
 import { buildModel, snapshotOf } from "./model";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 
@@ -10,7 +10,7 @@ export function regenerateReport(state: AppState, reportId: string, now: string,
   const mp = state.mindprints.find((m) => m.id === report.mindprintId);
   if (!mp) throw new Error("This report's Mindprint is missing. Restore the Mindprint before regenerating.");
   const records = new Map<string, EvidenceRecord>();
-  for (const e of [...mp.evidence, ...extractEvidence(mp.sources.filter((s) => s.observationType !== "inferred" && s.type !== "enrichment"))]) {
+  for (const e of [...mp.evidence, ...extractEvidence(mp.sources.filter((s) => s.observationType !== "inferred")), ...extractCommunicationSamples(mp)]) {
     const key = `${e.sourceId}:${e.rawExcerpt.trim()}`;
     const previous = records.get(key);
     records.set(key, previous ? { ...previous, signals: [...new Set([...previous.signals, ...e.signals])] } : e);
