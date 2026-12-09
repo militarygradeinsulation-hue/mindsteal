@@ -49,12 +49,21 @@ function uniqueCitations(items: ThinkingCitation[]) {
   }).slice(0, 12);
 }
 
+/** Compact canvas labels only; full titles, evidence and IDs stay unchanged. */
+export function compactThinkingLabel(label: string): string {
+  const short = label.replace(/\b(?:evidence of|documented|observed|professional|expressed|published|context|signal|style|pattern)\b/gi, " ")
+    .replace(/\s+/g, " ").replace(/^\W+|\W+$/g, "").trim();
+  const words = (short || label).split(/\s+/);
+  return words.slice(0, 3).join(" ");
+}
+
 export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   const rootId = "core:" + mp.id;
   const nodes: GraphNode[] = [{ id: rootId, kind: "person", label: "Thinking Core", meetings: 0 }];
   const edges: GraphEdge[] = [];
   const details: Record<string, ThinkingDetail> = {};
   const selected: ThinkingDetail[] = [];
+  const visualLabels = new Map<string, number>();
   const make = (layer: ThinkingLayer, key: string, label: string, interpretation: string,
                 citations: ThinkingCitation[], confidence: number | null, whatWouldChange?: string) => {
     const found = uniqueCitations(citations);
@@ -68,7 +77,11 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     };
     details[id] = detail;
     selected.push(detail);
-    nodes.push({ id, kind: "theme", label: label.slice(0, 76), meetings: 0 });
+    const base = compactThinkingLabel(layer === "professional" ? interpretation.split(":")[0] : label);
+    const occurrence = (visualLabels.get(base.toLowerCase()) ?? 0) + 1;
+    visualLabels.set(base.toLowerCase(), occurrence);
+    const display = occurrence > 1 ? base + " " + occurrence : base;
+    nodes.push({ id, kind: "theme", label: display, meetings: 0 });
     edges.push({ id: "root:" + id, a: rootId, b: id, kind: "theme" });
   };
   const fromClaim = (layer: ThinkingLayer, key: string, label: string, c: Claim, interpretation?: string) =>
