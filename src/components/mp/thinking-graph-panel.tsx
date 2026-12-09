@@ -9,6 +9,7 @@ import { Minus, Plus, ScanSearch, Network } from "lucide-react";
 import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
 
 const groups: { id: ThinkingLayer; name: string }[] = [
+  { id: "professional", name: "Documented work" },
   { id: "thinking", name: "How they think" },
   { id: "communication", name: "Communication" },
   { id: "leadership", name: "Leadership" },
@@ -49,7 +50,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
     </div>
     <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter thinking domains">
       <button type="button" onClick={() => setLayer("all")} aria-pressed={layer === "all"} className={"rounded border px-3 py-1.5 text-xs " + (layer === "all" ? "border-amber text-amber" : "border-line text-fg-muted")}>All patterns</button>
-      {groups.map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
+      {groups.filter(x => Object.values(result.details).some(d => d.layer === x.id)).map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
     </div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
       <div className="ms-report-graph min-w-0">
@@ -66,7 +67,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber"><Network className="h-4 w-4" /> {detail.layer === "root" ? "Core overview" : detail.layer}</div>
         <h3 className="mt-2 text-lg font-semibold">{detail.label}</h3>
         <p className="mt-3 text-sm leading-6 text-fg-muted">{detail.interpretation}</p>
-        {detail.layer !== "root" && <p className="mt-3 text-xs text-fg-dim">{detail.evidenceCount} distinct excerpts · {detail.sourceCount} sources · Model confidence {detail.confidence ?? "Unrated"} / 100 (not personality certainty)</p>}
+        {detail.layer !== "root" && <p className="mt-3 text-xs text-fg-dim">{detail.evidenceCount} distinct excerpts · {detail.sourceCount} sources{detail.confidence !== null && ` · Model confidence ${detail.confidence}/100 (not personality certainty)`}</p>}
         {detail.citations.length > 0 && <div className="mt-4 space-y-3">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Why this node exists</div>
           {detail.citations.map((c, i) => <div key={c.key + i} className="break-words border-l-2 border-amber/50 pl-3 text-xs leading-5">
@@ -79,7 +80,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Questions that unlock deeper understanding</div>
           <ul className="mt-2 list-disc space-y-2 pl-5 text-xs leading-5 text-fg-muted">{result.unknowns.map(x => <li key={x}>{x}</li>)}</ul>
         </div>}
-        {detail.layer !== "root" && <p className="mt-4 text-xs text-fg-dim">These are working hypotheses based on observable evidence. Interview examples and observed decisions can confirm or challenge them.</p>}
+        {detail.layer !== "root" && detail.layer !== "professional" && <p className="mt-4 text-xs text-fg-dim">These are working hypotheses based on observable evidence. Interview examples and observed decisions can confirm or challenge them.</p>}
       </section>
     </div>
     {expanded && <section className="ms-intel-graph-details mt-7 border-t border-line pt-5" aria-label="Every thinking graph node and cited rationale">

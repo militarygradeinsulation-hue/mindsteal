@@ -11,7 +11,8 @@ export type CategoryType =
   | 'Expressed drivers'
   | 'Workplace friction'
   | 'Deeper hypotheses'
-  | 'Work events';
+  | 'Work events'
+  | 'Documented work';
 
 export type BrainVisualStyle = 'bw-stencil' | 'adobe-glow' | 'light-stencil';
 
