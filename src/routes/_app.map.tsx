@@ -7,6 +7,8 @@ import { RELATION_TYPES, buildGraph, explainHop, findPath, layout, neighborhood,
 
 import type { Mindprint, Relationship } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
+import { personContext, comparePeople, type PersonContext } from "@/lib/mindprint/relationship-context";
+import { RelationshipContextPanel, PairDetails } from "@/components/mp/relationship-context-panel";
 
 export const Route = createFileRoute("/_app/map")({
   head: () => ({
@@ -30,10 +32,12 @@ function MapPage() {
   const rels = useStore((s) => s.relationships ?? []);
   const mpById = useMemo(() => new Map(all.map((x) => [x.mp.id, x.mp])), [all]);
 
+  const contexts = useMemo(() => all.filter(({mp}) => !mp.demo).map(({mp}) => personContext(mp)), [all]);
+  const contextById = useMemo(() => new Map(contexts.map(p=>[p.id,p])),[contexts]);
   const graph = useMemo(() => buildGraph(
-    all.map(({ mp, m }) => ({ id: mp.id, name: mp.subject.name, company: mp.subject.company, terms: m.attention.terms.map((t) => t.term) })),
+    all.map(({ mp, m }) => ({ id: mp.id, name: mp.subject.name, company: contextById.get(mp.id)?.company ?? "", terms: m.attention.terms.map((t) => t.term).filter(t => !/^(?:linkedin|profile|website|company|business|people|work|experience)$/i.test(t)) })),
     rels, reminders,
-  ), [all, rels, reminders]);
+  ), [all, rels, reminders, contextById]);
   // Layout ignores explicit links so adding one doesn't reshuffle the whole map.
   const pos = useMemo(() => layout({ ...graph, edges: graph.edges.filter((e) => e.kind !== "explicit") }), [graph.nodes.length, all]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,6 +85,7 @@ function MapPage() {
   }, [q, graph]);
 
   const path = useMemo(() => (pathFrom && pathTo && pathFrom !== pathTo ? findPath(graph.edges, pathFrom, pathTo) : undefined), [graph, pathFrom, pathTo]);
+  const comparison = useMemo(() => { const a=contextById.get(pathFrom.slice(2)), b=contextById.get(pathTo.slice(2)); return pathFrom.startsWith("p:") && pathTo.startsWith("p:") && a && b && a.id!==b.id ? comparePeople(a,b,rels) : undefined; }, [contextById,pathFrom,pathTo,rels]);
   const pathEdges = useMemo(() => new Set(path?.map((h) => h.edge.id) ?? []), [path]);
   const lit = matches ?? (path ? new Set(path.flatMap((h) => [h.from, h.to])) : null);
 
@@ -98,7 +103,7 @@ function MapPage() {
   return (
     <div className="min-w-0">
       <PageHeader eyebrow="Relationship Intelligence" title="Connections across your intelligence"
-        description="Company links come from each saved profile. Shared topics are common keywords, not relationships. Direct links appear only when you record them." />
+        description="Explore recorded relationships, common professional context and potential collaborations. Select a person to see the evidence behind each suggestion." />
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="People" value={people.length} />
@@ -171,6 +176,7 @@ function MapPage() {
                 })}
               </div>
               <p className="mt-2 text-xs text-fg-dim">The relationship path above connects different entities; each person's 3D brain maps patterns inside that person's cited professional evidence.</p>
+              {comparison && <div className="mt-4 border-t border-line pt-4"><PairDetails pair={comparison}/></div>}
               {path === null && <p className="mt-3 text-sm text-fg-muted">No connection found in your saved evidence. Record a link if you know of one.</p>}
               {path && path.length > 0 && (
                 <ol className="mt-3 space-y-2 text-sm">
@@ -188,7 +194,7 @@ function MapPage() {
 
           {sel && (
             <aside className="fixed inset-x-0 bottom-0 z-40 max-h-[80vh] overflow-y-auto border-t border-line bg-panel p-4 shadow-2xl lg:static lg:z-auto lg:max-h-none lg:border lg:p-0 lg:shadow-none" aria-label={`Details for ${sel.label}`}>
-              <DetailPanel key={sel.id} node={sel} graph={graph} mpById={mpById} rels={rels} reminders={futureMeetings}
+              <DetailPanel key={sel.id} node={sel} graph={graph} mpById={mpById} rels={rels} reminders={futureMeetings} contexts={contexts}
                 onClose={() => setSelected(null)} onSelect={setSelected}
                 onFocus={(h) => { setFocus({ id: sel.id, hops: h }); setView("map"); }}
                 onPathFrom={() => setPathFrom(sel.id)} onPathTo={() => setPathTo(sel.id)} endpoints={endpoints} />
@@ -242,7 +248,8 @@ function ListView({ graph, visible, matches, onSelect }: { graph: Graph; visible
   );
 }
 
-function DetailPanel({ node, graph, mpById, rels, reminders, endpoints, onClose, onSelect, onFocus, onPathFrom, onPathTo }: {
+function DetailPanel({ node, graph, mpById, rels, reminders, endpoints, contexts, onClose, onSelect, onFocus, onPathFrom, onPathTo }: {
+  contexts: PersonContext[];
   node: GraphNode; graph: Graph; mpById: Map<string, Mindprint>; rels: Relationship[]; reminders: { id: string; mindprintId: string; title: string; at: string }[];
   endpoints: GraphNode[]; onClose: () => void; onSelect: (id: string) => void; onFocus: (h: 1 | 2) => void; onPathFrom: () => void; onPathTo: () => void;
 }) {
@@ -287,6 +294,7 @@ function DetailPanel({ node, graph, mpById, rels, reminders, endpoints, onClose,
         {node.kind !== "theme" && <><button className={btnGhost} onClick={onPathFrom}>Path from</button><button className={btnGhost} onClick={onPathTo}>Path to</button></>}
       </div>
 
+      {mp && contexts.some(p=>p.id===mp.id) && <RelationshipContextPanel person={contexts.find(p=>p.id===mp.id)!} people={contexts} rels={rels}/>}
       {node.kind === "theme" && <p className="rounded-sm border border-line p-3 text-xs text-fg-muted">A keyword found in the saved evidence of {people.length} people. It shows common ground only — not that they know each other.</p>}
       {company && <Section title="Organization"><ul><Row n={company} /></ul><p className="mt-1 text-xs text-fg-dim">From the saved profile's company field.</p></Section>}
       {node.kind !== "person" && <Section title={node.kind === "company" ? `People at ${node.label}` : "People mentioning this topic"}>{people.length ? <ul className="space-y-1">{people.map((n) => <Row key={n.id} n={n} />)}</ul> : <Empty>None saved.</Empty>}</Section>}
