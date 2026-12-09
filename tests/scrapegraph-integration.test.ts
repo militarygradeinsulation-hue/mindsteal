@@ -39,7 +39,7 @@ describe("additive ScrapeGraphAI integration", () => {
     expect(scan).toContain("readyAutofillSources(result.sources, result.graphEvidence)");
     expect(scan).toContain("const readyExpansions = expansions.filter(isUsableScanExpansion)");
     expect(scan).toContain("readyExpansions.map((e) => ADAPTERS[6].ingest");
-    expect(scan).toContain('disabled={running || !hasContent}');
+    expect(scan).toContain('disabled={running || filling || !hasContent}');
     expect(autofill).toContain('attributed.evidenceClass !== "page"');
   });
 

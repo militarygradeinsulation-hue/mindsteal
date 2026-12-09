@@ -19,9 +19,10 @@ describe("report evidence formatting (never mutates saved records)", () => {
     expect(result).toContain("$30k+ MRR");
     expect(result).not.toContain("utm_source=");
   });
-  it("has printable word breaks and does not truncate forensic appendix excerpts", () => {
-    const original = ("Decision history was documented and confirmed during the interview. ").repeat(80);
-    expect(readableReportEvidence(original).length).toBeGreaterThan(2500);
+  it("bounds long appendix excerpts at a word break and keeps indicators shorter", () => {
+    const original = Array.from({ length: 80 }, (_, i) => `Decision ${i} history was documented and confirmed during interview number ${i}. `).join("");
+    expect(readableReportEvidence(original).length).toBeLessThanOrEqual(901);
+    expect(readableReportEvidence(original).endsWith("…")).toBe(true);
     expect(readableReportIndicator(original).length).toBeLessThanOrEqual(461);
   });
   it("handles empty/navigation-only website artifacts honestly", () => {

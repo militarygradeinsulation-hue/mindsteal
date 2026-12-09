@@ -30,9 +30,8 @@ describe("Scan runtime reliability", () => {
     expect(part).not.toContain("await lookupPublicPhoto(");
     expect(scan).toContain("Find 3 competitors (optional)");
     expect(scan).toContain("Sync & Research Again (deep)");
-    expect(scan).toContain('depth !== "Quick Scan" && !forceRefresh');
-    expect(scan).toContain('deepResearch: true');
-    expect(scan).toContain('mergeAutofillResearch(result, deep)');
+    // One server request honors the chosen depth; no second deep pass is chained on save.
+    expect(scan).toContain('deepResearch: depth !== "Quick Scan"');
     expect(scan).toContain('disabled={running || filling || !hasContent}');
   });
 });

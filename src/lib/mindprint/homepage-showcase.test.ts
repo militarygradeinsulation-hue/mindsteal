@@ -170,7 +170,8 @@ describe("homepage Mindprint portraits", () => {
     expect(scan).not.toContain("fetchLinkedInPhoto(");
     expect(scan).not.toContain("photoPromise");
     const scanPage = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
-    expect(scanPage).toContain("const discoveredPhoto = !photoUrl");
-    expect(scanPage).toContain("const savedPortrait = photoUrl || discoveredPhoto");
+    // Saving never waits on a separate headshot request.
+    expect(scanPage).toContain("const savedPortrait = photoUrl;");
+    expect(scanPage).not.toContain("discoveredPhoto");
   });
 });
