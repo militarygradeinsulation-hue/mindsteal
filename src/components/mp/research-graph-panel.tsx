@@ -1,7 +1,7 @@
 import type { ResearchGraphResult } from "@/lib/mindprint/scrapegraph-evidence";
 
 export function ResearchGraphPanel({ graph }: { graph?: ResearchGraphResult }) {
-  if (!graph) return null;
+  if (!graph?.facts.length) return null;
   return <section className="mt-5 overflow-hidden rounded-xl border border-[#d39266]/30 bg-panel p-4 sm:p-5" aria-label="Source-verified research graph">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
