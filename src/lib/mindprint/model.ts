@@ -185,7 +185,7 @@ export function buildModel(mp: Mindprint): Model {
   });
   const thinkingInsights = citedTraits(mp.dossier?.psychology?.workingStyle);
   const decisionInsights = citedTraits(mp.dossier?.psychology?.decisionStyle);
-  const overall = scoreClaim(ev);
+  const overall = scoreClaim(ev.filter(e => !e.signals.includes("fact.professional")));
   // Overall confidence is tempered by breadth: few source types can't reach Very Strong.
   const types = Array.from(new Set(ev.map((e) => e.sourceType)));
   overall.score = clamp(Math.round(overall.score * Math.min(0.9, 0.5 + types.length * 0.08)));
@@ -224,7 +224,7 @@ export function buildModel(mp: Mindprint): Model {
 
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
   const authoredSources = usableSources.filter(s => isAttributedSpeech(s, mp) || mp.demo);
-  const language = languageMetrics({ ...mp, sources: authoredSources, evidence: ev });
+  const language = languageMetrics({ ...mp, sources: authoredSources, evidence: ev.filter(e => !e.signals.includes("fact.professional")) });
 
   const priorityDefs: [string, string, string, string?][] = [
     ["exec.focus", "Operational execution", "Reliable delivery appears to be a leading professional priority.", "think.conceptual"],
