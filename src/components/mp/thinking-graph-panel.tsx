@@ -27,7 +27,6 @@ const groups: { id: ThinkingLayer; name: string }[] = [
 export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
   const neural = useMemo(() => buildNeuralPathData(mp, model), [mp, model]);
   const [showContext, setShowContext] = useState(true);
-  const [showLabels, setShowLabels] = useState(true);
   const result = useMemo(() => {
     const base = neural.evidence;
     const context = Object.entries(neural.linked).flatMap(([a, links]) => links.filter(l => l.kind === "same_source" && a.localeCompare(l.id) < 0).map(l => ({ id: l.edgeId, a, b: l.id, kind: "theme" as const })));
@@ -50,7 +49,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
   return <Panel eyebrow="Thinking architecture / Evidence network" title="Thinking Core Graph">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="max-w-2xl text-sm leading-6 text-fg-muted">
-        Solid: same passage. Dashed: same source. Select a node for evidence.
+        Explore how observable professional signals overlap. The center organizes the model; Solid links share a cited passage; dashed links show distinct passages in the same source. Neither implies causation.
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.zoomBy(1.25)} aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
@@ -58,15 +57,14 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
         <button type="button" className="inline-flex items-center gap-2 rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.fit()}><ScanSearch className="h-4 w-4" /> Fit graph</button>
       </div>
     </div>
-    <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={showContext} onChange={e => setShowContext(e.target.checked)} /> Context paths</label>
-    <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)} /> Labels</label>
+    <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={showContext} onChange={e => setShowContext(e.target.checked)} /> Show contextual paths</label>
     <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter thinking domains">
       <button type="button" onClick={() => setLayer("all")} aria-pressed={layer === "all"} className={"rounded border px-3 py-1.5 text-xs " + (layer === "all" ? "border-amber text-amber" : "border-line text-fg-muted")}>All patterns</button>
       {groups.filter(x => Object.values(result.details).some(d => d.layer === x.id)).map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
     </div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
       <div className="ms-report-graph min-w-0">
-        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} showLabels={showLabels} />
+        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} />
         <div className="ms-report-graph-print-index" aria-label="Full thinking graph node labels">
           {result.graph.nodes.filter(n => n.id !== root).map(n => <div key={n.id}>
             <span className="min-w-0">{result.details[n.id]?.label ?? n.label}</span>
@@ -78,16 +76,16 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
       <section className="min-w-0 rounded border border-line bg-panel p-4" aria-live="polite">
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber"><Network className="h-4 w-4" /> {detail.layer === "root" ? "Core overview" : detail.layer}</div>
         <h3 className="mt-2 text-lg font-semibold">{detail.label}</h3>
-        {detail.layer !== "root" && <p className="mt-3 text-sm leading-6 text-fg-muted">{detail.interpretation}</p>}
+        <p className="mt-3 text-sm leading-6 text-fg-muted">{detail.interpretation}</p>
         {detail.layer !== "root" && <p className="mt-3 text-xs text-fg-dim">{detail.evidenceCount} distinct excerpts · {detail.sourceCount} sources{detail.confidence !== null && ` · Model confidence ${detail.confidence}/100 (not personality certainty)`}</p>}
         {detail.citations.length > 0 && <div className="mt-4 space-y-3">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Evidence</div>
+          <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Why this node exists</div>
           {detail.citations.map((c, i) => <div key={c.key + i} className="break-words border-l-2 border-amber/50 pl-3 text-xs leading-5">
             <p className="ms-report-evidence-text text-fg-muted">“{readableReportEvidence(c.excerpt)}”</p>
             {c.url?.startsWith("https://") ? <a className="mt-1 inline-block break-all text-amber underline" target="_blank" rel="noreferrer" href={c.url}>{c.source}</a> : <p className="mt-1 text-fg-dim">{c.source}</p>}
           </div>)}
         </div>}
-        {!!selectedLinks.length && <div className="mt-5 space-y-2"><h4 className="text-xs font-semibold text-amber">Connected evidence</h4>{selectedLinks.map(link => <button key={link.edgeId} type="button" onClick={() => { setLayer("all"); setSelection(link.id); }} className="block w-full border border-line p-2 text-left text-xs"><strong>{result.details[link.id]?.label}</strong><span className="mt-1 block text-fg-muted">{link.kind === "same_excerpt" ? "Same cited passage" : "Different passage in the same document"}</span></button>)}</div>}
+        {!!selectedLinks.length && <div className="mt-5 space-y-2"><h4 className="text-xs font-semibold text-amber">Connected evidence</h4>{selectedLinks.map(link => <button key={link.edgeId} type="button" onClick={() => { setLayer("all"); setSelection(link.id); }} className="block w-full border border-line p-2 text-left text-xs"><strong>{result.details[link.id]?.label}</strong><span className="mt-1 block text-fg-muted">{link.kind === "same_excerpt" ? "Same cited passage" : "Different passage in the same document"}</span><span className="mt-1 block">{result.details[link.id]?.citations[0]?.excerpt}</span></button>)}</div>}
         {detail.whatWouldChange && <p className="mt-3 text-xs text-fg-muted">What could change this interpretation: {detail.whatWouldChange}</p>}
         {false && selected === root && result.unknowns.length > 0 && <div className="mt-5">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Questions that unlock deeper understanding</div>
@@ -97,12 +95,12 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
       </section>
     </div>
     {expanded && <section className="ms-intel-graph-details mt-7 border-t border-line pt-5" aria-label="Every thinking graph node and cited rationale">
-      <h3 className="mb-2 text-lg font-medium">Node evidence</h3>
-      <p className="mb-4 text-xs leading-5 text-fg-muted">Select a node above or open the evidence below.</p>
+      <h3 className="mb-2 text-lg font-medium">Complete node-by-node reasoning and evidence</h3>
+      <p className="mb-4 text-xs leading-5 text-fg-muted">All available node details and source citations are included. Links show common evidence, not proven causation.</p>
       <div className="space-y-4">{result.graph.nodes.filter(node => node.id !== root).map(node => {
         const entry = result.details[node.id];
         if (!entry) return null;
-        return <details key={node.id} className="rounded border border-line p-3"><summary className="cursor-pointer text-sm">{node.label} · {entry.evidenceCount} excerpts</summary>
+        return <article key={node.id} className="rounded border border-line p-3">
           <div className="text-[10px] font-mono uppercase text-amber">{entry.layer} · {entry.evidenceCount} cited passages · {entry.sourceCount} sources</div>
           <h4 className="mt-1 text-sm font-semibold">{entry.label}</h4>
           <p className="mt-2 text-sm leading-5 text-fg-muted">{entry.interpretation}</p>
@@ -112,11 +110,11 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
             {citation.url?.startsWith("https://") ? <a href={citation.url} target="_blank" rel="noreferrer" className="break-all text-amber underline">{citation.source}</a> : <span className="text-fg-dim">{citation.source}</span>}
           </div>)}
           {entry.whatWouldChange && <p className="mt-2 text-xs text-fg-muted">Could change this interpretation: {entry.whatWouldChange}</p>}
-        </details>;
+        </article>;
       })}</div>
     </section>}
-    {model.friction.some(x => x.claim.evidence.length > 0) && <details className="mt-5 border-t border-line pt-4">
-      <summary className="cursor-pointer font-medium">Workplace scenarios</summary>
+    {model.friction.some(x => x.claim.evidence.length > 0) && <div className="mt-5 border-t border-line pt-4">
+      <h3 className="font-medium">Situational friction to test</h3>
       <p className="mt-1 text-xs text-fg-muted">Conditional workplace examples based on communication samples. Not emotional triggers, diagnoses or predictions about personal life.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">{model.friction.filter(x => x.claim.evidence.length > 0).slice(0, expanded ? undefined : 3).map(item => <article key={item.label} className="rounded border border-line p-3 text-xs">
         <div className="font-medium text-amber">{item.label}</div>
@@ -125,6 +123,6 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
         <p className="mt-2 text-fg">Better approach: {item.alternative}</p>
         <p className="mt-3 font-mono text-[10px] text-fg-dim">{item.claim.evidence.length} observed signal(s) · needs real-world validation</p>
       </article>)}</div>
-    </details>}
+    </div>}
   </Panel>;
 }
