@@ -1,8 +1,7 @@
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
 import { thinkingStyleFindings } from "@/lib/mindprint/thinking-style-evidence";
-import { eligibleEvidence } from "@/lib/mindprint/facts-only";
-import { extractEvidence } from "@/lib/mindprint/extract";
+import { withRecoveredEvidence } from "@/lib/mindprint/extract";
 import { readableReportIndicator } from "@/lib/mindprint/report-evidence-display";
 
 /**
@@ -14,7 +13,7 @@ export function ThinkingWhySourceReport({ mp, model, compact = false }: {
   mp: Mindprint; model: Model; compact?: boolean;
 }) {
   const findings = thinkingStyleFindings(mp, model, compact ? 5 : 10);
-  const facts = eligibleEvidence(mp, extractEvidence(mp.sources)).filter(e => e.signals.includes("fact.professional")).slice(0, compact ? 5 : 12);
+  const facts = withRecoveredEvidence(mp).evidence.filter(e => e.signals.includes("fact.professional")).slice(0, compact ? 5 : 12);
   if (!findings.length && !facts.length) return null;
   return <section id="mp-report-style" className="ms-report-section" aria-label="Thinking style, why and source">
     <header className="mb-5 border-b border-line-strong pb-3">
