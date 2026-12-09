@@ -76,16 +76,14 @@ export function whyEngine(m: Model, mp: Mindprint, aboutMe: string) {
   const whyThem: WhyClaim[] = m.priorities.slice(0, 3).map((p) => ({ text: `${mp.subject.name} repeatedly signals ${p.label.toLowerCase()} (${p.confidence.label}).`, evidence: p.evidence.slice(0, 3) }));
   const overlaps = m.attention.terms.filter((t) => aboutWords.has(t.term));
   const whyMe: WhyClaim[] = [];
-  if (!aboutMe.trim()) whyMe.push({ text: "Add your About Me / Company context in Settings to generate two-sided fit.", evidence: [] });
   for (const o of overlaps.slice(0, 3)) whyMe.push({ text: `Your context mentions "${o.term}", a recurring theme in their content (${o.count} mentions).`, evidence: mp.evidence.filter((e) => e.rawExcerpt.toLowerCase().includes(o.term)).slice(0, 3) });
   if (/\d/.test(aboutMe) && lean(m, "mode") > 55) whyMe.push({ text: "Your context includes quantified results, which matches their evidence-first framing.", evidence: m.spectrum[3].claim.evidence.slice(0, 3) });
   if (/pilot/i.test(aboutMe) && m.proof.find((p) => p.key === "proof.pilot")?.strength) whyMe.push({ text: "You reference a pilot; they publicly favor pilots before scaling.", evidence: m.proof.find((p) => p.key === "proof.pilot")!.claim.evidence.slice(0, 3) });
   if (/api|integrat/i.test(aboutMe) && m.thinking.find((t) => t.key === "think.systems")?.strength) whyMe.push({ text: "Your integration story maps to their systems and implementation concerns.", evidence: m.thinking.find((t) => t.key === "think.systems")!.claim.evidence.slice(0, 3) });
-  if (aboutMe.trim() && whyMe.length === 0) whyMe.push({ text: "No clear overlap found between your context and their observable priorities. Consider sharpening your context.", evidence: [] });
   const whyNow: WhyClaim[] = m.timing.map((t) => ({ text: `${t.label}: ${t.statement}`, evidence: t.evidence.slice(0, 3) }));
-  const recent = mp.evidence.filter((e) => e.recencyWeight > 0.9);
+  // Only dated content (posts, meetings) shows current focus. Web pages carry capture dates.
+  const recent = mp.evidence.filter((e) => e.recencyWeight > 0.9 && /^(?:linkedin_post|x_post|meeting_transcript|meeting_notes)$/.test(e.sourceType));
   if (recent.length) whyNow.push({ text: `${recent.length} signals from the last ~8 weeks — their current focus is visible.`, evidence: recent.slice(0, 3) });
-  if (!whyNow.length) whyNow.push({ text: "No observable timing signal. Don't manufacture urgency.", evidence: [] });
   return { whyThem, whyMe, whyNow };
 }
 

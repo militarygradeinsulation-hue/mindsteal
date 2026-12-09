@@ -143,3 +143,18 @@ export function weakSourceAccepted(source: SourceDocument, mp?: Mindprint): bool
   if (!WEAK_ATTRIBUTION.test(source.name)) return true;
   return !!mp && identityFor(mp).confirmed.has(source.id);
 }
+
+/**
+ * Scan-time namesake filter for name-in-URL pages, before AI synthesis.
+ * With a known employer, drop pages whose headline names only other employers and never
+ * mention it. With no employer, keep them: the report's IdentityPicker lets the owner choose.
+ */
+export function namesakeWeakPages(name: string, company: string, pages: { url: string; text: string }[]): Set<string> {
+  const drop = new Set<string>();
+  const orgs = usableCompany(company) ? companyAliases(company) : [];
+  const heads = pages.map(p => ({ url: p.url, text: p.text, c: headlineCandidates(name, p.text.slice(0, 6000))[0] }));
+  if (orgs.length) {
+    for (const h of heads) if (h.c && !orgs.some(o => has(h.text, o))) drop.add(h.url);
+  }
+  return drop;
+}

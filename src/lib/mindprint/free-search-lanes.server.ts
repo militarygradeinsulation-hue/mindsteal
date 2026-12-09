@@ -1,6 +1,7 @@
 import type { PublicResearchHit } from "./public-research-provider.server";
 import { nameVariants } from "./identity-resolution";
 import { companyAliases, usableCompany } from "./research-attribution";
+import { linkedInProfileSlug } from "./public-source-discovery";
 
 /**
  * Keyless discovery lanes. They cost no API credits and cover channels the paid
@@ -58,6 +59,40 @@ export function parseDuckDuckGoHtml(html: string): PublicResearchHit[] {
   return hits;
 }
 
+/** Bing HTML results page parser. Exported for tests. */
+export function parseBingHtml(html: string): PublicResearchHit[] {
+  const hits: PublicResearchHit[] = [];
+  for (const block of html.split(/<li class="b_algo"/i).slice(1)) {
+    const a = /<h2[^>]*>\s*<a[^>]+href="(https:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    if (!a) continue;
+    const p = /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block);
+    hits.push({ url: decode(a[1]!), title: decode(clip(a[2], 170)), description: decode(clip(p?.[1])) });
+  }
+  return hits;
+}
+
+async function webSearch(f: Fetcher, q: string): Promise<PublicResearchHit[]> {
+  const ddg = await get(f, "https://html.duckduckgo.com/html/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "q=" + encodeURIComponent(q) });
+  const ddgHits = ddg ? parseDuckDuckGoHtml(await ddg.text().catch(() => "")) : [];
+  if (ddgHits.length) return ddgHits;
+  const bing = await get(f, "https://www.bing.com/search?setlang=en&q=" + encodeURIComponent(q));
+  return bing ? parseBingHtml(await bing.text().catch(() => "")) : [];
+}
+
+/**
+ * Free exact-profile lookup. The indexed LinkedIn title ("Name - Role - Company | LinkedIn")
+ * is the cheapest identity anchor there is; without it, common names merge namesakes.
+ * Regional hosts (au.linkedin.com) are normalized to the canonical profile URL.
+ */
+export async function freeExactLinkedInListing(slug: string, fetcher: Fetcher = fetch): Promise<PublicResearchHit | null> {
+  if (!/^[a-z0-9][a-z0-9._-]{2,100}$/i.test(slug)) return null;
+  for (const q of [`"linkedin.com/in/${slug}"`, `site:linkedin.com/in/${slug}`]) {
+    const hit = (await webSearch(fetcher, q).catch(() => [])).find(h => linkedInProfileSlug(h.url) === slug.toLowerCase());
+    if (hit?.title) return { ...hit, url: `https://www.linkedin.com/in/${slug.toLowerCase()}` };
+  }
+  return null;
+}
+
 export function freeLaneQueries(name: string, company: string): string[] {
   const p = `"${name.replace(/"/g, "")}"`;
   const org = usableCompany(company) ? ` "${company.replace(/"/g, "")}"` : "";
@@ -72,13 +107,12 @@ export function freeLaneQueries(name: string, company: string): string[] {
 
 async function duckduckgo(f: Fetcher, name: string, company: string): Promise<FreeLaneHit[]> {
   const out: FreeLaneHit[] = [];
-  // Sequential and capped: DuckDuckGo throttles bursts.
+  // Sequential and capped: both engines throttle bursts. Stop after two empty pages.
+  let empty = 0;
   for (const q of freeLaneQueries(name, company)) {
-    const res = await get(f, "https://html.duckduckgo.com/html/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "q=" + encodeURIComponent(q) });
-    if (!res) break;
-    const html = await res.text().catch(() => "");
-    if (/anomaly|challenge-form/i.test(html.slice(0, 4000)) && !/result__a/.test(html)) break;
-    for (const h of parseDuckDuckGoHtml(html).slice(0, 10)) out.push({ ...h, lane: "duckduckgo" });
+    const hits = await webSearch(f, q).catch(() => []);
+    if (!hits.length && ++empty >= 2) break;
+    for (const h of hits.slice(0, 10)) out.push({ ...h, lane: "duckduckgo" });
   }
   return out;
 }

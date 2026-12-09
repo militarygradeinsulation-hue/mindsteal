@@ -524,7 +524,7 @@ function Strategy({ mp, m }: { mp: Mindprint; m: Model }) {
 function Why({ mp, m }: { mp: Mindprint; m: Model }) {
   const about = useStore((s) => s.settings.aboutMe);
   const w = whyEngine(m, mp, mp.aboutMe ?? about);
-  const col = (title: string, items: { text: string; evidence: Mindprint["evidence"] }[]) => (
+  const col = (title: string, items: { text: string; evidence: Mindprint["evidence"] }[]) => !items.length ? null : (
     <Panel title={title}>
       <div className="space-y-4">{items.map((i) => (
         <div key={i.text}><p className="text-sm">{i.text}</p>
@@ -533,6 +533,7 @@ function Why({ mp, m }: { mp: Mindprint; m: Model }) {
       ))}</div>
     </Panel>
   );
+  if (!w.whyThem.length && !w.whyMe.length && !w.whyNow.length) return null;
   return <div className="grid gap-4 lg:grid-cols-3">{col("Why Them", w.whyThem)}{col("Why Me", w.whyMe)}{col("Why Now", w.whyNow)}</div>;
 }
 

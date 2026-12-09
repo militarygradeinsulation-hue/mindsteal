@@ -22,7 +22,7 @@ export function linkedInProfileSlug(value: string): string | null {
   try {
     const u = new URL(/^https?:\/\//i.test(value.trim()) ? value.trim() : "https://" + value.trim());
     if (!["https:", "http:"].includes(u.protocol) ||
-        !["linkedin.com", "www.linkedin.com"].includes(u.hostname.toLowerCase()) ||
+        !/^(?:www\.|[a-z]{2}\.)?linkedin\.com$/.test(u.hostname.toLowerCase()) ||
         u.username || u.password || u.port) return null;
     const m = /^\/in\/([a-z0-9][a-z0-9._-]{2,100})\/?$/i.exec(u.pathname);
     return m ? m[1].toLowerCase() : null;

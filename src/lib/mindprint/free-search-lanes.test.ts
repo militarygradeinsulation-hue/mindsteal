@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeDiscovery, mentionsPerson, parseDuckDuckGoHtml } from "./free-search-lanes.server";
+import { freeDiscovery, freeExactLinkedInListing, mentionsPerson, parseBingHtml, parseDuckDuckGoHtml } from "./free-search-lanes.server";
 
 const DDG = `<div class="result results_links"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc&rut=x">Nick Hunter on AI platforms</a><a class="result__snippet" href="#">Nick Hunter of Rise Growth Partners explains</a></div>`;
 
@@ -34,5 +34,18 @@ describe("free search lanes", () => {
   });
   it("never throws when every lane fails", async () => {
     expect(await freeDiscovery("Nick Hunter", "", (async () => { throw new Error("down"); }) as typeof fetch)).toEqual([]);
+  });
+
+  it("parses Bing results", () => {
+    const html = `<li class="b_algo"><h2><a href="https://au.linkedin.com/in/nicholashunter47">Nick Hunter - Rise Growth Partners | LinkedIn</a></h2><div><p>VP Platform Solutions &amp; AI</p></div></li>`;
+    expect(parseBingHtml(html)[0]).toMatchObject({ url: "https://au.linkedin.com/in/nicholashunter47", description: "VP Platform Solutions & AI" });
+  });
+  it("finds the exact LinkedIn listing for free and normalizes the host", async () => {
+    const f = (async (input: RequestInfo | URL) => String(input).includes("duckduckgo")
+      ? new Response(`<div class="result"><a class="result__a" href="https://au.linkedin.com/in/nicholashunter47">Nick Hunter - VP Platform Solutions &amp; AI - Rise Growth Partners | LinkedIn</a></div>`, { status: 200 })
+      : new Response("", { status: 404 })) as typeof fetch;
+    const hit = await freeExactLinkedInListing("nicholashunter47", f);
+    expect(hit?.url).toBe("https://www.linkedin.com/in/nicholashunter47");
+    expect(hit?.title).toMatch(/Rise Growth Partners/);
   });
 });

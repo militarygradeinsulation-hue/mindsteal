@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Mindprint, SourceDocument } from "./types";
-import { headlineCandidates, resolveIdentity } from "./identity-resolution";
+import { headlineCandidates, namesakeWeakPages, resolveIdentity } from "./identity-resolution";
+import { linkedInProfileSlug } from "./public-source-discovery";
 import { factsOnlyMindprint } from "./facts-only";
 
 const EQUILAR = "Search for an Executive ## Trusted by Featured Profile # Nick Hunter Vice President, Platform Solutions & AI at Rise Growth Partners ### Nick Hunter 's Executive Work History. Nick Hunter is the Director of Technology at Composition Wealth, where he leads the firm's technological advancements and digital infrastructure development. Nick ensures that both internal and client-facing technologies are cutting-edge, secure, and efficient. He and his team were responsible for ensuring that all applications were integrated and aligned with the company's business objectives.";
@@ -46,5 +47,17 @@ describe("identity resolution", () => {
     const r = resolveIdentity(mp("", [preview]));
     expect(r.confirmed.has("b")).toBe(true);
     expect(r.rejected.has("a")).toBe(true);
+  });
+
+  it("drops namesake directory pages at scan time when the employer is known", () => {
+    const drop = namesakeWeakPages("Nick Hunter", "Rise Growth Partners", [{ url: "e", text: EQUILAR }, { url: "v", text: VILLAGE }]);
+    expect([...drop]).toEqual(["v"]);
+    expect(namesakeWeakPages("Nick Hunter", "", [{ url: "e", text: EQUILAR }, { url: "v", text: VILLAGE }]).size).toBe(0);
+  });
+
+  it("reads regional LinkedIn hosts as the same profile", () => {
+    expect(linkedInProfileSlug("https://au.linkedin.com/in/nicholashunter47")).toBe("nicholashunter47");
+    expect(linkedInProfileSlug("https://evil.com/in/nicholashunter47")).toBeNull();
+    expect(linkedInProfileSlug("https://xx.evil.linkedin.com.attacker.io/in/a1b2c")).toBeNull();
   });
 });

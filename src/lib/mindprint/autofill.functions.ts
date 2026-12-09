@@ -308,6 +308,12 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     let exactIdentityHit: Hit | null = slug
       ? footprint.hits.find(hit => linkedInProfileSlug(hit.url) === slug) ?? null
       : null;
+    // Free identity anchor: the indexed LinkedIn title from a keyless web search.
+    // It supplies the real employer before any paid rescue or broad research.
+    if (slug && !exactIdentityHit && process.env.NODE_ENV !== "test" && process.env.MINDPRINT_FREE_LANES !== "off") {
+      const { freeExactLinkedInListing } = await import("./free-search-lanes.server");
+      exactIdentityHit = await freeExactLinkedInListing(slug).catch(() => null);
+    }
     let identityName = suppliedName ||
       exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown || exactIdentityHit?.description) ||
       exactProfileName(directProfile?.title, directProfile?.markdown) || "";
@@ -506,6 +512,15 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           inaccessible: triage.inaccessible + recovered.inaccessible,
           searchExcerpts: accepted.filter(doc => doc.evidenceClass === "search_excerpt").length,
         };
+      }
+    }
+    // Name-in-URL directory pages about namesakes must not reach synthesis.
+    {
+      const { namesakeWeakPages } = await import("./identity-resolution");
+      const drop = namesakeWeakPages(searchName, company, triage.accepted.filter(d => d.attribution === "name_and_url"));
+      if (drop.size) {
+        const accepted = triage.accepted.filter(d => !drop.has(d.url));
+        triage = { ...triage, accepted, autoAdded: accepted.length, excluded: triage.excluded + drop.size };
       }
     }
     const candidates: SearchCandidate[] = triage.review
