@@ -18,6 +18,7 @@ import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { MeetingBrief } from "@/components/mp/brief";
 import { QuickReportBody } from "@/components/mp/quick-report";
+import { ResearchGraphPanel } from "@/components/mp/research-graph-panel";
 import { ThinkingWhySourceReport } from "@/components/mp/thinking-why-source-report";
 import { ReportAssistant } from "@/components/mp/report-assistant";
 import { ShareToLinkedIn } from "@/components/mp/linkedin-actions";
@@ -548,6 +549,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
 
           {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div></> : <>
           {!!(m.synthesis.length) && <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Documented professional work" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>}
+          {!!mp.researchGraph?.facts.length && <div id="mp-report-verified-research"><ResearchGraphPanel graph={mp.researchGraph} expanded /></div>}
           {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></section>}
 
 
