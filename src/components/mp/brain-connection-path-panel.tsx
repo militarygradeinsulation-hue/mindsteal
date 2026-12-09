@@ -66,7 +66,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
   }), [neural, includeContext]);
   const visiblePatterns = neural.profile.nodes.filter(n =>
     n.id !== rootId && (category === "All patterns" || n.category === category) &&
-    (!query.trim() || (n.fullTitle + " " + n.description + " " + n.category)
+    (!query.trim() || (n.label + " " + n.fullTitle + " " + n.description + " " + n.category)
       .toLowerCase().includes(query.toLowerCase().trim())));
   const sourceIndex = useMemo(() => {
     const unique = new Map<string, { url: string; source: string; appearances: number }>();
