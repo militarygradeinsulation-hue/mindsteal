@@ -4,7 +4,7 @@ import { ArrowUp, BookOpen, ChevronDown, Search, X } from "lucide-react";
 /** Navigate long web reports without changing print pagination, analytics,
  * protected report access, or any of the saved research evidence. */
 export type ReportSectionLink = { id: string; title: string; group: "Overview" | "Forensics" | "Architecture" | "Strategy" | "Evidence" };
-export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: boolean, hasEvidence: boolean): ReportSectionLink[] => {
+export const reportSectionLinks = (_intel: boolean, quick: boolean, hasDossier: boolean, hasEvidence: boolean): ReportSectionLink[] => {
   if (quick) return [
     { id: "mp-report-cover", title: "Cover & subject", group: "Overview" },
     { id: "mp-report-method", title: "Methodology", group: "Overview" },
@@ -19,7 +19,8 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     { id: "mp-report-snapshot", title: "Executive snapshot", group: "Overview" },
     ...(hasDossier ? [{ id: "mp-report-dossier", title: "Investigative dossier", group: "Overview" as const }] : []),
     { id: "mp-report-triangulation", title: "Expanded evidence triangulation", group: "Forensics" },
-    { id: "mp-report-brain-paths", title: "3D connection paths", group: "Forensics" },
+    { id: "mp-report-connection-views", title: "Brain and mind map", group: "Forensics" },
+    { id: "mp-report-verified-research", title: "Source-linked research", group: "Evidence" },
     { id: "mp-report-casebook", title: "Forensic casebook", group: "Forensics" },
     { id: "mp-report-decision-lab", title: "Decision & evidence lab", group: "Forensics" },
     ...(hasEvidence ? [{ id: "mp-report-visuals", title: "Evidence visualization", group: "Forensics" as const }] : []),
@@ -33,7 +34,7 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     { id: "mp-report-questions", title: "Questions & objections", group: "Strategy" },
     { id: "mp-report-messages", title: "Message strategy", group: "Strategy" },
     { id: "mp-report-methodology", title: "Confidence & methodology", group: "Evidence" },
-    ...(intel ? [
+    ...[
       { id: "mp-report-language", title: "Language fingerprint", group: "Architecture" as const },
       { id: "mp-report-priorities", title: "Priorities", group: "Architecture" as const },
       { id: "mp-report-friction", title: "Friction & differences", group: "Forensics" as const },
@@ -41,7 +42,7 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
       { id: "mp-report-leadership", title: "Leadership & collaboration", group: "Architecture" as const },
       { id: "mp-report-contradictions", title: "Contradictions & alternatives", group: "Forensics" as const },
       { id: "mp-report-proof", title: "Proof preferences", group: "Evidence" as const },
-    ] : []),
+    ],
     { id: "mp-report-appendix", title: "Evidence appendix", group: "Evidence" },
   ] as ReportSectionLink[];
 };
