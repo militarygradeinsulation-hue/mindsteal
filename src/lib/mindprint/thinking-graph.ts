@@ -49,6 +49,57 @@ function uniqueCitations(items: ThinkingCitation[]) {
   }).slice(0, 12);
 }
 
+/** Canvas labels are presentation only: never change the evidence, IDs or full titles. */
+export function graphDisplayLabel(layer: ThinkingDetail["layer"], label: string, topic?: string): string {
+  const full = (topic || label).trim();
+  const aliases: Record<string, string> = {
+    "client value and project delivery": "Client value",
+    "business development and ownership": "Business ownership",
+    "documented work and responsibilities": "Responsibilities",
+    "professional focus and practices": "Work practices",
+    "documented execution": "Execution",
+    "leadership context": "Leadership style",
+    "professional strategy": "Strategic thinking",
+    "stated professional priorities": "Priorities",
+    "innovation and change": "Innovation",
+    "decision context": "Decisions",
+    "professional learning": "Learning",
+    "published communication": "Communication",
+    "systems and architecture": "Systems thinking",
+    "deliberate / staged": "Deliberate",
+    "expertise / relationship-led": "Expertise/rapport",
+    "strategic": "Strategic thinking",
+    "speed to value": "Speed",
+    "team and talent": "Team development",
+    "risk evaluation": "Risk assessment",
+    "long-horizon positioning": "Long-term strategy",
+    "documented organization": "Organization",
+    "documented technology": "Technology",
+    "documented communication": "Communication",
+    "independent ownership": "Autonomy",
+    "implementation-focused": "Implementation",
+  };
+  const normalized = full.toLowerCase();
+  if (aliases[normalized]) return aliases[normalized];
+  // Decision labels include the question and the supported answer. Prefer the
+  // answer without claiming a stronger trait than the underlying evidence.
+  if (layer === "decisions" && full.includes(": ")) return graphDisplayLabel(layer, full.split(": ").slice(1).join(": "));
+  const words = full.split(/\s+/);
+  if (words.length <= 2 && full.length <= 36) return full;
+  if (full.includes(" ↔ ")) {
+    const axes: Record<string, string> = { "direct ↔ diplomatic": "Directness", "concise ↔ detailed": "Detail level", "conversational ↔ formal": "Register", "story ↔ data": "Presentation", "abstract ↔ concrete": "Specificity", "exploratory ↔ decisive": "Decision stance", "individual ↔ collective": "Perspective" };
+    return axes[normalized] || "Communication";
+  }
+  const domains: Record<ThinkingDetail["layer"], string> = {
+    root: "Thinking Core", thinking: "Thinking style", communication: "Communication",
+    decisions: "Decision style", trust: "Trust", proof: "Proof preference",
+    leadership: "Leadership style", risk: "Risk posture", drivers: "Priorities",
+    friction: "Work context", hypotheses: "Working hypothesis", situations: "Work events",
+    professional: "Documented work"
+  };
+  return domains[layer];
+}
+
 export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   const rootId = "core:" + mp.id;
   const nodes: GraphNode[] = [{ id: rootId, kind: "person", label: "Thinking Core", meetings: 0 }];
@@ -56,7 +107,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   const details: Record<string, ThinkingDetail> = {};
   const selected: ThinkingDetail[] = [];
   const make = (layer: ThinkingLayer, key: string, label: string, interpretation: string,
-                citations: ThinkingCitation[], confidence: number | null, whatWouldChange?: string) => {
+                citations: ThinkingCitation[], confidence: number | null, whatWouldChange?: string, displayTopic?: string) => {
     const found = uniqueCitations(citations);
     if (!found.length || !label.trim()) return;
     const id = layer + ":" + key;
@@ -68,7 +119,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     };
     details[id] = detail;
     selected.push(detail);
-    nodes.push({ id, kind: "theme", label: label.slice(0, 76), meetings: 0 });
+    nodes.push({ id, kind: "theme", label: graphDisplayLabel(layer, label, displayTopic), meetings: 0 });
     edges.push({ id: "root:" + id, a: rootId, b: id, kind: "theme" });
   };
   const fromClaim = (layer: ThinkingLayer, key: string, label: string, c: Claim, interpretation?: string) =>
@@ -81,8 +132,10 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     .forEach(x => fromClaim("thinking", x.key, x.label, x.claim,
       x.claim.evidence[0]?.rawExcerpt || x.label));
   model.spectrum.filter(x => x.claim.evidence.length).slice(0, 7)
-    .forEach(x => fromClaim("communication", x.key, x.claim.label, x.claim,
-      "Communication style: " + x.claim.statement));
+    .forEach(x => make("communication", x.key, x.claim.label,
+      x.claim.evidence[0]?.rawExcerpt || "Communication style: " + x.claim.statement,
+      citationsFromRecords(x.claim.evidence), x.claim.confidence.score, undefined,
+      x.position < 50 ? x.left : x.position > 50 ? x.right : x.claim.label));
   model.leadership.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("leadership", x.key, x.label, x.claim,
       "Leadership signal: " + x.claim.statement));
@@ -232,7 +285,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     const words = text.split(" ");
     const short = words.slice(0, 11).join(" ");
     make("professional", "passage:" + i, short + (words.length > 11 ? "…" : ""),
-      entry.topic + ": " + text, [entry.citation], null);
+      entry.topic + ": " + text, [entry.citation], null, undefined, entry.topic);
   }
   // Use only a bounded number of grounded observations, keeping the graph readable.
   // Add cross-connections only where the same excerpt is cited by both nodes.
