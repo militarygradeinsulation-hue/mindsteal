@@ -41,6 +41,7 @@ describe("facts-only Mindprint presentation", () => {
     const a = source("a","Company biography"), b = source("b","Syndicated biography");
     const result = eligibleEvidence(mp([a,b],[record(a),record(b),record(a)]));
     expect(result).toHaveLength(1);
-    expect(result[0].signals).toEqual(["think.systems"]);
+    // Behavioral families (thinking, decisions) apply; communication style and proof preference need their own voice.
+    expect(result[0].signals).toEqual(["think.systems", "decision.consensus"]);
   });
 });

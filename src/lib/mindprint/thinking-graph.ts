@@ -77,19 +77,19 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   const fromTrait = (layer: ThinkingLayer, key: string, trait: DossierTrait) =>
     make(layer, key, trait.label, trait.explanation, citationsFromDossier(trait.evidence), trait.confidence);
 
-  model.thinking.filter(x => x.claim.evidence.length).slice(0, 9)
+  model.thinking.filter(x => x.claim.evidence.length).slice(0, 14)
     .forEach(x => fromClaim("thinking", x.key, x.label, x.claim,
       x.claim.evidence[0]?.rawExcerpt || x.label));
-  model.spectrum.filter(x => x.claim.evidence.length).slice(0, 7)
+  model.spectrum.filter(x => x.claim.evidence.length).slice(0, 10)
     .forEach(x => fromClaim("communication", x.key, x.claim.label, x.claim,
       "Communication style: " + x.claim.statement));
-  model.leadership.filter(x => x.claim.evidence.length).slice(0, 7)
+  model.leadership.filter(x => x.claim.evidence.length).slice(0, 10)
     .forEach(x => fromClaim("leadership", x.key, x.label, x.claim,
       "Leadership signal: " + x.claim.statement));
   model.risk.filter(x => x.claim.evidence.length).slice(0, 5)
     .forEach(x => fromClaim("risk", x.key, x.label, x.claim, x.description +
       "."));
-  model.proof.filter(x => x.claim.evidence.length).slice(0, 7)
+  model.proof.filter(x => x.claim.evidence.length).slice(0, 10)
     .forEach(x => fromClaim("proof", x.key, x.label, x.claim,
       "Proof-related signal: " + x.claim.statement));
   model.trust.filter(x => x.claim.evidence.length).slice(0, 8)
@@ -99,24 +99,26 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     .slice(0, 6).forEach((x, i) =>
       fromClaim("decisions", String(i) + ":" + x.label, x.label + ": " + x.value, x.claim,
         "Decision style: " + x.claim.statement));
-  model.priorities.filter(x => x.evidence.length).slice(0, 5)
+  model.priorities.filter(x => x.evidence.length).slice(0, 8)
     .forEach(x => fromClaim("drivers", x.key, x.label, x,
       "Expressed priority: " + x.statement));
-  (mp.dossier?.psychology.motivators ?? []).slice(0, 5)
+  (mp.dossier?.psychology.motivators ?? []).slice(0, 8)
     .forEach((x, i) => fromTrait("drivers", "motivation:" + i, x));
-  (mp.dossier?.psychology.decisionStyle ?? []).slice(0, 5)
+  (mp.dossier?.psychology.decisionStyle ?? []).slice(0, 8)
     .forEach((x, i) => fromTrait("decisions", "dossier:" + i, x));
   (mp.dossier?.psychology.pressurePoints ?? []).slice(0, 4)
     .forEach((x, i) => fromTrait("friction", "work-context:" + i, x));
 
   // Deeper professional-priority hypotheses must be supported by independent
   // sources, not a single headline recycled into several AI conclusions.
-  (mp.dossier?.inferences ?? []).filter(f => f.basis !== "direct" && f.claim.trim() &&
+  // Triangulated hypotheses: each needs at least one verified quote (facts-only already
+  // dropped uncited ones). The node label is the claim itself, so the map reads as how they think.
+  (mp.dossier?.inferences ?? []).filter(f => f.claim.trim() &&
     !/health|trauma|diagnos|religion|politic|sex life|family status|ethnic|sexual orientation|vulnerability/i.test(f.category + " " + f.claim))
-    .filter(f => new Set(citationsFromDossier(f.supporting).map(sourceKey)).size >= 2)
-    .slice(0, 6).forEach((f, i) => make("hypotheses", "cited-inference:" + i, f.category,
-      f.claim + (f.reasoning ? " " + f.reasoning : ""),
-      citationsFromDossier(f.supporting), Math.min(65, f.probability), f.wouldChangeIf));
+    .filter(f => citationsFromDossier(f.supporting).length >= 1)
+    .slice(0, 12).forEach((f, i) => make("hypotheses", "cited-inference:" + i, f.claim.length > 70 ? f.category : f.claim,
+      f.claim + (f.reasoning ? " " + f.reasoning : "") + (f.prediction ? " Watch for: " + f.prediction : ""),
+      citationsFromDossier(f.supporting), Math.min(f.basis === "direct" ? 90 : 75, f.probability), f.wouldChangeIf));
   model.timing.filter(c => c.evidence.length).slice(0, 5)
     .forEach(c => fromClaim("situations", c.key, c.label,
       c, c.statement));
@@ -132,7 +134,7 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
       x.interpretation));
   // The model already normalizes cited dossier working-style traits into
   // thinkingInsights; do not duplicate them from the raw dossier.
-  model.thinkingInsights.slice(0, 6)
+  model.thinkingInsights.slice(0, 10)
     .forEach((x, i) => fromTrait("thinking", "triangulated:" + i, x));
   // A compiled profile is not authored speech, but its documented work still
   // belongs in the evidence network. Each node is a different saved passage,
