@@ -70,14 +70,14 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
     edges.push({ id: "root:" + id, a: rootId, b: id, kind: "theme" });
   };
   const fromClaim = (layer: ThinkingLayer, key: string, label: string, c: Claim, interpretation?: string) =>
-    make(layer, key, label, interpretation || c.statement,
+    make(layer, key, label, c.evidence[0]?.rawExcerpt || interpretation || c.statement,
          citationsFromRecords(c.evidence), c.confidence.score);
   const fromTrait = (layer: ThinkingLayer, key: string, trait: DossierTrait) =>
     make(layer, key, trait.label, trait.explanation, citationsFromDossier(trait.evidence), trait.confidence);
 
   model.thinking.filter(x => x.claim.evidence.length).slice(0, 9)
     .forEach(x => fromClaim("thinking", x.key, x.label, x.claim,
-      "Evidence of " + x.label.toLowerCase() + " thinking appears in the cited professional language."));
+      x.claim.evidence[0]?.rawExcerpt || x.label));
   model.spectrum.filter(x => x.claim.evidence.length).slice(0, 7)
     .forEach(x => fromClaim("communication", x.key, x.claim.label, x.claim,
       "Communication style: " + x.claim.statement));

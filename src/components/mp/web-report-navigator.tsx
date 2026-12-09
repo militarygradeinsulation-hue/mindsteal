@@ -55,7 +55,9 @@ export function WebReportNavigator({
   const [query, setQuery] = useState("");
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState("mp-report-cover");
-  const sections = useMemo(() => reportSectionLinks(intel, quick, hasDossier, hasEvidence), [intel, quick, hasDossier, hasEvidence]);
+  const allSections = useMemo(() => [{ id: "mp-report-style", title: "Documented professional patterns", group: "Overview" as const }, ...reportSectionLinks(intel, quick, hasDossier, hasEvidence)], [intel, quick, hasDossier, hasEvidence]);
+  const [sections, setSections] = useState<ReportSectionLink[]>([]);
+  useEffect(() => { const refresh = () => setSections(allSections.filter(s => { const node = document.getElementById(s.id); return !!node && !!node.textContent?.trim(); })); refresh(); const body = document.querySelector(".ms-report-body"); if (!body) return; const observer = new MutationObserver(refresh); observer.observe(body, { childList: true, subtree: true }); return () => observer.disconnect(); }, [allSections]);
   const filtered = sections.filter(item =>
     (item.title + " " + item.group).toLowerCase().includes(query.trim().toLowerCase())
   );

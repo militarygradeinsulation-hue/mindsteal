@@ -12,6 +12,7 @@ export function ThinkingWhySourceReport({ mp, model, compact = false }: {
   mp: Mindprint; model: Model; compact?: boolean;
 }) {
   const findings = thinkingStyleFindings(mp, model, compact ? 5 : 10);
+  if (!findings.length) return null;
   return <section id="mp-report-style" className="ms-report-section" aria-label="Thinking style, why and source">
     <header className="mb-5 border-b border-line-strong pb-3">
       <p className="eyebrow text-amber">Mindprint / Professional patterns</p>

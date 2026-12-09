@@ -1,3 +1,4 @@
+import { isSubstantivePassage } from "./facts-only";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 
@@ -130,10 +131,10 @@ Fill EVERY field you can support from the sources:
 - education: every school/program mentioned. career: every role/employer with years. businesses: companies they founded, own, advise, invest in or sit on boards of, with website URL if present.
 - links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
 - topics: recurring professional themes they talk about.
-- psychology: a professional behavioral read (motivators, working style, decision style, pressure points = what frustrates or stresses them professionally, howToEngage = concrete tips). Each trait: confidence 0-100 reflecting evidence strength, plus 1-3 evidence quotes.
-- mbti: estimate a Myers-Briggs type from observable communication. ALWAYS commit to exactly one letter per axis (never blank) — if evidence is thin, pick the more likely pole with lean 50-60 and low confidence. For each axis give the letter, lean 50-100 (how far toward that letter), confidence 0-100, a plain-English explanation, and 1-3 evidence quotes. Overall confidence should be modest (rarely above 70) because this is a hypothesis, not a test result.
-- inferences: TRIANGULATE. Fill the gaps the sources don't state directly by combining 2+ independent clues (e.g. career path + language + ventures + schools). Produce 8-12 inferences across categories such as: risk appetite, how they evaluate vendors/partners, likely current priorities, likely objections, preferred meeting format, pace/urgency, autonomy vs consensus, status/recognition drivers, learning style, conflict style, how they measure success, what they'd likely say no to, career ambition direction. For each: claim (a concrete statement), probability 5-95 (a calibrated % that it's true — use LOW numbers for weak hunches too; include some below 50), basis (direct = stated, triangulated = combined clues, extrapolated = pattern-based guess), reasoning (plain English: "Because X and Y, and Z, therefore..."), chain (2-5 short logical steps from clue to conclusion), supporting and contradicting verbatim quotes, wouldChangeIf (what evidence would flip it).
-- mindset: a portable "mindset profile" describing how they appear to think, for use by other systems to understand and communicate WITH them (not to impersonate them): coreBeliefs they express, mentalModels/frameworks they use, valuesHierarchy (ordered), vocabulary (signature words/phrases they actually use), communicationRules (how they structure messages), decisionHeuristics, persuadedBy, turnedOffBy.
+- psychology: describe specific documented professional actions, decisions, stated reasons and working practices. Distinguish a third-party description of responsibilities from the person's own words. Every trait requires two independent, relevant, verbatim passages. Explain the actual practice and the context rather than saying a signal exists. Leave any unsupported trait out; do not infer private motivations, emotions, vulnerabilities, trust triggers, buying intent or personality.
+- mbti: leave letters empty and type blank; no forced personality typing.
+- inferences: no quota. Cross-check the subject's exact identity, independent sources, dated actions and expressed reasons. Only report concrete source-supported observations or clearly identified interpretations of documented work; never invent a decision rule or rank. Use empty arrays for unresolved categories and omit extrapolated guesses.
+- mindset: retain only explicitly stated frameworks, working principles and decision criteria; never predict hidden preferences. Leave unsupported arrays empty.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
 
@@ -594,9 +595,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");
       const behavioralText = docs.filter(d => d.evidenceClass !== "search_excerpt").map(d => norm(d.text)).join(" ");
-      const inDoc = (q: string, i: number) => q.trim().length > 12 &&
-        docs[i]?.evidenceClass !== "search_excerpt" && !!docNorm[i]?.includes(norm(q).slice(0, 120));
-      const real = (q: string) => q.trim().length > 12 && behavioralText.includes(norm(q).slice(0, 120));
+      const inDoc = (q: string, i: number) => isSubstantivePassage(q) &&
+        docs[i]?.evidenceClass !== "search_excerpt" && !!docNorm[i]?.includes(norm(q));
+      const real = (q: string) => isSubstantivePassage(q) && behavioralText.includes(norm(q));
       const urlOf = (i: number) => docs[i]?.url ?? "";
       // Verify each quote against its cited source, falling back to any retrieved source.
       const cite = (ev: { text: string; source: number }[]): Cited[] => ev.flatMap((e) => {
@@ -604,7 +605,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         const j = docNorm.findIndex((_, k) => inDoc(e.text, k));
         return j >= 0 ? [{ text: e.text, sourceUrl: urlOf(j) }] : [];
       });
-      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) }));
+      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => new Set(t.evidence.map(e => e.sourceUrl)).size >= 2 && new Set(t.evidence.map(e => norm(e.text))).size >= 2);
       const knownUrls = new Set(docs.map((d) => d.url));
       const linkOk = (u: string) => !!u && (knownUrls.has(u) || allText.includes(norm(u).slice(0, 60)) || docs.some((d) => d.text.includes(u)));
 

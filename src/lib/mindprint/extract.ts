@@ -1,3 +1,4 @@
+import { isSubstantivePassage, isIdentityBoundSource } from "./facts-only";
 // Deterministic signal extraction. Placeholder for an AI extraction service:
 // same input/output contract (SourceDocument[] -> EvidenceRecord[]).
 
@@ -71,11 +72,12 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // A provider's normalized career/education record and a search-result
     // snippet are valuable factual material, but they are not direct observed
     // professional communication and must not become behavioral evidence.
-    if (src.type === "linkedin_connector" ||
+    if (!isIdentityBoundSource(src) || src.type === "linkedin_connector" ||
         isResearchSearchPreview(src) ||
         src.observationType === "inferred") continue;
     const sentences = splitSentences(src.text);
     for (const sentence of sentences) {
+      if (!isSubstantivePassage(sentence)) continue;
       const hits = RULES.filter((r) => r.re.test(sentence));
       if (!hits.length) continue;
       const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));

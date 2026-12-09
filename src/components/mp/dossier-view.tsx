@@ -87,11 +87,11 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
   const p = d.psychology; const m = d.mindset; const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <div className="space-y-6">
-      <Panel eyebrow="Investigator's read" title="Who this person appears to be">
-        <p className="text-[15px] leading-relaxed">{d.summary || "Not enough public information for a summary."}</p>
+      {!!(d.summary || d.location || d.topics.length) && <Panel eyebrow="Investigator's read" title="Documented background">
+        <p className="text-[15px] leading-relaxed">{d.summary}</p>
         <div className="mt-3 font-mono text-[11px] text-fg-dim">{d.location && <>{d.location} · </>}{d.searchedPages} public pages examined · {d.generatedAt.slice(0, 10)}</div>
         {!!d.topics.length && <div className="mt-3 flex flex-wrap gap-1.5">{d.topics.map((t) => <span key={t} className="rounded-sm border border-line px-2 py-0.5 text-xs text-fg-muted">{t}</span>)}</div>}
-      </Panel>
+      </Panel>}
 
       {d.mbti && (
         <Panel eyebrow="Myers-Briggs estimate · Hypothesis" title={<span className="flex items-center gap-3"><span className="font-mono text-3xl tracking-[0.2em] text-amber">{d.mbti.type}</span><ConfidenceBadge score={d.mbti.confidence} /></span>}>
@@ -151,7 +151,7 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
         </Panel>
       )}
 
-      <Panel eyebrow="Professional psychology · Evidence-backed hypotheses" title="How they appear to think and operate">
+      {!!(p.overview || p.motivators.length || p.workingStyle.length || p.decisionStyle.length || p.pressurePoints.length || p.howToEngage.length) && <Panel eyebrow="Source-linked interpretations" title="How they appear to think and operate">
         {p.overview && <p className="mb-5 text-[15px] leading-relaxed">{p.overview}</p>}
         <div className="grid gap-6 xl:grid-cols-2">
           <Traits title="Motivators" items={p.motivators} />
@@ -160,7 +160,7 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
           <Traits title="Pressure points" items={p.pressurePoints} />
         </div>
         {!!p.howToEngage.length && <div className="mt-6"><div className="eyebrow mb-2 text-amber">How to engage them</div><ul className="list-disc space-y-1 pl-5 text-sm">{p.howToEngage.map((h) => <li key={h}>{h}</li>)}</ul></div>}
-      </Panel>
+      </Panel>}
 
       {d.sources.length > 0 && <Panel eyebrow="Appendix" title={`Public sources (${d.sources.length})`}>
         <ul className="grid gap-1 md:grid-cols-2">{d.sources.map((s) => <li key={s.url} className="flex min-w-0 text-xs"><a href={s.url} target="_blank" rel="noreferrer" className="w-0 min-w-0 flex-1 truncate text-fg-muted hover:text-amber">{s.title}</a><span className="shrink-0 text-fg-dim">&nbsp;· {host(s.url)}</span></li>)}</ul>
