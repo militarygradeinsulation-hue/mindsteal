@@ -66,7 +66,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
   }), [neural, includeContext]);
   const visiblePatterns = neural.profile.nodes.filter(n =>
     n.id !== rootId && (category === "All patterns" || n.category === category) &&
-    (!query.trim() || (n.fullTitle + " " + n.description + " " + n.category)
+    (!query.trim() || (n.label + " " + n.fullTitle + " " + n.description + " " + n.category)
       .toLowerCase().includes(query.toLowerCase().trim())));
   const sourceIndex = useMemo(() => {
     const unique = new Map<string, { url: string; source: string; appearances: number }>();
@@ -139,7 +139,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
                 <p className="mb-3 text-sm">3D rendering is unavailable on this device. The source-backed pattern list remains interactive below.</p>
                 {visiblePatterns.map(n =>
                   <button className="mb-2 block w-full border border-white/20 px-3 py-2 text-left text-sm hover:border-amber" key={n.id}
-                    onClick={() => setSelectedId(n.id)}>{n.fullTitle}</button>)}
+                    onClick={() => setSelectedId(n.id)} title={n.fullTitle}>{n.label}</button>)}
               </div>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 px-3 py-2 text-[11px] text-zinc-400">
@@ -179,9 +179,9 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
               {links.map(link => <div key={link.edgeId} className="border border-line px-3 py-2 text-left text-xs">
                 <button type="button" onClick={() => openPattern(link.id)} className="block w-full text-left hover:text-amber">
                   <span className="mb-1 block font-mono text-[10px] uppercase text-amber">{link.kind === "same_excerpt" ? "Solid / same quoted passage" : "Dashed / same source document"}</span>
-                  <strong className="block text-fg">{neural.evidence.details[link.id]?.label || "Connected pattern"}</strong>
+                  <strong className="block text-fg">{neural.profile.nodes.find(n => n.id === link.id)?.label || "Connected pattern"}</strong>
                 </button>
-                {link.kind === "same_excerpt"
+                <details className="mt-1"><summary className="cursor-pointer text-fg-muted">Connection evidence</summary>{link.kind === "same_excerpt"
                   ? <span className="mt-1 block text-fg-muted">Both patterns cite: “{readableReportEvidence(link.shared[0] || "").slice(0, 180)}”</span>
                   : <div className="mt-1 space-y-2 text-fg-muted">
                     <p>Related passages from the same document:</p>
@@ -196,7 +196,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
                         <a href={url} target="_blank" rel="noreferrer noopener" className="block break-all text-amber underline">Open the shared source document</a>
                       </div>;
                     })}
-                  </div>}
+                  </div>}</details>
               </div>)}
             </div>
           </div>}
@@ -240,8 +240,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
             {visiblePatterns.map(n => <button key={n.id} type="button" onClick={() => openPattern(n.id)}
               className={"block w-full border px-3 py-2 text-left text-xs hover:border-amber/70 " + (selected.id === n.id ? "border-amber bg-amber/5" : "border-line")}>
               <span className="block font-mono text-[10px] uppercase text-amber">{n.category} · {n.citations} cited excerpts · {n.connections.length} paths</span>
-              <strong className="mt-1 block text-fg">{n.fullTitle}</strong>
-              <span className="mt-1 block line-clamp-2 text-fg-muted">{n.description}</span>
+              <strong className="mt-1 block text-fg" title={n.fullTitle}>{n.label}</strong>
             </button>)}
             {!visiblePatterns.length && <p className="text-xs text-fg-dim">No observed patterns match the current filter. Clear the search or add more verified sources.</p>}
           </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildModel } from "./model";
-import { buildThinkingGraph } from "./thinking-graph";
+import { buildThinkingGraph, graphDisplayLabel } from "./thinking-graph";
+import { buildNeuralPathData } from "./brain-network/from-thinking-graph";
 import type { EvidenceRecord, Mindprint } from "./types";
 
 function subject(evidence: EvidenceRecord[] = []): Mindprint {
@@ -51,6 +52,23 @@ describe("Thinking Core Graph", () => {
       e.kind === "explicit" &&
       [e.a, e.b].includes("trust:trust.expertise") &&
       [e.a, e.b].includes(analytic.id))).toBe(false);
+  });
+  it("keeps short node labels in both views without removing any selected-node evidence", () => {
+    const quote = "I ask for evidence and the cost before deciding.";
+    const p = subject([record("e1", ["think.analytical", "trust.evidence"], quote)]);
+    const model = buildModel(p);
+    const graph = buildThinkingGraph(p, model);
+    const brain = buildNeuralPathData(p, model);
+    expect(graphDisplayLabel("professional", quote, "Client value and project delivery")).toBe("Client value");
+    expect(graphDisplayLabel("thinking", "Strategic thinking")).toBe("Strategic thinking");
+    expect(graphDisplayLabel("decisions", "Risk posture: Risk-managed")).toBe("Risk-managed");
+    expect(graph.graph.nodes.every(n => n.label.split(/\s+/).length <= 2)).toBe(true);
+    for (const n of brain.profile.nodes.filter(n => n.id !== "core:" + p.id)) {
+      expect(n.label).toBe(graph.graph.nodes.find(x => x.id === n.id)?.label);
+      expect(n.fullTitle).toBe(graph.details[n.id].label);
+      expect(brain.evidence.details[n.id].citations).toEqual(graph.details[n.id].citations);
+      expect(n.description).toBe(graph.details[n.id].interpretation);
+    }
   });
   it("does not show unsupported psychological claims, even when text is present", () => {
     const p = subject();
