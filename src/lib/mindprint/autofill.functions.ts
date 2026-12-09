@@ -24,7 +24,7 @@ import {
   type PublicResearchHit as Hit, type PublicResearchProviderState,
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, usableCompany, type ResearchDocument } from "./research-attribution";
-import { parseHeadlineRoleCompany } from "./linkedin-headline";
+import { parseHeadlineRoleCompany, roleCompanyFromProfileText } from "./linkedin-headline";
 import { triagePublicSources } from "./auto-source-triage";
 import { researchDocumentKind } from "./research-source-kind";
 import { requestedResearchInput } from "./requested-research";
@@ -122,7 +122,7 @@ type Raw = {
 async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
   const corpus = buildBalancedDossierCorpus(docs);
   const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, diagnoses or vulnerabilities.
-Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts, but do not treat their prose as the person's authored posts or quotes without explicit authorship evidence.
+Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts. Their "About" section and headline are the person's own LinkedIn self-description: you may interpret them for how the person thinks, works and presents themselves, cite them verbatim, and build hypotheses on them, but do not call them posts.
 Sources labelled "SEARCH_EXCERPT_FACTS_ONLY" are search-result title/snippet text retained because the underlying page was blocked. They may support identity, role, employer, career, education, and other explicit professional facts only. NEVER use them for psychology, MBTI, mindset, communication style, decision style, motivators, pressure points, authored posts, or behavioral quotes.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
@@ -143,7 +143,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
   // Deep analysis is optional. Bound the entire model stream so a stalled
   // gateway cannot leave the person scanner spinning indefinitely.
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 40000);
+  const timer = setTimeout(() => abort.abort(), 30000);
   try {
   const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
     signal: abort.signal,
@@ -414,6 +414,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const headline = parseHeadlineRoleCompany(identityTail);
     titleResolvedRole = headline.role || suppliedRole;
     if (!company) company = headline.company;
+    // The retrieved profile body usually states the employer even when the indexed title does not.
+    // Without it, name + employer pages (articles, firm site, podcasts) can never attach.
+    if (!company || !titleResolvedRole) {
+      const body = roleCompanyFromProfileText(directProfile?.markdown || exactIdentityHit?.markdown || "");
+      if (!company && usableCompany(body.company)) company = body.company;
+      if (!titleResolvedRole && body.role) titleResolvedRole = body.role;
+    }
     // Identity is anchored only by a user-typed name, the exact profile in the
     // search index, a readable exact profile, or an external page linking that
     // exact profile. A name guessed from the URL slug alone is not an anchor.

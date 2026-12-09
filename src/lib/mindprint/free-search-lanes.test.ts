@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeDiscovery, freeExactLinkedInListing, mentionsPerson, parseBingHtml, parseDuckDuckGoHtml } from "./free-search-lanes.server";
+import { FREE_LANES_DEADLINE_MS, FREE_EXACT_DEADLINE_MS, freeDiscovery, freeExactLinkedInListing, mentionsPerson, parseBingHtml, parseDuckDuckGoHtml } from "./free-search-lanes.server";
 
 const DDG = `<div class="result results_links"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc&rut=x">Nick Hunter on AI platforms</a><a class="result__snippet" href="#">Nick Hunter of Rise Growth Partners explains</a></div>`;
 
@@ -47,5 +47,24 @@ describe("free search lanes", () => {
     const hit = await freeExactLinkedInListing("nicholashunter47", f);
     expect(hit?.url).toBe("https://www.linkedin.com/in/nicholashunter47");
     expect(hit?.title).toMatch(/Rise Growth Partners/);
+  });
+
+  it("never holds a scan longer than the deadline when every engine hangs", async () => {
+    const hang = ((_: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))))) as typeof fetch;
+    const t0 = Date.now();
+    expect(await freeDiscovery("Nick Hunter", "Rise Growth Partners", hang)).toEqual([]);
+    expect(Date.now() - t0).toBeLessThan(FREE_LANES_DEADLINE_MS + 1500);
+    const t1 = Date.now();
+    expect(await freeExactLinkedInListing("nicholashunter47", hang)).toBeNull();
+    expect(Date.now() - t1).toBeLessThan(FREE_EXACT_DEADLINE_MS + 1500);
+  }, 20000);
+});
+
+import { roleCompanyFromProfileText } from "./linkedin-headline";
+describe("profile anchor", () => {
+  it("reads employer and title from a provider record", () => {
+    const t = "# Emma Adkisson\n\n**Owner, CEO, Architect @ Emboss Design | Architecture and Interior Design**\n\n- **Title**: Owner/Chief Executive Officer/Director of Design\n- **Company**: [Emboss Design](https://embossdesign.com)\n";
+    expect(roleCompanyFromProfileText(t)).toEqual({ role: "Owner/Chief Executive Officer/Director of Design", company: "Emboss Design" });
+    expect(roleCompanyFromProfileText("Founder at Aetheris Technology\nMore")).toEqual({ role: "Founder", company: "Aetheris Technology" });
   });
 });
