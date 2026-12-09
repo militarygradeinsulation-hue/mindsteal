@@ -45,7 +45,7 @@ export function findShare(state: AppState, token: string): { share: ReportShare;
  * unrelated people, or internal decision cases. Meeting notes are not exported. */
 export function publicSharePerson(person: Mindprint): Mindprint {
   const sourceIds = new Set(person.sources
-    .filter(s => s.type !== "meeting_notes" && s.type !== "meeting_transcript")
+    .filter(s => s.observationType === "observed" && s.type !== "meeting_notes" && s.type !== "meeting_transcript")
     .map(s => s.id));
   return {
     ...person,
@@ -59,6 +59,10 @@ export function publicSharePerson(person: Mindprint): Mindprint {
     stakeholderRole: "Unassigned",
     stakeholderRoleSource: undefined,
     decisionCases: [],
+    predictionOutcomes: [],
+    requestedResearch: undefined,
+    competitiveLandscape: undefined,
+    researchGraph: undefined,
     dossier: undefined,
     goldenReportIds: [],
     attachedGoldenReports: [],
