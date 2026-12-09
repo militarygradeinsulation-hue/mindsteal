@@ -25,6 +25,7 @@ import { mergeCompetitiveLandscape } from "@/lib/mindprint/competitor-merge";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
+import { hasReportValue } from "@/lib/mindprint/facts-only";
 import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
@@ -260,7 +261,7 @@ function Profile() {
                 Current company website: {mp.competitiveLandscape.companyWebsiteUrl}
               </a>}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs leading-5 text-fg-dim">
-              <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="break-words hover:text-amber">{mp.subject.company}</Link>
+              {hasReportValue(mp.subject.company) && <Link to="/accounts/$name" params={{ name: mp.subject.company }} className="break-words hover:text-amber">{mp.subject.company}</Link>}
               
               <span>{mp.goal} · {mp.depth}</span>
             </div>
@@ -280,11 +281,11 @@ function Profile() {
               placeholder="What else should we research? e.g. competitors, distribution, brand reputation" aria-label="Additional public research request"/>
             <button type="button" className={btnPrimary} disabled={researching} onClick={() => void rescan()}>{researching ? "Researching…" : "Update public sources"}</button>
           </div>
-          {!!mp.requestedResearch?.length && <div className="mt-4 space-y-3">
+          {!!mp.requestedResearch?.some(item => item.findings.length) && <div className="mt-4 space-y-3">
             <h4 className="font-mono text-xs uppercase tracking-wider text-amber">Requested research</h4>
-            {mp.requestedResearch.map(item => <div key={item.question} className="rounded border border-line p-3">
+            {mp.requestedResearch?.filter(item => item.findings.length).map(item => <div key={item.question} className="rounded border border-line p-3">
               <p className="text-sm font-semibold">{item.question}</p>
-              <p className="mt-1 text-xs text-fg-muted">{item.findings.length ? item.findings.length + " source-linked result(s)" : "Not found in available public sources"}</p>
+              <p className="mt-1 text-xs text-fg-muted">{item.findings.length} source-linked results</p>
               {item.findings.map(hit => <div key={hit.url} className="mt-2"><a href={hit.url} target="_blank" rel="noopener noreferrer" className="block text-xs text-amber underline underline-offset-2">{hit.title}</a><p className="mt-1 text-xs leading-5 text-fg-muted">{hit.excerpt}</p></div>)}
             </div>)}
           </div>}
@@ -293,7 +294,7 @@ function Profile() {
         <SellToThemPanel mp={mp} model={m} />
         <MessageIntelligencePanel mp={mp} model={m} />
         <LinkedInConversationPanel mp={mp} model={m} />
-        <ResearchReadinessPanel mp={mp} />
+        <details className="no-print mt-3"><summary className="text-xs text-fg-muted">Research diagnostics</summary><ResearchReadinessPanel mp={mp} /></details>
         <div className="ms-profile-research-actions mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <button className={cn(btnPrimary, "justify-center")} disabled={researching} onClick={() => void rescan()}>
             {researching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}
