@@ -39,7 +39,7 @@ describe("structured profile evidence recovery", () => {
     expect(work.length).toBeGreaterThanOrEqual(5);
     expect(work.every(n => graph.evidence.details[n.id].citations.every(c => body.includes(c.excerpt)))).toBe(true);
     expect(graph.contextualLinks).toBeGreaterThan(0);
-    expect(graph.countedLinks).toBe(0);
+    expect(Object.values(graph.linked).flat().filter(l => l.kind === "same_excerpt").every(l => l.shared.length > 0)).toBe(true);
     expect(graph.profile.nodes.filter(n => n.category === "How they think")).toHaveLength(0);
     expect(graph.evidence.details[work[0].id].confidence).toBeNull();
   });
@@ -60,10 +60,30 @@ describe("structured profile evidence recovery", () => {
     const work = graph.profile.nodes.filter(n => n.category === "Documented work");
     expect(work.length).toBeGreaterThanOrEqual(3);
     expect(work.every(n => graph.evidence.details[n.id].citations.every(c => article.text.includes(c.excerpt)))).toBe(true);
-    expect(new Set(work.map(n => graph.evidence.details[n.id].citations[0].excerpt)).size).toBe(work.length);
+    const passages = work.filter(n => n.id.startsWith("professional:passage:"));
+    expect(new Set(passages.map(n => graph.evidence.details[n.id].citations[0].excerpt)).size).toBe(passages.length);
     expect(graph.contextualLinks).toBeGreaterThan(0);
     expect(work.some(n => n.connections.length > 0)).toBe(true);
     expect(work.some(n => n.description.includes("completely unsupported"))).toBe(false);
+  });
+  it("restores distinct professional concepts and keeps their full evidence in both graph views", () => {
+    const sentences = [
+      "She developed a strategic planning process for the design department.",
+      "Her team uses scenario planning and forecasting to evaluate project schedules.",
+      "She led employee training and continuous improvement across the organization.",
+      "The work included customer experience research and financial planning.",
+    ];
+    const article: SourceDocument = { ...src, id: "concepts", type: "article", name: "Professional biography", url: "https://example.com/concepts", text: sentences.join(" ") };
+    const person = { ...mp, sources: [article] };
+    const graph = buildNeuralPathData(person, buildModel(person));
+    for (const label of ["Planning", "Forecasting", "Team development", "Process improvement", "Customer experience", "Financial planning"]) {
+      const node = graph.profile.nodes.find(n => n.fullTitle === label);
+      expect(node).toBeDefined();
+      const detail = graph.evidence.details[node!.id];
+      expect(detail.confidence).toBeNull();
+      expect(detail.citations.every(c => article.text.includes(c.excerpt))).toBe(true);
+      expect(graph.evidence.graph.nodes.some(n => n.id === node!.id)).toBe(true);
+    }
   });
   it("does not accept a profile with a mismatched identity", () => {
     expect(withRecoveredEvidence({ ...mp, sources: [{ ...src, url: "https://www.linkedin.com/in/someone-else" }] }).evidence).toEqual([]);
