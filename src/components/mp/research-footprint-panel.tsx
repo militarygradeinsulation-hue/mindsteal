@@ -28,22 +28,18 @@ export function ResearchFootprintPanel({ mp }: { mp: Mindprint }) {
       </div>)}
     </div>
     <div className="mt-3 border-l-2 border-[#b88355] pl-3 text-xs leading-5 text-fg-muted">
-      <strong className="text-white">{verifiedChannels} of {data.channels.length} publishing pathways have captured source text.</strong>
-      {missingChannels ? " " + missingChannels + " pathway(s) have no verified readable text in this saved profile." : " All publishing pathways have verified text."}
-      {" "}These are public-source coverage counts, not a guarantee that the person publishes in every category.
-      {data.substantive < 3 && <p className="mt-2 text-[#dca578]">
-        Limited source coverage: This is not yet a comprehensive public-web dossier.
-        Run Auto Research · Web-wide on the person's profile, then regenerate the report.
-        Do not interpret empty channels as evidence that the person has no presence there.
+      <strong className="text-white">{verifiedChannels} publishing {verifiedChannels === 1 ? "pathway" : "pathways"} with captured source text.</strong>
+      {data.substantive < 3 && <p className="no-print mt-2 text-[#dca578]">
+        Run Auto Research · Web-wide on the profile, then regenerate the report, to add more channels.
       </p>}
     </div>
     <div className="mt-4 grid gap-2 md:grid-cols-2">
-      {data.channels.map(group => {
+      {data.channels.filter(group => group.count > 0).map(group => {
         const selected = data.records.filter(x=>x.channel===group.name);
         return <details key={group.name} className="min-w-0 border border-[#674a38] bg-black/20 p-3">
           <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-2 text-sm">
             <span className="font-medium text-white">{group.name}</span>
-            <span className="font-mono text-xs text-[#dca578]">{group.count ? group.savedTexts + " captured · " + (group.count - group.savedTexts) + " refs" : "Not verified"}</span>
+            <span className="font-mono text-xs text-[#dca578]">{group.savedTexts + " captured" + (group.count - group.savedTexts ? " · " + (group.count - group.savedTexts) + " refs" : "")}</span>
           </summary>
           <div className="mt-2 space-y-2">
             {selected.length ? selected.map((item,i)=><div key={item.url+"|"+item.state+"|"+i}

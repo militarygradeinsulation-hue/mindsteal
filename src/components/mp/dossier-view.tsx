@@ -93,6 +93,37 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
         {!!d.topics.length && <div className="mt-3 flex flex-wrap gap-1.5">{d.topics.map((t) => <span key={t} className="rounded-sm border border-line px-2 py-0.5 text-xs text-fg-muted">{t}</span>)}</div>}
       </Panel>}
 
+      {!!(p.overview || p.motivators.length || p.workingStyle.length || p.decisionStyle.length || p.pressurePoints.length || p.howToEngage.length) && <Panel eyebrow="Operating profile · Cited" title="How they think and operate">
+        {p.overview && <p className="mb-5 text-[15px] leading-relaxed">{p.overview}</p>}
+        <div className="grid gap-6 xl:grid-cols-2">
+          <Traits title="Motivators" items={p.motivators} />
+          <Traits title="Working style" items={p.workingStyle} />
+          <Traits title="Decision style" items={p.decisionStyle} />
+          <Traits title="Pressure points" items={p.pressurePoints} />
+        </div>
+        {!!p.howToEngage.length && <div className="mt-6"><div className="eyebrow mb-2 text-amber">How to engage them</div><ul className="list-disc space-y-1 pl-5 text-sm">{p.howToEngage.map((h) => <li key={h}>{h}</li>)}</ul></div>}
+      </Panel>}
+
+      {!!d.inferences?.length && (
+        <Panel eyebrow="Triangulated hypotheses" title="Filling in the missing pieces" action={<span className="text-[11px] text-fg-dim">Higher % = more clues agree. Low % = a hunch worth testing.</span>}>
+          <div className="grid gap-3 xl:grid-cols-2">{d.inferences.map((f) => <InferenceCard key={f.claim} f={f} />)}</div>
+        </Panel>
+      )}
+
+      {m && (
+        <Panel eyebrow="Portable mindset profile" title="How they appear to think" action={<div className="no-print flex gap-2">
+          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.md`, toMarkdown(d, name), "text/markdown")}><Download className="h-3 w-3" />Markdown</button>
+          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.json`, JSON.stringify({ subject: name, usage: "Understand and communicate with this person. Do not impersonate them.", generatedAt: d.generatedAt, summary: d.summary, mindset: m, inferences: d.inferences, mbti: d.mbti, psychology: d.psychology, sources: d.sources }, null, 2), "application/json")}><Download className="h-3 w-3" />JSON</button>
+        </div>}>
+          <div className="grid gap-5 md:grid-cols-2">
+            {([["Core beliefs", m.coreBeliefs], ["Mental models", m.mentalModels], ["Values, in order", m.valuesHierarchy], ["Signature vocabulary", m.vocabulary], ["Communication rules", m.communicationRules], ["Decision heuristics", m.decisionHeuristics], ["Persuaded by", m.persuadedBy], ["Turned off by", m.turnedOffBy]] as const).filter(([, xs]) => xs.length).map(([t, xs]) => (
+              <div key={t}><div className="eyebrow mb-1 text-amber">{t}</div><ul className="list-disc space-y-0.5 pl-5 text-sm text-fg-muted">{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-fg-dim">For understanding and communicating with this person in your own systems. Not for writing as them.</p>
+        </Panel>
+      )}
+
       {d.mbti && (
         <Panel eyebrow="Myers-Briggs estimate · Hypothesis" title={<span className="flex items-center gap-3"><span className="font-mono text-3xl tracking-[0.2em] text-amber">{d.mbti.type}</span><ConfidenceBadge score={d.mbti.confidence} /></span>}>
           <div className="grid gap-3 md:grid-cols-2">
@@ -130,37 +161,6 @@ export function DossierView({ d, name = "subject" }: { d: Dossier; name?: string
           <ul className="space-y-2">{d.links.map((l) => <li key={l.url} className="flex items-center gap-3 text-sm"><Link2 className="h-4 w-4 shrink-0 text-amber" /><span className="w-24 shrink-0 text-fg-muted">{l.platform}</span><a href={l.url} target="_blank" rel="noreferrer" className="w-0 min-w-0 flex-1 truncate hover:text-amber">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</a><ExternalLink className="h-3 w-3 shrink-0 text-fg-dim" /></li>)}</ul>
         </Panel>}
       </div>
-
-      {!!d.inferences?.length && (
-        <Panel eyebrow="Triangulated conclusions · Calibrated probabilities" title="Filling in the missing pieces" action={<span className="text-[11px] text-fg-dim">Higher % = more clues agree. Low % = a hunch worth testing.</span>}>
-          <div className="grid gap-3 xl:grid-cols-2">{d.inferences.map((f) => <InferenceCard key={f.claim} f={f} />)}</div>
-        </Panel>
-      )}
-
-      {m && (
-        <Panel eyebrow="Portable mindset profile" title="How they appear to think" action={<div className="no-print flex gap-2">
-          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.md`, toMarkdown(d, name), "text/markdown")}><Download className="h-3 w-3" />Markdown</button>
-          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.json`, JSON.stringify({ subject: name, usage: "Understand and communicate with this person. Do not impersonate them.", generatedAt: d.generatedAt, summary: d.summary, mindset: m, inferences: d.inferences, mbti: d.mbti, psychology: d.psychology, sources: d.sources }, null, 2), "application/json")}><Download className="h-3 w-3" />JSON</button>
-        </div>}>
-          <div className="grid gap-5 md:grid-cols-2">
-            {([["Core beliefs", m.coreBeliefs], ["Mental models", m.mentalModels], ["Values, in order", m.valuesHierarchy], ["Signature vocabulary", m.vocabulary], ["Communication rules", m.communicationRules], ["Decision heuristics", m.decisionHeuristics], ["Persuaded by", m.persuadedBy], ["Turned off by", m.turnedOffBy]] as const).filter(([, xs]) => xs.length).map(([t, xs]) => (
-              <div key={t}><div className="eyebrow mb-1 text-amber">{t}</div><ul className="list-disc space-y-0.5 pl-5 text-sm text-fg-muted">{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>
-            ))}
-          </div>
-          <p className="mt-4 text-xs text-fg-dim">For understanding and communicating with this person in your own systems. Not for writing as them.</p>
-        </Panel>
-      )}
-
-      {!!(p.overview || p.motivators.length || p.workingStyle.length || p.decisionStyle.length || p.pressurePoints.length || p.howToEngage.length) && <Panel eyebrow="Source-linked interpretations" title="How they appear to think and operate">
-        {p.overview && <p className="mb-5 text-[15px] leading-relaxed">{p.overview}</p>}
-        <div className="grid gap-6 xl:grid-cols-2">
-          <Traits title="Motivators" items={p.motivators} />
-          <Traits title="Working style" items={p.workingStyle} />
-          <Traits title="Decision style" items={p.decisionStyle} />
-          <Traits title="Pressure points" items={p.pressurePoints} />
-        </div>
-        {!!p.howToEngage.length && <div className="mt-6"><div className="eyebrow mb-2 text-amber">How to engage them</div><ul className="list-disc space-y-1 pl-5 text-sm">{p.howToEngage.map((h) => <li key={h}>{h}</li>)}</ul></div>}
-      </Panel>}
 
       {d.sources.length > 0 && <Panel eyebrow="Appendix" title={`Public sources (${d.sources.length})`}>
         <ul className="grid gap-1 md:grid-cols-2">{d.sources.map((s) => <li key={s.url} className="flex min-w-0 text-xs"><a href={s.url} target="_blank" rel="noreferrer" className="w-0 min-w-0 flex-1 truncate text-fg-muted hover:text-amber">{s.title}</a><span className="shrink-0 text-fg-dim">&nbsp;· {host(s.url)}</span></li>)}</ul>

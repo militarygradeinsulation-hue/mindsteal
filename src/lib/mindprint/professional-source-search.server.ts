@@ -3,6 +3,10 @@ import {
   publicResearchSearchAvailable, searchPublicResearch,
   type PublicResearchHit, type PublicResearchProviderState,
 } from "./public-research-provider.server";
+import { freeDiscovery } from "./free-search-lanes.server";
+
+/** Keyless lanes run beside paid search. Off in unit tests (they mock fetch) or by env. */
+const freeLanesEnabled = () => process.env.NODE_ENV !== "test" && process.env.MINDPRINT_FREE_LANES !== "off";
 
 /** Discovery is not evidence. Only later content retrieval and independent
  * identity corroboration may promote a search result into a Mindprint. */
@@ -126,7 +130,12 @@ export async function discoverProfessionalSources(
 ): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
   const queries = [...discoveryQueries(name, company), ...titleQueries(name, company, title)]
     .slice(0, Math.max(1, maxQueries));
-  if (!queries.length || !publicResearchSearchAvailable(state)) return { hits: [], requests: 0, provider: "none" };
+  const freePromise = freeLanesEnabled() && usableProfessionalName(name) ? freeDiscovery(name, company).catch(() => []) : Promise.resolve([]);
+  if (!queries.length || !publicResearchSearchAvailable(state)) {
+    // No paid search: keyless lanes still find podcasts, social, code and filings.
+    const free = (await freePromise).map(safeHit).filter((h): h is PublicResearchHit => !!h);
+    return { hits: free, requests: 0, provider: "none" };
+  }
   const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim() + "|" + maxQueries;
   const saved = cache.get(cacheKey);
   if (saved && Date.now() - saved.time < 15 * 60 * 1000) {
@@ -149,13 +158,14 @@ export async function discoverProfessionalSources(
   }));
 
   const found = new Map<string, PublicResearchHit>();
-  for (const hit of rounds.flatMap(hits => hits ?? [])) {
+  const free = await freePromise;
+  for (const hit of [...rounds.flatMap(hits => hits ?? []), ...free]) {
     const safe = safeHit(hit);
     if (!safe) continue;
     const previous = found.get(safe.url);
     if (!previous || (safe.markdown?.length ?? 0) > (previous.markdown?.length ?? 0)) found.set(safe.url, safe);
   }
-  const hits = [...found.values()].slice(0, 130);
+  const hits = [...found.values()].slice(0, 130 + Math.min(30, free.length));
   // Do not turn an upstream outage or empty response into a cached blank scan.
   if (hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);

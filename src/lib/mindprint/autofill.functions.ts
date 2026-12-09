@@ -120,21 +120,21 @@ type Raw = {
 
 async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
   const corpus = buildBalancedDossierCorpus(docs);
-  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
+  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, diagnoses or vulnerabilities.
 Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts, but do not treat their prose as the person's authored posts or quotes without explicit authorship evidence.
 Sources labelled "SEARCH_EXCERPT_FACTS_ONLY" are search-result title/snippet text retained because the underlying page was blocked. They may support identity, role, employer, career, education, and other explicit professional facts only. NEVER use them for psychology, MBTI, mindset, communication style, decision style, motivators, pressure points, authored posts, or behavioral quotes.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
 Fill EVERY field you can support from the sources:
 - Identity: name, current role, company, headline, location (city/region only if stated).
-- summary: a 3-5 sentence investigator's read of who they are professionally.
+- summary: a 3-5 sentence investigator's read of who they are professionally and how they operate. State facts plainly. Never write that something was "not found", "unknown" or "insufficient"; leave it out.
 - education: every school/program mentioned. career: every role/employer with years. businesses: companies they founded, own, advise, invest in or sit on boards of, with website URL if present.
-- links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
+- links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, Bluesky, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
 - topics: recurring professional themes they talk about.
-- psychology: describe specific documented professional actions, decisions, stated reasons and working practices. Distinguish a third-party description of responsibilities from the person's own words. Every trait requires two independent, relevant, verbatim passages. Explain the actual practice and the context rather than saying a signal exists. Leave any unsupported trait out; do not infer private motivations, emotions, vulnerabilities, trust triggers, buying intent or personality.
+- psychology: describe HOW THEY THINK AND OPERATE, not that "signals exist". overview = 4-6 sentences a reader could act on: how they approach problems, what they optimize for, how they work with people, how they communicate, what pace they move at. Traits (motivators, workingStyle, decisionStyle, pressurePoints) each name a concrete pattern, explain it in plain language, and cite one or more verbatim passages. howToEngage = specific, practical moves that follow from the cited patterns. Leave out any trait you cannot cite.
 - mbti: leave letters empty and type blank; no forced personality typing.
-- inferences: no quota. Cross-check the subject's exact identity, independent sources, dated actions and expressed reasons. Only report concrete source-supported observations or clearly identified interpretations of documented work; never invent a decision rule or rank. Use empty arrays for unresolved categories and omit extrapolated guesses.
-- mindset: retain only explicitly stated frameworks, working principles and decision criteria; never predict hidden preferences. Leave unsupported arrays empty.
+- inferences: this is the triangulation layer that fills gaps with high-probability hypotheses. Produce 8-16 when the evidence allows, using these categories: "Thinking style", "Operating rhythm", "Decision style", "Communication", "Motivators", "Trust and proof", "Likely friction", "Likely interests outside work", "Likely next move". Each one: a specific claim, probability 50-95 (how many independent clues agree), basis ("direct" if stated, "triangulated" if two or more clues agree, "extrapolated" if one clue implies it), reasoning, chain = the step-by-step clue path, at least one verbatim supporting passage, any contradicting passage, and wouldChangeIf. "Likely interests outside work" may only use public professional signals (businesses they own, clubs or boards, sports or hobbies they post about, events they speak at); never family, health, religion, politics or other sensitive traits.
+- mindset: a portable model of how they think: coreBeliefs, mentalModels, valuesHierarchy, vocabulary (their actual recurring words and phrases), communicationRules, decisionHeuristics, persuadedBy, turnedOffBy. Base each item on the cited sources; leave an array empty if nothing supports it.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
 
@@ -142,7 +142,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
   // Deep analysis is optional. Bound the entire model stream so a stalled
   // gateway cannot leave the person scanner spinning indefinitely.
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 25000);
+  const timer = setTimeout(() => abort.abort(), 40000);
   try {
   const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
     signal: abort.signal,

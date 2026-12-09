@@ -27,6 +27,7 @@ import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
 import { hasReportValue } from "@/lib/mindprint/facts-only";
 import { ResearchReadinessPanel } from "@/components/mp/research-readiness-panel";
+import { IdentityPicker } from "@/components/mp/identity-picker";
 import { buildPortableMindprintHtml } from "@/lib/mindprint/portable-html";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
@@ -273,6 +274,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <IdentityPicker mp={mp} onPicked={() => toast.success("Identity set. Run Update public sources to research this person.")} />
         <section className="mb-5 rounded-lg border border-line bg-panel p-4">
           <h3 className="text-sm font-semibold">Update public sources and fill research gaps</h3>
           <p className="mt-1 text-xs leading-5 text-fg-muted">Each update searches for attributable public sources and competitors. Add a specific missing topic below; source-linked findings are stored in a separate research appendix, not as behavioral evidence.</p>

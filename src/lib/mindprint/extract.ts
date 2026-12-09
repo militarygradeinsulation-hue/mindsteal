@@ -1,4 +1,5 @@
 import { isSubstantivePassage, isIdentityBoundSource } from "./facts-only";
+import { WEAK_ATTRIBUTION } from "./identity-resolution";
 // Deterministic signal extraction. Placeholder for an AI extraction service:
 // same input/output contract (SourceDocument[] -> EvidenceRecord[]).
 
@@ -72,7 +73,8 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // A provider's normalized career/education record and a search-result
     // snippet are valuable factual material, but they are not direct observed
     // professional communication and must not become behavioral evidence.
-    if (!isIdentityBoundSource(src) || src.type === "linkedin_connector" ||
+    // Weak name-in-URL pages are extracted; render-time identity resolution decides if they count.
+    if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || src.type === "linkedin_connector" ||
         isResearchSearchPreview(src) ||
         src.observationType === "inferred") continue;
     const sentences = splitSentences(src.text);
