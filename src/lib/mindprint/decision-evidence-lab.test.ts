@@ -92,8 +92,8 @@ describe("Decision and Evidence Lab", () => {
   });
 
   it("does not associate a stated professional preference with verified causation", () => {
-    const p = person([doc("a", "We prefer evidence", "https://example.com")], [
-      evidence("e1", "a", "We prefer evidence", ["trust.evidence"]),
+    const p = person([doc("a", "We prefer evidence when reviewing project decisions.", "https://example.com")], [
+      evidence("e1", "a", "We prefer evidence when reviewing project decisions.", ["trust.evidence"]),
     ]);
     const lab = buildDecisionLab(p, buildModel(p));
     expect(lab.challenges.find(x => x.id === "measurement")?.status).toBe("communication_only");
