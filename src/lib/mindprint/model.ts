@@ -246,7 +246,7 @@ export function buildModel(mp: Mindprint): Model {
   if (byKey.register.position < 45) addFriction("Stiff language", "Sampled writing uses conversational language.", "A boilerplate corporate introduction", "Write plainly and get to the point.", byKey.register.claim);
 
   const contradictions: Model["contradictions"] = [];
-  const statedText = `${mp.subject.headline} ${usableSources.filter((s) => s.type === "company_bio" || s.type === "profile_export" || s.type === "linkedin_manual").map((s) => s.text.slice(0, 400)).join(" ")}`;
+  const statedText = `${mp.subject.headline} ${usableSources.filter((s) => s.type === "company_bio" || s.type === "profile_export" || s.type === "linkedin_manual").map((s) => splitSentences(s.text).filter(isSubstantivePassage).join(" ").slice(0, 400)).join(" ")}`;
   for (const s of STATED) {
     if (!s.re.test(mp.subject.headline) && !s.re.test(statedText.slice(0, 300))) continue;
     const exp = pick(ev, s.expect), opp = pick(ev, s.opposite);
