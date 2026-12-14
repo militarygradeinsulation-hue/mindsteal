@@ -6,7 +6,7 @@ import { SEED_STATE } from "./seed";
 import { hydrateSavedState, mergeSavedState } from "./state-persistence";
 import { encodeVault, MAX_VAULT_BYTES } from "./vault-transport";
 import { readVaultBackup, writeVaultBackup } from "./vault-backup";
-import { loadVault, saveVault } from "./vault.functions";
+import { loadVault, saveVault, saveIndividualMindprint } from "./vault.functions";
 
 const KEY = "mindprint.state.v1";
 let state: AppState = SEED_STATE;
@@ -18,6 +18,12 @@ let pendingSave = false;
 let activeOwner: string | null = null;
 let revision = 0;
 let lastBackupTime = 0;
+let saveChain: Promise<unknown> = Promise.resolve();
+function serializeSave<T>(fn: () => Promise<T>): Promise<T> {
+  const next = saveChain.then(fn, fn);
+  saveChain = next.catch(() => undefined);
+  return next;
+}
 const LOCAL_TIME = "mindprint.local-saved-at";
 const saveWarning = (message: string) => toast.error(message, { id: "mindprint-save-warning", duration: 10000 });
 function persistLocal() {
@@ -47,11 +53,13 @@ function scheduleSave() {
     saving = true;
     try {
       const owner = activeOwner;
-      const snapshot = state;
-      const payload = await encodeVault(snapshot);
-      if (owner !== activeOwner) return;
-      const result = await saveVault({ data: { ...payload, owner: owner ?? undefined } });
-      if (!result.ok) throw new Error("Cloud save was not accepted.");
+      await serializeSave(async () => {
+        if (owner !== activeOwner) return;
+        const payload = await encodeVault(state);
+        if (owner !== activeOwner) return;
+        const result = await saveVault({ data: { ...payload, owner: owner ?? undefined } });
+        if (!result.ok) throw new Error("Cloud save was not accepted.");
+      });
       toast.dismiss("mindprint-save-warning");
     } catch {
       saveWarning(new TextEncoder().encode(JSON.stringify(state)).length > MAX_VAULT_BYTES ? "Cloud vault exceeds its current save limit. Your changes may only exist on this device." : "Cloud save failed. Changes may only exist on this device. Reconnect before closing this page.");
@@ -111,11 +119,25 @@ export function hydrateStore() {
     }
   } catch { /* ignore corrupt state */ }
   notify();
-  window.addEventListener("online", () => { if (synced) scheduleSave(); else void syncFromCloud(); });
+  window.addEventListener?.("online", () => { if (synced) scheduleSave(); else void syncFromCloud(); });
   void syncFromCloud();
 }
 
 export function getState() { return state; }
+
+/** Explicit cloud acknowledgement for a completed scan; no full-vault upload needed. */
+export async function confirmMindprintSave(id: string): Promise<void> {
+  const profile = state.mindprints.find(p => p.id === id && !p.demo);
+  const owner = activeOwner;
+  if (!profile || !owner || !synced) throw new Error("Cloud sync is not ready. Keep this scan open and retry.");
+  await serializeSave(async () => {
+    if (owner !== activeOwner) throw new Error("Cloud session changed.");
+    const result = await saveIndividualMindprint({ data: { owner, profile } });
+    if (!result.ok || result.id !== id) throw new Error("Cloud did not confirm the scan.");
+  });
+  toast.dismiss("mindprint-save-warning");
+}
+
 
 /** Only offer a local report for sharing after the current vault has synced. */
 export function getSyncedVaultOwner(): string | null {
