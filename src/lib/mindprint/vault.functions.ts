@@ -18,7 +18,7 @@ export const saveVault = createServerFn({ method: "POST" })
   .inputValidator(validateVaultPayload)
   .handler(async ({ data }) => {
     const user = await getGateUser();
-    if (!user) return { ok: false };
+    if (!user || (data.owner !== undefined && data.owner !== user)) return { ok: false };
     const decoded = await decodeVault(data);
     const incoming = asState(decoded);
     if (!incoming || !Array.isArray(incoming.mindprints) || !Array.isArray(incoming.reports)) throw new Error("Invalid vault state.");
