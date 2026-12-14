@@ -2,7 +2,7 @@
 export const MAX_VAULT_BYTES = 64 * 1024 * 1024;
 export const MAX_VAULT_WIRE_CHARS = 32 * 1024 * 1024;
 export const VAULT_COMPRESS_THRESHOLD = 512 * 1024;
-export type VaultPayload = { state: object; gzip?: never } | { gzip: string; state?: never };
+export type VaultPayload = ({ state: object; gzip?: never } | { gzip: string; state?: never }) & { owner?: string };
 
 async function collect(stream: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array> {
   const reader = stream.getReader();
@@ -38,10 +38,12 @@ export async function encodeVault(state: object): Promise<VaultPayload> {
 }
 export function validateVaultPayload(data: unknown): VaultPayload {
   if (!data || typeof data !== "object") throw new Error("Invalid vault payload.");
-  const x = data as { state?: object; gzip?: string };
-  if (typeof x.gzip === "string" && !x.state && x.gzip.length > 0 && x.gzip.length <= MAX_VAULT_WIRE_CHARS) return { gzip: x.gzip };
+  const x = data as { state?: object; gzip?: string; owner?: string };
+  if (x.owner !== undefined && (typeof x.owner !== "string" || !x.owner || x.owner.length > 120)) throw new Error("Invalid vault owner.");
+  const owner = x.owner === undefined ? {} : { owner: x.owner };
+  if (typeof x.gzip === "string" && !x.state && x.gzip.length > 0 && x.gzip.length <= MAX_VAULT_WIRE_CHARS) return { gzip: x.gzip, ...owner };
   if (x.state && typeof x.state === "object" && !Array.isArray(x.state) && !x.gzip &&
-      new TextEncoder().encode(JSON.stringify(x.state)).length <= MAX_VAULT_BYTES) return { state: x.state };
+      new TextEncoder().encode(JSON.stringify(x.state)).length <= MAX_VAULT_BYTES) return { state: x.state, ...owner };
   throw new Error("Invalid vault payload or storage limit exceeded.");
 }
 export async function decodeVault(data: VaultPayload): Promise<object> {
