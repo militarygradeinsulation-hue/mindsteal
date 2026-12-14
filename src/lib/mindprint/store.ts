@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
 import { hydrateSavedState, mergeSavedState } from "./state-persistence";
+import { encodeVault, MAX_VAULT_BYTES } from "./vault-transport";
+import { readVaultBackup, writeVaultBackup } from "./vault-backup";
 import { loadVault, saveVault } from "./vault.functions";
 
 const KEY = "mindprint.state.v1";
@@ -13,10 +15,26 @@ let synced = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saving = false;
 let pendingSave = false;
+let activeOwner: string | null = null;
+let revision = 0;
+let lastBackupTime = 0;
+const LOCAL_TIME = "mindprint.local-saved-at";
 const saveWarning = (message: string) => toast.error(message, { id: "mindprint-save-warning", duration: 10000 });
 function persistLocal() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch { saveWarning("Browser storage is full or unavailable. Keep this page open until cloud saving succeeds."); }
+  const snapshot = state;
+  const owner = activeOwner;
+  const savedAt = lastBackupTime = Math.max(Date.now(), lastBackupTime + 1);
+  let localSaved = false;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(snapshot));
+    localStorage.setItem(LOCAL_TIME, String(savedAt));
+    localSaved = true;
+  } catch { /* large vaults use IndexedDB */ }
+  if (owner) {
+    void writeVaultBackup(owner, snapshot, savedAt).catch(() => {
+      if (!localSaved && snapshot === state) saveWarning("Local backup unavailable. Keep this page open until cloud saving succeeds.");
+    });
+  } else if (!localSaved) saveWarning("Local backup unavailable until cloud identity is confirmed. Keep this page open.");
 }
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -28,11 +46,15 @@ function scheduleSave() {
     if (saving) { pendingSave = true; return; }
     saving = true;
     try {
-      const result = await saveVault({ data: { state } });
+      const owner = activeOwner;
+      const snapshot = state;
+      const payload = await encodeVault(snapshot);
+      if (owner !== activeOwner) return;
+      const result = await saveVault({ data: { ...payload, owner: owner ?? undefined } });
       if (!result.ok) throw new Error("Cloud save was not accepted.");
       toast.dismiss("mindprint-save-warning");
     } catch {
-      saveWarning(JSON.stringify(state).length > 8_000_000 ? "Cloud vault exceeds its current save limit. Your changes may only exist on this device." : "Cloud save failed. Changes may only exist on this device. Reconnect before closing this page.");
+      saveWarning(new TextEncoder().encode(JSON.stringify(state)).length > MAX_VAULT_BYTES ? "Cloud vault exceeds its current save limit. Your changes may only exist on this device." : "Cloud save failed. Changes may only exist on this device. Reconnect before closing this page.");
     } finally {
       saving = false;
       if (pendingSave) { pendingSave = false; scheduleSave(); }
@@ -51,8 +73,17 @@ async function syncFromCloud(): Promise<boolean> {
     // A different code on this browser: never merge another person's local data into this vault.
     const prev = localStorage.getItem(USER_KEY);
     const sameOwner = prev === user || (prev === null && user === "owner");
-    const base = sameOwner ? state : hydrateSavedState(null);
+    const startRevision = revision;
+    const backup = await readVaultBackup(user).catch(() => null);
+    const localTime = Number(localStorage.getItem(LOCAL_TIME) || 0);
+    let base = sameOwner ? state : hydrateSavedState(null);
+    if (backup && activeOwner !== user && (!sameOwner || backup.savedAt >= localTime)) {
+      base = revision !== startRevision && sameOwner ? mergeSavedState(backup.state, state) : hydrateSavedState(backup.state);
+      lastBackupTime = Math.max(lastBackupTime, backup.savedAt);
+    }
     state = remote !== null ? mergeSavedState(remote, base) : base;
+    activeOwner = user;
+    if (!sameOwner) { localStorage.removeItem(KEY); localStorage.removeItem(LOCAL_TIME); }
     localStorage.setItem(USER_KEY, user);
     persistLocal();
     notify();
@@ -80,6 +111,7 @@ export function hydrateStore() {
     }
   } catch { /* ignore corrupt state */ }
   notify();
+  window.addEventListener("online", () => { if (synced) scheduleSave(); else void syncFromCloud(); });
   void syncFromCloud();
 }
 
@@ -92,6 +124,7 @@ export function getSyncedVaultOwner(): string | null {
 }
 
 export function setState(fn: (s: AppState) => AppState) {
+  revision++;
   state = fn(state);
   persistLocal();
   notify();
@@ -99,8 +132,9 @@ export function setState(fn: (s: AppState) => AppState) {
 }
 
 export function resetStore() {
+  revision++;
   state = SEED_STATE;
-  try { localStorage.removeItem(KEY); } catch { /* noop */ }
+  persistLocal();
   notify();
   scheduleSave();
 }
