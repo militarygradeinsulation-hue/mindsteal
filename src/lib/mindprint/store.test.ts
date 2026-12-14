@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEED_STATE } from "./seed";
 import type { CompanyWorkspace } from "./types";
 
-const vault = vi.hoisted(() => ({ loadVault: vi.fn(), saveVault: vi.fn().mockResolvedValue({}) }));
+const vault = vi.hoisted(() => ({ loadVault: vi.fn(), saveVault: vi.fn().mockResolvedValue({ok:true}), saveIndividualMindprint: vi.fn() }));
 vi.mock("./vault.functions", () => vault);
 const at = "2026-10-29T10:00:00Z";
 const workspace = (id: string, deletedAt?: string): CompanyWorkspace => ({ id, name: id, members: [], actions: [], createdAt: at, updatedAt: deletedAt ?? at, deletedAt });
@@ -10,7 +10,7 @@ const workspace = (id: string, deletedAt?: string): CompanyWorkspace => ({ id, n
 describe("browser store persistence wiring", () => {
   const storage = new Map<string, string>();
   beforeEach(() => {
-    vi.resetModules(); vi.useFakeTimers(); storage.clear(); vault.loadVault.mockReset(); vault.saveVault.mockClear();
+    vi.resetModules(); vi.useFakeTimers(); storage.clear(); vault.loadVault.mockReset(); vault.saveVault.mockClear(); vault.saveIndividualMindprint.mockReset();
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -38,7 +38,21 @@ describe("browser store persistence wiring", () => {
     await vi.advanceTimersByTimeAsync(1300);
     expect(store.getState().companyWorkspaces.map(w => w.id).sort()).toEqual(["deleted", "local", "remote"]);
     expect(store.getState().companyWorkspaces.find(w => w.id === "deleted")?.deletedAt).toBe("2026-10-29T11:00:00Z");
-    expect(vault.saveVault).toHaveBeenCalledWith({ data: { state: store.getState() } });
+    expect(vault.saveVault).toHaveBeenCalledWith({ data: { state: store.getState(), owner: "owner" } });
+  });
+
+  it("requires an individual cloud acknowledgement even when the full workspace save fails", async () => {
+    const profile = { id: "test-scan", demo: false, subject: { name: "Test Scan" }, sources: [], evidence: [] } as unknown as typeof SEED_STATE.mindprints[number];
+    vault.loadVault.mockResolvedValue({ user: "owner", json: JSON.stringify(SEED_STATE) });
+    const store = await import("./store"); store.hydrateStore();
+    await vi.advanceTimersByTimeAsync(1300);
+    store.setState(s => ({ ...s, mindprints: [profile, ...s.mindprints] }));
+    vault.saveIndividualMindprint.mockRejectedValueOnce(new Error("offline"));
+    await expect(store.confirmMindprintSave(profile.id)).rejects.toThrow("offline");
+    expect(store.getState().mindprints.find(p => p.id === profile.id)).toEqual(profile);
+    vault.saveIndividualMindprint.mockResolvedValueOnce({ok:true,id:profile.id});
+    await expect(store.confirmMindprintSave(profile.id)).resolves.toBeUndefined();
+    expect(vault.saveIndividualMindprint).toHaveBeenLastCalledWith({ data: { owner:"owner",profile } });
   });
 
   it("a different vault owner never receives the previous owner's local workspace", async () => {

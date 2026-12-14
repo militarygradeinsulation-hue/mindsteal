@@ -24,7 +24,7 @@ import { processPortrait } from "@/lib/mindprint/portrait";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
-import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { audit, confirmMindprintSave, setState, uid, useStore } from "@/lib/mindprint/store";
 import { GOALS, type AppState, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import OptionWheel from "@/components/ui/option-wheel";
@@ -68,6 +68,7 @@ function Scan() {
   const [expansions, setExpansions] = useState<{ type: SourceType; name: string; url: string; text: string; auto?: boolean }[]>([]);
   const [goal, setGoal] = useState<Goal>("Sell"); const [depth, setDepth] = useState<Depth>("Deep Scan");
   const [about, setAbout] = useState(aboutDefault);
+  const pendingScan = useRef<{ id: string; slug: string | null; companyLinked: boolean; sourceCount: number; evidenceCount: number; name: string } | null>(null);
   const [running, setRunning] = useState(false); const [stage, setStage] = useState(-1); const [log, setLog] = useState<string[]>([]);
   const [dupDecision, setDupDecision] = useState<"merge" | "separate" | null>(null);
   const [batch, setBatch] = useState("");
@@ -361,10 +362,34 @@ function Scan() {
       toast.error("Competitor lookup did not complete. Person research remains ready to save.");
     } finally { setResearchingCompetitors(false); }
   }
+  async function finishSavedScan() {
+    const pending = pendingScan.current;
+    if (!pending) return;
+    await confirmMindprintSave(pending.id);
+    pendingScan.current = null;
+    if (pending.slug) setState(state => ({ ...state, queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== pending.slug) }));
+    setActiveQueueId(null);
+    setStage(STAGES.length);
+    toast.success("Mindprint saved to cloud. " + pending.sourceCount + " sources and " + pending.evidenceCount + " evidence records.");
+    if (companyWorkspace && companyMember) {
+      audit(pending.companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", pending.name);
+      toast.info(pending.companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
+      navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } });
+      return;
+    }
+    navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: "brain" } });
+  }
+
   async function run() {
     // The first verified sources are enough to save. Optional extended research
     // must never lock the user out of a report that is already ready.
     if (running || filling) return;
+    if (pendingScan.current) {
+      setRunning(true);
+      try { await finishSavedScan(); }
+      catch { setRunning(false); toast.error("Cloud save not confirmed. Retry Analyze & Save; no new research is needed."); }
+      return;
+    }
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
     const mergeTarget = targetMp || (dupDecision === "merge" ? dup : undefined);
@@ -459,29 +484,16 @@ function Scan() {
       setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
       audit("Created Mindprint", mp.subject.name);
     }
-    // A queued URL is complete only after a real Mindprint has been saved.
-    const savedSlug = linkedInProfileSlug(url);
-    if (savedSlug) setState(state => ({
-      ...state,
-      queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== savedSlug),
-    }));
-    setActiveQueueId(null);
-    setStage(STAGES.length);
-    toast.success(used.length + " source(s) submitted. " + (evidence.length ? "Evidence signals extracted." : "Source text saved; no categorized signals yet."));
-    if (companyWorkspace && companyMember) {
-      audit(companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", name);
-      toast.info(companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
-      setTimeout(() => navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
-      return;
-    }
-    setTimeout(() => navigate({ to: "/mindprints/$id", params: { id }, search: { view: "brain" } }), 500);
+    // Do not remove the queued URL or navigate until the database acknowledges this profile.
+    pendingScan.current = { id, slug: linkedInProfileSlug(url), companyLinked, sourceCount: used.length, evidenceCount: evidence.length, name };
+    await finishSavedScan();
     } catch (cause) {
       // A failed optional step must not strand the user on the analyzing screen.
       // Preserve research inputs so a second attempt never needs a new scrape.
       console.error("[mindprint scan] save pipeline failed",
         cause instanceof Error ? cause.message.slice(0, 200) : "unknown");
       setRunning(false);
-      toast.error("Mindprint could not be saved. Your source text is still here. Retry Analyze & Save.");
+      toast.error(pendingScan.current ? "Cloud save not confirmed. Retry Analyze & Save; no new research is needed." : "Mindprint could not be saved. Your source text is still here. Retry Analyze & Save.");
     }
   }
 
@@ -755,9 +767,9 @@ function Scan() {
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
             {filled?.researchStats?.analysisStatus === "source_only" && <p className="mt-3 text-xs text-amber">First-pass sources are ready. Save this Mindprint now, or use Sync & Research Again (deep) to run longer AI analysis.</p>}
             <p className="mt-3 text-xs text-fg-muted">{readyExpansions.length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
-            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || filling || !hasContent} onClick={run}>
+            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || filling || (!hasContent && !pendingScan.current)} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
+              {running ? (pendingScan.current ? "Saving to cloud…" : "Analyzing…") : pendingScan.current ? "Retry Cloud Save" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
             </button>
             {!hasContent && <p className="mt-2 text-xs text-amber">No attributable page text or verified quotes ready. Run public research or add a reviewed source before analysis.</p>}
             {readyExpansions.some(source => source.name.startsWith("Verified quoted excerpts:")) && <p className="mt-2 text-xs text-fg-muted">Some sources contain verified quotes rather than full pages. You can save them now; unsupported behavioral dimensions remain unassessed until more full text is available.</p>}
