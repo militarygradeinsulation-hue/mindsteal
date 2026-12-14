@@ -1,3 +1,4 @@
+import { decodeVault, validateVaultPayload } from "./vault-transport";
 import { preserveServerViews } from "./report-view-events";
 import { asState, shares } from "./report-share-policy";
 import { createServerFn } from "@tanstack/react-start";
@@ -14,24 +15,23 @@ export const loadVault = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 export const saveVault = createServerFn({ method: "POST" })
-  .inputValidator((data: { state: object }) => {
-    const size = JSON.stringify(data?.state ?? null).length;
-    if (!data?.state || typeof data.state !== "object" || size > 8_000_000) throw new Error("Invalid state.");
-    return { state: data.state };
-  })
+  .inputValidator(validateVaultPayload)
   .handler(async ({ data }) => {
     const user = await getGateUser();
     if (!user) return { ok: false };
+    const decoded = await decodeVault(data);
+    const incoming = asState(decoded);
+    if (!incoming || !Array.isArray(incoming.mindprints) || !Array.isArray(incoming.reports)) throw new Error("Invalid vault state.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // View notifications are written by public recipients on the server.
     // Client-side vault snapshots may be older; never erase their view history.
-    const { data: remote } = await supabaseAdmin.from("mindprint_vault")
+    const { data: remote, error: readError } = await supabaseAdmin.from("mindprint_vault")
       .select("state").eq("id", user).maybeSingle();
+    if (readError) throw new Error("Could not check existing saved work.");
     const current = asState(remote?.state);
-    const incoming = asState(data.state);
     const safeState = current && incoming
       ? { ...incoming, shares: preserveServerViews(shares(incoming), shares(current)) }
-      : data.state;
+      : decoded;
     const { error } = await supabaseAdmin.from("mindprint_vault").upsert({
       id: user, state: safeState as never, updated_at: new Date().toISOString(),
     });
