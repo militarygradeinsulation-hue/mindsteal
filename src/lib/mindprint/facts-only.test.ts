@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { eligibleEvidence, factsOnlyMindprint, hasReportValue, isSubstantivePassage } from "./facts-only";
+import { extractEvidence, withRecoveredEvidence } from "./extract";
+import { buildModel } from "./model";
+import { buildThinkingGraph } from "./thinking-graph";
 import type { Mindprint, SourceDocument, EvidenceRecord } from "./types";
 
 const text = "I integrate applications to support business objectives and deliver operational improvements.";
@@ -25,6 +28,27 @@ describe("facts-only Mindprint presentation", () => {
     expect(isSubstantivePassage("Request a Demo # Win Deals Through Your Network Transform relationships into insights.")).toBe(false);
     expect(isSubstantivePassage("Nick Hunter's Connections (17) Partner Business Development and Growth Marketing")).toBe(false);
     expect(isSubstantivePassage(text)).toBe(true);
+  });
+  it("rejects the actual consent and provider metadata patterns from saved reports without deleting professional text", () => {
+    const junk = [
+      "Non-necessary Non-necessary Any cookies that may not be particularly necessary for the website to function and is used specifically to collect user personal data via analytics, ads, other embedded contents are termed as non-necessary cookies.",
+      "It is mandatory to procure user consent prior to running these cookies on your website.",
+      "This category only includes cookies that ensures basic functionalities and security features of the website.",
+      "- **Title**: President - **Company**: Example & Associates, LLC - **Data build**: 2026-12-10",
+    ];
+    const valid = "I measured project delivery outcomes and used performance metrics to improve operations.";
+    const docs = [...junk, valid].map((body,i) => source("s"+i,"Professional source",body));
+    const p = mp(docs, docs.map(d => record(d)));
+    expect(junk.every(q => !isSubstantivePassage(q))).toBe(true);
+    expect(isSubstantivePassage(valid)).toBe(true);
+    expect(isSubstantivePassage("We implemented a privacy-preserving analytics system to measure customer experience.")).toBe(true);
+    expect(extractEvidence(docs).every(e => !junk.includes(e.rawExcerpt))).toBe(true);
+    expect(withRecoveredEvidence(p).evidence.map(e => e.rawExcerpt)).toEqual([valid]);
+    const model = buildModel(p);
+    const graph = buildThinkingGraph(p,model);
+    expect(Object.values(graph.details).flatMap(n=>n.citations).every(c=>!junk.includes(c.excerpt))).toBe(true);
+    expect(graph.graph.nodes.length).toBeGreaterThan(1);
+    expect(p.sources).toHaveLength(5);
   });
   it("rejects same-name-only matches, search previews, unrelated profile URLs and fabricated quotations", () => {
     const weak = source("weak", "Name + author page URL match (review attribution): Executive bio");
