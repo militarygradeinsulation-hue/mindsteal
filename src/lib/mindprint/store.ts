@@ -50,7 +50,7 @@ function scheduleSave() {
       const snapshot = state;
       const payload = await encodeVault(snapshot);
       if (owner !== activeOwner) return;
-      const result = await saveVault({ data: payload });
+      const result = await saveVault({ data: { ...payload, owner: owner ?? undefined } });
       if (!result.ok) throw new Error("Cloud save was not accepted.");
       toast.dismiss("mindprint-save-warning");
     } catch {
@@ -77,12 +77,13 @@ async function syncFromCloud(): Promise<boolean> {
     const backup = await readVaultBackup(user).catch(() => null);
     const localTime = Number(localStorage.getItem(LOCAL_TIME) || 0);
     let base = sameOwner ? state : hydrateSavedState(null);
-    if (backup && (!sameOwner || backup.savedAt >= localTime)) {
+    if (backup && activeOwner !== user && (!sameOwner || backup.savedAt >= localTime)) {
       base = revision !== startRevision && sameOwner ? mergeSavedState(backup.state, state) : hydrateSavedState(backup.state);
       lastBackupTime = Math.max(lastBackupTime, backup.savedAt);
     }
     state = remote !== null ? mergeSavedState(remote, base) : base;
     activeOwner = user;
+    if (!sameOwner) { localStorage.removeItem(KEY); localStorage.removeItem(LOCAL_TIME); }
     localStorage.setItem(USER_KEY, user);
     persistLocal();
     notify();
