@@ -106,15 +106,20 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   const edges: GraphEdge[] = [];
   const details: Record<string, ThinkingDetail> = {};
   const selected: ThinkingDetail[] = [];
+  // The graph is also called from raw legacy profiles; never trust a stored citation blindly.
+  const eligibleSources = (mp.sources ?? []).filter(src => isIdentityBoundSource(src, mp));
+  const validCitation = (c: ThinkingCitation) => isSubstantivePassage(c.excerpt) && eligibleSources.some(src =>
+    (c.key.startsWith(src.id + ":") || (!!src.url && !!c.url && canonicalSourceUrl(src.url) === canonicalSourceUrl(c.url))) &&
+    normalizedText(src.text).includes(normalizedText(c.excerpt)));
   const make = (layer: ThinkingLayer, key: string, label: string, interpretation: string,
                 citations: ThinkingCitation[], confidence: number | null, whatWouldChange?: string, displayTopic?: string) => {
-    const found = uniqueCitations(citations);
+    const found = uniqueCitations(citations.filter(validCitation));
     if (!found.length || !label.trim()) return;
     const id = layer + ":" + key;
     if (details[id]) return;
     const sources = new Set(found.map(sourceKey));
     const detail: ThinkingDetail = {
-      id, layer, label, interpretation, evidenceCount: found.length,
+      id, layer, label, interpretation: isSubstantivePassage(interpretation) ? interpretation : found[0].excerpt, evidenceCount: found.length,
       sourceCount: sources.size, confidence, citations: found, whatWouldChange,
     };
     details[id] = detail;

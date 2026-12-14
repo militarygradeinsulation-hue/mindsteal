@@ -18,7 +18,7 @@ export const RULES: Rule[] = [
   { re: /\bexperiment|\bpilot\b|\btest(ed|ing)?\b|\biterat|\bprototype|\btrial\b|\bsandbox\b/i, signals: ["risk.experimental", "proof.pilot", "change.positive"], category: "change orientation", label: "Favors experiments and pilots", weight: 0.9 },
   { re: /\bcustomer|\bclient|\buser(s)?\b/i, signals: ["lead.customer", "think.outcome"], category: "priorities", label: "Centers the customer/user", weight: 0.7 },
   { re: /\bship|\bdeliver|\bexecut|\bthroughput|\bon-time|\bcycle time|\bopera(tional|tions)\b/i, signals: ["think.operational", "exec.focus", "comm.concrete"], category: "execution", label: "Emphasizes execution and delivery", weight: 1 },
-  { re: /\bstrateg|\blong[- ]term|\bvision|\bthe future\b|\bnext decade|\bcategory\b/i, signals: ["think.strategic", "comm.abstract"], category: "strategic thinking", label: "Frames in long-horizon strategic terms", weight: 0.9 },
+  { re: /\bstrateg|\blong[- ]term|\bvision|\bthe future\b|\bnext decade/i, signals: ["think.strategic", "comm.abstract"], category: "strategic thinking", label: "Frames in long-horizon strategic terms", weight: 0.9 },
   { re: /\bsystem|\barchitect|\bintegrat|\bplatform|\binfrastructure|\blatency|\bAPI\b/i, signals: ["think.systems", "proof.technical"], category: "strategic thinking", label: "Thinks in systems and architecture", weight: 0.9 },
   { re: /\bcase stud|\bresults\b|\bROI\b|\bpayback|\bmargin|\bcost per|\bsaved\b/i, signals: ["proof.roi", "proof.case", "think.outcome", "buy.value"], category: "buying signals", label: "Responds to outcomes and ROI", weight: 1 },
   { re: /\bdemo\b|\bshow me\b|\bsee it (work|live)\b|\bhands[- ]on/i, signals: ["proof.demo"], category: "trust", label: "Prefers seeing it working", weight: 0.9 },
