@@ -12,9 +12,24 @@ export const normalizedText = (s: string) => (s || "").replace(/\s+/g, " ").trim
 export function hasReportValue(s?: string | null): boolean {
   return !!s?.trim() && !/\b(?:not (?:yet )?(?:provided|found|observed|assessed|established|verified|available|recorded)|insufficient (?:attributable|evidence|information|data)|unknown|undetermined|no (?:clear lean|indicators observed|supporting evidence|attributable evidence)|n\/a)\b/i.test(s);
 }
+/** Identity corroboration applies to a source, not every sentence on its page.
+ * Reject consent banners, policy boilerplate and provider fields as evidence.
+ * Preserve actual professional discussions of privacy and analytics. */
+export function isNonEvidencePageText(text: string): boolean {
+  const s = normalizedText(text);
+  const plain = s.replace(/[*_]+/g, "");
+  if (/^\s*(?:[-•]\s*)?(?:title|company|data build|profile url|contact details|last updated|last verified|source provider|provider record|full name|job title|linkedin url|current employer)\s*:/i.test(plain)) return true;
+  if (/\bdata build\s*:\s*\d{4}[-/]\d{2}[-/]\d{2}\b/i.test(plain) ||
+      /\b(?:title|job title)\s*:[^.!?]*\bcompany\s*:/i.test(plain)) return true;
+  if (/\b(?:strictly necessary cookies|non[- ]necessary cookies|cookie consent|cookie preferences|cookie settings|cookie banner|cookie duration|cookie description)\b/i.test(plain) &&
+      /\b(?:website|browser|consent|stored|necessary|settings|accept|reject|opt out|category)\b/i.test(plain) &&
+      !/^(?:i|we|our team)\s+(?:built|designed|implemented|tested|evaluated|developed|managed|led|measured)\b/i.test(plain)) return true;
+  return /\b(?:cookies?\s+(?:that\s+)?(?:may not be|are|is|will be|can be|are used|are stored)|(?:this|the) category (?:only )?includes cookies|procure user consent|running these cookies|basic functionalities and security features of the website|cookies? (?:on|for) (?:your|our|this|the) website|consent prior to running)\b/i.test(plain)
+    && /\b(?:cookie|cookies|consent)\b/i.test(plain);
+}
 export function isSubstantivePassage(text: string): boolean {
   const s = normalizedText(text);
-  return s.length >= 22 && s.length <= 1800 &&
+  return s.length >= 22 && s.length <= 1800 && !isNonEvidencePageText(text) &&
     !/\b(?:request a demo|sign up|log in|login|no credit card|trusted by|frequently asked questions|search for an executive|featured profile|view .*complete .*history|get started to find intros|linkedin refresh|privacy policy|cookie policy|all rights reserved|accept cookies|subscribe to our newsletter|win deals through your network)\b/i.test(s) &&
     !/\b(?:connections|colleagues)\s*\(\d+\)/i.test(s) &&
     !/(?:#{2,}|<script|__NEXT_DATA__|webpackChunk|ytBootstrapConfig|https?:\/\/\S+\s+https?:\/\/)/i.test(text);
