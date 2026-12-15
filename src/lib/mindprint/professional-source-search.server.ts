@@ -123,7 +123,10 @@ export async function discoverLinkedInFootprint(
 export async function discoverProfessionalSources(
   name: string, company: string, state: PublicResearchProviderState, title = "", maxQueries = 100,
 ): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
-  const queries = [...discoveryQueries(name, company), ...titleQueries(name, company, title)]
+  const general = discoveryQueries(name, company);
+  const titleLanes = titleQueries(name, company, title);
+  // Title disambiguation must occur before the initial-pass cap, not after all 23 lanes.
+  const queries = [ ...titleLanes.slice(0, 1), ...general.slice(0, 4), ...titleLanes.slice(1), ...general.slice(4) ]
     .slice(0, Math.max(1, maxQueries));
   if (!queries.length) return { hits: [], requests: 0, provider: "none" };
   const paidAvailable = publicResearchSearchAvailable(state);
@@ -175,10 +178,10 @@ export async function discoverProfessionalSources(
   // more than 130 URLs. Deduplication still retains the richest saved body.
   const selected = [...paidUrls].slice(0, 130);
   const selectedSet = new Set(selected);
-  selected.push(...[...freeUrls].filter(url => !selectedSet.has(url)).slice(0, 30));
+  selected.push(...[...freeUrls].filter(url => !selectedSet.has(url)).slice(0, Math.max(30, 130 - selected.length)));
   const hits = selected.map(url => found.get(url)!);
   // Do not turn an upstream outage or empty response into a cached blank scan.
-  if (hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
+  if (paidUrls.size && hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
   return { hits, requests, provider: "firecrawl" };
 }
