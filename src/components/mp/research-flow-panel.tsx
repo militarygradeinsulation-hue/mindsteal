@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type Dispatch, type SetStateAction } from "react";
 import { ArrowRight, Brain, FileSearch, Minus, Plus, RotateCcw, ShieldCheck, Maximize2, Minimize2 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { savedResearchFlow, type ResearchFlow, type FlowSource } from "@/lib/mindprint/research-flow";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { DEFAULT_CAMERA, normalizeCamera, projectPoint } from "@/lib/mindprint/spatial-investigation";
+import { EvidenceBrain,type BrainPose,type VisualNode,type VisualEdge } from "./evidence-brain";
 import "./research-flow.css";
 
 type Point = {x:number;y:number;z:number};
@@ -53,9 +54,9 @@ export function particles(){
 const ease=(n:number)=>{const t=Math.min(1,Math.max(0,n));return t*t*(3-2*t)};
 const stages=["Source intake","Review sources","Extract evidence","Save profile"] as const;
 const short=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
-type Props={flow:ResearchFlow;embedded?:boolean;selectedSourceKey?:string;onInspectSource?:(source:FlowSource)=>void;sourceCounts?:ReadonlyMap<string,number>;onShowGraph?:()=>void;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void;onTrail?:()=>void;immersive?:boolean;onExit?:()=>void};
+type Props={flow:ResearchFlow;graph?:{nodes:VisualNode[];edges:VisualEdge[];availableCount:number};selectedRecordId?:string;onInspectRecord?:(id:string)=>void;brainPose?:BrainPose;setBrainPose?:Dispatch<SetStateAction<BrainPose>>;onShowPatterns?:()=>void;embedded?:boolean;selectedSourceKey?:string;onInspectSource?:(source:FlowSource)=>void;sourceCounts?:ReadonlyMap<string,number>;onShowGraph?:()=>void;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void;onTrail?:()=>void;immersive?:boolean;onExit?:()=>void};
 
-export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,immersive=false,onExit,embedded=false,selectedSourceKey,onInspectSource,sourceCounts,onShowGraph}:Props){
+export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,immersive=false,onExit,embedded=false,selectedSourceKey,onInspectSource,sourceCounts,onShowGraph,graph,selectedRecordId,onInspectRecord,brainPose,setBrainPose,onShowPatterns}:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
   const bloomCanvas=useRef<HTMLCanvasElement|null>(null);
   const [full,setFull]=useState(false);
@@ -65,7 +66,8 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
   const [progress,setProgress]=useState(1);
   const [speed,setSpeed]=useState(1);
   const [playing,setPlaying]=useState(false);
-  const dots=useMemo(particles,[]);
+  const live=!!(embedded&&graph&&onInspectRecord&&flow.phase==="saved"&&progress>=1);
+  const dots=useMemo(()=>live?[]:particles(),[live]);
   const drag=useRef<{id:number;x:number;y:number}|null>(null);
   const mapped=flow.mapped;
   const anchors=useMemo(()=>{const shown=flow.sources.slice(0,23);return shown.map((source,i)=>{const y=1-2*(i+.5)/shown.length,a=i*2.39996,r=Math.sqrt(1-y*y);return {source,...projectPoint({x:Math.cos(a)*r*2.48,y:y*2.05,z:Math.sin(a)*r*2.48},{...camera,zoom:camera.zoom*.93},size.width,size.height)};});},[flow.sources,camera,size]);
@@ -78,12 +80,12 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
     const el=canvas.current;if(!el)return;
     const resize=()=>{const b=el.getBoundingClientRect();if(b.width&&b.height)setSize({width:Math.round(b.width),height:Math.round(b.height)})};
     resize();const observer=new ResizeObserver(resize);observer.observe(el);return()=>observer.disconnect();
-  },[]);
+  },[live]);
   useEffect(()=>{
     const el=canvas.current;if(!el)return;
     const wheel=(e:WheelEvent)=>{if(!e.deltaY)return;e.preventDefault();setCamera(c=>normalizeCamera({...c,zoom:c.zoom*Math.exp(-Math.max(-240,Math.min(240,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?240:1)))*.0018)}))};
     el.addEventListener("wheel",wheel,{passive:false});return()=>el.removeEventListener("wheel",wheel);
-  },[]);
+  },[live]);
   useEffect(()=>{setPlaying(false);setProgress(1);setCamera(DEFAULT_CAMERA)},[flow.name,flow.phase]);
   useEffect(()=>{
     if(!playing||!motion||!mapped)return;
@@ -125,8 +127,8 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
     shown.forEach((source,i)=>{
       const y=1-2*(i+.5)/shown.length,a=i*2.39996,r=Math.sqrt(1-y*y),q=p({x:Math.cos(a)*r*2.48,y:y*2.05,z:Math.sin(a)*r*2.48});
       const chosen=!!source.sourceKey&&source.sourceKey===selectedSourceKey;
-      ctx.globalAlpha=chosen?.95:(.4+q.perspective*.12)*(1-morph);ctx.strokeStyle=chosen?"#ffbc65":"#36dcff";ctx.lineWidth=chosen?2:1;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke();
-      if(chosen||morph<.98){ctx.fillStyle=chosen?"#ffcf83":"#bff4ff";ctx.fillRect(q.x-2,q.y-2,4,4)}
+      ctx.globalAlpha=(.4+q.perspective*.12)*(1-morph);ctx.strokeStyle=chosen?"#ffbc65":"#36dcff";ctx.lineWidth=chosen?2:1;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke();
+      if(morph<.98){ctx.fillStyle=chosen?"#ffcf83":"#bff4ff";ctx.fillRect(q.x-2,q.y-2,4,4)}
       if(!embedded&&w>=590&&i<10&&morph<.7){ctx.font="9px ui-monospace,monospace";ctx.fillStyle="#8cdaeb";ctx.globalAlpha=.85;ctx.fillText(short(source.label.toUpperCase(),24),Math.max(8,Math.min(w-145,q.x+7)),Math.max(70,Math.min(h-76,q.y-7)))}
     });
     ctx.globalCompositeOperation="lighter";
@@ -168,7 +170,7 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
     ctx.globalAlpha=.55;ctx.strokeStyle="#36dcff";ctx.lineWidth=1;ctx.beginPath();
     for(const x of [-1,1])for(const y of [-1,1]){const a=x<0?13:w-13,b=y<0?58:h-60;ctx.moveTo(a,b-y*18);ctx.lineTo(a,b);ctx.lineTo(a-x*18,b)}
     ctx.stroke();ctx.globalAlpha=1;
-  },[size,camera,progress,mapped,flow.phase,flow.sources,dots,selectedSourceKey,embedded]);
+  },[size,camera,progress,mapped,flow.phase,flow.sources,dots,selectedSourceKey,embedded,live]);
   function down(e:PointerEvent<HTMLCanvasElement>){
     if(e.button!==0||!e.isPrimary)return;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -183,16 +185,17 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
     <header className="mp-rf-head"><div><span className="mp-rf-kicker"><FileSearch size={13}/> MINDPRINT / RESEARCH FLOW</span><h2>{flow.name}</h2>{(flow.role||flow.company)&&<p>{[flow.role,flow.company].filter(Boolean).join(" · ")}</p>}</div><span className="mp-rf-status" data-phase={flow.phase}>{flow.phase==="saved"?"SAVED PROFILE":flow.phase==="limited"?"REVIEW REQUIRED":flow.phase==="review"?"RESULTS AVAILABLE":flow.phase.toUpperCase()}</span></header>
     <div className="mp-rf-grid">
       <div className="mp-rf-sequence"><span className="mp-rf-kicker">RESEARCH SEQUENCE</span><ol>{stages.map((stage,i)=><li key={stage} data-state={i<flow.completed?"complete":i===flow.completed?"current":"waiting"}><span>0{i+1}</span><div>{stage}<small>{i<flow.completed?flow.phase==="saved"?"Saved view":"Complete":i===flow.completed?flow.phase==="limited"?"Needs review":flow.phase==="review"?"Review available": "Current step":"Pending"}</small></div></li>)}</ol><p className="mp-rf-explain"><ShieldCheck size={15}/> Professional sources and traceable passages only. No biometric identity or clinical claims.</p></div>
-      <div className="mp-rf-stage">
-        <div className="mp-rf-stage-label">{mapped?"SAVED EVIDENCE NETWORK":"SOURCE INTAKE"}<small>Illustrative 3D field · not measured activity</small></div>
+      <div className={"mp-rf-stage"+(live?" mp-rf-live":"")}>
+        {live&&graph&&onInspectRecord?<><div className="mp-rf-live-title"><strong>LIVE EVIDENCE NETWORK</strong><small>Every highlighted path ends at a saved record. Select a node to inspect it.</small></div><div className="mp-rf-live-brain"><EvidenceBrain nodes={graph.nodes} edges={graph.edges} selectedId={selectedRecordId} onSelect={onInspectRecord} viewPose={brainPose} onPose={setBrainPose}/></div>{graph.availableCount>graph.nodes.length&&<p className="mp-rf-live-limit">Showing {graph.nodes.length} of {graph.availableCount} records. Select a capture or use filters to explore more.</p>}</>:<>        <div className="mp-rf-stage-label">{mapped?"RECONSTRUCTION PLAYBACK":"SOURCE INTAKE"}<small>Illustrative 3D field · not measured activity</small></div>
         <canvas ref={canvas} role="img" aria-label="Illustrative three-dimensional research field. Drag to orbit or use arrow keys. Scroll to zoom." tabIndex={0} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onKeyDown={e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();setCamera(c=>normalizeCamera({...c,yaw:c.yaw+(e.key==="ArrowLeft"?-.2:e.key==="ArrowRight"?.2:0),pitch:c.pitch+(e.key==="ArrowUp"?-.2:e.key==="ArrowDown"?.2:0)}))}}}/>
-        {onInspectSource&&anchors.map(({source,x,y},i)=>source.sourceKey&&x>14&&x<size.width-14&&y>56&&y<size.height-58?<button type="button" key={source.sourceKey} className="mp-rf-source-anchor" style={{left:x,top:y}} aria-label={"Inspect capture "+source.label} aria-pressed={selectedSourceKey===source.sourceKey} onClick={()=>onInspectSource(source)} title={source.label}><i/><span>{i+1}</span></button>:null)}
+        {onInspectSource&&anchors.map(({source,x,y},i)=>source.sourceKey&&x>14&&x<size.width-14&&y>56&&y<size.height-58?<button type="button" key={source.sourceKey} className="mp-rf-source-anchor" style={{left:x,top:y}} aria-label={"Inspect capture "+source.label} aria-pressed={selectedSourceKey===source.sourceKey} onClick={()=>{setPlaying(false);setProgress(1);onInspectSource(source)}} title={source.label}><i/><span>{i+1}</span></button>:null)}
         <div className="mp-rf-camera">{!embedded&&<button type="button" aria-label={immersive?"Exit full screen":"Expand research flow"} onClick={()=>immersive?onExit?.():setFull(true)}>{immersive?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button>}<button type="button" onClick={()=>zoom(.8)} aria-label="Research zoom out"><Minus size={14}/></button><span>{Math.round(camera.zoom*100)}%</span><button type="button" onClick={()=>zoom(1.25)} aria-label="Research zoom in"><Plus size={14}/></button><button type="button" onClick={()=>setCamera(DEFAULT_CAMERA)} aria-label="Reset research camera"><RotateCcw size={14}/></button></div>
-        {mapped&&motion&&<div className="mp-rf-replay"><button type="button" onClick={()=>{setProgress(0);setPlaying(true)}}>Replay visualization</button><button type="button" onClick={()=>setPlaying(v=>!v)} disabled={progress>=1}>{playing?"Pause":"Play"}</button><input aria-label="Visualization position" type="range" min="0" max="1" step=".01" value={progress} onChange={e=>{setPlaying(false);setProgress(Number(e.target.value))}}/><select aria-label="Visualization speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>}
+</>}
+        {mapped&&motion&&<div className={live?"mp-rf-replay mp-rf-live-replay":"mp-rf-replay"}><button type="button" onClick={()=>{setProgress(0);setPlaying(true)}}>Replay research sequence</button><button type="button" onClick={()=>setPlaying(v=>!v)} disabled={progress>=1}>{playing?"Pause":"Play"}</button><input aria-label="Visualization position" type="range" min="0" max="1" step=".01" value={progress} onChange={e=>{setPlaying(false);setProgress(Number(e.target.value))}}/><select aria-label="Visualization speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>}
       </div>
-      <div className="mp-rf-metrics"><span className="mp-rf-kicker">EVIDENCE TELEMETRY</span>{flow.metrics.length?<dl>{flow.metrics.map(m=><div key={m.label}><dt>{m.label}</dt><dd>{m.value.toLocaleString()}</dd></div>)}</dl>:<p>Metrics will appear when the research request returns.</p>}{flow.sources.length>0&&(onInspectSource?<div className="mp-rf-source-list" aria-label="Saved research captures"><h3>Saved captures ({flow.sources.length})</h3>{flow.sources.map((source,i)=><button type="button" key={source.sourceKey??i} disabled={!source.sourceKey} onClick={()=>onInspectSource(source)} aria-pressed={!!source.sourceKey&&source.sourceKey===selectedSourceKey}><span className="mp-rf-source-number">{String(i+1).padStart(2,"0")}</span><span><strong>{source.label}</strong><small>{sourceCounts?.get(source.sourceKey??"")??0} linked records</small></span><ArrowRight size={13}/></button>)}</div>:<details><summary>Inspect source material ({flow.sources.length})</summary><ul>{flow.sources.slice(0,20).map((s,i)=><li key={i}>{s.url?.startsWith("https://")?<a href={s.url} target="_blank" rel="noopener noreferrer">{short(s.label,95)}</a>:short(s.label,95)}</li>)}</ul>{flow.sources.length>20&&<p>Open the profile evidence for all sources.</p>}</details>)}</div>
+      <div className="mp-rf-metrics"><span className="mp-rf-kicker">EVIDENCE TELEMETRY</span>{flow.metrics.length?<dl>{flow.metrics.map(m=><div key={m.label}><dt>{m.label}</dt><dd>{m.value.toLocaleString()}</dd></div>)}</dl>:<p>Metrics will appear when the research request returns.</p>}{flow.sources.length>0&&(onInspectSource?<div className="mp-rf-source-list" aria-label="Saved research captures"><h3>Saved captures ({flow.sources.length})</h3>{flow.sources.map((source,i)=><button type="button" key={source.sourceKey??i} disabled={!source.sourceKey} onClick={()=>{setPlaying(false);setProgress(1);onInspectSource(source)}} aria-pressed={!!source.sourceKey&&source.sourceKey===selectedSourceKey}><span className="mp-rf-source-number">{String(i+1).padStart(2,"0")}</span><span><strong>{source.label}</strong><small>{sourceCounts?.get(source.sourceKey??"")??0} linked records</small></span><ArrowRight size={13}/></button>)}</div>:<details><summary>Inspect source material ({flow.sources.length})</summary><ul>{flow.sources.slice(0,20).map((s,i)=><li key={i}>{s.url?.startsWith("https://")?<a href={s.url} target="_blank" rel="noopener noreferrer">{short(s.label,95)}</a>:short(s.label,95)}</li>)}</ul>{flow.sources.length>20&&<p>Open the profile evidence for all sources.</p>}</details>)}</div>
     </div>
-    <footer className="mp-rf-footer"><p role="status">{flow.status}</p><div>{onShowGraph&&<button type="button" onClick={onShowGraph}>Continue to evidence graph <ArrowRight size={14}/></button>}{onTrail&&<button type="button" onClick={onTrail}>4D Life Trail</button>}{onBrain&&<button type="button" onClick={onBrain}><Brain size={15}/> Open 3D Brain <ArrowRight size={14}/></button>}{onEvidence&&<button type="button" onClick={onEvidence}>Evidence</button>}{onWorkspace&&<button type="button" onClick={onWorkspace}>Open Intelligence Workspace</button>}</div></footer>
+    <footer className="mp-rf-footer"><p role="status">{flow.status}</p><div>{onShowPatterns&&<button type="button" onClick={onShowPatterns}>Patterns &amp; reflection <ArrowRight size={14}/></button>}{onShowGraph&&<button type="button" onClick={onShowGraph}>Continue to evidence graph <ArrowRight size={14}/></button>}{onTrail&&<button type="button" onClick={onTrail}>4D Life Trail</button>}{onBrain&&<button type="button" onClick={onBrain}><Brain size={15}/> Open 3D Brain <ArrowRight size={14}/></button>}{onEvidence&&<button type="button" onClick={onEvidence}>Evidence</button>}{onWorkspace&&<button type="button" onClick={onWorkspace}>Open Intelligence Workspace</button>}</div></footer>
     {!immersive&&!embedded&&<Dialog.Root open={full} onOpenChange={setFull}><Dialog.Portal><Dialog.Overlay className="mp-rf-full-overlay"/><Dialog.Content className="mp-rf-full-dialog"><Dialog.Title className="sr-only">Mindprint research flow</Dialog.Title><Dialog.Description className="sr-only">Full screen visualization of the selected profile and its saved sources.</Dialog.Description><ResearchFlowPanel flow={flow} immersive onTrail={onTrail?()=>{setFull(false);onTrail()}:undefined} onExit={()=>setFull(false)} onBrain={onBrain?()=>{setFull(false);onBrain()}:undefined} onEvidence={onEvidence?()=>{setFull(false);onEvidence()}:undefined} onWorkspace={onWorkspace?()=>{setFull(false);onWorkspace()}:undefined}/></Dialog.Content></Dialog.Portal></Dialog.Root>}
   </section>;
 }
