@@ -5,10 +5,10 @@ import { PATTERNS,recordPatternEntries,selfPatternEntries,summarizePatterns,patt
 import type { SceneRecord } from "@/lib/mindprint/intelligence-view";
 import type { TrailNote } from "@/lib/mindprint/trail-notes";
 import "./pattern-reflection-panel.css";
-type Props={profileId:string;records:SceneRecord[];notes?:TrailNote[];onOpenRecord:(id:string)=>void;onDiscuss:(prompt:string)=>void;onSelfConversation?:(prompt?:string)=>void;onRemoveReflection?:(id:string)=>void};
+type Props={profileId:string;initialScope?:"records"|"self";records:SceneRecord[];notes?:TrailNote[];onOpenRecord:(id:string)=>void;onDiscuss:(prompt:string)=>void;onSelfConversation?:(prompt?:string)=>void;onRemoveReflection?:(id:string)=>void};
 const short=(s:string,n=90)=>s.length>n?s.slice(0,n-1)+"…":s;
-export function PatternReflectionPanel({profileId,records,notes,onOpenRecord,onDiscuss,onSelfConversation,onRemoveReflection}:Props){
-  const [scope,setScope]=useState<"records"|"self">("records");
+export function PatternReflectionPanel({profileId,records,notes,onOpenRecord,onDiscuss,onSelfConversation,onRemoveReflection,initialScope="records"}:Props){
+  const [scope,setScope]=useState<"records"|"self">(initialScope);
   const [active,setActive]=useState<PatternId|"all">("all");
   const [entryId,setEntryId]=useState<string|null>(null);
   const [confirm,setConfirm]=useState<string|null>(null);
