@@ -1,4 +1,5 @@
 import type { AppState, Mindprint } from "./types";
+import { buildBrainSignature } from "./brain-code";
 import { factsOnlyMindprint, hasReportValue } from "./facts-only";
 import { withRecoveredEvidence } from "./extract";
 import { buildModel, type Claim } from "./model";
@@ -107,6 +108,8 @@ export function prepareIModel(
     passage: row(e.rawExcerpt),
   }));
   const model = buildModel(verified);
+  const brain = buildBrainSignature(verified);
+  const brainSignature = { version:brain.version, code:brain.code, formula:brain.formula, scope:brain.scope, updatedAt:brain.updatedAt, terms:brain.terms.map(t=>({code:t.code,label:t.label,description:t.description,next:t.next,supporting:t.proof.map(p=>({source:sourceIds.get(p.sourceId),passage:row(p.passage)}))})), note:"The formula records supported professional themes, not measured brain activity. UN means unestablished." };
   const references = new Map(
     verified.evidence.map((e, i) => [JSON.stringify([e.sourceId, e.rawExcerpt]), evidence[i].id]),
   );
@@ -299,6 +302,7 @@ export function prepareIModel(
       profileUpdated: mp.updatedAt,
       guide,
       identity,
+      brainSignature,
       userProvidedContext: options.extra?.trim() || undefined,
       professionalSummary,
       lifeTrail: trailOut,
@@ -317,6 +321,11 @@ export function prepareIModel(
       ...Object.entries(identity)
         .filter(([, v]) => v)
         .map(([k, v]) => k + " = " + v),
+      "",
+      "HUMAN INTELLIGENCE FORMULA",
+      brainSignature.code,
+      brainSignature.note,
+      ...brainSignature.terms.map(t=>JSON.stringify(t)),
       ...(data.userProvidedContext ? ["", "ADDED BY THE USER", data.userProvidedContext] : []),
       ...(professionalSummary ? ["", "PROFESSIONAL BACKGROUND", professionalSummary] : []),
       ...(trailOut.length ? ["", "4D LIFE TRAIL", ...trailOut.map((m) => JSON.stringify(m))] : []),
