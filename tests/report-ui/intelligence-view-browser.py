@@ -40,6 +40,22 @@ with sync_playwright() as p:
     before=spatial_graph.locator("g[role=button]").first.get_attribute("transform")
     spatial.get_by_role("button",name="Rotate right").click()
     assert spatial_graph.locator("g[role=button]").first.get_attribute("transform") != before
+    spatial_graph.hover()
+    page.mouse.wheel(0,-240)
+    zoom_level=spatial.get_by_label("Spatial zoom level")
+    expect(zoom_level).not_to_have_text("100%")
+    assert int(zoom_level.inner_text().strip("%"))>100
+    page.mouse.wheel(0,240)
+    expect(zoom_level).to_have_text("100%")
+    spatial.get_by_role("button",name="Focus",exact=True).click()
+    assert int(zoom_level.inner_text().strip("%"))>=155
+    source_only=spatial.get_by_role("button",name="Source only",exact=True)
+    source_only.click()
+    expect(source_only).to_have_attribute("aria-pressed","true")
+    source_only.click()
+    expect(source_only).to_have_attribute("aria-pressed","false")
+    spatial.get_by_role("button",name="Reset spatial camera").click()
+    expect(zoom_level).to_have_text("100%")
     inspector.get_by_role("button",name="Trace exact source").click()
     trail=inspector.get_by_role("region",name="Source investigation path")
     expect(trail).to_contain_text("Exact saved capture")
