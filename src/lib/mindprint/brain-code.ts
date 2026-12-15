@@ -34,8 +34,8 @@ export function brainKey(id:string){
   return (a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0");
 }
 const allowed=(s:Mindprint["sources"][number])=>!s.addedAfterMeeting&&s.id!=="src_owner_observations"&&!["meeting_notes","meeting_transcript"].includes(s.type)&&s.observationType!=="inferred";
-export function brainProfessionalProfile(mp:Mindprint,publicOnly=false):Mindprint{
-  const sources=(mp.sources??[]).filter(s=>allowed(s)&&(!publicOnly||(s.observationType==="observed"&&!!safeBrainUrl(s.url)))&&isIdentityBoundSource(s,mp));
+export function brainProfessionalProfile(mp:Mindprint,publicOnly=false,approvedSelfWriting=false):Mindprint{
+  const sources=(mp.sources??[]).filter(s=>allowed(s)&&(!publicOnly||(s.observationType==="observed"&&!!safeBrainUrl(s.url))||(approvedSelfWriting&&s.observationType==="user_provided"&&s.type==="linkedin_manual"))&&isIdentityBoundSource(s,mp));
   const ids=new Set(sources.map(s=>s.id));
   // Explicit projection; do not reuse owner-only fields, AI memories or a dossier's inferred psychology.
   const clean=(v:string|undefined)=>v&&safeBrainText(v)?v:"";
