@@ -28,8 +28,6 @@ export function WebsiteIntelligenceBrain({report}:{report:BrainCodeReport}){
   const [reset,setReset]=useState(0);
   const [expanded,setExpanded]=useState(true);
   const [renderer,setRenderer]=useState<"anatomical"|"evidence">("anatomical");
-  const [graphicsFallback,setGraphicsFallback]=useState(false);
-  const fallback=()=>{setRenderer("evidence");setRotate(false);setGraphicsFallback(true);};
   const selectedId=selection&&graph.records.has(selection)?selection:graph.defaultId;
   const selected=selectedId?graph.records.get(selectedId):undefined;
   const related=useMemo(()=>graph.edges.flatMap(e=>e.a===selectedId?[graph.records.get(e.b)]:e.b===selectedId?[graph.records.get(e.a)]:[]).filter((r):r is WebsiteBrainRecord=>!!r),[graph,selectedId]);
@@ -45,13 +43,12 @@ export function WebsiteIntelligenceBrain({report}:{report:BrainCodeReport}){
     {graph.nodes.length===0?<p className="mt-4 rounded-md border border-white/10 p-4 text-sm text-white/70">No source-linked records are available to visualize yet.</p>:<>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/65"><span>{graph.nodes.length} records</span><span>{graph.edges.length} source-backed connections</span><span>No additional research calls</span></div>
       {expanded&&<div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Brain visualization mode">
-        <button type="button" className={control+(renderer==="anatomical"?" !border-[#e0ad85] !text-[#f0bb95]":"")} aria-pressed={renderer==="anatomical"} onClick={()=>{setRenderer("anatomical");setRotate(false);setGraphicsFallback(false)}}>Anatomical brain</button>
+        <button type="button" className={control+(renderer==="anatomical"?" !border-[#e0ad85] !text-[#f0bb95]":"")} aria-pressed={renderer==="anatomical"} onClick={()=>{setRenderer("anatomical");setRotate(false)}}>Anatomical brain</button>
         <button type="button" className={control+(renderer==="evidence"?" !border-[#e0ad85] !text-[#f0bb95]":"")} aria-pressed={renderer==="evidence"} onClick={()=>{setRenderer("evidence");setRotate(false)}}>Evidence map</button>
-        {graphicsFallback&&<span role="status" className="text-xs text-white/75">Anatomical graphics unavailable on this device. The evidence map retains the same records.</span>}
       </div>}
       {expanded&&<div className="mp-website-brain mt-3 min-w-0 overflow-hidden rounded-lg border border-[#315465]">
         <Suspense fallback={<div role="status" className="grid min-h-72 place-items-center p-4 text-sm text-white/75">Loading interactive brain…</div>}>
-          {renderer==="anatomical"?<WebsiteAnatomicalBrain report={report} graph={graph} selectedId={selectedId} onSelect={select} rotate={rotate} reset={reset} onFallback={fallback} detail={selected?<RecordInspector record={selected} related={related} onSelect={select}/>:undefined}/>:<EvidenceBrain nodes={graph.nodes} edges={graph.edges} selectedId={selectedId} onSelect={select} rotate={rotate} onStop={()=>setRotate(false)} reset={reset} detail={selected?<RecordInspector record={selected} related={related} onSelect={select}/>:undefined}/> }
+          {renderer==="anatomical"?<WebsiteAnatomicalBrain report={report} graph={graph} selectedId={selectedId} onSelect={select} rotate={rotate} reset={reset} detail={selected?<RecordInspector record={selected} related={related} onSelect={select}/>:undefined}/>:<EvidenceBrain nodes={graph.nodes} edges={graph.edges} selectedId={selectedId} onSelect={select} rotate={rotate} onStop={()=>setRotate(false)} reset={reset} detail={selected?<RecordInspector record={selected} related={related} onSelect={select}/>:undefined}/> }
         </Suspense>
       </div>}
     </>}

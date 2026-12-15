@@ -8,6 +8,7 @@ export default defineConfig({
   root: here, plugins: [react(), tailwindcss()],
   resolve: { alias: [
     { find: "@/lib/mindprint/qualification.functions", replacement: here + "server-stub.ts" },
+    { find: "@/lib/mindprint/store", replacement: here + "store-stub.ts" },
     { find: "@tanstack/react-start", replacement: here + "server-stub.ts" },
     { find: "@", replacement: src },
   ] },
