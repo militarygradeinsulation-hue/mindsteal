@@ -84,8 +84,8 @@ function Profile() {
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
   const [intelligenceRequest,setIntelligenceRequest] = useState(0);
-  const [researchFlowOpen,setResearchFlowOpen] = useState(view==="brain");
-  useEffect(()=>{setIntelligenceRequest(0);setResearchFlowOpen(view==="brain")},[id,view]);
+  const [researchFlowOpen,setResearchFlowOpen] = useState(true);
+  useEffect(()=>{setIntelligenceRequest(0);setResearchFlowOpen(true)},[id,view]);
   const [activeTab, setActiveTab] = useState(view === "brain" ? "brain" : "model");
   const [conversationRequest, setConversationRequest] = useState<PersonConversationRequest | null>(null);
   useEffect(() => { setActiveTab(view === "brain" ? "brain" : "model"); setConversationRequest(null); }, [id, view]);
@@ -313,6 +313,13 @@ function Profile() {
             </div>
           </div>
         </div>
+      {!mp.demo&&<section className="mb-6 mt-5 min-w-0" aria-label="Saved research flow">
+        <button type="button" className={cn(btnGhost,"mb-2")} aria-expanded={researchFlowOpen} onClick={()=>setResearchFlowOpen(v=>!v)}>{researchFlowOpen?"Collapse":"Open"} research flow</button>
+        {researchFlowOpen&&<SavedResearchFlowPanel key={mp.id} mp={mp}
+          onBrain={()=>{setActiveTab("brain");focusSection("mindprint-analysis")}}
+          onEvidence={m.evidenceCount>0?()=>{setActiveTab("evidence");focusSection("mindprint-analysis")}:undefined}
+          onWorkspace={()=>setIntelligenceRequest(n=>n+1)}/>}
+      </section>}
         <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
           workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
           reports={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).length} action={executeIntentAction} suggest={prompt=>executeIntentAction("chat",prompt)}
@@ -400,13 +407,6 @@ function Profile() {
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></div>}
       <ResearchGraphPanel graph={mp.researchGraph} />
 
-      {!mp.demo&&<section className="mt-6 min-w-0" aria-label="Saved research flow">
-        <button type="button" className={cn(btnGhost,"mb-2")} aria-expanded={researchFlowOpen} onClick={()=>setResearchFlowOpen(v=>!v)}>{researchFlowOpen?"Hide":"Show"} research flow</button>
-        {researchFlowOpen&&<SavedResearchFlowPanel key={mp.id} mp={mp}
-          onBrain={()=>{setActiveTab("brain");focusSection("mindprint-analysis")}}
-          onEvidence={m.evidenceCount>0?()=>{setActiveTab("evidence");focusSection("mindprint-analysis")}:undefined}
-          onWorkspace={()=>setIntelligenceRequest(n=>n+1)}/>}
-      </section>}
       <div id="mindprint-analysis" className="scroll-mt-20" />
       {m.evidenceCount === 0 ? (
         <div className="mt-6 space-y-5">
