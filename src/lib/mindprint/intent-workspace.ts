@@ -4,6 +4,7 @@ import { contextualFindings, rankContext, contextSourceCount, type Intent, type 
 import { reportResearchReadiness } from "./report-research-readiness";
 import { factsOnlyMindprint, hasReportValue, canonicalSourceUrl } from "./facts-only";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
+import { withRecoveredEvidence } from "./extract";
 
 export type WorkspaceIntent = "meeting" | "background" | "evidence" | "conversation" | "report" | "research" | "business";
 export type WorkspaceAction = "prep" | "evidence" | "mindmap" | "chat" | "quick-report" | "research" | "golden-reports";
@@ -60,7 +61,7 @@ const safeLink = (value?: string) => {
 };
 
 export function workspaceContext(mp: Mindprint) {
-  const verified = factsOnlyMindprint(withRecoveredProfessionalFacts(mp));
+  const verified = factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(mp)));
   const findings = contextualFindings(verified);
   const background: WorkspaceBackground[] = [
     ...(verified.dossier?.career ?? []).map(x => ({ label: "Career", detail: [x.title, x.organization, x.years].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
