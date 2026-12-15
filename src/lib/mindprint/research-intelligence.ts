@@ -2,6 +2,7 @@ import type { Mindprint } from "./types";
 import { isIdentityBoundSource } from "./facts-only";
 import type { FlowSource } from "./research-flow";
 import { LAYERS, type SceneRecord, type IntelligenceScene } from "./intelligence-view";
+import { patternPoint,languageMarkers,PATTERNS } from "./reasoning-patterns";
 import type { VisualNode, VisualEdge } from "../../components/mp/evidence-brain";
 
 /** Exact capture IDs, not URLs, names or semantic similarity, join the two views. */
@@ -21,7 +22,9 @@ export function intelligenceBrain(records:SceneRecord[],selectedId:string|null){
   const chosen=[...eligible].sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id)).slice(0,64);
   const nodes:VisualNode[]=chosen.map(r=>{
     const h=hash(r.id),layer=LAYERS.find(l=>l.id===r.layer)!;
-    return {id:r.id,title:r.title,category:layer.label,color:layer.color,weight:r.layer==="sources"?sourceRecordCount({records:eligible},r.sourceKey??""):1,point:{x:-.83+(h%997)/996*1.65,y:-.37+((h>>>12)%997)/996*.92,z:h&1?1:-1}};
+    const fallback={x:-.83+(h%997)/996*1.65,y:-.37+((h>>>12)%997)/996*.92,z:h&1?1:-1};
+    const pattern=r.id.startsWith("passage:")?PATTERNS.find(p=>p.id===languageMarkers(r.detail)[0]?.id):undefined;
+    return {id:r.id,title:r.title,category:pattern?.label??layer.label,color:pattern?.color??layer.color,weight:r.layer==="sources"?sourceRecordCount({records:eligible},r.sourceKey??""):1,point:pattern?patternPoint(r.detail,fallback,r.id):fallback};
   });
   const sources=new Map(chosen.filter(r=>r.layer==="sources"&&r.sourceKey).map(r=>[r.sourceKey!,r.id]));
   const edges:VisualEdge[]=chosen.flatMap(r=>{
