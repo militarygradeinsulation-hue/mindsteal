@@ -31,3 +31,9 @@
 .mp-rf-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 15px;border-top:1px solid #34506870;flex-wrap:wrap}.mp-rf-footer p{color:#b9cbd9;font-size:12px;line-height:1.5;flex:1;min-width:min(240px,100%)}.mp-rf-footer>div{display:flex;gap:6px;flex-wrap:wrap}.mp-rf-footer button:first-child{background:linear-gradient(115deg,#f7b17e,#dd925f);border-color:#ffb585;color:#2b1a10;font-weight:650}
 @media(max-width:850px){.mp-rf-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mp-rf-stage{order:-1;grid-column:1/-1}.mp-rf-metrics{border-left:0}.mp-rf-sequence,.mp-rf-metrics{border-top:1px solid #34506870}}
 @media(max-width:440px){.mp-rf-head{padding:12px;flex-wrap:wrap}.mp-rf-stage canvas{height:285px}.mp-rf-stage{min-height:285px}.mp-rf-stage-label{top:49px}.mp-rf-sequence,.mp-rf-metrics{padding:9px}.mp-rf-metrics dd{font-size:13px}.mp-rf-kicker{font-size:9px;letter-spacing:.06em}.mp-rf-replay{position:relative;inset:auto;border-radius:0}}
+
+/* Indeterminate motion indicates activity only; it never advances a counter. */
+@media(prefers-reduced-motion:no-preference){
+ .mp-rf:is([data-phase=searching],[data-phase=extracting],[data-phase=saving]) .mp-rf-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 43%,#74ceff18 49%,#74ceff45 50%,transparent 51%);animation:mp-rf-sweep 3s ease-in-out infinite}
+ @keyframes mp-rf-sweep{0%,100%{transform:translateY(-36%);opacity:.35}50%{transform:translateY(36%);opacity:.85}}
+}
