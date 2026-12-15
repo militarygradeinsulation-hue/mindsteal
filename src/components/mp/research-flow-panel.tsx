@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { ArrowRight, Brain, FileSearch, Minus, Plus, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowRight, Brain, FileSearch, Minus, Plus, RotateCcw, ShieldCheck, Maximize2, Minimize2 } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { savedResearchFlow, type ResearchFlow } from "@/lib/mindprint/research-flow";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { DEFAULT_CAMERA, normalizeCamera, projectPoint } from "@/lib/mindprint/spatial-investigation";
@@ -11,39 +12,52 @@ const ell=(x:number,y:number,z:number,cx:number,cy:number,cz:number,rx:number,ry
 const smoothMin=(a:number,b:number,k:number)=>{const h=Math.max(0,Math.min(1,.5+.5*(b-a)/k));return b*(1-h)+a*h-k*h*(1-h)};
 // Adapted from the supplied particle-shell mockup. This is illustrative
 // geometry, not anatomical mapping, identity recognition or measured activity.
-function shell(x:number,y:number,z:number){
+function parts(x:number,y:number,z:number){
   const az=Math.abs(z);
   let c=ell(x,y,az,.42,.06,.31,.56,.46,.34);
   c=smoothMin(c,ell(x,y,az,-.15,.2,.34,.6,.46,.37),.12);
   c=smoothMin(c,ell(x,y,az,-.74,-.03,.28,.36,.34,.29),.12);
   c=smoothMin(c,ell(x,y,az,.06,-.33,.42,.5,.21,.22),.06);
   c=Math.max(c,.025-az);
-  return Math.min(c,ell(x,y,az,-.58,-.47,.22,.3,.19,.27),ell(x,y,z,-.24,-.62,0,.13,.3,.13));
+  const cb=ell(x,y,az,-.58,-.47,.22,.3,.19,.27);
+  const pax=x+.2,pay=y+.36,bx=-.1,by=-.62;
+  const h=Math.max(0,Math.min(1,(pax*bx+pay*by)/(bx*bx+by*by)));
+  const stem=Math.hypot(pax-bx*h,pay-by*h,z)-.12;
+  return [c,cb,stem];
 }
+const shell=(x:number,y:number,z:number)=>Math.min(...parts(x,y,z));
+function seededRandom(a:number){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/** Original mockup's 2,400-point shell, surface normals and fold shading.
+ * Decorative particles never represent a number of documents or people. */
 function particles(){
-  let seed=21;
-  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
-  const points:{from:Point;to:Point;light:number}[]=[];
-  for(let i=0;i<2100&&points.length<700;i++){
-    let x=-1.15+2.2*rand(),y=-.95+1.8*rand(),z=-.85+1.7*rand();
+  const rand=seededRandom(11),e=.002;
+  const points:{from:Point;to:Point;normal:Point;groove:number;delay:number;lane:number}[]=[];
+  for(let i=0;i<7200&&points.length<2400;i++){
+    let x=-1.15+2.2*rand(),y=-1+1.85*rand(),z=-.85+1.7*rand();
     for(let j=0;j<5;j++){
       const d=shell(x,y,z);if(Math.abs(d)<.0015)break;
-      const dx=shell(x+.002,y,z)-d,dy=shell(x,y+.002,z)-d,dz=shell(x,y,z+.002)-d;
+      const dx=shell(x+e,y,z)-d,dy=shell(x,y+e,z)-d,dz=shell(x,y,z+e)-d;
       const l=Math.hypot(dx,dy,dz)||1;x-=d*dx/l;y-=d*dy/l;z-=d*dz/l;
     }
-    if(Math.abs(shell(x,y,z))>.007)continue;
-    const a=rand()*Math.PI*2,b=rand()*2-1,r=1.4+rand()*.8;
-    const light=.45+.55*Math.sin(28*x+4*Math.sin(13*y+6*z))**2;
-    points.push({from:{x:Math.cos(a)*Math.sqrt(1-b*b)*r,y:b*r,z:Math.sin(a)*Math.sqrt(1-b*b)*r},to:{x:x*1.42,y:y*1.42,z:z*1.42},light});
+    if(Math.abs(shell(x,y,z))>.004||y<-.95)continue;
+    const dx=shell(x+e,y,z)-shell(x-e,y,z),dy=shell(x,y+e,z)-shell(x,y-e,z),dz=shell(x,y,z+e)-shell(x,y,z-e);
+    const l=Math.hypot(dx,dy,dz)||1,pr=parts(x,y,z),az=Math.abs(z);
+    const part=pr[2]<=Math.min(pr[0],pr[1])+1e-4?2:pr[1]<=pr[0]?1:0;
+    const wx=x+.08*Math.sin(9*y+5*az),wy=y+.08*Math.sin(8*x+6*az);
+    const groove=part===1?Math.sin(48*y+6*x):part===2?-.2:Math.sin(30*wx+5*Math.sin(7*wy+2*az)+3*Math.sin(11*wy-4*wx));
+    const a=rand()*Math.PI*2,b=rand()*2-1,r=2.6+rand()*.5;
+    points.push({from:{x:Math.cos(a)*Math.sqrt(1-b*b)*r,y:b*r,z:Math.sin(a)*Math.sqrt(1-b*b)*r},to:{x:x*1.65,y:y*1.65,z:z*1.65},normal:{x:dx/l,y:dy/l,z:dz/l},groove,delay:rand()*.22,lane:Math.floor(rand()*23)});
   }
   return points;
 }
+const ease=(n:number)=>{const t=Math.min(1,Math.max(0,n));return t*t*(3-2*t)};
 const stages=["Source intake","Review sources","Extract evidence","Save profile"] as const;
 const short=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
-type Props={flow:ResearchFlow;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void};
+type Props={flow:ResearchFlow;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void;immersive?:boolean;onExit?:()=>void};
 
-export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace}:Props){
+export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,immersive=false,onExit}:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
+  const [full,setFull]=useState(false);
   const [size,setSize]=useState({width:620,height:315});
   const [camera,setCamera]=useState(DEFAULT_CAMERA);
   const [motion,setMotion]=useState(false);
@@ -86,35 +100,60 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace}:Props){
     const {width:w,height:h}=size,dpr=Math.min(1.5,window.devicePixelRatio||1);
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    const c={...camera,zoom:camera.zoom*.89},center={x:w/2,y:h/2};
+    const c={...camera,zoom:camera.zoom*.93},center={x:w/2,y:h/2};
     const p=(v:Point)=>projectPoint(v,c,w,h);
-    const u=mapped?progress*progress*(3-2*progress):0;
+    const t=mapped?progress:0,lock=ease((t-.48)/.22),morph=ease((t-.65)/.35);
     const collecting=flow.phase==="searching"||flow.phase==="extracting"||flow.phase==="saving";
-    const glow=ctx.createRadialGradient(center.x,center.y,1,center.x,center.y,Math.min(w,h)*.46);
-    glow.addColorStop(0,"rgba(74,169,235,.19)");glow.addColorStop(.6,"rgba(205,115,67,.045)");glow.addColorStop(1,"transparent");
+    const glow=ctx.createRadialGradient(center.x,center.y,0,center.x,center.y,Math.min(w,h)*.5);
+    glow.addColorStop(0,"rgba(0,168,219,.16)");glow.addColorStop(.55,"rgba(0,108,148,.035)");glow.addColorStop(1,"transparent");
     ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    const line=(a:Point,b:Point)=>{const u=p(a),v=p(b);ctx.moveTo(u.x,u.y);ctx.lineTo(v.x,v.y)};
+    // Three gimbal rings with the original cyan/amber scan treatment.
     for(let ring=0;ring<3;ring++){
-      const r=(1.75+ring*.27)*(1-u*.24),tilt=.25+ring*.85;
-      ctx.beginPath();ctx.strokeStyle=ring===1?"#e5a072":"#79c9f5";ctx.globalAlpha=.15+ring*.035;
-      for(let j=0;j<=96;j++){const a=j*Math.PI/48,q=p({x:Math.cos(a)*r,y:Math.sin(a)*r*Math.cos(tilt),z:Math.sin(a)*r*Math.sin(tilt)});j?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)}
-      ctx.stroke();
+      const r=(2.05-ring*.2)*(1-.30*lock)+.25*morph,tilt=.25+ring*.85;
+      const ringPoint=(a:number,rad:number)=>({x:Math.cos(a)*rad,y:Math.sin(a)*rad*Math.cos(tilt),z:Math.sin(a)*rad*Math.sin(tilt)});
+      ctx.beginPath();ctx.strokeStyle=lock>.55?"#ffb300":"#36dcff";ctx.lineWidth=ring===0?1.5:.8;ctx.globalAlpha=(.66-ring*.14)*(1-.75*morph);
+      for(let j=0;j<=96;j++){const q=p(ringPoint(j*Math.PI/48,r));j?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)}
+      ctx.stroke();ctx.beginPath();
+      for(let j=0;j<72;j++){const a=j*Math.PI/36;line(ringPoint(a,r),ringPoint(a,r+(j%6===0?.1:.04)))}
+      ctx.globalAlpha=.33*(1-.7*morph);ctx.stroke();
     }
-    const shown=flow.sources.slice(0,14);
+    // The streams have one anchor per actual source, not one per imaginary provider.
+    const shown=flow.sources.slice(0,23);
     shown.forEach((source,i)=>{
-      const y=1-2*(i+.5)/shown.length,a=i*2.39996,r=Math.sqrt(1-y*y),q=p({x:Math.cos(a)*r*2.15,y:y*2.15,z:Math.sin(a)*r*2.15});
-      ctx.globalAlpha=.29+q.perspective*.12;ctx.strokeStyle="#73c9f6";ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke();
-      ctx.fillStyle="#b7e8ff";ctx.fillRect(q.x-2,q.y-2,4,4);
+      const y=1-2*(i+.5)/shown.length,a=i*2.39996,r=Math.sqrt(1-y*y),q=p({x:Math.cos(a)*r*2.48,y:y*2.05,z:Math.sin(a)*r*2.48});
+      ctx.globalAlpha=(.4+q.perspective*.12)*(1-.55*morph);ctx.strokeStyle="#36dcff";ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke();
+      ctx.fillStyle="#bff4ff";ctx.fillRect(q.x-2,q.y-2,4,4);
+      if(w>=590&&i<10&&morph<.7){ctx.font="9px ui-monospace,monospace";ctx.fillStyle="#8cdaeb";ctx.globalAlpha=.85;ctx.fillText(short(source.label.toUpperCase(),24),Math.max(8,Math.min(w-145,q.x+7)),Math.max(70,Math.min(h-76,q.y-7)))}
     });
     ctx.globalCompositeOperation="lighter";
-    for(const dot of dots){
-      const a=dot.from,b=dot.to;
-      const q=p({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u});
-      ctx.globalAlpha=(q.depth>0?.8:.28)*dot.light*(mapped?.9:collecting?.58:.33);
-      ctx.fillStyle=dot.light>.79?"#c2edff":dot.light>.53?"#56bce8":"#e49a6b";
-      const r=Math.max(.65,1.5*q.perspective);ctx.fillRect(q.x-r/2,q.y-r/2,r,r);
+    const cy=Math.cos(c.yaw),sy=Math.sin(c.yaw),cp=Math.cos(c.pitch),sp=Math.sin(c.pitch);
+    for(let i=0;i<dots.length;i+=(w<480?2:1)){
+      const dot=dots[i],u=ease((t-dot.delay)/.56),m=ease((t-.62-dot.delay*.45)/.29);
+      const a=dot.from,b=dot.to,rad=1-.73*u;
+      const q=p({x:a.x*rad*(1-m)+b.x*m,y:a.y*rad*(1-m)+b.y*m,z:a.z*rad*(1-m)+b.z*m});
+      const face=dot.normal.y*sp+(-dot.normal.x*sy+dot.normal.z*cy)*cp;
+      const rim=Math.pow(1-Math.abs(face),2)*.58;
+      const surface=Math.min(1,(.2+.8*Math.max(0,face))*(dot.groove>.15?1:.4)+rim);
+      ctx.globalAlpha=(q.depth<0?.55:1)*(morph>.15?(.18+.82*surface):collecting?.60:.36+.25*u);
+      ctx.fillStyle=m>.65?(dot.groove>.15?"#bff4ff":face>.2?"#36dcff":"#1f8fb0"):lock>.65?"#ffd69a":"#36dcff";
+      const r=Math.max(.7,(m>.65?1.9:1.25)*q.perspective);
+      ctx.fillRect(q.x-r/2,q.y-r/2,r,r);
     }
-    ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
-    if(!mapped){ctx.beginPath();ctx.strokeStyle=collecting?"#74cffb":"#d29773";ctx.lineWidth=1.5;ctx.arc(center.x,center.y,13,0,Math.PI*2);ctx.stroke()}
+    ctx.globalCompositeOperation="source-over";
+    if(morph<.85){
+      const gr=ctx.createRadialGradient(center.x,center.y,0,center.x,center.y,46);
+      gr.addColorStop(0,lock>.6?"rgba(255,230,180,1)":"rgba(220,250,255,1)");gr.addColorStop(.25,lock>.6?"rgba(255,179,0,.7)":"rgba(54,220,255,.6)");gr.addColorStop(1,"transparent");
+      ctx.globalAlpha=1-morph;ctx.fillStyle=gr;ctx.fillRect(center.x-46,center.y-46,92,92);
+    }
+    if(lock>.05&&morph<.95){
+      const r=32+42*(1-lock);ctx.globalAlpha=lock*(1-morph);ctx.strokeStyle="#ffb300";ctx.lineWidth=2;ctx.shadowColor="#ffb300";ctx.shadowBlur=9;ctx.beginPath();
+      for(const x of [-1,1])for(const y of [-1,1]){const a=center.x+x*r,b=center.y+y*r;ctx.moveTo(a,b-y*12);ctx.lineTo(a,b);ctx.lineTo(a-x*12,b)}
+      ctx.stroke();ctx.shadowBlur=0;
+    }
+    ctx.globalAlpha=.55;ctx.strokeStyle="#36dcff";ctx.lineWidth=1;ctx.beginPath();
+    for(const x of [-1,1])for(const y of [-1,1]){const a=x<0?13:w-13,b=y<0?58:h-60;ctx.moveTo(a,b-y*18);ctx.lineTo(a,b);ctx.lineTo(a-x*18,b)}
+    ctx.stroke();ctx.globalAlpha=1;
   },[size,camera,progress,mapped,flow.phase,flow.sources,dots]);
   function down(e:PointerEvent<HTMLCanvasElement>){
     if(e.button!==0||!e.isPrimary)return;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -126,19 +165,20 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace}:Props){
   }
   function end(e:PointerEvent<HTMLCanvasElement>){if(drag.current?.id===e.pointerId)drag.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}
   const zoom=(factor:number)=>setCamera(c=>normalizeCamera({...c,zoom:c.zoom*factor}));
-  return <section className="mp-rf" data-phase={flow.phase} aria-label="Mindprint research sequence">
+  return <section className={"mp-rf"+(immersive?" mp-rf-immersive":"")} data-phase={flow.phase} aria-label="Mindprint research sequence">
     <header className="mp-rf-head"><div><span className="mp-rf-kicker"><FileSearch size={13}/> MINDPRINT / RESEARCH FLOW</span><h2>{flow.name}</h2>{(flow.role||flow.company)&&<p>{[flow.role,flow.company].filter(Boolean).join(" · ")}</p>}</div><span className="mp-rf-status" data-phase={flow.phase}>{flow.phase==="saved"?"SAVED PROFILE":flow.phase==="limited"?"REVIEW REQUIRED":flow.phase==="review"?"RESULTS AVAILABLE":flow.phase.toUpperCase()}</span></header>
     <div className="mp-rf-grid">
       <div className="mp-rf-sequence"><span className="mp-rf-kicker">RESEARCH SEQUENCE</span><ol>{stages.map((stage,i)=><li key={stage} data-state={i<flow.completed?"complete":i===flow.completed?"current":"waiting"}><span>0{i+1}</span><div>{stage}<small>{i<flow.completed?flow.phase==="saved"?"Saved view":"Complete":i===flow.completed?flow.phase==="limited"?"Needs review":flow.phase==="review"?"Review available": "Current step":"Pending"}</small></div></li>)}</ol><p className="mp-rf-explain"><ShieldCheck size={15}/> Professional sources and traceable passages only. No biometric identity or clinical claims.</p></div>
       <div className="mp-rf-stage">
         <div className="mp-rf-stage-label">{mapped?"SAVED EVIDENCE NETWORK":"SOURCE INTAKE"}<small>Illustrative 3D field · not measured activity</small></div>
         <canvas ref={canvas} role="img" aria-label="Illustrative three-dimensional research field. Drag to orbit or use arrow keys. Scroll to zoom." tabIndex={0} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onKeyDown={e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();setCamera(c=>normalizeCamera({...c,yaw:c.yaw+(e.key==="ArrowLeft"?-.2:e.key==="ArrowRight"?.2:0),pitch:c.pitch+(e.key==="ArrowUp"?-.2:e.key==="ArrowDown"?.2:0)}))}}}/>
-        <div className="mp-rf-camera"><button type="button" onClick={()=>zoom(.8)} aria-label="Research zoom out"><Minus size={14}/></button><span>{Math.round(camera.zoom*100)}%</span><button type="button" onClick={()=>zoom(1.25)} aria-label="Research zoom in"><Plus size={14}/></button><button type="button" onClick={()=>setCamera(DEFAULT_CAMERA)} aria-label="Reset research camera"><RotateCcw size={14}/></button></div>
+        <div className="mp-rf-camera"><button type="button" aria-label={immersive?"Exit full screen":"Expand research flow"} onClick={()=>immersive?onExit?.():setFull(true)}>{immersive?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button><button type="button" onClick={()=>zoom(.8)} aria-label="Research zoom out"><Minus size={14}/></button><span>{Math.round(camera.zoom*100)}%</span><button type="button" onClick={()=>zoom(1.25)} aria-label="Research zoom in"><Plus size={14}/></button><button type="button" onClick={()=>setCamera(DEFAULT_CAMERA)} aria-label="Reset research camera"><RotateCcw size={14}/></button></div>
         {mapped&&motion&&<div className="mp-rf-replay"><button type="button" onClick={()=>{setProgress(0);setPlaying(true)}}>Replay visualization</button><button type="button" onClick={()=>setPlaying(v=>!v)} disabled={progress>=1}>{playing?"Pause":"Play"}</button><input aria-label="Visualization position" type="range" min="0" max="1" step=".01" value={progress} onChange={e=>{setPlaying(false);setProgress(Number(e.target.value))}}/><select aria-label="Visualization speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>}
       </div>
       <div className="mp-rf-metrics"><span className="mp-rf-kicker">EVIDENCE TELEMETRY</span>{flow.metrics.length?<dl>{flow.metrics.map(m=><div key={m.label}><dt>{m.label}</dt><dd>{m.value.toLocaleString()}</dd></div>)}</dl>:<p>Metrics will appear when the research request returns.</p>}{flow.sources.length>0&&<details><summary>Inspect source material ({flow.sources.length})</summary><ul>{flow.sources.slice(0,20).map((s,i)=><li key={i}>{s.url?.startsWith("https://")?<a href={s.url} target="_blank" rel="noopener noreferrer">{short(s.label,95)}</a>:short(s.label,95)}</li>)}</ul>{flow.sources.length>20&&<p>Open the profile evidence for all sources.</p>}</details>}</div>
     </div>
     <footer className="mp-rf-footer"><p role="status">{flow.status}</p><div>{onBrain&&<button type="button" onClick={onBrain}><Brain size={15}/> Open 3D Brain <ArrowRight size={14}/></button>}{onEvidence&&<button type="button" onClick={onEvidence}>Evidence</button>}{onWorkspace&&<button type="button" onClick={onWorkspace}>Open Intelligence Workspace</button>}</div></footer>
+    {!immersive&&<Dialog.Root open={full} onOpenChange={setFull}><Dialog.Portal><Dialog.Overlay className="mp-rf-full-overlay"/><Dialog.Content className="mp-rf-full-dialog"><Dialog.Title className="sr-only">Mindprint research flow</Dialog.Title><Dialog.Description className="sr-only">Full screen visualization of the selected profile and its saved sources.</Dialog.Description><ResearchFlowPanel flow={flow} immersive onExit={()=>setFull(false)} onBrain={onBrain?()=>{setFull(false);onBrain()}:undefined} onEvidence={onEvidence?()=>{setFull(false);onEvidence()}:undefined} onWorkspace={onWorkspace?()=>{setFull(false);onWorkspace()}:undefined}/></Dialog.Content></Dialog.Portal></Dialog.Root>}
   </section>;
 }
 
