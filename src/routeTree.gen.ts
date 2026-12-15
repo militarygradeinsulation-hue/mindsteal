@@ -62,6 +62,7 @@ import { Route as SharedIntelTokenRouteImport } from './routes/shared-intel.$tok
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AppAccountsIndexRouteImport } from './routes/_app.accounts.index'
 import { Route as AppAccountsNameRouteImport } from './routes/_app.accounts.$name'
+import { Route as AppGodseyeIdRouteImport } from './routes/_app.godseye.$id'
 import { Route as AppMindprintsIndexRouteImport } from './routes/_app.mindprints.index'
 import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$id'
 import { Route as ApiPublicImportRouteImport } from './routes/api/public/import'
@@ -336,6 +337,11 @@ const AppAccountsNameRoute = AppAccountsNameRouteImport.update({
   path: '/accounts/$name',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGodseyeIdRoute = AppGodseyeIdRouteImport.update({
+  id: '/godseye/$id',
+  path: '/godseye/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMindprintsIndexRoute = AppMindprintsIndexRouteImport.update({
   id: '/mindprints/',
   path: '/mindprints/',
@@ -430,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/shared-intel/$token': typeof SharedIntelTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/accounts/$name': typeof AppAccountsNameRoute
+  '/godseye/$id': typeof AppGodseyeIdRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
@@ -492,6 +499,7 @@ export interface FileRoutesByTo {
   '/shared-intel/$token': typeof SharedIntelTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/accounts/$name': typeof AppAccountsNameRoute
+  '/godseye/$id': typeof AppGodseyeIdRoute
   '/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
@@ -556,6 +564,7 @@ export interface FileRoutesById {
   '/shared-intel/$token': typeof SharedIntelTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_app/accounts/$name': typeof AppAccountsNameRoute
+  '/_app/godseye/$id': typeof AppGodseyeIdRoute
   '/_app/mindprints/$id': typeof AppMindprintsIdRoute
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
@@ -620,6 +629,7 @@ export interface FileRouteTypes {
     | '/shared-intel/$token'
     | '/.lovable/oauth/consent'
     | '/accounts/$name'
+    | '/godseye/$id'
     | '/mindprints/$id'
     | '/api/public/import'
     | '/api/public/mindprint'
@@ -682,6 +692,7 @@ export interface FileRouteTypes {
     | '/shared-intel/$token'
     | '/.lovable/oauth/consent'
     | '/accounts/$name'
+    | '/godseye/$id'
     | '/mindprints/$id'
     | '/api/public/import'
     | '/api/public/mindprint'
@@ -745,6 +756,7 @@ export interface FileRouteTypes {
     | '/shared-intel/$token'
     | '/.lovable/oauth/consent'
     | '/_app/accounts/$name'
+    | '/_app/godseye/$id'
     | '/_app/mindprints/$id'
     | '/api/public/import'
     | '/api/public/mindprint'
@@ -1168,6 +1180,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountsNameRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/godseye/$id': {
+      id: '/_app/godseye/$id'
+      path: '/godseye/$id'
+      fullPath: '/godseye/$id'
+      preLoaderRoute: typeof AppGodseyeIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/mindprints/': {
       id: '/_app/mindprints/'
       path: '/mindprints'
@@ -1250,6 +1269,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppSimulatorRoute: typeof AppSimulatorRoute
   AppAccountsNameRoute: typeof AppAccountsNameRoute
+  AppGodseyeIdRoute: typeof AppGodseyeIdRoute
   AppMindprintsIdRoute: typeof AppMindprintsIdRoute
   AppAccountsIndexRoute: typeof AppAccountsIndexRoute
   AppMindprintsIndexRoute: typeof AppMindprintsIndexRoute
@@ -1278,6 +1298,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppSimulatorRoute: AppSimulatorRoute,
   AppAccountsNameRoute: AppAccountsNameRoute,
+  AppGodseyeIdRoute: AppGodseyeIdRoute,
   AppMindprintsIdRoute: AppMindprintsIdRoute,
   AppAccountsIndexRoute: AppAccountsIndexRoute,
   AppMindprintsIndexRoute: AppMindprintsIndexRoute,

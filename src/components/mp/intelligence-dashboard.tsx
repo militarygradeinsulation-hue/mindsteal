@@ -57,7 +57,7 @@ function ConnectionEdge({ c }: { c: NonNullable<ConnectionGraph["connections"]>[
     enables: "Enables",
     motivates: "Motivates",
   }[c.type];
-  const typeIcon = {
+  const TypeIcon = {
     supports: Link2,
     contradicts: ShieldAlert,
     precedes: Clock,
@@ -68,7 +68,7 @@ function ConnectionEdge({ c }: { c: NonNullable<ConnectionGraph["connections"]>[
     <article key={c.id} className="rounded-sm border border-line p-3 mb-2">
       <div className="flex items-start justify-between gap-2 mb-1">
         <div className="flex items-center gap-2">
-          <typeIcon className="w-4 h-4 text-fg-muted" />
+          <TypeIcon className="w-4 h-4 text-fg-muted" />
           <span className="text-xs font-mono uppercase tracking-wider text-fg-dim">{typeLabel}</span>
           <ConfidenceBadge score={c.confidence} compact />
         </div>
@@ -115,9 +115,7 @@ export function IntelligenceDashboard({ mp }: { mp: Mindprint }) {
           <Stat label="Claims analyzed" value={stats.total} hint="Grouped by claim across all sources" />
           <Stat label="Avg confidence" value={`${stats.avgConfidence}%`} hint="Model confidence, not scientific measurement" />
           <Stat label="Corroboration" value={stats.totalCorroboration} hint="Independent supporting sources" />
-          <Stat label="Conflicts" value={stats.totalConflicts} hint={stats.totalConflicts > 0 ? "Flagged for review" : "None detected"}>
-            {stats.totalConflicts > 0 && <span className="text-red-400">⚠ Review conflicting claims</span>}
-          </Stat>
+          <Stat label="Conflicts" value={stats.totalConflicts > 0 ? <>{stats.totalConflicts} <span className="text-sm text-red-400">⚠ review</span></> : stats.totalConflicts} hint={stats.totalConflicts > 0 ? "Conflicting claims flagged for review" : "None detected"} />
         </div>
         <div className="flex flex-wrap gap-2 mb-3">
           {Object.entries(stats.byTier).map(([tier, count]) => (
