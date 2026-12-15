@@ -146,7 +146,8 @@ function Profile() {
   const researchTopic = useServerFn(researchRequestedPublicTopic);
   const trailNotes=useStore(s=>s.trailNotes);
   const [trailRequest,requestTrail]=useState(0);
-  useEffect(()=>requestTrail(0),[id]);
+  const [patternRequest,requestPatterns]=useState(0);
+  useEffect(()=>{requestTrail(0);requestPatterns(0)},[id]);
   const deskRelationships = useStore(s => s.relationships);
   const allMindprints = useStore((s) => s.mindprints);
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
@@ -317,7 +318,7 @@ function Profile() {
           </div>
         </div>
         <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
-          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} notes={trailNotes}
+          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} notes={trailNotes} patternRequest={patternRequest}
           onSelfConversation={prompt=>setConversationRequest({id:uid("self-reflection"),selfReflection:true,prompt:prompt??"Help me reflect on my own reasoning using concrete examples. Ask me one question about a recent decision, what I considered, what evidence I used, and what I can verify next."})}
           onRemoveReflection={noteId=>setState(s=>{const note=s.trailNotes?.find(n=>n.id===noteId&&n.mindprintId===mp.id&&n.reflection&&!n.deleted);return note?{...s,trailNotes:mergeTrailNotes(s.trailNotes,[{...note,deleted:true,updatedAt:new Date().toISOString()}])}:s;})} />
         <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
@@ -481,7 +482,7 @@ function Profile() {
         </DialogContent>
       </Dialog>
       <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
-      <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} />
+      <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} onReviewReflection={()=>{setConversationRequest(null);requestPatterns(n=>n+1)}} />
     </div>
   );
 }
