@@ -25,7 +25,7 @@ export type ThinkingGraph = {
 };
 
 const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const sourceKey = (e: ThinkingCitation) => e.url || e.source;
+const sourceKey = (e: ThinkingCitation) => e.url ? canonicalSourceUrl(e.url) : e.key.split(":")[0] || e.source;
 const citationsFromRecords = (records: EvidenceRecord[]): ThinkingCitation[] => records.map(e => ({
   excerpt: e.rawExcerpt.trim(), source: e.sourceName,
   ...(e.sourceUrl ? { url: e.sourceUrl } : {}),
@@ -316,10 +316,10 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   for (let i = 0; i < selected.length; i++) for (let j = i + 1; j < selected.length; j++) {
     const a = selected[i], b = selected[j];
     const shared = a.citations.filter(x => b.citations.some(y =>
-      x.key === y.key || (clean(x.excerpt).length > 45 && clean(x.excerpt) === clean(y.excerpt))));
+      x.key === y.key || (sourceKey(x) === sourceKey(y) && clean(x.excerpt).length > 45 && clean(x.excerpt) === clean(y.excerpt))));
     if (!shared.length) continue;
     const id = "shared:" + a.id + ":" + b.id;
-    sharedEvidence[id] = shared.map(x => x.excerpt.slice(0, 220));
+    sharedEvidence[id] = shared.map(x => x.excerpt);
     edges.push({ id, a: a.id, b: b.id, kind: "explicit" });
   }
   const coverage = new Map(model.coverage.map(x => [x.category, x.total]));
