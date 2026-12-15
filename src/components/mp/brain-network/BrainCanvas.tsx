@@ -1122,6 +1122,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       {!presentation && <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 font-mono">
         <button
           onClick={() => handleZoom(0.84)}
+          aria-label="Zoom anatomical brain in"
           title="Zoom In"
           className={`w-8 h-8 flex items-center justify-center border text-xs transition-colors ${
             isLight
@@ -1133,6 +1134,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         </button>
         <button
           onClick={() => handleZoom(1.18)}
+          aria-label="Zoom anatomical brain out"
           title="Zoom Out"
           className={`w-8 h-8 flex items-center justify-center border text-xs transition-colors ${
             isLight
@@ -1157,6 +1159,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         {/* Toggle Heatmap Button */}
         <button
           onClick={handleToggleHeatmap}
+          aria-pressed={isHeatmapActive}
           className={`px-3 h-8 flex items-center space-x-1.5 border text-xs font-bold transition-colors ${
             isHeatmapActive
               ? 'bg-gradient-to-r from-cyan-500 via-amber-500 to-red-500 text-black border-white shadow-[0_0_15px_rgba(245,158,11,0.45)]'
@@ -1210,6 +1213,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
         <button
           onClick={() => setShowLabels(!showLabels)}
+          aria-label="Toggle anatomical brain labels"
+          aria-pressed={showLabels}
           className={`px-2.5 h-8 flex items-center space-x-1.5 border text-xs transition-colors ${
             isLight
               ? 'bg-white/90 border-zinc-300 text-zinc-900 hover:bg-zinc-100'
@@ -1233,10 +1238,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         >
           <div className="flex items-center justify-between space-x-4">
             <span className="text-[10px] uppercase tracking-widest font-bold">
-              CORTICAL ACTIVITY HEATMAP
+              DOCUMENTED EVIDENCE DENSITY
             </span>
             <span className="text-[10px] px-1.5 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 font-bold">
-              fMRI OVERLAY ACTIVE
+              ILLUSTRATIVE OVERLAY
             </span>
           </div>
 
@@ -1247,13 +1252,13 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
               <span>Cyan</span>
               <span>Emerald</span>
               <span>Amber</span>
-              <span>Peak</span>
+              <span>Higher</span>
             </div>
           </div>
 
           {peakNode && (
             <div className="pt-1 border-t border-white/10 text-[10px] text-zinc-300 flex items-center justify-between">
-              <span className="text-zinc-400">Peak Hotspot:</span>
+              <span className="text-zinc-400">Highest evidence density:</span>
               <span className="font-bold text-amber-400 truncate max-w-[140px]">
                 {peakNode.region || peakNode.label}
               </span>
