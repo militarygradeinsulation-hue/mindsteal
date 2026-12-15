@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MINDPRINT — Intelligence Dashboard (Phases 1–3)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0a0a0a; color: #f5f5f0; padding: 40px; line-height: 1.5; }
+  h1 { font-family: "Playfair Display", Georgia, serif; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.04em; text-transform: uppercase; margin-bottom: 8px; color: #ff3b00; }
+  h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: 0.15em; color: #a3a39e; margin: 44px 0 16px; font-weight: 600; }
+  p.sub { color: #a3a39e; font-size: 0.9rem; margin-bottom: 32px; max-width: 800px; }
+  .card { background: #121212; border: 1px solid #1a1a1a; border-radius: 0; padding: 24px; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 16px; }
+  .stat { background: #1a1a1a; padding: 16px; border-top: 3px solid #ff3b00; }
+  .stat .big { font-size: 1.75rem; font-family: "Playfair Display", Georgia, serif; font-weight: 300; }
+  .stat .lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.15em; color: #a3a39e; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.85rem; }
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid #1a1a1a; }
+  th { background: #1a1a1a; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.68rem; color: #a3a39e; }
+  tr:hover { background: #141414; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 0; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+  .tier-Emerging { background: rgba(255,59,0,0.15); color: #ff8c66; border: 1px solid rgba(255,59,0,0.3); }
+  .tier-Moderate { background: rgba(255,180,0,0.15); color: #ffb347; border: 1px solid rgba(255,180,0,0.3); }
+  .tier-Strong { background: rgba(0,255,102,0.15); color: #66ff99; border: 1px solid rgba(0,255,102,0.3); }
+  .tier-Very Strong { background: rgba(0,200,255,0.15); color: #66ccff; border: 1px solid rgba(0,200,255,0.3); }
+  .conf-score { font-family: "Playfair Display", Georgia, serif; font-weight: 300; }
+  .corrob { color: #00ff66; }
+  .conflict { color: #ff0066; }
+  .source-chip { display: inline-block; background: #1a1a1a; border: 1px solid #2a2a2a; padding: 2px 8px; font-size: 0.7rem; margin-right: 6px; margin-bottom: 6px; color: #a3a39e; }
+  .excerpt { font-style: italic; color: #d4d4d8; margin-bottom: 6px; }
+  .cite { font-size: 0.72rem; color: #a3a39e; font-family: ui-monospace, SFMono-Regular, monospace; }
+  .before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+  .panel { padding: 18px; }
+  .panel-old { background: #141414; border: 1px dashed #333; }
+  .panel-new { background: #121212; border: 1px solid #ff3b00; }
+  .tag { display: inline-block; background: #ff3b00; color: #fff; font-size: 0.65rem; padding: 2px 6px; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+  /* Connection edges */
+  .conn { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 0; padding: 16px; margin-bottom: 12px; }
+  .conn-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .conn-type { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
+  .conn-supports { color: #00ff66; } .conn-contradicts { color: #ff0066; } .conn-precedes { color: #66ccff; }
+  .conn-enables { color: #ffb347; } .conn-motivates { color: #ff8c66; }
+  .conn-strength { font-family: "Playfair Display", Georgia, serif; font-weight: 300; font-size: 1.1rem; }
+  .conn-rationale { font-size: 0.8rem; color: #a3a39e; font-style: italic; margin-top: 4px; }
+  .conn-evidence { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .conn-evidence span { background: #222; border: 1px solid #333; padding: 2px 7px; font-size: 0.7rem; color: #a3a39e; font-family: monospace; }
+  /* Emotion */
+  .emo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 14px; }
+  .emo-card { background: #1a1a1a; border: 1px solid #2a2a2a; padding: 14px; border-radius: 0; }
+  .emo-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: #a3a39e; margin-bottom: 6px; }
+  .emo-score { font-family: "Playfair Display", Georgia, serif; font-size: 1.5rem; font-weight: 300; }
+  .tone-arc { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; padding-bottom: 20px; overflow-x: auto; }
+  .tone-point { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; }
+  .tone-dot { width: 30px; height: 30px; border-radius: 0; border: 2px solid #333; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; font-family: monospace; margin-bottom: 4px; background: #1a1a1a; }
+  .tone-date { font-size: 0.7rem; color: #a3a39e; text-align: center; }
+  .tone-conf { font-size: 0.65rem; color: #00ff66; margin-top: 2px; }
+  .insight { background: #1a1a1a; border-left: 2px solid #ff3b00; padding: 10px 14px; margin-bottom: 8px; font-size: 0.85rem; color: #d4d4d8; }
+  .insight brain { color: #ff3b00; }
+  .clusters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .cluster-chip { background: #1a1a1a; border: 1px solid #2a2a2a; padding: 4px 10px; font-size: 0.7rem; color: #a3a39e; border-radius: 0; }
+  .legend { display: flex; gap: 14px; font-size: 0.7rem; color: #a3a39e; margin-top: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 0; }
+  .disclaimer { margin-top: 24px; color: #666; font-size: 0.78rem; font-style: italic; max-width: 800px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>MINDPRINT</h1>
+<p class="sub">Intelligence Dashboard — Phases 1–3: Confidence &amp; Triangulation, Cross-Claim Connections, Emotion &amp; Tone Profiling</p>
+
+<!-- ============ PHASE 1 ROLLUP ============ -->
+<h2>Phase 1 · Evidence Confidence &amp; Triangulation</h2>
+<div class="card">
+  <div class="grid">
+    <div class="stat">
+      <div class="big">14</div>
+      <div class="lbl">Claims Analyzed</div>
+    </div>
+    <div class="stat">
+      <div class="big conf-score">78%</div>
+      <div class="lbl">Average Confidence</div>
+    </div>
+    <div class="stat">
+      <div class="big corrob">32</div>
+      <div class="lbl">Corroborating Sources</div>
+    </div>
+    <div class="stat">
+      <div class="big conflict">3</div>
+      <div class="lbl">Conflicting Claims</div>
+    </div>
+  </div>
+  <div class="grid" style="margin-top: 14px;">
+    <div class="stat" style="border-top-color: rgba(255,59,0,0.5);"><div class="big" style="color:#ff8c66;">2</div><div class="lbl">Emerging</div></div>
+    <div class="stat" style="border-top-color: rgba(255,180,0,0.5);"><div class="big" style="color:#ffb347;">4</div><div class="lbl">Moderate</div></div>
+    <div class="stat" style="border-top-color: rgba(0,255,102,0.5);"><div class="big" style="color:#66ff99;">5</div><div class="lbl">Strong</div></div>
+    <div class="stat" style="border-top-color: rgba(0,200,255,0.5);"><div class="big" style="color:#66ccff;">3</div><div class="lbl">Very Strong</div></div>
+  </div>
+</div>
+
+<h2>Claim-by-Claim Table</h2>
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 36%;">Claim</th>
+        <th style="width: 13%;">Confidence</th>
+        <th style="width: 14%;">Tier</th>
+        <th style="width: 13%;">Corroboration</th>
+        <th style="width: 12%;">Conflicts</th>
+        <th style="width: 12%;">Sources</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><div class="excerpt">"Left Company X after 18 months to start independent practice."</div><div class="cite">claimKey: left-company-18-months</div></td>
+        <td><span class="conf-score">91%</span></td><td><span class="badge tier-Very Strong">Very Strong</span></td>
+        <td><span class="corrob">4</span> sources</td><td><span class="conflict">0</span></td>
+        <td><span class="source-chip">linkedin.com</span><span class="source-chip">podcast.example</span><span class="source-chip">company-bio.com</span><span class="source-chip">news.example</span></td>
+      </tr>
+      <tr>
+        <td><div class="excerpt">"Prefers data-driven decisions over intuition."</div><div class="cite">claimKey: data-driven-decisions</div></td>
+        <td><span class="conf-score">84%</span></td><td><span class="badge tier-Strong">Strong</span></td>
+        <td><span class="corrob">3</span> sources</td><td><span class="conflict">0</span></td>
+        <td><span class="source-chip">interview-transcript</span><span class="source-chip">article.example</span><span class="source-chip">meeting-notes</span></td>
+      </tr>
+      <tr>
+        <td><div class="excerpt">"Was terminated from previous role."</div><div class="cite">claimKey: terminated-previous-role</div></td>
+        <td><span class="conf-score">44%</span></td><td><span class="badge tier-Moderate">Moderate</span></td>
+        <td><span class="corrob">1</span> source</td><td><span class="conflict">2</span></td>
+        <td><span class="source-chip">anonymous-blog</span><span class="source-chip">linkedin.com <span style="color:#ff0066;">⚠ contradicts</span></span><span class="source-chip">podcast.example <span style="color:#ff0066;">⚠ contradicts</span></span></td>
+      </tr>
+      <tr>
+        <td><div class="excerpt">"Early career was in logistics, not healthcare."</div><div class="cite">claimKey: early-career-logistics</div></td>
+        <td><span class="conf-score">28%</span></td><td><span class="badge tier-Emerging">Emerging</span></td>
+        <td><span class="corrob">1</span> source</td><td><span class="conflict">0</span></td>
+        <td><span class="source-chip">search-snippet</span></td>
+      </tr>
+      <tr>
+        <td><div class="excerpt">"Moved to SF in 2021 for the Series A."</div><div class="cite">claimKey: moved-sf-2021-series-a</div></td>
+        <td><span class="conf-score">76%</span></td><td><span class="badge tier-Strong">Strong</span></td>
+        <td><span class="corrob">2</span> sources</td><td><span class="conflict">0</span></td>
+        <td><span class="source-chip">company-bio.com</span><span class="source-chip">linkedin.com</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============ PHASE 2 ============ -->
+<h2>Phase 2 · Cross-Claim Connections</h2>
+<div class="card">
+  <p style="font-size:0.85rem; color:#a3a39e; margin-bottom:14px;">Connections are inferred from shared vocabulary, temporal order, negation/causal language across claims. Strength = how tightly linked; Confidence = how sure we are the link exists.</p>
+  <div class="conn">
+    <div class="conn-header">
+      <span class="conn-type conn-contradicts">Contradicts</span>
+      <span class="conn-strength">72%</span>
+    </div>
+    <div class="excerpt">"Left Company X after 18 months to start independent practice."</div>
+    <div class="excerpt" style="color:#ff0066;">"Was terminated from previous role."</div>
+    <div class="conn-rationale">Both claims address the same topic but take opposing positions — claim A (Very Strong) and claim B (Moderate) conflict.</div>
+    <div class="conn-evidence"><span>ev_1a2b</span><span>ev_3c4d</span><span>ev_5e6f</span></div>
+  </div>
+  <div class="conn">
+    <div class="conn-header">
+      <span class="conn-type conn-precedes">Precedes</span>
+      <span class="conn-strength">68%</span>
+    </div>
+    <div class="excerpt">"Early career was in logistics, not healthcare."</div>
+    <div class="excerpt">"Moved to SF in 2021 for the Series A."</div>
+    <div class="conn-rationale">Claim A appears earlier in the timeline than claim B, suggesting a temporal sequence.</div>
+    <div class="conn-evidence"><span>ev_7g8h</span><span>ev_9i0j</span></div>
+  </div>
+  <div class="conn">
+    <div class="conn-header">
+      <span class="conn-type conn-supports">Supports</span>
+      <span class="conn-strength">61%</span>
+    </div>
+    <div class="excerpt">"Prefers data-driven decisions over intuition."</div>
+    <div class="excerpt">"Uses quantified evidence to make a point."</div>
+    <div class="conn-rationale">Claims share strong topical overlap and point in the same direction — claim B is reinforced by claim A's evidence.</div>
+    <div class="conn-evidence"><span>ev_2k3l</span><span>ev_4m5n</span></div>
+  </div>
+  <div class="clusters">
+    <span class="cluster-chip">Career Timeline (3 claims)</span>
+    <span class="cluster-chip">Decision Style (2 claims)</span>
+    <span class="cluster-chip">Industry Context (2 claims)</span>
+  </div>
+</div>
+
+<!-- ============ PHASE 3 ============ -->
+<h2>Phase 3 · Emotion &amp; Tone Profiling</h2>
+<div class="card">
+  <div class="emo-grid">
+    <div class="emo-card"><div class="emo-label">Dominant emotions</div><div style="font-size:0.75rem; color:#a3a39e;">Top emotions across all high-confidence excerpts</div>
+      <div style="display:flex; gap:6px; margin-top:8px;">
+        <span style="background:rgba(255,59,0,0.15); color:#ff8c66; border:1px solid rgba(255,59,0,0.3); padding:2px 8px; font-size:0.7rem; border-radius:0;">anger 72</span>
+        <span style="background:rgba(0,255,102,0.15); color:#66ff99; border:1px solid rgba(0,255,102,0.3); padding:2px 8px; font-size:0.7rem; border-radius:0;">confidence 68</span>
+        <span style="background:rgba(0,200,255,0.15); color:#66ccff; border:1px solid rgba(0,200,255,0.3); padding:2px 8px; font-size:0.7rem; border-radius:0;">trust 61</span>
+        <span style="background:rgba(255,180,0,0.15); color:#ffb347; border:1px solid rgba(255,180,0,0.3); padding:2px 8px; font-size:0.7rem; border-radius:0;">skepticism 54</span>
+      </div>
+    </div>
+    <div class="emo-card"><div class="emo-label">Volatility</div><div class="emo-score">44%</div><div style="font-size:0.75rem; color:#a3a39e; margin-top:4px;">Moderate — some tonal shifts over time</div></div>
+    <div class="emo-card"><div class="emo-label">Excerpts Tagged</div><div class="emo-score">11</div><div style="font-size:0.75rem; color:#a3a39e; margin-top:4px;">High-confidence only (≥60)</div></div>
+  </div>
+  <div class="insight"><span style="display:inline-block; width:14px; height:14px; background:#ff3b00; border-radius:0; margin-right:8px;"></span> Dominant emotional tone: <strong>anger</strong> (avg score 72).</div>
+  <div class="insight"><span style="display:inline-block; width:14px; height:14px; background:#ff3b00; border-radius:0; margin-right:8px;"></span> Elevated anger or fear detected — subject may be responding to perceived threat or conflict.</div>
+  <div class="insight"><span style="display:inline-block; width:14px; height:14px; background:#ff3b00; border-radius:0; margin-right:8px;"></span> Emotionally stable tone (44%) — consistent emotional register across sources.</div>
+
+  <div style="margin-top:20px;">
+    <div class="emo-label">Tone arc (chronological)</div>
+    <div class="tone-arc">
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#ff8c66; color:#ff8c66;">A</div><div class="tone-date">2023-03</div><div class="tone-conf">88%</div></div>
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#66ccff; color:#66ccff;">T</div><div class="tone-date">2023-07</div><div class="tone-conf">91%</div></div>
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#ff0066; color:#ff0066;">F</div><div class="tone-date">2024-01</div><div class="tone-conf">67%</div></div>
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#00ff66; color:#00ff66;">C</div><div class="tone-date">2024-05</div><div class="tone-conf">79%</div></div>
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#ffb347; color:#ffb347;">S</div><div class="tone-date">2024-09</div><div class="tone-conf">73%</div></div>
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#ff8c66; color:#ff8c66;">A</div><div class="tone-date">2025-02</div><div class="tone-conf">81%</div></div>
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#ff0066; color:#ff0066;">F</div><div class="tone-date">2025-06</div><div class="tone-conf">69%</div></div>
+      <div class="tone-point"><div class="tone-dot" style="background:#1a1a1a; border-color:#66ff99; color:#66ff99;">C</div><div class="tone-date">2025-11</div><div class="tone-conf">84%</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ BEFORE / AFTER ============ -->
+<h2>Before vs. After</h2>
+<div class="before-after">
+  <div class="panel panel-old">
+    <h3 style="margin-bottom:10px; font-size:0.9rem; color:#a3a39e;">Before — Citation Only</h3>
+    <p>Claim: "Left Company X after 18 months."</p>
+    <p><span class="cite">Source: linkedin.com/in/...</span></p>
+    <p style="color:#a3a39e; font-size:0.8rem;">You see where the source came from, but not whether the claim is well-supported, contradicted, or emotionally charged.</p>
+  </div>
+  <div class="panel panel-new">
+    <h3 style="margin-bottom:10px; font-size:0.9rem; color:#ff3b00;">After — Phases 1–3</h3>
+    <p>Claim: "Left Company X after 18 months." <span class="tag">Very Strong</span></p>
+    <p><span class="conf-score">91%</span> confidence &bull; <span class="corrob">4 independent sources</span> corroborate &bull; <span class="conflict">0 conflicts</span></p>
+    <p style="color:#a3a39e; font-size:0.8rem;">You see the citation <em>plus</em> probability, cross-claim relationships, and emotional tone — not just proof of origin.</p>
+  </div>
+</div>
+
+<p class="disclaimer">These are model-confidence numbers and rule-based emotion tags, not scientific measurements. They help the user weigh claims, spot contradictions, and understand tonal patterns — they do not replace human judgment.</p>
+
+</body>
+</html>

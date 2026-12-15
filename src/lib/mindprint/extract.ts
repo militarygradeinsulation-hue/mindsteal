@@ -64,6 +64,18 @@ function hash(s: string): string {
   return (h >>> 0).toString(36);
 }
 
+/** Normalize a sentence into a stable claim key so the same fact from
+ * different sources can be grouped for triangulation. Stops words, punctuation,
+ * and whitespace are ignored; order of content words is preserved lightly. */
+export function claimKey(text: string): string {
+  const stop = new Set("the a an and or but if then so of to in on for with at by from as is are was were be been being it its this that these those i we you they he she our my your their me us them not no do does did have has had will would can could should just more most very than into about over after before also what when where which who how why all any each every one two new get got make made like really there here out up down only own same such too s t don now way thing things lot much many going want".split(" "));
+  const words = text.toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !stop.has(w));
+  return words.join("::") || hash(text);
+}
+
 export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
   const out: EvidenceRecord[] = [];
   for (const src of sources) {
@@ -102,6 +114,7 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
         observationType: src.observationType,
         sourceReliability: src.reliability || SCORING.sourceReliability[src.type],
         newSinceMeeting: src.addedAfterMeeting,
+        claimKey: claimKey(sentence),
       });
     }
   }

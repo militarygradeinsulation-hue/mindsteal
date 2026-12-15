@@ -42,6 +42,7 @@ import { MessageIntelligencePanel } from "@/components/mp/message-intelligence-p
 import { LinkedInConversationPanel } from "@/components/mp/linkedin-conversation-panel";
 import { OrganizationalIntelligencePanel } from "@/components/mp/organizational-intelligence-panel";
 import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-decision-intelligence-panel";
+import { IntelligenceDashboard } from "@/components/mp/intelligence-dashboard";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
   validateSearch: (input: Record<string, unknown>): { view?: "brain" } => ({ view: input.view === "brain" ? "brain" : undefined }),
@@ -298,7 +299,7 @@ function Profile() {
       ) : (
         <Tabs defaultValue={view === "brain" ? "brain" : "model"} className="mt-6">
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
-            {[["model", "Behavioral model"], ["brain", "3D Brain"], ["mindmap", "Mind Map Connections"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["engage", "Detective / Engage"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
+            {[["model", "Behavioral model"], ["brain", "3D Brain"], ["mindmap", "Mind Map Connections"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["engage", "Detective / Engage"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["intelligence", "Confidence & connections"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
               <TabsTrigger key={v} value={v} className="rounded-sm border border-line px-3 py-1.5 text-xs data-[state=active]:border-amber data-[state=active]:bg-amber/10 data-[state=active]:text-amber">{l}</TabsTrigger>
             ))}
           </TabsList>
@@ -322,6 +323,7 @@ function Profile() {
           <TabsContent value="engage" className="mt-6"><DetectiveEngagePanel mp={mp} model={m} workspace={companyWorkspace} /></TabsContent>
           <TabsContent value="why" className="mt-6"><Why mp={mp} m={m} /></TabsContent>
           <TabsContent value="evidence" className="mt-6 space-y-6"><EvidenceTab mp={mp} m={m} /></TabsContent>
+          <TabsContent value="intelligence" className="mt-6 space-y-6"><IntelligenceDashboard mp={mp} /></TabsContent>
           <TabsContent value="timeline" className="mt-6"><Timeline mp={mp} m={m} /></TabsContent>
           <TabsContent value="ask" className="mt-6"><Ask mp={mp} /></TabsContent>
           <TabsContent value="team" className="mt-6"><Team mp={mp} /></TabsContent>
