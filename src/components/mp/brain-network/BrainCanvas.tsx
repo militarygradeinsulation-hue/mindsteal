@@ -21,6 +21,7 @@ interface BrainCanvasProps {
   heatmapMode?: boolean;
   onToggleHeatmap?: () => void;
   presentation?: boolean;
+  fitViewport?: boolean;
   reducedMotion?: boolean;
 }
 
@@ -114,6 +115,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   heatmapMode: externalHeatmapMode,
   onToggleHeatmap,
   presentation = false,
+  fitViewport = false,
   reducedMotion = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -291,7 +293,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     // Restore the original moving side view. Rotation reveals the entire
     // volumetric network, including the rear and opposite hemispheres.
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    const initialDistance = presentation
+    const initialDistance = (presentation || fitViewport)
       ? 6.35 * Math.max(1, 1.05 / camera.aspect)
       : 6.35;
     camera.up.set(0, 1, 0);
@@ -312,7 +314,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
-    controls.maxDistance = 12;
+    controls.maxDistance = fitViewport ? Math.max(12,initialDistance*1.7) : 12;
     controls.minDistance = 2.4;
     controls.target.set(0.05, -0.08, 0);
     controls.update();
@@ -432,7 +434,17 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
       if (w < 1 || h < 1) return;
+      const oldAspect=cameraRef.current.aspect;
       cameraRef.current.aspect = w / h;
+      if(fitViewport){
+        const scale=Math.max(1,1.05/cameraRef.current.aspect)/Math.max(1,1.05/oldAspect);
+        if(Math.abs(scale-1)>0.001){
+          const offset=camera.position.clone().sub(controls.target).multiplyScalar(scale);
+          controls.maxDistance=Math.max(12,6.35*Math.max(1,1.05/camera.aspect)*1.7);
+          camera.position.copy(controls.target).add(offset.clampLength(controls.minDistance,controls.maxDistance));
+          controls.update();
+        }
+      }
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
@@ -549,6 +561,13 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
+      controls.dispose();
+      scene.traverse(obj=>{
+        const mesh=obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if(Array.isArray(mesh.material))mesh.material.forEach(m=>m.dispose());
+        else mesh.material?.dispose();
+      });
       renderer.dispose();
       if (container) {
         container.innerHTML = '';
@@ -1056,14 +1075,14 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     if (resetCameraTrigger > 0) {
       cameraRef.current.up.set(0, 1, 0);
-      cameraRef.current.position.set(-0.25, 0.15, presentation
+      cameraRef.current.position.set(-0.25, 0.15, (presentation || fitViewport)
         ? 6.35 * Math.max(1, 1.05 / cameraRef.current.aspect)
         : 6.35);
       controlsRef.current.target.set(0.05, -0.08, 0);
       brainRootRef.current.rotation.set(0.04, 0.12, 0);
       controlsRef.current.update();
     }
-  }, [resetCameraTrigger, presentation]);
+  }, [resetCameraTrigger, presentation, fitViewport]);
 
   const handleZoom = (factor: number) => {
     if (!cameraRef.current || !controlsRef.current) return;
@@ -1071,7 +1090,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       .subVectors(cameraRef.current.position, controlsRef.current.target)
       .multiplyScalar(factor);
     const dist = dir.length();
-    if (dist >= 2.4 && dist <= 12) {
+    if (dist >= controlsRef.current.minDistance && dist <= controlsRef.current.maxDistance) {
       cameraRef.current.position.copy(controlsRef.current.target).add(dir);
       controlsRef.current.update();
     }
@@ -1081,7 +1100,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     onSelectNode(null);
     cameraRef.current.up.set(0, 1, 0);
-    cameraRef.current.position.set(-0.25, 0.15, presentation
+    cameraRef.current.position.set(-0.25, 0.15, (presentation || fitViewport)
       ? 6.35 * Math.max(1, 1.05 / cameraRef.current.aspect)
       : 6.35);
     controlsRef.current.target.set(0.05, -0.08, 0);
@@ -1092,13 +1111,14 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   const setCameraPreset = (preset: 'lateral' | 'three-quarter' | 'superior') => {
     if (!cameraRef.current || !controlsRef.current || !brainRootRef.current) return;
     controlsRef.current.target.set(0.05, -0.08, 0);
+    const fit=fitViewport?Math.max(1,1.05/cameraRef.current.aspect):1;
     if (preset === 'lateral') {
       cameraRef.current.up.set(0, 1, 0);
-      cameraRef.current.position.set(0, 0.05, 6.3);
+      cameraRef.current.position.set(0, 0.05, 6.3*fit);
       brainRootRef.current.rotation.set(0, 0, 0);
     } else if (preset === 'three-quarter') {
       cameraRef.current.up.set(0, 1, 0);
-      cameraRef.current.position.set(-0.6, 0.35, 6.1);
+      cameraRef.current.position.set(-0.6, 0.35, 6.1*fit);
       brainRootRef.current.rotation.set(0.06, 0.42, 0);
     } else if (preset === 'superior') {
       cameraRef.current.up.set(1, 0, 0);
@@ -1122,6 +1142,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       {!presentation && <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 font-mono">
         <button
           onClick={() => handleZoom(0.84)}
+          aria-label="Zoom anatomical brain in"
           title="Zoom In"
           className={`w-8 h-8 flex items-center justify-center border text-xs transition-colors ${
             isLight
@@ -1133,6 +1154,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         </button>
         <button
           onClick={() => handleZoom(1.18)}
+          aria-label="Zoom anatomical brain out"
           title="Zoom Out"
           className={`w-8 h-8 flex items-center justify-center border text-xs transition-colors ${
             isLight
@@ -1157,6 +1179,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         {/* Toggle Heatmap Button */}
         <button
           onClick={handleToggleHeatmap}
+          aria-pressed={isHeatmapActive}
           className={`px-3 h-8 flex items-center space-x-1.5 border text-xs font-bold transition-colors ${
             isHeatmapActive
               ? 'bg-gradient-to-r from-cyan-500 via-amber-500 to-red-500 text-black border-white shadow-[0_0_15px_rgba(245,158,11,0.45)]'
@@ -1210,6 +1233,8 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
         <button
           onClick={() => setShowLabels(!showLabels)}
+          aria-label="Toggle anatomical brain labels"
+          aria-pressed={showLabels}
           className={`px-2.5 h-8 flex items-center space-x-1.5 border text-xs transition-colors ${
             isLight
               ? 'bg-white/90 border-zinc-300 text-zinc-900 hover:bg-zinc-100'
@@ -1233,10 +1258,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         >
           <div className="flex items-center justify-between space-x-4">
             <span className="text-[10px] uppercase tracking-widest font-bold">
-              CORTICAL ACTIVITY HEATMAP
+              DOCUMENTED EVIDENCE DENSITY
             </span>
             <span className="text-[10px] px-1.5 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 font-bold">
-              fMRI OVERLAY ACTIVE
+              ILLUSTRATIVE OVERLAY
             </span>
           </div>
 
@@ -1247,13 +1272,13 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
               <span>Cyan</span>
               <span>Emerald</span>
               <span>Amber</span>
-              <span>Peak</span>
+              <span>Higher</span>
             </div>
           </div>
 
           {peakNode && (
             <div className="pt-1 border-t border-white/10 text-[10px] text-zinc-300 flex items-center justify-between">
-              <span className="text-zinc-400">Peak Hotspot:</span>
+              <span className="text-zinc-400">Highest evidence density:</span>
               <span className="font-bold text-amber-400 truncate max-w-[140px]">
                 {peakNode.region || peakNode.label}
               </span>
