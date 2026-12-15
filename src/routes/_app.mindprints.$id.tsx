@@ -1,3 +1,5 @@
+import { LifeTrail } from "@/components/mp/life-trail";
+import { mergeTrailNotes } from "@/lib/mindprint/trail-notes";
 import { ProfileTools } from "@/components/mp/profile-tools";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -146,6 +148,9 @@ function Profile() {
   const research = useServerFn(autoResearchPerson);
   const rebuildAnalysis = useRebuildAnalysis();
   const researchTopic = useServerFn(researchRequestedPublicTopic);
+  const trailNotes=useStore(s=>s.trailNotes);
+  const [trailRequest,requestTrail]=useState(0);
+  useEffect(()=>requestTrail(0),[id]);
   const deskRelationships = useStore(s => s.relationships);
   const allMindprints = useStore((s) => s.mindprints);
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
@@ -265,7 +270,7 @@ function Profile() {
         void rescan(false); return true;
     }
   };
-  const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
+  const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), trailNotes:s.trailNotes?.filter(n=>n.mindprintId!==mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
   return (
     <div>
@@ -303,6 +308,9 @@ function Profile() {
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest}
+                onAsk={prompt=>executeIntentAction("chat",prompt)}
+                onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
               <ProfileTools key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} />
               <IntelligenceView key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} onAction={executeIntentAction} openRequest={intelligenceRequest} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
@@ -318,7 +326,7 @@ function Profile() {
         {researchFlowOpen&&<SavedResearchFlowPanel key={mp.id} mp={mp}
           onBrain={()=>{setActiveTab("brain");focusSection("mindprint-analysis")}}
           onEvidence={m.evidenceCount>0?()=>{setActiveTab("evidence");focusSection("mindprint-analysis")}:undefined}
-          onWorkspace={()=>setIntelligenceRequest(n=>n+1)}/>}
+          onTrail={()=>requestTrail(n=>n+1)} onWorkspace={()=>setIntelligenceRequest(n=>n+1)}/>}
       </section>}
         <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
           workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
