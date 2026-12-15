@@ -1,6 +1,6 @@
 import { describe,expect,it } from "vitest";
 import { buildIntelligenceScene,defaultSceneFilter,filterScene,parseSceneCommand,type SceneRecord } from "./intelligence-view";
-import { buildSpatialScene,DEFAULT_CAMERA,MAX_SPATIAL_RECORDS,normalizeCamera,projectPoint,traceSourcePath,isTrailEdge } from "./spatial-investigation";
+import { buildSpatialScene,DEFAULT_CAMERA,MAX_SPATIAL_RECORDS,normalizeCamera,projectPoint,traceSourcePath,isTrailEdge,zoomCameraAt,panCamera,centerCameraOn,wheelZoomFactor } from "./spatial-investigation";
 import { sampleProfile,linkedReports,decisionText,secondDecision } from "../../../tests/report-ui/intelligence-view-sample";
 
 describe("spatial geometry",()=>{
@@ -11,7 +11,23 @@ describe("spatial geometry",()=>{
     expect(front.x).not.toBe(side.x);
     expect(front.depth).not.toBe(side.depth);
     expect(projectPoint({...point,z:-.7},DEFAULT_CAMERA,800,460)).not.toEqual(front);
-    expect(normalizeCamera({yaw:NaN,pitch:8,zoom:-1})).toEqual({yaw:0,pitch:1.15,zoom:.65});
+    expect(normalizeCamera({yaw:NaN,pitch:8,zoom:-1})).toEqual({yaw:0,pitch:1.15,zoom:.65,panX:0,panY:0});
+  });
+  it("keeps the cursor anchor fixed during wheel zoom and supports camera centering",()=>{
+    const point={x:.7,y:.4,z:.2},width=800,height=460;
+    const initial=panCamera(DEFAULT_CAMERA,30,-20,width,height);
+    const before=projectPoint(point,initial,width,height);
+    const zoomed=zoomCameraAt(initial,wheelZoomFactor(-120,0,height),before.x,before.y,width,height);
+    const after=projectPoint(point,zoomed,width,height);
+    expect(zoomed.zoom).toBeGreaterThan(initial.zoom);
+    expect(after.x).toBeCloseTo(before.x,6);
+    expect(after.y).toBeCloseTo(before.y,6);
+    expect(wheelZoomFactor(120,0,height)).toBeLessThan(1);
+    expect(wheelZoomFactor(-3,1,height)).toBeGreaterThan(1);
+    expect(zoomCameraAt(zoomed,100,400,230,width,height).zoom).toBe(4.5);
+    const centered=projectPoint(point,centerCameraOn(zoomed,point,width,height),width,height);
+    expect(centered.x).toBeCloseTo(width/2,6);
+    expect(centered.y).toBeCloseTo(height/2,6);
   });
   it("bounds the visible graph and retains exact trace endpoints",()=>{
     const records:SceneRecord[]=Array.from({length:100},(_,i)=>({id:"r"+i,layer:"work",title:"Professional record "+i,detail:"Source record",provenance:"source-traceable",sourceName:"Capture",sourceKey:"saved:one",year:2020,terms:[]}));
@@ -50,6 +66,10 @@ describe("source investigation",()=>{
     const graph=buildSpatialScene(visible,{...defaultSceneFilter(),focus:a.layer},0,a.id,path.ids);
     expect(graph.edges.filter(e=>isTrailEdge(e,path.ids))).toHaveLength(2);
     expect(graph.edges.some(e=>e.kind==="capture"&&e.a===a.id&&e.b===b.id)).toBe(false);
+    const isolated=buildSpatialScene(visible,defaultSceneFilter(),0,a.id,[],true);
+    expect(isolated.nodes.filter(n=>n.recordId).every(n=>visible.find(r=>r.id===n.recordId)?.sourceKey===a.sourceKey)).toBe(true);
+    expect(isolated.nodes.some(n=>n.recordId===source.id)).toBe(true);
+    expect(isolated.nodes.some(n=>n.recordId===b.id)).toBe(false);
   });
   it("registers local view and path commands",()=>{
     expect(parseSceneCommand("Open spatial view")).toEqual({kind:"spatial"});
