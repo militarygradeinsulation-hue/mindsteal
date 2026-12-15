@@ -5,6 +5,7 @@
  * evidence, NOT that one characteristic causes another.
  */
 import { splitSentences, withRecoveredEvidence } from "./extract";
+import { contextualLink } from "./adaptive-context";
 import { canonicalSourceUrl, isIdentityBoundSource, isSubstantivePassage, professionalPassageLabel, normalizedText } from "./facts-only";
 import type { Mindprint, EvidenceRecord } from "./types";
 import type { Claim, Model } from "./model";
@@ -272,6 +273,23 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   for (const [label, rows] of conceptQuotes) {
     make("professional", "concept:" + clean(label), label,
       "Documented professional context: " + rows[0].excerpt, rows, null);
+  }
+  // Explicitly stated reasons, purposes and contrasts add contextual nodes.
+  // The label describes the statement, not a private mental state.
+  const explicitContext = new Map<string, { label: string; rows: ThinkingCitation[] }>();
+  for (const entry of workByQuote.values()) {
+    const link = contextualLink(entry.citation.excerpt);
+    if (!link) continue;
+    const label = link.kind === "stated reason" ? "Stated reasons" : link.kind === "stated purpose" ? "Stated purposes" : "Stated contrasts";
+    const group = explicitContext.get(label) ?? { label, rows: [] };
+    group.rows.push(entry.citation);
+    explicitContext.set(label, group);
+  }
+  for (const {label,rows} of explicitContext.values()) {
+    const link = contextualLink(rows[0].excerpt)!;
+    make("professional", "context:" + clean(label), label,
+      "Documented statement: " + link.statement + ". " + link.kind + ": " + link.context,
+      rows, null, undefined, label);
   }
   // Restore cited decision considerations without asserting an actual sequence.
   for (const step of model.decisionFlow) {
