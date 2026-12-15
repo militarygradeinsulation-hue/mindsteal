@@ -17,7 +17,6 @@ import { PersonAssistant, type PersonConversationRequest } from "@/components/mp
 import { IntentWorkspace } from "@/components/mp/intent-workspace";
 import { InvestigationDesk } from "@/components/mp/investigation-desk";
 import { IntelligenceView } from "@/components/mp/intelligence-view";
-import { SavedResearchFlowPanel } from "@/components/mp/research-flow-panel";
 import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
@@ -63,7 +62,7 @@ import { AdaptiveContextPanel } from "@/components/mp/adaptive-context-panel";
 import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-decision-intelligence-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
-  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : undefined }),
+  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" | "intelligence" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : input.view === "intelligence" ? "intelligence" : undefined }),
   head: () => ({
     meta: [
       { title: "Mindprint Profile — MINDPRINT" },
@@ -85,9 +84,6 @@ function Profile() {
   const { mp, model } = useMindprint(id);
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
-  const [intelligenceRequest,setIntelligenceRequest] = useState(0);
-  const [researchFlowOpen,setResearchFlowOpen] = useState(true);
-  useEffect(()=>{setIntelligenceRequest(0);setResearchFlowOpen(true)},[id,view]);
   const [activeTab, setActiveTab] = useState(view === "brain" ? "brain" : "model");
   const [conversationRequest, setConversationRequest] = useState<PersonConversationRequest | null>(null);
   useEffect(() => { setActiveTab(view === "brain" ? "brain" : "model"); setConversationRequest(null); }, [id, view]);
@@ -312,7 +308,6 @@ function Profile() {
                 onAsk={prompt=>executeIntentAction("chat",prompt)}
                 onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
               <ProfileTools readContext={getState} key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} saveResume={saveResumeDraft} />
-              <IntelligenceView key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} onAction={executeIntentAction} openRequest={intelligenceRequest} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>
@@ -321,13 +316,8 @@ function Profile() {
             </div>
           </div>
         </div>
-      {!mp.demo&&<section className="mb-6 mt-5 min-w-0" aria-label="Saved research flow">
-        <button type="button" className={cn(btnGhost,"mb-2")} aria-expanded={researchFlowOpen} onClick={()=>setResearchFlowOpen(v=>!v)}>{researchFlowOpen?"Collapse":"Open"} research flow</button>
-        {researchFlowOpen&&<SavedResearchFlowPanel key={mp.id} mp={mp}
-          onBrain={()=>{setActiveTab("brain");focusSection("mindprint-analysis")}}
-          onEvidence={m.evidenceCount>0?()=>{setActiveTab("evidence");focusSection("mindprint-analysis")}:undefined}
-          onTrail={()=>requestTrail(n=>n+1)} onWorkspace={()=>setIntelligenceRequest(n=>n+1)}/>}
-      </section>}
+        <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
+          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} />
         <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
           workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
           reports={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).length} action={executeIntentAction} suggest={prompt=>executeIntentAction("chat",prompt)}

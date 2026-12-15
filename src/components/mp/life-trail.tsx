@@ -32,6 +32,9 @@ import {
   type TrailNote,
 } from "@/lib/mindprint/trail-notes";
 import { TrailScene } from "./trail-scene";
+import { INITIAL_BRAIN_POSE } from "./evidence-brain";
+import { TrailTimeline } from "./trail-timeline";
+import { eventBranches, savedEventSource } from "@/lib/mindprint/trail-branches";
 import "./life-trail.css";
 
 type Props = {
@@ -94,7 +97,8 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
   const [dateView, setDateView] = useState(() => all.some((r) => r.date));
   const [query, search] = useState("");
   const [kind, setKind] = useState<TrailKind | null>(null);
-  const [mode, setMode] = useState<"Brain" | "Terrain" | "Rehearse">("Brain");
+  const [mode, setMode] = useState<"Timeline" | "Brain" | "Terrain" | "Rehearse">("Timeline");
+  const [spatialPose,setSpatialPose]=useState(INITIAL_BRAIN_POSE);
   const [lens, highlight] = useState<TrailLens>("All");
   const [pinId, pin] = useState("");
   const [play, setPlay] = useState(false);
@@ -148,6 +152,8 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
     [all, selected, mp.subject.name],
   );
   const questions = selected ? promptsFor(selected, paired) : [];
+  const branches=useMemo(()=>eventBranches(all,selected),[all,selected]);
+  const source=savedEventSource(mp,selected);
   const seek = (i: number) => {
     stop();
     if (rows[i]) choose(rows[i].id);
@@ -248,7 +254,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
           </div>
         </div>
         <div className="lt-modes" role="group" aria-label="Trail view">
-          {(["Brain", "Terrain", "Rehearse"] as const).map((s, i) => (
+          {(["Timeline", "Brain", "Terrain", "Rehearse"] as const).map((s, i) => (
             <button
               key={s}
               type="button"
@@ -391,7 +397,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                   );
                 })}
               </div>
-              <TrailScene
+              {mode==="Timeline"?<TrailTimeline rows={rows} selected={selected} branches={branches} onSelect={reveal}/>:<TrailScene
                 lens={lens}
                 rows={rows}
                 selected={selected}
@@ -400,7 +406,13 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                 onSelect={choose}
                 undated={!dateView}
                 stop={stop}
-              />
+                branches={branches}
+                onBranch={reveal}
+                pose={spatialPose}
+                setPose={setSpatialPose}
+                onInspect={focusDetail}
+                rehearsal={mode==="Rehearse"?{questions,cue,onCue:setCue}:undefined}
+              />}
               <div className="lt-player">
                 {dateView && (
                   <div className="lt-bands" aria-label="Event years">
@@ -640,6 +652,19 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                   <small>{selected.source}</small>
                 )}
               </section>
+              {source&&<details className="lt-source-document">
+                <summary>Full saved source document</summary>
+                <p className="lt-sub">{source.name} · {source.date||"Saved capture"} · Source date is not necessarily the event date.</p>
+                <pre>{source.text}</pre>
+              </details>}
+              {!!branches.length&&<section className="lt-event-branches">
+                <h4>Explore event branches ({branches.length})</h4>
+                <p className="lt-sub">Select a connected record to open its full details and its own branches.</p>
+                {branches.map(b=><button key={b.moment.id} onClick={()=>reveal(b.moment)}>
+                  <small>{b.kind} · {when(b.moment)}</small><strong>{b.moment.title}</strong>
+                  <span>{b.explanation}</span>
+                </button>)}
+              </section>}
               {field("Situation", selected.context)}
               {field("Other options", selected.alternatives)}
               {field(

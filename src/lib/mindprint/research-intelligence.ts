@@ -1,0 +1,40 @@
+import type { Mindprint } from "./types";
+import { isIdentityBoundSource } from "./facts-only";
+import type { FlowSource } from "./research-flow";
+import { LAYERS, type SceneRecord, type IntelligenceScene } from "./intelligence-view";
+import type { VisualNode, VisualEdge } from "../../components/mp/evidence-brain";
+
+/** Exact capture IDs, not URLs, names or semantic similarity, join the two views. */
+export function sourceForFlow(scene:IntelligenceScene,source:FlowSource):SceneRecord|undefined{
+  return source.sourceKey ? scene.records.find(r=>r.layer==="sources"&&r.sourceKey===source.sourceKey):undefined;
+}
+export function sourceRecordCount(scene:Pick<IntelligenceScene,"records">,key:string):number{
+  return scene.records.filter(r=>r.sourceKey===key&&r.layer!=="sources").length;
+}
+const hash=(s:string)=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
+/** The brain is another projection of the same filtered evidence. No fictitious
+ * relationships or inferred psychological labels. Only exact-capture edges. */
+export function intelligenceBrain(records:SceneRecord[],selectedId:string|null){
+  const eligible=records.filter(r=>r.provenance!=="review prompt"&&r.layer!=="review");
+  const selected=eligible.find(r=>r.id===selectedId);
+  const rank=(r:SceneRecord)=>r.id===selectedId?0:selected?.sourceKey&&r.sourceKey===selected.sourceKey?1:r.layer==="sources"?2:3;
+  const chosen=[...eligible].sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id)).slice(0,64);
+  const nodes:VisualNode[]=chosen.map(r=>{
+    const h=hash(r.id),layer=LAYERS.find(l=>l.id===r.layer)!;
+    return {id:r.id,title:r.title,category:layer.label,color:layer.color,weight:r.layer==="sources"?sourceRecordCount({records:eligible},r.sourceKey??""):1,point:{x:-.83+(h%997)/996*1.65,y:-.37+((h>>>12)%997)/996*.92,z:h&1?1:-1}};
+  });
+  const sources=new Map(chosen.filter(r=>r.layer==="sources"&&r.sourceKey).map(r=>[r.sourceKey!,r.id]));
+  const edges:VisualEdge[]=chosen.flatMap(r=>{
+    const id=r.sourceKey?sources.get(r.sourceKey):undefined;
+    return id&&id!==r.id?[{a:r.id,b:id,kind:"Exact saved source",dashed:false}]:[];
+  });
+  return {nodes,edges,availableCount:eligible.length};
+}
+
+/** Read only the selected professional capture in this authenticated workspace.
+ * Private observation and meeting materials remain in their original tools. */
+export function captureDocument(mp:Mindprint,key:string|undefined){
+  if(!key?.startsWith("saved:"))return undefined;
+  const doc=mp.sources.find(s=>"saved:"+s.id===key);
+  return doc&&doc.id!=="src_owner_observations"&&!["meeting_notes","meeting_transcript"].includes(doc.type)&&isIdentityBoundSource(doc,mp)?doc:undefined;
+}
