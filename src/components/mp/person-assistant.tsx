@@ -348,7 +348,8 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if(captureSelf&&mindsetRef.current==="joseph"&&!councilRef.current&&!mp.demo){
         const note={...blankNote,id:uid("trail"),mindprintId:mp.id,updatedAt:new Date().toISOString(),reflection:true,title:"Conversation statement",event:value,source:"Self-reflection conversation"};
         setState(st=>({...st,trailNotes:mergeTrailNotes(st.trailNotes,[note])}));
-        setLastReflection(languageMarkers(value).map(m=>PATTERNS.find(p=>p.id===m.id)!.label).concat(languageMarkers(value).length?[]:["Statement saved; no matching marker"]));
+        const markers=languageMarkers(value);
+        setLastReflection(markers.length?markers.map(m=>PATTERNS.find(p=>p.id===m.id)!.label):["Statement saved; no matching marker"]);
       }
       void sendMessage({ text: value });
     }}>
