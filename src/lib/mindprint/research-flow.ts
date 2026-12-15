@@ -1,6 +1,7 @@
 import type { Mindprint, SourceDocument, EvidenceRecord } from "./types";
-import { eligibleEvidence, isIdentityBoundSource, hasReportValue, normalizedText, isSubstantivePassage } from "./facts-only";
+import { eligibleEvidence, isIdentityBoundSource, hasReportValue, normalizedText, isSubstantivePassage, canonicalSourceUrl } from "./facts-only";
 import { withRecoveredEvidence } from "./extract";
+import { isResearchSearchPreview } from "./research-source-provenance";
 
 export type ResearchPhase = "searching" | "review" | "limited" | "extracting" | "saving" | "saved";
 export type FlowMetric = {label:string; value:number};
@@ -11,13 +12,14 @@ export const isActiveResearchPhase = (phase:ResearchPhase) => phase==="searching
 /** Preview relationships between distinct captured documents that contain the same
  * extracted signal. These are shared topics, never verified causal or personal claims. */
 export function sourceFieldConnections(sources:readonly SourceDocument[], evidence:readonly EvidenceRecord[]):FlowConnection[]{
-  const shown = new Map(sources.slice(0,23).map(s=>[s.id,s]));
+  const shown = new Map(sources.slice(0,23).filter(s=>!isResearchSearchPreview(s)).map(s=>[s.id,s]));
+  const textById=new Map([...shown.values()].map(s=>[s.id,normalizedText(s.text)]));
   const grouped = new Map<string,Map<string,Set<string>>>();
   for(const e of evidence){
     const src=shown.get(e.sourceId);
     if(!src||e.observationType==="inferred"||src.observationType==="inferred"||!isSubstantivePassage(e.rawExcerpt))continue;
     const quote=normalizedText(e.rawExcerpt);
-    if(!normalizedText(src.text).includes(quote))continue;
+    if(!textById.get(src.id)?.includes(quote))continue;
     for(const signal of e.signals){
       if(!signal||signal==="fact.professional")continue;
       const bySource=grouped.get(signal)??new Map<string,Set<string>>();
@@ -29,9 +31,9 @@ export function sourceFieldConnections(sources:readonly SourceDocument[], eviden
     const ids=[...bySource.keys()].sort();
     for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
       const a=shown.get(ids[i])!,b=shown.get(ids[j])!;
-      if(a.url&&b.url&&a.url===b.url)continue;
+      if(a.url&&b.url&&canonicalSourceUrl(a.url)===canonicalSourceUrl(b.url))continue;
       const left=bySource.get(a.id)!,right=bySource.get(b.id)!;
-      if(![...left].some(x=>[...right].some(y=>x!==y)))continue;
+      if(left.size===1&&right.size===1&&left.values().next().value===right.values().next().value)continue;
       const key=JSON.stringify([a.id,b.id]);
       const link=links.get(key)??{from:"intake:"+a.id,to:"intake:"+b.id,signals:[]};
       link.signals.push(signal);links.set(key,link);
