@@ -52,6 +52,7 @@ import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { AetherScrapeResearch } from "@/components/mp/aetherscrape-research";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { PersonGoldenReportConnections, isGoldenReportFile, usePersonGoldenReportUpload } from "@/components/mp/person-golden-report-connections";
+import { ReportDocument } from "@/routes/reports.$id";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 import { SellToThemPanel } from "@/components/mp/sell-to-them-panel";
@@ -387,9 +388,10 @@ function Profile() {
             </button>
           </div>
         </div>
-        <iframe key={inlineReportId} title={inlineFormat + " report for " + mp.subject.name} src={"/reports/" + encodeURIComponent(inlineReportId) + "?embedded=1"}
-          className="block h-[min(75dvh,960px)] min-h-[480px] w-full border-0 bg-black" loading="eager" />
-        <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
+        <div className="max-h-[80dvh] min-h-[480px] overflow-y-auto overscroll-contain bg-black" role="region" aria-label={"Scroll the " + inlineFormat + " report"}>
+          <ReportDocument key={inlineReportId} id={inlineReportId} inline />
+        </div>
+        <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">The full report is displayed here inside the person dashboard. Expand only when you want a separate full-screen view.</p>
       </section>}
       <AdaptiveContextPanel key={mp.id} mp={mp} />
       <div id="mindprint-linked-golden" className="scroll-mt-20"><PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} pdfProgress={goldenUpload.pdfProgress} /></div>
