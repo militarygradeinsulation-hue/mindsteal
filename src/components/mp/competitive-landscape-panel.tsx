@@ -1,4 +1,7 @@
-import { ArrowUpRight, Building2, Target } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, Building2, Copy, RotateCcw, Target } from "lucide-react";
+import { toast } from "sonner";
+import { partnershipDM } from "@/lib/mindprint/partnership-dm";
 import type { CompetitiveLandscape } from "@/lib/mindprint/types";
 
 const unavailable = "No reliable competitor matches were established. Confirm the employer or run a new public research scan. We will not invent names to fill three slots.";
@@ -34,11 +37,13 @@ function CompanyUrls({ website, linkedIn, label }: {
 /** Company and competitor links are explicitly supported by research results.
  * This panel never invents company URLs or person-specific behavioral claims. */
 export function CompetitiveLandscapePanel({
-  company, landscape, compact = false,
+  company, landscape, compact = false, draftFor,
 }: {
   company: string;
   landscape?: CompetitiveLandscape;
   compact?: boolean;
+  /** Owner view only: shows an editable partnership DM for this person. */
+  draftFor?: { name: string };
 }) {
   const matches = landscape?.competitors ?? [];
   const employer = landscape?.company || company;
@@ -77,8 +82,25 @@ export function CompetitiveLandscapePanel({
     </div> : <p className="border-l-2 border-line-strong pl-4 text-sm leading-6 text-fg-muted" role="status">{landscape?.note || unavailable}</p>}
     
     
+    {draftFor && <PartnershipDraft name={draftFor.name} company={employer} landscape={landscape} />}
     <p className="border-t border-line pt-3 text-xs leading-5 text-fg-dim">
       Company URLs are shown only when indexed public sources support them. Competitors are research candidates, not a verified rank by revenue or market share, and their evidence is separate from the person's Mindprint.
     </p>
   </section>;
+}
+
+function PartnershipDraft({ name, company, landscape }: { name: string; company: string; landscape?: CompetitiveLandscape }) {
+  const generated = partnershipDM({ name, company }, landscape);
+  const [draft, setDraft] = useState(generated);
+  return <div className="min-w-0 border border-line-strong bg-black/20 p-4">
+    <p className="font-mono text-[10px] uppercase tracking-wider text-amber">Partnership DM · review, personalize and copy</p>
+    <p className="mt-2 text-xs leading-5 text-fg-muted">The draft names only the competitors above. It adds no results, clients or claims.</p>
+    <textarea aria-label="Personalized partnership DM" className="mt-3 min-h-60 w-full whitespace-pre-wrap rounded-sm border border-line bg-black/30 p-3 text-sm leading-6 text-white" value={draft} onChange={(e) => setDraft(e.target.value)} />
+    <div className="mt-2 flex flex-wrap gap-2">
+      <button type="button" className="inline-flex min-h-9 items-center gap-2 rounded-sm border border-amber/60 px-3 text-xs font-semibold text-amber" onClick={async () => {
+        try { await navigator.clipboard.writeText(draft); toast.success("Partnership DM copied."); } catch { toast.error("Copy failed. Select the text and copy it."); }
+      }}><Copy size={14} /> Copy partnership DM</button>
+      <button type="button" className="inline-flex min-h-9 items-center gap-2 rounded-sm border border-line px-3 text-xs text-fg-muted" onClick={() => setDraft(generated)}><RotateCcw size={14} /> Reset draft</button>
+    </div>
+  </div>;
 }
