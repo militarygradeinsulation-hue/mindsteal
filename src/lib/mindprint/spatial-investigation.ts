@@ -64,7 +64,7 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
   const add=(r:SceneRecord|undefined)=>{if(r&&chosen.size<MAX_SPATIAL_RECORDS)chosen.set(r.id,r);};
   // Preserve the selected record and any visible trace endpoints first.
   add(selected);
-  for(const id of trailIds)add(byId.get(id));
+  for(const id of trailIds){const r=byId.get(id);if(!isolate||r?.sourceKey===selected?.sourceKey)add(r);}
   // Prioritize the selected capture and its records before sampling other layers.
   exactRelated.filter(r=>r.layer==="sources").forEach(add);
   exactRelated.filter(r=>r.layer!=="sources").slice(0,isolate?MAX_SPATIAL_RECORDS:12).forEach(add);
