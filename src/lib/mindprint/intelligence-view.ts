@@ -206,10 +206,11 @@ export function layerRecords(records:readonly SceneRecord[],layer:LayerId){
 export function layoutScene(records:readonly SceneRecord[],filter:SceneFilter,page:number,width:number,height:number){
   const w=Math.max(280,width),h=Math.max(300,height);
   const marginX=Math.max(54,Math.min(110,w/6));
-  const marginY=Math.max(45,Math.min(80,h/6));
+  const topY=Math.max(76,Math.min(105,h/5));
+  const bottomY=h-Math.max(58,Math.min(86,h/6));
   const positions=[
-    [marginX,marginY],[w/2,marginY],[w-marginX,marginY],[w-marginX,h/2],
-    [w-marginX,h-marginY],[w/2,h-marginY],[marginX,h-marginY],[marginX,h/2],
+    [marginX,topY],[w/2,topY],[w-marginX,topY],[w-marginX,h/2],
+    [w-marginX,bottomY],[w/2,bottomY],[marginX,bottomY],[marginX,h/2],
   ];
   const cardW=Math.min(180,Math.floor(w/3)-12), cardH=w<500?54:64;
   const focus=filter.focus && filter.layers.includes(filter.focus)?filter.focus:null;
@@ -229,5 +230,5 @@ export function layoutScene(records:readonly SceneRecord[],filter:SceneFilter,pa
       nodes.push({id:"layer:"+layer.id,kind:"layer",layer:layer.id,x:positions[i][0],y:positions[i][1],width:cardW,height:cardH,title:w<500?layer.short:layer.label,subtitle:count+" record"+(count===1?"":"s"),color:layer.color});
     });
   }
-  return {nodes,root:{x:w/2,y:h/2,r:Math.min(w<500?42:65,w/8)},page:safePage,pageCount,focusedCount:list.length,focus};
+  return {nodes,root:{x:w/2,y:h/2,r:Math.min(w<500?42:65,w/8,Math.max(30,h/2-topY-cardH/2-8),Math.max(30,bottomY-h/2-cardH/2-8))},page:safePage,pageCount,focusedCount:list.length,focus};
 }
