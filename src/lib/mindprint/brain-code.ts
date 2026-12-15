@@ -35,7 +35,7 @@ export function brainKey(id:string){
 }
 const allowed=(s:Mindprint["sources"][number])=>!s.addedAfterMeeting&&s.id!=="src_owner_observations"&&!["meeting_notes","meeting_transcript"].includes(s.type)&&s.observationType!=="inferred";
 export function brainProfessionalProfile(mp:Mindprint,publicOnly=false):Mindprint{
-  const sources=(mp.sources??[]).filter(s=>allowed(s)&&(!publicOnly||s.observationType==="observed")&&isIdentityBoundSource(s,mp));
+  const sources=(mp.sources??[]).filter(s=>allowed(s)&&(!publicOnly||(s.observationType==="observed"&&!!safeBrainUrl(s.url)))&&isIdentityBoundSource(s,mp));
   const ids=new Set(sources.map(s=>s.id));
   // Explicit projection; do not reuse owner-only fields, AI memories or a dossier's inferred psychology.
   const clean=(v:string|undefined)=>v&&safeBrainText(v)?v:"";
@@ -72,7 +72,7 @@ export function buildBrainSignature(mp:Mindprint):BrainSignature{
     return proof.length?[{code:t.code,label:t.label,description:t.description,next:t.next,proof}]:[];
   });
   const key=brainKey(mp.id),formula=terms.length?terms.map(t=>t.code).join("+"):"UN";
-  return {version:1,key,formula,code:"HIF1["+formula+"]:"+key,terms,updatedAt:mp.updatedAt,scope:"documented professional language",sourceCount:new Set(proofs.map(p=>p.sourceId)).size,passageCount:proofs.length};
+  return {version:1,key,formula,code:"HIF1["+formula+"]:"+key,terms,updatedAt:mp.updatedAt||"",scope:"documented professional language",sourceCount:new Set(proofs.map(p=>p.sourceId)).size,passageCount:proofs.length};
 }
 const pattern=/^HIF1\[([A-Z]{2}(?:\+[A-Z]{2}){0,10})\]:([a-fA-F0-9]{16})(?:~([A-Za-z0-9_-]{2,220}\.[A-Za-z0-9_-]{43}))?$/i;
 export function parseBrainCode(input:string){
