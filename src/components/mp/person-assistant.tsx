@@ -24,7 +24,7 @@ import { buildPersonaBrief } from "@/lib/mindprint/persona-chat";
 import { factsOnlyMindprint, isAttributedSpeech } from "@/lib/mindprint/facts-only";
 import { withRecoveredEvidence } from "@/lib/mindprint/extract";
 import { blankNote,mergeTrailNotes } from "@/lib/mindprint/trail-notes";
-import { languageMarkers,PATTERNS } from "@/lib/mindprint/reasoning-patterns";
+import { languageMarkers,PATTERNS,selfPatternEntries,summarizePatterns } from "@/lib/mindprint/reasoning-patterns";
 
 const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
 
@@ -48,9 +48,9 @@ class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () 
 }
 
 export type PersonConversationRequest = { id: string; prompt: string; selfReflection?: boolean };
-export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true, request, onRequestHandled }: {
+export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true, request, onRequestHandled,onReviewReflection }: {
   mp: Mindprint; embedded?: boolean; defaultCouncil?: boolean; allowSubjectLens?: boolean;
-  request?: PersonConversationRequest | null; onRequestHandled?: () => void;
+  request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const [open, setOpen] = useState(embedded);
   useEffect(() => { if (request) setOpen(true); }, [request?.id]);
@@ -174,14 +174,14 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
         {!embedded && <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="Close assistant"><X className="size-4" /></Button>}
       </header>
       <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => embedded ? window.location.reload() : close()}>
-        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} request={request} onRequestHandled={onRequestHandled} />}
+        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} request={request} onRequestHandled={onRequestHandled} onReviewReflection={onReviewReflection?()=>{close();onReviewReflection()}:undefined} />}
       </AssistantErrorBoundary>
     </section>}
     {!embedded && !readingExpanded && <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>}
   </div>;
 }
 
-function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false, request, onRequestHandled }: {
+function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false, request, onRequestHandled,onReviewReflection }: {
   mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean;
   request?: PersonConversationRequest | null; onRequestHandled?: () => void;
 }) {
@@ -197,6 +197,10 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
   const [showMem, setShowMem] = useState(false);
   const [captureSelf,setCaptureSelf]=useState(false);
   const [lastReflection,setLastReflection]=useState<string[]>([]);
+  const reflectionNotes=useStore(st=>st.trailNotes);
+  const reflectionEntries=useMemo(()=>captureSelf?selfPatternEntries(reflectionNotes,mp.id):[],[captureSelf,reflectionNotes,mp.id]);
+  const reflectionPatterns=useMemo(()=>summarizePatterns(reflectionEntries),[reflectionEntries]);
+  const nextCheck=reflectionPatterns.find(p=>p.id==="evidence"&&!p.entries.length)??reflectionPatterns.find(p=>p.id==="outcomes"&&!p.entries.length)??reflectionPatterns.find(p=>p.entries.length)??reflectionPatterns[0];
   useEffect(()=>{if(request?.selfReflection){setMindset("joseph");setCouncilOpen(false);setCaptureSelf(false)}},[request?.id]);
   const peopleRef = useRef(selectedPeople); peopleRef.current = selectedPeople;
   const mindsetRef = useRef(mindset); mindsetRef.current = mindset;
@@ -318,7 +322,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
     </ConversationContent><ConversationScrollButton aria-label="Jump to latest response" /></Conversation>
     <div className="shrink-0 border-t border-line p-2 sm:p-3" data-testid="compact-chat-composer">
-      {allowSubjectLens&&!defaultCouncil&&!mp.demo&&!councilOpen&&<div className="mb-2 rounded border border-line p-2 text-xs"><label className="flex items-start gap-2"><input type="checkbox" checked={captureSelf} onChange={e=>{setCaptureSelf(e.target.checked);if(e.target.checked){setMindset("joseph");mindsetRef.current="joseph";}}}/> <span><strong>This is my own profile. Save my typed statements for self-reflection.</strong><br/><span className="text-fg-muted">Optional for this conversation. Only your typed messages are recorded in the private vault, not AI replies or suggested questions. Review and remove them in Patterns &amp; reflection.</span></span></label>{captureSelf&&lastReflection.length>0&&<p className="mt-2 text-amber" role="status">Saved language markers: {lastReflection.join(" · ")}</p>}</div>}
+      {allowSubjectLens&&!defaultCouncil&&!mp.demo&&!councilOpen&&<div className="mb-2 rounded border border-line p-2 text-xs"><label className="flex items-start gap-2"><input type="checkbox" checked={captureSelf} onChange={e=>{setCaptureSelf(e.target.checked);if(e.target.checked){setMindset("joseph");mindsetRef.current="joseph";}}}/> <span><strong>This is my own profile. Save my typed statements for self-reflection.</strong><br/><span className="text-fg-muted">Optional for this conversation. Only your typed messages are recorded in the private vault, not AI replies or suggested questions. Review and remove them in Patterns &amp; reflection.</span></span></label>{captureSelf&&<details className="mt-2" open={lastReflection.length>0?true:undefined}><summary className="cursor-pointer text-amber">Live self-reflection · {reflectionEntries.length} saved statements</summary>{lastReflection.length>0&&<p className="mt-1 text-amber" role="status">Latest language markers: {lastReflection.join(" · ")}</p>}<div className="mt-1 flex flex-wrap gap-1">{reflectionPatterns.filter(p=>p.entries.length).map(p=><span key={p.id} className="rounded border border-line px-1.5 py-1" style={{color:p.color}}>{p.label}: {p.entries.length}</span>)}</div><p className="mt-1 text-fg-muted">Next check: {nextCheck.question}</p>{onReviewReflection&&<button type="button" disabled={busy} className="mt-1 text-amber underline" onClick={onReviewReflection}>Open updated pattern map</button>}</details>}</div>}
       {request && allowSubjectLens && <div className="mb-2 rounded border border-amber/40 p-3" aria-label="Suggested conversation question">
         <p className="text-xs font-medium text-amber">From your selected objective</p>
         <p className="mt-1 break-words text-sm">{request.prompt}</p>
@@ -341,7 +345,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       setCouncilExpanded(false);
       setShowMem(false);
       if (window.matchMedia("(pointer: coarse)").matches) textarea.current?.blur();
-      if(captureSelf&&!councilRef.current&&!mp.demo){
+      if(captureSelf&&mindsetRef.current==="joseph"&&!councilRef.current&&!mp.demo){
         const note={...blankNote,id:uid("trail"),mindprintId:mp.id,updatedAt:new Date().toISOString(),reflection:true,title:"Conversation statement",event:value,source:"Self-reflection conversation"};
         setState(st=>({...st,trailNotes:mergeTrailNotes(st.trailNotes,[note])}));
         setLastReflection(languageMarkers(value).map(m=>PATTERNS.find(p=>p.id===m.id)!.label).concat(languageMarkers(value).length?[]:["Statement saved; no matching marker"]));
