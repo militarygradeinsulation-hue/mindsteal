@@ -66,7 +66,7 @@ export function workspaceContext(mp: Mindprint) {
   const sourceById = new Map(verified.sources.map(source=>[source.id,source]));
   const findings = contextualFindings(verified).flatMap(f=>{
     const source = sourceById.get(f.evidence.sourceId);
-    return source ? [{...f,evidence:{...f.evidence,sourceUrl:source.url,sourceName:source.name,sourceType:source.type,observationType:source.observationType}}] : [];
+    return source ? [{...f,evidence:{...f.evidence,sourceUrl:safeLink(source.url),sourceName:source.name,sourceType:source.type,observationType:source.observationType}}] : [];
   });
   const background: WorkspaceBackground[] = [
     ...(verified.dossier?.career ?? []).map(x => ({ label: "Career", detail: [x.title, x.organization, x.years].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
@@ -82,7 +82,7 @@ export function workspaceContext(mp: Mindprint) {
     if (!source) return [];
     return [{scope:"profile-review",subject:row.title+" at "+row.organization,field:"recorded employment dates",value:normalizeDates(row.years),sourceKey:canonicalSourceUrl(row.sourceUrl),sourceName:source.name,quote:row.title+" · "+row.organization+" · "+row.years,url:safeLink(source.url)}];
   });
-  return { findings, background, careerDateRecords, readiness: reportResearchReadiness(verified),
+  return { findings, background, careerDateRecords, excludedCount:0, readiness: reportResearchReadiness(verified),
     sourceCount: contextSourceCount(findings) };
 }
 
