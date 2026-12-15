@@ -36,6 +36,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
   const canvas = useRef<CanvasHandle>(null);
   const root = "core:" + mp.id;
   const [selection, setSelection] = useState(root);
+  const [activePath, setActivePath] = useState<string | null>(null);
   const [layer, setLayer] = useState<ThinkingLayer | "all">("all");
   const visible = useMemo(() => new Set(result.graph.nodes
     .filter(n => n.id === root || layer === "all" || result.details[n.id]?.layer === layer)
@@ -45,11 +46,15 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
   const crossLinks = result.graph.edges.filter(e => e.id.startsWith("shared:")).length;
   const contextLinks = result.graph.edges.filter(e => e.id.startsWith("document:")).length;
   const selectedLinks = (neural.linked[selected] ?? []).filter(l => showContext || l.kind === "same_excerpt");
+  const selectedPath = selectedLinks.find(l => l.edgeId === activePath);
+  const openNode = (id: string) => { setSelection(id); setActivePath(null); };
+  const nodeWeights = Object.fromEntries(Object.entries(result.details).map(([id, d]) => [id, d.evidenceCount]));
+  const edgeWeights = Object.fromEntries(Object.entries(neural.linked).flatMap(([, links]) => links.map(l => [l.edgeId, Math.max(1, l.shared.length, l.sourceUrls.length)])));
 
   return <Panel eyebrow="Thinking architecture / Evidence network" title="Thinking Core Graph">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="max-w-2xl text-sm leading-6 text-fg-muted">
-        Explore how observable professional signals overlap. The center organizes the model; Solid links share a cited passage; dashed links show distinct passages in the same source. Neither implies causation.
+        Select a pattern or connection to inspect its original evidence. Node size reflects cited passages; solid paths share a passage and dashed paths share a document.
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.zoomBy(1.25)} aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
@@ -64,7 +69,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
     </div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
       <div className="ms-report-graph min-w-0">
-        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={setSelection} handle={canvas} />
+        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={openNode} handle={canvas} nodeWeights={nodeWeights} edgeWeights={edgeWeights} onSelectEdge={id => { const edge = result.graph.edges.find(e => e.id === id); if (!edge) return; openNode(edge.a === root ? edge.b : edge.a); setActivePath(id); }} />
         <div className="ms-report-graph-print-index" aria-label="Full thinking graph node labels">
           {result.graph.nodes.filter(n => n.id !== root).map(n => <div key={n.id}>
             <span className="min-w-0">{result.details[n.id]?.label ?? n.label}</span>
@@ -77,7 +82,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber"><Network className="h-4 w-4" /> {detail.layer === "root" ? "Core overview" : detail.layer}</div>
         <h3 className="mt-2 text-lg font-semibold">{detail.label}</h3>
         <p className="mt-3 text-sm leading-6 text-fg-muted">{detail.interpretation}</p>
-        {detail.layer !== "root" && <p className="mt-3 text-xs text-fg-dim">{detail.evidenceCount} distinct excerpts · {detail.sourceCount} sources{detail.confidence !== null && ` · Model confidence ${detail.confidence}/100 (not personality certainty)`}</p>}
+        {detail.layer !== "root" && <p className="mt-3 text-xs text-fg-dim">{detail.evidenceCount} distinct excerpts · {detail.sourceCount} sources</p>}
         {detail.citations.length > 0 && <div className="mt-4 space-y-3">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Why this node exists</div>
           {detail.citations.map((c, i) => <div key={c.key + i} className="break-words border-l-2 border-amber/50 pl-3 text-xs leading-5">
@@ -85,7 +90,13 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
             {c.url?.startsWith("https://") ? <a className="mt-1 inline-block break-all text-amber underline" target="_blank" rel="noreferrer" href={c.url}>{c.source}</a> : <p className="mt-1 text-fg-dim">{c.source}</p>}
           </div>)}
         </div>}
-        {!!selectedLinks.length && <div className="mt-5 space-y-2"><h4 className="text-xs font-semibold text-amber">Connected evidence</h4>{selectedLinks.map(link => <button key={link.edgeId} type="button" onClick={() => { setLayer("all"); setSelection(link.id); }} className="block w-full border border-line p-2 text-left text-xs"><strong>{result.graph.nodes.find(n => n.id === link.id)?.label ?? "Connected pattern"}</strong><span className="mt-1 block text-fg-muted">{link.kind === "same_excerpt" ? "Same cited passage" : "Different passage in the same document"}</span></button>)}</div>}
+        {!!selectedLinks.length && <div className="mt-4 space-y-2"><h4 className="text-xs font-semibold text-amber">Related patterns ({selectedLinks.length})</h4><div className="flex flex-wrap gap-1.5">{selectedLinks.map(link => <button key={link.edgeId} type="button" aria-pressed={activePath === link.edgeId} onClick={() => setActivePath(link.edgeId)} className={"rounded border px-2 py-1.5 text-xs " + (activePath === link.edgeId ? "border-amber text-amber" : "border-line text-fg-muted")}>{result.graph.nodes.find(n => n.id === link.id)?.label ?? "Connected pattern"}</button>)}</div>
+          {selectedPath && <div className="border-l-2 border-amber/50 pl-3 text-xs leading-5"><strong>{selectedPath.kind === "same_excerpt" ? "Shared quoted passage" : "Related through the same document"}</strong>
+            {selectedPath.shared.map((quote, i) => <p key={i}>“{readableReportEvidence(quote)}”</p>)}
+            {selectedPath.kind === "same_source" && selectedPath.sourceUrls.map(url => <div key={url} className="mt-2">{[detail, result.details[selectedPath.id]].flatMap(d => d?.citations.filter(c => c.url === url).slice(0, 1) ?? []).map(c => <p key={c.key}>“{readableReportEvidence(c.excerpt)}”</p>)}<a className="break-all text-amber underline" href={url} target="_blank" rel="noreferrer">Open source</a></div>)}
+            {selectedPath.kind === "same_excerpt" && selectedPath.sourceUrls.map(url => <a key={url} className="mt-1 block break-all text-amber underline" href={url} target="_blank" rel="noreferrer">Open source</a>)}
+            <button className="mt-2 text-amber underline" onClick={() => { setLayer("all"); openNode(selectedPath.id); }}>Explore connected pattern</button></div>}
+        </div>}
         {detail.whatWouldChange && <p className="mt-3 text-xs text-fg-muted">What could change this interpretation: {detail.whatWouldChange}</p>}
         {false && selected === root && result.unknowns.length > 0 && <div className="mt-5">
           <div className="font-mono text-[10px] uppercase tracking-wider text-amber">Questions that unlock deeper understanding</div>
@@ -104,7 +115,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
           <div className="text-[10px] font-mono uppercase text-amber">{entry.layer} · {entry.evidenceCount} cited passages · {entry.sourceCount} sources</div>
           <h4 className="mt-1 text-sm font-semibold">{entry.label}</h4>
           <p className="mt-2 text-sm leading-5 text-fg-muted">{entry.interpretation}</p>
-          {entry.confidence != null && <p className="mt-1 text-xs text-fg-dim">Evidence confidence: {entry.confidence}/100 — not personality certainty.</p>}
+          
           {entry.citations.map((citation, i) => <div key={citation.key + ":" + i} className="mt-2 border-l-2 border-amber/40 pl-2 text-xs leading-5">
             <p className="whitespace-pre-wrap break-words">“{readableReportEvidence(citation.excerpt)}”</p>
             {citation.url?.startsWith("https://") ? <a href={citation.url} target="_blank" rel="noreferrer" className="break-all text-amber underline">{citation.source}</a> : <span className="text-fg-dim">{citation.source}</span>}
