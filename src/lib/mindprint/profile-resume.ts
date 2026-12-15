@@ -93,13 +93,13 @@ export function buildResume(mp: Mindprint) {
     )
       ? join([role, company])
       : role;
-  if (role && !career.some((c) => c.title === role)) {
+  if (role && !career.some((c) => normalizedText(c.title) === normalizedText(role))) {
     const doc = docs.find(
       (d) =>
         firstPerson(d, mp) &&
         normalizedText(d.text).includes(normalizedText(role)),
-    )!;
-    refs.push({ sourceName: doc.name, url: link(doc.url), detail: role });
+    );
+    if (doc) refs.push({ sourceName: doc.name, url: link(doc.url), detail: role });
   }
   const highlights: string[] = [],
     skills: string[] = [],
