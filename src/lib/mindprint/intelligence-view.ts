@@ -44,7 +44,8 @@ const periodYear = (value:string) => {
   const m=/\b((?:19|20)\d{2})\b/.exec(value);
   return m?Number(m[1]):null;
 };
-const documentKey = (s:SourceDocument) => s.url && safeUrl(s.url)?canonicalSourceUrl(s.url):"saved:"+s.id;
+// Exact saved captures are the graph edges; repeated URLs are not independent corroboration.
+const documentKey = (s:SourceDocument) => "saved:"+s.id;
 const personal = /\b(?:home address|personal phone|personal email|medical diagnos\w*|social security number|private finances|sexual orientation|religious beliefs|political beliefs)\b/i;
 
 export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {report:CompanyGoldenReport;workspaceName?:string}[]):IntelligenceScene {
@@ -56,7 +57,8 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
   for(const s of docs.values()) {
     const k=documentKey(s); if(!docsByKey.has(k))docsByKey.set(k,s);
     if(!safeUrl(s.url))continue;
-    byUrl.set(k,[...(byUrl.get(k)??[]),s]);
+    const urlKey=canonicalSourceUrl(s.url!);
+    byUrl.set(urlKey,[...(byUrl.get(urlKey)??[]),s]);
   }
   const records:SceneRecord[]=[];
   const ids=new Set<string>();
