@@ -1,4 +1,5 @@
 import {describe,it,expect} from "vitest";
+import {readFileSync} from "node:fs";
 import {brainKey,buildBrainSignature,matchBrainProfile,parseBrainCode,brainProfessionalProfile} from "./brain-code";
 import {buildBrainCodeReport} from "./brain-code-report";
 import {approvedWebsiteReport,parseWebsiteBrainCode,readWebsiteBrainState,websiteBrainCode,websiteReport,type WebsiteBrainState} from "./public-brain-code";
@@ -100,5 +101,27 @@ describe("Website Brain Code registration and lookup",()=>{
     expect(registered.sources[0].basis).toBe("user_provided");
     expect(registered.signature.terms.length).toBeGreaterThan(0);
     expect(JSON.stringify(registered)).not.toContain("PRIVATE_ACCOUNT_NOTE");
+  });
+});
+
+
+describe("Existing Brain Code lookup",()=>{
+  it("retains the submitted private code while authenticating and retries the authorized lookup",()=>{
+    const lookup=readFileSync(new URL("../../components/mp/brain-code-lookup.tsx",import.meta.url),"utf8");
+    expect(lookup).toContain('const request=++generation.current,entered=code.trim()');
+    expect(lookup).toContain('if(!result.ok)');
+    expect(lookup).toContain('writeGateToken(result.token)');
+    expect(lookup).toContain('await finish(request,entered)');
+    expect(lookup).toContain('onResolved(result.report)');
+    expect(lookup.indexOf('writeGateToken(result.token)')).toBeLessThan(lookup.indexOf('await finish(request,entered)'));
+    expect(lookup).not.toContain('Manage website codes');
+  });
+  it("makes the published code the primary clipboard action and opens authorized private or published reports",()=>{
+    const panel=readFileSync(new URL("../../components/mp/brain-code-panel.tsx",import.meta.url),"utf8");
+    expect(panel).toContain('copy(publishedCode)');
+    expect(panel).toContain('openReport(publishedCode??signature.code)');
+    expect(panel).toContain('stageBrainReport(result.report)');
+    expect(panel).toContain('navigate({to:"/brain-report"})');
+    expect(panel).toContain('disabled={!websiteConsent||websiteBusy||website===null}');
   });
 });
