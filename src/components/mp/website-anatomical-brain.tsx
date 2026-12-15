@@ -8,38 +8,25 @@ import {websiteAnatomicalProfile} from "@/lib/mindprint/website-anatomical-brain
 const BrainCanvas=lazy(()=>import("./brain-network/BrainCanvas").then(m=>({default:m.BrainCanvas})));
 type Graph=ReturnType<typeof buildWebsiteBrainGraph>;
 const control="inline-flex min-h-10 items-center gap-2 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10";
-class GraphicsBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{
+class GraphicsBoundary extends Component<{children:ReactNode},{failed:boolean}>{
   override state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
-  override componentDidCatch(){this.props.onFailure();}
-  override render(){return this.state.failed?<p className="p-4 text-sm text-white/75" role="status">Switching to the evidence map because the anatomical renderer is unavailable.</p>:this.props.children;}
+  override render(){return this.state.failed?<p className="p-4 text-sm text-white/75" role="status">Unable to load the anatomical brain. Refresh the report to try again.</p>:this.props.children;}
 }
 
-export function WebsiteAnatomicalBrain({report,graph,selectedId,onSelect,rotate,reset,onFallback,detail}:{
-  report:BrainCodeReport;graph:Graph;selectedId?:string;onSelect:(id:string)=>void;rotate:boolean;reset:number;onFallback:()=>void;detail?:ReactNode;
+export function WebsiteAnatomicalBrain({report,graph,selectedId,onSelect,rotate,reset,detail}:{
+  report:BrainCodeReport;graph:Graph;selectedId?:string;onSelect:(id:string)=>void;rotate:boolean;reset:number;detail?:ReactNode;
 }){
   const [heatmap,setHeatmap]=useState(true);
   const [style,setStyle]=useState<BrainVisualStyle>("bw-stencil");
   const [query,setQuery]=useState("");
   const [page,setPage]=useState(0);
   const [reduced,setReduced]=useState(false);
-  const [ready,setReady]=useState<boolean|null>(null);
   useEffect(()=>{
     const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
     const update=()=>setReduced(preference.matches);
     update();preference.addEventListener("change",update);
-    let available=false;
-    try{
-      const canvas=document.createElement("canvas");
-      const gl=canvas.getContext("webgl2");
-      available=!!gl;
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    }catch{available=false;}
-    setReady(available);
-    if(!available)onFallback();
     return()=>preference.removeEventListener("change",update);
-  // One graphics capability check per mounted renderer.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
   const base=useMemo(()=>websiteAnatomicalProfile(report,graph),[report,graph]);
   const profile=useMemo(()=>base.nodes.some(n=>n.id===selectedId)?base:websiteAnatomicalProfile(report,graph,selectedId),[base,report,graph,selectedId]);
@@ -58,9 +45,9 @@ export function WebsiteAnatomicalBrain({report,graph,selectedId,onSelect,rotate,
     <div className="grid min-w-0 lg:grid-cols-[minmax(0,1fr)_minmax(260px,32%)]">
       <div className="relative min-w-0" aria-label="Anatomical wireframe brain">
         <div className="h-[clamp(440px,66dvh,800px)] min-w-0 sm:h-[clamp(500px,70dvh,820px)]">
-          {ready===true?<GraphicsBoundary onFailure={onFallback}><Suspense fallback={<div className="grid h-full place-items-center p-5 text-white/75" role="status">Loading anatomical brain…</div>}>
+          <GraphicsBoundary><Suspense fallback={<div className="grid h-full place-items-center p-5 text-white/75" role="status">Loading anatomical brain…</div>}>
             <BrainCanvas profile={profile} selectedNode={selected} onSelectNode={n=>{if(n)onSelect(n.id)}} activeCategory="All patterns" autoRotate={rotate&&!reduced} visualStyle={style} resetCameraTrigger={reset} heatmapMode={heatmap} onToggleHeatmap={()=>setHeatmap(v=>!v)} reducedMotion={reduced} fitViewport/>
-          </Suspense></GraphicsBoundary>:<div className="grid h-full place-items-center p-5 text-white/75" role="status">{ready===null?"Checking graphics support…":"The evidence map is available on this device."}</div>}
+          </Suspense></GraphicsBoundary>
         </div>
         <p className="border-t border-white/15 p-3 text-xs leading-relaxed text-white/65">Drag to orbit · right-drag or two-finger drag to pan · scroll or pinch to zoom · select a label or record. {profile.nodes.length} of {graph.nodes.length} records in this spatial view. All records remain accessible below.</p>
       </div>
