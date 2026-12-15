@@ -175,7 +175,15 @@ with sync_playwright() as p:
         assert dialog.locator(".mp-tools-body").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         page.screenshot(path=str(out/("podcast-"+str(width)+".png")))
         dialog.get_by_role("button",name="Close",exact=True).click()
-        page.get_by_role("button",name="Build résumé",exact=True).click()
+        page.get_by_role("button",name="Create résumé",exact=True).click()
+        expect(dialog.get_by_role("article",name="Generated résumé")).to_contain_text("Northline Studio")
+        expect(dialog.get_by_role("status")).to_contain_text("Résumé generated")
+        with page.expect_download() as pdf_export:
+            dialog.get_by_role("button",name="Download PDF",exact=True).click()
+        pdf=pdf_export.value.path().read_bytes()
+        assert pdf.startswith(b"%PDF-") and b"Northline Studio" in pdf and b"MINDPRINT" not in pdf
+        assert pdf_export.value.suggested_filename=="Taylor_Example_Resume.pdf"
+        dialog.get_by_role("button",name="Edit draft",exact=True).click()
         draft=dialog.get_by_role("textbox",name="Editable résumé")
         assert "Northline Studio" in draft.input_value()
         draft.fill(draft.input_value()+"\nReviewed work sample")
