@@ -62,8 +62,8 @@ export function buildArc(rows: readonly Moment[], now = new Date(), steps = 240)
     const method = m.period || m.date ? "dated in record" : m.dateResolution ? methodLabel[m.dateResolution.kind] : "";
     if (s) {
       spans.push({ id: m.id, kind: m.kind, title: m.title, ...s, label: dateLabel(m), moment: m });
-      keys.push({ id: m.id + ":start", kind: m.kind, title: m.title, t: s.start, edge: "start", label: "Started · " + fmt(s.start), method, moment: m });
-      if (!s.open) keys.push({ id: m.id + ":end", kind: m.kind, title: m.title, t: s.end, edge: "end", label: "Ended · " + fmt(s.end - 1 / 12), method, moment: m });
+      keys.push({ id: m.id + ":start", kind: m.kind, title: m.title, t: s.start, edge: "start", label: (m.dateResolution?.kind === "role-context" ? "Possible window opens · " : "Started · ") + fmt(s.start), method, moment: m });
+      if (!s.open) keys.push({ id: m.id + ":end", kind: m.kind, title: m.title, t: s.end, edge: "end", label: (m.dateResolution?.kind === "role-context" ? "Possible window closes · " : "Ended · ") + fmt(s.end - 1 / 12), method, moment: m });
       continue;
     }
     const t = yearValue(chartDate(m));
