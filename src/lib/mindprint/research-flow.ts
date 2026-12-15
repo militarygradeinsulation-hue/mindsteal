@@ -1,14 +1,48 @@
-import type { Mindprint } from "./types";
-import { eligibleEvidence, isIdentityBoundSource, hasReportValue } from "./facts-only";
+import type { Mindprint, SourceDocument, EvidenceRecord } from "./types";
+import { eligibleEvidence, isIdentityBoundSource, hasReportValue, normalizedText, isSubstantivePassage } from "./facts-only";
 import { withRecoveredEvidence } from "./extract";
 
 export type ResearchPhase = "searching" | "review" | "limited" | "extracting" | "saving" | "saved";
 export type FlowMetric = {label:string; value:number};
 export type FlowSource = {label:string; url?:string; sourceKey?:string};
+export type FlowConnection = {from:string;to:string;signals:string[]};
+export const isActiveResearchPhase = (phase:ResearchPhase) => phase==="searching"||phase==="extracting"||phase==="saving";
+
+/** Preview relationships between distinct captured documents that contain the same
+ * extracted signal. These are shared topics, never verified causal or personal claims. */
+export function sourceFieldConnections(sources:readonly SourceDocument[], evidence:readonly EvidenceRecord[]):FlowConnection[]{
+  const shown = new Map(sources.slice(0,23).map(s=>[s.id,s]));
+  const grouped = new Map<string,Map<string,Set<string>>>();
+  for(const e of evidence){
+    const src=shown.get(e.sourceId);
+    if(!src||e.observationType==="inferred"||src.observationType==="inferred"||!isSubstantivePassage(e.rawExcerpt))continue;
+    const quote=normalizedText(e.rawExcerpt);
+    if(!normalizedText(src.text).includes(quote))continue;
+    for(const signal of e.signals){
+      if(!signal||signal==="fact.professional")continue;
+      const bySource=grouped.get(signal)??new Map<string,Set<string>>();
+      const quotes=bySource.get(src.id)??new Set<string>();quotes.add(quote);bySource.set(src.id,quotes);grouped.set(signal,bySource);
+    }
+  }
+  const links=new Map<string,FlowConnection>();
+  for(const [signal,bySource] of grouped){
+    const ids=[...bySource.keys()].sort();
+    for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+      const a=shown.get(ids[i])!,b=shown.get(ids[j])!;
+      if(a.url&&b.url&&a.url===b.url)continue;
+      const left=bySource.get(a.id)!,right=bySource.get(b.id)!;
+      if(![...left].some(x=>[...right].some(y=>x!==y)))continue;
+      const key=JSON.stringify([a.id,b.id]);
+      const link=links.get(key)??{from:"intake:"+a.id,to:"intake:"+b.id,signals:[]};
+      link.signals.push(signal);links.set(key,link);
+    }
+  }
+  return [...links.values()].sort((a,b)=>b.signals.length-a.signals.length||a.from.localeCompare(b.from)||a.to.localeCompare(b.to)).slice(0,18);
+}
 type Stats = {discovered:number; attributed:number; forReview:number; queries:number; autoAdded?:number; excluded?:number; retrieved?:number};
 export type ResearchFlow = {
   phase:ResearchPhase; name:string; role?:string; company?:string; metrics:FlowMetric[];
-  sources:FlowSource[]; status:string; mapped:boolean; completed:number;
+  sources:FlowSource[]; connections?:FlowConnection[]; status:string; mapped:boolean; completed:number;
 };
 const metric = (label:string,value:unknown):FlowMetric[] =>
   typeof value==="number" && Number.isFinite(value) && value>=0 ? [{label,value:Math.floor(value)}] : [];
@@ -16,7 +50,7 @@ const identity = (name:string,role?:string,company?:string) => ({
   name:hasReportValue(name)?name:"Professional profile",
   role:hasReportValue(role)?role:undefined,company:hasReportValue(company)?company:undefined,
 });
-export function intakeFlow(input:{name:string;role?:string;company?:string;phase:ResearchPhase;stats?:Stats;ready?:number;extracted?:number;sources?:FlowSource[]}):ResearchFlow{
+export function intakeFlow(input:{name:string;role?:string;company?:string;phase:ResearchPhase;stats?:Stats;ready?:number;extracted?:number;sources?:FlowSource[];connections?:FlowConnection[]}):ResearchFlow{
   const {phase,stats,ready,extracted}=input;
   // The server returns a single research result. Never fabricate intermediate
   // request counts, identity scores, or successful provider calls while waiting.
@@ -38,7 +72,7 @@ export function intakeFlow(input:{name:string;role?:string;company?:string;phase
     saving:"Waiting for the cloud to confirm the saved Mindprint.",
     saved:"Saved professional evidence is available.",
   };
-  return {...identity(input.name,input.role,input.company),phase,metrics,sources:phase==="searching"?[]:input.sources??[],status:status[phase],mapped:false,completed:phase==="searching"?0:received?1:phase==="extracting"?2:phase==="saving"?3:4};
+  return {...identity(input.name,input.role,input.company),phase,metrics,sources:phase==="searching"?[]:input.sources??[],connections:phase==="saving"?input.connections??[]:[],status:status[phase],mapped:false,completed:phase==="searching"?0:received?1:phase==="extracting"?2:phase==="saving"?3:4};
 }
 export function savedResearchFlow(mp:Mindprint):ResearchFlow{
   const sources=mp.sources.filter(s=>isIdentityBoundSource(s,mp));
