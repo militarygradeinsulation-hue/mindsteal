@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getGateUser } from "../gate.server";
 import { attachGateToken } from "../gate-client";
 import { parseBrainCode, brainKey, matchBrainProfile } from "./brain-code";
-import { asState, findShare, ownerFromShareToken } from "./report-share-policy";
+import { asState, findShare, ownerFromShareToken, grantedBrainPerson } from "./report-share-policy";
 import { buildBrainCodeReport } from "./brain-code-report";
 
 export const resolveBrainCode = createServerFn({method:"POST"})
@@ -18,8 +18,9 @@ export const resolveBrainCode = createServerFn({method:"POST"})
     const {data:row,error}=await supabaseAdmin.from("mindprint_vault").select("state").eq("id",owner).maybeSingle();
     const state=!error&&row?.state?asState(row.state):null;
     if(!state)return {status:"unavailable" as const};
+    const found=parsed.token?findShare(state,parsed.token,"brain-code"):null;
     const mp=parsed.token
-      ?findShare(state,parsed.token,"brain-code")?.person
+      ?found&&grantedBrainPerson(found.person,found.share)
       :matchBrainProfile(state.mindprints,parsed.key);
     if(!mp||mp.demo||brainKey(mp.id)!==parsed.key)return {status:"unavailable" as const};
     // The profile key is not a secret or a password. Old signatures may resolve
