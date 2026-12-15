@@ -16,9 +16,9 @@ export const Route = createFileRoute("/")({
   loader: async () => ({ mindprints: await getHomepageMindprintShowcase() }),
   head: () => ({
     meta: [
-      { title: "Mindprint by Aetheris | Stop Guessing. Start Knowing." },
-      { name: "description", content: "Evidence-backed business and professional communication intelligence for $5M–$25M companies. Investigate conversion friction, examine competitors, and prepare better conversations with cited Mindprints and Golden Reports." },
-      { property: "og:title", content: "Mindprint by Aetheris | Stop Guessing. Start Knowing." },
+      { title: "Mindprint by Aetheris | Intelligence Built Around You" },
+      { name: "description", content: "Explore how Mindprint combines documented reasoning, AI and business forensics to help $5M–$25M companies. Request a free three-minute demonstration." },
+      { property: "og:title", content: "Mindprint by Aetheris | Intelligence Built Around You" },
       { property: "og:description", content: "Explore cited Golden Reports and professional Mindprints. Understand business friction, communication patterns and meeting preparation with visible evidence and limitations." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/" },
       { property: "og:site_name", content: "Mindprint Software by Aetheris" },
@@ -170,9 +170,45 @@ function Landing() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1240px]">
-        <LovablePartnerSpotlight />
-        <section aria-label="Free proof offer" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
-          <a href="#qualification-rules-heading" aria-label="See if you qualify. Go to the three qualification requirements." className="mp-proof-hero-media group relative isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
+        <section aria-labelledby="mindprint-cta-heading" className="mp-proof-hero px-3 pt-5 pb-8 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
+          <div className="relative max-w-5xl">
+            <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#e6ad86]">Mindprint by Aetheris · Human intelligence meets business intelligence</p>
+            <h1 id="mindprint-cta-heading" className="mt-5 max-w-5xl font-display text-[clamp(2.05rem,5.7vw,4.65rem)] font-extrabold leading-[1.1] tracking-[-.035em] text-white">
+              What if I told you I could use <span className="text-[#e6ad86]">YOUR brain</span> to create solutions to your own business problems?
+            </h1>
+            <p className="mt-5 max-w-4xl text-lg font-semibold leading-relaxed text-white/95 sm:text-2xl">Your knowledge. Your experience. Your decision patterns. Your way of thinking.</p>
+            <p className="mt-3 max-w-3xl text-base leading-7 text-white/80 sm:text-lg">Combined with artificial intelligence, business forensics, and systems architecture.</p>
+            <div className="mt-7 rounded-2xl border border-white/15 bg-[#0c131d]/80 p-4 sm:p-6">
+              <p className="font-mono text-xs font-bold uppercase tracking-[.14em] text-[#e6ad86]">Now consider three questions:</p>
+              <ol className="mt-4 grid gap-3 md:grid-cols-3">
+                {[
+                  "How do I get AI to recommend my business?",
+                  "Does AI recommend my business today?",
+                  "How do I create an AI agent that thinks and operates on my behalf?",
+                ].map((question,index)=><li key={question} className="min-w-0 rounded-xl border border-white/15 bg-white/[.045] p-4 sm:p-5">
+                  <span className="font-mono text-xs font-semibold tracking-widest text-[#e6ad86]">0{index+1}</span>
+                  <p className="mt-2 text-base font-semibold leading-snug text-white sm:text-lg">{question}</p>
+                </li>)}
+              </ol>
+            </div>
+            <div className="mt-7 max-w-4xl space-y-3 border-l-2 border-[#d39266] pl-4 text-base leading-7 text-white/80 sm:pl-6 sm:text-lg">
+              <p>At Aetheris, I do not rely on the same conventional methods everyone else uses.</p>
+              <p>I study the person, the business, the market, and the relationships between them.</p>
+              <p>I build technology around how you think and how your business operates.</p>
+              <p className="font-semibold text-white">Rather than force your business to adapt to technology, I make technology adapt to your business.</p>
+            </div>
+            <div id="mindprint-demo" className="mt-7 rounded-2xl border border-[#d39266]/55 bg-[#d39266]/10 p-5 sm:p-7">
+              <h2 className="max-w-4xl text-xl font-bold leading-snug text-white sm:text-3xl">Let me demonstrate what I can do with your own company in <span className="text-[#e6ad86]">three minutes or less.</span> Before you spend a dollar.</h2>
+              <p className="mt-3 text-base font-semibold text-white">No commitment. Just evidence.</p>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <LiquidMetalButton href="#qualification-rules-heading" label="Request my free three-minute demo" ariaLabel="Request my free three-minute demo. Check the three qualification requirements." className="w-full sm:w-auto" icon={<ArrowDown size={16} aria-hidden="true" />} />
+                <a href="https://businessforensics.tech" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#e6ad86] underline underline-offset-4 hover:text-white">Aetheris Technology | Business Forensics <ArrowRight size={15} aria-hidden="true" /></a>
+              </div>
+              <p className="mt-3 text-xs leading-5 text-white/65">Answer three qualification questions and request a demonstration with your company. No payment is required.</p>
+              <p className="mt-2 text-xs leading-5 text-white/60">Mindprint uses documented information and reasoning patterns, not a biological brain scan.</p>
+            </div>
+          </div>
+          <a href="#qualification-rules-heading" aria-label="See if you qualify. Go to the three qualification requirements." className="mp-proof-hero-media group relative mt-8 isolate block overflow-hidden rounded-[18px] border border-white/15 bg-[#10141c] shadow-[0_24px_80px_rgba(0,0,0,.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-[24px]">
             <img
               src="/mindprint-proof-hero.webp"
               alt="Joseph Toney introducing proof-first professional and competitive intelligence with a selective partner application."
@@ -203,22 +239,10 @@ function Landing() {
             <p className="text-sm leading-6 text-white/85">I sign NDAs with all clients. I’m not going to have you bother them. So here’s my portfolio with proof instead so you can research me and not waste your time.</p>
             <a href="https://josephtoneymsbaibm.com" target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#e6ad86] underline underline-offset-4 hover:text-white">View my portfolio <ArrowRight size={15} aria-hidden="true" /></a>
           </div>
-          <div className="relative mt-7 max-w-5xl border-l-4 border-[#d39266] pl-5 sm:pl-7">
-            <p className="font-mono text-xs font-bold uppercase tracking-[.18em] text-[#dce8f7]">Mindprint by Aetheris · Business intelligence for CEOs</p>
-            <p className="mt-4 max-w-4xl text-lg font-medium leading-relaxed text-white/90 sm:text-2xl sm:leading-relaxed">
-              We’re an advocate for intelligent CEOs who are fed up with their teams &amp; dashboards saying their numbers are up but their ROI and deals say otherwise…
-            </p>
-            <h1 className="mt-7 flex flex-col gap-1 font-display text-[clamp(2.5rem,7vw,5.75rem)] font-extrabold leading-[1.04] tracking-[-.045em]">
-              <span className="text-white">Stop Guessing.</span>
-              <span className="text-[#e6ad86]">Start Knowing.</span>
-            </h1>
-          </div>
-          <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-6">
-            <LiquidMetalButton href="#qualification-rules-heading" label="Stop Guessing. Start Knowing." ariaLabel="Stop Guessing. Start Knowing. See if your business qualifies." className="w-full sm:w-auto" icon={<ArrowDown size={16} aria-hidden="true" />} />
-            <p className="max-w-lg text-sm leading-6 text-white/75">See if your business qualifies. Three answers. Then the evidence.</p>
-          </div>
+
         </section>
 
+        <LovablePartnerSpotlight />
         <BrainCodeLookup />
 
         <section aria-labelledby="qualification-rules-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
@@ -246,7 +270,7 @@ function Landing() {
               <h3 className="text-xl font-semibold leading-snug text-white">I can find out why and tell you how to fix it.</h3>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Evidence you can examine and verify, not another sales pitch.</p>
             </div>
-            <LiquidMetalButton href="#qualification-rules-heading" label="Stop Guessing. Start Knowing." ariaLabel="Stop Guessing. Start Knowing. Check the three qualification requirements." />
+            <LiquidMetalButton href="#qualification-rules-heading" label="Request my free three-minute demo" ariaLabel="Request my free three-minute demo. Check the three qualification requirements." />
           </div>
         </section>
 
@@ -362,7 +386,7 @@ function Landing() {
             <div className="shrink-0 font-mono text-3xl font-bold text-white sm:text-4xl">$5,000</div>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <LiquidMetalButton href="#qualification-rules-heading" label="Stop Guessing. Start Knowing." ariaLabel="Stop Guessing. Start Knowing. Check the three qualification requirements." />
+            <LiquidMetalButton href="#qualification-rules-heading" label="Request my free three-minute demo" ariaLabel="Request my free three-minute demo. Check the three qualification requirements." />
             <span className="text-xs text-white/55">Package prices as listed. Confirm scope and deliverables before purchase.</span>
           </div>
         </section>
