@@ -57,7 +57,7 @@ describe("actual task document execution",()=>{
     const input=sample();
     const before=JSON.stringify(input.mp);
     const result=packet(input);
-    expect(result.receipts.map(s=>s.status)).toEqual(["complete","complete","complete"]);
+    expect(result.receipts.map(s=>s.status)).toEqual(["complete","complete","complete","complete"]);
     expect(result.packet.text).toContain("Meeting preparation brief");
     expect(result.packet.text).toContain(passage);
     expect(result.packet.text).not.toContain("Fabricated source quotation");
