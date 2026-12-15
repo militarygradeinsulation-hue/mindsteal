@@ -3,6 +3,7 @@ import { professionalRecords } from "./profile-outputs";
 import { normalizeDecisionCases } from "./decision-evidence-lab";
 import { mergeTrailNotes, validTrailDate, type TrailNote } from "./trail-notes";
 import { normalizedText } from "./facts-only";
+import { reconstructEventDates,chartDate,type DateResolution } from "./date-reconstruction";
 export const palette = {
   Career: "#42e5ff",
   Education: "#c1a1ff",
@@ -18,6 +19,7 @@ export type Moment = {
   detail: string;
   date: string;
   period?: string;
+  dateResolution?: DateResolution;
   source: string;
   sourceKey?: string;
   terms?: string[];
@@ -195,10 +197,12 @@ export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
     if (r.note?.link && ids.has(r.note.link) && r.note.link !== r.id)
       r.prior = r.note.link;
   }
+  const reconstructed=reconstructEventDates(mp,rows);
+  for(const r of rows)r.dateResolution=reconstructed.get(r.id);
   // Same-year records share a time slice. Order within it makes no causal claim.
   return rows.sort(
     (a, b) =>
-      (a.date || "z").localeCompare(b.date || "z") ||
+      (chartDate(a) || "z").localeCompare(chartDate(b) || "z") ||
       a.title.localeCompare(b.title),
   );
 }
