@@ -543,7 +543,7 @@ export async function publicBrainRegistration(request:Request):Promise<Response>
     if(suppliedText){
       sourceResult={...fallbackFromText(url,suppliedText),name:input.fullName!,role:input.role||"Not established",company:input.company||"Not established",headline:"Self-submitted professional material (identity not independently verified)"};
     }else{
-      const found=await runPublicSourceEnrichment(url,{name:input.fullName,company:input.company,role:input.role},undefined,{skipCompetitors:true,quickResearch:true});
+      const found=await runPublicSourceEnrichment(url,{name:input.fullName,company:input.company,role:input.role},createPublicResearchProviderState({fullText:true,quick:true}),{skipCompetitors:true,quickResearch:true});
       if(!found.ok||!hasMatchingLinkedInSource(url,found))
         return failure("LinkedIn did not provide attributable professional material. Add your name and paste your own LinkedIn About section or professional writing below.",422);
       sourceResult=found;
