@@ -129,11 +129,11 @@ function List() {
     const [keep, ...rest] = sel;
     setState((s) => {
       const others = s.mindprints.filter((m) => rest.includes(m.id));
-      return { ...s, mindprints: s.mindprints.filter((m) => !rest.includes(m.id)).map((m) => m.id === keep ? { ...m, sources: [...m.sources, ...others.flatMap((o) => o.sources)], evidence: [...m.evidence, ...others.flatMap((o) => o.evidence)], tags: Array.from(new Set([...m.tags, ...others.flatMap((o) => o.tags)])) } : m) };
+      return { ...s, trailNotes:s.trailNotes?.map(n=>rest.includes(n.mindprintId)?{...n,mindprintId:keep}:n), mindprints: s.mindprints.filter((m) => !rest.includes(m.id)).map((m) => m.id === keep ? { ...m, sources: [...m.sources, ...others.flatMap((o) => o.sources)], evidence: [...m.evidence, ...others.flatMap((o) => o.evidence)], tags: Array.from(new Set([...m.tags, ...others.flatMap((o) => o.tags)])) } : m) };
     });
     audit("Merged Mindprints", keep); toast.success("Merged. Sources and evidence combined; the first selected subject was kept."); setSel([]);
   };
-  const del = () => { if (!confirm(`Delete ${sel.length} Mindprint(s) and all underlying source data?`)) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((m) => !sel.includes(m.id)), notes: s.notes.filter((n) => !sel.includes(n.mindprintId)) })); audit("Deleted Mindprints", sel.join(", ")); setSel([]); toast.success("Deleted with underlying source data."); };
+  const del = () => { if (!confirm(`Delete ${sel.length} Mindprint(s) and all underlying source data?`)) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((m) => !sel.includes(m.id)), trailNotes:s.trailNotes?.filter(n=>!sel.includes(n.mindprintId)), notes: s.notes.filter((n) => !sel.includes(n.mindprintId)) })); audit("Deleted Mindprints", sel.join(", ")); setSel([]); toast.success("Deleted with underlying source data."); };
 
   const rebuildOne = useRebuildAnalysis();
   const [rebuilding, setRebuilding] = useState<{ done: number; total: number } | null>(null);

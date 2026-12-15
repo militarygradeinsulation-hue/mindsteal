@@ -29,7 +29,7 @@ const shell=(x:number,y:number,z:number)=>Math.min(...parts(x,y,z));
 function seededRandom(a:number){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 /** Original mockup's 2,400-point shell, surface normals and fold shading.
  * Decorative particles never represent a number of documents or people. */
-function particles(){
+export function particles(){
   const rand=seededRandom(11),e=.002;
   const points:{from:Point;to:Point;normal:Point;groove:number;delay:number;lane:number}[]=[];
   for(let i=0;i<7200&&points.length<2400;i++){
@@ -53,9 +53,9 @@ function particles(){
 const ease=(n:number)=>{const t=Math.min(1,Math.max(0,n));return t*t*(3-2*t)};
 const stages=["Source intake","Review sources","Extract evidence","Save profile"] as const;
 const short=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
-type Props={flow:ResearchFlow;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void;immersive?:boolean;onExit?:()=>void};
+type Props={flow:ResearchFlow;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void;onTrail?:()=>void;immersive?:boolean;onExit?:()=>void};
 
-export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,immersive=false,onExit}:Props){
+export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,immersive=false,onExit}:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
   const [full,setFull]=useState(false);
   const [size,setSize]=useState({width:620,height:315});
@@ -177,13 +177,13 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,immersive
       </div>
       <div className="mp-rf-metrics"><span className="mp-rf-kicker">EVIDENCE TELEMETRY</span>{flow.metrics.length?<dl>{flow.metrics.map(m=><div key={m.label}><dt>{m.label}</dt><dd>{m.value.toLocaleString()}</dd></div>)}</dl>:<p>Metrics will appear when the research request returns.</p>}{flow.sources.length>0&&<details><summary>Inspect source material ({flow.sources.length})</summary><ul>{flow.sources.slice(0,20).map((s,i)=><li key={i}>{s.url?.startsWith("https://")?<a href={s.url} target="_blank" rel="noopener noreferrer">{short(s.label,95)}</a>:short(s.label,95)}</li>)}</ul>{flow.sources.length>20&&<p>Open the profile evidence for all sources.</p>}</details>}</div>
     </div>
-    <footer className="mp-rf-footer"><p role="status">{flow.status}</p><div>{onBrain&&<button type="button" onClick={onBrain}><Brain size={15}/> Open 3D Brain <ArrowRight size={14}/></button>}{onEvidence&&<button type="button" onClick={onEvidence}>Evidence</button>}{onWorkspace&&<button type="button" onClick={onWorkspace}>Open Intelligence Workspace</button>}</div></footer>
-    {!immersive&&<Dialog.Root open={full} onOpenChange={setFull}><Dialog.Portal><Dialog.Overlay className="mp-rf-full-overlay"/><Dialog.Content className="mp-rf-full-dialog"><Dialog.Title className="sr-only">Mindprint research flow</Dialog.Title><Dialog.Description className="sr-only">Full screen visualization of the selected profile and its saved sources.</Dialog.Description><ResearchFlowPanel flow={flow} immersive onExit={()=>setFull(false)} onBrain={onBrain?()=>{setFull(false);onBrain()}:undefined} onEvidence={onEvidence?()=>{setFull(false);onEvidence()}:undefined} onWorkspace={onWorkspace?()=>{setFull(false);onWorkspace()}:undefined}/></Dialog.Content></Dialog.Portal></Dialog.Root>}
+    <footer className="mp-rf-footer"><p role="status">{flow.status}</p><div>{onTrail&&<button type="button" onClick={onTrail}>4D Life Trail</button>}{onBrain&&<button type="button" onClick={onBrain}><Brain size={15}/> Open 3D Brain <ArrowRight size={14}/></button>}{onEvidence&&<button type="button" onClick={onEvidence}>Evidence</button>}{onWorkspace&&<button type="button" onClick={onWorkspace}>Open Intelligence Workspace</button>}</div></footer>
+    {!immersive&&<Dialog.Root open={full} onOpenChange={setFull}><Dialog.Portal><Dialog.Overlay className="mp-rf-full-overlay"/><Dialog.Content className="mp-rf-full-dialog"><Dialog.Title className="sr-only">Mindprint research flow</Dialog.Title><Dialog.Description className="sr-only">Full screen visualization of the selected profile and its saved sources.</Dialog.Description><ResearchFlowPanel flow={flow} immersive onTrail={onTrail?()=>{setFull(false);onTrail()}:undefined} onExit={()=>setFull(false)} onBrain={onBrain?()=>{setFull(false);onBrain()}:undefined} onEvidence={onEvidence?()=>{setFull(false);onEvidence()}:undefined} onWorkspace={onWorkspace?()=>{setFull(false);onWorkspace()}:undefined}/></Dialog.Content></Dialog.Portal></Dialog.Root>}
   </section>;
 }
 
 /** A reconstruction from current saved evidence, not recorded provider telemetry. */
-export function SavedResearchFlowPanel({mp,onBrain,onEvidence,onWorkspace}:{mp:Mindprint;onBrain:()=>void;onEvidence?:()=>void;onWorkspace:()=>void}){
+export function SavedResearchFlowPanel({mp,onBrain,onEvidence,onWorkspace,onTrail}:{mp:Mindprint;onTrail?:()=>void;onBrain:()=>void;onEvidence?:()=>void;onWorkspace:()=>void}){
   const flow=useMemo(()=>savedResearchFlow(mp),[mp]);
-  return <ResearchFlowPanel flow={flow} onBrain={onBrain} onEvidence={onEvidence} onWorkspace={onWorkspace}/>;
+  return <ResearchFlowPanel flow={flow} onTrail={onTrail} onBrain={onBrain} onEvidence={onEvidence} onWorkspace={onWorkspace}/>;
 }

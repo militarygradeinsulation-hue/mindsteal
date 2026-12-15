@@ -1,3 +1,4 @@
+import { mergeTrailNotes } from "./trail-notes";
 import { sanitizeCouncilMemories } from "./council-memory";
 import { sanitizeGoldenReports } from "./golden-report";
 import { mergeResumeStudio, sanitizeResumeStudio } from "./resume-studio";
@@ -64,6 +65,7 @@ export function hydrateSavedState(value: unknown): AppState {
   saved.folders = Array.isArray(raw.folders) ? raw.folders.filter(x => typeof x === "string") : [];
   saved.settings = raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : SEED_STATE.settings;
   saved.audit = (saved.audit ?? []).filter(x => typeof x.at === "string");
+  const personIds = new Set((saved.mindprints ?? []).filter(m=>!m.demo).map(m=>m.id));
   const demoIds = new Set((saved.mindprints ?? []).filter(m => m.demo).map(m => m.id));
   const keep = <T extends { mindprintId?: string }>(xs: T[] | undefined) => (xs ?? []).filter(x => !x.mindprintId || !demoIds.has(x.mindprintId));
   return {
@@ -78,6 +80,7 @@ export function hydrateSavedState(value: unknown): AppState {
             .filter(report => report.matchedMindprintIds?.includes(person.id)) }
         : {}),
     })),
+    trailNotes: mergeTrailNotes(saved.trailNotes).filter(n=>personIds.has(n.mindprintId)),
     notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
     councilMemories: sanitizeCouncilMemories(saved.councilMemories),
     relationships: sanitizeRelationships(saved.relationships),
@@ -93,6 +96,8 @@ export function mergeSavedState(value: unknown, local: AppState): AppState {
   const lists = next as unknown as Record<string, unknown>;
   for (const k of LIST_KEYS) lists[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
   next.mindprints = mergeProfileReportUploads(remote.mindprints, local.mindprints);
+  const ids = new Set(next.mindprints.map(m=>m.id));
+  next.trailNotes = mergeTrailNotes(remote.trailNotes,local.trailNotes).filter(n=>ids.has(n.mindprintId));
   next.linkedinDrafts = mergeById(remote.linkedinDrafts ?? [], local.linkedinDrafts ?? []).slice(-500);
   next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];

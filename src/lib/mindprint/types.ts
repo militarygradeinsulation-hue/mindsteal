@@ -196,6 +196,7 @@ export interface Settings {
 }
 
 export interface AppState {
+  trailNotes?: import("./trail-notes").TrailNote[];
   linkedinDrafts?: LinkedInConversationDraft[];
   resumeStudio?: ResumeStudioState;
   mindprints: Mindprint[];
