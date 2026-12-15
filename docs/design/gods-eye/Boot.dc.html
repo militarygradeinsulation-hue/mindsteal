@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: identity lock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+@keyframes gev-blink{0%,100%{opacity:1}50%{opacity:.25}}
+.gev-blink{animation:gev-blink 1.4s steps(2) infinite}
+.gev-range{accent-color:#ffb300;margin:0}
+button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:810px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="boot" tabindex="0" role="img" aria-label="3D identity scan. 23 search lanes collect fragments, namesakes are cut, the identity locks and the evidence wires into a brain. Drag to orbit, scroll to zoom." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.72)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="flex:1;font-size:10px;letter-spacing:.16em;color:#7fc9db">SEED 0x0412 · linkedin.com/in/dana-whitfield-ops</div>
+<nav style="display:flex;gap:6px;font-size:10px;letter-spacing:.16em" aria-label="Screens">
+<span style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid #36dcff;color:#02161c;background:#36dcff">01 LOCK</span>
+<a href="Main.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">02 BRAIN</a>
+<a href="Cockpit.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">03 COCKPIT</a>
+</nav>
+<span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4"><span class="gev-blink" style="color:#ff453a">●</span> REC 22:41:02Z</span>
+</header>
+
+<aside style="position:absolute;left:20px;top:84px;width:272px;display:flex;flex-direction:column;gap:16px;padding:12px;background:rgba(2,4,7,.82);border:1px solid rgba(0,255,255,.12)">
+<div>
+<div style="font-size:10px;letter-spacing:.22em;color:#36dcff;border-bottom:1px solid rgba(0,255,255,.35);padding-bottom:6px">SCAN SEQUENCE</div>
+<div style="display:flex;flex-direction:column;margin-top:6px">
+<sc-for list="{{phases}}" as="p" hint-placeholder-count="5">
+<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-left:2px solid {{p.edge}}">
+<span style="color:{{p.color}};font-weight:700">{{p.n}}</span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="color:{{p.ink}};letter-spacing:.12em">{{p.name}}</span><span style="font-size:10px;color:#9cc4d4">{{p.sub}}</span></span>
+<span style="font-size:9px;letter-spacing:.14em;color:{{p.color}}">{{p.status}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+<div>
+<div style="font-size:10px;letter-spacing:.22em;color:#36dcff;border-bottom:1px solid rgba(0,255,255,.35);padding-bottom:6px">RESOLUTION</div>
+<div style="display:flex;flex-direction:column;gap:7px;margin-top:10px">
+<sc-for list="{{resolve}}" as="r" hint-placeholder-count="6">
+<div style="display:flex;justify-content:space-between"><span style="color:#9cc4d4">{{r.k}}</span><span style="color:{{r.color}}">{{r.v}}</span></div>
+</sc-for>
+</div>
+</div>
+</aside>
+
+<aside style="position:absolute;right:20px;top:84px;width:262px;text-align:right;padding:12px;background:rgba(2,4,7,.82);border:1px solid rgba(0,255,255,.12)">
+<div style="font-size:10px;letter-spacing:.22em;color:#7fc9db;border-bottom:1px solid rgba(0,255,255,.25);padding-bottom:6px">SIGNAL POLICY</div>
+<div style="margin-top:10px;line-height:1.9;color:#9cc4d4">PUBLIC PROFESSIONAL SOURCES<br>A QUOTE BEHIND EVERY TRAIT<br>NO CONTACT · ADDRESS · BREACH DATA<br><span style="color:#ff8a80">BROKER SITES BLOCKED AT THE SHELL</span></div>
+</aside>
+
+<div style="position:absolute;left:28px;right:28px;bottom:20px;display:flex;align-items:center;gap:12px">
+<button onClick="{{play}}" style="min-height:44px;min-width:96px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">{{playLabel}}</button>
+<button onClick="{{replay}}" style="min-height:44px;padding:0 14px;border:1px solid rgba(0,255,255,.3);background:transparent;color:#36dcff;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">REPLAY SCAN</button>
+<label style="flex:1;display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:.16em;color:#7fc9db">SCRUB<input class="gev-range" type="range" min="0" max="100" step="0.5" value="{{prog}}" onChange="{{scrub}}" style="flex:1"><span style="color:#ffb300;min-width:48px">{{prog}}%</span></label>
+<div style="display:flex;border:1px solid rgba(0,255,255,.22)" role="group" aria-label="Speed">
+<sc-for list="{{speeds}}" as="s" hint-placeholder-count="3">
+<button onClick="{{s.pick}}" aria-pressed="{{s.pressed}}" style="min-height:44px;min-width:48px;border:0;background:{{s.bg}};color:{{s.color}};font:inherit;font-size:10px;cursor:pointer">{{s.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+<a href="Main.dc.html" style="min-height:44px;display:flex;align-items:center;padding:0 18px;background:#36dcff;color:#02161c;text-decoration:none;font-size:10px;font-weight:700;letter-spacing:.16em">OPEN BRAIN VIEW →</a>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+function gevRand(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gevEll(x,y,z,cx,cy,cz,rx,ry,rz){var a=(x-cx)/rx,b=(y-cy)/ry,c=(z-cz)/rz;return (Math.sqrt(a*a+b*b+c*c)-1)*Math.min(rx,ry,rz);}
+function gevSmin(a,b,k){var h=Math.max(0,Math.min(1,0.5+0.5*(b-a)/k));return b*(1-h)+a*h-k*h*(1-h);}
+function gevParts(x,y,z){var az=Math.abs(z);
+var c=gevEll(x,y,az,0.42,0.06,0.31,0.56,0.46,0.34);
+c=gevSmin(c,gevEll(x,y,az,-0.15,0.2,0.34,0.6,0.46,0.37),0.12);
+c=gevSmin(c,gevEll(x,y,az,-0.74,-0.03,0.28,0.36,0.34,0.29),0.12);
+c=gevSmin(c,gevEll(x,y,az,0.06,-0.33,0.42,0.5,0.21,0.22),0.06);
+c=Math.max(c,0.025-az);
+var cb=gevEll(x,y,az,-0.58,-0.47,0.22,0.3,0.19,0.27);
+var ax=-0.2,ay=-0.36,bx=-0.1,by=-0.62,pax=x-ax,pay=y-ay,h=(pax*bx+pay*by)/(bx*bx+by*by);h=h<0?0:h>1?1:h;
+var dx=pax-bx*h,dy=pay-by*h,bs=Math.sqrt(dx*dx+dy*dy+z*z)-0.12;
+return [c,cb,bs];}
+function gevSdf(x,y,z){var p=gevParts(x,y,z);return Math.min(p[0],p[1],p[2]);}
+function gevBrain(count,seed){
+var r=gevRand(seed),e=0.002,P=new Float32Array(count*3),N=new Float32Array(count*3),G=new Float32Array(count),K=new Uint8Array(count),n=0;
+for(var i=0;i<count*3&&n<count;i++){
+var x=-1.15+2.2*r(),y=-1.0+1.85*r(),z=-0.85+1.7*r(),gx=0,gy=0,gz=0,gl=1;
+for(var k=0;k<5;k++){var d=gevSdf(x,y,z);if(Math.abs(d)<0.0015)break;gx=gevSdf(x+e,y,z)-d;gy=gevSdf(x,y+e,z)-d;gz=gevSdf(x,y,z+e)-d;gl=Math.sqrt(gx*gx+gy*gy+gz*gz)||1;x-=d*gx/gl;y-=d*gy/gl;z-=d*gz/gl;}
+if(Math.abs(gevSdf(x,y,z))>0.004)continue;
+if(y<-0.95)continue;
+gx=gevSdf(x+e,y,z)-gevSdf(x-e,y,z);gy=gevSdf(x,y+e,z)-gevSdf(x,y-e,z);gz=gevSdf(x,y,z+e)-gevSdf(x,y,z-e);gl=Math.sqrt(gx*gx+gy*gy+gz*gz)||1;
+var pr=gevParts(x,y,z),part=pr[2]<=Math.min(pr[0],pr[1])+1e-4?2:(pr[1]<=pr[0]?1:0),az=Math.abs(z);
+var wx=x+0.08*Math.sin(9*y+5*az),wy=y+0.08*Math.sin(8*x+6*az);
+var g=part===1?Math.sin(48*y+6*x):(part===2?-0.2:Math.sin(30*wx+5*Math.sin(7*wy+2*az)+3*Math.sin(11*wy-4*wx)));
+P[n*3]=x;P[n*3+1]=y;P[n*3+2]=z;N[n*3]=gx/gl;N[n*3+1]=gy/gl;N[n*3+2]=gz/gl;G[n]=g;K[n]=part;n++;}
+return {n:n,P:P,N:N,G:G,K:K};}
+function gevSnap(x,y,z){var lo=0.03,hi=1.3;if(gevSdf(x,y,hi)<0)return z;for(var i=0;i<28;i++){var m=(lo+hi)/2;if(gevSdf(x,y,m)<0)lo=m;else hi=m;}return lo+0.012;}
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { prog: 0, playing: true, speed: 1, phase: 0 };
+this.p = 0;
+this.v = { yaw: -0.3, pitch: 0.18, zoom: 1, vy: 0, px: 0, py: 0, tpx: 0, tpy: 0, drag: null, idle: 0 };
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, r.height]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); try { self.cv.setPointerCapture(e.pointerId); } catch (x) {} self.v.drag = { x: p[0], y: p[1], lx: p[0], yaw: self.v.yaw, pitch: self.v.pitch }; };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e), v = self.v; v.tpx = (p[0] / p[2] - 0.5) * 2; v.tpy = (p[1] / p[3] - 0.5) * 2; if (v.drag) { v.yaw = v.drag.yaw + (p[0] - v.drag.x) * 0.008; v.pitch = Math.max(-0.6, Math.min(0.9, v.drag.pitch + (p[1] - v.drag.y) * 0.006)); v.vy = (p[0] - v.drag.lx) * 0.008; v.drag.lx = p[0]; v.idle = performance.now(); } };
+this.onUp = function () { self.v.drag = null; self.v.idle = performance.now(); };
+this.onLeave = function () { self.v.tpx = 0; self.v.tpy = 0; };
+this.wheel = function (e) { e.preventDefault(); self.v.zoom = Math.max(0.6, Math.min(2.2, self.v.zoom * Math.exp(-e.deltaY * 0.0012))); };
+}
+componentDidMount() {
+var self = this;
+this.init();
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="boot"]');
+if (this.cv) this.cv.addEventListener('wheel', this.wheel, { passive: false });
+this.last = performance.now(); this.lastSync = 0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); if (this.cv) this.cv.removeEventListener('wheel', this.wheel); }
+init() {
+var R = gevRand(21);
+this.B = gevBrain(2400, 11);
+this.LANES = ['PERPLEXITY', 'DUCKDUCKGO', 'BING', 'PODCAST INDEX', 'BLUESKY', 'GITHUB', 'OPENALEX', 'SEC EDGAR', 'WIKIPEDIA', 'AETHERIS READER', 'JINA READER', 'AC CRAWL', 'SCRADO', 'DATAFUEL', 'FIRECRAWL', 'EXACT PROFILE', 'PROVIDER RECORDS', 'CONFERENCE SITES', 'TRANSCRIPTS', 'TRADE PRESS', 'COMPANY SITE', 'PRESS RELEASES', 'VIDEO TRANSCRIPTS'];
+var L = this.LANES.length; this.laneDir = [];
+for (var i = 0; i < L; i++) { var y = 1 - 2 * (i + 0.5) / L, r = Math.sqrt(1 - y * y), th = i * 2.39996; this.laneDir.push([Math.cos(th) * r, y * 0.8, Math.sin(th) * r]); }
+var norm = function (a) { var l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+var gauss = function () { return R() + R() + R() - 1.5; };
+var nsA = norm([0.7, 0.45, 0.55]), nsB = norm([-0.55, -0.35, 0.75]);
+this.nsA = [nsA[0] * 1.35, nsA[1] * 1.35, nsA[2] * 1.35]; this.nsB = [nsB[0] * 1.35, nsB[1] * 1.35, nsB[2] * 1.35];
+var P = [];
+for (var k = 0; k < 2900; k++) {
+ var ty = k < 2000 ? 0 : (k < 2240 ? 1 : (k < 2300 ? 3 : 2)), lane = Math.floor(R() * L), ld = this.laneDir[lane];
+ var s = norm([ld[0] + gauss() * 0.7, ld[1] + gauss() * 0.7, ld[2] + gauss() * 0.7]), sr = 2.6 + R() * 0.5;
+ var S = [s[0] * sr, s[1] * sr, s[2] * sr], C;
+ if (ty === 0) { var c = norm([gauss(), gauss(), gauss()]), cr = 0.55 + R() * 0.55; C = [c[0] * cr, c[1] * cr, c[2] * cr]; }
+ else if (ty === 1) { var ce = k % 2 ? this.nsA : this.nsB; C = [ce[0] + gauss() * 0.22, ce[1] + gauss() * 0.22, ce[2] + gauss() * 0.22]; }
+ else if (ty === 3) { C = [s[0] * 1.95, s[1] * 1.95, s[2] * 1.95]; }
+ else C = S;
+ var bi = k % this.B.n;
+ P.push({ t: ty, lane: lane, S: S, C: C, T: [this.B.P[bi * 3], this.B.P[bi * 3 + 1], this.B.P[bi * 3 + 2]], N: [this.B.N[bi * 3], this.B.N[bi * 3 + 1], this.B.N[bi * 3 + 2]], d: R(), out: norm([C[0] + gauss() * 0.3, C[1] + gauss() * 0.3, C[2] + gauss() * 0.3]), g: this.B.G[bi], tw: R() * 6.28 });
+}
+this.P = P;
+this.NODES = [{"id": "core", "code": "CORE", "g": "cortex", "p": [-0.1, 0.02, 0.05], "surf": false, "region": "THALAMUS · CORE", "category": "ALL PATTERNS", "tag": "CORE PATTERN", "cites": 14, "year": 2019, "conf": 0.9, "title": "Measure it, pilot it, then scale it", "quote": "The pattern every other synapse routes through. 14 quotes across 9 sources.", "read": "Every pitch should pass all three steps in order. Skip one and the rest of the brain rejects it."}, {"id": "think", "code": "TH-01", "g": "cortex", "p": [0.82, 0.18, 0.3], "surf": true, "region": "PREFRONTAL", "category": "HOW THEY THINK", "tag": "HOW THEY THINK", "cites": 6, "year": 2024, "conf": 0.88, "title": "Thinks in lanes, not networks", "quote": "\"I never fix the network. I fix a lane and copy it.\"", "read": "Shrink your proposal to one lane she can picture. Scale comes later and she will ask for it."}, {"id": "dec", "code": "HYP-06", "g": "cortex", "hyp": true, "p": [0.48, 0.42, 0.3], "surf": true, "region": "DORSOLATERAL PFC", "category": "DECISIONS · HYPOTHESIS", "tag": "DECISIONS", "cites": 3, "year": 2025, "conf": 0.82, "title": "Wants a one-lane pilot before any rollout", "quote": "\"We pilot in one lane first. If cost per load does not move in 30 days, it does not scale.\"", "read": "Watch for: she asks which lane you would start in. Name it before she asks."}, {"id": "comm", "code": "CM-02", "g": "cortex", "p": [0.45, -0.06, 0.45], "surf": true, "region": "BROCA'S AREA", "category": "COMMUNICATION", "tag": "COMMUNICATION", "cites": 5, "year": 2025, "conf": 0.86, "title": "Talks in cost per load", "quote": "\"Show me the number I already report on.\"", "read": "Use her words: lane, dock, cost per load. Drop platform language."}, {"id": "lead", "code": "LD-01", "g": "cortex", "p": [0.0, 0.58, 0.3], "surf": true, "region": "MOTOR CORTEX", "category": "LEADERSHIP", "tag": "LEADERSHIP", "cites": 4, "year": 2024, "conf": 0.81, "title": "Leads from the dock", "quote": "\"When the dashboard and the site lead disagree, I go stand on the dock.\"", "read": "Offer a site visit, not a demo."}, {"id": "proof", "code": "PR-03", "g": "cortex", "p": [-0.4, 0.44, 0.36], "surf": true, "region": "PARIETAL", "category": "PROOF PREFERENCES", "tag": "PROOF", "cites": 4, "year": 2024, "conf": 0.84, "title": "Trusts a site lead over a dashboard", "quote": "Said in 2 talks and 1 article: field quotes beat charts.", "read": "Bring one quote from a site lead at a company like hers."}, {"id": "work", "code": "MEM-01", "g": "memory", "p": [0.0, -0.36, 0.6], "surf": true, "region": "TEMPORAL · MEMORY", "category": "DOCUMENTED WORK", "tag": "CAREER RECORD", "cites": 3, "year": 2014, "conf": 0.99, "title": "Keystone 3PL, then VP Operations at Northline", "quote": "Confirmed by exact profile, 2 talks and 1 filing.", "read": "She came up on the floor. Expect dock-level questions."}, {"id": "risk", "code": "RK-02", "g": "limbic", "p": [0.18, -0.22, 0.2], "surf": false, "region": "AMYGDALA", "category": "RISK & CHANGE", "tag": "RISK", "cites": 3, "year": 2023, "conf": 0.76, "title": "Wary of network-wide change", "quote": "\"Big-bang rollouts are how you lose a quarter.\"", "read": "Name the rollback plan before she asks for it."}, {"id": "trust", "code": "TR-01", "g": "limbic", "p": [-0.12, 0.22, 0.08], "surf": false, "region": "CINGULATE", "category": "TRUST", "tag": "TRUST", "cites": 3, "year": 2023, "conf": 0.79, "title": "Trust is earned on site", "quote": "Credits vendors who \"showed up at 5 a.m. for the first truck.\"", "read": "Be at the pilot start in person."}, {"id": "drive", "code": "DR-04", "g": "limbic", "p": [0.3, 0.0, 0.12], "surf": false, "region": "STRIATUM · REWARD", "category": "EXPRESSED DRIVERS", "tag": "DRIVERS", "cites": 5, "year": 2025, "conf": 0.83, "title": "Driven by wins she can measure", "quote": "Posts every quarterly cost win with the number in the first line.", "read": "Give her a number she can post about in 90 days."}, {"id": "fric", "code": "FR-01", "g": "limbic", "p": [0.28, 0.28, 0.05], "surf": false, "region": "ANTERIOR CINGULATE", "category": "WORKPLACE FRICTION", "tag": "FRICTION", "cites": 2, "year": 2025, "conf": 0.72, "title": "Friction: vendor decks with no data", "quote": "\"Twenty slides and no cost per load. I stopped reading.\"", "read": "Number on slide one. Five slides at most."}, {"id": "hyp", "code": "HYP-07", "g": "autopilot", "hyp": true, "p": [-0.6, -0.48, 0.3], "surf": true, "region": "CEREBELLUM", "category": "DEEPER HYPOTHESES", "tag": "PREDICTIONS", "cites": 2, "year": 2025, "conf": 0.77, "title": "Converts every timeline into dollars per week", "quote": "Watch for: she turns your timeline into a weekly cost.", "read": "Do the math for her on slide one."}, {"id": "intake", "code": "IN-31", "g": "senses", "p": [-0.95, 0.0, 0.2], "surf": true, "region": "VISUAL CORTEX · INTAKE", "category": "EVIDENCE INTAKE", "tag": "SOURCES IN", "cites": 31, "year": 2014, "conf": null, "title": "31 sources feed this brain", "quote": "4 podcasts, 3 articles, 2 talks, 3 posts, 1 profile, 1 filing.", "read": "Every synapse links back to a quote from these sources."}]; for (var q = 0; q < this.NODES.length; q++) { var nd = this.NODES[q]; if (nd.surf) nd.p[2] = gevSnap(nd.p[0], nd.p[1], nd.p[2]); }
+var stars = []; for (var s3 = 0; s3 < 420; s3++) stars.push([R(), R(), 0.2 + R() * 0.6, R()]); this.stars = stars;
+this.bloom = document.createElement('canvas');
+}
+frame(t) {
+var cv = this.cv; if (!cv || !this.P) return;
+var dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
+var W = cv.clientWidth, Hh = cv.clientHeight; if (!W || !Hh) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1);
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); this.bloom.width = Math.max(1, Math.round(W / 4)); this.bloom.height = Math.max(1, Math.round(Hh / 4)); }
+var st = this.state, v = this.v;
+if (st.playing) { this.p = Math.min(1, this.p + dt / 15 * st.speed); }
+var p = this.p;
+var ph = p < 0.16 ? 1 : (p < 0.42 ? 2 : (p < 0.58 ? 3 : (p < 0.7 ? 4 : (p < 0.93 ? 5 : 6))));
+if (ph !== st.phase || (st.playing && t - this.lastSync > 200)) { this.lastSync = t; this.setState({ phase: ph, prog: Math.round(p * 1000) / 10, playing: p >= 1 ? false : st.playing }); }
+var clamp = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; }, ease = function (x) { x = clamp(x); return x * x * (3 - 2 * x); };
+// camera
+if (!v.drag) { v.yaw += v.vy; v.vy *= 0.94; if (t - v.idle > 2500) v.yaw += dt * (ph >= 5 ? 0.28 : 0.1); }
+v.px += (v.tpx - v.px) * 0.06; v.py += (v.tpy - v.py) * 0.06;
+var yaw = v.yaw + v.px * 0.16, pitch = v.pitch + v.py * 0.1, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+var zoomPh = 1 + 0.2 * ease((p - 0.68) / 0.2);
+var S = Math.min(W, Hh * 1.6) * 0.17 * v.zoom * zoomPh, D = 6, CX = W * 0.5 - v.px * 12, CY = Hh * 0.52 - v.py * 9;
+var tmp = [0, 0, 0, 1];
+var proj = function (x, y, z) { var x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, pp = D / (D - z2); tmp[0] = CX + x1 * S * pp; tmp[1] = CY - y2 * S * pp; tmp[2] = z2; tmp[3] = pp; return tmp; };
+var ctx = cv.getContext('2d');
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.filter = 'none';
+ctx.fillStyle = '#020407'; ctx.fillRect(0, 0, W, Hh);
+ctx.globalCompositeOperation = 'lighter';
+ctx.fillStyle = '#bfefff';
+for (var s = 0; s < this.stars.length; s++) { var sv = this.stars[s]; var sx = ((sv[0] * W * 1.3 - yaw * 60 - v.px * 30) % (W * 1.3) + W * 1.3) % (W * 1.3) - W * 0.15; ctx.globalAlpha = sv[2] * (0.6 + 0.4 * Math.sin(t * 0.002 + sv[3] * 50)); ctx.fillRect(sx, sv[1] * Hh - v.py * 20, 1.2, 1.2); }
+// lanes
+var L = this.LANES.length, fired = 0;
+for (var i = 0; i < L; i++) {
+ var ft = 0.012 + i * 0.0062, f = p - ft, d = this.laneDir[i]; if (f > 0) fired++;
+ var flare = f > 0 && f < 0.05 ? 1 - f / 0.05 : 0, base = f > 0 ? (ph >= 5 ? 0.08 * (1 - ease((p - 0.7) / 0.1)) : 0.22) : 0.05;
+ proj(0, 0, 0); var x0 = tmp[0], y0 = tmp[1]; proj(d[0] * 2.9, d[1] * 2.9, d[2] * 2.9); var x1 = tmp[0], y1 = tmp[1], front = tmp[2] > -0.3;
+ ctx.globalAlpha = base + flare * 0.8; ctx.strokeStyle = flare > 0 ? '#ffb300' : '#36dcff'; ctx.lineWidth = 1 + flare * 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+ if (f > 0 && ph < 5) { ctx.globalAlpha = (front ? 0.85 : 0.35) * (0.5 + flare * 0.5); ctx.font = '600 9px "JetBrains Mono", monospace'; ctx.fillStyle = flare > 0 ? '#ffb300' : '#9fe9ff'; try { ctx.letterSpacing = '1.4px'; } catch (x) {} ctx.textAlign = x1 > CX ? 'left' : 'right'; ctx.fillText(this.LANES[i], x1 + (x1 > CX ? 8 : -8), y1 + 3); ctx.textAlign = 'left'; try { ctx.letterSpacing = '0px'; } catch (x) {} ctx.fillStyle = flare > 0 ? '#ffb300' : '#36dcff'; ctx.fillRect(x1 - 2, y1 - 2, 4, 4); }
+}
+// particles
+var found = 0, cut = 0, blocked = 0, Pn = this.P.length;
+var brainRot = (p - 0.7) * 2.2, bc = Math.cos(brainRot), bs = Math.sin(brainRot);
+for (var k = 0; k < Pn; k++) {
+ var q = this.P[k], x, y, z, col, al, sz = 1.4;
+ var laneT = 0.012 + q.lane * 0.0062, seen = p > laneT;
+ if (q.t === 2) { x = q.S[0]; y = q.S[1]; z = q.S[2]; col = '#36dcff'; al = (seen ? 0.32 : 0.12) * (1 - ease((p - 0.75) / 0.15)) * (0.6 + 0.4 * Math.sin(t * 0.003 + q.tw)); }
+ else {
+  var u = ease((p - 0.16 - q.d * 0.12) / 0.14);
+  var mx = (q.S[0] + q.C[0]) / 2, my = (q.S[1] + q.C[1]) / 2 + 0.6 * Math.sin(q.tw), mz = (q.S[2] + q.C[2]) / 2;
+  var w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u;
+  x = w0 * q.S[0] + w1 * mx + w2 * q.C[0]; y = w0 * q.S[1] + w1 * my + w2 * q.C[1]; z = w0 * q.S[2] + w1 * mz + w2 * q.C[2];
+  if (u > 0.98 && ph >= 3 && ph <= 4) { var sw = (p - 0.42) * 2.4 * (q.t === 0 ? 1 : 0.3); var x2 = x * Math.cos(sw) - z * Math.sin(sw); z = x * Math.sin(sw) + z * Math.cos(sw); x = x2; }
+  col = seen ? '#36dcff' : '#1f8fb0'; al = seen ? 0.85 : 0.25;
+  if (q.t === 0) {
+   if (u > 0.5) found++;
+   if (ph >= 4) { var c4 = ease((p - 0.58) / 0.1); var sc = 1 - 0.45 * c4; x *= sc; y *= sc; z *= sc; col = c4 > 0.5 ? '#bff4ff' : '#36dcff'; }
+   var m = ease((p - 0.7 - q.d * 0.1) / 0.12);
+   if (m > 0) { var bx = q.T[0] * 1.12, by = q.T[1] * 1.12, bz = q.T[2] * 1.12; var rx = bx * bc + bz * bs, rz = -bx * bs + bz * bc; x = x + (rx - x) * m; y = y + (by - y) * m; z = z + (rz - z) * m; var nx = q.N[0] * bc + q.N[2] * bs, nz = -q.N[0] * bs + q.N[2] * bc, nz1 = -nx * sy + nz * cy, fc = q.N[1] * sp + nz1 * cp, rim = 1 - Math.abs(fc); rim = rim * rim * rim; col = m > 0.9 ? (rim > 0.5 || q.g > 0.7 ? '#bff4ff' : (q.g > 0.15 ? '#36dcff' : '#1f8fb0')) : '#bff4ff'; al = m > 0.9 ? Math.min(1, (0.2 + 0.8 * Math.max(0, fc)) * (q.g > 0.15 ? 1 : 0.4) + rim * 0.9) : 0.9; sz = 1.9; }
+  } else if (q.t === 1) {
+   if (u > 0.5) found++;
+   if (p > 0.45) { col = '#ff453a'; al = 0.95; }
+   var bl = ease((p - 0.5 - q.d * 0.04) / 0.08);
+   if (bl > 0) { cut++; var dd = bl * bl * 4; x += q.out[0] * dd; y += q.out[1] * dd; z += q.out[2] * dd; al = 0.95 * (1 - bl); }
+  } else if (q.t === 3) {
+   col = u > 0.95 ? '#ff453a' : '#ffb300'; al = u > 0.95 ? 0.9 * (1 - ease((p - 0.45) / 0.1)) : 0.8; if (u > 0.95) blocked++;
+  }
+ }
+ if (al <= 0.01) continue;
+ proj(x, y, z); ctx.globalAlpha = al * (tmp[2] < 0 ? 0.55 : 1); ctx.fillStyle = col; var s2 = sz * tmp[3]; ctx.fillRect(tmp[0] - s2 / 2, tmp[1] - s2 / 2, s2, s2);
+}
+blocked = Math.min(4, Math.round(blocked / 15)); cut = p > 0.5 ? 2 : 0;
+// broker barrier shell flash
+if (ph === 2 || ph === 3) { var bf = Math.max(0, 1 - Math.abs(p - 0.36) / 0.08); if (bf > 0) { proj(0, 0, 0); ctx.globalAlpha = 0.25 * bf; ctx.strokeStyle = '#ff453a'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(tmp[0], tmp[1], 1.95 * S * tmp[3], 0, 6.283); ctx.stroke(); ctx.setLineDash([]); } }
+// iris gimbal rings
+var ringA = 1 - ease((p - 0.82) / 0.1);
+if (ringA > 0) {
+ var lock = ease((p - 0.58) / 0.1);
+ var Rt = [cy, 0, -sy], Up = [sy * sp, cp, cy * sp];
+ var RAD = [2.05, 1.85, 1.65];
+ for (var r = 0; r < 3; r++) {
+  var a1 = t * 0.00025 * (r + 1) * (r % 2 ? -1 : 1) + r, a2 = 0.9 + r * 0.6 + t * 0.00011;
+  var U0 = [Math.cos(a1), Math.sin(a1) * Math.sin(a2), Math.sin(a1) * Math.cos(a2)], V0 = [0, Math.cos(a2), -Math.sin(a2)];
+  var U = [U0[0] + (Rt[0] - U0[0]) * lock, U0[1] + (Rt[1] - U0[1]) * lock, U0[2] + (Rt[2] - U0[2]) * lock], Vv = [V0[0] + (Up[0] - V0[0]) * lock, V0[1] + (Up[1] - V0[1]) * lock, V0[2] + (Up[2] - V0[2]) * lock];
+  var ul = Math.sqrt(U[0] * U[0] + U[1] * U[1] + U[2] * U[2]) || 1, vl = Math.sqrt(Vv[0] * Vv[0] + Vv[1] * Vv[1] + Vv[2] * Vv[2]) || 1; U = [U[0] / ul, U[1] / ul, U[2] / ul]; Vv = [Vv[0] / vl, Vv[1] / vl, Vv[2] / vl];
+  var rad = RAD[r] * (1 - 0.42 * lock) + ease((p - 0.75) / 0.15) * 1.2;
+  var lc = lock > 0.6 ? '#ffb300' : '#36dcff';
+  ctx.strokeStyle = lc; ctx.lineWidth = r === 0 ? 1.6 : 1; ctx.globalAlpha = (0.75 - r * 0.15) * ringA; ctx.beginPath();
+  for (var a = 0; a <= 96; a++) { var th = a / 96 * 6.2832, cx3 = Math.cos(th) * rad, sx3 = Math.sin(th) * rad; proj(U[0] * cx3 + Vv[0] * sx3, U[1] * cx3 + Vv[1] * sx3, U[2] * cx3 + Vv[2] * sx3); if (a === 0) ctx.moveTo(tmp[0], tmp[1]); else ctx.lineTo(tmp[0], tmp[1]); }
+  ctx.stroke(); ctx.beginPath();
+  for (var tk = 0; tk < 72; tk++) { var th2 = tk / 72 * 6.2832, l2 = tk % 6 === 0 ? 0.1 : 0.04, c1 = Math.cos(th2), s1 = Math.sin(th2); proj(U[0] * c1 * rad + Vv[0] * s1 * rad, U[1] * c1 * rad + Vv[1] * s1 * rad, U[2] * c1 * rad + Vv[2] * s1 * rad); ctx.moveTo(tmp[0], tmp[1]); proj(U[0] * c1 * (rad + l2) + Vv[0] * s1 * (rad + l2), U[1] * c1 * (rad + l2) + Vv[1] * s1 * (rad + l2), U[2] * c1 * (rad + l2) + Vv[2] * s1 * (rad + l2)); ctx.lineTo(tmp[0], tmp[1]); }
+  ctx.globalAlpha = 0.45 * ringA; ctx.stroke();
+ }
+}
+// seed
+proj(0, 0, 0); var seedX = tmp[0], seedY = tmp[1];
+var sa = 1 - ease((p - 0.72) / 0.1);
+if (sa > 0) { var gr = ctx.createRadialGradient(seedX, seedY, 0, seedX, seedY, 46); var lk = p > 0.62; gr.addColorStop(0, lk ? 'rgba(255,230,180,1)' : 'rgba(220,250,255,1)'); gr.addColorStop(0.25, lk ? 'rgba(255,179,0,0.7)' : 'rgba(54,220,255,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = sa * (0.85 + 0.15 * Math.sin(t * 0.006)); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(seedX, seedY, 46, 0, 6.283); ctx.fill(); }
+// bloom
+var bl2 = this.bloom, bx2 = bl2.getContext('2d'); bx2.globalCompositeOperation = 'copy'; bx2.drawImage(cv, 0, 0, bl2.width, bl2.height);
+ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.65; ctx.filter = 'blur(' + Math.round(5 * dpr) + 'px)'; ctx.drawImage(bl2, 0, 0, cv.width, cv.height); ctx.restore();
+ctx.globalCompositeOperation = 'source-over';
+var font = function (sz, w) { return (w || 500) + ' ' + sz + 'px "JetBrains Mono", ui-monospace, monospace'; };
+var hx = -v.px * 6, hy = -v.py * 5;
+var txt = function (s4, x, y, sz, c, al2, w, ls) { ctx.font = font(sz, w); ctx.textAlign = al2 || 'left'; ctx.fillStyle = c; try { ctx.letterSpacing = (ls == null ? 1.6 : ls) + 'px'; } catch (x5) {} ctx.shadowColor = c; ctx.shadowBlur = 5; ctx.fillText(s4, x + hx, y + hy); ctx.shadowBlur = 0; try { ctx.letterSpacing = '0px'; } catch (x6) {} ctx.textAlign = 'left'; };
+// namesake detection boxes
+if (p > 0.43 && p < 0.6) { var self = this; [[this.nsA, 'NAMESAKE · REALTOR · FL'], [this.nsB, 'NAMESAKE · NURSE · TX']].forEach(function (ns) { var fa = 1 - ease((p - 0.54) / 0.05); proj(ns[0][0], ns[0][1], ns[0][2]); var bw = 64 * tmp[3]; ctx.globalAlpha = fa; ctx.strokeStyle = '#ff453a'; ctx.lineWidth = 1.5; ctx.strokeRect(tmp[0] - bw, tmp[1] - bw, bw * 2, bw * 2); ctx.beginPath(); ctx.moveTo(tmp[0] - 8, tmp[1] - 8); ctx.lineTo(tmp[0] + 8, tmp[1] + 8); ctx.moveTo(tmp[0] + 8, tmp[1] - 8); ctx.lineTo(tmp[0] - 8, tmp[1] + 8); ctx.stroke(); ctx.globalAlpha = fa; ctx.fillStyle = '#ff453a'; var lab = ns[1] + (p > 0.5 ? ' · CUT' : ' · CHECKING'); ctx.font = font(10, 700); var lw = ctx.measureText(lab).width + 16; ctx.fillRect(tmp[0] - bw, tmp[1] - bw - 18, lw, 16); ctx.fillStyle = '#1a0303'; ctx.fillText(lab, tmp[0] - bw + 6, tmp[1] - bw - 6); }); }
+// lock brackets
+if (p > 0.6 && p < 0.86) { var la = ease((p - 0.6) / 0.05) * (1 - ease((p - 0.8) / 0.06)), Lb = 30 + 40 * (1 - ease((p - 0.6) / 0.05)); ctx.globalAlpha = la; ctx.strokeStyle = '#ffb300'; ctx.lineWidth = 2; ctx.shadowColor = '#ffb300'; ctx.shadowBlur = 10; ctx.beginPath(); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c5) { var x0b = seedX + c5[0] * Lb, y0b = seedY + c5[1] * Lb; ctx.moveTo(x0b, y0b - c5[1] * 12); ctx.lineTo(x0b, y0b); ctx.lineTo(x0b - c5[0] * 12, y0b); }); ctx.stroke(); ctx.shadowBlur = 0; txt('LOCK ACQUIRED · 0.962', seedX, seedY - Lb - 14, 11, '#ffb300', 'center', 700); txt('DANA WHITFIELD · VP OPERATIONS · NORTHLINE FREIGHT', seedX, seedY + Lb + 22, 10, '#ffd9a0', 'center'); }
+// synapses pop in
+if (p > 0.86) { var na = ease((p - 0.86) / 0.06); for (var ni = 0; ni < this.NODES.length; ni++) { var nd = this.NODES[ni], np = nd.p, bxn = np[0] * 1.12, byn = np[1] * 1.12, bzn = np[2] * 1.12; proj(bxn * bc + bzn * bs, byn, -bxn * bs + bzn * bc); var col2 = {"cortex": "#36dcff", "limbic": "#ffb300", "memory": "#b9a2ff", "autopilot": "#4be3a0", "senses": "#e8fbff"}[nd.g]; ctx.globalAlpha = na; ctx.fillStyle = col2; ctx.shadowColor = col2; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(tmp[0], tmp[1], (3 + Math.min(nd.cites, 14) * 0.35) * na, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0; if (tmp[2] > -0.1) { ctx.globalAlpha = na * 0.9; ctx.font = font(10, 600); try { ctx.letterSpacing = '1.2px'; } catch (x7) {} ctx.fillText(nd.tag, tmp[0] + 10, tmp[1] - 8); try { ctx.letterSpacing = '0px'; } catch (x8) {} } } }
+// HUD
+ctx.globalAlpha = 1;
+var PH = ['', 'SEARCH', 'COLLECT', 'RESOLVE', 'LOCK', 'MAP', 'MAPPED'];
+var idv = (0.12 + 0.842 * ease((p - 0.1) / 0.6)).toFixed(3);
+txt('PHASE ' + Math.min(5, ph) + ' / 5 · ' + PH[ph], W / 2, 96, 12, ph >= 4 ? '#ffb300' : '#36dcff', 'center', 700, 3);
+var lines = [['LANES FIRED', fired + ' / 23'], ['FRAGMENTS FOUND', String(Math.round(found * 1.6)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')], ['NAMESAKES CUT', String(cut)], ['BROKER PAGES BLOCKED', String(blocked)], ['IDENTITY LOCK', idv]];
+for (var li = 0; li < lines.length; li++) { txt(lines[li][0], W / 2 - 300 + li * 150, Hh - 118, 9, 'rgba(178,214,212,0.75)', 'center'); txt(lines[li][1], W / 2 - 300 + li * 150, Hh - 92, li === 4 ? 26 : 20, li === 4 ? '#ffb300' : '#e8fbff', 'center', 400, 1); }
+ctx.strokeStyle = '#36dcff'; ctx.globalAlpha = 0.35; ctx.beginPath(); for (var m6 = 0; m6 < 4; m6++) { ctx.moveTo(W / 2 - 225 + m6 * 150 + hx, Hh - 124 + hy); ctx.lineTo(W / 2 - 225 + m6 * 150 + hx, Hh - 84 + hy); } ctx.stroke();
+ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath(); var mm = 14; [[mm, 64, 1, 1], [W - mm, 64, -1, 1], [mm, Hh - mm, 1, -1], [W - mm, Hh - mm, -1, -1]].forEach(function (c6) { ctx.moveTo(c6[0] + hx, c6[1] + c6[3] * 24 + hy); ctx.lineTo(c6[0] + hx, c6[1] + hy); ctx.lineTo(c6[0] + c6[2] * 24 + hx, c6[1] + hy); }); ctx.stroke(); ctx.globalAlpha = 1;
+}
+renderVals() {
+var self = this, st = this.state;
+var PH = [['SEARCH', '23 lanes fire at once, keyless first'], ['COLLECT', 'Fragments stream in from every lane'], ['RESOLVE', 'Namesakes and broker pages cut'], ['LOCK', 'Employer, title and exact profile agree'], ['MAP', 'Evidence wires into the brain']];
+var res = [['Name variants', '3', 1], ['Employer', 'Northline ✓', 4], ['Title', 'VP Operations ✓', 4], ['Namesakes', '2 cut', 3], ['Broker pages', '4 blocked', 3], ['Synapses wired', '13', 6]];
+return {
+setCanvas: this.setCanvas, onDown: this.onDown, onMove: this.onMove, onUp: this.onUp, onLeave: this.onLeave,
+prog: st.prog, done: st.phase >= 6,
+phases: PH.map(function (p, i) { var n = i + 1, on = st.phase === n, done = st.phase > n; return { n: '0' + n, name: p[0], sub: p[1], color: done ? '#4be3a0' : (on ? '#ffb300' : '#5f8a99'), status: done ? 'DONE' : (on ? 'ACTIVE' : 'WAIT'), edge: on ? '#ffb300' : 'transparent', ink: on || done ? '#e8fbff' : '#7f9fab' }; }),
+resolve: res.map(function (r) { var on = st.phase >= r[2]; return { k: r[0], v: on ? r[1] : '···', color: on ? (r[1].indexOf('cut') >= 0 || r[1].indexOf('blocked') >= 0 ? '#ff8a80' : '#4be3a0') : '#5f8a99' }; }),
+playLabel: st.playing ? 'PAUSE' : (st.phase >= 6 ? 'DONE' : 'PLAY'),
+play: function () { if (self.p >= 1) self.p = 0; self.setState({ playing: !st.playing }); },
+replay: function () { self.p = 0; self.setState({ playing: true, phase: 1, prog: 0 }); },
+scrub: function (e) { self.p = Number(e.target.value) / 100; self.setState({ prog: Number(e.target.value), playing: false }); },
+speeds: [1, 2, 4].map(function (s) { var on = st.speed === s; return { label: s + '×', pressed: on ? 'true' : 'false', bg: on ? '#36dcff' : 'transparent', color: on ? '#02161c' : '#9cc4d4', pick: function () { self.setState({ speed: s }); } }; })
+};
+}
+}
+
+</script>
+</body>
+</html>

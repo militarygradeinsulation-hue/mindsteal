@@ -282,3 +282,40 @@
 .mp-iv-evidence-brain .mp-eb{height:auto;flex:none}
 .mp-iv-evidence-brain .mp-eb-space{flex:none;height:clamp(380px,55vh,680px)}
 @media(max-width:650px){.mp-iv-dialog .mp-iv-evidence-brain .mp-eb-space{height:390px}}
+
+/* Coherent workspace: the selected evidence stays visible while the canvas gets room. */
+.mp-iv-workbench[data-focus-mode=true]{grid-template-columns:minmax(0,1fr)}
+.mp-iv-workbench[data-focus-mode=true]>.mp-iv-layers,.mp-iv-workbench[data-focus-mode=true]>.mp-iv-inspector{display:none}
+.mp-iv-workbench[data-focus-mode=true]>.mp-iv-center{padding:12px clamp(12px,2vw,30px)}
+.mp-iv-workbench[data-focus-mode=true] .mp-iv-canvas:not(.mp-iv-wide){min-height:clamp(420px,66dvh,900px)}
+.mp-iv-workbench[data-focus-mode=true] .mp-iv-evidence-brain .mp-eb-space,.mp-iv-workbench[data-focus-mode=true] .mp-rf-live-brain .mp-eb-space{height:clamp(410px,66dvh,850px)}
+.mp-iv-selection-strip{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 12px;border:1px solid #34495e;border-radius:9px;background:#101e2b;color:#dceaf6;flex:none;min-width:0}
+.mp-iv-selection-strip>span{color:#9ab6ca;font:600 10px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
+.mp-iv-selection-strip>strong{flex:1 1 180px;min-width:0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.mp-iv-selection-strip button{margin-left:auto;flex:none}
+.mp-iv-dialog .mp-iv-unified-modes{gap:6px;padding:7px;border:1px solid #263c50;border-radius:10px;background:#0b1420}
+.mp-iv-dialog .mp-iv-unified-modes button{min-height:36px;font-size:12px;flex:0 1 auto;white-space:normal}
+.mp-iv-spatial .mp-space-options{max-width:calc(100% - 18px);flex-wrap:wrap}
+.mp-iv-spatial .mp-space-options button,.mp-iv-spatial .mp-iv-spatial-controls button{min-height:32px}
+.mp-iv-spatial .mp-iv-svg:focus-visible{outline:2px solid #ffbf89;outline-offset:-3px}
+@media (min-width:901px) and (min-height:641px){
+ .mp-iv-dialog .mp-iv-unified-modes{position:sticky;top:0;z-index:8;box-shadow:0 5px 12px #070d15a0}
+ .mp-iv-workbench[data-focus-mode=true] .mp-iv-unified-modes{position:sticky}
+}
+@media (max-width:900px),(max-height:640px){
+ .mp-iv-workbench>.mp-iv-inspector{order:0;min-height:0}
+ .mp-iv-workbench>.mp-iv-layers{order:1}
+ .mp-iv-workbench[data-focus-mode=true]>.mp-iv-center{padding:8px}
+ .mp-iv-workbench[data-focus-mode=true] .mp-iv-canvas:not(.mp-iv-wide){min-height:400px}
+ .mp-iv-workbench[data-focus-mode=true] .mp-iv-evidence-brain .mp-eb-space,.mp-iv-workbench[data-focus-mode=true] .mp-rf-live-brain .mp-eb-space{height:clamp(400px,65dvh,650px)}
+ .mp-iv-dialog .mp-iv-unified-modes button{min-height:40px;padding:6px 8px}
+ .mp-iv-selection-strip{padding:8px}
+}
+@media (max-width:540px){
+ .mp-iv-spatial .mp-layout-switch{left:6px;top:6px;right:6px;width:max-content;max-width:calc(100% - 12px)}
+ .mp-iv-spatial .mp-space-options{top:47px;left:6px;right:6px;bottom:auto;width:max-content}
+ .mp-iv-spatial .mp-space-options label{position:static;padding:3px}
+ .mp-iv-spatial .mp-space-options input{width:66px}
+ .mp-iv-spatial .mp-iv-spatial-controls{width:calc(100% - 12px);justify-content:center;bottom:30px}
+ .mp-iv-spatial .mp-iv-spatial-controls button{width:32px;min-height:36px}
+}

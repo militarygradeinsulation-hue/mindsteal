@@ -94,6 +94,20 @@ export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
   const career = records.filter((r) => r.layer === "history");
   const seen = new Set<string>();
   for (const r of records) {
+    // A source-derived employer affiliation is another index entry for the
+    // same documented role, not another life event. Keep genuine affiliations.
+    if (
+      r.layer === "affiliations" &&
+      r.id.startsWith("source-affiliation:") &&
+      r.terms.length >= 2 &&
+      career.some(c =>
+        c.sourceKey === r.sourceKey &&
+        c.terms.length >= 2 &&
+        normalizedText(c.terms[0]) === normalizedText(r.terms[1]) &&
+        normalizedText(c.terms[1]) === normalizedText(r.terms[0]) &&
+        (c.dateLabel === r.dateLabel || !r.dateLabel)
+      )
+    ) continue;
     const passage = r.id.startsWith("passage:");
     if (
       passage &&
