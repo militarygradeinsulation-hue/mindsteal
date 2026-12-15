@@ -69,3 +69,47 @@ it("preserves the count of dated records when split by layer", () => {
   expect(bands.get(2020)?.description).toContain("Career");
   expect(bands.get(2020)?.background).toContain("linear-gradient");
 });
+
+it("keeps the coordinates of existing nodes through inspection, filtering and paging", () => {
+  const focus = rows.find((r) => r.layer === "decisions")!;
+  const records = [
+    ...rows,
+    ...Array.from({ length: 20 }, (_, i) => ({
+      ...focus,
+      id: "extra" + i,
+      year: 2001 + i,
+    })),
+  ];
+  const filter = defaultSceneFilter();
+  const before = buildSpatialScene(records, filter, 0, null, [], true);
+  const selected = buildSpatialScene(
+    records,
+    { ...filter, focus: "decisions" },
+    1,
+    "extra10",
+    [],
+    true,
+  );
+  const filtered = buildSpatialScene(
+    records.filter((r) => r.layer === "decisions"),
+    { ...filter, layers: ["decisions"] },
+    0,
+    null,
+    [],
+    true,
+  );
+  for (const mode of ["Orbit", "Layers", "By year"] as const) {
+    const a = arrange(before, records, mode, 1.2);
+    for (const graph of [selected, filtered]) {
+      const b = arrange(graph, records, mode, 1.2);
+      const common = a.nodes.filter((n) =>
+        b.nodes.some((other) => other.id === n.id),
+      );
+      expect(common.length).toBeGreaterThan(1);
+      for (const node of common)
+        expect(b.nodes.find((n) => n.id === node.id)?.point).toEqual(
+          node.point,
+        );
+    }
+  }
+});

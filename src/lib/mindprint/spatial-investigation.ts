@@ -33,7 +33,7 @@ const hubPoint=(i:number):Point3=>{
   return {x:Math.cos(theta)*1.06,y:i%2===0?.26:-.26,z:Math.sin(theta)*1.06};
 };
 const sourceOf=(r:SceneRecord)=>r.layer==="sources"?r.sourceKey:undefined;
-export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFilter,page:number,selectedId:string|null,trailIds:readonly string[]=[]):SpatialScene{
+export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFilter,page:number,selectedId:string|null,trailIds:readonly string[]=[],steady=false):SpatialScene{
   const byId=new Map(visible.map(r=>[r.id,r]));
   const selected=selectedId?byId.get(selectedId):undefined;
   const chosen=new Map<string,SceneRecord>();
@@ -41,6 +41,11 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
   // Preserve the selected record and any visible trace endpoints first.
   add(selected);
   for(const id of trailIds)add(byId.get(id));
+  if(steady){
+    // Keep the context visible while paging or inspecting another layer.
+    if(selected?.sourceKey)add(visible.find(r=>r.layer==="sources"&&r.sourceKey===selected.sourceKey));
+    for(const layer of LAYERS)if(filter.layers.includes(layer.id))layerRecords(visible,layer.id).slice(0,3).forEach(add);
+  }
   if(filter.focus){
     const list=layerRecords(visible,filter.focus);
     const start=Math.min(Math.max(0,Math.trunc(page)||0),Math.max(0,Math.ceil(list.length/SCENE_PAGE_SIZE)-1))*SCENE_PAGE_SIZE;
@@ -58,7 +63,7 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
   for(const r of [...chosen.values()])if(r.sourceKey)add(sourceByKey.get(r.sourceKey));
   const nodes:SpatialNode[]=[];
   const edges:SpatialEdge[]=[];
-  const layerIds=new Set([...filter.layers.filter(l=>!filter.focus||l===filter.focus),...Array.from(chosen.values(),r=>r.layer)]);
+  const layerIds=new Set([...filter.layers.filter(l=>steady||!filter.focus||l===filter.focus),...Array.from(chosen.values(),r=>r.layer)]);
   for(const [i,layer] of LAYERS.entries()){
     if(!layerIds.has(layer.id))continue;
     const center=hubPoint(i),list=[...chosen.values()].filter(r=>r.layer===layer.id).sort((a,b)=>a.id.localeCompare(b.id));
@@ -102,18 +107,23 @@ export function isTrailEdge(edge:SpatialEdge,ids:readonly string[]){
 /** Group dated evidence on an ordered axis. Undated captures occupy a separate lane. */
 export function timeLayout(scene:SpatialScene,records:readonly SceneRecord[]){
  const dates=new Map(records.map(r=>[r.id,r.year]))
- const visibleYears=scene.nodes.flatMap(n=>n.kind==="record"?[dates.get(n.id)??null]:[])
+ const visibleYears=records.map(r=>r.year)
  const years=[...new Set(visibleYears)].sort((a,b)=>(a??Infinity)-(b??Infinity))
  const lanes=years.map((year,i)=>({year,x:years.length===1?0:(i/(years.length-1)-.5)*2.75}))
  const slots=new Map<string,number>()
+ const positions=new Map<string,number>()
+ for(const r of records){
+  const key=r.layer+"/"+r.year
+  const i=slots.get(key)??0
+  positions.set(r.id,i)
+  slots.set(key,i+1)
+ }
  const nodes=scene.nodes.map(n=>{
   const layer=LAYERS.findIndex(l=>l.id===n.layer)
   const y=1.05-layer*.3
   if(n.kind==="layer")return {...n,point:{x:-1.86,y,z:0}}
   const lane=lanes.find(l=>l.year===(dates.get(n.id)??null))!
-  const key=n.layer+"/"+lane.year
-  const index=slots.get(key)??0
-  slots.set(key,index+1)
+  const index=positions.get(n.id)??0
   return {...n,point:{x:lane.x,y:y+Math.sin(index*2.4)*.085,z:index===0?0:(index%2?1:-1)*Math.min(1.1,Math.ceil(index/2)*.21)}}
  })
  return {layout:{...scene,nodes},lanes}

@@ -125,11 +125,11 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
   const peak=Math.max(1,...Array.from(years.values(),v=>v.total));
   const fit=()=>setFitToken(n=>n+1);
   const clearSelection=()=>{setPage(0);setSelectedId(null);};
-  const overview=()=>{setFilter(f=>({...f,focus:null}));clearSelection();fit();setStatus("Layer overview. Select any layer to inspect.");};
+  const overview=()=>{setPlaying(false);setFilter(f=>({...f,focus:null}));clearSelection();setStatus("Layer overview. Select any layer to inspect.");};
   const reset=()=>{setTrailStart(null);setTrailEnd(null);setPlaying(false);setFilter(defaultSceneFilter());clearSelection();fit();setStatus("All layers and dates restored.");};
   const showLayer=(layer:LayerId)=>{
-    setFilter(f=>({...f,focus:layer,layers:f.layers.includes(layer)?f.layers:[...f.layers,layer]}));clearSelection();fit();
-    if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)requestAnimationFrame(()=>centerRef.current?.scrollIntoView({block:"start"}));
+    setPlaying(false);
+    setFilter(f=>({...f,focus:layer,layers:f.layers.includes(layer)?f.layers:[...f.layers,layer]}));clearSelection();
     setStatus("Showing "+LAYERS.find(l=>l.id===layer)!.label.toLowerCase()+". Select a record to inspect its source.");
   };
   const openRecord=(record:SceneRecord)=>{
@@ -140,8 +140,6 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     }else setStatus("Selected: "+record.title);
     const index=layerRecords(filterScene(scene,next),record.layer).findIndex(r=>r.id===record.id);
     setPlaying(false);setFilter(next);setPage(Math.max(0,Math.floor(index/SCENE_PAGE_SIZE)));setSelectedId(record.id);
-    if(filter.focus!==record.layer)fit();
-    if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)requestAnimationFrame(()=>inspectorRef.current?.scrollIntoView({block:"start",behavior:"auto"}));
   };
   const startTrace=()=>{
     if(!selected)return;
@@ -149,22 +147,23 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     if(next.kind==="unavailable"){setStatus(next.description);return;}
     setTrailStart(selected.id);setTrailEnd(null);setViewMode("spatial");
     setFilter(f=>({...f,layers:[...new Set([...f.layers,"sources" as LayerId])],query:"",through:null,includeUndated:true}));
-    setPlaying(false);fit();jumpToGraph();setStatus("Tracing the exact saved source. Select another record to compare its source path.");
+    setPlaying(false);setStatus("Tracing the exact saved source. Select another record to compare its source path.");
   };
   const compareTrace=()=>{
     if(!selected||!trailStart||selected.id===trailStart)return;
-    setTrailEnd(selected.id);jumpToGraph();setStatus(traceSourcePath(scene.records,trailStart,selected.id).description);
+    setTrailEnd(selected.id);setStatus(traceSourcePath(scene.records,trailStart,selected.id).description);
   };
   const clearTrace=()=>{setTrailStart(null);setTrailEnd(null);setStatus("Source trace cleared.");};
   const revealTrace=()=>{
     const layers=scene.records.filter(r=>trailIds.includes(r.id)).map(r=>r.layer);
-    setFilter(f=>({...f,layers:[...new Set([...f.layers,...layers])],query:"",through:null,includeUndated:true}));setPlaying(false);setViewMode("spatial");fit();setStatus("Filters expanded to reveal the saved source path.");
+    setFilter(f=>({...f,layers:[...new Set([...f.layers,...layers])],query:"",through:null,includeUndated:true}));setPlaying(false);setViewMode("spatial");setStatus("Filters expanded to reveal the saved source path.");
   };
   const toggleLayer=(layer:LayerId)=>{
+    setPlaying(false);
     setFilter(f=>{const layers=f.layers.includes(layer)?f.layers.filter(l=>l!==layer):[...f.layers,layer];return {...f,layers,focus:f.focus&&layers.includes(f.focus)?f.focus:null};});
     clearSelection();setStatus("Layer filters updated.");
   };
-  const setQuery=(query:string)=>{setFilter(f=>({...f,query}));clearSelection();};
+  const setQuery=(query:string)=>{setPlaying(false);setFilter(f=>({...f,query}));clearSelection();};
   const changeYear=(through:number|null)=>{setPlaying(false);setFilter(f=>({...f,through}));clearSelection();};
   const togglePlayback=()=>{
     if(playing){setPlaying(false);return;}
@@ -179,19 +178,17 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     return()=>window.clearTimeout(timer);
   },[playing,filter.through,scene.maxYear,scene.minYear]);
   const goTo=(action:WorkspaceAction,draft?:string)=>{if(onAction(action,draft)){setPlaying(false);onClose();}};
-  const jumpToGraph=()=>{
-    if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)requestAnimationFrame(()=>centerRef.current?.scrollIntoView({block:"start"}))
-  };
+
   const applyPreset=(preset:typeof presets[number])=>{
-    setPlaying(false);setTrailStart(null);setTrailEnd(null);clearSelection();fit();jumpToGraph();
+    setPlaying(false);setTrailStart(null);setTrailEnd(null);clearSelection();
     setFilter(f=>({...f,layers:[...preset.layers],focus:null}));
     setStatus(preset.title+" layers selected. Your search and date filters remain active.");
   };
   const runCommand=(raw:string)=>{
     const parsed=parseSceneCommand(raw);
     switch(parsed.kind){
-      case "spatial":setViewMode("spatial");fit();setStatus("Spatial evidence view. Drag to rotate. Scroll or pinch to zoom.");break;
-      case "map":setViewMode("map");fit();setStatus("2D layer map restored.");break;
+      case "spatial":setViewMode("spatial");setStatus("Spatial evidence view. Drag to rotate. Scroll or pinch to zoom.");break;
+      case "map":setViewMode("map");setStatus("2D layer map restored.");break;
       case "trace":if(selected)startTrace();else setStatus("Select a source-linked record first.");break;
       case "clear-trace":clearTrace();break;
       case "layer":showLayer(parsed.layer);break;
@@ -202,7 +199,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
         const next={...filter,query:parsed.query,focus:null};
         const matches=filterScene(scene,next);
         const layers=[...new Set(matches.map(r=>r.layer))];
-        setFilter({...next,focus:layers.length===1?layers[0]:null});clearSelection();fit();
+        setFilter({...next,focus:layers.length===1?layers[0]:null});clearSelection();
         if(matches.length===1) {
           setFilter({...next,focus:matches[0].layer});setPage(0);setSelectedId(matches[0].id);
         }
@@ -256,8 +253,8 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
         <div className="mp-iv-scene-toolbar"><div>{layer?<button type="button" onClick={overview}><ArrowLeft size={15}/> Overview</button>:<span className="mp-iv-kicker">PROFESSIONAL RECORD MAP</span>}<strong>{layer?.label??"All enabled layers"}</strong></div>
           <label className="mp-iv-filter"><Search size={14}/><input aria-label="Filter saved records" value={filter.query} onChange={e=>setQuery(e.target.value)} placeholder="Filter records"/>{filter.query&&<button type="button" aria-label="Clear record filter" onClick={()=>setQuery("")}><X size={14}/></button>}</label>
         </div>
-        <div className="mp-iv-mode-bar" role="group" aria-label="Intelligence visualization mode"><button type="button" aria-pressed={viewMode==="map"} onClick={()=>{setViewMode("map");fit();}}>2D map</button><button type="button" aria-pressed={viewMode==="spatial"} onClick={()=>{setViewMode("spatial");fit();}}>3D spatial</button><span>Pick a node to inspect its source</span></div>
-        {viewMode==="spatial"?<SpatialIntelligenceCanvas records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} trailIds={trailIds} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}}/>:<SceneCanvas records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}} onOverview={overview}/>}
+        <div className="mp-iv-mode-bar" role="group" aria-label="Intelligence visualization mode"><button type="button" aria-pressed={viewMode==="map"} onClick={()=>{setViewMode("map");}}>2D map</button><button type="button" aria-pressed={viewMode==="spatial"} onClick={()=>{setViewMode("spatial");}}>3D spatial</button><button type="button" onClick={()=>{inspectorRef.current?.scrollTo({top:0});inspectorRef.current?.scrollIntoView({block:"start",behavior:"instant"});}}>Details</button><span>{selected?.title??"Pick a node to inspect its source"}</span></div>
+        {viewMode==="spatial"?<SpatialIntelligenceCanvas allRecords={scene.records} records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} trailIds={trailIds} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}}/>:<SceneCanvas records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}} onOverview={overview}/>}
         <div className="mp-iv-scene-footer"><span>{filter.focus?focused.length:visible.length} matching record(s){filter.focus? " in layer":""}</span>{filter.focus&&<div className="mp-iv-pagination"><button type="button" aria-label="Previous record page" disabled={safePage===0} onClick={()=>{setPage(safePage-1);setSelectedId(null);}}><ChevronLeft size={15}/></button><span>{safePage+1} / {pageCount}</span><button type="button" aria-label="Next record page" disabled={safePage>=pageCount-1} onClick={()=>{setPage(safePage+1);setSelectedId(null);}}><ChevronRight size={15}/></button></div>}<span>{filter.through===null?"All years":"Through "+filter.through}</span></div>
         <section className="mp-iv-timeline" aria-label="Professional record timeline">
           <div className="mp-iv-timeline-heading"><div><CalendarDays size={16}/><strong>Record timeline</strong></div><div><button type="button" onClick={togglePlayback} disabled={scene.minYear===null||scene.minYear===scene.maxYear} aria-label={playing?"Pause timeline":"Play timeline"}>{playing?<Pause size={14}/>:<Play size={14}/>} {playing?"Pause":"Play"}</button><button type="button" onClick={()=>changeYear(null)}>All years</button></div></div>
@@ -279,7 +276,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
         </section>}
         {trailOrigin&&<section className="mp-iv-trail" aria-label="Source investigation path"><div className="mp-iv-kicker">SOURCE INVESTIGATION PATH</div><strong>{trailOrigin.title}</strong><p>{trace?.description}</p>{trace?.kind==="traceable"&&<ol>{trailIds.map((id,i)=>{const r=scene.records.find(r=>r.id===id);return r?<li key={id}><button type="button" onClick={()=>openRecord(r)}><span>{i+1}</span>{r.title}</button></li>:null;})}</ol>}{traceHidden&&<button type="button" onClick={revealTrace}>Reveal hidden path records</button>}<button type="button" onClick={clearTrace}>Clear source trace</button></section>}
         {selected?<div className="mp-iv-selected">
-          <button type="button" onClick={()=>{setSelectedId(null);if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)centerRef.current?.scrollIntoView({block:"start",behavior:"auto"});}} className="mp-iv-back"><ArrowLeft size={14}/> Layer records</button>
+          <button type="button" onClick={()=>{setSelectedId(null);}} className="mp-iv-back"><ArrowLeft size={14}/> Layer records</button>
           <div className="mp-iv-kicker">{provenanceLabel[selected.provenance]}</div><h3>{selected.title}</h3>
           {sceneQuestion([selected])&&!pinned.includes(selected.id)&&<button type="button" disabled={pinned.length>=3} onClick={()=>setPinned(ids=>[...ids,selected.id])}>Pin for comparison</button>}
           <p className="mp-iv-record-detail">{selected.detail}</p>
