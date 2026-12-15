@@ -48,12 +48,16 @@ import {
 } from "../../src/components/mp/research-flow-panel";
 import { intakeFlow } from "../../src/lib/mindprint/research-flow";
 import { ProfileTools } from "../../src/components/mp/profile-tools";
+import { BrainCodeDossier } from "../../src/components/mp/brain-code-dossier";
+import { buildBrainCodeReport } from "../../src/lib/mindprint/brain-code-report";
+import { websiteReport } from "../../src/lib/mindprint/public-brain-code";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { IntelligenceView } from "../../src/components/mp/intelligence-view";
 import { sampleProfile, linkedReports } from "./intelligence-view-sample";
 import "../../src/styles.css";
 function App() {
+  const [websiteView,setWebsiteView]=useState(false);
   const [notes, setNotes] = useState([...examples,{...blankNote,id:"trail_self_fixture",mindprintId:sampleProfile.id,updatedAt:"2026-01-01T12:00:00Z",title:"Conversation statement",event:"I chose the plan because customer feedback mattered. I will test the alternatives.",source:"Self-reflection conversation",reflection:true}]);
   const [trail, requestTrail] = useState(0);
   const [last, setLast] = useState("");
@@ -110,6 +114,8 @@ function App() {
         </>
       )}
       <p id="last-action">{last}</p>
+      <button type="button" onClick={()=>setWebsiteView(v=>!v)}>Open website report fixture</button>
+      {websiteView&&<div className="mp-bc-page"><BrainCodeDossier report={websiteReport(buildBrainCodeReport(sampleProfile,true,true),"1234567890abcdef1234567890abcdef")}/></div>}
     </div>
   );
 }
