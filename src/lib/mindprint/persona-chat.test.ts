@@ -55,6 +55,15 @@ describe("source-grounded person conversation mode", () => {
     expect(instructions).toContain("Never prepend every turn");
     expect(instructions).toContain("ONE thoughtful follow-up");
     expect(instructions).toContain("Do not say you are literally");
+    expect(instructions).toContain("Direct-address pronouns refer to the simulated professional");
+    expect(instructions).toContain("do not substitute an employer");
+    expect(instructions).toContain("clearly conditional professional approach");
+    expect(instructions).toContain("Do not invent a personal view from a company-only statement");
+  });
+  it("does not use an uncited or unmatched source excerpt as conversational evidence", () => {
+    const mp = sample();
+    mp.evidence.push({...evidence("fabricated", "observed", "I founded a fictitious company in a fictitious year."),sourceId:"source-a",sourceUrl:"https://example.com/a"});
+    expect(JSON.stringify(buildPersonaBrief(mp,"what makes you unique"))).not.toContain("fictitious company");
   });
   it("defaults the person panel to subject conversation but keeps the Council as Joseph", () => {
     const ui = readFileSync(new URL("../../components/mp/person-assistant.tsx", import.meta.url), "utf8");
@@ -67,5 +76,8 @@ describe("source-grounded person conversation mode", () => {
     expect(server).toContain("system: subjectMode ?");
     expect(ui).toContain("profileRef.current");
     expect(ui).toContain("Conversation perspective");
+    const reportServer = readFileSync(new URL("./report-chat.server.ts", import.meta.url), "utf8");
+    expect(reportServer).toContain("system: subjectMode ? subjectRoleplayInstructions(");
+    expect(reportServer).toContain('if (scope === "shared") return response("Shared Mindprint links are report-only.');
   });
 });
