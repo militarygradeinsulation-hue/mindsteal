@@ -84,7 +84,7 @@ function dedupe(rows: EvidenceRecord[]): EvidenceRecord[] {
   const found = new Set<string>();
   return rows.filter(e => {
     if (!e || e.observationType === "inferred" || !e.sourceId || !e.rawExcerpt) return false;
-    const key = e.sourceId + "|" + canon(e.rawExcerpt).slice(0, 220);
+    const key = canon(e.rawExcerpt);
     if (found.has(key)) return false;
     found.add(key);
     return true;
@@ -95,7 +95,18 @@ function weighted(rows: EvidenceRecord[], keys: string[]): { evidence: EvidenceR
   const selected = dedupe(rows.filter(e => e.signals?.some(key => keys.includes(key))));
   return { evidence: selected, families: new Set(keys.filter(key => selected.some(e => e.signals.includes(key)))).size };
 }
-const numberSources = (rows: EvidenceRecord[]) => new Set(rows.map(e => e.sourceId)).size;
+const sourceKey = (e: EvidenceRecord) => {
+  if (!e.sourceUrl) return e.sourceId;
+  try {
+    const url = new URL(e.sourceUrl);
+    if (!["https:", "http:"].includes(url.protocol)) return e.sourceId;
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
+    url.searchParams.sort();
+    return url.hostname.toLowerCase().replace(/^www\./, "") + url.pathname.replace(/\/+$/, "") + url.search;
+  } catch { return e.sourceId; }
+};
+const numberSources = (rows: EvidenceRecord[]) => new Set(rows.map(sourceKey)).size;
 
 export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: Dossier): DecisionEstimate[] {
   const records = dedupe(evidence);
