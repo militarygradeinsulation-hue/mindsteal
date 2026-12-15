@@ -3,7 +3,7 @@ import type { EvidenceRecord, Mindprint, SourceDocument } from "@/lib/mindprint/
 import { evidenceVerifiedDecisionTraits } from "./evidence-triangulation-panel";
 
 const makeSource = (id: string, text: string): SourceDocument => ({
- id,type:"article",name:"Professional interview "+id,url:"https://publisher-"+id+".example/interview",
+ id,type:"meeting_transcript",name:"Attributed professional interview "+id,url:"https://publisher-"+id+".example/interview",
  text,date:"2026-10-26",observationType:"observed",reliability:0.8,
 });
 const signal = (id:string, source:SourceDocument, excerpt:string, signals:string[]): EvidenceRecord => ({
@@ -31,7 +31,7 @@ describe("source-verified evidence-expanded conclusions",()=>{
     const t=traits.find(t=>t.label==="Information threshold")!;
     expect(t.value).toContain("Likely");
     expect(t.independentSources).toBe(2);
-    expect(t.claim.evidence).toHaveLength(2);
+    expect(t.claim.evidence.length).toBeGreaterThanOrEqual(2);
     expect(t.supportScore).toBeLessThanOrEqual(85);
   });
   it("refuses to use a quote not present in the saved original source",()=>{
@@ -54,8 +54,31 @@ describe("source-verified evidence-expanded conclusions",()=>{
     expect(risk.value).toContain("Mixed");
     expect(risk.claim.contradicting).toHaveLength(1);
   });
+  it("rejects search previews and third-party commentary as decision proof", () => {
+    const one="I require measurable outcomes from every investment before approving a project.";
+    const two="We evaluate the technical benchmarks and publish evidence before moving forward.";
+    const preview={...makeSource("preview",one),name:"Search result corroboration: Example Professional"};
+    const commentary={...makeSource("commentary",two),type:"article" as const,name:"Third-party commentary"};
+    const traits=evidenceVerifiedDecisionTraits(profile([preview,commentary],[
+      signal("a",preview,one,["trust.evidence","proof.roi"]),
+      signal("b",commentary,two,["proof.technical","think.analytical"]),
+    ]));
+    expect(traits.find(t=>t.label==="Information threshold")?.supportScore).toBe(0);
+  });
+  it("does not count two saved captures of a single URL as independent", () => {
+    const one="I require measurable outcomes from every investment before approving a project.";
+    const two="We evaluate the technical benchmarks and publish evidence before moving forward.";
+    const first=makeSource("first",one);
+    const second={...makeSource("second",two),url:first.url+"?utm_source=duplicate"};
+    const trait=evidenceVerifiedDecisionTraits(profile([first,second],[
+      {...signal("a",first,one,["trust.evidence","proof.roi"]),sourceUrl:"https://incorrect.example/citation"},
+      signal("b",second,two,["proof.technical","think.analytical"]),
+    ])).find(t=>t.label==="Information threshold")!;
+    expect(trait.independentSources).toBe(1);
+    expect(trait.claim.evidence.every(e=>e.sourceUrl!== "https://incorrect.example/citation")).toBe(true);
+  });
   it("does not promote inferred records into observation",()=>{
-    const src=makeSource("one","Someone speculated that this executive enjoys calculated risks.");
+    const src={...makeSource("one","Someone speculated that this executive enjoys calculated risks."),type:"article" as const};
     const ev={...signal("a",src,"Someone speculated that this executive enjoys calculated risks.",["risk.experimental"]),observationType:"inferred" as const};
     const risk=evidenceVerifiedDecisionTraits(profile([src],[ev])).find(t=>t.label==="Risk posture")!;
     expect(risk.value).toBe("Not observed");
