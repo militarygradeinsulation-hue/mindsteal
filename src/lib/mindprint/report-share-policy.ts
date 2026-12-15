@@ -1,4 +1,5 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
+import { brainProfessionalProfile } from "./brain-code";
 import { z } from "zod";
 import type { AppState, Mindprint, ReportVersion } from "./types";
 import { canonicalSourceUrl, isIdentityBoundSource, normalizedText } from "./facts-only";
@@ -11,6 +12,7 @@ export type ReportViewEvent = { id: string; at: string; viewerKey: string };
 export type ReportShare = {
   id: string; token: string; reportId: string; mindprintId: string;
   purpose?: "brain-code";
+  brainGrant?: { subject: string; sources: string[] };
   createdAt: string; updatedAt: string; expiresAt: string; revokedAt?: string;
   viewCount?: number; lastViewedAt?: string; viewedReadAt?: string; viewEvents?: ReportViewEvent[];
 };
@@ -43,6 +45,24 @@ export function findShare(state: AppState, token: string, purpose?: "brain-code"
   return { share, report, person };
 }
 
+/** Freeze the exact public source set the owner has authorized. A new scan,
+ * replaced capture or changed identity requires a fresh share code. */
+const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const subjectDigest=(p:Mindprint)=>digest([p.id,p.subject.name,p.subject.linkedinUrl??""]);
+const sourceDigest=(s:Mindprint["sources"][number])=>digest([s.id,s.type,s.name,s.url,s.date,s.text,s.observationType,!!s.addedAfterMeeting]);
+export function makeBrainGrant(person:Mindprint):NonNullable<ReportShare["brainGrant"]>{
+  return {subject:subjectDigest(person),sources:brainProfessionalProfile(person,true).sources.map(sourceDigest)};
+}
+export function grantedBrainPerson(person:Mindprint,share:ReportShare):Mindprint|null{
+  const grant=share.brainGrant;
+  if(share.purpose!=="brain-code"||!grant||grant.subject!==subjectDigest(person)||!Array.isArray(grant.sources))return null;
+  const approved=new Set(grant.sources);
+  const profile=brainProfessionalProfile(person,true);
+  const sources=profile.sources.filter(s=>approved.has(sourceDigest(s)));
+  const ids=new Set(sources.map(s=>s.id));
+  if(!sources.length)return null;
+  return {...profile,sources,evidence:profile.evidence.filter(e=>ids.has(e.sourceId))};
+}
 /** Public shares do NOT return owner settings, private notes, workspaces, chat,
  * unrelated people, or internal decision cases. Meeting notes are not exported. */
 export function publicSharePerson(person: Mindprint): Mindprint {
