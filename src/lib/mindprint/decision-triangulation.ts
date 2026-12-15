@@ -49,7 +49,7 @@ const DEFS: Def[] = [
   {
     label: "Risk posture", direct: ["risk.cautious", "risk.experimental"], dossierTerms: /risk|cautio|uncertain|experiment|pilot|safety/i,
     options: [
-      { value: "Risk-managed", keys: ["risk.cautious", "proof.technical", "trust.consistency"] },
+      { value: "Risk-managed", keys: ["risk.cautious", "proof.pilot", "proof.technical", "trust.consistency"] },
       { value: "Experiment-led", keys: ["risk.experimental", "change.positive", "comm.exploratory", "proof.speed"] },
     ],
     question: "When a pilot fails, do they usually stop, redesign the test, or scale anyway?",
