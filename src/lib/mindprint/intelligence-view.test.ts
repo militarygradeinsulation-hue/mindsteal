@@ -32,6 +32,33 @@ describe("source-backed Intelligence View",()=>{
     expect(recordedYear("unknown")).toBeNull();
     expect(recordedYear("2024-05-01")).toBe(2024);
   });
+  it("recovers missing layers from saved source text even when dossier and evidence are empty",()=>{
+    const text = [
+      "## Experience",
+      "Role: Operations Manager",
+      "Company: Example Works",
+      "Dates: 2021 - 2024",
+      "## Education",
+      "School: Example University",
+      "Degree: Bachelor of Engineering",
+      "## About",
+      "Taylor Example chose the regional delivery strategy because customer demand increased.",
+      "Example Works provides engineering services to regional customers.",
+      "An unrelated person served as Finance Director at Other Company.",
+      "Taylor Example might choose a different strategy in future.",
+    ].join("\n");
+    const profile={...sampleProfile,dossier:undefined,evidence:[],goldenReportIds:[],
+      sources:[{...sampleProfile.sources[0],text,name:"Saved professional profile"}]};
+    const scene=buildIntelligenceScene(profile,[]);
+    expect(scene.records.some(r=>r.layer==="history"&&r.title==="Operations Manager"&&r.year===2021)).toBe(true);
+    expect(scene.records.some(r=>r.layer==="history"&&r.title==="Example University")).toBe(true);
+    expect(scene.records.some(r=>r.layer==="affiliations"&&r.title==="Example Works")).toBe(true);
+    expect(scene.records.some(r=>r.layer==="decisions"&&r.detail.includes("customer demand increased"))).toBe(true);
+    expect(scene.records.some(r=>r.layer==="business"&&r.detail.includes("engineering services"))).toBe(true);
+    expect(scene.records.filter(r=>r.layer==="history").every(r=>!r.detail.includes("Other Company"))).toBe(true);
+    expect(scene.records.filter(r=>r.layer==="decisions").every(r=>!r.detail.includes("might choose"))).toBe(true);
+    expect(scene.records.filter(r=>["history","affiliations","decisions","business"].includes(r.layer)).every(r=>r.sourceKey==="saved:s-career")).toBe(true);
+  });
   it("keeps saved capture links distinct when two captures have the same URL",()=>{
     const profile={...sampleProfile,sources:sampleProfile.sources.map(s=>({...s,url:"https://example.org/shared"}))};
     const scene=buildIntelligenceScene(profile,[]);
