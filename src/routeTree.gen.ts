@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AskReportRouteImport } from './routes/ask-report'
+import { Route as BrainReportRouteImport } from './routes/brain-report'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -82,6 +83,11 @@ const AppRoute = AppRouteImport.update({
 const AskReportRoute = AskReportRouteImport.update({
   id: '/ask-report',
   path: '/ask-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrainReportRoute = BrainReportRouteImport.update({
+  id: '/brain-report',
+  path: '/brain-report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -375,6 +381,7 @@ const LovableEmailTransactionalPreviewRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
+  '/brain-report': typeof BrainReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -436,6 +443,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
+  '/brain-report': typeof BrainReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -499,6 +507,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/ask-report': typeof AskReportRoute
+  '/brain-report': typeof BrainReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -562,6 +571,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask-report'
+    | '/brain-report'
     | '/how-it-works'
     | '/login'
     | '/mcp'
@@ -623,6 +633,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/ask-report'
+    | '/brain-report'
     | '/how-it-works'
     | '/login'
     | '/mcp'
@@ -685,6 +696,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/ask-report'
+    | '/brain-report'
     | '/how-it-works'
     | '/login'
     | '/mcp'
@@ -748,6 +760,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   AskReportRoute: typeof AskReportRoute
+  BrainReportRoute: typeof BrainReportRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
@@ -803,6 +816,13 @@ declare module '@tanstack/react-router' {
       path: '/ask-report'
       fullPath: '/ask-report'
       preLoaderRoute: typeof AskReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brain-report': {
+      id: '/brain-report'
+      path: '/brain-report'
+      fullPath: '/brain-report'
+      preLoaderRoute: typeof BrainReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -1269,6 +1289,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   AskReportRoute: AskReportRoute,
+  BrainReportRoute: BrainReportRoute,
   HowItWorksRoute: HowItWorksRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
