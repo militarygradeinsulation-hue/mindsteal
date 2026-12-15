@@ -80,6 +80,7 @@ export function transitionTask(state: TaskSession, event: TaskEvent): TaskSessio
       m.abandoned++;
       return { metrics: m, active: null };
   }
+  return state;
 }
 export function outcomeSummary(m: OutcomeMetrics) {
   return {
