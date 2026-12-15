@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,type CSSProperties,type Dispatch,type SetStateAction} from "react";
+import {useEffect,useMemo,useRef,useState,type CSSProperties,type Dispatch,type SetStateAction,type ReactNode} from "react";
 import {brainShell,snapToBrain,curveBetween,seededRandom,brainSdf,type Point} from "@/lib/mindprint/mockup-spatial-geometry";
 import {Focus,Minus,Plus,RotateCcw} from "lucide-react";
 import {anchoredOffset,pinchTransform,separatedMarkers} from "@/lib/mindprint/scene-interactions";
@@ -12,7 +12,7 @@ export type BrainPose={yaw:number;pitch:number;zoom:number;x:number;y:number};
 type Pose=BrainPose;
 export const INITIAL_BRAIN_POSE:Pose={yaw:-.42,pitch:.16,zoom:1,x:0,y:0};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
-type Props={nodes:VisualNode[];edges:VisualEdge[];selectedId?:string;onSelect:(id:string)=>void;rotate?:boolean;onStop?:()=>void;reset?:number;density?:boolean;trail?:boolean;style?:"cyan"|"white"|"light";onFocusBranch?:(id:string)=>void;viewPose?:Pose;onPose?:Dispatch<SetStateAction<Pose>>};
+type Props={nodes:VisualNode[];edges:VisualEdge[];selectedId?:string;onSelect:(id:string)=>void;rotate?:boolean;onStop?:()=>void;reset?:number;density?:boolean;trail?:boolean;style?:"cyan"|"white"|"light";onFocusBranch?:(id:string)=>void;viewPose?:Pose;onPose?:Dispatch<SetStateAction<Pose>>;detail?:ReactNode};
 type Mode="Surface"|"X-ray"|"Paths"|"Sources";
 
 export function projectEvidencePoint(p:Point,c:Pose,w:number,h:number){
@@ -26,7 +26,7 @@ export function zoomBrainAt(c:Pose,factor:number,x:number,y:number,w:number,h:nu
   return {...c,zoom,...anchoredOffset(c,{x,y},{x:w*.5,y:h*.51},r)};
 }
 const colors=["#36dcff","#e8fbff","#4be3a0","#b9a2ff","#ffb300"];
-export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onStop,reset=0,density=false,trail=false,style="cyan",onFocusBranch,viewPose,onPose}:Props){
+export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onStop,reset=0,density=false,trail=false,style="cyan",onFocusBranch,viewPose,onPose,detail}:Props){
   const container=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const [size,setSize]=useState({w:720,h:520});
   const [localPose,setLocalPose]=useState(INITIAL_BRAIN_POSE);
@@ -173,6 +173,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
       <div className="mp-eb-hint">{pan?"Drag to pan":"Drag to orbit · Shift + drag to pan"} · Wheel / pinch to zoom</div>
     </div>
     <div className={"mp-eb-camera "+(trail?"lt-camera":"")}><button aria-label={trail?"Zoom trail out":"Zoom brain out"} onClick={()=>zoom(.85)}><Minus size={14}/></button><output aria-label="Brain zoom">{Math.round(pose.zoom*100)}%</output><button aria-label={trail?"Zoom trail in":"Zoom brain in"} onClick={()=>zoom(1.18)}><Plus size={14}/></button><button aria-label="Focus brain node" onClick={focus} disabled={!selectedId}><Focus size={14}/> Focus</button><button aria-label={trail?"Reset trail camera":"Reset brain camera"} onClick={()=>{stop();setPose(INITIAL_BRAIN_POSE);setSlice(100)}}><RotateCcw size={14}/></button><label>Slice <input aria-label="Brain slice" type="range" min="15" max="100" value={slice} onChange={e=>setSlice(Number(e.target.value))}/></label>{onFocusBranch&&selectedId&&<button onClick={()=>onFocusBranch(selectedId)}>Open full event</button>}</div>
+    {detail}
     <section className="mp-eb-directory" aria-label="Brain record directory">
       {selectedZone&&<div className="mp-eb-selection" aria-live="polite">
         <strong>{recordNumbers.get(selectedZone.id)} · {selectedZone.title}</strong><small>{selectedZone.category} · {linked.size} connected records</small>
