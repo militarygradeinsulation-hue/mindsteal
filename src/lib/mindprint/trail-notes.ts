@@ -75,7 +75,7 @@ export function mergeTrailNotes(...groups: unknown[]): TrailNote[] {
       else {
         n.target = str("target", 110);
         n.title = str("title", 100);
-        n.reflection = row.reflection === true;
+        if(row.reflection === true) n.reflection = true;
         n.event = str("event",n.reflection?2500:650);
         if (!n.target && (!n.title || !n.event)) continue;
         n.kind = row.kind === "Decision" ? "Decision" : "Life event";
