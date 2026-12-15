@@ -45,10 +45,13 @@ class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () 
   }
 }
 
-export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true }: {
+export type PersonConversationRequest = { id: string; prompt: string };
+export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true, request, onRequestHandled }: {
   mp: Mindprint; embedded?: boolean; defaultCouncil?: boolean; allowSubjectLens?: boolean;
+  request?: PersonConversationRequest | null; onRequestHandled?: () => void;
 }) {
   const [open, setOpen] = useState(embedded);
+  useEffect(() => { if (request) setOpen(true); }, [request?.id]);
   const [readingExpanded, setReadingExpanded] = useState(false);
   const readingContainer = useRef<HTMLDivElement>(null);
   const readingPanel = useRef<HTMLElement>(null);
@@ -169,15 +172,16 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
         {!embedded && <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="Close assistant"><X className="size-4" /></Button>}
       </header>
       <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => embedded ? window.location.reload() : close()}>
-        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} />}
+        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} request={request} onRequestHandled={onRequestHandled} />}
       </AssistantErrorBoundary>
     </section>}
     {!embedded && !readingExpanded && <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>}
   </div>;
 }
 
-function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false }: {
+function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false, request, onRequestHandled }: {
   mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean;
+  request?: PersonConversationRequest | null; onRequestHandled?: () => void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const context = useCouncilContextFiles();
@@ -309,6 +313,19 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
     </ConversationContent><ConversationScrollButton aria-label="Jump to latest response" /></Conversation>
     <div className="shrink-0 border-t border-line p-2 sm:p-3" data-testid="compact-chat-composer">
+      {request && allowSubjectLens && <div className="mb-2 rounded border border-amber/40 p-3" aria-label="Suggested conversation question">
+        <p className="text-xs font-medium text-amber">From your selected objective</p>
+        <p className="mt-1 break-words text-sm">{request.prompt}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={busy || context.reading} onClick={() => {
+            if (busy || context.readingRef.current) return;
+            mindsetRef.current = "subject"; setMindset("subject"); councilRef.current = false; setCouncilOpen(false);
+            const prompt = request.prompt.slice(0, 2500); onRequestHandled?.(); void sendMessage({ text: prompt });
+          }}>Send suggested question</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={onRequestHandled}>Dismiss</Button>
+        </div>
+        <p className="mt-1 text-[10px] text-fg-muted">Sending starts a normal AI conversation request.</p>
+      </div>}
       <CouncilContextUpload context={context} disabled={busy} />
       <PromptInput className="relative border-line-strong bg-panel-2" onSubmit={({ text }) => {
       const value = text.trim();
