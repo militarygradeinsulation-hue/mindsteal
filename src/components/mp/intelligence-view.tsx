@@ -50,6 +50,9 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
   const zoomBy=(factor:number)=>{if(svg.current&&behavior.current)select(svg.current).call(behavior.current.scaleBy,factor,[size.width/2,size.height/2]);};
   const activate=(node:SceneNode)=>node.kind==="layer"?onLayer(node.layer):onRecord(node.recordId!);
   const {root,nodes}=scene;
+  const selectedNode=nodes.find(n=>n.recordId&&n.recordId===selectedId);
+  const selectedSource=records.find(r=>r.id===selectedId)?.sourceKey;
+  const sharedNodes=selectedNode&&selectedSource?nodes.filter(n=>n.id!==selectedNode.id&&n.recordId&&records.some(r=>r.id===n.recordId&&r.sourceKey===selectedSource)):[];
   return <div className="mp-iv-canvas" ref={box}>
     <div className="mp-iv-canvas-label"><span className="mp-iv-dot"/> {scene.focus?"LAYER DETAIL":"LAYER OVERVIEW"}<small>Saved records • local rendering</small></div>
     <div className="mp-iv-zoom" role="group" aria-label="Scene camera controls">
@@ -64,6 +67,7 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
       <g ref={world}>
         {[1.4,2.1,2.9].map(mult=><circle key={mult} cx={root.x} cy={root.y} r={root.r*mult} fill="none" stroke="#6a4932" strokeOpacity=".25" strokeDasharray="3 8"/>)}
         {nodes.map(n=><line key={"edge:"+n.id} x1={root.x} y1={root.y} x2={n.x} y2={n.y} stroke={n.color} strokeWidth={selectedId===n.recordId?2:1} strokeOpacity={n.kind==="record"&&selectedId===n.recordId?0.85:0.32} strokeDasharray={n.layer==="review"?"4 4":undefined}/>)}
+        {selectedNode&&sharedNodes.map(n=><line key={"shared:"+n.id} x1={selectedNode.x} y1={selectedNode.y} x2={n.x} y2={n.y} stroke="#ffb579" strokeWidth="2" strokeOpacity=".85" strokeDasharray="5 6"/>)}
         <g role={scene.focus?"button":undefined} tabIndex={scene.focus?0:undefined} aria-label={scene.focus?"Return to layer overview":"Profile record overview"} onClick={scene.focus?onOverview:undefined} onKeyDown={e=>{if(scene.focus&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onOverview();}}} className={scene.focus?"mp-iv-node":undefined}>
           <circle cx={root.x} cy={root.y} r={root.r+5} fill="none" stroke="#e59158" strokeOpacity=".6" strokeWidth="1"/>
           <circle cx={root.x} cy={root.y} r={root.r} fill="#1d1713" stroke="#e59158" strokeWidth="1.5"/>
@@ -85,7 +89,7 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
         })}
       </g>
     </svg>
-    <div className="mp-iv-canvas-legend"><span><i/> Layer membership / saved record</span><span><i className="mp-iv-dashed"/> Review item</span><span>Connections do not imply personal relationships.</span></div>
+    <div className="mp-iv-canvas-legend"><span><i/> Layer membership / saved record</span><span><i className="mp-iv-dashed"/> {sharedNodes.length?"Shared saved source":"Review item"}</span><span>Connections do not imply personal relationships.</span></div>
   </div>;
 }
 
@@ -93,6 +97,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
   const scene=useMemo(()=>buildIntelligenceScene(mp,linkedReports),[mp,linkedReports]);
   const [filter,setFilter]=useState<SceneFilter>(defaultSceneFilter);
   const [selectedId,setSelectedId]=useState<string|null>(null),[page,setPage]=useState(0),[fitToken,setFitToken]=useState(0);
+  const inspectorRef=useRef<HTMLElement>(null),centerRef=useRef<HTMLElement>(null);
   const [command,setCommand]=useState(""),[status,setStatus]=useState("Select a layer to explore its records."),[playing,setPlaying]=useState(false);
   const visible=useMemo(()=>filterScene(scene,filter),[scene,filter]);
   const focused=filter.focus?layerRecords(visible,filter.focus):[];
@@ -120,6 +125,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     const index=layerRecords(filterScene(scene,next),record.layer).findIndex(r=>r.id===record.id);
     setPlaying(false);setFilter(next);setPage(Math.max(0,Math.floor(index/SCENE_PAGE_SIZE)));setSelectedId(record.id);
     if(filter.focus!==record.layer)fit();
+    if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)requestAnimationFrame(()=>inspectorRef.current?.scrollIntoView({block:"start",behavior:"auto"}));
   };
   const toggleLayer=(layer:LayerId)=>{
     setFilter(f=>{const layers=f.layers.includes(layer)?f.layers.filter(l=>l!==layer):[...f.layers,layer];return {...f,layers,focus:f.focus&&layers.includes(f.focus)?f.focus:null};});
@@ -147,7 +153,13 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
       case "overview":reset();break;
       case "fit":fit();setStatus("Camera fitted to scene.");break;
       case "year":changeYear(parsed.year);setStatus("Showing records through "+parsed.year+".");break;
-      case "query":setQuery(parsed.query);setStatus("Filtering saved records.");break;
+      case "query":{
+        const next={...filter,query:parsed.query,focus:null};
+        const matches=filterScene(scene,next);
+        const layers=[...new Set(matches.map(r=>r.layer))];
+        setFilter({...next,focus:layers.length===1?layers[0]:null});clearSelection();fit();
+        setStatus(matches.length+" saved record(s) match the search.");break;
+      }
       case "timeline":if(!playing)togglePlayback();break;
       case "meeting":goTo("prep");break;
       case "conversation":goTo("chat","What documented professional work should we discuss?");break;
@@ -190,7 +202,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
         <div className="mp-iv-side-actions"><button type="button" onClick={reset}><RotateCcw size={14}/> Reset view</button><button type="button" onClick={saveView}><Save size={14}/> Save view</button><button type="button" onClick={restoreView}>Restore saved view</button></div>
         <p className="mp-iv-note">Layer totals count saved records, not confidence or personality scores. Views are saved only in this browser tab.</p>
       </aside>
-      <main className="mp-iv-center">
+      <main className="mp-iv-center" ref={centerRef}>
         <div className="mp-iv-scene-toolbar"><div>{layer?<button type="button" onClick={overview}><ArrowLeft size={15}/> Overview</button>:<span className="mp-iv-kicker">PROFESSIONAL RECORD MAP</span>}<strong>{layer?.label??"All enabled layers"}</strong></div>
           <label className="mp-iv-filter"><Search size={14}/><input aria-label="Filter saved records" value={filter.query} onChange={e=>setQuery(e.target.value)} placeholder="Filter records"/>{filter.query&&<button type="button" aria-label="Clear record filter" onClick={()=>setQuery("")}><X size={14}/></button>}</label>
         </div>
@@ -207,10 +219,10 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
           <p className="mp-iv-note">Dates are saved source dates, report upload dates or documented period start years. They do not establish when an event occurred or a role was active.</p>
         </section>
       </main>
-      <aside className="mp-iv-inspector" aria-label="Evidence inspector">
+      <aside className="mp-iv-inspector" aria-label="Evidence inspector" ref={inspectorRef}>
         <div className="mp-iv-section-heading"><Crosshair size={17}/><span>Record inspector</span></div>
         {selected?<div className="mp-iv-selected">
-          <button type="button" onClick={()=>setSelectedId(null)} className="mp-iv-back"><ArrowLeft size={14}/> Layer records</button>
+          <button type="button" onClick={()=>{setSelectedId(null);if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)centerRef.current?.scrollIntoView({block:"start",behavior:"auto"});}} className="mp-iv-back"><ArrowLeft size={14}/> Layer records</button>
           <div className="mp-iv-kicker">{provenanceLabel[selected.provenance]}</div><h3>{selected.title}</h3>
           <p className="mp-iv-record-detail">{selected.detail}</p>
           {selected.dateLabel&&<p className="mp-iv-date">{selected.dateLabel}</p>}
