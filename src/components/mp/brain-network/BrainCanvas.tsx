@@ -1,6 +1,7 @@
 /** Adapted from militarygradeinsulation-hue/Brain/src/components/BrainCanvas.tsx for evidence-scoped Mindprint profiles. */
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
+import { AnatomicalCanvas2D } from './AnatomicalCanvas2D';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { brainWheelDistance } from '@/lib/mindprint/brain-network/brain-wheel';
 import { spreadBrainNodePositions } from '@/lib/mindprint/brain-network/brain-node-spread';
@@ -10,7 +11,7 @@ import {
   generateAnatomicalBrainNetwork,
 } from '@/lib/mindprint/brain-network/brainGeometry';
 
-interface BrainCanvasProps {
+export interface BrainCanvasProps {
   profile: MindprintProfile;
   selectedNode: MindprintNode | null;
   onSelectNode: (node: MindprintNode | null) => void;
@@ -104,7 +105,7 @@ function sampleStencilHeatmapColor(
   );
 }
 
-export const BrainCanvas: React.FC<BrainCanvasProps> = ({
+const WebGLBrainCanvas: React.FC<BrainCanvasProps & {onGraphicsFailure:()=>void}> = ({
   profile,
   selectedNode,
   onSelectNode,
@@ -117,6 +118,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   presentation = false,
   fitViewport = false,
   reducedMotion = false,
+  onGraphicsFailure,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const interactionSurfaceRef = useRef<HTMLDivElement>(null);
@@ -273,19 +275,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
-    const isSoftwareGl = (() => {
-      try {
-        const gl = document.createElement('canvas').getContext('webgl2');
-        if (!gl) return true;
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param));
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return true;
-      }
-    })();
 
     const scene = new THREE.Scene();
     sceneRef.current = scene;
@@ -300,13 +289,37 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
     camera.position.set(-0.25, 0.15, initialDistance);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({
-      alpha: presentation,
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    // Try the actual renderer directly. Do not allocate temporary WebGL
+    // contexts: Safari and mobile GPUs impose tight context/memory limits.
+    const compact = window.matchMedia('(max-width: 900px)').matches;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        alpha: presentation,
+        antialias: !compact,
+        powerPreference: 'default',
+      });
+    } catch {
+      onGraphicsFailure();
+      return;
+    }
+    const gl = renderer.getContext();
+    let isSoftwareGl = false;
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      isSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    } catch { /* Rendering is already available. */ }
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, compact || presentation ? 1.5 : 2));
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, presentation ? 1.5 : 2));
+    let graphicsLost = false;
+    const contextLost = (event: Event) => {
+      event.preventDefault();
+      if (graphicsLost) return;
+      graphicsLost = true;
+      onGraphicsFailure();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', contextLost);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
@@ -487,8 +500,10 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         posAttr.needsUpdate = true;
       }
 
+      if(graphicsLost)return;
       controls.update();
-      renderer.render(scene, camera);
+      try { renderer.render(scene, camera); }
+      catch { graphicsLost=true; onGraphicsFailure(); return; }
 
       // Update projected 2D coordinates for Mindprint node labels
       labelFrameCounter++;
@@ -557,6 +572,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       containerSizeObserver?.disconnect();
       window.removeEventListener('resize', handleResize);
       wheelSurface?.removeEventListener('wheel', handleSceneWheel, true);
+      renderer.domElement.removeEventListener('webglcontextlost', contextLost);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
@@ -569,6 +585,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
         else mesh.material?.dispose();
       });
       renderer.dispose();
+      renderer.forceContextLoss();
       if (container) {
         container.innerHTML = '';
       }
@@ -1131,7 +1148,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
   const isLight = visualStyle === 'light-stencil';
 
   return (
-    <div ref={interactionSurfaceRef} className="relative w-full h-full overflow-hidden overscroll-contain select-none">
+    <div ref={interactionSurfaceRef} data-brain-engine="anatomical-webgl" aria-label="Original anatomical wireframe brain" className="relative w-full h-full overflow-hidden overscroll-contain select-none">
       {/* Dedicated WebGL Mount Container */}
       <div
         ref={containerRef}
@@ -1459,4 +1476,22 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       )}
     </div>
   );
+};
+
+
+class AnatomicalGraphicsBoundary extends React.Component<{children:React.ReactNode;onFailure:()=>void},{failed:boolean}> {
+  override state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  override componentDidCatch(){this.props.onFailure();}
+  override render(){return this.state.failed?null:this.props.children;}
+}
+
+/** Preserve the original anatomical visualization on every graphics path.
+ * A lost/unsupported WebGL context changes the rendering engine only;
+ * it never replaces the brain with the evidence-map visualization. */
+export const BrainCanvas: React.FC<BrainCanvasProps> = (props) => {
+  const [software,setSoftware]=useState(false);
+  return software?<AnatomicalCanvas2D {...props}/>:<AnatomicalGraphicsBoundary onFailure={()=>setSoftware(true)}>
+    <WebGLBrainCanvas {...props} onGraphicsFailure={()=>setSoftware(true)}/>
+  </AnatomicalGraphicsBoundary>;
 };
