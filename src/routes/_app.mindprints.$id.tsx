@@ -30,7 +30,7 @@ import { optionalRequestedResearch } from "@/lib/mindprint/requested-research";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson, researchRequestedPublicTopic } from "@/lib/mindprint/autofill.functions";
 import { mergeCompetitiveLandscape } from "@/lib/mindprint/competitor-merge";
-import { getState, audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { getState, audit, setState, uid, useStore, saveResumeDraft } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
 import { hasReportValue } from "@/lib/mindprint/facts-only";
@@ -307,7 +307,7 @@ function Profile() {
               <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest}
                 onAsk={prompt=>executeIntentAction("chat",prompt)}
                 onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
-              <ProfileTools readContext={getState} key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} />
+              <ProfileTools readContext={getState} key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} saveResume={saveResumeDraft} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>

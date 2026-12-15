@@ -62,6 +62,7 @@ export function publicSharePerson(person: Mindprint): Mindprint {
     stakeholderRoleSource: undefined,
     decisionCases: [],
     predictionOutcomes: [],
+    resumeDraft: undefined,
     requestedResearch: undefined,
     competitiveLandscape: undefined,
     researchGraph: person.researchGraph && publicFacts.length ? { ...person.researchGraph, facts: publicFacts, pages: new Set(publicFacts.map(f => canonicalSourceUrl(f.sourceUrl))).size } : undefined,

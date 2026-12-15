@@ -344,3 +344,80 @@
   font-size: 12.5px;
   line-height: 1.45;
 }
+.mp-tools-dialog button.mp-resume-create {
+  border-color: #e0a15e;
+  background: linear-gradient(135deg, #5a3a1d, #3b2a1c);
+  color: #ffe2bd;
+  font-weight: 600;
+}
+.mp-tools-dialog button.mp-resume-create:disabled {
+  opacity: 0.7;
+}
+.mp-resume-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #9fd6ff;
+}
+.mp-resume-error {
+  color: #ffb4b4;
+}
+.mp-resume-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  white-space: normal;
+}
+.mp-resume-empty h3 {
+  margin: 0;
+  font-size: 22px;
+  border: 0;
+}
+.mp-resume-empty p {
+  margin: 0;
+  max-width: 52ch;
+  color: #34465a;
+}
+.mp-tools-dialog .mp-resume-empty button.mp-resume-create {
+  font-size: 15px;
+  padding: 12px 18px;
+}
+.mp-tools-dialog .mp-resume-empty button.mp-resume-link {
+  border: 0;
+  background: none;
+  color: #1a5b86;
+  padding: 0;
+  text-decoration: underline;
+}
+.mp-resume-paper {
+  white-space: normal;
+  cursor: text;
+}
+.mp-resume-paper h2 {
+  margin: 0;
+  font-size: 26px;
+  color: #10202e;
+}
+.mp-resume-paper h3 {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+.mp-resume-paper p {
+  margin: 0;
+}
+.mp-resume-paper .mp-resume-role {
+  font-weight: 700;
+  margin-top: 8px;
+}
+.mp-resume-paper .mp-resume-bullet {
+  padding-left: 16px;
+  text-indent: -11px;
+}
+.mp-resume-paper .mp-resume-bullet::before {
+  content: "• ";
+}
+.mp-resume-gap {
+  height: 6px;
+}
