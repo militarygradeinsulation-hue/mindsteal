@@ -112,7 +112,10 @@ export function canonicalSourceUrl(value: string): string {
   if (slug) return "linkedin:" + slug;
   try {
     const u = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
-    return (u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "")).toLowerCase();
+    u.hash = "";
+    for (const key of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(key)) u.searchParams.delete(key);
+    u.searchParams.sort();
+    return u.hostname.toLowerCase().replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search;
   } catch { return raw.toLowerCase(); }
 }
 
