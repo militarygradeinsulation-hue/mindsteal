@@ -144,6 +144,51 @@ export function matchRoleSpan(text: string, spans: readonly RoleSpan[], title = 
   return { spans: top, conflict: starts.size > 1 };
 }
 
+
+/** Find the date range of the role that actually contains a saved responsibility.
+ * A common source alone is NOT enough: the exact excerpt must occur inside
+ * the corresponding role block, or explicitly name an unambiguous role. */
+export function roleContextFor(doc:SourceDocument, excerpt:string, spans:readonly RoleSpan[]):RoleSpan[] {
+  const norm=(s:string)=>normalizedText(s.replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/[*_#]/g,"")).replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const q=norm(excerpt);
+  if(q.length<18||q.split(" ").length<4)return [];
+  const own=spans.filter(s=>s.sourceKey==="saved:"+doc.id&&!s.education);
+  if(!own.length)return [];
+  const lines=doc.text.slice(0,180000).split(/\r?\n/);
+  const clean=lines.map(norm);
+  const results:RoleSpan[]=[];
+  const roleAt=(i:number)=>{
+    const line=lines[i];
+    const dates=statedSpan(line);
+    if(!dates)return [];
+    return own.filter(s=>s.start===dates.start&&s.end===dates.end&&!!s.open===!!dates.open&&clean[i].includes(norm(s.title)));
+  };
+  // A subsequent heading, dated role, or date-bearing title ends the block.
+  const barrier=(i:number)=>/^\s*#{1,6}\s/.test(lines[i])||roleAt(i).length>0||
+    (/^\s*[-*]?\s*(?:19|20)\d{2}-\d{2}\s*[-–—]/.test(lines[i])&&!!statedSpan(lines[i]))||
+    /^\s*(?:education|skills|certifications|activity|volunteering|recommendations|contact details|employment history|experience)\s*:?\s*$/i.test(lines[i]);
+  for(let i=0;i<lines.length;i++){
+    // Permit a wrapped bullet; never match a passage merely by common words.
+    const combined=clean.slice(i,i+3).join(" ");
+    if(!clean[i]||!combined.includes(q)||!q.startsWith(clean[i].split(" ").slice(0,Math.min(3,clean[i].split(" ").length)).join(" "))&&!clean[i].includes(q))continue;
+    for(let j=i;j>=Math.max(0,i-100);j--){
+      const hits=roleAt(j);
+      if(hits.length){results.push(...hits);break;}
+      if(j!==i&&barrier(j))break;
+    }
+  }
+  // Some extracts preserve a role prefix but omit the heading and dates.
+  // It can be matched only against a unique role period in this same capture.
+  if(!results.length&&clean.join(" ").includes(q)){
+    const prefix=excerpt.split(/[:|·]/)[0].trim();
+    if(prefix.length<100&&prefix!==excerpt){
+      const exact=own.filter(s=>norm(s.title)===norm(prefix));
+      if(exact.length)results.push(...exact);
+    }
+  }
+  return [...new Map(results.map(s=>[norm(s.title)+"|"+norm(s.org)+"|"+s.start+"|"+(s.end??"")+"|"+!!s.open,s])).values()];
+}
+
 export type Published = { date: string; quote: string };
 const DAY_LINE = new RegExp("^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\\s+)?" + MONTH + "\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+" + YEAR + "$", "i");
 const LABELLED = new RegExp("^(?:published|posted|updated|date)\\s*:?\\s*(?:" + MONTH + "\\.?\\s+(\\d{1,2}),?\\s+" + YEAR + "|" + YEAR + "-(\\d{2})-(\\d{2}))", "i");

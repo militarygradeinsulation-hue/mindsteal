@@ -1,13 +1,13 @@
 import type { Moment } from "./life-trail";
 import type { Mindprint } from "./types";
 import { canonicalSourceUrl,isIdentityBoundSource,normalizedText } from "./facts-only";
-import { statedSpan,roleSpans,matchRoleSpan,publishedDate,datingSources,dayLabel,monthLabel,withScheme } from "./trail-dating";
+import { statedSpan,roleSpans,matchRoleSpan,roleContextFor,publishedDate,datingSources,dayLabel,monthLabel,withScheme } from "./trail-dating";
 
 export type DateAnchor={year:string;sourceKey:string;sourceName:string;url?:string;quote:string};
 /** stated: a range written in the record itself. role-match: a dated role line
  * in another saved record names the same title and organization. said-on: the
  * page's own publication date, which dates the statement, not the event. */
-export type DateResolution={kind:"source-linked"|"corroborated"|"conflict"|"unresolved"|"stated"|"role-match"|"said-on";year?:string;start?:string;end?:string;open?:boolean;saidOn?:string;anchors:DateAnchor[];reason:string;next?:string};
+export type DateResolution={kind:"source-linked"|"corroborated"|"conflict"|"unresolved"|"stated"|"role-match"|"role-context"|"said-on";recordedOn?:string;year?:string;start?:string;end?:string;open?:boolean;saidOn?:string;anchors:DateAnchor[];reason:string;next?:string};
 const yearPattern=/(?:19|20)\d{2}/;
 const action=/\b(?:joined|founded|started|launched|decided|chose|changed|built|left|completed|opened|moved|became|graduated|accepted|created|switched|closed|sold|led|began|expanded|returned|introduced|established|served|worked|appointed|promoted|hired|managed)\b/i;
 const unsafe=/\b(?:will|would|could|might|may|never|not|plans? to|expected|projected|target|goal|before|after|until|by|since|if|next)\b/i;
@@ -63,7 +63,7 @@ export function reconstructEventDates(mp:Mindprint,rows:Moment[]):Map<string,Dat
     if(p){const doc=pages.get(r.sourceKey!)!;out.set(r.id,{kind:"said-on",year:p.date.slice(0,4),saidOn:p.date,anchors:[{year:p.date.slice(0,4),sourceKey:r.sourceKey!,sourceName:doc.name,url:withScheme(doc.url),quote:p.quote}],reason:"The page states it was published "+dayLabel(p.date)+". This is the date of the appearance."});continue;}
     const own=statedSpan(r.detail);
     if(own){const doc=r.sourceKey?pages.get(r.sourceKey):undefined;out.set(r.id,{kind:"stated",year:own.start.slice(0,4),start:own.start,end:own.end,open:own.open,anchors:[{year:own.start.slice(0,4),sourceKey:r.sourceKey??"",sourceName:r.source,url:withScheme(doc?.url??r.url),quote:own.quote}],reason:"The record itself states "+own.label+"."});continue;}
-    if(r.kind!=="Life event"){
+    if(r.kind==="Career"||r.kind==="Education"){
       const hit=matchRoleSpan(r.title+" "+r.detail,spans,r.title);
       if(hit.spans.length){
         const anchors=hit.spans.map(h=>({year:h.start.slice(0,4),sourceKey:h.sourceKey,sourceName:h.sourceName,url:h.url,quote:h.quote}));
@@ -83,19 +83,35 @@ export function reconstructEventDates(mp:Mindprint,rows:Moment[]):Map<string,Dat
     if(years.length>1)out.set(r.id,{kind:"conflict",anchors,reason:"Matching event statements contain conflicting years. Review the cited passages before placing this event."});
     else if(years.length===1)out.set(r.id,{kind:origins.size>=2?"corroborated":"source-linked",year:years[0],anchors,reason:origins.size>=2?"Matching event wording and year appear in multiple distinct saved sources. Source independence is not established.":"One saved source explicitly dates the matching event. Confirm this placement; no capture timestamp was used."});
     else{
-      const p=pub(r.sourceKey);const doc=r.sourceKey?pages.get(r.sourceKey):undefined;
-      if(p&&doc)out.set(r.id,{kind:"said-on",year:p.date.slice(0,4),saidOn:p.date,anchors:[{year:p.date.slice(0,4),sourceKey:r.sourceKey!,sourceName:doc.name,url:withScheme(doc.url),quote:p.quote}],reason:"Placed on the date this page was published ("+dayLabel(p.date)+"). That dates when it was said, not when the event happened.",next:"When did this happen? A dated account would move it to its event date."});
-      else out.set(r.id,{kind:"unresolved",anchors:[],reason:"No saved passage explicitly dates this exact event. Ask for its date or a dated account.",next:"When did “"+r.title+"” happen, and what record shows it?"});
+      {
+        const contextDoc=r.sourceKey?pages.get(r.sourceKey):undefined;
+        const contexts=(r.kind==="Work"||r.kind==="Decision")?Array.from(pages.values()).flatMap(doc=>roleContextFor(doc,r.detail,spans)):[];
+        if(contexts.length){
+          const contextAnchors=contexts.map(h=>({year:h.start.slice(0,4),sourceKey:h.sourceKey,sourceName:h.sourceName,url:h.url,quote:h.quote}));
+          const periods=new Set(contexts.map(h=>h.start+"|"+(h.end??"")+"|"+!!h.open));
+          if(periods.size!==1){
+            out.set(r.id,{kind:"conflict",anchors:contextAnchors,reason:"The same responsibility appears under different dated role periods. No single period can be established.",next:"Which role period applies to this record?"});continue;
+          }
+          const h=contexts[0];
+          out.set(r.id,{kind:"role-context",year:h.start.slice(0,4),start:h.start,end:h.end,open:h.open,anchors:contextAnchors,reason:"The matching saved passage is listed under the dated role "+h.title+" at "+h.org+". Its likely context is "+h.label+". The precise date of the activity is not stated.",next:"Confirm the activity date if a more precise placement is needed."});continue;
+        }
+        const p=pub(r.sourceKey);const doc=contextDoc;
+        if(p&&doc){out.set(r.id,{kind:"said-on",year:p.date.slice(0,4),saidOn:p.date,anchors:[{year:p.date.slice(0,4),sourceKey:r.sourceKey!,sourceName:doc.name,url:withScheme(doc.url),quote:p.quote}],reason:"Placed on the date this page was published ("+dayLabel(p.date)+"). That dates when it was said, not when the event happened.",next:"When did this happen? A dated account would move it to its event date."});continue;}
+        const capture=contextDoc?.date?.slice(0,10);
+        const recordedOn=capture&&/^\d{4}-\d{2}-\d{2}$/.test(capture)&&Number.isFinite(Date.parse(capture))?capture:undefined;
+        out.set(r.id,{kind:"unresolved",recordedOn,anchors:[],reason:recordedOn?"Saved source captured "+dayLabel(recordedOn)+". The event date is not established; the capture date is not used as an event date.":"No saved passage establishes an event date.",next:"When did “"+r.title+"” happen, and what record shows it?"});
+      }
     }
   }
   return out;
 }
 export function chartDate(m:Moment|undefined):string{const d=m?.dateResolution;return m?.date||(d&&d.kind!=="conflict"?d.saidOn||d.start||d.year:"")||"";}
 const spanLabel=(d:DateResolution)=>d.start?monthLabel(d.start)+(d.open?" – present":d.end&&d.end!==d.start?" – "+monthLabel(d.end):""):d.year??"";
-export const methodLabel:Record<DateResolution["kind"],string>={"source-linked":"source-linked",corroborated:"corroborated","stated":"stated in record","role-match":"matched dated role","said-on":"date said",conflict:"conflicting dates",unresolved:"needs a date"};
+export const methodLabel:Record<DateResolution["kind"],string>={"source-linked":"source-linked",corroborated:"corroborated","stated":"stated in record","role-match":"matched dated role","role-context":"estimated role period","said-on":"date said",conflict:"conflicting dates",unresolved:"needs a date"};
 export function dateLabel(m:Moment):string{
   if(m.period||m.date)return m.period||m.date;
   const d=m.dateResolution;
-  if(!d?.year||d.kind==="conflict")return "Undated";
+  if(d?.kind==="conflict")return "Conflicting dates";
+  if(!d?.year)return d?.recordedOn?"Recorded "+dayLabel(d.recordedOn)+" (event date unconfirmed)":"Date not established";
   return d.kind==="said-on"?(m.id.startsWith("appearance_")?"Published ":"Said ")+dayLabel(d.saidOn!):spanLabel(d)+" ("+methodLabel[d.kind]+")";
 }
