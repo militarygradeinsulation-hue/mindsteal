@@ -31,6 +31,7 @@ import {
   type TrailNote,
 } from "@/lib/mindprint/trail-notes";
 import { TrailScene } from "./trail-scene";
+import { INITIAL_BRAIN_POSE } from "./evidence-brain";
 import { TrailTimeline } from "./trail-timeline";
 import { eventBranches, savedEventSource } from "@/lib/mindprint/trail-branches";
 import "./life-trail.css";
@@ -96,6 +97,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
   const [query, search] = useState("");
   const [kind, setKind] = useState<TrailKind | null>(null);
   const [mode, setMode] = useState<"Timeline" | "Brain" | "Terrain" | "Rehearse">("Timeline");
+  const [spatialPose,setSpatialPose]=useState(INITIAL_BRAIN_POSE);
   const [lens, highlight] = useState<TrailLens>("All");
   const [pinId, pin] = useState("");
   const [play, setPlay] = useState(false);
@@ -405,6 +407,9 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                 stop={stop}
                 branches={branches}
                 onBranch={reveal}
+                pose={spatialPose}
+                setPose={setSpatialPose}
+                onInspect={focusDetail}
                 rehearsal={mode==="Rehearse"?{questions,cue,onCue:setCue}:undefined}
               />}
               <div className="lt-player">
