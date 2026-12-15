@@ -17,7 +17,10 @@ describe("Scan runtime reliability", () => {
     expect(autofill).toContain("skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch");
     expect(autofill).toContain('return concise("source_only")');
     expect(autofill).toContain("if (options.skipCompetitors) return result");
-    expect(autofill).toContain("options.quickResearch ? 4 : 12");
+    expect(autofill).toContain("options.quickResearch ? 6 : 23");
+    expect(autofill).toContain("budget: options.quickResearch ? 8 : 20");
+    expect(autofill).toContain("publicResearchSearchConfigured(ring) || keylessEnabled");
+    expect(autofill).toContain('doc.attribution !== "exact_linkedin"');
   });
 
   it("never waits on a separate competitor or headshot request when saving a Mindprint", () => {

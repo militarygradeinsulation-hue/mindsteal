@@ -24,6 +24,16 @@ describe("structured profile evidence recovery", () => {
     expect(passages.some(p => p.includes("became the sole owner"))).toBe(true);
     expect(passages.some(p => p.includes("Architecture workshops"))).toBe(false);
   });
+  it("recovers ordinary work duties without treating provider metadata as behavior", () => {
+    const text = "# Example Assistant\n## About\nI maintain project documentation and schedule meetings across departments.\n## Employment History\n### Example Engineering\n- **Description**: Prepare briefing materials for executive meetings.\n- Coordinate logistics for conferences and company events.\n- Maintain shared calendars and track purchase requests.\n- **Website**: https://example.org\n- **Industry**: Engineering services\n## Contact details\nPrivate contact fields.";
+    const expected = ["I maintain project documentation and schedule meetings across departments.", "Prepare briefing materials for executive meetings.", "Coordinate logistics for conferences and company events.", "Maintain shared calendars and track purchase requests."];
+    const source = {...src, text};
+    const recovered = withRecoveredEvidence({...mp, sources:[source], evidence:[]});
+    expect(structuredProfessionalPassages(text)).toEqual(expected);
+    expect(recovered.evidence.map(e=>e.rawExcerpt)).toEqual(expected);
+    expect(recovered.evidence.every(e=>e.signals.includes("fact.professional"))).toBe(true);
+  });
+
   it("recovers a previously empty report without assigning behavior to a compiled profile", () => {
     const recovered = withRecoveredEvidence(mp);
     expect(recovered.evidence.length).toBeGreaterThanOrEqual(5);

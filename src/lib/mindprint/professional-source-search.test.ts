@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const provider = vi.hoisted(() => ({ search: vi.fn(), available: vi.fn() }));
+const provider = vi.hoisted(() => ({ search: vi.fn(), available: vi.fn(), free: vi.fn() }));
+vi.mock("./free-search-lanes.server", () => ({ freeDiscovery: provider.free }));
 vi.mock("./public-research-provider.server", () => ({
   searchPublicResearch: provider.search, publicResearchSearchAvailable: provider.available,
 }));
@@ -12,8 +13,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   provider.available.mockReturnValue(true);
   provider.search.mockResolvedValue([]);
+  provider.free.mockResolvedValue([]);
+  vi.stubEnv("MINDPRINT_FREE_LANES", "off");
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("Firecrawl and Lovable professional discovery", () => {
   it("searches the exact LinkedIn URL, profile handle, posts, backlinks and handle footprint", () => {
@@ -57,6 +60,65 @@ describe("Firecrawl and Lovable professional discovery", () => {
     expect(queries.some(query => query.includes("news press release announcement media"))).toBe(true);
     expect(queries.some(query => query.includes("newsletter blog essay personal website"))).toBe(true);
     expect(discoveryQueries("Profile holder", "Example Works")).toEqual([]);
+  });
+
+  it("uses the first four lanes for independent types of professional evidence", () => {
+    const first = discoveryQueries("Jane Breadth", "Example Works").slice(0, 4);
+    expect(first[0]).toContain("interview");
+    expect(first[1]).toContain("article publication author");
+    expect(first[2]).toContain("professional experience");
+    expect(first[3]).toContain("education university");
+  });
+
+  it("caches successful keyless searches without hiding a restored paid provider", async () => {
+    vi.stubEnv("MINDPRINT_FREE_LANES", "on");
+    const free = { url: "https://example.org/keyless-jane", title: "Jane Keyless interview" };
+    provider.free.mockResolvedValue([free]);
+    provider.available.mockReturnValue(false);
+    const first = await discoverProfessionalSources("Jane Keyless", "Example Works", state());
+    expect(first).toMatchObject({ hits: [free], requests: 0, provider: "none" });
+    const cached = await discoverProfessionalSources("Jane Keyless", "Example Works", state());
+    expect(cached.hits).toEqual(first.hits);
+    expect(provider.free).toHaveBeenCalledTimes(1);
+    provider.available.mockReturnValue(true);
+    provider.search.mockResolvedValue([{ url: "https://example.org/paid-jane", title: "Jane Keyless article" }]);
+    const restored = await discoverProfessionalSources("Jane Keyless", "Example Works", state());
+    expect(restored.requests).toBe(23);
+    expect(restored.hits).toHaveLength(2);
+    await discoverProfessionalSources("Jane Keyless", "Example Works", state());
+    expect(provider.free).toHaveBeenCalledTimes(2);
+    expect(provider.search).toHaveBeenCalledTimes(23);
+  });
+
+  it("uses title disambiguation within the quick scan budget when employer is missing", async () => {
+    await discoverProfessionalSources("Jane Role", "", state(), "Operations Director", 4);
+    expect(provider.search.mock.calls[0][0]).toBe('"Jane Role" "Operations Director"');
+    expect(provider.search).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not cache a paid-provider outage as a successful discovery result", async () => {
+    vi.stubEnv("MINDPRINT_FREE_LANES", "on");
+    provider.free.mockResolvedValue([{ url: "https://example.org/keyless-outage" }]);
+    const first = await discoverProfessionalSources("Jane Outage", "Example Works", state(), "", 4);
+    expect(first.hits).toHaveLength(1);
+    provider.search.mockResolvedValue([{ url: "https://example.org/paid-restored" }]);
+    const second = await discoverProfessionalSources("Jane Outage", "Example Works", state(), "", 4);
+    expect(second.hits).toHaveLength(2);
+    expect(second.requests).toBe(4);
+  });
+
+  it("reserves candidate slots for independent keyless sources in a large paid result set", async () => {
+    vi.stubEnv("MINDPRINT_FREE_LANES", "on");
+    const free = { url: "https://example.org/keyless-candidate", title: "Jane Mixed podcast" };
+    provider.free.mockResolvedValue([free]);
+    let round = 0;
+    provider.search.mockImplementation(async () => {
+      const lane = round++;
+      return Array.from({ length: 10 }, (_, i) => ({ url: `https://example.org/mixed/${lane}/${i}` }));
+    });
+    const result = await discoverProfessionalSources("Jane Mixed", "Example Works", state());
+    expect(result.hits).toHaveLength(131);
+    expect(result.hits).toContainEqual(expect.objectContaining(free));
   });
 
   it("uses the shared scan state for every query with at most four concurrent requests", async () => {

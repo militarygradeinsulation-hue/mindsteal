@@ -6,7 +6,7 @@ import {
 import { freeDiscovery } from "./free-search-lanes.server";
 
 /** Keyless lanes run beside paid search. Off in unit tests (they mock fetch) or by env. */
-const freeLanesEnabled = () => process.env.NODE_ENV !== "test" && process.env.MINDPRINT_FREE_LANES !== "off";
+const freeLanesEnabled = () => process.env.MINDPRINT_FREE_LANES !== "off" && (process.env.NODE_ENV !== "test" || process.env.MINDPRINT_FREE_LANES === "on");
 
 /** Discovery is not evidence. Only later content retrieval and independent
  * identity corroboration may promote a search result into a Mindprint. */
@@ -16,36 +16,31 @@ export function discoveryQueries(name: string, company: string): string[] {
   const person = '"' + clean(name) + '"';
   const org = company && !/not provided|unknown/i.test(company) ? ' "' + clean(company) + '"' : "";
   return [
-    // Prioritize independently readable evidence before narrow biography lanes.
+    // A quick scan has only four lanes. Prioritize readable speech, authored
+    // work, career and education before spending the allowance on variants.
     person + org + " (interview OR podcast OR biography OR article) -site:linkedin.com",
-    person + org + " biography profile leadership team",
-    person + org + " professional career company",
+    person + org + " article publication author project",
     person + org + " professional experience employment work history",
     person + org + " education university school degree alumni",
-    person + " school university alumni career background",
-    person + " nonprofit board advisor leadership projects",
-
-    // First-person and long-form communication.
+    person + org + " biography profile leadership team",
     person + org + " interview podcast speaking",
-    person + org + " article publication author project",
+    person + org + " newsletter blog essay personal website",
+    person + " news interview press company history",
+    person + org + " site:linkedin.com/posts",
+    person + org + " (site:youtube.com OR site:instagram.com OR site:x.com OR site:twitter.com)",
+    person + org + " (site:medium.com OR site:substack.com)",
+    person + org + " (site:podcasts.apple.com OR site:open.spotify.com OR site:podchaser.com)",
     person + " published articles essays writing research",
     person + " speaking conferences podcasts transcript",
     person + org + " authored interview transcript podcast episode",
-    person + org + " newsletter blog essay personal website",
-
-    // News, public appearances, books, products and training.
-    person + " news interview press company history",
+    person + org + " professional career company",
+    person + " school university alumni career background",
+    person + " nonprofit board advisor leadership projects",
     person + org + " news press release announcement media",
     person + " books publications lectures presentations",
     person + org + " conference event speaker keynote webinar panel",
     person + org + " training course workshop store product book",
-
-    // Explicit platform lanes retained from the richer legacy Mindprint search.
-    person + org + " site:linkedin.com/posts",
-    person + org + " (site:youtube.com OR site:instagram.com OR site:x.com OR site:twitter.com)",
     person + org + " (site:tiktok.com OR site:github.com)",
-    person + org + " (site:medium.com OR site:substack.com)",
-    person + org + " (site:podcasts.apple.com OR site:open.spotify.com OR site:podchaser.com)",
   ];
 }
 
@@ -128,18 +123,27 @@ export async function discoverLinkedInFootprint(
 export async function discoverProfessionalSources(
   name: string, company: string, state: PublicResearchProviderState, title = "", maxQueries = 100,
 ): Promise<{ hits: PublicResearchHit[]; requests: number; provider: "firecrawl" | "none" }> {
-  const queries = [...discoveryQueries(name, company), ...titleQueries(name, company, title)]
+  const general = discoveryQueries(name, company);
+  const titleLanes = titleQueries(name, company, title);
+  // Title disambiguation must occur before the initial-pass cap, not after all 23 lanes.
+  const queries = [ ...titleLanes.slice(0, 1), ...general.slice(0, 4), ...titleLanes.slice(1), ...general.slice(4) ]
     .slice(0, Math.max(1, maxQueries));
-  const freePromise = freeLanesEnabled() && usableProfessionalName(name) ? freeDiscovery(name, company).catch(() => []) : Promise.resolve([]);
-  if (!queries.length || !publicResearchSearchAvailable(state)) {
-    // No paid search: keyless lanes still find podcasts, social, code and filings.
-    const free = (await freePromise).map(safeHit).filter((h): h is PublicResearchHit => !!h);
-    return { hits: free, requests: 0, provider: "none" };
-  }
-  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim() + "|" + maxQueries;
+  if (!queries.length) return { hits: [], requests: 0, provider: "none" };
+  const paidAvailable = publicResearchSearchAvailable(state);
+  const freeEnabled = freeLanesEnabled();
+  const cacheKey = name.toLowerCase().trim() + "|" + company.toLowerCase().trim() + "|" + title.toLowerCase().trim() + "|" + maxQueries + "|" + paidAvailable + "|" + freeEnabled;
   const saved = cache.get(cacheKey);
   if (saved && Date.now() - saved.time < 15 * 60 * 1000) {
-    return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: "firecrawl" };
+    return { hits: saved.hits.map(hit => ({ ...hit })), requests: 0, provider: paidAvailable ? "firecrawl" : "none" };
+  }
+  // Start network requests only after a cache miss. Keep free-only results
+  // separate so a later scan with working paid search can expand coverage.
+  const freePromise = freeEnabled ? freeDiscovery(name, company).catch(() => []) : Promise.resolve([]);
+  if (!paidAvailable) {
+    const free = (await freePromise).map(safeHit).filter((h): h is PublicResearchHit => !!h);
+    if (free.length) cache.set(cacheKey, { time: Date.now(), hits: free.map(hit => ({ ...hit })) });
+    if (cache.size > 100) cache.delete(cache.keys().next().value!);
+    return { hits: free, requests: 0, provider: "none" };
   }
 
   const rounds: PublicResearchHit[][] = new Array(queries.length);
@@ -159,15 +163,25 @@ export async function discoverProfessionalSources(
 
   const found = new Map<string, PublicResearchHit>();
   const free = await freePromise;
-  for (const hit of [...rounds.flatMap(hits => hits ?? []), ...free]) {
-    const safe = safeHit(hit);
-    if (!safe) continue;
-    const previous = found.get(safe.url);
-    if (!previous || (safe.markdown?.length ?? 0) > (previous.markdown?.length ?? 0)) found.set(safe.url, safe);
+  const paidUrls = new Set<string>();
+  const freeUrls = new Set<string>();
+  for (const [rows, urls] of [[rounds.flatMap(hits => hits ?? []), paidUrls], [free, freeUrls]] as const) {
+    for (const hit of rows) {
+      const safe = safeHit(hit);
+      if (!safe) continue;
+      urls.add(safe.url);
+      const previous = found.get(safe.url);
+      if (!previous || (safe.markdown?.length ?? 0) > (previous.markdown?.length ?? 0)) found.set(safe.url, safe);
+    }
   }
-  const hits = [...found.values()].slice(0, 130 + Math.min(30, free.length));
+  // Preserve independent keyless candidates even if paid lanes already return
+  // more than 130 URLs. Deduplication still retains the richest saved body.
+  const selected = [...paidUrls].slice(0, 130);
+  const selectedSet = new Set(selected);
+  selected.push(...[...freeUrls].filter(url => !selectedSet.has(url)).slice(0, Math.max(30, 130 - selected.length)));
+  const hits = selected.map(url => found.get(url)!);
   // Do not turn an upstream outage or empty response into a cached blank scan.
-  if (hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
+  if (paidUrls.size && hits.length) cache.set(cacheKey, { time: Date.now(), hits: hits.map(hit => ({ ...hit })) });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
   return { hits, requests, provider: "firecrawl" };
 }

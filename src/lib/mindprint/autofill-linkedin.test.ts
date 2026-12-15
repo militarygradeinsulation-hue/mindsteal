@@ -86,10 +86,22 @@ describe("LinkedIn enrichment regression", () => {
     vi.stubEnv("AETHERIS_CRAWL_API_KEY", "removed-crawler-key");
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Firecrawl or Lovable");
+    expect(result.error).toContain("Public discovery is disabled");
     expect(result.researchStats).toMatchObject({ extractorConfigured: false, attempted: 0, queries: 0 });
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses keyless discovery when paid credentials are absent", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "");
+    vi.stubEnv("MINDPRINT_FREE_LANES", "on");
+    const sourceUrl = "https://example.org/team/jane-example";
+    vi.mocked(discoverProfessionalSources).mockResolvedValueOnce({ hits: [{ url: sourceUrl, title: "Jane Example - Example Company", markdown: "Jane Example works at Example Company. " + "She coordinates operations and maintains project documentation. ".repeat(12) }], requests: 0, provider: "none" });
+    const result = await runPublicSourceEnrichment("", { name: "Jane Example", company: "Example Company" });
+    expect(result.ok).toBe(true);
+    expect(result.sources.some(source => source.url === sourceUrl)).toBe(true);
+    expect(discoverProfessionalSources).toHaveBeenCalled();
+    expect(result.researchStats?.extractorConfigured).toBe(true);
   });
 
   it("reuses the allowed provider's exact-profile photo without another scrape", async () => {

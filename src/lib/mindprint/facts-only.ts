@@ -57,7 +57,7 @@ export function professionalPassageLabel(text: string): string | null {
   if (!isSubstantivePassage(text) || /\b(?:world-class|our jam|celebrated for)\b/i.test(text)) return null;
   if (/\b(?:roi|return on investment|client.s dollar|cost savings|project delivery|performance targets|budget)\b/i.test(text)) return "Client value and project delivery";
   if (/\b(?:sole owner|became an owner|became the owner|founded|started (?:her|his|their|my|our|the) first|founding principal|joined|grown the firm|under construction|certified as)\b/i.test(text)) return "Business development and ownership";
-  if (/\b(?:managed|coordinat\w*|responsible for|project development|construction administration|oversees?|implemented|established)\b/i.test(text)) return "Documented work and responsibilities";
+  if (/\b(?:manag(?:e[sd]?|ing)|coordinat\w*|responsible for|project development|construction administration|oversee\w*|implement\w*|establish\w*|schedul\w*|organi[sz](?:e[sd]?|ing)|prepar\w*|maintain\w*|facilitat\w*|administrat\w*|liais\w*|track\w*|process(?:es|ed|ing)?\s+(?:invoices?|requests?|orders?|documents?|payments?)|arrang\w*|prioriti[sz]\w*|support(?:s|ed|ing)?\s+(?:the|a|executives?|teams?|clients?|customers?|staff|operations)|assist(?:s|ed|ing)?\s+(?:with|in|the|executives?|teams?|clients?|customers?)|work(?:s|ed|ing)?\s+(?:closely|alongside|with|across|on)|handle[sd]?|handling)\b/i.test(text)) return "Documented work and responsibilities";
   if (/\b(?:specializ\w*|collaborat\w*|community based design|community-based design|school districts|educational coordinator|delivers? spaces)\b/i.test(text)) return "Professional focus and practices";
   return null;
 }

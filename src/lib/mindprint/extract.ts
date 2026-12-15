@@ -63,18 +63,36 @@ export function splitSentences(text: string): string[] {
  * lowercase, with adjacent sentences and Markdown section boundaries. */
 export function structuredProfessionalPassages(text: string): string[] {
   let section = "";
+  let inDescription = false;
   const passages: string[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const heading = /^#{1,3}\s+(.+)$/.exec(line.trim());
-    if (heading && !line.startsWith("### ")) { section = heading[1].toLowerCase(); continue; }
-    if (heading) continue;
-    let body = line.trim();
-    if (section === "employment history") {
-      const description = /^\s*[-*]\s+\*\*Description\*\*:\s*/i.exec(body);
-      if (!description) continue;
-      body = body.slice(description[0].length);
-    } else if (section !== "about") continue;
-    for (const sentence of body.split(/(?<=[.!?])(?:\s+|(?=[a-z]{2,}\s))/i)) {
+    const bodyLine = line.trim();
+    const heading = /^(#{1,6})\s+(.+)$/.exec(bodyLine);
+    if (heading) {
+      if (heading[1].length <= 2) section = heading[2].toLowerCase().replace(/:$/, "");
+      inDescription = false;
+      continue;
+    }
+    if (!bodyLine) continue;
+    let body = bodyLine;
+    if (["employment history", "experience", "work experience", "professional experience"].includes(section)) {
+      // Providers use bold labels, plain labels and multiline duty lists.
+      const description = /^(?:[-*•]\s+)?(?:\*\*)?(?:description|responsibilities|duties|highlights)(?:\*\*)?:\s*(?:\*\*)?\s*/i.exec(body);
+      if (description) {
+        inDescription = true;
+        body = body.slice(description[0].length);
+      } else {
+        // A different labeled field ends the description. Never turn
+        // company website, contact details or provider metadata into duties.
+        if (/^(?:[-*•]\s+)?(?:\*\*)?[A-Za-z][A-Za-z /&-]{1,35}(?:\*\*)?:\s*/.test(body)) {
+          inDescription = false;
+          continue;
+        }
+        if (!inDescription) continue;
+        body = body.replace(/^[-*•]\s+/, "");
+      }
+    } else if (section !== "about" && section !== "summary") continue;
+    for (const sentence of body.split(/(?<!\b[A-Za-z]\.)(?<=[.!?])(?:\s+|(?=[a-z]{2,}\s))|;\s+/i)) {
       const quote = sentence.trim();
       if (professionalPassageLabel(quote)) passages.push(quote);
     }
