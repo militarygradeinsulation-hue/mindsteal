@@ -317,7 +317,9 @@ function Profile() {
           </div>
         </div>
         <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
-          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} />
+          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} notes={trailNotes}
+          onSelfConversation={prompt=>setConversationRequest({id:uid("self-reflection"),selfReflection:true,prompt:prompt??"Help me reflect on my own reasoning using concrete examples. Ask me one question about a recent decision, what I considered, what evidence I used, and what I can verify next."})}
+          onRemoveReflection={noteId=>setState(s=>{const note=s.trailNotes?.find(n=>n.id===noteId&&n.mindprintId===mp.id&&n.reflection&&!n.deleted);return note?{...s,trailNotes:mergeTrailNotes(s.trailNotes,[{...note,deleted:true,updatedAt:new Date().toISOString()}])}:s;})} />
         <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
           workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
           reports={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).length} action={executeIntentAction} suggest={prompt=>executeIntentAction("chat",prompt)}
