@@ -2,7 +2,8 @@ import type { Mindprint } from "./types";
 import { isIdentityBoundSource } from "./facts-only";
 import type { FlowSource } from "./research-flow";
 import { LAYERS, type SceneRecord, type IntelligenceScene } from "./intelligence-view";
-import { patternPoint,languageMarkers,PATTERNS } from "./reasoning-patterns";
+import { languageMarkers,PATTERNS } from "./reasoning-patterns";
+import { zonesFor,zonePoint } from "./brain-zones";
 import type { VisualNode, VisualEdge } from "../../components/mp/evidence-brain";
 
 /** Exact capture IDs, not URLs, names or semantic similarity, join the two views. */
@@ -30,10 +31,11 @@ export function intelligenceBrain(records:SceneRecord[],selectedId:string|null){
   const chosen=[...picked.values()];
   const nodes:VisualNode[]=chosen.map(r=>{
     const h=hash(r.id),layer=LAYERS.find(l=>l.id===r.layer)!;
-    const zones:Record<string,[number,number,number]>={history:[-.65,.26,1],communication:[-.18,.12,-1],decisions:[.60,.22,1],work:[.3,-.23,-1],affiliations:[-.45,-.15,-1],business:[.55,-.24,-1],sources:[-.15,.36,-1]};
-    const zone=zones[r.layer]??[0,0,1];const fallback={x:zone[0]+((h%997)/996-.5)*.28,y:zone[1]+(((h>>>12)%997)/996-.5)*.22,z:zone[2]};
+    void h;
+    // Each record sits in the functional zone its own words or record type name.
+    const zones=zonesFor(r.layer==="sources"?"":r.title+" "+r.detail,r.layer);
     const pattern=r.id.startsWith("passage:")?PATTERNS.find(p=>p.id===languageMarkers(r.detail)[0]?.id):undefined;
-    return {id:r.id,title:r.title,category:pattern?.label??layer.label,color:pattern?.color??layer.color,weight:r.layer==="sources"?sourceRecordCount({records:eligible},r.sourceKey??""):1,point:pattern?patternPoint(r.detail,fallback,r.id):fallback};
+    return {id:r.id,title:r.title,category:pattern?.label??layer.label,color:pattern?.color??layer.color,weight:r.layer==="sources"?sourceRecordCount({records:eligible},r.sourceKey??""):1,point:zonePoint(zones[0].id,r.id),zones};
   });
   const sources=new Map(chosen.filter(r=>r.layer==="sources"&&r.sourceKey).map(r=>[r.sourceKey!,r.id]));
   const edges:VisualEdge[]=chosen.flatMap(r=>{

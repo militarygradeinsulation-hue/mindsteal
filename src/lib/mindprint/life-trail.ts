@@ -4,6 +4,7 @@ import { normalizeDecisionCases } from "./decision-evidence-lab";
 import { mergeTrailNotes, validTrailDate, type TrailNote } from "./trail-notes";
 import { normalizedText } from "./facts-only";
 import { reconstructEventDates,chartDate,type DateResolution } from "./date-reconstruction";
+import { roleSpans,matchRoleSpan,datingSources,publishedDate,isSkillList,isPageBoilerplate,isNavigationRun,inPublisherSection } from "./trail-dating";
 export const palette = {
   Career: "#42e5ff",
   Education: "#c1a1ff",
@@ -107,6 +108,8 @@ export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
       )
     )
       continue;
+    // A skills field is not an event; it stays in the profile views.
+    if (passage && isSkillList(r.detail)) continue;
     const isChoice =
       r.layer === "decisions" ||
       /\b(?:decided|opted|chose|selected|switched|rejected|changed|turned down|instead of)\b/i.test(
@@ -147,6 +150,39 @@ export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
       url: r.url,
       origin: "Profile",
     });
+  }
+  // A dated role line in a saved profile record ("2025-08 - now: board member"
+  // under its organization) is a career entry even when the summary dropped it.
+  const spans = roleSpans(mp);
+  const covered = new Set(rows.filter((r) => r.kind === "Career" || r.kind === "Education").flatMap((r) => matchRoleSpan(r.title + " " + r.detail, spans.filter((x) => !!x.education === (r.kind === "Education")), r.title).spans));
+  for (const sp of spans) {
+    const kind: TrailKind = sp.education ? "Education" : "Career";
+    if (covered.has(sp)) continue;
+    const title = sp.title.charAt(0).toUpperCase() + sp.title.slice(1);
+    const detail = sp.education ? sp.org + " · " + title : title + " at " + sp.org;
+    const key = keyFor(normalizedText(detail));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const year = sp.start.slice(0, 4);
+    rows.push({ id: "role_" + key, kind, title: shorten(sp.education ? sp.org : title, 68), detail, date: "", source: sp.sourceName, sourceKey: sp.sourceKey, url: sp.url, origin: "Profile", terms: [sp.title, sp.org],
+      dateResolution: { kind: "stated", year, start: sp.start, end: sp.end, open: sp.open, anchors: [{ year, sourceKey: sp.sourceKey, sourceName: sp.sourceName, url: sp.url, quote: sp.quote }], reason: "The saved profile record lists this role with its dates: " + sp.label + "." } });
+  }
+  // A dated public appearance (interview, article, episode) is itself an event:
+  // the page's own publication date is when it happened.
+  const last = mp.subject.name.trim().split(/\s+/).pop()?.toLowerCase() ?? "";
+  for (const doc of last.length > 1 ? datingSources(mp) : []) {
+    if (["linkedin_manual", "linkedin_connector", "profile_export", "resume", "website"].includes(doc.type) || /linkedin\.com/i.test(doc.url ?? "")) continue;
+    const p = publishedDate(doc);
+    if (!p) continue;
+    const lines = doc.text.slice(0, 8000).split(/\r?\n/).map((l) => l.trim());
+    const heading = lines.find((l) => /^#{1,3}\s/.test(l) && l.toLowerCase().includes(last))?.replace(/^#+\s*/, "");
+    if (!heading) continue;
+    const detail = lines.find((l) => !/^#/.test(l) && l.length > 50 && l.length < 600 && l.toLowerCase().includes(last) && !isPageBoilerplate(l) && !isNavigationRun(l) && !inPublisherSection(doc.text, l, mp.subject.name) && l !== heading && !l.startsWith(heading));
+    if (!detail) continue;
+    const key = keyFor(normalizedText(detail));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push({ id: "appearance_" + doc.id, kind: "Work", title: shorten(heading, 68), detail, date: "", source: doc.name, sourceKey: "saved:" + doc.id, url: doc.url, origin: "Profile" });
   }
   const dates = new Map(
     (Array.isArray(mp.decisionCases) ? mp.decisionCases : [])
@@ -198,7 +234,7 @@ export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
       r.prior = r.note.link;
   }
   const reconstructed=reconstructEventDates(mp,rows);
-  for(const r of rows)r.dateResolution=reconstructed.get(r.id);
+  for(const r of rows)r.dateResolution=reconstructed.get(r.id)??r.dateResolution;
   // Same-year records share a time slice. Order within it makes no causal claim.
   return rows.sort(
     (a, b) =>

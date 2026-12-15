@@ -13,7 +13,7 @@ describe("reconstructing undated professional events",()=>{
     const result=reconstructEventDates(mp,[row]).get(row.id)!;
     expect(result.kind).toBe("corroborated");expect(result.year).toBe("2019");expect(result.anchors.map(a=>a.sourceKey)).toEqual(["saved:b","saved:c"]);
     const placed={...row,dateResolution:result};
-    expect(placed.date).toBe("");expect(chartDate(placed)).toBe("2019");expect(dateLabel(placed)).toContain("source-linked");
+    expect(placed.date).toBe("");expect(chartDate(placed)).toBe("2019");expect(dateLabel(placed)).toMatch(/^2019 \((?:source-linked|corroborated)\)$/);
     expect(timelineGroups([placed])[0].year).toBe("2019");
     const dated=moment(result.anchors[0].quote,{id:"dated",sourceKey:"saved:b",date:"2019"});
     expect(eventBranches([placed,dated],placed)[0].kind).toBe("Date evidence");
@@ -28,7 +28,7 @@ describe("reconstructing undated professional events",()=>{
   it("uses an exact role and organization, not a similar title or company",()=>{
     const job=moment("Operations Director at Example Works",{kind:"Career"});
     const mp={...sampleProfile,sources:[doc("a","Operations Director at Another Works | 2005 - 2008"),doc("b","Operations Director at Example Works | 2016 - 2020")]};
-    expect(reconstructEventDates(mp,[job]).get(job.id)).toMatchObject({kind:"source-linked",year:"2016"});
+    expect(reconstructEventDates(mp,[job]).get(job.id)).toMatchObject({kind:"role-match",year:"2016",start:"2016",end:"2020"});
   });
   it("does not count duplicate URLs or reassign owner-only notes to public chronology",()=>{
     const a=doc("a","In 2019, we launched the regional delivery program.");

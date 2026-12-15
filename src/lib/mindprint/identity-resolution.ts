@@ -188,8 +188,10 @@ export function namesakeWeakPages(name: string, company: string, pages: { url: s
  * People-search and contact-data brokers. They hold home addresses, phone numbers and
  * emails, carry no professional voice, and mix namesakes. Never retrieved, never evidence.
  */
-const PERSON_DATA_HOSTS = /(?:^|\.)(?:whitepages|idcrawl|spokeo|beenverified|truepeoplesearch|fastpeoplesearch|radaris|peoplefinders|intelius|mylife|instantcheckmate|truthfinder|peekyou|thatsthem|clustrmaps|nuwber|signalhire|contactout|lusha|upscrape|wiza|followers|usphonebook|411|addresses|publicrecordsnow|persopo|peoplelooker|familytreenow|cyberbackgroundchecks|voterrecords|arrests|mugshots)\.(?:com|co|org|net|io|fyi|ai)$/i;
+const PERSON_DATA_HOSTS = /(?:^|\.)(?:whitepages|idcrawl|spokeo|beenverified|truepeoplesearch|fastpeoplesearch|radaris|peoplefinders|intelius|mylife|instantcheckmate|truthfinder|peekyou|thatsthem|clustrmaps|nuwber|signalhire|contactout|lusha|rocketreach|growjo|zoominfo|leadiq|datanyze|uplead|kaspr|getprospect|anymailfinder|snov|upscrape|wiza|followers|usphonebook|411|addresses|publicrecordsnow|persopo|peoplelooker|familytreenow|cyberbackgroundchecks|voterrecords|arrests|mugshots)\.(?:com|co|org|net|io|fyi|ai)$/i;
 export function personDataBrokerUrl(url?: string): boolean {
   if (!url) return false;
-  try { return PERSON_DATA_HOSTS.test(new URL(url).hostname.replace(/^www\./, "")); } catch { return false; }
+  try { const host=new URL(/^[a-z][a-z0-9+.-]*:/i.test(url.trim())?url.trim():"https://"+url.trim()).hostname.replace(/^www\./, "");
+    if(/(?:^|\.)(?:apollo\.io|seamless\.ai|hunter\.io|adapt\.io)$/i.test(host))return true;
+    return PERSON_DATA_HOSTS.test(new URL(/^[a-z][a-z0-9+.-]*:/i.test(url.trim())?url.trim():"https://"+url.trim()).hostname.replace(/^www\./, "")); } catch { return false; }
 }

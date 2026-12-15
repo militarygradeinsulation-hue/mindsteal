@@ -34,6 +34,7 @@ import {
 import { TrailScene } from "./trail-scene";
 import { INITIAL_BRAIN_POSE } from "./evidence-brain";
 import { TrailTimeline } from "./trail-timeline";
+import { TrailArc } from "./trail-arc";
 import { chartDate,dateLabel } from "@/lib/mindprint/date-reconstruction";
 import { eventBranches, savedEventSource } from "@/lib/mindprint/trail-branches";
 import "./life-trail.css";
@@ -98,7 +99,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
   const [dateView, setDateView] = useState(() => all.some((r) => chartDate(r)));
   const [query, search] = useState("");
   const [kind, setKind] = useState<TrailKind | null>(null);
-  const [mode, setMode] = useState<"Timeline" | "Brain" | "Terrain" | "Rehearse">("Timeline");
+  const [mode, setMode] = useState<"Timeline" | "Arc" | "Brain" | "Terrain" | "Rehearse">("Timeline");
   const [spatialPose,setSpatialPose]=useState(INITIAL_BRAIN_POSE);
   const [lens, highlight] = useState<TrailLens>("All");
   const [pinId, pin] = useState("");
@@ -255,7 +256,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
           </div>
         </div>
         <div className="lt-modes" role="group" aria-label="Trail view">
-          {(["Timeline", "Brain", "Terrain", "Rehearse"] as const).map((s, i) => (
+          {(["Timeline", "Arc", "Brain", "Terrain", "Rehearse"] as const).map((s, i) => (
             <button
               key={s}
               type="button"
@@ -398,7 +399,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                   );
                 })}
               </div>
-              {mode==="Timeline"?<TrailTimeline rows={rows} selected={selected} branches={branches} onSelect={reveal}/>:<TrailScene
+              {mode==="Timeline"?<TrailTimeline rows={rows} selected={selected} branches={branches} onSelect={reveal}/>:mode==="Arc"?<TrailArc rows={filtered} selected={selected} onSelect={reveal} onDate={m=>{stop();edit(m)}} onAdd={()=>{stop();edit(null)}}/>:<TrailScene
                 lens={lens}
                 rows={rows}
                 selected={selected}
@@ -578,8 +579,9 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                     : ""}
               </p>
               {selected.dateResolution&&<section className="lt-date-evidence" aria-label="Date reconstruction evidence">
-                <h4>{selected.dateResolution.kind==="corroborated"?"Corroborated year":selected.dateResolution.kind==="source-linked"?"Source-linked year":selected.dateResolution.kind==="conflict"?"Conflicting date evidence":"Date needs evidence"}</h4>
+                <h4>{({corroborated:"Corroborated year","source-linked":"Source-linked year",stated:"Date stated in the record","role-match":"Matched to a dated role line","said-on":selected.id.startsWith("appearance_")?"Publication date":"Date it was said",conflict:"Conflicting date evidence",unresolved:"Date needs evidence"} as const)[selected.dateResolution.kind]}</h4>
                 <p>{selected.dateResolution.reason}</p>
+                {selected.dateResolution.next&&<p className="lt-date-next"><b>Next step:</b> {selected.dateResolution.next}</p>}
                 {selected.dateResolution.anchors.map((a,i)=><article key={a.sourceKey+":"+i}><strong>{a.year} · {a.sourceName}</strong><p>{a.quote}</p>{a.url&&/^https?:\/\//i.test(a.url)&&<a href={a.url} target="_blank" rel="noopener noreferrer">Open source ↗</a>}</article>)}
                 <button type="button" onClick={()=>edit(selected)}>{selected.dateResolution.year?"Confirm or correct date":"Add dated evidence"}</button>
               </section>}
