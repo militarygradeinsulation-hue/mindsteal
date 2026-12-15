@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { ArrowRight, Brain, FileSearch, Minus, Plus, RotateCcw, ShieldCheck } from "lucide-react";
-import type { ResearchFlow } from "@/lib/mindprint/research-flow";
+import { savedResearchFlow, type ResearchFlow } from "@/lib/mindprint/research-flow";
+import type { Mindprint } from "@/lib/mindprint/types";
 import { DEFAULT_CAMERA, normalizeCamera, projectPoint } from "@/lib/mindprint/spatial-investigation";
 import "./research-flow.css";
 
@@ -37,7 +38,7 @@ function particles(){
   }
   return points;
 }
-const stages=["Research","Review sources","Extract evidence","Save profile"] as const;
+const stages=["Source intake","Review sources","Extract evidence","Save profile"] as const;
 const short=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
 type Props={flow:ResearchFlow;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void};
 
@@ -125,7 +126,7 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace}:Props){
   }
   function end(e:PointerEvent<HTMLCanvasElement>){if(drag.current?.id===e.pointerId)drag.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}
   const zoom=(factor:number)=>setCamera(c=>normalizeCamera({...c,zoom:c.zoom*factor}));
-  return <section className="mp-rf" aria-label="Mindprint research sequence">
+  return <section className="mp-rf" data-phase={flow.phase} aria-label="Mindprint research sequence">
     <header className="mp-rf-head"><div><span className="mp-rf-kicker"><FileSearch size={13}/> MINDPRINT / RESEARCH FLOW</span><h2>{flow.name}</h2>{(flow.role||flow.company)&&<p>{[flow.role,flow.company].filter(Boolean).join(" · ")}</p>}</div><span className="mp-rf-status" data-phase={flow.phase}>{flow.phase==="saved"?"SAVED PROFILE":flow.phase==="limited"?"REVIEW REQUIRED":flow.phase==="review"?"RESULTS AVAILABLE":flow.phase.toUpperCase()}</span></header>
     <div className="mp-rf-grid">
       <div className="mp-rf-sequence"><span className="mp-rf-kicker">RESEARCH SEQUENCE</span><ol>{stages.map((stage,i)=><li key={stage} data-state={i<flow.completed?"complete":i===flow.completed?"current":"waiting"}><span>0{i+1}</span><div>{stage}<small>{i<flow.completed?"Complete":i===flow.completed?flow.phase==="limited"?"Needs review":flow.phase==="review"?"Review available": "Current step":"Pending"}</small></div></li>)}</ol><p className="mp-rf-explain"><ShieldCheck size={15}/> Professional sources and traceable passages only. No biometric identity or clinical claims.</p></div>
@@ -139,4 +140,10 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace}:Props){
     </div>
     <footer className="mp-rf-footer"><p role="status">{flow.status}</p><div>{onBrain&&<button type="button" onClick={onBrain}><Brain size={15}/> Open 3D Brain <ArrowRight size={14}/></button>}{onEvidence&&<button type="button" onClick={onEvidence}>Evidence</button>}{onWorkspace&&<button type="button" onClick={onWorkspace}>Intelligence View</button>}</div></footer>
   </section>;
+}
+
+/** A reconstruction from current saved evidence, not recorded provider telemetry. */
+export function SavedResearchFlowPanel({mp,onBrain,onEvidence,onWorkspace}:{mp:Mindprint;onBrain:()=>void;onEvidence?:()=>void;onWorkspace:()=>void}){
+  const flow=useMemo(()=>savedResearchFlow(mp),[mp]);
+  return <ResearchFlowPanel flow={flow} onBrain={onBrain} onEvidence={onEvidence} onWorkspace={onWorkspace}/>;
 }
