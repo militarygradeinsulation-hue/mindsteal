@@ -9,10 +9,10 @@ const BrainCanvas=lazy(()=>import("./brain-network/BrainCanvas").then(m=>({defau
 type Graph=ReturnType<typeof buildWebsiteBrainGraph>;
 const control="inline-flex min-h-10 items-center gap-2 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10";
 class GraphicsBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{
-  state={failed:false};
+  override state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
-  componentDidCatch(){this.props.onFailure();}
-  render(){return this.state.failed?<p className="p-4 text-sm text-white/75" role="status">Switching to the evidence map because the anatomical renderer is unavailable.</p>:this.props.children;}
+  override componentDidCatch(){this.props.onFailure();}
+  override render(){return this.state.failed?<p className="p-4 text-sm text-white/75" role="status">Switching to the evidence map because the anatomical renderer is unavailable.</p>:this.props.children;}
 }
 
 export function WebsiteAnatomicalBrain({report,graph,selectedId,onSelect,rotate,reset,onFallback,detail}:{
