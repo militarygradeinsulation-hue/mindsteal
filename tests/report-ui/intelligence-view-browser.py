@@ -372,6 +372,12 @@ with sync_playwright() as p:
             dialog.get_by_role("button",name="Save TXT").click()
         result=export.value.path().read_text()
         assert "Reviewed work sample" in result and "Host notes" not in result and "Check roles" not in result
+        # The edited résumé downloads as an unbranded, selectable-text PDF.
+        with page.expect_download() as pdf_export:
+            dialog.get_by_role("button",name="Download PDF",exact=True).click()
+        pdf=pdf_export.value.path().read_bytes()
+        assert pdf.startswith(b"%PDF-") and b"Reviewed work sample" in pdf and b"MINDPRINT" not in pdf
+        assert pdf_export.value.suggested_filename=="Taylor_Example_Resume.pdf"
         dialog.get_by_role("button",name="Close",exact=True).click()
     assert not errors,errors
     browser.close()
