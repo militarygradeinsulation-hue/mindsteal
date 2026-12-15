@@ -13,7 +13,7 @@ const ev = (overrides: Partial<EvidenceRecord>): EvidenceRecord => {
     sourceType: "linkedin_post",
     sourceName: "Post",
     date: "2026-10-01",
-    rawExcerpt: "excerpt",
+    rawExcerpt: `Documented professional observation from distinct sample ${n}.`,
     normalizedSignal: "signal",
     signals: ["comm.data"],
     category: "communication",
@@ -50,6 +50,14 @@ describe("buildHypotheses", () => {
     expect(set.leading).toBe("role_requirement");
   });
 
+  it("does not let repeated copies of one passage decide an explanation", () => {
+    const copies = Array.from({ length: 6 }, () =>
+      ev({ sourceType: "meeting_transcript", category: "execution", recencyWeight: 0.9, rawExcerpt: "We reviewed the delivery schedule before the meeting." }),
+    );
+    const set = buildHypotheses(claimOf(copies));
+    expect(set.hypotheses[0].confidence.evidenceCount).toBe(1);
+    expect(set.leading).toBe("undetermined");
+  });
   it("classifies recent risk-category evidence as past_experience", () => {
     const evidence = Array.from({ length: 6 }, () =>
       ev({ sourceType: "x_post", category: "risk", recencyWeight: 0.95 }),
