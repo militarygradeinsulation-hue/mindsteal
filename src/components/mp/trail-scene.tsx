@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type Dispatch,type SetStateAction} from "react";
 import {ArrowLeft,ArrowRight,Focus,Minus,Plus,RotateCcw} from "lucide-react";
 import {palette,lensValue,shorten,type Moment,type TrailLens} from "@/lib/mindprint/life-trail";
+import {chartDate,dateLabel} from "@/lib/mindprint/date-reconstruction";
 import {cockpitHeight,cockpitX,type Point} from "@/lib/mindprint/mockup-spatial-geometry";
 import type {EventBranch} from "@/lib/mindprint/trail-branches";
 import {EvidenceBrain,INITIAL_BRAIN_POSE,projectEvidencePoint,zoomBrainAt,type BrainPose,type VisualNode,type VisualEdge} from "./evidence-brain";
@@ -20,7 +21,7 @@ export function TrailScene(props:Props){
     return map;
   },[rows,branches]);
   const nodes=useMemo<VisualNode[]>(()=>[...linked.values()].map(m=>({
-    id:m.id,title:lens==="All"?m.title:lensValue(m,lens)||m.title,category:m.kind+" / "+(m.date?.slice(0,4)||"Undated"),
+    id:m.id,title:lens==="All"?m.title:lensValue(m,lens)||m.title,category:m.kind+" / "+(chartDate(m).slice(0,4)||"Undated"),
     color:palette[m.kind],weight:m.sourceKey?1:0,point:nodePoint(m),
   })),[linked,lens]);
   const edges=useMemo<VisualEdge[]>(()=>{
@@ -33,7 +34,7 @@ export function TrailScene(props:Props){
   if(!terrain)return <EvidenceBrain nodes={nodes} edges={edges} selectedId={selected?.id} onSelect={select} trail viewPose={pose} onPose={setPose} onStop={stop} onFocusBranch={onInspect?()=>onInspect():undefined}/>;
   return <TerrainTrail {...props}/>;
 }
-function eventTime(m:Moment){const n=Date.parse(m.date.length===4?m.date+"-01-01":m.date);return Number.isFinite(n)?n:0;}
+function eventTime(m:Moment){const n=Date.parse(chartDate(m).length===4?chartDate(m)+"-01-01":chartDate(m));return Number.isFinite(n)?n:0;}
 function road(u:number):Point{return{x:(u-.5)*3.35,y:.16,z:cockpitX(u*228)/9};}
 function land(u:number,offset:number):Point{
   const z=u*228,worldX=cockpitX(z)+offset*12;
@@ -55,7 +56,7 @@ function TerrainTrail({rows,selected,pin,terrain,undated,lens,stop,branches,onBr
       const evenly=page.length<2?.5:i/(page.length-1);
       const u=undated||hi===lo?evenly:.72*(eventTime(m)-lo)/(hi-lo)+.28*evenly;
       const p=road(u);p.z+=(i%2?-.10:.10);p.y+=(i%3-1)*.055;
-      return {id:m.id,title:lens==="All"?m.title:lensValue(m,lens)||m.title,sub:(m.period||m.date||"Undated")+" · "+m.kind,point:p,color:palette[m.kind],select:()=>onSelect(m.id),active:m.id===selected?.id};
+      return {id:m.id,title:lens==="All"?m.title:lensValue(m,lens)||m.title,sub:(dateLabel(m))+" · "+m.kind,point:p,color:palette[m.kind],select:()=>onSelect(m.id),active:m.id===selected?.id};
     });
     const target=main.find(g=>g.active);
     if(target)for(const [i,b] of branches.filter(b=>!page.some(r=>r.id===b.moment.id)).slice(0,8).entries()){
