@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { getGateUser } from "../gate.server";
-import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, addMissingShareReport, MISSING_INTEL_REPORT, type ShareSnapshot, type ReportShare } from "./report-share-policy";
+import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, makeBrainGrant, addMissingShareReport, MISSING_INTEL_REPORT, type ShareSnapshot, type ReportShare } from "./report-share-policy";
 import { reportFormat } from "./reports";
 import { homepageShowcaseFallback, type HomepageShowcaseCard } from "./homepage-showcase";
 const safeId = z.string().min(1).max(140);
@@ -26,10 +26,12 @@ export const readSharedIntelReport = createServerFn({ method: "POST" })
   });
 
 export const createIntelReportLink = createServerFn({ method: "POST" })
-  .inputValidator((d: { reportId: string; days?: number; snapshot?: ShareSnapshot }) => {
+  .inputValidator((d: { reportId: string; days?: number; snapshot?: ShareSnapshot; purpose?: "brain-code"; subjectConsent?: boolean }) => {
     if (d.snapshot && JSON.stringify(d.snapshot).length > 4_000_000) throw new Error("This report exceeds the share upload limit.");
     return {
       reportId: safeId.parse(d.reportId),
+      purpose: z.literal("brain-code").optional().parse(d.purpose),
+      subjectConsent: d.subjectConsent === true,
       days: z.number().int().min(1).max(30).default(7).parse(d.days ?? 7),
       snapshot: d.snapshot ? shareSnapshot.parse(d.snapshot) as unknown as ShareSnapshot : undefined,
     };
@@ -47,10 +49,15 @@ export const createIntelReportLink = createServerFn({ method: "POST" })
     const report = state.reports.find(r => r.id === data.reportId && reportFormat(r) === "intel");
     const mp = state.mindprints.find(p => p.id === report?.mindprintId && !p.demo);
     if (!report || !mp) throw new Error(MISSING_INTEL_REPORT);
+    if (data.purpose === "brain-code" && !data.subjectConsent) throw new Error("Explicit permission from the person is required to share a Brain Code.");
+    const brainGrant=data.purpose==="brain-code"?makeBrainGrant(mp):undefined;
+    if(brainGrant&&!brainGrant.sources.length)throw new Error("No verified public professional sources are available to share.");
     const now = new Date();
     const share: ReportShare = {
       id: "intelshare_" + randomBytes(12).toString("hex"),
       token: makeReportShareToken(owner), reportId: report.id, mindprintId: mp.id,
+      purpose: data.purpose,
+      brainGrant,
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + data.days * 86400000).toISOString(),
     };
@@ -68,8 +75,9 @@ export const createIntelReportLink = createServerFn({ method: "POST" })
 /** Rehydrate historical share links from the owner's authoritative cloud vault.
  * A stale device must never prevent the owner from copying an existing link. */
 export const listIntelReportLinks = createServerFn({ method: "POST" })
-  .inputValidator((d: { reportId: string }) => ({
+  .inputValidator((d: { reportId: string; purpose?: "brain-code" }) => ({
     reportId: safeId.parse(d.reportId),
+    purpose: z.literal("brain-code").optional().parse(d.purpose),
   }))
   .handler(async ({ data }) => {
     const owner = await getGateUser();
@@ -82,7 +90,7 @@ export const listIntelReportLinks = createServerFn({ method: "POST" })
     if (!state) return [];
     const report = state.reports.find(r => r.id === data.reportId && reportFormat(r) === "intel");
     if (!report) return [];
-    return shares(state).filter(s => s.reportId === report.id && s.mindprintId === report.mindprintId)
+    return shares(state).filter(s => s.reportId === report.id && s.mindprintId === report.mindprintId && s.purpose === data.purpose)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   });
 
