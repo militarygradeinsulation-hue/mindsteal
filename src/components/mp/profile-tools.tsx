@@ -13,6 +13,8 @@ import {
 import type { Mindprint } from "@/lib/mindprint/types";
 import { podcastGuide } from "@/lib/mindprint/profile-outputs";
 import { buildResume, type Reference } from "@/lib/mindprint/profile-resume";
+import { resumeBlocks, resumeFileName, resumePdfFile, downloadResumeFile } from "@/lib/mindprint/profile-resume-export";
+import { supportsResumePdf } from "@/lib/mindprint/report-mobile-export";
 import "./profile-tools.css";
 
 function ReferenceLine({ row }: { row: Reference }) {
@@ -191,125 +193,87 @@ function Podcast({ mp }: { mp: Mindprint }) {
 function Resume({ mp }: { mp: Mindprint }) {
   const [resume] = useState(() => buildResume(mp));
   const [text, setText] = useState(resume.text);
-  const [preview, setPreview] = useState(false);
-  const fileName =
-    (mp.subject.name || "Profile")
-      .replace(/[^\p{L}\p{N} ]/gu, "")
-      .trim()
-      .replace(/\s+/g, "_") + "_Resume";
+  const [preview, setPreview] = useState(true);
+  const [error,setError]=useState("");
+  const blocks=useMemo(()=>resumeBlocks(text),[text]);
+  const fileName=resumeFileName(mp.subject.name||"Profile");
+  const nativePdf=supportsResumePdf(text+" "+mp.subject.name);
   function download() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([text], { type: "text/plain;charset=utf-8" }),
-    );
-    a.download = fileName + ".txt";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    downloadResumeFile(new Blob([text],{type:"text/plain;charset=utf-8"}),fileName+".txt");
+  }
+  function downloadPdf() {
+    try {
+      const file=resumePdfFile(text,mp.subject.name);
+      downloadResumeFile(file,file.name);
+      setError("");
+    } catch {
+      setError("The PDF could not be saved. Use Print / Save PDF or save the text.");
+    }
   }
   function print() {
     const frame = document.createElement("iframe");
     frame.style.cssText =
       "position:fixed;top:0;left:-200vw;width:800px;height:1000px;border:0";
     document.body.appendChild(frame);
-    const doc = frame.contentDocument!,
-      win = frame.contentWindow!;
-    doc.title = fileName;
-    const style = doc.createElement("style");
-    style.textContent =
-      "@page{margin:18mm}body{margin:0;color:#192634;font:11pt/1.45 Arial,sans-serif;overflow-wrap:anywhere}h1{margin:0;font-size:23pt}h2{break-after:avoid;color:#1a4967;font-size:11pt;letter-spacing:1pt;border-bottom:1px solid #a6bdcc;margin:16pt 0 5pt}p{margin:0;white-space:pre-wrap}br{line-height:.65}";
+    const doc=frame.contentDocument,win=frame.contentWindow;
+    if(!doc||!win){frame.remove();setError("Print is not available in this browser. Save the text instead.");return;}
+    doc.title=fileName;
+    const style=doc.createElement("style");
+    style.textContent="@page{margin:18mm}body{margin:0;color:#192634;font:11pt/1.45 Arial,sans-serif;overflow-wrap:anywhere}h1{margin:0;font-size:23pt}h2{break-after:avoid;color:#1a4967;font-size:11pt;letter-spacing:1pt;border-bottom:1px solid #a6bdcc;margin:15pt 0 5pt}h3{break-after:avoid;font-size:11pt;margin:6pt 0 3pt}p{margin:0 0 4pt;white-space:pre-wrap}";
     doc.head.appendChild(style);
-    text
-      .trim()
-      .split("\n")
-      .forEach((line, i) => {
-        const el = doc.createElement(
-          !i
-            ? "h1"
-            : !line.trim()
-              ? "br"
-              : /^[A-Z][A-Z &]{3,45}$/.test(line)
-                ? "h2"
-                : "p",
-        );
-        el.textContent = line;
-        doc.body.appendChild(el);
-      });
-    win.addEventListener(
-      "afterprint",
-      () => setTimeout(() => frame.remove(), 500),
-      { once: true },
-    );
-    try {
-      win.focus();
-      win.print();
-    } finally {
-      setTimeout(() => frame.remove(), 120000);
+    for(const block of blocks){
+      const el=doc.createElement(block.kind==="title"?"h1":block.kind==="heading"?"h2":block.kind==="subheading"?"h3":"p");
+      el.textContent=block.text;
+      doc.body.appendChild(el);
     }
+    win.addEventListener("afterprint",()=>setTimeout(()=>frame.remove(),500),{once:true});
+    try{win.focus();win.print();}finally{setTimeout(()=>frame.remove(),120000);}
   }
   return (
     <>
+      <div className="mp-resume-ready" role="status">
+        <div><strong>{resume.hasProfessionalContent?"Résumé generated":"Limited source material"}</strong>
+        <p>{resume.hasProfessionalContent?"Created automatically from the saved professional records. Review before sharing.":"The profile is saved, but it contains too few documented professional facts for a complete résumé. No missing facts were invented."}</p></div>
+        {resume.hasProfessionalContent&&<span>{resume.sectionCount} sections</span>}
+      </div>
       <div className="mp-tools-row">
+        <button type="button" className="mp-resume-download" disabled={!text.trim()} onClick={nativePdf?downloadPdf:print}>
+          <Download size={15} /> {nativePdf?"Download PDF":"Print / Save PDF"}
+        </button>
         <button type="button" onClick={() => setPreview(!preview)}>
           {preview ? "Edit draft" : "Preview"}
         </button>
-        <CopyText text={text} />
+        <CopyText text={text}/>
         <button type="button" disabled={!text.trim()} onClick={download}>
-          <Download size={15} />
-          Save TXT
+          <Download size={15}/> Save TXT
         </button>
-        <button type="button" disabled={!text.trim()} onClick={print}>
-          <Printer size={15} />
-          Print / Save PDF
-        </button>
+        {nativePdf&&<button type="button" disabled={!text.trim()} onClick={print}>
+          <Printer size={15}/> Print
+        </button>}
       </div>
+      {error&&<p role="alert">{error}</p>}
+      {!nativePdf&&<p className="mp-resume-note">Use browser print to preserve all characters in the name and résumé.</p>}
       <div className="mp-resume-grid">
         {preview ? (
-          <article className="mp-paper">
-            {text
-              .split("\n")
-              .map((s, i) =>
-                !i ? (
-                  <h2 key={i}>{s}</h2>
-                ) : /^[A-Z][A-Z &]{3,45}$/.test(s) ? (
-                  <h3 key={i}>{s}</h3>
-                ) : (
-                  <p key={i}>{s || " "}</p>
-                ),
-              )}
+          <article className="mp-paper mp-resume-preview" aria-label="Generated résumé">
+            {blocks.map((block,i)=>
+              block.kind==="title"?<h2 key={i}>{block.text}</h2>:
+              block.kind==="heading"?<h3 key={i}>{block.text}</h3>:
+              block.kind==="subheading"?<h4 key={i}>{block.text}</h4>:
+              <p key={i}>{block.text}</p>)}
           </article>
         ) : (
-          <textarea
-            className="mp-paper"
-            aria-label="Editable résumé"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            spellCheck
-          />
+          <textarea className="mp-paper" aria-label="Editable résumé" value={text}
+            onChange={e=>setText(e.target.value)} spellCheck/>
         )}
         <aside>
-          <div className="mp-tools-label">Before you share</div>
-          <ul>
-            {resume.review.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-          {resume.refs.length ? (
-            <details>
-              <summary>Review sources ({resume.refs.length})</summary>
-              {resume.refs.map((r, i) => (
-                <ReferenceLine row={r} key={i} />
-              ))}
-            </details>
-          ) : (
-            <p>
-              For a fuller draft, scan the person’s professional profile or
-              paste their work history in New Scan.
-            </p>
-          )}
-          <p>
-            Save a copy before closing. Edits stay in this window. Only the
-            draft goes into your export.
-          </p>
+          <div className="mp-tools-label">Review before sharing</div>
+          <ul>{resume.review.map(r=><li key={r}>{r}</li>)}</ul>
+          {resume.refs.length>0&&<details><summary>Review sources ({resume.refs.length})</summary>
+            {resume.refs.map((r,i)=><ReferenceLine row={r} key={i}/>)}
+          </details>}
+          {!resume.hasProfessionalContent&&<p>Add attributable work history to the Mindprint for a fuller draft.</p>}
+          <p>Save a copy before closing. Edits stay in this window. Source notes and review prompts are not included in the export.</p>
         </aside>
       </div>
     </>
@@ -343,7 +307,7 @@ export function ProfileTools({
         onClick={() => setMode("resume")}
       >
         <FileText size={16} />
-        Build résumé
+        Create résumé
       </button>
       <Dialog.Root
         open={!!mode}
@@ -374,7 +338,7 @@ export function ProfileTools({
                 <Dialog.Description>
                   {podcast
                     ? "Podcast Mode · Interview guide"
-                    : "Editable draft · Check the sources with the candidate"}
+                    : "Automatically generated from saved professional sources · Ready to review"}
                 </Dialog.Description>
               </div>
               <Dialog.Close className="mp-tools-close" aria-label="Close">
