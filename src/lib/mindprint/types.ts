@@ -127,7 +127,20 @@ import type { ResearchGraphResult } from "./scrapegraph-evidence";
 export interface RequestedResearchFinding { title: string; url: string; excerpt: string; }
 export interface RequestedResearch { question: string; searchedAt: string; findings: RequestedResearchFinding[]; status: "found" | "not_found"; }
 
+/** Owner-edited résumé saved with the profile. Never part of a public share. */
+export interface ResumeDraft {
+  text: string;
+  origin: "generated" | "records";
+  generatedAt?: string;
+  updatedAt: string;
+  editedAt?: string;
+  checks: string[];
+  refs: { sourceName: string; url?: string; detail: string }[];
+}
+
 export interface Mindprint {
+  /** Résumé created from this Mindprint, then edited by the owner. */
+  resumeDraft?: ResumeDraft;
   /** User-requested public research is kept separate from behavioral evidence. */
   requestedResearch?: RequestedResearch[];
   id: string;
@@ -196,6 +209,7 @@ export interface Settings {
 }
 
 export interface AppState {
+  trailNotes?: import("./trail-notes").TrailNote[];
   linkedinDrafts?: LinkedInConversationDraft[];
   resumeStudio?: ResumeStudioState;
   mindprints: Mindprint[];

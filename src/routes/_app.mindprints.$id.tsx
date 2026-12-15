@@ -1,3 +1,5 @@
+import { LifeTrail } from "@/components/mp/life-trail";
+import { mergeTrailNotes } from "@/lib/mindprint/trail-notes";
 import { ProfileTools } from "@/components/mp/profile-tools";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +17,6 @@ import { PersonAssistant, type PersonConversationRequest } from "@/components/mp
 import { IntentWorkspace } from "@/components/mp/intent-workspace";
 import { InvestigationDesk } from "@/components/mp/investigation-desk";
 import { IntelligenceView } from "@/components/mp/intelligence-view";
-import { SavedResearchFlowPanel } from "@/components/mp/research-flow-panel";
 import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
@@ -29,7 +30,7 @@ import { optionalRequestedResearch } from "@/lib/mindprint/requested-research";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson, researchRequestedPublicTopic } from "@/lib/mindprint/autofill.functions";
 import { mergeCompetitiveLandscape } from "@/lib/mindprint/competitor-merge";
-import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { getState, audit, setState, uid, useStore, saveResumeDraft } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
 import { hasReportValue } from "@/lib/mindprint/facts-only";
@@ -61,7 +62,7 @@ import { AdaptiveContextPanel } from "@/components/mp/adaptive-context-panel";
 import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-decision-intelligence-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
-  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : undefined }),
+  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" | "intelligence" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : input.view === "intelligence" ? "intelligence" : undefined }),
   head: () => ({
     meta: [
       { title: "Mindprint Profile — MINDPRINT" },
@@ -83,9 +84,6 @@ function Profile() {
   const { mp, model } = useMindprint(id);
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
-  const [intelligenceRequest,setIntelligenceRequest] = useState(0);
-  const [researchFlowOpen,setResearchFlowOpen] = useState(true);
-  useEffect(()=>{setIntelligenceRequest(0);setResearchFlowOpen(true)},[id,view]);
   const [activeTab, setActiveTab] = useState(view === "brain" ? "brain" : "model");
   const [conversationRequest, setConversationRequest] = useState<PersonConversationRequest | null>(null);
   useEffect(() => { setActiveTab(view === "brain" ? "brain" : "model"); setConversationRequest(null); }, [id, view]);
@@ -146,6 +144,10 @@ function Profile() {
   const research = useServerFn(autoResearchPerson);
   const rebuildAnalysis = useRebuildAnalysis();
   const researchTopic = useServerFn(researchRequestedPublicTopic);
+  const trailNotes=useStore(s=>s.trailNotes);
+  const [trailRequest,requestTrail]=useState(0);
+  const [patternRequest,requestPatterns]=useState(0);
+  useEffect(()=>{requestTrail(0);requestPatterns(0)},[id]);
   const deskRelationships = useStore(s => s.relationships);
   const allMindprints = useStore((s) => s.mindprints);
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
@@ -265,7 +267,7 @@ function Profile() {
         void rescan(false); return true;
     }
   };
-  const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
+  const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), trailNotes:s.trailNotes?.filter(n=>n.mindprintId!==mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
   return (
     <div>
@@ -303,8 +305,10 @@ function Profile() {
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <ProfileTools key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} />
-              <IntelligenceView key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} onAction={executeIntentAction} openRequest={intelligenceRequest} />
+              <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest}
+                onAsk={prompt=>executeIntentAction("chat",prompt)}
+                onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
+              <ProfileTools readContext={getState} key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} saveResume={saveResumeDraft} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>
@@ -313,13 +317,10 @@ function Profile() {
             </div>
           </div>
         </div>
-      {!mp.demo&&<section className="mb-6 mt-5 min-w-0" aria-label="Saved research flow">
-        <button type="button" className={cn(btnGhost,"mb-2")} aria-expanded={researchFlowOpen} onClick={()=>setResearchFlowOpen(v=>!v)}>{researchFlowOpen?"Collapse":"Open"} research flow</button>
-        {researchFlowOpen&&<SavedResearchFlowPanel key={mp.id} mp={mp}
-          onBrain={()=>{setActiveTab("brain");focusSection("mindprint-analysis")}}
-          onEvidence={m.evidenceCount>0?()=>{setActiveTab("evidence");focusSection("mindprint-analysis")}:undefined}
-          onWorkspace={()=>setIntelligenceRequest(n=>n+1)}/>}
-      </section>}
+        <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
+          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} notes={trailNotes} patternRequest={patternRequest}
+          onSelfConversation={prompt=>setConversationRequest({id:uid("self-reflection"),selfReflection:true,prompt:prompt??"Help me reflect on my own reasoning using concrete examples. Ask me one question about a recent decision, what I considered, what evidence I used, and what I can verify next."})}
+          onRemoveReflection={noteId=>setState(s=>{const note=s.trailNotes?.find(n=>n.id===noteId&&n.mindprintId===mp.id&&n.reflection&&!n.deleted);return note?{...s,trailNotes:mergeTrailNotes(s.trailNotes,[{...note,deleted:true,updatedAt:new Date().toISOString()}])}:s;})} />
         <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
           workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
           reports={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).length} action={executeIntentAction} suggest={prompt=>executeIntentAction("chat",prompt)}
@@ -481,7 +482,7 @@ function Profile() {
         </DialogContent>
       </Dialog>
       <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
-      <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} />
+      <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} onReviewReflection={()=>{setConversationRequest(null);requestPatterns(n=>n+1)}} />
     </div>
   );
 }

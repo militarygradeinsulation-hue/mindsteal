@@ -1,0 +1,55 @@
+/* Evidence brain: the supplied cyan/amber HUD, live evidence paths and selectable surface anchors. */
+.mp-eb{height:100%;min-height:340px;display:flex;flex-direction:column;min-width:0;background:#020407;color:#d5edf3;font:12px/1.4 ui-monospace,monospace}
+.mp-eb-tools,.mp-eb-camera{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;padding:7px;border-bottom:1px solid #234b5b;background:#06121a;flex:none}
+.mp-eb-camera{border-top:1px solid #234b5b;border-bottom:0}
+.mp-eb button{border:1px solid #2d586b;background:#06131d;color:#aee7f2;border-radius:4px;cursor:pointer;min-height:29px;padding:5px 8px;font-size:11px}
+.mp-eb button[aria-pressed=true]{border-color:#ffc16b;color:#ffe2a5;background:#322611}
+.mp-eb button:focus-visible{outline:2px solid #ffc16b;outline-offset:2px}
+.mp-eb button:disabled{opacity:.42;cursor:default}
+.mp-eb-camera output{color:#ffd391;min-width:39px;text-align:center}
+.mp-eb-camera label{display:flex;align-items:center;gap:6px;color:#8bdcf4}
+.mp-eb-camera input{max-width:100px;accent-color:#ffb300}
+.mp-eb-space{flex:1;min-height:260px;position:relative;isolation:isolate;overflow:hidden;touch-action:none;cursor:grab;background:#020407}
+.mp-eb-space:active{cursor:grabbing}
+.mp-eb-space>canvas,.mp-eb-space>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mp-eb-space>svg{fill:none;z-index:3}
+.mp-eb .mp-eb-node{position:absolute;transform:translate(-50%,-50%);min-height:0;width:32px;height:32px;display:grid;place-items:center;border:0;padding:0;background:transparent;border-radius:50%}
+.mp-eb-node i{width:11px;height:11px;border:2px solid var(--tone);border-radius:50%;background:#091c29;box-shadow:0 0 13px var(--tone)}
+.mp-eb-node[aria-pressed=true] i{width:16px;height:16px;background:#fff2d2;border-color:#ffb300;box-shadow:0 0 0 6px #312c16,0 0 0 7px #ffb300,0 0 24px #ffb300}
+.mp-eb .mp-eb-label{position:absolute;transform:translate(-50%,-50%);width:136px;min-height:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;text-align:left;border:1px solid #365563;border-left:2px solid var(--tone);background:#020a11ee;padding:4px 6px;font-size:10px}
+.mp-eb-label small{display:block;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;color:var(--tone);font:9px/1.25 ui-monospace,monospace;margin-bottom:3px}
+.mp-eb-hud{position:absolute;left:12px;top:11px;pointer-events:none;display:grid;gap:3px;color:#b9ebf7;max-width:calc(100% - 24px);z-index:15;text-shadow:0 1px 3px #000}
+.mp-eb-hud b{font-size:10px;letter-spacing:.14em;color:#36dcff}.mp-eb-hud small{font-size:10px;color:#9dbdc9}
+.mp-eb-hint{position:absolute;bottom:9px;left:11px;right:11px;font-size:10px;color:#98bbcb;pointer-events:none;text-shadow:0 1px 3px #000}
+.mp-eb-trail{flex:1;min-height:420px}
+@media(max-width:850px){.mp-eb-trail{height:clamp(430px,64svh,580px);flex:none}.mp-eb .mp-eb-label{width:114px;font-size:9px}.mp-eb-tools{justify-content:flex-start}.mp-eb-hint{font-size:9px}}
+
+.mp-eb-zone{position:absolute;transform:translate(10px,-50%);pointer-events:none;z-index:14;display:grid;gap:1px;padding:4px 7px;border:1px solid var(--zone);border-left-width:3px;border-radius:4px;background:#03080dd9;color:#d9f6ff;font:10px/1.25 ui-monospace,monospace;max-width:210px;box-shadow:0 0 14px color-mix(in srgb,var(--zone) 35%,transparent)}
+.mp-eb-zone b{color:var(--zone);font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+
+/* Keep readable content outside the projected surface. */
+.mp-eb-space{flex:1 0 340px;min-height:340px}
+.mp-eb .mp-eb-node.mp-eb-numbered,.mp-iv-dialog .mp-eb .mp-eb-node.mp-eb-numbered{width:36px;height:36px;border:1px solid var(--tone);background:#06121a;box-shadow:0 0 8px color-mix(in srgb,var(--tone) 45%,transparent);color:#ecfaff;font:600 12px/1 ui-monospace,monospace;display:grid;place-items:center;padding:0;border-radius:50%}
+.mp-eb .mp-eb-node.mp-eb-numbered[aria-pressed=true]{border:2px solid #ffbc65;background:#3b290f;color:#fff1cd}
+.mp-eb-directory{padding:12px;display:grid;gap:10px;background:#06121a;border-top:1px solid #305366;min-width:0;flex:none;color:#e3f1f5;font:13px/1.5 system-ui,sans-serif}
+.mp-eb-directory-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mp-eb-directory-head label{display:grid;gap:3px;flex:1 1 180px;color:#a9c8db;font-size:12px;max-width:360px}
+.mp-eb-directory-head input,.mp-iv-dialog .mp-eb-directory-head input:not([type]){box-sizing:border-box;width:100%;min-height:38px;border:1px solid #426174;background:#081b26;color:#f0faff;padding:6px 9px;border-radius:5px;font-size:13px}
+.mp-eb-directory-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:6px;max-height:280px;overflow:auto;overscroll-behavior:contain}
+.mp-eb-directory .mp-eb-directory-list button{display:flex;align-items:flex-start;justify-content:flex-start;gap:9px;text-align:left;min-height:44px;padding:8px;font-size:13px;white-space:normal;border-color:#345566;background:#091b26;color:#ecfaff}
+.mp-eb-directory-list button b{flex:none;color:var(--tone);min-width:24px;font-size:13px}
+.mp-eb-directory-list button span{min-width:0;overflow-wrap:anywhere}
+.mp-eb-directory-list button small,.mp-eb-selection>small{display:block;color:#a9c8db;font-size:12px}
+.mp-eb-directory-list button[aria-pressed=true]{border-color:#ffbc65;background:#352713}
+.mp-eb-directory-pages{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mp-eb-selection{display:grid;gap:5px;overflow-wrap:anywhere}
+.mp-eb-selection>strong{font-size:15px;color:#fff1cd}
+.mp-eb-zone-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:6px}
+.mp-eb-zone-list>div{display:grid;gap:3px;border-left:3px solid var(--zone);padding:8px;background:#0b202c}
+.mp-eb-zone-list strong{color:var(--zone);font-size:13px}
+.mp-eb-zone-list small{color:#b9d2df;font-size:12px}
+.mp-eb-hud{max-width:calc(100% - 24px);background:#020407d9;padding:4px;border-radius:4px}
+.mp-eb-hud small{font-size:11px}
+.mp-eb{height:auto;min-height:0;overflow:visible}
+.mp-eb-trail{height:auto;min-height:0}
+@media(max-width:540px){.mp-eb-space{flex-basis:360px;min-height:360px}.mp-eb-directory-list{grid-template-columns:1fr}.mp-eb .mp-eb-node.mp-eb-numbered{width:36px;height:36px}}

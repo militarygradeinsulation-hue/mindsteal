@@ -1,9 +1,12 @@
 import type { Mindprint, CompanyGoldenReport, SourceDocument } from "./types";
 import { workspaceContext, resolveWorkspaceIntent } from "./intent-workspace";
 import { buildReasoningReview, comparisonNote } from "./adaptive-reasoning";
-import { factsOnlyMindprint, canonicalSourceUrl, hasReportValue, normalizedText } from "./facts-only";
+import { factsOnlyMindprint, canonicalSourceUrl, hasReportValue, normalizedText, isStructuredProfessionalRecord, isAttributedSpeech, isSubstantivePassage } from "./facts-only";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { isResearchSearchPreview } from "./research-source-provenance";
+import { resumeSections } from "./professional-facts";
+import { contextualLink, contextTerms } from "./adaptive-context";
+import { isPageBoilerplate,isNavigationRun,inPublisherSection,statedSpan } from "./trail-dating";
 
 export const LAYERS = [
   { id:"history", label:"Career & education", short:"Career", description:"Documented roles, organizations and education", color:"#eea36d" },
@@ -11,7 +14,7 @@ export const LAYERS = [
   { id:"decisions", label:"Decisions & reasons", short:"Decisions", description:"Recorded decisions, reasons and purposes", color:"#df8757" },
   { id:"work", label:"Projects & execution", short:"Work", description:"Documented work, responsibilities and projects", color:"#6ce2b7" },
   { id:"affiliations", label:"Professional affiliations", short:"Affiliations", description:"Documented organizations and professional roles", color:"#bc9dff" },
-  { id:"business", label:"Business context", short:"Business", description:"Explicitly linked Golden Reports, separate from personal evidence", color:"#f3cc77" },
+  { id:"business", label:"Business context", short:"Business", description:"Documented company context and linked Golden Reports, separate from personal evidence", color:"#f3cc77" },
   { id:"sources", label:"Source documents", short:"Sources", description:"Saved documents linked to professional records", color:"#d9d9d4" },
   { id:"review", label:"Investigation", short:"Review", description:"Evidence gaps and recorded accounts to examine", color:"#ff6974" },
 ] as const;
@@ -29,8 +32,9 @@ export type IntelligenceScene = { scope:string; name:string; demo:boolean; recor
 export type SceneFilter = { layers:LayerId[]; focus:LayerId|null; through:number|null; includeUndated:boolean; query:string };
 export const defaultSceneFilter = ():SceneFilter => ({layers:[...ALL_LAYERS],focus:null,through:null,includeUndated:true,query:""});
 const safeUrl = (value?:string) => {
-  try { if(!value)return undefined; const u=new URL(value); return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:undefined; } catch {return undefined;}
+  try { if(!value?.trim())return undefined; const v=value.trim(); const u=new URL(/^[a-z][a-z0-9+.-]*:/i.test(v)?v:/^[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/.test(v)?"https://"+v:"invalid:"); return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:undefined; } catch {return undefined;}
 };
+const ROLE_LINE=/^[-*]?\s*(.{3,90}?)\s+(?:@|at)\s+(.{3,100}?)\s*\(([^)]{4,40})\)\s*\.?$/;
 const bounded = (s:string|undefined,n=900) => (s??"").trim().slice(0,n);
 const clean = (s:string|undefined) => (s??"").replace(/\s+/g," ").trim();
 export function recordedYear(value?:string):number|null {
@@ -76,15 +80,23 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
   for(const f of ctx.findings) {
     const s=docs.get(f.evidence.sourceId);
     if(!s||!normalizedText(s.text).includes(normalizedText(f.evidence.rawExcerpt)))continue;
+    if(isPageBoilerplate(f.evidence.rawExcerpt)||isNavigationRun(f.evidence.rawExcerpt)||inPublisherSection(s.text,f.evidence.rawExcerpt,mp.subject.name))continue;
+    // "Board Chair @ Org (October 2016 - September 2019)" is a dated role, not a decision.
+    const role=ROLE_LINE.exec(f.evidence.rawExcerpt.trim());const roleSpan=role?statedSpan(role[3]):undefined;
+    if(role&&roleSpan){add({id:"passage:"+f.evidence.id,layer:"history",title:role[1].trim(),detail:role[1].trim()+" at "+role[2].trim()+" · "+roleSpan.quote,...fromSource(s),year:Number(roleSpan.start.slice(0,4)),dateLabel:"Recorded period: "+roleSpan.quote,terms:[role[1].trim(),role[2].trim()]});continue;}
     const layer:LayerId=f.link?.kind==="stated reason"||f.link?.kind==="stated purpose"||f.evidence.category==="decision"?"decisions":
       ["communication","language"].includes(f.evidence.category)?"communication":"work";
     const label=f.terms.filter(x=>x.length>3).slice(0,3).join(" · ");
     add({id:"passage:"+f.evidence.id,layer,title:label||f.topic,detail:f.evidence.rawExcerpt,...fromSource(s),...dateInfo(s),terms:f.terms});
   }
   // Background fields need literal traceability; unverified dates are omitted.
+  const literalIn=(s:SourceDocument,fields:string[])=>fields.every(v=>hasReportValue(v)&&normalizedText(s.text).includes(normalizedText(v)));
+  // When the cited page is gone (a filtered contact broker) a structured profile
+  // record that literally contains every field can stand as the citation.
+  const profiles=[...docs.values()].filter(s=>isStructuredProfessionalRecord(s)||["linkedin_manual","profile_export","linkedin_connector"].includes(s.type));
   const match=(url:string,fields:string[])=> {
-    if(!safeUrl(url))return undefined;
-    return (byUrl.get(canonicalSourceUrl(url))??[]).find(s=>fields.every(v=>hasReportValue(v)&&normalizedText(s.text).includes(normalizedText(v))));
+    const cited=safeUrl(url)?(byUrl.get(canonicalSourceUrl(url))??[]).find(s=>literalIn(s,fields)):undefined;
+    return cited??profiles.find(s=>literalIn(s,fields));
   };
   const period=(s:SourceDocument,years:string)=>{
     const norm=(v:string)=>normalizedText(v).replace(/[–—]/g,"-").replace(/\s*-\s*/g,"-");
@@ -101,6 +113,70 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
     const detail=hasReportValue(r.detail)&&normalizedText(s.text).includes(normalizedText(r.detail))?r.detail:"";
     const d=period(s,r.years);
     add({id:"education:"+i,layer:"history",title:r.school,detail:[r.school,detail,d.dateLabel?r.years:""].filter(Boolean).join(" · "),...fromSource(s),...d,terms:[r.school,detail]});
+  }
+  // Re-read all eligible saved profile captures, not just URL-less manual profiles.
+  // Keep exact source IDs so stale/missing dossier URLs cannot discard real records.
+  const norm = normalizedText;
+  const sameRecord = (layer:LayerId, title:string, detail:string, sourceKey?:string) =>
+    records.some(r=>r.layer===layer && norm(r.title)===norm(title) && norm(r.detail)===norm(detail) && (!sourceKey||r.sourceKey===sourceKey));
+  const safeBackground = (v:string) => !/@|https?:|[<>]|(?:\d[ ().-]*){10}|\b(?:phone|email|private|salary|diagnosis|religion|political|disability|marital|birth|married|children|gender)\b/i.test(v);
+  const name = mp.subject.name.trim();
+  const escapeRe = (v:string)=>v.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const named = name.split(/\s+/).length>=2 ? new RegExp("^"+escapeRe(name)+"\\s+","i") : null;
+  for (const s of docs.values()) {
+    if(s.id==="src_owner_observations")continue;
+    const text=s.text.slice(0,180000);
+    const raw=norm(text);
+    const literal=(v:string)=>hasReportValue(v)&&raw.includes(norm(v));
+    const validProfile = isStructuredProfessionalRecord(s) ||
+      ["linkedin_manual","profile_export","linkedin_connector"].includes(s.type);
+    const affiliation=(title:string,org:string,years:string,id:string)=>{
+      if(!literal(title)||!literal(org)||!safeBackground(title+" "+org))return;
+      if(records.some(r=>r.layer==="affiliations"&&norm(r.title)===norm(org)))return;
+      const d=period(s,years);
+      add({id:"source-affiliation:"+s.id+":"+id,layer:"affiliations",title:org,detail:"Documented role: "+title+(d.dateLabel?" · "+years:""),...fromSource(s),...d,terms:[org,title]});
+    };
+    const history=(kind:"career"|"education",i:string,title:string,extra:string,years:string)=>{
+      if(!literal(title)||(kind==="career"&&!literal(extra))||!safeBackground(title+" "+extra))return;
+      const d=period(s,years);
+      const detail=(kind==="career"?title+" at "+extra:[title,extra].filter(Boolean).join(" · "))+(d.dateLabel?" · "+years:"");
+      if(!records.some(r=>r.layer==="history"&&norm(r.detail)===norm(detail)))add({id:kind+":saved:"+s.id+":"+i,layer:"history",title,detail,...fromSource(s),...d,terms:[title,extra]});
+      if(kind==="career")affiliation(title,extra,years,i);
+    };
+    if(validProfile){
+      const fields=resumeSections(text);
+      fields.career.forEach((r,i)=>history("career",String(i),r.title,r.organization,r.years));
+      fields.education.forEach((r,i)=>history("education",String(i),r.school,literal(r.detail)?r.detail:"",r.years));
+      fields.businesses.forEach((r,i)=>affiliation(r.relationship,r.name,"","business:"+i));
+    }
+    // Recover explicit named biography statements and actual attributed decisions
+    // independently of the generic execution evidence classifier.
+    const passages=text.split(/\n+|(?<=[.!?])\s+(?=[A-Z“"])/).map(v=>v.trim()).filter(Boolean);
+    const company=mp.subject.company.trim();
+    const companyStart=company.length>=4?new RegExp("^"+escapeRe(company)+"\\s+","i"):null;
+    for(const [i,q] of passages.entries()){
+      if(q.length>900||!isSubstantivePassage(q)||isPageBoilerplate(q)||isNavigationRun(q)||inPublisherSection(text,q,name)||!safeBackground(q))continue;
+      const subjectNamed=!!named?.test(q);
+      const firstPerson=isAttributedSpeech(s,mp)&&/^(?:I|We|Our team)\s+/i.test(q)&&["linkedin_manual","linkedin_post","meeting_notes","meeting_transcript","profile_export"].includes(s.type);
+      const subjectText=subjectNamed?q.replace(named!,""):firstPerson?q.replace(/^(?:I|We|Our team)\s+/i,""):"";
+      if(subjectNamed){
+        const job=/^(?:served|worked|was employed|is employed)\s+as\s+([^.;]{2,100}?)\s+at\s+([^.;]{2,120}?)(?:\s+from\s+((?:19|20)\d{2}(?:\s*[-–—]\s*(?:(?:19|20)\d{2}|Present))?))?[.!]?$/i.exec(subjectText);
+        if(job)history("career","prose:"+i,job[1],job[2],job[3]||"");
+        const edu=/^(?:graduated from|studied at|attended)\s+([^.;]{3,140}?)(?:\s+in\s+((?:19|20)\d{2}))?[.!]?$/i.exec(subjectText);
+        if(edu)history("education","prose:"+i,edu[1],"",edu[2]||"");
+        const member=/^(?:joined|founded|co-founded|became a member of)\s+([^.;]{3,140}?)(?:\s+in\s+((?:19|20)\d{2}))?[.!]?$/i.exec(subjectText);
+        if(member){const verb=subjectText.slice(0,subjectText.indexOf(member[1])).trim();affiliation(verb,member[1],member[2]||"","prose:"+i);}
+      }
+      const decision=/^(?:decided|chose|selected|approved|rejected|prioritized|changed|replaced|adopted|cancelled|canceled|committed to)\b/i.test(subjectText);
+      if(decision&&!/\b(?:if|might|could|would|unless)\b/i.test(q)&&!q.includes("?")&&!records.some(r=>r.layer==="decisions"&&norm(r.detail)===norm(q))){
+        const link=contextualLink(q);
+        add({id:"source-decision:"+s.id+":"+i,layer:"decisions",title:link?.kind==="stated reason"?"Recorded decision and reason":link?.kind==="stated purpose"?"Recorded decision and purpose":"Recorded decision",detail:q,...fromSource(s),year:null,terms:contextTerms(q)});
+      }
+      // Company statements are contextual records, never personal attributes.
+      if(companyStart?.test(q)&&/^(?:provides|offers|manufactures|operates|specializes|serves|launched|acquired|expanded|announced|employs)\b/i.test(q.replace(companyStart,""))&&!sameRecord("business",company,q,documentKey(s))){
+        add({id:"source-business:"+s.id+":"+i,layer:"business",title:company,detail:q,...fromSource(s),year:null,terms:contextTerms(q)});
+      }
+    }
   }
   for(const [i,r] of (verified.dossier?.businesses??[]).entries()){
     const s=match(r.sourceUrl,[r.name,r.relationship]);if(!s)continue;
@@ -123,12 +199,13 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
       detail:bounded(r.executiveSummary,1000)||((r.findings?.length??0)+" recorded business findings. Open the linked report to inspect."),
       provenance:"linked business record",sourceName:r.fileName,year,dateLabel:year===null?undefined:"Report upload date: "+r.uploadedAt.slice(0,10),terms:[r.companyName??"",r.title]});
   }
-  // A source node only exists when a visible professional record cites it.
+  // Preserve each eligible saved capture, including ones that yielded no professional record.
+  // A source-only node represents stored material, not a verified finding.
   const referenced=new Map<string,SceneRecord[]>();
   for(const r of records)if(r.sourceKey)referenced.set(r.sourceKey,[...(referenced.get(r.sourceKey)??[]),r]);
-  for(const [key,linked] of referenced){
-    const s=docsByKey.get(key);if(!s)continue;
-    add({id:"source:"+s.id,layer:"sources",title:s.name,detail:linked.length+" linked professional record(s). Open an associated record to inspect its captured passage or documented field.",...fromSource(s),...dateInfo(s),terms:[s.name]});
+  for(const [key,s] of docsByKey){
+    const linked=referenced.get(key)??[];
+    add({id:"source:"+s.id,layer:"sources",title:s.name,detail:linked.length?linked.length+" linked professional record(s). Open an associated record to inspect its captured passage or documented field.":"Saved source material. No extracted professional record is currently linked to this capture.",...fromSource(s),...dateInfo(s),terms:[s.name]});
   }
   const review=buildReasoningReview(ctx,"evidence","",linkedReports.filter(x=>!x.report.deletedAt&&(reportIds.has(x.report.id)||x.report.matchedMindprintIds?.includes(mp.id))).length);
   for(const g of review.gaps)add({id:"gap:"+g.id,layer:"review",title:g.title,detail:g.detail+"\n\nReview question: "+g.question,provenance:"review prompt",sourceName:"Saved-record review",year:null,terms:[g.title]});
