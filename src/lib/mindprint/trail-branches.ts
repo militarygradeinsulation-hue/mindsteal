@@ -1,3 +1,4 @@
+import { chartDate } from "./date-reconstruction";
 import type { Moment } from "./life-trail";
 import { normalizedText } from "./facts-only";
 import type { Mindprint } from "./types";
@@ -40,7 +41,7 @@ export function savedEventSource(mp:Mindprint,event:Moment|undefined){
 
 export function timelineGroups(rows:Moment[]){
   const groups=new Map<string,Moment[]>();
-  for(const m of rows){const key=m.date?m.date.slice(0,4):"Undated";groups.set(key,[...(groups.get(key)??[]),m]);}
+  for(const m of rows){const key=chartDate(m)?chartDate(m).slice(0,4):"Undated";groups.set(key,[...(groups.get(key)??[]),m]);}
   return [...groups].sort(([a],[b])=>a==="Undated"?1:b==="Undated"?-1:a.localeCompare(b)).map(([year,events])=>({year,events}));
 }
 export function timelineYear(year:string){return /^\d{4}$/.test(year)?Number(year):null;}
