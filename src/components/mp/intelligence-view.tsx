@@ -10,7 +10,7 @@ import { SpatialIntelligenceCanvas } from "./spatial-intelligence-canvas";
 import { traceSourcePath } from "@/lib/mindprint/spatial-investigation";
 import "./intelligence-view.css";
 
-type Props = {mp:Mindprint;linkedReports:readonly {report:CompanyGoldenReport;workspaceName?:string}[];onAction:(action:WorkspaceAction,draft?:string)=>boolean};
+type Props = {mp:Mindprint;linkedReports:readonly {report:CompanyGoldenReport;workspaceName?:string}[];onAction:(action:WorkspaceAction,draft?:string)=>boolean;openRequest?:number};
 const provenanceLabel:Record<SceneRecord["provenance"],string> = {"source-traceable":"Source-traceable record","user-supplied":"User-supplied record","linked business record":"Company record, not personal evidence","review prompt":"Investigation prompt, not a finding","synthetic demo":"Synthetic demonstration"};
 const storageKey=(id:string)=>"mindprint:intelligence-view:v1:"+id;
 
@@ -294,6 +294,8 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
 }
 export function IntelligenceView(props:Props){
   const [open,setOpen]=useState(false);
+  const seenRequest=useRef(props.openRequest??0);
+  useEffect(()=>{const request=props.openRequest??0;if(request>seenRequest.current)setOpen(true);seenRequest.current=request},[props.openRequest]);
   return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger asChild><button type="button" className="mp-iv-trigger"><Radar className="h-4 w-4 shrink-0"/> Intelligence View</button></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className="mp-iv-overlay"/><Dialog.Content className="mp-iv-dialog">{open&&<Workbench key={props.mp.id} {...props} onClose={()=>setOpen(false)}/>}</Dialog.Content></Dialog.Portal>
