@@ -37,3 +37,44 @@
  .mp-rf:is([data-phase=searching],[data-phase=extracting],[data-phase=saving]) .mp-rf-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 43%,#74ceff18 49%,#74ceff45 50%,transparent 51%);animation:mp-rf-sweep 3s ease-in-out infinite}
  @keyframes mp-rf-sweep{0%,100%{transform:translateY(-36%);opacity:.35}50%{transform:translateY(36%);opacity:.85}}
 }
+
+/* The supplied scan screen's cyan/amber HUD, scaled for the actual workspace. */
+.mp-rf{border-color:#36dcff42;border-radius:4px;background:#020407;color:#d6f0ee;box-shadow:0 12px 36px #0004}
+.mp-rf-head{background:#020407;border-bottom-color:#36dcff38;padding:14px 18px}
+.mp-rf-kicker,.mp-rf-stage-label{color:#36dcff;letter-spacing:.16em}
+.mp-rf-head h2{color:#e8fbff}
+.mp-rf-head p,.mp-rf-explain,.mp-rf-metrics dt{color:#9cc4d4}
+.mp-rf-grid{grid-template-columns:minmax(140px,.85fr) minmax(0,3.15fr) minmax(160px,1fr)}
+.mp-rf-sequence,.mp-rf-metrics{background:#020407;border-color:#36dcff20}
+.mp-rf-sequence li[data-state=current]{border-color:#ffb300;background:#ffb30a0d;color:#ffdc8a}
+.mp-rf-sequence li[data-state=complete]{border-color:#4be3a0;color:#d4f5e8}
+.mp-rf-stage{min-height:clamp(380px,42vw,570px);background:radial-gradient(#36dcff14 .65px,transparent .65px) 0 0/22px 22px,#020407}
+.mp-rf-stage canvas{height:clamp(380px,42vw,570px)}
+.mp-rf-metrics dd{color:#e8fbff;font-size:21px}
+.mp-rf-metrics dl>div{border-color:#36dcff20}
+.mp-rf-camera,.mp-rf-replay{background:#020407e8;border-color:#36dcff48;border-radius:2px}
+.mp-rf button,.mp-rf select{border-color:#36dcff50;background:#020407;color:#36dcff;border-radius:2px}
+.mp-rf button:hover:not(:disabled){background:#36dcff18;border-color:#36dcff}
+.mp-rf button:focus-visible,.mp-rf canvas:focus-visible{outline-color:#ffb300}
+.mp-rf-replay button:first-child{border-color:#ffb300;color:#ffb300;background:#ffb30013}
+.mp-rf-replay input{accent-color:#ffb300}
+.mp-rf-footer{border-color:#36dcff38}
+.mp-rf-footer button:first-child{background:#36dcff;border-color:#36dcff;color:#02161c}
+.mp-rf-full-overlay{position:fixed;inset:0;background:#010305e8;z-index:150}
+.mp-rf-full-dialog{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;z-index:151;background:#020407;padding:12px}
+.mp-rf-full-dialog>.mp-rf{min-height:calc(100dvh - 24px);display:flex;flex-direction:column}
+.mp-rf-immersive .mp-rf-grid{flex:1}
+.mp-rf-immersive .mp-rf-stage,.mp-rf-immersive .mp-rf-stage canvas{min-height:500px;height:calc(100dvh - 185px)}
+.mp-rf-immersive .mp-rf-sequence,.mp-rf-immersive .mp-rf-metrics{padding:20px}
+@media(max-width:850px){
+ .mp-rf-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .mp-rf-stage,.mp-rf-stage canvas{height:clamp(340px,64vw,490px);min-height:340px}
+ .mp-rf-immersive .mp-rf-stage,.mp-rf-immersive .mp-rf-stage canvas{height:clamp(340px,66dvh,640px);min-height:340px}
+}
+@media(max-width:440px){
+ .mp-rf-full-dialog{padding:4px}.mp-rf-full-dialog>.mp-rf{min-height:calc(100dvh - 8px)}
+ .mp-rf-stage{height:auto}.mp-rf-stage canvas{height:340px;min-height:340px}
+ .mp-rf-immersive .mp-rf-stage{height:auto}
+ .mp-rf-immersive .mp-rf-sequence,.mp-rf-immersive .mp-rf-metrics{padding:9px}
+ .mp-rf-metrics dd{font-size:15px}
+}
