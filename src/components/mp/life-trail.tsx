@@ -216,7 +216,14 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
     setManual("");
     copy("");
   }, [selected?.id, pinId]);
-  const focusDetail = () => insight.current?.scrollIntoView({ block: "start" });
+  const focusDetail = () => {
+    const panel = insight.current;
+    if (!panel) return;
+    // The inspector is an independent scroll region on desktop. Scrolling the
+    // outer dialog does not reveal the selected event inside that region.
+    panel.scrollTo({ top: 0, behavior: "smooth" });
+    panel.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+  };
   const group = useMemo(() => {
     const bands = new Map<string, number[]>();
     rows.forEach((m, i) => {
@@ -567,7 +574,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
               <div className="lt-eyebrow">
                 {selected.kind} / {when(selected)}
               </div>
-              <h2>{selected.title}</h2>
+              <h2 tabIndex={-1}>{selected.title}</h2>
               <p className="lt-sub">
                 {selected.origin}
                 {selected.note?.date && !selected.period
