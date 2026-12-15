@@ -50,6 +50,7 @@ import { SellToThemPanel } from "@/components/mp/sell-to-them-panel";
 import { MessageIntelligencePanel } from "@/components/mp/message-intelligence-panel";
 import { LinkedInConversationPanel } from "@/components/mp/linkedin-conversation-panel";
 import { OrganizationalIntelligencePanel } from "@/components/mp/organizational-intelligence-panel";
+import { AdaptiveContextPanel } from "@/components/mp/adaptive-context-panel";
 import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-decision-intelligence-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
@@ -346,6 +347,7 @@ function Profile() {
           className="block h-[min(75dvh,960px)] min-h-[480px] w-full border-0 bg-black" loading="eager" />
         <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
       </section>}
+      <AdaptiveContextPanel key={mp.id} mp={mp} />
       <PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} pdfProgress={goldenUpload.pdfProgress} />
       <OrganizationalIntelligencePanel mp={mp} />
       <ExecutiveDecisionIntelligencePanel mp={mp} model={m} />
