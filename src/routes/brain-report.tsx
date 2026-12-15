@@ -23,7 +23,8 @@ function BrainReportPage(){
     // cache restore. A fresh lookup must enforce the current access grant.
     const hide=(e:PageTransitionEvent)=>{if(e.persisted)setReport(null)};
     window.addEventListener("pagehide",hide);
-    return()=>window.removeEventListener("pagehide",hide);
+    window.addEventListener("pageshow",hide);
+    return()=>{window.removeEventListener("pagehide",hide);window.removeEventListener("pageshow",hide);};
   },[]);
   return <main className="mp-bc-page min-h-screen bg-[#080d14] text-white">
     <header className="sticky top-0 z-40 border-b border-white/15 bg-[#0a1019]/95 backdrop-blur">
