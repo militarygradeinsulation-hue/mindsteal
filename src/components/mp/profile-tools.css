@@ -234,3 +234,17 @@
     min-height: 39dvh;
   }
 }
+
+/* Instant résumé: finished document first, optional editing second. */
+.mp-resume-ready{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 15px;background:#102b28;border:1px solid #356c63;border-radius:9px}
+.mp-resume-ready strong{color:#b6f0dc;font-size:15px}
+.mp-resume-ready p{color:#c0d8d3;font-size:12px;margin:4px 0 0}
+.mp-resume-ready span{color:#b6f0dc;font:600 11px ui-monospace,monospace;white-space:nowrap;padding-top:3px}
+.mp-tools-dialog .mp-resume-download{background:#b7e1ff;border-color:#b7e1ff;color:#0e2638;font-weight:700}
+.mp-resume-preview{resize:none;min-height:520px;padding:32px 29px;box-shadow:0 3px 15px #0002;white-space:normal}
+.mp-resume-preview h2{font-size:clamp(23px,3vw,32px);margin:0 0 7px;letter-spacing:-.025em;color:#16293b}
+.mp-resume-preview h3{font-size:11px;line-height:1.5;letter-spacing:.08em;margin:20px 0 7px;padding-bottom:4px}
+.mp-resume-preview h4{font-size:14px;font-weight:650;line-height:1.5;margin:8px 0;color:#233d50}
+.mp-resume-preview p{margin:4px 0 5px;font-size:13px;line-height:1.55;color:#263746}
+.mp-resume-note{font-size:12px;color:#d6e3ef}
+@media(max-width:680px){.mp-resume-preview{padding:20px 17px;min-height:380px}.mp-resume-ready{padding:10px 12px}.mp-resume-ready span{display:none}}
