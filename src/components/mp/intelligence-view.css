@@ -247,3 +247,10 @@
 .mp-iv-scene-toolbar button{flex-shrink:0}
 .mp-iv-scene-footer{min-height:32px}
 .mp-iv-selected,.mp-iv-layer-detail,.mp-point-preview{animation:none}
+
+/* Exact source investigation and explicit pan mode share the current workbench. */
+.mp-iv-spatial .mp-spatial-investigation-tools{position:absolute;top:52px;left:9px;display:flex;gap:4px;z-index:3;max-width:calc(100% - 18px);padding:3px;background:#0b121de8;border:1px solid #34495e;border-radius:8px}
+.mp-iv-spatial .mp-spatial-investigation-tools button{font-size:11px;min-height:29px;padding:4px 8px}
+.mp-iv-spatial .mp-spatial-investigation-tools button[aria-pressed=true]{color:#ffdfbd;background:#42271b;border-color:#b4774b}
+.mp-iv-spatial .mp-iv-node:hover [data-node-shape],.mp-iv-spatial .mp-iv-node:focus-visible [data-node-shape],.mp-iv-spatial .mp-iv-node[aria-pressed=true] [data-node-shape]{stroke:#fff;stroke-width:2}
+@container space (max-width:555px){.mp-iv-spatial .mp-spatial-investigation-tools{top:49px;left:5px}.mp-iv-spatial .mp-spatial-investigation-tools button{font-size:10px;padding:3px 6px}}
