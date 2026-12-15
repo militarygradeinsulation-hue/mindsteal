@@ -129,3 +129,9 @@
 .mp-rf .mp-rf-live-replay{position:relative;inset:auto;margin:0 8px 8px}
 @container (min-width:690px){.mp-rf-embedded .mp-rf-metrics{max-height:660px}}
 @media(max-width:540px){.mp-rf-live-brain{height:470px}.mp-rf-live-title small{font-size:10px}}
+
+/* Source-field animation is local, can be paused, and never changes telemetry. */
+.mp-rf[data-motion=still] .mp-rf-stage::after{animation:none!important;display:none}
+.mp-rf-motion-controls{position:absolute;z-index:4;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;background:#020810e8;border:1px solid #36dcff48;color:#b1eaff;font:10px/1.4 ui-monospace,monospace}
+.mp-rf-motion-controls span{flex:1;min-width:120px}.mp-rf-motion-controls button{white-space:nowrap;min-height:30px}
+@media(prefers-reduced-motion:reduce){.mp-rf-stage::after{animation:none!important;display:none}}
