@@ -1,17 +1,10 @@
-import { compareRecordedValues, normalizedValue, recommendNextAction, type RecordedValue, type ReviewGap, type ActionRule } from "../aetheris/reasoning-engine";
-import { contextTerms, type ContextFinding } from "./adaptive-context";
-import { WORKSPACE_INTENTS, ACTION_LABELS, intentPassages, type WorkspaceIntent, type WorkspaceAction, type workspaceContext } from "./intent-workspace";
+import { compareRecordedValues, recommendNextAction, type RecordedValue, type ReviewGap, type ActionRule } from "../aetheris/reasoning-engine";
+import { type ContextFinding } from "./adaptive-context";
+import { WORKSPACE_INTENTS, ACTION_LABELS, intentPassages, objectiveTopicTerms, topicMatches, type WorkspaceIntent, type WorkspaceAction, type workspaceContext } from "./intent-workspace";
 import { canonicalSourceUrl } from "./facts-only";
 
 export type ReasoningContext = ReturnType<typeof workspaceContext>;
 type Gap = ReviewGap<WorkspaceAction>;
-const generic = new Set("prepare prepping meeting appointment interview call agenda discuss discussion talking report summary summarize create generate build export download research scan rescan search find missing gap gaps update verify evidence source sources inspect mindmap mind map background career understand professional conversation talk chat rehearse question questions company business person someone information unique think thinking personality".split(" "));
-export function objectiveTopicTerms(query: string): string[] {
-  return contextTerms(query).filter(t=>!generic.has(t));
-}
-export function topicMatches(f: ContextFinding, terms: readonly string[]): boolean {
-  return terms.length > 0 && terms.some(t=>f.terms.includes(t));
-}
 export function applyEvidenceReview(context: ReasoningContext, excluded: readonly string[]): ReasoningContext {
   if (!excluded.length) return context;
   const ids = new Set(excluded);
@@ -29,9 +22,9 @@ export function buildReasoningReview(context: ReasoningContext, intent: Workspac
   const gap = (id:string,title:string,detail:string,importance:Gap["importance"],suggestedAction:WorkspaceAction,question:string) =>
     gaps.push({id,title,detail,importance,suggestedAction,question});
   if (!context.findings.length)
-    gap("no-passages","No usable professional passages","The selected context contains no source-traceable passage.","blocking","evidence","Which source or document would establish the requested professional fact?");
-  if (terms.length && !matched.length)
-    gap("topic","Requested topic not located","No selected passage contains the objective's specific search terms. General records cannot establish an answer to this topic.","blocking","evidence","Can you identify the project, date or original source that should be reviewed?");
+    gap("no-passages","No usable professional passages","The selected context contains no source-traceable passage.","blocking","research","Which source or document would establish the requested professional fact?");
+  if (terms.length && !matched.length && context.findings.length)
+    gap("topic","Requested topic not located","No selected passage contains the objective's specific search terms. General records cannot establish an answer to this topic.","blocking","research","Can you identify the project, date or original source that should be reviewed?");
   if (relevant.length && new Set(relevant.map(keyOf)).size<2)
     gap("breadth","Limited corroboration","The relevant passages come from fewer than two distinct saved source records. Copies and tracking URLs do not count as new records.","review","evidence","What separately published source could confirm this?");
   if (["meeting","background","report"].includes(intent) && !context.background.length)
