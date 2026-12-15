@@ -7,9 +7,10 @@ const scan = readFileSync(new URL("../../../routes/_app.scan.tsx", import.meta.u
 const person = readFileSync(new URL("../../../routes/_app.mindprints.$id.tsx", import.meta.url), "utf8");
 
 describe("Brain connection paths in every saved Mindprint", () => {
-  it("automatically opens each new scan on its own person's brain view", () => {
-    expect(scan).toContain('navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: resumeAfterSave ? "resume" : "brain" } })');
+  it("automatically opens each saved scan in the unified research intelligence workspace", () => {
+    expect(scan).toContain('navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: resumeAfterSave ? "resume" : "intelligence" } })');
     expect(person).toContain('view === "brain" ? "brain" : "model"');
+    expect(person).toContain('openRequest={view==="intelligence"?1:0}');
     expect(person).toContain('<BrainConnectionPathPanel mp={mp} model={m} />');
   });
   it("renders distinct 2D Mind Map and 3D Brain views, never nested inside one another", () => {
