@@ -98,6 +98,7 @@ export function SignalBar({ label, value, claim, note }: { label: string; value:
 }
 
 export function Spectrum({ left, right, position, claim }: { left: string; right: string; position: number; claim: Claim }) {
+  if (!claim.evidence.length) return null;
   return (
     <div>
       <div className="mb-2 flex items-center justify-between text-xs">
@@ -123,7 +124,7 @@ export function ExplainProvider({ children, expanded = false }: { children: Reac
   const [claim, setClaim] = useState<Claim | null>(null);
   return (
     <IntelReportCtx.Provider value={expanded}>
-    <ExplainCtx.Provider value={setClaim}>
+    <ExplainCtx.Provider value={c => { if (c.evidence.length) setClaim(c); }}>
       {children}
       <Sheet open={!!claim} onOpenChange={(o) => !o && setClaim(null)}>
         <SheetContent className="w-full overflow-y-auto border-line bg-panel sm:max-w-xl">
@@ -165,6 +166,7 @@ export function ExplainProvider({ children, expanded = false }: { children: Reac
 export function WhyButton({ claim, label = "Why?" }: { claim: Claim; label?: string }) {
   const open = useExplain();
   const intel = useContext(IntelReportCtx);
+  if (!claim.evidence.length) return null;
   // Inline-only markup is deliberate: WhyButton appears inside <span> controls,
   // table cells and chart captions. A block <details> would break SSR hydration.
   if (intel) return <span className="ms-intel-why my-2 min-w-0 max-w-full rounded-sm border border-amber/30 p-3 text-xs">

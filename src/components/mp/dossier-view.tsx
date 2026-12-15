@@ -1,9 +1,9 @@
-import type { Dossier, DossierTrait, Cited, Inference } from "@/lib/mindprint/dossier";
+import { supportedInference, inferenceEvidence, inferenceEvidenceLabel, type Dossier, type DossierTrait, type Cited, type Inference } from "@/lib/mindprint/dossier";
 import { ConfidenceBadge, Panel } from "@/components/mp/kit";
 import { ExternalLink, GraduationCap, Briefcase, Building2, Link2, Download } from "lucide-react";
 import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
 import type { Mindprint } from "@/lib/mindprint/types";
-import { learnedView, withOutcome, withoutLastOutcome, type Calibration, type OutcomeResult } from "@/lib/mindprint/learning";
+import { hypothesisKey, withOutcome, withoutLastOutcome, type Calibration, type OutcomeResult } from "@/lib/mindprint/learning";
 import { setState } from "@/lib/mindprint/store";
 
 /** Owner-only learning controls. Shared/public views pass nothing and stay read-only. */
@@ -25,39 +25,38 @@ function toMarkdown(d: Dossier, who: string) {
 ${d.summary}
 
 ${L("Core beliefs they express", m?.coreBeliefs)}${L("Mental models", m?.mentalModels)}${L("Values (ordered)", m?.valuesHierarchy)}${L("Signature vocabulary", m?.vocabulary)}${L("How they structure communication", m?.communicationRules)}${L("Decision heuristics", m?.decisionHeuristics)}${L("Persuaded by", m?.persuadedBy)}${L("Turned off by", m?.turnedOffBy)}${L("How to engage", d.psychology.howToEngage)}
-${d.inferences?.length ? `## Triangulated conclusions\n${d.inferences.map((f) => `- **${f.probability}%** [${f.category}] ${f.claim} — ${f.reasoning}`).join("\n")}` : ""}
+${d.inferences?.length ? `## Triangulated conclusions\n${d.inferences.flatMap(f => { const supported = supportedInference(f); return supported ? [`- **${inferenceEvidenceLabel(supported)}** [${supported.category}] ${supported.claim} — ${supported.reasoning}\n${supported.supporting.map(c => `  - “${c.text}” — ${c.sourceUrl}`).join("\n")}`] : []; }).join("\n")}` : ""}
 ${d.mbti ? `\n## Myers-Briggs estimate\n${d.mbti.type} (confidence ${d.mbti.confidence}). ${d.mbti.caveat}\n` : ""}`;
 }
 
-function pctTone(p: number) { return p >= 75 ? "text-amber" : p >= 50 ? "text-foreground" : "text-fg-dim"; }
-
 function InferenceCard({ f, learn }: { f: Inference; learn?: LearningProps }) {
-  const v = learn ? learnedView(f, learn.mp, learn.cal) : null;
-  const pct = v?.pct ?? f.probability;
-  const log = (r: OutcomeResult) => learn && applyToStored(learn.mp.id, m => withOutcome(m, { ...f, probability: pct }, r));
-  const hits = v?.outcomes.filter(o => o.result === "confirmed").length ?? 0;
-  const misses = v?.outcomes.filter(o => o.result === "refuted").length ?? 0;
+  const key = hypothesisKey(f);
+  const outcomes = learn?.mp.predictionOutcomes?.filter(o => o.key === key) ?? [];
+  const hits = outcomes.filter(o => o.result === "confirmed").length;
+  const misses = outcomes.filter(o => o.result === "refuted").length;
+  const support = inferenceEvidence(f);
+  const log = (r: OutcomeResult) => learn && applyToStored(learn.mp.id, m => withOutcome(m, f, r));
+  if (!support.passages) return null;
   return (
     <div className="rounded-sm border border-line p-3">
       <div className="flex items-start gap-3">
-        <div className={`w-14 shrink-0 font-mono text-2xl ${pctTone(pct)}`}>{pct}%</div>
+        <div className="shrink-0 text-center text-amber"><div className="font-mono text-xl">{support.documents}</div><div className="text-[10px]">sources</div></div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><span className="eyebrow text-amber">{f.category}</span><span className="rounded-sm border border-line px-1.5 font-mono text-[10px] text-fg-dim">{f.basis}</span>
             {typeof f.individuation === "number" && f.individuation < 40 && <span className="rounded-sm border border-line px-1.5 font-mono text-[10px] text-fg-dim" title="Would also be said of most people in this role">role-typical</span>}
-            {!!v?.decided && <span className="rounded-sm border border-amber/60 px-1.5 font-mono text-[10px] text-amber" title={`Started at ${v.prior}%`}>learned · {hits}✓ {misses}✗</span>}</div>
+            {hits + misses > 0 && <span className="rounded-sm border border-amber/60 px-1.5 font-mono text-[10px] text-amber">observations · {hits} confirmed · {misses} refuted</span>}</div>
           <p className="mt-1 text-sm font-medium">{f.claim}</p>
-          {f.prediction && <p className="mt-1 text-xs text-fg-muted">Watch for: {f.prediction}</p>}
-          <div className="mt-1 h-1 rounded-full bg-line"><div className="h-full rounded-full bg-amber" style={{ width: `${pct}%` }} /></div>
+          <p className="mt-1 text-xs text-fg-muted">{inferenceEvidenceLabel(f)} · {support.passages} distinct supporting passages</p>
           {learn && <div className="no-print mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-fg-dim">Did it happen?</span>
+            <span className="text-fg-dim">Observed directly?</span>
             <button type="button" className="rounded-sm border border-line px-2 py-0.5 hover:border-amber" onClick={() => log("confirmed")}>Yes</button>
             <button type="button" className="rounded-sm border border-line px-2 py-0.5 hover:border-amber" onClick={() => log("refuted")}>No</button>
             <button type="button" className="rounded-sm border border-line px-2 py-0.5 hover:border-amber" onClick={() => log("unclear")}>Unclear</button>
-            {!!v?.outcomes.length && <button type="button" className="px-1 text-fg-dim underline" onClick={() => applyToStored(learn.mp.id, m => withoutLastOutcome(m, v.key))}>Undo</button>}
+            {!!outcomes.length && <button type="button" className="px-1 text-fg-dim underline" onClick={() => applyToStored(learn.mp.id, m => withoutLastOutcome(m, key))}>Undo</button>}
           </div>}
         </div>
       </div>
-      <details className="mt-2 text-sm">
+      <details open className="mt-2 text-sm">
         <summary className="cursor-pointer text-xs text-fg-muted hover:text-amber">Why this conclusion</summary>
         <p className="mt-2 text-fg-muted">{f.reasoning}</p>
         {!!f.chain.length && <ol className="mt-2 space-y-1 font-mono text-[11px] text-fg-dim">{f.chain.map((c, i) => <li key={i}>{i + 1}. {c}</li>)}</ol>}
@@ -72,7 +71,7 @@ function InferenceCard({ f, learn }: { f: Inference; learn?: LearningProps }) {
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
 function Quotes({ ev }: { ev: Cited[] }) {
-  if (!ev.length) return <p className="mt-1 text-[11px] text-fg-dim">No verbatim quote survived verification — treat as weak.</p>;
+  if (!ev.length) return null;
   return (
     <ul className="mt-2 space-y-1.5">
       {ev.map((e, i) => (
@@ -85,6 +84,7 @@ function Quotes({ ev }: { ev: Cited[] }) {
 }
 
 function Traits({ title, items }: { title: string; items: DossierTrait[] }) {
+  items = items.filter(t => t.evidence?.length > 0);
   if (!items.length) return null;
   return (
     <div>
@@ -107,7 +107,7 @@ function Src({ url }: { url: string }) {
 }
 
 export function DossierView({ d, name = "subject", learn }: { d: Dossier; name?: string; learn?: LearningProps }) {
-  const inferences = learn ? [...(d.inferences ?? [])].sort((a, b) => learnedView(b, learn.mp, learn.cal).pct - learnedView(a, learn.mp, learn.cal).pct) : d.inferences ?? [];
+  const inferences = (d.inferences ?? []).flatMap(f => { const supported = supportedInference(f); return supported ? [supported] : []; }).sort((a, b) => inferenceEvidence(b).documents - inferenceEvidence(a).documents || b.supporting.length - a.supporting.length);
   const p = d.psychology; const m = d.mindset; const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <div className="space-y-6">
@@ -128,8 +128,8 @@ export function DossierView({ d, name = "subject", learn }: { d: Dossier; name?:
         {!!p.howToEngage.length && <div className="mt-6"><div className="eyebrow mb-2 text-amber">How to engage them</div><ul className="list-disc space-y-1 pl-5 text-sm">{p.howToEngage.map((h) => <li key={h}>{h}</li>)}</ul></div>}
       </Panel>}
 
-      {!!d.inferences?.length && (
-        <Panel eyebrow="Triangulated hypotheses" title="Filling in the missing pieces" action={<span className="text-[11px] text-fg-dim">{learn ? "Log what happens. Each answer updates this person and calibrates every profile." : "Higher % = more clues agree. Low % = a hunch worth testing."}</span>}>
+      {!!inferences.length && (
+        <Panel eyebrow="Triangulated hypotheses" title="Evidence-backed conclusions" action={<span className="text-[11px] text-fg-dim">{"Each conclusion shows its supporting documents and original passages."}</span>}>
           <div className="grid gap-3 xl:grid-cols-2">{inferences.map((f) => <InferenceCard key={f.claim} f={f} learn={learn} />)}</div>
         </Panel>
       )}
@@ -137,7 +137,7 @@ export function DossierView({ d, name = "subject", learn }: { d: Dossier; name?:
       {m && (
         <Panel eyebrow="Portable mindset profile" title="How they appear to think" action={<div className="no-print flex gap-2">
           <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.md`, toMarkdown(d, name), "text/markdown")}><Download className="h-3 w-3" />Markdown</button>
-          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.json`, JSON.stringify({ subject: name, usage: "Understand and communicate with this person. Do not impersonate them.", generatedAt: d.generatedAt, summary: d.summary, mindset: m, inferences: d.inferences, mbti: d.mbti, psychology: d.psychology, sources: d.sources }, null, 2), "application/json")}><Download className="h-3 w-3" />JSON</button>
+          <button className="inline-flex items-center gap-1 rounded-sm border border-line px-2 py-1 text-xs hover:border-amber" onClick={() => save(`${slug}-mindset.json`, JSON.stringify({ subject: name, usage: "Understand and communicate with this person. Do not impersonate them.", generatedAt: d.generatedAt, summary: d.summary, mindset: m, inferences: inferences.map(({ probability, ...f }) => ({ ...f, support: inferenceEvidence(f) })), mbti: d.mbti, psychology: d.psychology, sources: d.sources }, null, 2), "application/json")}><Download className="h-3 w-3" />JSON</button>
         </div>}>
           <div className="grid gap-5 md:grid-cols-2">
             {([["Core beliefs", m.coreBeliefs], ["Mental models", m.mentalModels], ["Values, in order", m.valuesHierarchy], ["Signature vocabulary", m.vocabulary], ["Communication rules", m.communicationRules], ["Decision heuristics", m.decisionHeuristics], ["Persuaded by", m.persuadedBy], ["Turned off by", m.turnedOffBy]] as const).filter(([, xs]) => xs.length).map(([t, xs]) => (

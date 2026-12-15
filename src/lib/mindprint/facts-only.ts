@@ -1,5 +1,5 @@
 import type { Mindprint, SourceDocument, EvidenceRecord } from "./types";
-import type { Cited, DossierTrait } from "./dossier";
+import { supportedInference, inferenceEvidence, type Cited, type DossierTrait } from "./dossier";
 import { isResearchSearchPreview } from "./research-source-provenance";
 import { linkedInProfileSlug, linkedInPostBelongsToProfile } from "./public-source-discovery";
 import { weakSourceAccepted, identityFor, personDataBrokerUrl } from "./identity-resolution";
@@ -112,7 +112,10 @@ export function canonicalSourceUrl(value: string): string {
   if (slug) return "linkedin:" + slug;
   try {
     const u = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
-    return (u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "")).toLowerCase();
+    u.hash = "";
+    for (const key of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(key)) u.searchParams.delete(key);
+    u.searchParams.sort();
+    return u.hostname.toLowerCase().replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search;
   } catch { return raw.toLowerCase(); }
 }
 
@@ -144,13 +147,9 @@ export function factsOnlyMindprint(mp: Mindprint): Mindprint {
   });
   const d = mp.dossier;
   const inferences = (d?.inferences ?? []).flatMap(f => {
-    const supporting = (f.supporting ?? []).filter(verified);
-    const contradicting = (f.contradicting ?? []).filter(verified);
-    const p = Number(f.probability) || 0;
-    return hasReportValue(f.claim) && hasReportValue(f.category) && supporting.length && p >= 50 &&
-      (f.basis !== "extrapolated" || supporting.length >= 2)
-      ? [{ ...f, probability: Math.min(95, Math.round(p)), supporting, contradicting, chain: (f.chain ?? []).filter(hasReportValue) }] : [];
-  }).sort((a, b) => b.probability - a.probability);
+    const qualified = supportedInference(f, verified);
+    return qualified && hasReportValue(qualified.claim) && hasReportValue(qualified.category) ? [qualified] : [];
+  }).sort((a, b) => inferenceEvidence(b).documents - inferenceEvidence(a).documents || b.supporting.length - a.supporting.length);
   const psych = d ? {
     workingStyle: traits(d.psychology?.workingStyle), decisionStyle: traits(d.psychology?.decisionStyle),
     motivators: traits(d.psychology?.motivators), pressurePoints: traits(d.psychology?.pressurePoints),

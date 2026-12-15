@@ -1,3 +1,4 @@
+import { supportedInference } from "./dossier";
 import type { AppState, EvidenceRecord, ReportVersion } from "./types";
 import { extractEvidence, extractCommunicationSamples } from "./extract";
 import { buildModel, snapshotOf } from "./model";
@@ -54,10 +55,10 @@ export const MINDSET_SECTIONS = [
 
 /** Quick Report content built only from saved dossier data. */
 export function quickReportContent(dossier: import("./dossier").Dossier | undefined) {
-  const inferences = (dossier?.inferences ?? []).filter((i) => i && i.claim).map((i) => ({
-    ...i, chain: i.chain ?? [], supporting: i.supporting ?? [], contradicting: i.contradicting ?? [],
-    probability: typeof i.probability === "number" && Number.isFinite(i.probability) ? i.probability : null,
-  }));
+  const inferences = (dossier?.inferences ?? []).flatMap(i => {
+    const qualified = supportedInference(i);
+    return qualified ? [{ ...qualified, probability: null }] : [];
+  });
   const mindset = MINDSET_SECTIONS.map(([key, label]) => ({ key, label, items: (dossier?.mindset?.[key] ?? []).filter((x) => typeof x === "string" && x.trim()) }))
     .filter((s) => s.items.length);
   return { inferences, mindset };

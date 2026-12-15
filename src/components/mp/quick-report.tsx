@@ -1,5 +1,5 @@
 import type { Mindprint } from "@/lib/mindprint/types";
-import type { Cited } from "@/lib/mindprint/dossier";
+import { inferenceEvidence, type Cited } from "@/lib/mindprint/dossier";
 import { quickReportContent } from "@/lib/mindprint/reports";
 
 function Quotes({ title, items }: { title: string; items: Cited[] }) {
@@ -15,15 +15,15 @@ export function QuickReportBody({ mp }: { mp: Mindprint }) {
   return <>
     {inferences.length > 0 && <section className="ms-report-section">
       <div className="ms-report-heading mb-4 mt-2 border-b border-line-strong pb-2">
-        <h2 className="font-display text-2xl font-light">Triangulated conclusions · Calibrated probabilities</h2>
-        <div className="text-sm text-fg-muted">Filling in the missing pieces with evidence expanded</div>
+        <h2 className="font-display text-2xl font-light">Evidence-backed conclusions</h2>
+        <div className="text-sm text-fg-muted">Findings tied to captured source material</div>
       </div>
-      <p className="mb-4 text-xs text-fg-dim">Percentages are model-estimated likelihoods saved at scan time, not statistically calibrated measurements. Hypotheses only; not a diagnosis.</p>
+      <p className="mb-4 text-xs text-fg-dim">Only conclusions with supporting passages are shown. Interpretations remain distinct from documented facts.</p>
       {<div className="space-y-4">{inferences.map((f, i) => (
         <article key={i} className="ms-surface break-inside-avoid-page space-y-2 border border-line p-4">
           <div className="flex flex-wrap items-baseline gap-2 font-mono text-[11px] text-fg-dim">
             {f.category && <span className="text-amber">{f.category}</span>}{f.basis && <span>· {f.basis}</span>}
-            {f.probability !== null && <span>· {f.probability}% model-estimated</span>}
+            <span>· {inferenceEvidence(f).documents} cited documents · {f.supporting.length} supporting passages</span>
           </div>
           <p className="break-words font-medium">{f.claim}</p>
           {f.reasoning && <p className="break-words text-sm text-fg-muted"><span className="eyebrow mr-1">Reasoning</span>{f.reasoning}</p>}
