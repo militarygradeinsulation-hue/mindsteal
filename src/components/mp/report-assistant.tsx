@@ -99,7 +99,7 @@ function ReportChatConversation({
   token?: string; initial: UIMessage[];
 }) {
   const [mode, setMode] = useState<ReportChatMode>("report");
-  const [mindset, setMindset] = useState<"joseph" | "subject">(scope === "shared" ? "subject" : "joseph");
+  const [mindset, setMindset] = useState<"joseph" | "subject">(scope === "paid" ? "joseph" : "subject");
   const mindsetRef = useRef(mindset);
   mindsetRef.current = mindset;
   const [input, setInput] = useState("");
@@ -154,8 +154,11 @@ function ReportChatConversation({
     <div className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain border-b border-[#3d2c22]">
       <fieldset disabled={busy} className="min-w-0 space-y-2 px-4 py-3 disabled:opacity-70">
         {scope === "shared" ? <p className="rounded border border-[#6b442e] p-3 text-xs leading-5 text-white/80">Conversation with a Mindprint AI simulation of {subject}, grounded in this report’s professional evidence. This is not the actual person or a live connection.</p> : <div className="flex items-center justify-between gap-2 rounded border border-[#6b442e] p-2 text-xs">
-          <span className="font-mono text-[#e2a277]">THINKING LENS</span>
-          <button type="button" role="switch" aria-checked={mindset === "subject"} onClick={() => setMindset(v => v === "joseph" ? "subject" : "joseph")} className="rounded border border-[#a16b47] px-3 py-2 text-white hover:bg-[#382217]">{mindset === "joseph" ? "Joseph (default)" : "Scanned person (simulation)"}</button>
+          <div className="min-w-0"><span className="font-mono text-[#e2a277]">{councilOpen ? "COUNCIL ACTIVE" : mindset === "subject" ? "PERSON SIMULATION" : "EVIDENCE ANALYST"}</span>{mindset === "subject" && !councilOpen && <p className="mt-1 text-white/65">AI simulation of {subject}, not the actual person.</p>}</div>
+          <div role="group" aria-label="Conversation perspective" className="flex shrink-0 gap-1">
+            <button type="button" aria-pressed={mindset === "subject" && !councilOpen} onClick={() => { mindsetRef.current = "subject"; setMindset("subject"); councilEnabledRef.current = false; setCouncilOpen(false); }} className={"rounded border px-2 py-2 " + (mindset === "subject" && !councilOpen ? "border-[#e2a277] bg-[#382217] text-white" : "border-[#49352a] text-white/70")}>Talk as person</button>
+            <button type="button" aria-pressed={mindset === "joseph" && !councilOpen} onClick={() => { mindsetRef.current = "joseph"; setMindset("joseph"); councilEnabledRef.current = false; setCouncilOpen(false); }} className={"rounded border px-2 py-2 " + (mindset === "joseph" && !councilOpen ? "border-[#e2a277] bg-[#382217] text-white" : "border-[#49352a] text-white/70")}>Analyst</button>
+          </div>
         </div>}
         {scope !== "shared" && <><div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Question mode">
           {MODE_OPTIONS.map(option => <button key={option.id} type="button" role="tab"
@@ -179,11 +182,11 @@ function ReportChatConversation({
     <Conversation className="min-h-0 flex-1">
       <ConversationContent className="gap-4 p-4">
         {!messages.length && <>
-          <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Ask about " + subject}
-            description={scope === "shared" ? "Explore your professional perspective in a natural, first-person AI conversation. Its answers are hypotheses based on the report, not your actual beliefs." : councilOpen ? "Describe your idea. The selected perspectives will explore it together, grounded in available evidence." : "Grounded in this person's report, with citations and explicit uncertainty."}
+          <ConversationEmptyState title={councilOpen ? "Intelligence Council" : mindset === "subject" ? "Talk with " + subject : "Ask about " + subject}
+            description={scope === "shared" ? "Explore your professional perspective in a natural, first-person AI conversation. Its answers are hypotheses based on the report, not your actual beliefs." : councilOpen ? "Describe your idea. The selected perspectives will explore it together, grounded in available evidence." : mindset === "subject" ? "Ask a direct question in a simulated professional conversation." : "Grounded in this person's report, with citations and explicit uncertainty."}
             icon={<FileQuestion className="size-8 text-[#e2a277]" />} />
           <div className="grid gap-2">
-            {(scope === "shared" ? ["What strengths and blind spots should I consider based on this report?", "How might I approach a difficult decision?", "Challenge one of my assumptions based on my professional record."] : SUGGESTIONS[mode]).map(question => <button key={question} type="button" onClick={() => ask(question)}
+            {(scope === "shared" ? ["What strengths and blind spots should I consider based on this report?", "How might I approach a difficult decision?", "Challenge one of my assumptions based on my professional record."] : mindset === "subject" && !councilOpen ? ["What is a distinctive part of your professional background?", "How would you approach a difficult work decision?", "What would you ask before starting a new project?"] : SUGGESTIONS[mode]).map(question => <button key={question} type="button" onClick={() => ask(question)}
               className="border border-[#543b2b] bg-[#12100f] p-3 text-left text-xs leading-5 text-white/85 transition-colors hover:border-[#df9c71] hover:bg-[#211710]">
               {question}
             </button>)}
@@ -205,7 +208,7 @@ function ReportChatConversation({
     <div className="shrink-0 space-y-2 border-t border-[#604331] bg-[#0d0b0a] p-3">
       <form onSubmit={event => { event.preventDefault(); ask(input); }} className="flex items-end gap-2">
         <textarea ref={inputRef} rows={2} maxLength={2500} aria-label="Question about this report"
-          placeholder={scope === "shared" ? "Talk with your Mindprint perspective…" : councilOpen ? "Describe your idea for the council…" : mode === "life" ? "What life decision or scenario should we explore?" : mode === "business" ? "Ask a business forecasting question…" : "Ask a question about this report…"}
+          placeholder={scope === "shared" ? "Talk with your Mindprint perspective…" : councilOpen ? "Describe your idea for the council…" : mindset === "subject" ? `Talk with ${subject}…` : mode === "life" ? "What life decision or scenario should we explore?" : mode === "business" ? "Ask a business forecasting question…" : "Ask a question about this report…"}
           value={input} onChange={event => setInput(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); ask(input); } }}
           className="min-h-14 min-w-0 flex-1 resize-none border border-[#6b442e] bg-[#171310] p-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#d39266]" />
