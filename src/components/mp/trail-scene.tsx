@@ -4,6 +4,7 @@ import {palette,lensValue,shorten,type Moment,type TrailLens} from "@/lib/mindpr
 import {chartDate,dateLabel} from "@/lib/mindprint/date-reconstruction";
 import {cockpitHeight,cockpitX,type Point} from "@/lib/mindprint/mockup-spatial-geometry";
 import type {EventBranch} from "@/lib/mindprint/trail-branches";
+import {pinchTransform,separatedMarkers} from "@/lib/mindprint/scene-interactions";
 import {zonesFor,zonePoint} from "@/lib/mindprint/brain-zones";
 import {EvidenceBrain,INITIAL_BRAIN_POSE,projectEvidencePoint,zoomBrainAt,type BrainPose,type VisualNode,type VisualEdge} from "./evidence-brain";
 
@@ -64,7 +65,10 @@ function TerrainTrail({rows,selected,pin,terrain,undated,lens,stop,branches,onBr
     }
     return main;
   },[page,selected?.id,lens,undated,branches,onBranch,onSelect,rehearsal]);
-  const positions=gates.map(g=>({...projectEvidencePoint(g.point,pose,w,h),g}));
+  const positions=useMemo(()=>gates.map(g=>({...projectEvidencePoint(g.point,pose,w,h),g})),[gates,pose,w,h]);
+  const visibleGates=useMemo(()=>separatedMarkers(positions,{width:w,height:h,top:62,bottom:34,side:22,distance:44,limit:w<480?8:16},q=>q.g.active?0:q.g.branch?1:2),[positions,w,h]);
+  const visibleIds=useMemo(()=>new Set(visibleGates.map(q=>q.g.id)),[visibleGates]);
+  const number=useMemo(()=>new Map(gates.map((g,i)=>[g.id,i+1])),[gates]);
   useEffect(()=>{
     const el=box.current;if(!el)return;
     const resize=()=>{if(el.clientWidth&&el.clientHeight)setSize(s=>s.w===el.clientWidth&&s.h===el.clientHeight?s:{w:el.clientWidth,h:el.clientHeight})};
@@ -86,27 +90,32 @@ function TerrainTrail({rows,selected,pin,terrain,undated,lens,stop,branches,onBr
     line(track,"#36dcff",11,.08);line(track,"#36dcff",2.2,.78,undated&&!rehearsal?[3,6]:[]);
     const active=gates.find(g=>g.active);
     for(const g of gates){
-      if(g.branch&&active){line([active.point,g.point],g.color,1.5,.8,[4,5]);continue;}
+      if(!visibleIds.has(g.id))continue;
+      if(g.branch&&active){if(visibleIds.has(active.id))line([active.point,g.point],g.color,1.5,.8,[4,5]);continue;}
       const p=g.point;line([p,{...p,y:-.68}],g.color,.8,.44);
       const s=g.active?.19:.12;
       const frame=[{...p,y:p.y-s,z:p.z-s},{...p,y:p.y-s,z:p.z+s},{...p,y:p.y+s,z:p.z+s},{...p,y:p.y+s,z:p.z-s},{...p,y:p.y-s,z:p.z-s}];
       line(frame,g.color,g.active?8:4,g.active?.13:.08);line(frame,g.color,g.active?2.5:1.2,.94);
     }
     ctx.globalAlpha=1;
-  },[gates,pose,w,h,undated,rehearsal]);
+  },[gates,pose,w,h,undated,rehearsal,visibleIds]);
   const zoom=(f:number)=>{stop();setPose(c=>zoomBrainAt(c,f,w/2,h/2,w,h))};
   const turn=(n:number)=>{stop();setPose(c=>({...c,yaw:c.yaw+n}))};
-  const focus=()=>{const g=gates.find(g=>g.active);if(!g)return;stop();setPose(c=>{const next={...c,zoom:Math.max(c.zoom,1.45),x:0,y:0},p=projectEvidencePoint(g.point,next,w,h);return {...next,x:w/2-p.x,y:h*.51-p.y}})};
+  const focusGate=(g:Gate)=>{stop();setPose(c=>{const next={...c,zoom:Math.max(c.zoom,1.45),x:0,y:0},p=projectEvidencePoint(g.point,next,w,h);return {...next,x:w/2-p.x,y:h*.51-p.y}})};
+  const focus=()=>{const g=gates.find(g=>g.active);if(g)focusGate(g);};
+  const chooseGate=(g:Gate)=>{stop();if(!visibleIds.has(g.id))focusGate(g);g.select();};
   return <div className="lt-scene lt-terrain-scene">
     <div ref={box} className="lt-space lt-terrain-space" aria-label={rehearsal?"Interactive meeting rehearsal gates":"Interactive chronological terrain"} tabIndex={0}
       onPointerDown={e=>{if(e.button!==0&&e.pointerType!=="touch")return;if(!fingers.current.size)moved.current=false;fingers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});stop();}}
-      onPointerMove={e=>{const p=fingers.current.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(!moved.current&&Math.hypot(dx,dy)<4&&fingers.current.size===1)return;moved.current=true;if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);const other=[...fingers.current.entries()].find(([id])=>id!==e.pointerId)?.[1],b=e.currentTarget.getBoundingClientRect();if(other){const d=(x:number,y:number)=>Math.max(8,Math.hypot(x-other.x,y-other.y));setPose(c=>zoomBrainAt(c,d(e.clientX,e.clientY)/d(p.x,p.y),(other.x+p.x)/2-b.left,(other.y+p.y)/2-b.top,b.width,b.height));}else setPose(c=>pan||e.shiftKey?{...c,x:c.x+dx,y:c.y+dy}:{...c,yaw:c.yaw+dx*.0085,pitch:clamp(c.pitch+dy*.006,-1.1,1.1)});fingers.current.set(e.pointerId,{x:e.clientX,y:e.clientY})}}
-      onPointerUp={e=>fingers.current.delete(e.pointerId)} onPointerCancel={e=>fingers.current.delete(e.pointerId)} onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))fingers.current.delete(e.pointerId)}}>
+      onPointerMove={e=>{const p=fingers.current.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(!moved.current&&Math.hypot(dx,dy)<4&&fingers.current.size===1)return;moved.current=true;if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);const other=[...fingers.current.entries()].find(([id])=>id!==e.pointerId)?.[1],b=e.currentTarget.getBoundingClientRect();if(other){const t=pinchTransform(p,{x:e.clientX,y:e.clientY},other);setPose(c=>{const next=zoomBrainAt(c,t.ratio,t.anchor.x-b.left,t.anchor.y-b.top,b.width,b.height);return {...next,x:next.x+t.translation.x,y:next.y+t.translation.y}});}else setPose(c=>pan||e.shiftKey?{...c,x:c.x+dx,y:c.y+dy}:{...c,yaw:c.yaw+dx*.0085,pitch:clamp(c.pitch+dy*.006,-1.1,1.1)});fingers.current.set(e.pointerId,{x:e.clientX,y:e.clientY})}}
+      onPointerUp={e=>fingers.current.delete(e.pointerId)} onPointerCancel={e=>fingers.current.delete(e.pointerId)} onLostPointerCapture={e=>fingers.current.delete(e.pointerId)} onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))fingers.current.delete(e.pointerId)}}
+      onKeyDown={e=>{if(e.target!==e.currentTarget)return;const arrows:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},a=arrows[e.key];if(a){e.preventDefault();stop();setPose(c=>pan||e.shiftKey?{...c,x:c.x+a[0]*32,y:c.y+a[1]*32}:{...c,yaw:c.yaw+a[0]*.2,pitch:clamp(c.pitch+a[1]*.15,-1.1,1.1)})}else if(e.key==="+"||e.key==="="){e.preventDefault();zoom(1.18)}else if(e.key==="-"){e.preventDefault();zoom(.85)}else if(e.key==="Home"){e.preventDefault();stop();setPose(INITIAL_BRAIN_POSE)}}}>
       <canvas ref={canvas} aria-hidden="true"/>
       <div className="lt-hud">{rehearsal?"REHEARSAL COCKPIT / SELECT A CUE":"CHRONOLOGICAL TERRAIN / "+(start+1)+"–"+(start+page.length)+" of "+rows.length}<br/><small>{rehearsal?"Interview preparation, not a prediction of reaction":"Event spacing is illustrative; links are source-labelled"}</small></div>
-      {positions.map(({g,x,y,depth})=><button type="button" key={g.id} className="lt-terrain-gate" style={{left:x,top:y,zIndex:g.active?12:Math.round(depth)+6,"--tone":g.color} as CSSProperties} aria-label={rehearsal?g.sub+": "+g.title:"Inspect "+g.title} aria-pressed={g.active} onClick={e=>{if(!e.detail||!moved.current){stop();g.select()}}}><i/><span><small>{g.sub}</small>{shorten(g.title,27)}</span></button>)}
-      <div className="lt-instruct">Drag to orbit · Shift + drag to pan · Wheel / pinch to zoom · Click gates</div>
+      {visibleGates.map(({g,x,y,depth})=><button type="button" key={g.id} className="lt-terrain-gate lt-numbered-gate" style={{left:x,top:y,zIndex:g.active?12:Math.round(depth)+6,"--tone":g.color} as CSSProperties} aria-label={rehearsal?g.sub+": "+g.title:"Inspect "+g.title} title={g.title+" · "+g.sub} aria-pressed={g.active} onClick={e=>{if(!e.detail||!moved.current)chooseGate(g)}}>{number.get(g.id)}</button>)}
+      <div className="lt-instruct">{pan?"Drag to pan":"Drag to orbit · Shift + drag to pan"} · Wheel / pinch to zoom</div>
     </div>
+    {!rehearsal&&<details className="lt-terrain-directory"><summary>Event markers ({visibleGates.length} on terrain / {gates.length} in this view)</summary><div>{gates.map(g=><button key={g.id} type="button" aria-pressed={g.active} onClick={()=>chooseGate(g)}><b>{number.get(g.id)}</b><span>{g.title}<small>{g.sub}{visibleIds.has(g.id)?" · On terrain":""}</small></span></button>)}</div></details>}
     {rehearsal&&<div className="lt-rehearsal-gates" aria-label="Rehearsal checkpoints">{rehearsal.questions.map((q,i)=><button type="button" key={i} aria-pressed={rehearsal.cue===i} onClick={()=>rehearsal.onCue(i)}><small>0{i+1}</small>{shorten(q,50)}</button>)}</div>}
     <div className="lt-camera"><button aria-label="Rotate trail left" onClick={()=>turn(-.25)}><ArrowLeft size={14}/></button><button aria-label="Rotate trail right" onClick={()=>turn(.25)}><ArrowRight size={14}/></button><button aria-label="Zoom trail out" onClick={()=>zoom(.85)}><Minus size={14}/></button><output aria-label="Trail zoom">{Math.round(pose.zoom*100)}%</output><button aria-label="Zoom trail in" onClick={()=>zoom(1.18)}><Plus size={14}/></button><button aria-label="Focus trail event" onClick={focus}><Focus size={14}/></button><button aria-pressed={pan} onClick={()=>setPan(v=>!v)}>Pan</button><button aria-label="Reset trail camera" onClick={()=>{stop();setPose(INITIAL_BRAIN_POSE)}}><RotateCcw size={14}/></button>{onInspect&&!rehearsal&&<button onClick={onInspect}>Open full event</button>}</div>
   </div>;

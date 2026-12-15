@@ -25,3 +25,12 @@
 .mp-pattern-markers small{font-size:10px;color:#a5bdce}.mp-pattern-full p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;color:#e2eff8}
 .mp-pattern-full>div{display:flex;gap:5px;flex-wrap:wrap}
 @media(max-width:540px){.mp-patterns{padding:8px}.mp-pattern-brain{height:460px}.mp-pattern-scope button{font-size:11px}}
+
+/* The evidence directory belongs below the brain, not inside a fixed clipped box. */
+.mp-pattern-brain{height:auto;min-height:0;overflow:visible}
+.mp-pattern-brain .mp-eb{height:auto}
+.mp-pattern-brain .mp-eb-space{height:clamp(360px,55dvh,650px);flex:none}
+.mp-patterns header p,.mp-pattern-note,.mp-pattern-next p,.mp-pattern-list>p{font-size:13px}
+.mp-pattern-groups span,.mp-pattern-entry small,.mp-pattern-markers span{font-size:12px}
+.mp-pattern-full p{font-size:14px}
+@media(max-width:540px){.mp-pattern-brain .mp-eb-space{height:390px}}
