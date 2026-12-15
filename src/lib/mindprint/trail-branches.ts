@@ -3,7 +3,7 @@ import type { Moment } from "./life-trail";
 import { normalizedText } from "./facts-only";
 import type { Mindprint } from "./types";
 
-export type BranchKind = "Reported link" | "Possible link" | "Same saved source" | "Same year" | "Shared terminology";
+export type BranchKind = "Date evidence" | "Reported link" | "Possible link" | "Same saved source" | "Same year" | "Shared terminology";
 export interface EventBranch { moment:Moment; kind:BranchKind; explanation:string }
 const common=new Set("professional worked working work career company years year project projects business person people because their there these those during before after about which where started changed decided joined served".split(" "));
 const terms=(m:Moment)=>new Set((normalizedText([m.title,m.detail,...(m.terms??[])].join(" ")).match(/[\p{L}]{5,}/gu)??[]).filter(w=>!common.has(w)));
@@ -18,6 +18,9 @@ export function eventBranches(rows:Moment[],event:Moment|undefined):EventBranch[
       const note=m.prior===event.id?m.note:event.note;
       result.push({moment:m,kind:note?.reported?"Reported link":"Possible link",explanation:note?.connection||"Linked by the workspace owner."});continue;
     }
+    const anchors=event.dateResolution?.anchors??[];
+    const reverse=m.dateResolution?.anchors??[];
+    if(anchors.some(a=>a.sourceKey===m.sourceKey&&normalizedText(a.quote)===normalizedText(m.detail))||reverse.some(a=>a.sourceKey===event.sourceKey&&normalizedText(a.quote)===normalizedText(event.detail))){result.push({moment:m,kind:"Date evidence",explanation:"An exact saved passage supplies or challenges the date of matching event wording. Inspect the date evidence before confirming."});continue;}
     if(event.sourceKey&&event.sourceKey===m.sourceKey){
       result.push({moment:m,kind:"Same saved source",explanation:"Both records refer to the same saved document. This does not establish causation."});continue;
     }
@@ -28,7 +31,7 @@ export function eventBranches(rows:Moment[],event:Moment|undefined):EventBranch[
     const shared=[...terms(m)].filter(w=>wanted.has(w));
     if(shared.length>=2)result.push({moment:m,kind:"Shared terminology",explanation:"Shared terms: "+shared.slice(0,6).join(", ")+". Context only."});
   }
-  const order:BranchKind[]=["Reported link","Possible link","Same saved source","Same year","Shared terminology"];
+  const order:BranchKind[]=["Date evidence","Reported link","Possible link","Same saved source","Same year","Shared terminology"];
   return result.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)||a.moment.date.localeCompare(b.moment.date)||a.moment.title.localeCompare(b.moment.title));
 }
 
