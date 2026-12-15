@@ -60,3 +60,17 @@
 .mp-website-brain .mp-eb-directory-list{max-height:320px}
 .mp-website-brain .mp-eb-directory-list button{overflow-wrap:anywhere}
 @media(max-width:540px){.mp-website-brain .mp-eb-space{height:370px;min-height:370px}.mp-website-brain .mp-eb-hud small{font-size:10px}.mp-website-brain .mp-eb-tools button,.mp-website-brain .mp-eb-camera button{min-height:36px}}
+
+/* Keep the approved record next to the brain at desktop widths. On mobile
+ * the inspector remains immediately below the camera, before the directory. */
+@media(min-width:1100px){
+ .mp-website-brain .mp-eb{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,32%);grid-template-rows:auto auto auto auto}
+ .mp-website-brain .mp-eb>.mp-eb-tools{grid-column:1;grid-row:1}
+ .mp-website-brain .mp-eb>.mp-eb-space{grid-column:1;grid-row:2;height:clamp(370px,55vh,650px)}
+ .mp-website-brain .mp-eb>.mp-eb-camera{grid-column:1;grid-row:3}
+ .mp-website-brain .mp-eb>aside{grid-column:2;grid-row:1/4;min-width:0;min-height:0;overflow:auto;max-height:calc(clamp(370px,55vh,650px) + 120px);border-left:1px solid #315465}
+ .mp-website-brain .mp-eb>.mp-eb-directory{grid-column:1/-1;grid-row:4}
+ .mp-website-brain .mp-eb>aside section>div{grid-template-columns:minmax(0,1fr)}
+}
+.mp-website-brain .mp-eb>aside{font-family:system-ui,sans-serif;overflow-wrap:anywhere}
+.mp-website-brain .mp-eb-tools button,.mp-website-brain .mp-eb-camera button{min-height:38px}

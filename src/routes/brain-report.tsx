@@ -7,6 +7,7 @@ import {clearBrainReport,peekBrainReport} from "@/lib/mindprint/brain-report-han
 import type {BrainCodeReport} from "@/lib/mindprint/brain-code-report";
 
 export const Route=createFileRoute("/brain-report")({
+  ssr:false,
   head:()=>({meta:[
     {title:"Brain Code Intelligence Report | MINDPRINT"},
     {name:"description",content:"View an approved professional intelligence report."},
@@ -18,7 +19,12 @@ export const Route=createFileRoute("/brain-report")({
 
 function BrainReportPage(){
   const [report,setReport]=useState<BrainCodeReport|null>(()=>peekBrainReport());
-  useEffect(()=>{clearBrainReport();window.scrollTo(0,0);},[]);
+  useEffect(()=>{
+    clearBrainReport();window.scrollTo(0,0);
+    const restore=(event:PageTransitionEvent)=>{if(event.persisted)setReport(null);};
+    window.addEventListener("pageshow",restore);
+    return()=>window.removeEventListener("pageshow",restore);
+  },[]);
   function reveal(next:BrainCodeReport){setReport(next);window.scrollTo(0,0);}
   function reset(){clearBrainReport();setReport(null);window.scrollTo(0,0);}
   return <div className="min-h-screen bg-[#080d14] text-white">
