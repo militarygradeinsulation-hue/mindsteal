@@ -8,7 +8,7 @@ const person = readFileSync(new URL("../../../routes/_app.mindprints.$id.tsx", i
 
 describe("Brain connection paths in every saved Mindprint", () => {
   it("automatically opens each new scan on its own person's brain view", () => {
-    expect(scan).toContain('navigate({ to: "/mindprints/$id", params: { id }, search: { view: "brain" } })');
+    expect(scan).toContain('navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: "brain" } })');
     expect(person).toContain('view === "brain" ? "brain" : "model"');
     expect(person).toContain('<BrainConnectionPathPanel mp={mp} model={m} />');
   });

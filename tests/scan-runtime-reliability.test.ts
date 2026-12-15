@@ -32,6 +32,6 @@ describe("Scan runtime reliability", () => {
     expect(scan).toContain("Sync & Research Again (deep)");
     // One server request honors the chosen depth; no second deep pass is chained on save.
     expect(scan).toContain('deepResearch: depth !== "Quick Scan"');
-    expect(scan).toContain('disabled={running || filling || !hasContent}');
+    expect(scan).toContain('disabled={running || filling || (!hasContent && !pendingScan.current)}');
   });
 });

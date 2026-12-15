@@ -3,6 +3,7 @@
 import type { EvidenceRecord, Goal, Mindprint } from "./types";
 import type { Claim, Model } from "./model";
 import { splitSentences } from "./extract";
+import { contextualFindings, rankContext, explorationQuestion, contextTerms } from "./adaptive-context";
 
 const lean = (m: Model, key: string) => m.spectrum.find((s) => s.key === key)?.position ?? 50;
 const topProof = (m: Model, n = 3) => m.proof.filter((p) => p.strength > 0).slice(0, n).map((p) => p.label);
@@ -233,12 +234,17 @@ export function scorecard(turns: SimTurn[], m: Model) {
 }
 
 export function askMindprint(q: string, mp: Mindprint) {
-  const terms = (q.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((t) => !["what", "does", "they", "their", "about", "think", "with", "this", "that", "have", "how"].includes(t));
-  const scored = mp.evidence.map((e) => ({ e, s: terms.reduce((s, t) => s + (e.rawExcerpt.toLowerCase().includes(t) || e.normalizedSignal.toLowerCase().includes(t) || e.category.includes(t) ? 1 : 0), 0) }))
-    .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 5);
+  const terms = contextTerms(q);
+  const intent = /\b(?:decid\w*|decision|risk|why)\b/i.test(q) ? "decisions" :
+    /\b(?:communicat\w*|language|talk|writ\w*)\b/i.test(q) ? "communication" :
+    /\b(?:partner\w*|collaborat\w*|connect\w*)\b/i.test(q) ? "connections" : "understand";
+  const scored = terms.length ? rankContext(contextualFindings(mp), intent, q).slice(0, 8) : [];
   if (!scored.length) return { answer: "No observable evidence addresses this question. MINDPRINT will not speculate beyond the evidence base.", evidence: [] as EvidenceRecord[] };
-  const labels = Array.from(new Set(scored.map((x) => x.e.normalizedSignal.toLowerCase())));
-  return { answer: `Based on ${scored.length} matching evidence record(s), the observable pattern is: ${labels.slice(0, 3).join("; ")}. This is an evidence summary, not a statement of intent.`, evidence: scored.map((x) => x.e) };
+  const first = scored[0];
+  const context = first.link ? " The passage states a " + first.link.kind.replace("stated ", "") + ": " + first.link.context : "";
+  return { answer: "A relevant saved passage states: “" + first.evidence.rawExcerpt + "”." + context +
+    " Explore further: " + explorationQuestion(first, intent) + " The cited material does not establish private intent.",
+    evidence: scored.map(x => x.evidence) };
 }
 
 export function bridgeStrategy(a: { mp: Mindprint; m: Model }, b: { mp: Mindprint; m: Model }): string[] {

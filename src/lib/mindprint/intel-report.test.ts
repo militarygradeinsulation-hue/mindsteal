@@ -31,7 +31,7 @@ describe("Intel Report exhaustive view and print", () => {
     const casebook = read("../../components/mp/forensic-casebook-panel.tsx");
     const decision = read("../../components/mp/decision-evidence-lab-panel.tsx");
     for (const tab of ["hypotheses", "matrix", "timeline", "sources", "questions"]) {
-      expect(casebook).toContain('expanded || tab === "' + tab + '"');
+      expect(casebook).toContain('expanded || activeTab === "' + tab + '"');
     }
     for (const tab of ["Hypothesis stress test", "Decision ledger", "Source independence", "Missing evidence"]) {
       expect(decision).toContain('expanded || tab === "' + tab + '"');

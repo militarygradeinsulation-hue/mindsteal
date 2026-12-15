@@ -4,6 +4,7 @@ import type { CompanyWorkspace } from "./types";
 
 const vault = vi.hoisted(() => ({ loadVault: vi.fn(), saveVault: vi.fn().mockResolvedValue({ok:true}), saveIndividualMindprint: vi.fn() }));
 vi.mock("./vault.functions", () => vault);
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), dismiss: vi.fn(), warning: vi.fn(), success: vi.fn() } }));
 const at = "2026-10-29T10:00:00Z";
 const workspace = (id: string, deletedAt?: string): CompanyWorkspace => ({ id, name: id, members: [], actions: [], createdAt: at, updatedAt: deletedAt ?? at, deletedAt });
 
