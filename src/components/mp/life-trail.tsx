@@ -342,7 +342,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                 setDateView(false);
               }}
             >
-              Undated {filtered.length - dated}
+              Date review {filtered.length - dated}
             </button>
           </div>
           <div className="lt-list">
@@ -399,7 +399,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                   );
                 })}
               </div>
-              {mode==="Timeline"?<TrailTimeline rows={rows} selected={selected} branches={branches} onSelect={reveal}/>:mode==="Arc"?<TrailArc rows={filtered} selected={selected} onSelect={reveal} onDate={m=>{stop();edit(m)}} onAdd={()=>{stop();edit(null)}}/>:<TrailScene
+              {mode==="Timeline"?<TrailTimeline rows={filtered} selected={selected} branches={branches} onSelect={reveal}/>:mode==="Arc"?<TrailArc rows={filtered} selected={selected} onSelect={reveal} onDate={m=>{stop();edit(m)}} onAdd={()=>{stop();edit(null)}}/>:<TrailScene
                 lens={lens}
                 rows={rows}
                 selected={selected}
@@ -579,7 +579,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                     : ""}
               </p>
               {selected.dateResolution&&<section className="lt-date-evidence" aria-label="Date reconstruction evidence">
-                <h4>{({corroborated:"Corroborated year","source-linked":"Source-linked year",stated:"Date stated in the record","role-match":"Matched to a dated role line","said-on":selected.id.startsWith("appearance_")?"Publication date":"Date it was said",conflict:"Conflicting date evidence",unresolved:"Date needs evidence"} as const)[selected.dateResolution.kind]}</h4>
+                <h4>{({corroborated:"Corroborated year","source-linked":"Source-linked year",stated:"Date stated in the record","role-match":"Matched to a dated role line","role-context":"Estimated period from dated role and source passage","said-on":selected.id.startsWith("appearance_")?"Publication date":"Date it was said",conflict:"Conflicting date evidence",unresolved:"Date needs evidence"} as const)[selected.dateResolution.kind]}</h4>
                 <p>{selected.dateResolution.reason}</p>
                 {selected.dateResolution.next&&<p className="lt-date-next"><b>Next step:</b> {selected.dateResolution.next}</p>}
                 {selected.dateResolution.anchors.map((a,i)=><article key={a.sourceKey+":"+i}><strong>{a.year} · {a.sourceName}</strong><p>{a.quote}</p>{a.url&&/^https?:\/\//i.test(a.url)&&<a href={a.url} target="_blank" rel="noopener noreferrer">Open source ↗</a>}</article>)}

@@ -900,3 +900,20 @@
 .lt-date-evidence article strong{display:block;font-size:11px;color:#bce8f7;margin-bottom:4px}
 .lt-date-evidence article a{font-size:11px;margin-top:4px}
 .lt-date-evidence>button{justify-self:start}
+
+/* A numbered gate is a selectable event, not a floating paragraph. */
+.lt-root .lt-terrain-gate.lt-numbered-gate{width:36px;height:36px;border-radius:50%;border:1px solid var(--tone);background:#071521;color:#edf9ff;font:650 12px/1 var(--mono);box-shadow:0 0 10px color-mix(in srgb,var(--tone) 40%,transparent)}
+.lt-root .lt-terrain-gate.lt-numbered-gate[aria-pressed=true]{border:2px solid #ffbf6c;background:#402d16;color:#fff0ce}
+.lt-terrain-directory{flex:none;padding:9px 12px;background:#081523;border-block:1px solid var(--stroke);min-width:0}
+.lt-terrain-directory summary{cursor:pointer;color:#b7eaff;font:600 12px/1.5 system-ui,sans-serif}
+.lt-terrain-directory>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:6px;max-height:220px;overflow:auto;padding-top:8px}
+.lt-root .lt-terrain-directory button{display:flex;gap:9px;align-items:flex-start;justify-content:flex-start;text-align:left;padding:8px;min-height:44px;color:#e8f6ff;background:#102231;border:1px solid #365467;border-radius:6px;overflow-wrap:anywhere}
+.lt-terrain-directory button>b{color:#8ee6ff;flex:none}
+.lt-terrain-directory button span{min-width:0}
+.lt-terrain-directory button small{display:block;color:#a2bacd;font-size:11px}
+.lt-root .lt-terrain-directory button[aria-pressed=true]{background:#382918;border-color:#ffbf6c}
+.lt-terrain-space{min-height:330px;flex:1 0 330px}
+.lt-terrain-scene{min-height:390px;flex:none}
+.lt-stage .mp-eb-trail{flex:none;height:auto;min-height:0}
+.lt-stage .mp-eb-trail .mp-eb-space{height:clamp(350px,55dvh,650px);flex:none}
+@media(max-width:850px),(max-height:540px){.lt-terrain-scene{height:auto;min-height:0}.lt-terrain-space{height:380px;flex:none}.lt-root .lt-terrain-directory>div{grid-template-columns:1fr}}

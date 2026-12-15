@@ -98,7 +98,8 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(home).toContain('document.addEventListener("visibilitychange", resumeWhenVisible)');
     expect(home).toContain("setAllowHeroMotion(!reduceMotion && !saveData)");
     expect(home).toContain("onError={() => setHeroVideoFailed(true)}");
-    const heroPosition = home.indexOf('aria-label="Free proof offer"');
+    const heroPosition = home.indexOf('aria-labelledby="mindprint-cta-heading"');
+    expect(home).toContain('id="mindprint-cta-heading"');
     const brainPosition = home.indexOf("<HomepageBrain />");
     const examplesPosition = home.indexOf('aria-labelledby="public-examples-heading"');
     const qualificationPosition = home.indexOf('id="qualification-rules-heading"');

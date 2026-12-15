@@ -24,6 +24,25 @@ describe("Brain connection paths in every saved Mindprint", () => {
     expect(route).toContain('connectionView === "mindmap"');
     expect(route).toContain('connectionView === "brain"');
   });
+  it("defaults to the original white anatomical brain while retaining the evidence map", () => {
+    const panel=readFileSync(new URL("../../../components/mp/brain-connection-path-panel.tsx",import.meta.url),"utf8");
+    expect(panel).toContain('useState<"evidence"|"webgl">("webgl")');
+    expect(panel).toContain('useState<"bw-stencil" | "adobe-glow" | "light-stencil">("bw-stencil")');
+    expect(panel).toContain('<BrainCanvas profile={displayProfile}');
+    expect(panel).toContain('resetCameraTrigger={cameraTick} fitViewport');
+    expect(panel).not.toContain("threeReady");
+    expect(panel).not.toContain('getContext("webgl2")');
+    const brain=readFileSync(new URL("../../../components/mp/brain-network/BrainCanvas.tsx",import.meta.url),"utf8");
+    const software=readFileSync(new URL("../../../components/mp/brain-network/AnatomicalCanvas2D.tsx",import.meta.url),"utf8");
+    expect(brain).toContain("<AnatomicalCanvas2D {...props}/>");
+    expect(brain).toContain('webglcontextlost');
+    expect(software).toContain("generateAnatomicalBrainNetwork(1)");
+    expect(software).toContain("spreadBrainNodePositions(profile.nodes)");
+    expect(software).toContain("net.coreLinePositions");
+    expect(software).not.toContain("EvidenceBrain");
+    expect(panel).toContain('<BrainGraphicsBoundary');
+    expect(panel).toContain('<EvidenceBrain nodes={visualNodes} edges={visualEdges}');
+  });
   it("shows source-scoped 3D connection paths in full and intel report bodies", () => {
     expect(route).toContain('id="mp-report-connection-views"');
     expect(route).toContain('<BrainConnectionPathPanel mp={mp} model={m} />');

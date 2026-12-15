@@ -194,7 +194,7 @@ export interface QueueItem { id: string; input: string; status: "awaiting_conten
 export interface Lens { id: string; name: string; description: string; weights: Record<string, number>; }
 export interface Playbook { id: string; name: string; goal: Goal; body: string; }
 export interface ReportVersion { id: string; mindprintId: string; version: number; createdAt: string; updatedAt?: string; overall: number; evidenceCount: number; format?: "quick" | "full" | "intel"; }
-export interface Share { token: string; mindprintId: string; createdAt: string; id?: string; reportId?: string; updatedAt?: string; expiresAt?: string; revokedAt?: string; }
+export interface Share { purpose?: "brain-code"; brainGrant?: { subject: string; sources: string[] }; token: string; mindprintId: string; createdAt: string; id?: string; reportId?: string; updatedAt?: string; expiresAt?: string; revokedAt?: string; }
 export interface Integration { id: string; name: string; category: string; description: string; status: "not_connected" | "demo_connected"; lastSync?: string; }
 export interface PrepReminder { id: string; mindprintId: string; title: string; at: string; }
 

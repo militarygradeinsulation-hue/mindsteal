@@ -350,7 +350,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not revoke access."); }
     finally { setShareBusy(false); }
   };
-  const reportShares = [...cloudShares.filter(s => s.reportId === id), ...currentShares.filter(s => s.reportId === id && !cloudShares.some(saved => saved.id === s.id))]
+  const reportShares = [...cloudShares.filter(s => s.reportId === id && !s.purpose), ...currentShares.filter(s => s.reportId === id && !s.purpose && !cloudShares.some(saved => saved.id === s.id))]
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
