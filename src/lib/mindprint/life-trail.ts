@@ -87,7 +87,7 @@ function titleOf(s: string) {
 export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
   const rows: Moment[] = [];
   const personal = mergeTrailNotes(notes).filter(
-    (n) => n.mindprintId === mp.id && !n.deleted,
+    (n) => n.mindprintId === mp.id && !n.deleted && !n.reflection,
   );
   const records = professionalRecords(mp);
   const career = records.filter((r) => r.layer === "history");
