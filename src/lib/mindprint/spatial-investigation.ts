@@ -1,7 +1,7 @@
 import { LAYERS, SCENE_PAGE_SIZE, layerRecords, type SceneFilter, type SceneRecord, type LayerId } from "./intelligence-view";
 
 export type Point3 = { x:number; y:number; z:number };
-export type Camera = { yaw:number; pitch:number; zoom:number };
+export type Camera = { yaw:number; pitch:number; zoom:number; panX?:number; panY?:number };
 export const DEFAULT_CAMERA:Camera = {yaw:-.34,pitch:.24,zoom:1};
 export const MAX_SPATIAL_RECORDS=40;
 export type SpatialNode = {
@@ -13,7 +13,7 @@ export type SpatialScene = {nodes:SpatialNode[];edges:SpatialEdge[];recordCount:
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 const finite=(v:number,fallback:number)=>Number.isFinite(v)?v:fallback;
 export function normalizeCamera(c:Camera):Camera{
-  return {yaw:finite(c.yaw,0)%(2*Math.PI),pitch:clamp(finite(c.pitch,0),-1.15,1.15),zoom:clamp(finite(c.zoom,1),.65,2.4)};
+  return {yaw:finite(c.yaw,0)%(2*Math.PI),pitch:clamp(finite(c.pitch,0),-1.15,1.15),zoom:clamp(finite(c.zoom,1),.65,4.5),panX:clamp(finite(c.panX??0,0),-3,3),panY:clamp(finite(c.panY??0,0),-3,3)};
 }
 /** Rotate true x/y/z positions around the scene origin and apply perspective.
  * No WebGL context or continuously running render loop is required. */
@@ -25,7 +25,29 @@ export function projectPoint(point:Point3,camera:Camera,width:number,height:numb
   const depth=point.y*sp+z*cp;
   const perspective=5.8/Math.max(2,5.8-depth);
   const scale=Math.min(Math.max(1,width),Math.max(1,height))*.29*c.zoom*perspective;
-  return {x:width/2+x*scale,y:height/2-y*scale,depth,perspective};
+  return {x:width/2+x*scale+(c.panX??0)*width,y:height/2-y*scale+(c.panY??0)*height,depth,perspective};
+}
+
+/** Zoom about a screen point, including the existing camera offset. The same
+ * scene point stays beneath the cursor until a safety clamp is reached. */
+export function zoomCameraAt(camera:Camera,factor:number,x:number,y:number,width:number,height:number):Camera{
+  const c=normalizeCamera(camera);
+  const next=normalizeCamera({...c,zoom:c.zoom*finite(factor,1)});
+  const ratio=next.zoom/c.zoom;
+  const ax=finite(x,width/2)/Math.max(1,width)-.5,ay=finite(y,height/2)/Math.max(1,height)-.5;
+  return normalizeCamera({...next,panX:ax-((ax-(c.panX??0))*ratio),panY:ay-((ay-(c.panY??0))*ratio)});
+}
+export function panCamera(camera:Camera,dx:number,dy:number,width:number,height:number):Camera{
+  return normalizeCamera({...camera,panX:(camera.panX??0)+finite(dx,0)/Math.max(1,width),panY:(camera.panY??0)+finite(dy,0)/Math.max(1,height)});
+}
+export function centerCameraOn(camera:Camera,point:Point3,width:number,height:number):Camera{
+  const c=normalizeCamera({...camera,zoom:Math.max(camera.zoom,1.55)});
+  const p=projectPoint(point,c,width,height);
+  return panCamera(c,width/2-p.x,height/2-p.y,width,height);
+}
+export function wheelZoomFactor(delta:number,mode:number,height:number):number{
+  const px=finite(delta,0)*(mode===1?16:mode===2?Math.max(1,height):1);
+  return Math.exp(clamp(-px*.002,-.65,.65));
 }
 
 const hubPoint=(i:number):Point3=>{
@@ -33,23 +55,25 @@ const hubPoint=(i:number):Point3=>{
   return {x:Math.cos(theta)*1.06,y:i%2===0?.26:-.26,z:Math.sin(theta)*1.06};
 };
 const sourceOf=(r:SceneRecord)=>r.layer==="sources"?r.sourceKey:undefined;
-export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFilter,page:number,selectedId:string|null,trailIds:readonly string[]=[]):SpatialScene{
+export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFilter,page:number,selectedId:string|null,trailIds:readonly string[]=[],sourceOnly=false):SpatialScene{
   const byId=new Map(visible.map(r=>[r.id,r]));
   const selected=selectedId?byId.get(selectedId):undefined;
+  const exactRelated=selected?.sourceKey?visible.filter(r=>r.sourceKey===selected.sourceKey):[];
+  const isolate=sourceOnly&&!!selected?.sourceKey;
   const chosen=new Map<string,SceneRecord>();
   const add=(r:SceneRecord|undefined)=>{if(r&&chosen.size<MAX_SPATIAL_RECORDS)chosen.set(r.id,r);};
   // Preserve the selected record and any visible trace endpoints first.
   add(selected);
   for(const id of trailIds)add(byId.get(id));
-  if(filter.focus){
+  // Prioritize the selected capture and its records before sampling other layers.
+  exactRelated.filter(r=>r.layer==="sources").forEach(add);
+  exactRelated.filter(r=>r.layer!=="sources").slice(0,isolate?MAX_SPATIAL_RECORDS:12).forEach(add);
+  if(isolate){
+    exactRelated.forEach(add);
+  }else if(filter.focus){
     const list=layerRecords(visible,filter.focus);
     const start=Math.min(Math.max(0,Math.trunc(page)||0),Math.max(0,Math.ceil(list.length/SCENE_PAGE_SIZE)-1))*SCENE_PAGE_SIZE;
     list.slice(start,start+SCENE_PAGE_SIZE).forEach(add);
-    if(selected?.sourceKey){
-      const related=visible.filter(r=>r.sourceKey===selected.sourceKey);
-      related.filter(r=>r.layer==="sources").forEach(add);
-      related.slice(0,16).forEach(add);
-    }
   }else{
     // A bounded overview sample. Full records remain in the layer pages.
     for(const layer of LAYERS)if(filter.layers.includes(layer.id))layerRecords(visible,layer.id).slice(0,4).forEach(add);
@@ -58,7 +82,7 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
   for(const r of [...chosen.values()])if(r.sourceKey)add(sourceByKey.get(r.sourceKey));
   const nodes:SpatialNode[]=[];
   const edges:SpatialEdge[]=[];
-  const layerIds=new Set([...filter.layers.filter(l=>!filter.focus||l===filter.focus),...Array.from(chosen.values(),r=>r.layer)]);
+  const layerIds=new Set([...(isolate?[]:filter.layers.filter(l=>!filter.focus||l===filter.focus)),...Array.from(chosen.values(),r=>r.layer)]);
   for(const [i,layer] of LAYERS.entries()){
     if(!layerIds.has(layer.id))continue;
     const center=hubPoint(i),list=[...chosen.values()].filter(r=>r.layer===layer.id).sort((a,b)=>a.id.localeCompare(b.id));
@@ -68,7 +92,7 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
       const a=j*2.399963+i*.6;
       const ring=.38+Math.min(.36,Math.floor(j/5)*.12);
       const point={x:center.x+Math.cos(a)*ring,y:center.y+(j%2===0?.48:-.48)+Math.sin(a)*.17,z:center.z+Math.sin(a)*ring};
-      nodes.push({id:r.id,kind:"record",layer:r.layer,recordId:r.id,title:r.title,subtitle:r.year===null?"Undated":String(r.year),color:layer.color,point});
+      nodes.push({id:r.id,kind:"record",layer:r.layer,recordId:r.id,title:r.title,subtitle:r.layer==="sources"?"Saved source":r.provenance==="review prompt"?"Review prompt":r.year===null?"Undated":String(r.year),color:layer.color,point});
       edges.push({a:"layer:"+r.layer,b:r.id,kind:"membership"});
     }
   }
@@ -77,7 +101,7 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
     const source=sourceByKey.get(r.sourceKey);
     if(source&&chosen.has(source.id))edges.push({a:r.id,b:source.id,kind:"capture"});
   }
-  return {nodes,edges,recordCount:chosen.size,availableCount:visible.length};
+  return {nodes,edges,recordCount:chosen.size,availableCount:isolate?exactRelated.length:visible.length};
 }
 
 export type SourceTrail = {kind:"traceable";ids:string[];description:string} | {kind:"unavailable";ids:string[];description:string};
