@@ -1,4 +1,5 @@
-import type { EvidenceRecord } from "./types";
+import type { EvidenceRecord, Mindprint } from "./types";
+import { canonicalSourceUrl, eligibleEvidence, isAttributedSpeech } from "./facts-only";
 import type { Claim } from "./model";
 import type { Dossier, Cited } from "./dossier";
 import { scoreClaim } from "./scoring";
@@ -84,7 +85,7 @@ function dedupe(rows: EvidenceRecord[]): EvidenceRecord[] {
   const found = new Set<string>();
   return rows.filter(e => {
     if (!e || e.observationType === "inferred" || !e.sourceId || !e.rawExcerpt) return false;
-    const key = e.sourceId + "|" + canon(e.rawExcerpt).slice(0, 220);
+    const key = canon(e.rawExcerpt);
     if (found.has(key)) return false;
     found.add(key);
     return true;
@@ -95,12 +96,21 @@ function weighted(rows: EvidenceRecord[], keys: string[]): { evidence: EvidenceR
   const selected = dedupe(rows.filter(e => e.signals?.some(key => keys.includes(key))));
   return { evidence: selected, families: new Set(keys.filter(key => selected.some(e => e.signals.includes(key)))).size };
 }
-const numberSources = (rows: EvidenceRecord[]) => new Set(rows.map(e => e.sourceId)).size;
+const sourceKey = (e: EvidenceRecord) => e.sourceUrl ? canonicalSourceUrl(e.sourceUrl) : e.sourceId;
+const numberSources = (rows: EvidenceRecord[]) => new Set(rows.map(sourceKey)).size;
 
 export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: Dossier): DecisionEstimate[] {
   const records = dedupe(evidence);
   return DEFS.map(def => {
-    const scored = def.options.map(option => ({ option, ...weighted(records, option.keys) }));
+    const scored = def.options.map(option => {
+      // A controlled pilot to reduce risk is not evidence of an opposing
+      // risk appetite merely because the extractor also tags it as experimentation.
+      const candidates = def.label === "Risk posture" && option.value === "Experiment-led"
+        ? records.filter(e => !(e.signals.includes("risk.cautious") &&
+          /\b(?:reduc\w*|mitigat\w*|minimi[sz]\w*|manag\w*|limit\w*|control\w*)\b.{0,70}\b(?:risk|downside|exposure|uncertainty)\b/i.test(e.rawExcerpt)))
+        : records;
+      return { option, ...weighted(candidates, option.keys) };
+    });
     scored.sort((a,b) => (b.evidence.length + b.families * 0.5) - (a.evidence.length + a.families * 0.5));
     const best = scored[0], other = scored[1];
     const sources = numberSources(best.evidence);
@@ -144,4 +154,16 @@ export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: 
       independentSources: sources || new Set(dossierCitations.map(x => x.sourceUrl)).size, supportScore: score, validationQuestion: def.question, dossierCitations,
     };
   });
+}
+
+/** One evidence gate for report panels and the behavioral model. Use the saved
+ * source URL, not a potentially stale citation URL on an evidence record.
+ * Third-party descriptions are not proof of a person's decision preferences. */
+export function verifiedDecisionEstimates(mp: Mindprint, records: EvidenceRecord[] = mp.evidence): DecisionEstimate[] {
+  const docs = new Map(mp.sources.filter(s => isAttributedSpeech(s, mp) || mp.demo).map(s => [s.id, s]));
+  const verified = eligibleEvidence(mp, records).flatMap(e => {
+    const source = docs.get(e.sourceId);
+    return source ? [{ ...e, sourceUrl: source.url, sourceType: source.type, sourceName: source.name }] : [];
+  });
+  return triangulateDecisionTraits(verified);
 }

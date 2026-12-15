@@ -4,7 +4,7 @@ import { ArrowUp, BookOpen, ChevronDown, Search, X } from "lucide-react";
 /** Navigate long web reports without changing print pagination, analytics,
  * protected report access, or any of the saved research evidence. */
 export type ReportSectionLink = { id: string; title: string; group: "Overview" | "Forensics" | "Architecture" | "Strategy" | "Evidence" };
-export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: boolean, hasEvidence: boolean): ReportSectionLink[] => {
+export const reportSectionLinks = (_intel: boolean, quick: boolean, hasDossier: boolean, hasEvidence: boolean): ReportSectionLink[] => {
   if (quick) return [
     { id: "mp-report-cover", title: "Cover & subject", group: "Overview" },
     { id: "mp-report-method", title: "Methodology", group: "Overview" },
@@ -19,7 +19,8 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     { id: "mp-report-snapshot", title: "Executive snapshot", group: "Overview" },
     ...(hasDossier ? [{ id: "mp-report-dossier", title: "Investigative dossier", group: "Overview" as const }] : []),
     { id: "mp-report-triangulation", title: "Expanded evidence triangulation", group: "Forensics" },
-    { id: "mp-report-brain-paths", title: "3D connection paths", group: "Forensics" },
+    { id: "mp-report-connection-views", title: "Brain and mind map", group: "Forensics" },
+    { id: "mp-report-verified-research", title: "Source-linked research", group: "Evidence" },
     { id: "mp-report-casebook", title: "Forensic casebook", group: "Forensics" },
     { id: "mp-report-decision-lab", title: "Decision & evidence lab", group: "Forensics" },
     ...(hasEvidence ? [{ id: "mp-report-visuals", title: "Evidence visualization", group: "Forensics" as const }] : []),
@@ -33,7 +34,7 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
     { id: "mp-report-questions", title: "Questions & objections", group: "Strategy" },
     { id: "mp-report-messages", title: "Message strategy", group: "Strategy" },
     { id: "mp-report-methodology", title: "Confidence & methodology", group: "Evidence" },
-    ...(intel ? [
+    ...[
       { id: "mp-report-language", title: "Language fingerprint", group: "Architecture" as const },
       { id: "mp-report-priorities", title: "Priorities", group: "Architecture" as const },
       { id: "mp-report-friction", title: "Friction & differences", group: "Forensics" as const },
@@ -41,7 +42,7 @@ export const reportSectionLinks = (intel: boolean, quick: boolean, hasDossier: b
       { id: "mp-report-leadership", title: "Leadership & collaboration", group: "Architecture" as const },
       { id: "mp-report-contradictions", title: "Contradictions & alternatives", group: "Forensics" as const },
       { id: "mp-report-proof", title: "Proof preferences", group: "Evidence" as const },
-    ] : []),
+    ],
     { id: "mp-report-appendix", title: "Evidence appendix", group: "Evidence" },
   ] as ReportSectionLink[];
 };
@@ -55,7 +56,9 @@ export function WebReportNavigator({
   const [query, setQuery] = useState("");
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState("mp-report-cover");
-  const sections = useMemo(() => reportSectionLinks(intel, quick, hasDossier, hasEvidence), [intel, quick, hasDossier, hasEvidence]);
+  const allSections = useMemo(() => [{ id: "mp-report-style", title: "Documented professional patterns", group: "Overview" as const }, ...reportSectionLinks(intel, quick, hasDossier, hasEvidence)], [intel, quick, hasDossier, hasEvidence]);
+  const [sections, setSections] = useState<ReportSectionLink[]>([]);
+  useEffect(() => { const refresh = () => setSections(allSections.filter(s => { const node = document.getElementById(s.id); return !!node && !!node.textContent?.trim(); })); refresh(); const body = document.querySelector(".ms-report-body"); if (!body) return; const observer = new MutationObserver(refresh); observer.observe(body, { childList: true, subtree: true }); return () => observer.disconnect(); }, [allSections]);
   const filtered = sections.filter(item =>
     (item.title + " " + item.group).toLowerCase().includes(query.trim().toLowerCase())
   );
@@ -101,7 +104,7 @@ export function WebReportNavigator({
           <span className="ml-auto shrink-0 text-[10px] text-white/60">{sections.length} sections</span>
           <ChevronDown className={"h-4 w-4 shrink-0 transition-transform " + (open ? "rotate-180" : "")} aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => jump("mp-report-appendix")} disabled={quick}
+        <button type="button" onClick={() => jump("mp-report-appendix")} disabled={!sections.some(s => s.id === "mp-report-appendix")}
           className="min-h-11 border border-[#8b5634] px-3 font-mono text-[11px] text-white hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40">
           Sources
         </button>

@@ -32,17 +32,16 @@ test('quick content handles missing dossier and undefined arrays', () => {
   assert.deepEqual(quickReportContent(undefined), { inferences: [], mindset: [] });
   const d = { inferences: [{ claim: 'Prefers pilots', category: 'risk', basis: 'triangulated', reasoning: 'r', wouldChangeIf: 'w' }], mindset: { coreBeliefs: ['Measure it'] } } as unknown as Dossier;
   const c = quickReportContent(d);
-  assert.equal(c.inferences[0].probability, null);
-  assert.deepEqual(c.inferences[0].supporting, []);
+  assert.deepEqual(c.inferences, []);
   assert.deepEqual(c.mindset, [{ key: 'coreBeliefs', label: 'Core beliefs', items: ['Measure it'] }]);
 });
 
-test('quick content uses every saved inference and mindset item verbatim', () => {
-  const q = { text: 'We pilot first', sourceUrl: 'https://example.com/a' };
-  const d = { inferences: [1, 2, 3].map((n) => ({ claim: `c${n}`, category: 'x', basis: 'direct', probability: n * 10, reasoning: 'r', chain: ['a', 'b'], supporting: [q], contradicting: [], wouldChangeIf: 'w' })),
+test('quick content preserves cited conclusions while omitting uncalibrated probabilities', () => {
+  const q = { text: 'We pilot each workflow with a small team before deploying it across the organization.', sourceUrl: 'https://example.com/a' };
+  const d = { inferences: [1, 2, 3].map((n) => ({ claim: `Pilot workflow before wider deployment ${n}`, category: 'x', basis: 'direct', probability: n * 10, reasoning: 'r', chain: ['a', 'b'], supporting: [q], contradicting: [], wouldChangeIf: 'w' })),
     mindset: { coreBeliefs: ['a'], mentalModels: ['b'], valuesHierarchy: ['c'], vocabulary: ['d'], communicationRules: ['e'], decisionHeuristics: ['f'], persuadedBy: ['g'], turnedOffBy: ['h'] } } as unknown as Dossier;
   const c = quickReportContent(d);
-  assert.deepEqual(c.inferences.map((i) => i.probability), [10, 20, 30]);
+  assert.deepEqual(c.inferences.map((i) => i.probability), [null, null, null]);
   assert.deepEqual(c.inferences[0].supporting, [q]);
   assert.equal(c.mindset.length, 8);
 });

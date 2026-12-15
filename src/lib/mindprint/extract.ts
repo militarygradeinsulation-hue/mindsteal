@@ -1,7 +1,9 @@
+import { isSubstantivePassage, isIdentityBoundSource, isStructuredProfessionalRecord, professionalPassageLabel, eligibleEvidence, isAttributedSpeech, normalizedText } from "./facts-only";
+import { WEAK_ATTRIBUTION } from "./identity-resolution";
 // Deterministic signal extraction. Placeholder for an AI extraction service:
 // same input/output contract (SourceDocument[] -> EvidenceRecord[]).
 
-import type { EvidenceCategory, EvidenceRecord, SourceDocument } from "./types";
+import type { EvidenceCategory, EvidenceRecord, SourceDocument, Mindprint } from "./types";
 import { SCORING, recencyWeight } from "./scoring";
 import { isResearchSearchPreview } from "./research-source-provenance";
 
@@ -16,7 +18,7 @@ export const RULES: Rule[] = [
   { re: /\bexperiment|\bpilot\b|\btest(ed|ing)?\b|\biterat|\bprototype|\btrial\b|\bsandbox\b/i, signals: ["risk.experimental", "proof.pilot", "change.positive"], category: "change orientation", label: "Favors experiments and pilots", weight: 0.9 },
   { re: /\bcustomer|\bclient|\buser(s)?\b/i, signals: ["lead.customer", "think.outcome"], category: "priorities", label: "Centers the customer/user", weight: 0.7 },
   { re: /\bship|\bdeliver|\bexecut|\bthroughput|\bon-time|\bcycle time|\bopera(tional|tions)\b/i, signals: ["think.operational", "exec.focus", "comm.concrete"], category: "execution", label: "Emphasizes execution and delivery", weight: 1 },
-  { re: /\bstrateg|\blong[- ]term|\bvision|\bthe future\b|\bnext decade|\bcategory\b/i, signals: ["think.strategic", "comm.abstract"], category: "strategic thinking", label: "Frames in long-horizon strategic terms", weight: 0.9 },
+  { re: /\bstrateg|\blong[- ]term|\bvision|\bthe future\b|\bnext decade/i, signals: ["think.strategic", "comm.abstract"], category: "strategic thinking", label: "Frames in long-horizon strategic terms", weight: 0.9 },
   { re: /\bsystem|\barchitect|\bintegrat|\bplatform|\binfrastructure|\blatency|\bAPI\b/i, signals: ["think.systems", "proof.technical"], category: "strategic thinking", label: "Thinks in systems and architecture", weight: 0.9 },
   { re: /\bcase stud|\bresults\b|\bROI\b|\bpayback|\bmargin|\bcost per|\bsaved\b/i, signals: ["proof.roi", "proof.case", "think.outcome", "buy.value"], category: "buying signals", label: "Responds to outcomes and ROI", weight: 1 },
   { re: /\bdemo\b|\bshow me\b|\bsee it (work|live)\b|\bhands[- ]on/i, signals: ["proof.demo"], category: "trust", label: "Prefers seeing it working", weight: 0.9 },
@@ -52,11 +54,50 @@ export const RULES: Rule[] = [
 ];
 
 export function splitSentences(text: string): string[] {
-  return text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 12);
+  return text.split(/\r?\n\s*\r?\n|\r?\n(?=\s*(?:#{1,6}\s|[-*]\s))/)
+    .flatMap(block => block.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[\p{L}\p{N}"“])/u))
+    .map(s => s.trim()).filter(s => s.length > 12);
+}
+
+/** Keep verbatim text spans from compiled biographies. Provider prose is often
+ * lowercase, with adjacent sentences and Markdown section boundaries. */
+export function structuredProfessionalPassages(text: string): string[] {
+  let section = "";
+  let inDescription = false;
+  const passages: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const bodyLine = line.trim();
+    const heading = /^(#{1,6})\s+(.+)$/.exec(bodyLine);
+    if (heading) {
+      if (heading[1].length <= 2) section = heading[2].toLowerCase().replace(/:$/, "");
+      inDescription = false;
+      continue;
+    }
+    if (!bodyLine) continue;
+    let body = bodyLine;
+    if (["employment history", "experience", "work experience", "professional experience"].includes(section)) {
+      // Providers use bold labels, plain labels and multiline duty lists.
+      const description = /^(?:[-*•]\s+)?(?:\*\*)?(?:description|responsibilities|duties|highlights)(?:\*\*)?:\s*(?:\*\*)?\s*/i.exec(body);
+      if (description) {
+        inDescription = true;
+        body = body.slice(description[0].length);
+      } else {
+        // A different labeled field ends the description. Never turn
+        // company website, contact details or provider metadata into duties.
+        if (/^(?:[-*•]\s+)?(?:\*\*)?[A-Za-z][A-Za-z /&-]{1,35}(?:\*\*)?:\s*/.test(body)) {
+          inDescription = false;
+          continue;
+        }
+        if (!inDescription) continue;
+        body = body.replace(/^[-*•]\s+/, "");
+      }
+    } else if (section !== "about" && section !== "summary") continue;
+    for (const sentence of body.split(/(?<!\b[A-Za-z]\.)(?<=[.!?])(?:\s+|(?=[a-z]{2,}\s))|;\s+/i)) {
+      const quote = sentence.trim();
+      if (professionalPassageLabel(quote)) passages.push(quote);
+    }
+  }
+  return [...new Set(passages)];
 }
 
 function hash(s: string): string {
@@ -71,19 +112,25 @@ export function extractEvidence(sources: SourceDocument[]): EvidenceRecord[] {
     // A provider's normalized career/education record and a search-result
     // snippet are valuable factual material, but they are not direct observed
     // professional communication and must not become behavioral evidence.
-    if (src.type === "linkedin_connector" ||
+    // Weak name-in-URL pages are extracted; render-time identity resolution decides if they count.
+    if (!(WEAK_ATTRIBUTION.test(src.name) ? !!src.text?.trim() : isIdentityBoundSource(src)) || (src.type === "linkedin_connector" && !isStructuredProfessionalRecord(src)) ||
         isResearchSearchPreview(src) ||
+        (src.type === "enrichment" && !isStructuredProfessionalRecord(src)) ||
         src.observationType === "inferred") continue;
-    const sentences = splitSentences(src.text);
+    const structured = isStructuredProfessionalRecord(src);
+    const sentences = structured ? structuredProfessionalPassages(src.text) : splitSentences(src.text);
     for (const sentence of sentences) {
-      const hits = RULES.filter((r) => r.re.test(sentence));
+      if (!isSubstantivePassage(sentence)) continue;
+      const factLabel = professionalPassageLabel(sentence);
+      const matched = structured ? [] : RULES.filter(r => r.re.test(sentence));
+      const hits: Rule[] = matched.length ? matched : factLabel ? [{ re: /./, signals: ["fact.professional"], category: "execution", label: factLabel, weight: 0.6 }] : [];
       if (!hits.length) continue;
       const primary = hits.reduce((a, b) => (b.weight > a.weight ? b : a));
       const signals = Array.from(new Set(hits.flatMap((h) => h.signals)));
       // long sentences read as detailed; short ones as concise
       const words = sentence.split(/\s+/).length;
-      if (words >= 28) signals.push("comm.detailed");
-      if (words <= 12) signals.push("comm.concise");
+      if (!structured && matched.length && words >= 28) signals.push("comm.detailed");
+      if (!structured && matched.length && words <= 12) signals.push("comm.concise");
       const rec = recencyWeight(src.date);
       const weight = Math.min(1.5, primary.weight + (hits.length - 1) * 0.08);
       out.push({
@@ -134,4 +181,57 @@ export function topPhrases(texts: string[], n = 6): { phrase: string; count: num
     }
   }
   return [...counts.entries()].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([phrase, count]) => ({ phrase, count }));
+}
+
+/**
+ * Measure observable features of attributable writing even when no keyword
+ * rule matches. Do not measure compiled biographies or third-party prose.
+ * The resulting positions describe the sampled language, not personal traits.
+ */
+export function extractCommunicationSamples(mp: Mindprint): EvidenceRecord[] {
+  const rows: EvidenceRecord[] = [];
+  const seen = new Set<string>();
+  for (const src of mp.sources ?? []) {
+    // Notes and multi-speaker transcripts cannot safely establish authorship
+    // for an unlabelled sentence. Use existing explicit evidence for those.
+    if (!isAttributedSpeech(src, mp) ||
+      !(src.type === "linkedin_post" || (src.type === "linkedin_manual" && src.observationType === "user_provided"))) continue;
+    for (const sentence of splitSentences(src.text).slice(0, 200)) {
+      const key = normalizedText(sentence);
+      if (seen.has(key) || !isSubstantivePassage(sentence)) continue;
+      if (/\b(?:diagnos\w*|medical|religio\w*|politic\w*|sexual|ethnic\w*|trauma|home address|phone number|personal email)\b/i.test(sentence)) continue;
+      const words = sentence.split(/\s+/).length;
+      const signals: string[] = [];
+      if (words <= 14 && words >= 5) signals.push("comm.concise");
+      else if (words >= 24) signals.push("comm.detailed");
+      if (/\b(?:I|my|me)\b/i.test(sentence)) signals.push("comm.individual");
+      if (/\b(?:we|our|us)\b/i.test(sentence)) signals.push("comm.collective");
+      if (/\d+(?:\.\d+)?\s*(?:%|percent|hours?|days?|weeks?|months?|years?|customers?|clients?|projects?|employees?|units?)\b|\$\s*\d+|\d+(?:\.\d+)?%/i.test(sentence)) signals.push("comm.data");
+      if (/\b(?:I remember|when I (?:was|started|joined)|when we (?:started|launched)|years ago|early in my career)\b/i.test(sentence)) signals.push("comm.story");
+      if (/\?\s*$/.test(sentence)) signals.push("comm.exploratory");
+      if (/\b(?:hereby|in accordance with|please find attached)\b/i.test(sentence)) signals.push("comm.formal");
+      if (/\b(?:here's the thing|gonna|kinda|let's talk)\b/i.test(sentence)) signals.push("comm.conversational");
+      if (!signals.length) continue;
+      seen.add(key);
+      const rec = recencyWeight(src.date);
+      rows.push({ id: "sample_" + hash(src.id + sentence), sourceId: src.id, sourceType: src.type,
+        sourceName: src.name, sourceUrl: src.url, date: src.date, rawExcerpt: sentence,
+        normalizedSignal: "Observed language features", signals, category: "communication",
+        weight: .55, recencyWeight: rec, confidence: 50, observationType: src.observationType,
+        sourceReliability: src.reliability || SCORING.sourceReliability[src.type] });
+    }
+  }
+  return rows;
+}
+
+/** Rebuild the display evidence from existing captures, including legacy scans. No provider calls. */
+export function withRecoveredEvidence(mp: Mindprint): Mindprint {
+  const sources = (mp.sources ?? []).filter(s => isIdentityBoundSource(s, mp));
+  const records = new Map<string, EvidenceRecord>();
+  for (const e of [...(mp.evidence ?? []), ...extractEvidence(sources), ...extractCommunicationSamples({ ...mp, sources })]) {
+    const key = e.sourceId + ":" + normalizedText(e.rawExcerpt);
+    const prev = records.get(key);
+    records.set(key, prev ? { ...prev, signals: [...new Set([...prev.signals, ...e.signals])] } : e);
+  }
+  return { ...mp, evidence: eligibleEvidence({ ...mp, sources }, [...records.values()]) };
 }

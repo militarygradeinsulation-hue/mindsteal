@@ -6,6 +6,10 @@ export type MbtiLetter = { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; 
 export type Inference = {
   category: string; claim: string; probability: number; reasoning: string;
   chain: string[]; supporting: Cited[]; contradicting: Cited[]; wouldChangeIf: string; basis: "direct" | "triangulated" | "extrapolated";
+  /** Observable test: what you would see in a meeting, email or post if the claim is true. */
+  prediction?: string;
+  /** 0-100: specific to this person (high) vs. true of most people in the same role (low). */
+  individuation?: number;
 };
 export type MindsetProfile = {
   coreBeliefs: string[]; mentalModels: string[]; valuesHierarchy: string[]; vocabulary: string[];
@@ -39,26 +43,50 @@ export interface Dossier {
 }
 
 
-/** Display-only evidence gate. Never changes the persisted dossier. */
-export function evidenceOnlyDossier(d: Dossier, sources: readonly import("./types").SourceDocument[]): Dossier {
-  const clean = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
-  const key = (s: string) => { try { const u = new URL(s); u.hash = ""; return u.href.replace(/\/$/, ""); } catch { return ""; } };
-  const corpus = sources.filter(s => s.observationType !== "inferred" && !/^Search result corroboration:/i.test(s.name.trim()) && !!s.text?.trim());
-  const verified = (c: Cited) => !!c?.sourceUrl && !!key(c.sourceUrl) && typeof c.text === "string" && clean(c.text).length > 12 &&
-    corpus.some(s => !!s.url && key(s.url) === key(c.sourceUrl) && clean(s.text).includes(clean(c.text)));
-  const distinct = (items: Cited[]) => [...new Map(items.filter(verified).map(c => [key(c.sourceUrl) + "|" + clean(c.text), c])).values()];
-  const traits = (items: DossierTrait[] = []) => items.map(t => ({ ...t, evidence: distinct(t.evidence ?? []) })).filter(t => t.evidence.length);
-  const present = (s: string) => typeof s === "string" && !!s.trim() && !/^(?:unknown|not (?:found|provided|available|observed|established|verified)|insufficient evidence|n\/a|none|undetermined)(?:[.!]?$| in | from | yet$)/i.test(s.trim());
-  const inferences = (d.inferences ?? []).map(f => ({ ...f, supporting: distinct(f.supporting ?? []), contradicting: distinct(f.contradicting ?? []) }))
-    .filter(f => present(f.claim) && f.supporting.length && (f.basis === "direct" || (new Set(f.supporting.map(c => key(c.sourceUrl))).size >= 2 && new Set(f.supporting.map(c => clean(c.text))).size >= 2)));
-  const psychology = { ...d.psychology, motivators: traits(d.psychology.motivators), workingStyle: traits(d.psychology.workingStyle), decisionStyle: traits(d.psychology.decisionStyle), pressurePoints: traits(d.psychology.pressurePoints) };
-  const hasBehavior = !!(inferences.length || psychology.motivators.length || psychology.workingStyle.length || psychology.decisionStyle.length || psychology.pressurePoints.length);
-  const supportedText = [...inferences.map(f => f.claim), ...[...psychology.motivators, ...psychology.workingStyle, ...psychology.decisionStyle, ...psychology.pressurePoints].flatMap(t => [t.label, t.explanation])].map(clean);
-  const grounded = (s: string) => present(s) && (supportedText.some(t => t === clean(s) || (clean(s).length > 18 && t.includes(clean(s)))) || (clean(s).length > 3 && corpus.some(doc => clean(doc.text).includes(clean(s)))));
-  const mindset = d.mindset ? Object.fromEntries(Object.entries(d.mindset).map(([k, v]) => [k, (v as string[]).filter(grounded)])) as MindsetProfile : undefined;
-  const letters = d.mbti?.letters.map(l => ({ ...l, evidence: distinct(l.evidence ?? []) })).filter(l => l.evidence.length) ?? [];
-  return { ...d, summary: present(d.summary) ? d.summary : "", location: present(d.location) ? d.location : "",
-    inferences, mindset: mindset && Object.values(mindset).some(v => v.length) ? mindset : undefined,
-    psychology: { ...psychology, overview: hasBehavior && present(psychology.overview) ? psychology.overview : "", howToEngage: hasBehavior ? psychology.howToEngage.filter(present) : [] },
-    mbti: d.mbti && letters.length === 4 ? { ...d.mbti, letters } : null };
+// This is a presentation and generation gate, not a statistical probability.
+// Keep the legacy probability field for stored reports and outcome history.
+const normalizedQuote = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const unsupported = /\b(?:no (?:verbatim |direct |supporting |attributable )?(?:evidence|facts|proof|quotes?)|(?:could not|couldn't|cannot|can't|unable to) (?:find|verify|establish|confirm)|(?:insufficient|not enough|lack of) (?:evidence|facts|information|proof|data)|not (?:found|supported|verified|established))\b/i;
+function documentKey(value: string): string {
+  try {
+    const url = new URL(value);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return "";
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
+    url.searchParams.sort();
+    return url.hostname.toLowerCase().replace(/^www\./, "") + url.pathname.replace(/\/+$/, "") + url.search;
+  } catch { return ""; }
+}
+export function inferenceEvidence(f: Pick<Inference, "supporting" | "contradicting">) {
+  const distinct = (rows: Cited[] = []) => {
+    const seen = new Set<string>();
+    return rows.filter(c => {
+      if (!c || typeof c.text !== "string" || typeof c.sourceUrl !== "string") return false;
+      const key = normalizedQuote(c.text);
+      if (key.length < 30 || key.split(" ").length < 5 || !documentKey(c.sourceUrl) || seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+  };
+  const supporting = distinct(f.supporting);
+  const contradicting = distinct(f.contradicting);
+  return { supporting, contradicting, passages: supporting.length, documents: new Set(supporting.map(c => documentKey(c.sourceUrl))).size };
+}
+export function supportedInference(f: Inference, verify: (c: Cited) => boolean = () => true): Inference | null {
+  if (!f?.claim?.trim() || !f.category?.trim() || !["direct", "triangulated", "extrapolated"].includes(f.basis) ||
+      unsupported.test([f.claim, f.reasoning, ...(f.chain ?? [])].join(" ")) ||
+      (typeof f.individuation === "number" && f.individuation < 40)) return null;
+  const evidence = inferenceEvidence({ supporting: (f.supporting ?? []).filter(verify), contradicting: (f.contradicting ?? []).filter(verify) });
+  if (!evidence.passages || (f.basis !== "direct" && (evidence.passages < 2 || evidence.documents < 2))) return null;
+  // A quote must have some specific vocabulary in common with the conclusion.
+  // This conservative screen is not semantic proof; the original quote remains visible.
+  const stop = new Set(["their", "there", "these", "those", "which", "would", "about", "based", "likely", "person", "appears", "suggests", "professional", "because", "people", "someone", "approach", "style", "tends", "using", "often", "across"]);
+  const anchors = [...new Set(normalizedQuote(f.claim).split(" ").filter(w => w.length >= 5 && !stop.has(w)))];
+  const cited = " " + normalizedQuote(evidence.supporting.map(c => c.text).join(" ")) + " ";
+  if (anchors.length && !anchors.some(w => cited.includes(" " + w + " ") || (w.length >= 7 && cited.includes(" " + w.slice(0, -2))))) return null;
+  return { ...f, supporting: evidence.supporting, contradicting: evidence.contradicting, chain: (f.chain ?? []).filter(x => typeof x === "string" && x.trim()) };
+}
+export function inferenceEvidenceLabel(f: Inference): string {
+  const evidence = inferenceEvidence(f);
+  if (evidence.contradicting.length) return "Mixed evidence";
+  return evidence.documents >= 2 ? "Multiple cited documents" : "One cited document";
 }

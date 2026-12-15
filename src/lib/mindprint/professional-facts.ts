@@ -8,7 +8,7 @@ type Section = "education" | "experience" | "businesses" | null;
 const month = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const dates = new RegExp("\\b(?:" + month + "\\s+)?(?:19|20)\\d{2}(?:\\s*(?:[-–—]|to)\\s*(?:(?:" + month + "\\s+)?(?:19|20)\\d{2}|Present|Current|Now))?\\b", "i");
 const degree = /\b(?:bachelor|master|doctor|ph\.?d|mba|b\.?sc|m\.?sc|b\.?a\.?|m\.?a\.?|b\.?s\.?|m\.?s\.?|degree|diploma|certificate|associate of)\b/i;
-const role = /\b(?:founder|owner|chief|ceo|cto|cfo|coo|director|manager|engineer|developer|analyst|officer|president|consultant|advis[oe]r|partner|specialist|lead|designer|professor|researcher|teacher|intern|associate|board member|operator|coordinator|supervisor|architect|principal)\b/i;
+const role = /\b(?:founder|owner|chief|ceo|cto|cfo|coo|director|manager|engineer|developer|analyst|officer|president|consultant|advis[oe]r|partner|specialist|lead|designer|professor|researcher|teacher|intern|associate|board member|operator|coordinator|supervisor|architect|principal|assistant|administrator|technician|representative|receptionist|accountant|scheduler|clerk)\b/i;
 const affiliation = /\b(?:founder|owner|board member|board chair|advis[oe]r|partner)\b/i;
 const key = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
 function clean(raw: string): string {
@@ -42,10 +42,19 @@ function unique<T>(items: T[]): T[] {
  * literal section entries only; it does not infer a biography from prose,
  * search snippets, a profile headline, an employer name, or a URL slug. */
 export function recoverProfessionalFacts(docs: ProfessionalFactDocument[]): ProfessionalFacts {
+  return parseSections(docs,false);
+}
+
+/** Pasted work histories have no URL. Keep these entries local to the draft.
+ * The regular public evidence pipeline still requires a valid public URL. */
+export function resumeSections(text:string):ProfessionalFacts {
+  return parseSections([{text,url:""}],true);
+}
+function parseSections(docs: ProfessionalFactDocument[],local:boolean):ProfessionalFacts {
   const facts: ProfessionalFacts = { education: [], career: [], businesses: [] };
   for (const doc of docs) {
-    const sourceUrl = publicResearchUrl(doc.url);
-    if (!sourceUrl || typeof doc.text !== "string") continue;
+    const sourceUrl = local ? "" : publicResearchUrl(doc.url) || "";
+    if ((!local && !sourceUrl) || typeof doc.text !== "string") continue;
     const lines = doc.text.replace(/\r\n?/g, "\n").split("\n").map(raw => ({ raw, value: clean(raw), level: /^\s*(#{1,6})\s/.exec(raw)?.[1].length || 0 }));
     let section: Section = null, sectionLevel = 0;
     let school: Dossier["education"][number] | null = null;
@@ -113,6 +122,18 @@ export function recoverProfessionalFacts(docs: ProfessionalFactDocument[]): Prof
         else if (["url", "website"].includes(labelKey)) business.url = publicResearchUrl(labelValue) || "";
         continue;
       }
+      // Compiled public profile records may use an unlinked company heading
+      // immediately followed by an explicit title field. Keep that literal pair
+      // without guessing employers from other headings or descriptive prose.
+      const nextLabeled = lines.slice(i + 1).find(item => item.value);
+      if (line.level > sectionLevel && sectionLevel > 0 && !label &&
+          nextLabeled && /^(?:role|title|position|job title):\s*\S/i.test(nextLabeled.value) &&
+          value.length <= 160 && !dates.test(value)) {
+        saveJob(); groupCompany = companyName(value); groupLevel = line.level;
+        groupUrl = companyLink(line.raw);
+        job.organization = groupCompany; jobUrl = groupUrl;
+        continue;
+      }
       // Explicit labelled provider-record fields do not depend on visual order.
       if (["company", "employer", "organization", "organisation"].includes(labelKey)) {
         if (job.organization && job.title && key(job.organization) !== key(companyName(labelValue))) saveJob();
@@ -120,7 +141,9 @@ export function recoverProfessionalFacts(docs: ProfessionalFactDocument[]): Prof
       }
       if (["role", "title", "position", "job title"].includes(labelKey)) {
         if (job.title && job.organization) saveJob();
-        job.title = labelValue; continue;
+        job.title = labelValue;
+        if (!job.organization && groupCompany) { job.organization = groupCompany; jobUrl = groupUrl; }
+        continue;
       }
       if (["dates", "years", "period", "duration"].includes(labelKey)) { const field = dateLine(labelValue); if (field) job.years = field; continue; }
       const linkedCompany = companyLink(line.raw);

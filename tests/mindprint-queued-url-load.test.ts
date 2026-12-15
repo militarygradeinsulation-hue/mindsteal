@@ -15,8 +15,10 @@ describe("Mindprint LinkedIn URL Load recovery", () => {
     const load = scan.slice(scan.indexOf("async function loadQueuedEntry"), scan.indexOf("function queueUrlForLater"));
     expect(load).toContain("await runAutofill(canonical");
     expect(load).not.toContain("queue.filter");
-    expect(scan).toContain("const savedSlug = linkedInProfileSlug(url)");
-    expect(scan).toContain("queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== savedSlug)");
+    const finish = scan.slice(scan.indexOf("async function finishSavedScan()"), scan.indexOf("async function run()"));
+    expect(finish).toContain("await confirmMindprintSave(pending.id)");
+    expect(finish).toContain("queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== pending.slug)");
+    expect(finish.indexOf("await confirmMindprintSave(pending.id)")).toBeLessThan(finish.indexOf("queue: state.queue.filter"));
   });
 
   it("allows saving a URL without expensive research, and does not create unsupported evidence", () => {

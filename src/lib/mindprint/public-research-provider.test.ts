@@ -268,20 +268,34 @@ describe("shared public research provider", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it("restores full publisher markdown for manually requested Mindprint discovery", async () => {
+  it("uses Perplexity even for full-depth discovery and never bundles paid page scraping", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
     vi.stubEnv("LOVABLE_API_KEY", "gateway-test");
     const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
-      expect(endpoint).toBe("https://api.firecrawl.dev/v2/search");
-      expect(JSON.parse(String(init?.body)).scrapeOptions).toEqual({
-        formats: [{ type: "markdown" }], onlyMainContent: true,
-      });
-      return json({ data: { web: [{ url: publicUrl, title: "Jane Example biography", markdown }] } });
+      expect(endpoint).toContain("perplexity");
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toBeUndefined();
+      return json({ results: [{ url: publicUrl, title: "Jane Example biography", snippet: "Public biography" }] });
     });
     vi.stubGlobal("fetch", fetchMock);
     const results = await searchPublicResearch("Jane Example", createPublicResearchProviderState({ fullText: true }), 5, true);
-    expect(results[0]?.markdown).toContain("Example University");
+    expect(results[0]?.url).toBe(publicUrl);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("shares one quick-pass scrape allowance across parallel requests and deduplicates identical URLs", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    const fetchMock = vi.fn(async () => page());
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState({ quick: true });
+    const results = await Promise.all([
+      retrievePublicResearchPage(profileUrl, state),
+      retrievePublicResearchPage(profileUrl, state),
+      retrievePublicResearchPage("https://www.linkedin.com/in/another-example", state),
+    ]);
+    expect(results[0]).not.toBeNull();
+    expect(results[1]).toEqual(results[0]);
+    expect(results[2]).toBeNull();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
@@ -297,8 +311,8 @@ describe("shared public research provider", () => {
     const queries = Array.from({ length: MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN + 10 },
       (_, index) => searchPublicResearch("Jane Example " + index, state, 5, true));
     const results = await Promise.all(queries);
-    expect(fetchMock).toHaveBeenCalledTimes(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN);
-    expect(results.filter(hits => hits.length > 0)).toHaveLength(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN);
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN - 1);
+    expect(results.filter(hits => hits.length > 0)).toHaveLength(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN - 1);
     expect(publicResearchSearchAvailable(state)).toBe(false);
   });
 
@@ -545,14 +559,14 @@ describe("shared public research provider", () => {
     expect(publicResearchProviderSummary(state).succeeded).toBe(0);
   });
 
-  it("falls back on malformed personal responses and keeps source validation in the managed path", async () => {
+  it("does not spend on another key after a malformed page response", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     vi.stubGlobal("fetch", vi.fn(async (_endpoint: string, init?: RequestInit) => authorization(init) === "Bearer personal-test-secret"
       ? new Response("not JSON") : page()));
     const state = createPublicResearchProviderState();
-    expect(await retrievePublicResearchPage(profileUrl, state)).not.toBeNull();
-    expect(publicResearchProviderSummary(state)).toMatchObject({ attempted: 2, succeeded: 1, failures: { invalid_response: 1 } });
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(publicResearchProviderSummary(state)).toMatchObject({ attempted: 1, succeeded: 0, failures: { invalid_response: 1 } });
   });
 
   it("rejects ineligible targets before any retrieval and does not treat an AI-only key as scraping", async () => {
@@ -667,6 +681,26 @@ describe("Perplexity-only scanner regression", () => {
     ]);
   });
 
+  it("uses one alternate-index search on explicit zero-evidence recovery even when Perplexity is healthy", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      requests.push(url);
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toBeUndefined();
+      return url.includes("perplexity")
+        ? json({ results: [{ url: profileUrl, title: "Jane Example" }] })
+        : json({ data: { web: [{ url: publicUrl, title: "Jane Example interview" }] } });
+    }));
+    const state = createPublicResearchProviderState();
+    await searchPublicResearch("Jane Example", state, 6, false);
+    const result = await searchPublicResearch("Jane Example interview -site:linkedin.com", state, 6, false, true);
+    expect(result[0]?.url).toBe(publicUrl);
+    expect(requests.filter(url => url.includes("firecrawl.dev"))).toHaveLength(1);
+    expect(requests.filter(url => url.includes("perplexity"))).toHaveLength(1);
+  });
+
   it("keeps a healthy empty Perplexity search free of paid Firecrawl fallbacks", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
@@ -681,7 +715,7 @@ describe("Perplexity-only scanner regression", () => {
     expect(publicResearchSearchAvailable(state)).toBe(true);
   });
 
-  it("hard-caps Firecrawl search fallback to ten requests per scan even with concurrent lanes", async () => {
+  it("hard-caps Firecrawl search fallback to four requests per scan even with concurrent lanes", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
     vi.stubEnv("firecrawl3", "firecrawl-test");
@@ -695,7 +729,7 @@ describe("Perplexity-only scanner regression", () => {
     await searchPublicResearch("Jane Example", state, 6, false);
     await Promise.all(Array.from({ length: 18 }, (_, i) =>
       searchPublicResearch("Jane Example history " + i, state, 6, false)));
-    expect(requests.filter(x => x.startsWith("https://api.firecrawl.dev/v2/search"))).toHaveLength(10);
+    expect(requests.filter(x => x.startsWith("https://api.firecrawl.dev/v2/search"))).toHaveLength(4);
     expect(requests.filter(x => x.includes("perplexity"))).toHaveLength(1);
     expect(publicResearchSearchAvailable(state)).toBe(false);
   });
@@ -712,8 +746,9 @@ describe("Perplexity-only scanner regression", () => {
 });
 
 describe("tandem page-read cascade", () => {
-  it("falls back to Scrape.do when the free reader and Firecrawl cannot read a public page", async () => {
+  it("uses Scrape.do before Firecrawl when the free reader cannot read a public page", async () => {
     vi.stubEnv("SCRAPEDO_API_KEY", "scrapedo-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
     readerMode.off = false;
     const body = "<html><head><title>Meet Jane Example</title></head><body><p>" + "Jane Example leads local publishing and partnerships across the region. ".repeat(8) + "</p></body></html>";
     const fetchMock = vi.fn(async (url: string) => String(url).startsWith("https://api.scrape.do/")
@@ -724,5 +759,6 @@ describe("tandem page-read cascade", () => {
     expect(page?.title).toBe("Meet Jane Example");
     expect(page?.markdown).toContain("Jane Example leads local publishing");
     expect(state.diagnostics.at(-1)).toMatchObject({ provider: "scrapedo", outcome: "success" });
+    expect(fetchMock.mock.calls.every(([url]) => !url.includes("api.firecrawl.dev"))).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { isAttributedSpeech } from "./facts-only";
 import type { Model, Claim } from "./model";
 import type { Mindprint, EvidenceRecord } from "./types";
 
@@ -29,7 +30,7 @@ function editorialCitation(e: EvidenceRecord, mp: Mindprint): boolean {
     // An intentionally saved, excerpt-only source can itself be the attributed
     // statement. Long scraped pages need the subject named in the passage.
     const focusedStatement = !!savedSource && tidy(savedSource.text).length <= excerpt.length + 120;
-    if (!focusedStatement && words.length && !words.some(word => excerpt.toLowerCase().includes(word.toLowerCase()))) return false;
+    if (!focusedStatement && !(savedSource && isAttributedSpeech(savedSource, mp)) && words.length && !words.some(word => excerpt.toLowerCase().includes(word.toLowerCase()))) return false;
   }
   return true;
 }
@@ -42,7 +43,7 @@ function usableCitation(e: EvidenceRecord, mp: Mindprint): boolean {
 }
 
 export function thinkingStyleFindings(mp: Mindprint, m: Model, max = 8): ThinkingStyleFinding[] {
-  if (!mp.evidence.length || !mp.sources.length) return [];
+  if (!mp.sources.length) return [];
   const definitions: Array<{ group: ThinkingStyleFinding["group"]; style: string; claim: Claim }> = [
     ...m.thinking.slice(0, 9).map(x => ({ group: "Thinking" as const, style: x.label, claim: x.claim })),
     ...m.spectrum.map(x => ({

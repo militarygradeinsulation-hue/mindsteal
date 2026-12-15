@@ -6,7 +6,11 @@ import { buildNeuralPathData } from "./from-thinking-graph";
 function person(id = "person-1", evidence: EvidenceRecord[] = []): Mindprint {
   return {
     id, subject: { name: "Sample Professional", headline: "Operations", role: "Owner", company: "Example Co" },
-    goal: "Understand", depth: "Full Intelligence", sources: [], evidence,
+    goal: "Understand", depth: "Full Intelligence", evidence,
+    // Evidence counts only when its excerpt is in a saved source.
+    sources: [...new Set(evidence.map(e => e.sourceId))].map(id => { const rs = evidence.filter(e => e.sourceId === id); return {
+      id, type: rs[0]!.sourceType, name: rs[0]!.sourceName, url: rs[0]!.sourceUrl, date: rs[0]!.date,
+      text: rs.map(e => e.rawExcerpt).join(" "), observationType: rs[0]!.observationType, reliability: 0.9 }; }),
     createdAt: "2026-11-05", updatedAt: "2026-11-05", demo: false, favorite: false,
     pinned: false, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced",
   };

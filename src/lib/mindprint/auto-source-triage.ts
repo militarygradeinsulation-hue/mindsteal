@@ -240,16 +240,8 @@ export async function triagePublicSources(args: {
     resultMentionsFullName({ title: hit.title || "", description: hit.description || "" }, name)
   );
   const sorted = [...bodies.values()];
-  // Some LinkedIn profiles are not indexed at all. Two independently hosted
-  // full-name author/guest URLs with the same person's name in the retrieved
-  // opening passage provide a limited cross-publisher identity anchor. A
-  // single name-only page still goes to review, never auto-attachment.
-  const nameUrlFamilies = new Set(sorted.flatMap(hit => {
-    const match = classifyResearchHit(hit, linkedinUrl, name, "");
-    return match?.attribution === "name_and_url" && 
-      !LISTING_TITLE.test(hit.title || "") ? [researchSourceFamily(hit.url)] : [];
-  }));
-  const independentlyNameCorroborated = nameUrlFamilies.size >= 2;
+  const weakMatches: { match: ResearchDocument; hit: ResearchHit }[] = [];
+  // Matching names across publishers do not establish a shared identity.
   for (const hit of sorted) {
     const match = classifyResearchHit(hit, linkedinUrl, name, company);
     const titleNameMatch = resultMentionsFullName({ title: hit.title || "", description: "" }, name);
@@ -260,15 +252,21 @@ export async function triagePublicSources(args: {
     // Name in the opening body (classifyResearchHit checks the first 2,600
     // chars) plus employer is enough: podcast and article headlines rarely
     // carry the guest's name.
+    if (match?.attribution === "name_and_url") { weakMatches.push({ match, hit }); continue; }
     if (match && (direct || (match.attribution === "name_and_company" &&
-          (titleNameMatch || (nameNearCompany(match.text, name, company) && !LISTING_TITLE.test(hit.title || "")))) ||
-        (match.attribution === "name_and_url" &&
-          (confirmedProfileName || independentlyNameCorroborated) &&
-          !LISTING_TITLE.test(hit.title || "") &&
-          // classifyResearchHit already requires name in the canonical path
-          // and full name in title OR independently fetched opening text.
-          (titleNameMatch || nameInPublicPath(hit.url, name)))))
+          (titleNameMatch || (nameNearCompany(match.text, name, company) && !LISTING_TITLE.test(hit.title || ""))))))
       accepted.push(match);
+    else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
+  }
+
+  // Name-in-title-and-URL pages (guest episodes, bios) attach only with corroboration: the exact
+  // LinkedIn listing confirms the name, or two different publishers independently name the person.
+  // identity-resolution.ts then confirms or rejects each against the subject's anchors before
+  // synthesis and again at render, so namesakes never count as evidence.
+  const weakHosts = new Set(weakMatches.map(({ match }) => { try { return new URL(match.url).hostname.replace(/^www\./, "").split(".").slice(-2).join("."); } catch { return match.url; } }));
+  const weakCorroborated = confirmedProfileName || weakHosts.size >= 2;
+  for (const { match, hit } of weakMatches) {
+    if (weakCorroborated && !LISTING_TITLE.test(hit.title || "")) accepted.push(match);
     else if (supportsCandidate(hit, name, linkedinUrl)) review.push(hit);
   }
 

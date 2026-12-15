@@ -1,3 +1,5 @@
+import { isSubstantivePassage } from "./facts-only";
+import { scoreInference } from "./learning";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 
@@ -7,7 +9,7 @@ import { discoverLinkedInFootprint, discoverProfessionalSources } from "./profes
 import { discoverCompetitiveLandscape, unavailableCompetitiveLandscape } from "./competitor-research.server";
 import type { CompetitiveLandscape } from "./types";
 import { z } from "zod";
-import type { Dossier, Cited } from "./dossier";
+import { supportedInference, type Dossier, type Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { completeTruncatedName, exactProfileName } from "./linkedin-profile-evidence";
 import { buildBalancedDossierCorpus } from "./balanced-dossier-corpus";
@@ -22,7 +24,7 @@ import {
   type PublicResearchHit as Hit, type PublicResearchProviderState,
 } from "./public-research-provider.server";
 import { publicResearchUrl, fallbackResearchExcerpt, simplifySlugDerivedName, usableCompany, type ResearchDocument } from "./research-attribution";
-import { parseHeadlineRoleCompany } from "./linkedin-headline";
+import { parseHeadlineRoleCompany, roleCompanyFromProfileText } from "./linkedin-headline";
 import { triagePublicSources } from "./auto-source-triage";
 import { researchDocumentKind } from "./research-source-kind";
 import { requestedResearchInput } from "./requested-research";
@@ -99,7 +101,7 @@ const SCHEMA = obj({
     type: str, confidence: { type: "integer" },
     letters: arr(obj({ axis: { type: "string", enum: ["E/I", "S/N", "T/F", "J/P"] }, letter: str, lean: { type: "integer" }, confidence: { type: "integer" }, explanation: str, evidence: cited })),
   }),
-  inferences: arr(obj({ category: str, claim: str, probability: { type: "integer" }, basis: { type: "string", enum: ["direct", "triangulated", "extrapolated"] }, reasoning: str, chain: arr(str), supporting: cited, contradicting: cited, wouldChangeIf: str })),
+  inferences: arr(obj({ category: str, claim: str, probability: { type: "integer" }, basis: { type: "string", enum: ["direct", "triangulated", "extrapolated"] }, reasoning: str, chain: arr(str), supporting: cited, contradicting: cited, wouldChangeIf: str, prediction: str, individuation: { type: "integer" } })),
   mindset: obj({ coreBeliefs: arr(str), mentalModels: arr(str), valuesHierarchy: arr(str), vocabulary: arr(str), communicationRules: arr(str), decisionHeuristics: arr(str), persuadedBy: arr(str), turnedOffBy: arr(str) }),
   sources: arr(obj({ index: { type: "integer" }, kind: { type: "string", enum: ["linkedin", "company_bio", "article", "website", "podcast_transcript", "video_transcript", "x_post", "irrelevant"] }, excerpts: arr(str) })),
 });
@@ -113,27 +115,27 @@ type Raw = {
   psychology: { overview: string; howToEngage: string[] } & Record<"motivators" | "workingStyle" | "decisionStyle" | "pressurePoints", { label: string; explanation: string; confidence: number; evidence: { text: string; source: number }[] }[]>;
   mbti: { type: string; confidence: number; letters: { axis: "E/I" | "S/N" | "T/F" | "J/P"; letter: string; lean: number; confidence: number; explanation: string; evidence: { text: string; source: number }[] }[] };
   sources: { index: number; kind: AutofillSource["kind"] | "irrelevant"; excerpts: string[] }[];
-  inferences: { category: string; claim: string; probability: number; basis: "direct" | "triangulated" | "extrapolated"; reasoning: string; chain: string[]; supporting: { text: string; source: number }[]; contradicting: { text: string; source: number }[]; wouldChangeIf: string }[];
+  inferences: { category: string; claim: string; probability: number; basis: "direct" | "triangulated" | "extrapolated"; reasoning: string; chain: string[]; supporting: { text: string; source: number }[]; contradicting: { text: string; source: number }[]; wouldChangeIf: string; prediction: string; individuation: number }[];
   mindset: import("./dossier").MindsetProfile;
 };
 
 async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
   const corpus = buildBalancedDossierCorpus(docs);
-  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, vulnerabilities, or hidden motives.
-Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts, but do not treat their prose as the person's authored posts or quotes without explicit authorship evidence.
+  const instructions = `You are a meticulous professional-intelligence investigator building a dossier on the professional identified by this public research reference: ${url}.\nInvestigate the corroborated professional footprint beyond LinkedIn. An article ABOUT a person is not necessarily written BY them. Distinguish reported biography from direct authored language. NAME_AND_COMPANY and NAME_AND_URL are contextual matches, not proof of authorship; never quote their text as the subject's own words unless explicitly attributed in the page.\nInclude sourced projects, works, articles, business roles, interviews and career chronology. Do not infer private psychological conditions, diagnoses or vulnerabilities.
+Sources labelled "Provider record" contain third-party enrichment records. They can support documented professional facts. Their "About" section and headline are the person's own LinkedIn self-description: you may interpret them for how the person thinks, works and presents themselves, cite them verbatim, and build hypotheses on them, but do not call them posts.
 Sources labelled "SEARCH_EXCERPT_FACTS_ONLY" are search-result title/snippet text retained because the underlying page was blocked. They may support identity, role, employer, career, education, and other explicit professional facts only. NEVER use them for psychology, MBTI, mindset, communication style, decision style, motivators, pressure points, authored posts, or behavioral quotes.
 Work like a detective: cross-reference every source, discard sources about a different person with the same name (mark them "irrelevant"), and connect clues (employers, schools, ventures, handles, recurring themes).
 
 Fill EVERY field you can support from the sources:
 - Identity: name, current role, company, headline, location (city/region only if stated).
-- summary: a 3-5 sentence investigator's read of who they are professionally.
+- summary: a 3-5 sentence investigator's read of who they are professionally and how they operate. State facts plainly. Never write that something was "not found", "unknown" or "insufficient"; leave it out.
 - education: every school/program mentioned. career: every role/employer with years. businesses: companies they founded, own, advise, invest in or sit on boards of, with website URL if present.
-- links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
+- links: every profile or site that belongs to them (LinkedIn, X/Twitter, YouTube, podcast, GitHub, Medium, Substack, Bluesky, personal site, company site, Instagram/TikTok if professional). Only URLs that appear in the sources.
 - topics: recurring professional themes they talk about.
-- psychology: a professional behavioral read (motivators, working style, decision style, pressure points = what frustrates or stresses them professionally, howToEngage = concrete tips). Each trait: confidence 0-100 reflecting evidence strength, plus 1-3 evidence quotes.
-- mbti: do not force a personality type from limited professional samples. Return an empty letters array unless all four axes have independent, relevant, attributable evidence. This is not a validated assessment.
-- inferences: systematically review each professional decision, communication, trust, priorities, leadership, proof preference, implementation and meeting-preparation category. First identify directly documented statements. For unresolved categories, cross-check independently attributed passages from different sources, compare plausible explanations and actively look for contradictory passages. Return only conclusions with relevant verbatim supporting quotes. Use at least two distinct passages from independent documents for triangulated conclusions. If the evidence is too weak, omit the item entirely. No quota, invented details, unsupported guesses or private motives. Label direct statements and tentative cross-source interpretations distinctly; percentages represent heuristic evidence support, not measured probability. Explain the chain, competing evidence and what could change the conclusion.
-- mindset: a portable "mindset profile" describing how they appear to think, for use by other systems to understand and communicate WITH them (not to impersonate them): coreBeliefs they express, mentalModels/frameworks they use, valuesHierarchy (ordered), vocabulary (signature words/phrases they actually use), communicationRules (how they structure messages), decisionHeuristics, persuadedBy, turnedOffBy.
+- psychology: describe HOW THEY THINK AND OPERATE, not that "signals exist". overview = 4-6 sentences a reader could act on: how they approach problems, what they optimize for, how they work with people, how they communicate, what pace they move at. Traits (motivators, workingStyle, decisionStyle, pressurePoints) each name a concrete pattern, explain it in plain language, and cite one or more verbatim passages. howToEngage = specific, practical moves that follow from the cited patterns. Leave out any trait you cannot cite.
+- mbti: leave letters empty and type blank; no forced personality typing.
+- inferences: report only specific professional observations or explicitly labeled interpretations supported by the retrieved material. No target count; return [] if unsupported. For a direct finding, cite a verbatim passage that actually states the claim. For a triangulated interpretation, require different substantive passages from at least two distinct documents that agree; include contradictory passages if present. Do not extrapolate private preferences, vulnerabilities, future behavior, or interests. Use categories tied to observed work, communication, expressed priorities and documented decisions. The legacy probability field is required by the schema but is NOT a behavioral probability; set it to 0. Each claim must be followed by its exact supporting text and the reasoning that connects that text to the claim. Omit any inference with missing, unrelated or conflicting support rather than inventing certainty. Use an empty prediction field.
+- mindset: a portable model of how they think: coreBeliefs, mentalModels, valuesHierarchy, vocabulary (their actual recurring words and phrases), communicationRules, decisionHeuristics, persuadedBy, turnedOffBy. Base each item on the cited sources; leave an array empty if nothing supports it.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
 
@@ -141,7 +143,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
   // Deep analysis is optional. Bound the entire model stream so a stalled
   // gateway cannot leave the person scanner spinning indefinitely.
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 25000);
+  const timer = setTimeout(() => abort.abort(), 30000);
   try {
   const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
     signal: abort.signal,
@@ -162,6 +164,60 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
   return normalizeDossierResponse(await readDossierResponse(r), docs.length) as Raw;
   } finally { clearTimeout(timer); }
 }
+
+/**
+ * Rebuild "how they think and operate" from text already saved on a Mindprint.
+ * One AI call, zero scraping or search credits. Used for profiles whose first scan
+ * timed out, ran before the hypothesis prompt, or mixed namesakes.
+ */
+export const rebuildDossierFromSources = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({
+    name: z.string().trim().min(2).max(140),
+    linkedinUrl: z.string().trim().max(500).optional().default(""),
+    sources: z.array(z.object({ url: z.string().trim().max(700), title: z.string().trim().max(240), text: z.string().max(24000) })).min(1).max(35),
+  }).parse(data))
+  .handler(async ({ data }): Promise<{ ok: boolean; dossier?: Dossier; error?: string }> => {
+    const { getGateUser } = await import("../gate.server");
+    if (!(await getGateUser())) return { ok: false, error: "Unlock your workspace first." };
+    const aiKey = process.env["LOVABLE_API_KEY"];
+    if (!aiKey) return { ok: false, error: "AI analysis is not configured." };
+    const docs = data.sources.filter(d => d.text.trim().length >= 80).map(d => ({ url: d.url, title: d.title, text: d.text }));
+    if (!docs.length) return { ok: false, error: "No saved source text is long enough to analyze." };
+    try {
+      const x = await extract(docs, data.linkedinUrl || data.name, aiKey);
+      const docNorm = docs.map(d => norm(d.text));
+      const cite = (ev: { text: string; source: number }[]): Cited[] => ev.flatMap(e => {
+        const ok = (i: number) => isSubstantivePassage(e.text) && !!docNorm[i]?.includes(norm(e.text));
+        const j = ok(e.source) ? e.source : docNorm.findIndex((_, k) => ok(k));
+        return j >= 0 ? [{ text: e.text, sourceUrl: docs[j]!.url }] : [];
+      });
+      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map(t => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => t.evidence.length >= 1);
+      const irrelevant = new Set(x.sources.filter(s => s.kind === "irrelevant").map(s => s.index));
+      const urlOf = (i: number) => docs[i]?.url ?? "";
+      const dossier: Dossier = {
+        generatedAt: new Date().toISOString(), summary: x.summary, location: x.location,
+        education: x.education.filter(e => e.school && !irrelevant.has(e.source)).map(e => ({ school: e.school, detail: e.detail, years: e.years, sourceUrl: urlOf(e.source) })),
+        career: x.career.filter(c => c.organization && !irrelevant.has(c.source)).map(c => ({ organization: c.organization, title: c.title, years: c.years, sourceUrl: urlOf(c.source) })),
+        businesses: x.businesses.filter(b => b.name && !irrelevant.has(b.source)).map(b => ({ name: b.name, relationship: b.relationship, description: b.description, url: docs.some(d => d.text.includes(b.url)) ? b.url : "", sourceUrl: urlOf(b.source) })),
+        links: x.links.filter(l => l.url && docs.some(d => d.url === l.url || d.text.includes(l.url))),
+        topics: x.topics.slice(0, 12),
+        psychology: { overview: x.psychology.overview, motivators: traits(x.psychology.motivators), workingStyle: traits(x.psychology.workingStyle), decisionStyle: traits(x.psychology.decisionStyle), pressurePoints: traits(x.psychology.pressurePoints), howToEngage: x.psychology.howToEngage },
+        mbti: null,
+        sources: docs.filter((_, i) => !irrelevant.has(i)).map(d => ({ url: d.url, title: d.title, kind: "" })),
+        searchedPages: docs.length,
+        inferences: (x.inferences ?? []).flatMap(f => {
+          const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
+          const qualified = supportedInference({ ...f, supporting, contradicting });
+          return qualified ? [{ ...qualified, probability: scoreInference(f, qualified.supporting.length, qualified.contradicting.length) }] : [];
+        }).sort((a, b) => b.supporting.length - a.supporting.length),
+        mindset: x.mindset,
+      };
+      return { ok: true, dossier };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "";
+      return { ok: false, error: message.includes("credits") ? "AI credits are used up." : message.includes("Too many") ? "Too many requests. Try again in a minute." : "Analysis did not complete. Try again." };
+    }
+  });
 
 /** Research a known professional even when no LinkedIn URL exists. */
 /** Research only a confirmed employer when a user runs a manual source scan.
@@ -222,7 +278,7 @@ export const autoResearchPerson = createServerFn({ method: "POST" })
     if (!(await getGateUser())) return empty("Unlock your workspace to use public research.");
     // Return verified person sources before the optional multi-query
     // competitor search. The UI has a separate endpoint for company research.
-    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, createPublicResearchProviderState({ fullText: true }), { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch });
+    return runPublicSourceEnrichment(data.url, { name: data.name, company: data.company, role: data.role }, createPublicResearchProviderState({ fullText: true, quick: !data.forceRefresh && !data.deepResearch }), { forceRefresh: data.forceRefresh, savedPreviews: data.savedPreviews, skipCompetitors: true, quickResearch: !data.forceRefresh && !data.deepResearch });
   });
 
 export const autofillFromLinkedIn = createServerFn({ method: "POST" })
@@ -245,17 +301,16 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const data = { url: /^(?:www\.)?linkedin\.com\/in\//i.test(inputUrl.trim()) ? "https://" + inputUrl.trim() : inputUrl.trim() };
     const ring = providerState ?? createPublicResearchProviderState(); const aiKey = process.env["LOVABLE_API_KEY"];
     // Persistent public-source cache is used only for unlocked workspaces.
-    // An explicit Sync & Research Again bypasses it and updates page fingerprints.
+    // An explicit research refresh discovers new sources, while recently verified page text is reused.
     const cacheOwner = await currentGateUser().catch(() => null);
     let cacheHits = 0;
     let cacheWrites = 0;
     const retrieveWithMemory = async (pageUrl: string): Promise<string | null> => {
       const safe = publicResearchUrl(pageUrl);
       if (!safe || new URL(safe).protocol !== "https:") return null;
-      // Refresh must request a new publisher body, but must not discard a
-      // previously verified capture when every live reader is blocked.
+      // Reuse unexpired, previously verified publisher text, including during deep research.
       const cached = await cachedPublicPage(cacheOwner, safe);
-      if (cached && !options.forceRefresh) { cacheHits += 1; return cached; }
+      if (cached) { cacheHits += 1; return cached; }
       const text = await retrievePublicResearchText(safe, ring);
       if (text && cacheOwner) { await savePublicPage(cacheOwner, safe, text); cacheWrites += 1; }
       if (text) return text;
@@ -263,7 +318,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       return cached;
 
     };
-    const extractorConfigured = publicResearchSearchConfigured(ring);
+    // The built-in and keyless readers are independent of paid search credentials.
+    const keylessEnabled = process.env.MINDPRINT_FREE_LANES !== "off" && (process.env.NODE_ENV !== "test" || process.env.MINDPRINT_FREE_LANES === "on");
+    const extractorConfigured = publicResearchSearchConfigured(ring) || keylessEnabled;
     const slug = linkedInProfileSlug(data.url) ?? "";
     const providerFailure = (error: string, attempted = 0, queries = 0): AutofillResult => ({
       ...empty(error), researchStats: { discovered: 0, attributed: 0, forReview: 0, analyzed: 0, queries,
@@ -271,7 +328,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         providerSummary: publicResearchProviderSummary(ring) },
     });
     if (!extractorConfigured && !options.savedPreviews?.length) return providerFailure(
-      "Connect Firecrawl or Lovable's Firecrawl connection to scan public sources.");
+      "Public discovery is disabled. Enable keyless research or connect a public search provider.");
     // LinkedIn may block direct scraping, so use Lovable/Firecrawl search as
     // the primary identity/discovery layer and treat direct profile retrieval
     // as supplemental evidence only.
@@ -280,16 +337,15 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const suppliedName = identityNameUsable(hint.name ?? "") ? hint.name!.trim() : "";
     const suppliedCompany = (hint.company ?? "").trim();
     const suppliedRole = (hint.role ?? "").trim();
-    const profileReadEnabled = !!slug && (process.env.LINKEDIN_PROFILE_ENRICHMENT === "on" ||
-      (fullTextResearchEnabled(ring) && process.env.LINKEDIN_PROFILE_ENRICHMENT !== "off"));
+    const profileReadEnabled = !!slug && !options.quickResearch && process.env.LINKEDIN_PROFILE_ENRICHMENT !== "off";
     // When both a usable name and company are already supplied, start broad
     // discovery in parallel with LinkedIn footprint lookup instead of waiting
     // for footprint queries to finish first.
     // The initial scan already has a trustworthy user-entered full name.
     // Discover public source candidates alongside the LinkedIn footprint,
     // instead of spending another sequential search round on the same name.
-    const earlyDiscoveryPromise = suppliedName && (options.quickResearch || usableCompany(suppliedCompany) || suppliedRole)
-      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 4 : 100).catch(() => ({
+    const earlyDiscoveryPromise = !slug && suppliedName && (options.quickResearch || usableCompany(suppliedCompany) || suppliedRole)
+      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 6 : 23).catch(() => ({
           hits: [] as Hit[], requests: 0, provider: "none" as const,
         }))
       : null;
@@ -302,13 +358,19 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       // Paid enrichment is opt-in only (LINKEDIN_PROFILE_ENRICHMENT=on).
       profileReadEnabled ? retrievePublicResearchPage(data.url, ring)
         : Promise.resolve(null as Awaited<ReturnType<typeof retrievePublicResearchPage>>),
-      slug ? discoverLinkedInFootprint(slug, ring, options.quickResearch ? 2 : 100).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
+      slug ? discoverLinkedInFootprint(slug, ring, options.quickResearch ? 1 : 2).catch(() => ({ hits: [] as Hit[], requests: 0, provider: "none" as const }))
         : Promise.resolve({ hits: [] as Hit[], requests: 0, provider: "none" as const }),
     ]);
     let identityQueries = footprint.requests;
     let exactIdentityHit: Hit | null = slug
       ? footprint.hits.find(hit => linkedInProfileSlug(hit.url) === slug) ?? null
       : null;
+    // Free identity anchor: the indexed LinkedIn title from a keyless web search.
+    // It supplies the real employer before any paid rescue or broad research.
+    if (slug && !exactIdentityHit && keylessEnabled) {
+      const { freeExactLinkedInListing } = await import("./free-search-lanes.server");
+      exactIdentityHit = await freeExactLinkedInListing(slug).catch(() => null);
+    }
     let identityName = suppliedName ||
       exactProfileName(exactIdentityHit?.title, exactIdentityHit?.markdown || exactIdentityHit?.description) ||
       exactProfileName(directProfile?.title, directProfile?.markdown) || "";
@@ -355,6 +417,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     const headline = parseHeadlineRoleCompany(identityTail);
     titleResolvedRole = headline.role || suppliedRole;
     if (!company) company = headline.company;
+    // The retrieved profile body usually states the employer even when the indexed title does not.
+    // Without it, name + employer pages (articles, firm site, podcasts) can never attach.
+    if (!company || !titleResolvedRole) {
+      const body = roleCompanyFromProfileText(directProfile?.markdown || exactIdentityHit?.markdown || "");
+      if (!company && usableCompany(body.company)) company = body.company;
+      if (!titleResolvedRole && body.role) titleResolvedRole = body.role;
+    }
     // Identity is anchored only by a user-typed name, the exact profile in the
     // search index, a readable exact profile, or an external page linking that
     // exact profile. A name guessed from the URL slug alone is not an anchor.
@@ -397,7 +466,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // the parallel discovery promise when name+company were supplied upfront).
     const discovery = earlyDiscoveryPromise
       ? await earlyDiscoveryPromise
-      : await discoverProfessionalSources(person, company, ring, titleResolvedRole, options.quickResearch ? 4 : 100).catch(() => ({
+      : await discoverProfessionalSources(person, company, ring, titleResolvedRole, options.quickResearch ? 6 : 23).catch(() => ({
           hits: [], requests: 0, provider: "none" as const,
         }));
     const exactListing = exactIdentityHit ??
@@ -425,12 +494,13 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       return [{ url, title: saved.title.replace(/^Search result corroboration:\s*/i, "").slice(0, 170),
         description: saved.excerpt.slice(0, 480) }];
     });
+    const { personDataBrokerUrl } = await import("./identity-resolution");
     const allHits = [
       ...liHits,
       ...retryHits,
       ...footprint.hits,
       ...discovery.hits,
-    ].map(hit => {
+    ].filter(hit => !personDataBrokerUrl(hit.url)).map(hit => {
       // Keep the richest validated exact-profile body. A provider can return a
       // short preview while a search scrape has the complete career history.
       // Rejected login/error pages remain inaccessible candidates.
@@ -466,23 +536,23 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         // is a search/identity seed, not a page-read attempt. Previously it
         // silently consumed one of 20 retrieval slots and counted as failed.
         (!profileReadEnabled || !(slug && linkedInProfileSlug(pageUrl) === slug)),
-      budget: options.quickResearch ? 4 : 12, maxDocs: 22, concurrency: options.quickResearch ? 4 : 5,
+      // Expand free/cached page coverage; the provider retains its paid-call ceilings.
+      budget: options.quickResearch ? 8 : 20, maxDocs: 22, concurrency: options.quickResearch ? 4 : 5,
     });
-    // A healthy search engine can return only LinkedIn listings, leaving no
-    // usable publisher text. On a user-requested deep scan, try two narrowly
+    // A healthy search engine can return only LinkedIn listings or a compiled
+    // profile, leaving no independent publisher text. On a deep scan, try narrowly
     // scoped alternate-index queries for independent professional sources.
     // The existing provider cap, attribution and evidence checks still apply.
     if (fullTextResearchEnabled(ring) && !options.quickResearch && slug && identityAnchored &&
-        !triage.accepted.some(doc => doc.evidenceClass === "page")) {
+        !triage.accepted.some(doc => doc.evidenceClass === "page" && doc.attribution !== "exact_linkedin")) {
       const safeName = searchName.replace(/["<>\\]/g, " ").trim().slice(0, 120);
       const safeCompany = company.replace(/["<>\\]/g, " ").trim().slice(0, 120);
       const identity = '"' + safeName + '"' + (usableCompany(safeCompany) ? ' "' + safeCompany + '"' : "");
       const queries = [
-        identity + " professional biography interview -site:linkedin.com",
-        identity + " podcast article speaker company -site:linkedin.com",
+        identity + " professional biography interview podcast article speaker -site:linkedin.com",
       ];
       const alternative = (await Promise.all(queries.map(query =>
-        searchPublicResearch(query, ring, 8, true, true).catch(() => [] as Hit[])
+        searchPublicResearch(query, ring, 6, false, true).catch(() => [] as Hit[])
       ))).flat().filter(hit => !unreadableSocialHost(hit.url));
       identityQueries += queries.length;
       const previouslyExamined = new Set(allHits.map(hit => publicResearchUrl(hit.url)));
@@ -508,6 +578,15 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           inaccessible: triage.inaccessible + recovered.inaccessible,
           searchExcerpts: accepted.filter(doc => doc.evidenceClass === "search_excerpt").length,
         };
+      }
+    }
+    // Name-in-URL directory pages about namesakes must not reach synthesis.
+    {
+      const { namesakeWeakPages } = await import("./identity-resolution");
+      const drop = namesakeWeakPages(searchName, company, triage.accepted.filter(d => d.attribution === "name_and_url"));
+      if (drop.size) {
+        const accepted = triage.accepted.filter(d => !drop.has(d.url));
+        triage = { ...triage, accepted, autoAdded: accepted.length, excluded: triage.excluded + drop.size };
       }
     }
     const candidates: SearchCandidate[] = triage.review
@@ -597,9 +676,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       const docNorm = docs.map((d) => norm(d.text));
       const allText = docNorm.join(" ");
       const behavioralText = docs.filter(d => d.evidenceClass !== "search_excerpt").map(d => norm(d.text)).join(" ");
-      const inDoc = (q: string, i: number) => q.trim().length > 12 &&
+      const inDoc = (q: string, i: number) => isSubstantivePassage(q) &&
         docs[i]?.evidenceClass !== "search_excerpt" && !!docNorm[i]?.includes(norm(q));
-      const real = (q: string) => q.trim().length > 12 && behavioralText.includes(norm(q).slice(0, 120));
+      const real = (q: string) => isSubstantivePassage(q) && behavioralText.includes(norm(q));
       const urlOf = (i: number) => docs[i]?.url ?? "";
       // Verify each quote against its cited source, falling back to any retrieved source.
       const cite = (ev: { text: string; source: number }[]): Cited[] => ev.flatMap((e) => {
@@ -607,7 +686,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         const j = docNorm.findIndex((_, k) => inDoc(e.text, k));
         return j >= 0 ? [{ text: e.text, sourceUrl: urlOf(j) }] : [];
       });
-      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => t.evidence.length > 0);
+      const traits = (ts: Raw["psychology"]["motivators"]) => ts.map((t) => ({ ...t, confidence: Math.max(0, Math.min(90, t.confidence)), evidence: cite(t.evidence) })).filter(t => t.evidence.length >= 1);
       const knownUrls = new Set(docs.map((d) => d.url));
       const linkOk = (u: string) => !!u && (knownUrls.has(u) || allText.includes(norm(u).slice(0, 60)) || docs.some((d) => d.text.includes(u)));
 
@@ -622,7 +701,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           evidenceClass: docs[s.index].evidenceClass as "page" | "search_excerpt" }))
         .filter((s) => s.excerpts.length);
 
-      const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) })).filter(l => l.evidence.length > 0);
+      const letters = x.mbti.letters.filter((l) => l.axis.split("/").includes(l.letter.trim().toUpperCase())).map((l) => ({ ...l, lean: Math.max(50, Math.min(100, l.lean)), confidence: Math.max(0, Math.min(85, l.confidence)), evidence: cite(l.evidence) }));
       // Overall confidence is capped by the weakest supported letter and by evidence volume.
       const evCount = letters.reduce((s, l) => s + l.evidence.length, 0);
       const mbtiConf = letters.length === 4 ? Math.round(Math.min(x.mbti.confidence, ...letters.map((l) => l.confidence), 30 + evCount * 5, 75)) : 0;
@@ -639,15 +718,11 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         mbti: letters.length === 4 ? { type: letters.map((l) => l.letter).join(""), confidence: mbtiConf, letters, caveat: "Estimated from public professional communication only. Not a validated assessment; people often present differently at work than elsewhere." } : null,
         sources: docs.filter((_, i) => !irrelevant.has(i)).map((d) => ({ url: d.url, title: d.title, kind: "" })),
         searchedPages: docs.length,
-        inferences: (x.inferences ?? []).map((f) => {
+        inferences: (x.inferences ?? []).flatMap((f) => {
           const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
-          // Calibrate: no verified support caps confidence; contradictions pull toward 50.
-          let p = Math.max(5, Math.min(95, f.probability));
-          if (!supporting.length) p = Math.min(p, f.basis === "extrapolated" ? 45 : 55);
-          if (f.basis === "extrapolated") p = Math.min(p, 70);
-          if (contradicting.length) p = Math.round(p - (p - 50) * Math.min(0.6, contradicting.length * 0.25));
-          return { ...f, probability: p, supporting, contradicting };
-        }).filter(f => f.supporting.length > 0 && (f.basis === "direct" || (new Set(f.supporting.map(c => c.sourceUrl)).size >= 2 && new Set(f.supporting.map(c => norm(c.text))).size >= 2))).sort((a, b) => b.probability - a.probability),
+          const qualified = supportedInference({ ...f, supporting, contradicting });
+          return qualified ? [{ ...qualified, probability: scoreInference(f, qualified.supporting.length, qualified.contradicting.length) }] : [];
+        }).sort((a, b) => b.supporting.length - a.supporting.length),
         mindset: x.mindset,
       };
       const subject = { name: searchName, linkedinUrl: data.url };

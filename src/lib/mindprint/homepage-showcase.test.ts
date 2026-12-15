@@ -120,8 +120,8 @@ describe("homepage Mindprint portraits", () => {
     const qualification = readFileSync(new URL("../../components/mp/qualification-check.tsx", import.meta.url), "utf8");
     expect(route).toContain("Rules to qualify first");
     expect(route).toContain("No exceptions");
-    expect(route).toContain("Stop Guessing.");
-    expect(route).toContain("Start Knowing.");
+    expect(route).toContain("YOUR brain");
+    expect(route).toContain("No commitment. Just evidence.");
     expect(route).toContain("<HomepageBrain />");
     expect(route).toContain("featuredReports.map");
     expect(route).toContain("goldenReportExamples.map");
@@ -131,6 +131,31 @@ describe("homepage Mindprint portraits", () => {
     expect(qualification).toContain("submitQualifiedInterest");
     expect(qualification).toContain("contact");
     expect(qualification).toContain("requirements.map("); // the three-rule decision UI
+  });
+
+  it("uses the human-intelligence invitation as the primary landing CTA and preserves the existing qualification flow", () => {
+    const route=readFileSync(new URL("../../routes/index.tsx",import.meta.url),"utf8");
+    const hero=route.slice(route.indexOf('aria-labelledby="mindprint-cta-heading"'),route.indexOf("<BrainCodeLookup />"));
+    for(const phrase of [
+      "What if I told you I could use",
+      "YOUR brain",
+      "to create solutions to your own business problems?",
+      "Your knowledge. Your experience. Your decision patterns. Your way of thinking.",
+      "Combined with artificial intelligence, business forensics, and systems architecture.",
+      "How do I get AI to recommend my business?",
+      "Does AI recommend my business today?",
+      "How do I create an AI agent that thinks and operates on my behalf?",
+      "Rather than force your business to adapt to technology, I make technology adapt to your business.",
+      "three minutes or less.",
+      "Before you spend a dollar.",
+      "No commitment. Just evidence.",
+    ])expect(hero).toContain(phrase);
+    expect(hero).toContain('href="#qualification-rules-heading" label="Request my free three-minute demo"');
+    expect(hero).toContain('href="https://businessforensics.tech"');
+    expect(hero.indexOf('id="mindprint-cta-heading"')).toBeLessThan(hero.indexOf("mp-proof-hero-media"));
+    expect(route).toContain('id="qualification-rules-heading"');
+    expect(route).not.toContain('label="Stop Guessing. Start Knowing."');
+    expect(route).toContain("<BrainCodeLookup />");
   });
 
   it("gives all four exact featured identities verified portrait fallbacks", () => {
@@ -170,7 +195,8 @@ describe("homepage Mindprint portraits", () => {
     expect(scan).not.toContain("fetchLinkedInPhoto(");
     expect(scan).not.toContain("photoPromise");
     const scanPage = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
-    expect(scanPage).toContain("const discoveredPhoto = !photoUrl");
-    expect(scanPage).toContain("const savedPortrait = photoUrl || discoveredPhoto");
+    // Saving never waits on a separate headshot request.
+    expect(scanPage).toContain("const savedPortrait = photoUrl;");
+    expect(scanPage).not.toContain("discoveredPhoto");
   });
 });

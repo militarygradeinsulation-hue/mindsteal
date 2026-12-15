@@ -1,7 +1,6 @@
 import type { Mindprint } from "../../lib/mindprint/types";
-import { triangulateDecisionTraits } from "../../lib/mindprint/decision-triangulation";
-import { evidenceOnlyDossier } from "../../lib/mindprint/dossier";
-import { isResearchSearchPreview } from "../../lib/mindprint/research-source-provenance";
+import { verifiedDecisionEstimates } from "../../lib/mindprint/decision-triangulation";
+import { withRecoveredEvidence } from "../../lib/mindprint/extract";
 import { readableReportEvidence } from "../../lib/mindprint/report-evidence-display";
 
 /** Never promote text or citations missing from the saved source record.
@@ -9,16 +8,7 @@ import { readableReportEvidence } from "../../lib/mindprint/report-evidence-disp
  * the number represents evidence support, not probability of hidden behavior.
  */
 export function evidenceVerifiedDecisionTraits(mp: Mindprint) {
-  const docs = new Map(mp.sources.filter(s => !isResearchSearchPreview(s)).map(s => [s.id, s]));
-  const normalized = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
-  const valid = mp.evidence.filter(e => {
-    if (e.observationType === "inferred" || !e.rawExcerpt?.trim()) return false;
-    const source = docs.get(e.sourceId);
-    if (!source || source.observationType === "inferred") return false;
-    const phrase = normalized(e.rawExcerpt);
-    return phrase.length >= 12 && normalized(source.text || "").includes(phrase);
-  });
-  return triangulateDecisionTraits(valid, mp.dossier ? evidenceOnlyDossier(mp.dossier, mp.sources) : undefined);
+  return verifiedDecisionEstimates(mp, withRecoveredEvidence(mp).evidence);
 }
 const hostname = (url: string) => {
   try { return new URL(url).hostname.replace(/^www\./,""); }
@@ -27,14 +17,14 @@ const hostname = (url: string) => {
 
 export function EvidenceTriangulationPanel({ mp }: { mp: Mindprint }) {
   const estimates = evidenceVerifiedDecisionTraits(mp);
-  const supported = estimates.filter(item => item.claim.evidence.length || item.dossierCitations.length);
+  const supported = estimates.filter(item => item.basis !== "insufficient" && item.independentSources >= 2 && item.claim.evidence.length >= 2);
   if (!supported.length) return null;
-  return <section className="ms-report-section border border-[#865436] bg-[#140f0c] p-4 sm:p-6" aria-label="Triangulated conclusions and missing evidence">
-    <div className="font-mono text-[10px] uppercase tracking-[.2em] text-[#dba773]">Triangulated conclusions · Calibrated probabilities</div>
-    <h2 className="mt-2 font-display text-2xl font-light text-white">Filling in the missing pieces with evidence expanded</h2>
+  return <section className="ms-report-section border border-[#865436] bg-[#140f0c] p-4 sm:p-6" aria-label="Source-backed triangulated conclusions">
+    <div className="font-mono text-[10px] uppercase tracking-[.2em] text-[#dba773]">Triangulated conclusions · Evidence support</div>
+    <h2 className="mt-2 font-display text-2xl font-light text-white">Corroborated decision signals</h2>
     <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/70">
       These are working hypotheses inferred from documented professional statements, not measured behavioral probabilities.
-      Support scores are bounded by evidence quantity and agreement. Only supported conclusions are displayed; contradictory evidence remains visible.
+      Support scores reflect evidence quantity and agreement, not a measured probability. Each displayed conclusion needs distinct saved sources; conflicting passages remain visible.
     </p>
     <div className="mt-4 grid gap-3 md:grid-cols-2">
       {supported.map(item => {
@@ -76,7 +66,7 @@ export function EvidenceTriangulationPanel({ mp }: { mp: Mindprint }) {
       })}
     </div>
     <p className="mt-4 text-xs text-white/60">
-      {supported.length} supported professional conclusions.
+      {supported.length} corroborated professional conclusions.
       A high support score is not an empirically calibrated percentage of someone's intentions, personality, or future actions.
     </p>
   </section>;

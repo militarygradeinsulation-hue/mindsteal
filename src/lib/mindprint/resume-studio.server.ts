@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { getGateUser } from "../gate.server";
 import { EDITORIAL_BASELINE, RESUME_STUDIO_LIMITS, addedNumberWarnings } from "./resume-studio";
+import { RESUME_SYSTEM, draftFromGenerated, resumeInput, validateResume } from "./resume-generate";
 
 type ImageContent = { type: "image"; image: string };
 const goodImage = (x: unknown): x is string =>
@@ -31,7 +32,7 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
   } catch { return new Response("Invalid request.", { status: 400 }); }
 
   const action = body.action;
-  if (action !== "extract" && action !== "rewrite") return new Response("Unsupported action.", { status: 400 });
+  if (action !== "extract" && action !== "rewrite" && action !== "generate") return new Response("Unsupported action.", { status: 400 });
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) return new Response("AI is not configured.", { status: 503 });
   const provider = createOpenAI({
@@ -39,6 +40,7 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
     apiKey: key,
     headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
   });
+  if (action === "generate") return generateFromMindprint(body.mindprintId, provider, request.signal);
   const images = Array.isArray(body.images) ? body.images : [];
   if (images.length > 12 || images.some(x => !goodImage(x))) return new Response("Use at most 12 readable JPEG pages.", { status: 400 });
   const source = clean(body.original);
@@ -106,5 +108,40 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
   } catch (error) {
     console.error("Resume Studio generation failed:", error instanceof Error ? error.name : "unknown");
     return new Response("Could not process this document. Retry with a shorter file or text export.", { status: 502 });
+  }
+}
+
+/** One-click résumé: the profile is read from the owner's own vault on the
+ * server, so the browser cannot supply or alter the source text. */
+async function generateFromMindprint(
+  mindprintId: unknown,
+  provider: ReturnType<typeof createOpenAI>,
+  signal: AbortSignal,
+): Promise<Response> {
+  if (typeof mindprintId !== "string" || !mindprintId || mindprintId.length > 120)
+    return new Response("Select a saved Mindprint.", { status: 400 });
+  const { savedMindprintForOwner } = await import("./persona-chat.server");
+  const mp = await savedMindprintForOwner(mindprintId);
+  if (!mp) return new Response("This profile is not saved to your vault yet. Wait for it to sync, then try again.", { status: 404 });
+  const input = resumeInput(mp);
+  if (!input.sources.length)
+    return new Response("This profile has no confirmed professional text yet. Run a scan or paste the person’s profile in New Scan first.", { status: 422 });
+  try {
+    const result = await generateText({
+      model: provider.responses(MINDPRINT_TEXT_AI_MODEL),
+      system: RESUME_SYSTEM,
+      prompt: JSON.stringify(input),
+      maxRetries: 1,
+      maxOutputTokens: 4000,
+      abortSignal: signal,
+      providerOptions: { openai: { store: false } },
+    });
+    const resume = validateResume(unwrapJson(result.text), input);
+    if (!resume.experience.length && !resume.summary && !resume.skills.length)
+      return new Response("The sources did not contain enough professional detail for a résumé.", { status: 422 });
+    return Response.json({ draft: draftFromGenerated(mp.subject.name, input, resume) }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("Résumé generation failed:", error instanceof Error ? error.name : "unknown");
+    return new Response("Could not write the résumé right now. Try again in a minute.", { status: 502 });
   }
 }

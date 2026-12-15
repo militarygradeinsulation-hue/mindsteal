@@ -13,9 +13,9 @@ import { autofillTargetKey, mergeAutofillText, mergeAutomaticExpansions, mergeRe
 import { researchProviderNotices } from "@/lib/mindprint/public-research-notices";
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { isUsableScanExpansion, readyAutofillSources } from "@/lib/mindprint/scan-evidence-bridge";
-import { mergeAutofillResearch } from "@/lib/mindprint/autofill-result-merge";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
-import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
+import { intakeFlow } from "@/lib/mindprint/research-flow";
+import { ResearchFlowPanel } from "@/components/mp/research-flow-panel";
 import { duplicateOf } from "@/lib/mindprint/generators";
 import { autoResearchPerson, researchCompanyCompetitors, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
 import { usableCompany } from "@/lib/mindprint/research-attribution";
@@ -25,7 +25,7 @@ import { processPortrait } from "@/lib/mindprint/portrait";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
-import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { audit, confirmMindprintSave, setState, uid, useStore } from "@/lib/mindprint/store";
 import { GOALS, type AppState, type Depth, type Goal, type Mindprint, type SourceDocument, type SourceType } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import OptionWheel from "@/components/ui/option-wheel";
@@ -45,10 +45,20 @@ export const Route = createFileRoute("/_app/scan")({
   component: Scan,
 });
 
-const STAGES = ANALYSIS_PIPELINE_STAGES;
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {
+  const [limit,setLimit]=useState(-1);
+  const requests=useRef(0);
+  const [used,setUsed]=useState(0);
+  function reserveLookup(){
+    if(limit>=0 && requests.current>=limit){
+      toast.info("Lookup limit reached. Paste a source or adjust the limit.");
+      return false;
+    }
+    setUsed(++requests.current);
+    return true;
+  }
   const { sample, existing, companyWorkspace, companyMember, companyReturn } = Route.useSearch();
   const workspaces = useStore(s => s.companyWorkspaces);
   const contextWorkspace = workspaces?.find(w => w.id === companyWorkspace && !w.deletedAt);
@@ -67,9 +77,12 @@ function Scan() {
   const profile = profileDraft.text; const posts = postsDraft.text;
   const [uploads, setUploads] = useState<{ name: string; text: string }[]>([]);
   const [expansions, setExpansions] = useState<{ type: SourceType; name: string; url: string; text: string; auto?: boolean }[]>([]);
+  const [resumeAfterSave,setResumeAfterSave] = useState(false);
   const [goal, setGoal] = useState<Goal>("Sell"); const [depth, setDepth] = useState<Depth>("Deep Scan");
   const [about, setAbout] = useState(aboutDefault);
-  const [running, setRunning] = useState(false); const [stage, setStage] = useState(-1); const [log, setLog] = useState<string[]>([]);
+  const pendingScan = useRef<{ id: string; slug: string | null; companyLinked: boolean; sourceCount: number; evidenceCount: number; name: string } | null>(null);
+  const [running, setRunning] = useState(false);
+  const [analysisSnapshot,setAnalysisSnapshot] = useState<{ready:number;extracted:number;sources:{label:string;url?:string}[]}|null>(null);
   const [dupDecision, setDupDecision] = useState<"merge" | "separate" | null>(null);
   const [batch, setBatch] = useState("");
   const queue = useStore((s) => s.queue);
@@ -82,7 +95,6 @@ function Scan() {
   const autofill = useServerFn(autoResearchPerson);
   const retrieveCandidate = useServerFn(fetchPublicCandidateText);
   const [filling, setFilling] = useState(false);
-  const [expandingCoverage, setExpandingCoverage] = useState(false);
   const [researchingCompetitors, setResearchingCompetitors] = useState(false);
   const [filled, setFilled] = useState<AutofillResult | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -125,6 +137,7 @@ function Scan() {
   }, [focusedSourceUrl, expansions]);
 
   async function retrieveText(candidate: SearchCandidate) {
+    if(!reserveLookup())return;
     setRetrievingUrl(candidate.url);
     setRetrievalMessage("");
     try {
@@ -203,6 +216,7 @@ function Scan() {
       toast.info("Research is already running. Try Load again after it completes.");
       return false;
     }
+    if(!reserveLookup())return false;
     if (switchingPerson) {
       setName(""); setCompany(""); setRole("");
       setProfileDraft({ text: "", auto: false });
@@ -221,6 +235,7 @@ function Scan() {
     try {
       const result = await autofill({ data: {
         url: canonical, name: suppliedName.trim(), company: suppliedCompany.trim(), role: suppliedRole.trim(), forceRefresh,
+        deepResearch: depth !== "Quick Scan",
       } });
       if (requestId !== researchRequestId.current) return false;
       setFilled(result);
@@ -249,56 +264,10 @@ function Scan() {
       const newSources = readyAutofillSources(result.sources, result.graphEvidence);
       setExpansions(current => mergeAutomaticExpansions(current, newSources, targetChanged));
       lastSuccessfulAutofillTarget.current = sourceKey;
-      let totalReady = newSources.length;
-      let hasProfileOrPosts = !!(foundProfile.trim() || result.posts.length);
-      // A Full/Deep report must not stop at the 4-query preview that made
-      // earlier reports look complete while every research channel was empty.
-      // Show the first verified sources immediately; then run all professional
-      // discovery lanes as a separate request that cannot erase this result.
-      if (depth !== "Quick Scan" && !forceRefresh) {
-        setExpandingCoverage(true);
-        try {
-          const deep = await autofill({ data: {
-            url: canonical, name: result.name || suppliedName.trim(),
-            company: result.company || suppliedCompany.trim(),
-            role: result.role || suppliedRole.trim(),
-            forceRefresh: false, deepResearch: true,
-          } });
-          if (requestId !== researchRequestId.current) return false;
-          if (deep.ok) {
-            const merged = mergeAutofillResearch(result, deep);
-            if (merged === result) {
-              toast.warning("Extended sources did not match the same verified person; they were not added.");
-            } else {
-            setFilled(merged);
-            if (deep.name) setName(deep.name);
-            if (deep.role) setRole(deep.role);
-            if (deep.company) setCompany(deep.company);
-            if (deep.photoUrl) { setPhotoUrl(deep.photoUrl); setPhotoSource("linkedin_public"); }
-            const deepLi = deep.sources.filter(source => source.kind === "linkedin" &&
-              source.evidenceClass !== "search_excerpt" &&
-              !source.title.startsWith("Search result corroboration:"));
-            const deepProfile = [deep.about, ...deepLi.flatMap(source => source.excerpts)]
-              .filter(Boolean).join("\n\n");
-            setProfileDraft(current => mergeAutofillText(current, deepProfile, sourceKey));
-            setPostsDraft(current => mergeAutofillText(current,
-              deep.sources.some(source => source.kind === "linkedin_post")
-                ? "" : deep.posts.join("\n\n"), sourceKey));
-            const extra = readyAutofillSources(deep.sources, deep.graphEvidence);
-            setExpansions(current => mergeAutomaticExpansions(current, extra, false));
-            totalReady = readyAutofillSources(merged.sources, merged.graphEvidence).length;
-            hasProfileOrPosts ||= !!(deepProfile || deep.posts.length);
-            }
-          } else {
-            toast.info("Extended research was unavailable. The first verified sources remain ready; the report will disclose missing evidence.");
-          }
-        } catch {
-          if (requestId !== researchRequestId.current) return false;
-          toast.info("The extended research request could not finish. First-pass sources remain available; no results were erased.");
-        } finally {
-          if (requestId === researchRequestId.current) setExpandingCoverage(false);
-        }
-      }
+      const totalReady = newSources.length;
+      const hasProfileOrPosts = !!(foundProfile.trim() || result.posts.length);
+      // Honor the chosen research depth in a single server request instead
+      // of spending the quick-pass budget before starting the same scan again.
       if (!totalReady && !hasProfileOrPosts) {
         const message = "Research did not retrieve attributable source text. Missing categories will remain unverified. Add public source documents or try another confirmed employer.";
         setResearchLoadError(message);
@@ -399,6 +368,7 @@ function Scan() {
   const researchCompetitors = useServerFn(researchCompanyCompetitors);
   async function loadCompetitors() {
     if (!usableCompany(company) || researchingCompetitors) return;
+    if(!reserveLookup())return;
     setResearchingCompetitors(true);
     try {
       const result = await researchCompetitors({ data: { company: company.trim() } });
@@ -408,10 +378,33 @@ function Scan() {
       toast.error("Competitor lookup did not complete. Person research remains ready to save.");
     } finally { setResearchingCompetitors(false); }
   }
+  async function finishSavedScan() {
+    const pending = pendingScan.current;
+    if (!pending) return;
+    await confirmMindprintSave(pending.id);
+    pendingScan.current = null;
+    if (pending.slug) setState(state => ({ ...state, queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== pending.slug) }));
+    setActiveQueueId(null);
+    toast.success("Mindprint saved to cloud. " + pending.sourceCount + " sources and " + pending.evidenceCount + " evidence records.");
+    if (companyWorkspace && companyMember) {
+      audit(pending.companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", pending.name);
+      toast.info(pending.companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
+      navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } });
+      return;
+    }
+    navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: resumeAfterSave ? "resume" : "intelligence" } });
+  }
+
   async function run() {
     // The first verified sources are enough to save. Optional extended research
     // must never lock the user out of a report that is already ready.
-    if (running || (filling && !expandingCoverage)) return;
+    if (running || filling) return;
+    if (pendingScan.current) {
+      setRunning(true);
+      try { await finishSavedScan(); }
+      catch { setRunning(false); toast.error("Cloud save not confirmed. Retry Analyze & Save; no new research is needed."); }
+      return;
+    }
     if (!name.trim()) { toast.error("Add the subject's name."); return; }
     if (existing && !targetMp) { toast.error("Saved Mindprint not found."); return; }
     const mergeTarget = targetMp || (dupDecision === "merge" ? dup : undefined);
@@ -421,14 +414,7 @@ function Scan() {
     }
     if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
-    // Ignore any late extended response after the user chooses to save.
-    if (expandingCoverage) {
-      ++researchRequestId.current;
-      inFlightResearch.current = false;
-      setExpandingCoverage(false);
-      setFilling(false);
-    }
-    setRunning(true); setLog([]);
+    setRunning(true); setAnalysisSnapshot(null);
     try {
     const ctx = { connected };
     const ingestedPosts = ADAPTERS[2].ingest({ text: posts }, ctx);
@@ -446,8 +432,7 @@ function Scan() {
       ...uploads.map((u) => ADAPTERS[3].ingest({ text: u.text, name: u.name }, ctx)),
       ...readyExpansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url, observationType: e.auto ? "observed" : "user_provided" }, ctx)),
     ];
-    const msgs = results.map(r => r.message).filter(Boolean);
-    const { selected: used, discovered, deferred } = selectScanDocuments(results, uploads.length, depth);
+    const { selected: used } = selectScanDocuments(results, uploads.length, depth);
     if (!used.length) { setRunning(false); toast.error("No readable content. Add a source before analyzing."); return; }
     // Person scan/save must never wait on optional competitor lookup:
     // that endpoint makes several sequential public searches and can exceed
@@ -456,22 +441,9 @@ function Scan() {
     const competitiveLandscape = filled?.competitiveLandscape?.company.toLowerCase() === companyName.toLowerCase()
       ? filled.competitiveLandscape : undefined;
     const evidence = extractEvidence(used);
-    const lines = [
-      `${used.length} of ${discovered} readable text source(s) accepted${deferred ? ` (${deferred} deferred)` : ""}.`,
-      ...msgs,
-      `Text normalized into ${used.reduce((s, d) => s + d.text.split(/[.!?]/).length, 0)} segments.`,
-      `${evidence.length} evidence signals extracted.`,
-      "Signals clustered into communication, decision, trust and priority patterns.",
-      "Contradiction scan complete.",
-      "Confidence calculated from breadth, repetition, agreement, recency and contradictions.",
-      "Behavioral model assembled.",
-      `Strategy generated for goal: ${goal}.`,
-      "Conversation and meeting prep generated.",
-    ];
-    for (let i = 0; i < STAGES.length; i++) {
-      setStage(i); setLog((l) => [...l, lines[i] ?? ""]);
-      await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 40 : 70));
-    }
+    setAnalysisSnapshot({ready:used.length,extracted:evidence.length,sources:used.map(d=>({label:d.name,url:d.url}))});
+    // The source extraction above is synchronous. Do not imitate ten timed
+    // stages or claim that downstream reports already ran.
     // A headshot is optional. Do not make a finished person's evidence wait
     // on an additional LinkedIn photo request at the final Save step.
     const savedPortrait = photoUrl;
@@ -513,29 +485,16 @@ function Scan() {
       setState((s) => linkCompany({ ...s, mindprints: [mp, ...s.mindprints] }, mp.id));
       audit("Created Mindprint", mp.subject.name);
     }
-    // A queued URL is complete only after a real Mindprint has been saved.
-    const savedSlug = linkedInProfileSlug(url);
-    if (savedSlug) setState(state => ({
-      ...state,
-      queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== savedSlug),
-    }));
-    setActiveQueueId(null);
-    setStage(STAGES.length);
-    toast.success(used.length + " source(s) submitted. " + (evidence.length ? "Evidence signals extracted." : "Source text saved; no categorized signals yet."));
-    if (companyWorkspace && companyMember) {
-      audit(companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", name);
-      toast.info(companyLinked ? "Linked to company member. Authorize inclusion in Team." : "Scan saved. Return to Team and link the saved Mindprint manually.");
-      setTimeout(() => navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } }), 500);
-      return;
-    }
-    setTimeout(() => navigate({ to: "/mindprints/$id", params: { id }, search: { view: "brain" } }), 500);
+    // Do not remove the queued URL or navigate until the database acknowledges this profile.
+    pendingScan.current = { id, slug: linkedInProfileSlug(url), companyLinked, sourceCount: used.length, evidenceCount: evidence.length, name };
+    await finishSavedScan();
     } catch (cause) {
       // A failed optional step must not strand the user on the analyzing screen.
       // Preserve research inputs so a second attempt never needs a new scrape.
       console.error("[mindprint scan] save pipeline failed",
         cause instanceof Error ? cause.message.slice(0, 200) : "unknown");
       setRunning(false);
-      toast.error("Mindprint could not be saved. Your source text is still here. Retry Analyze & Save.");
+      toast.error(pendingScan.current ? "Cloud save not confirmed. Retry Analyze & Save; no new research is needed." : "Mindprint could not be saved. Your source text is still here. Retry Analyze & Save.");
     }
   }
 
@@ -547,22 +506,11 @@ function Scan() {
   }
 
   if (running) {
+    const snapshot=analysisSnapshot??(pendingScan.current?{ready:pendingScan.current.sourceCount,extracted:pendingScan.current.evidenceCount,sources:[]}:null);
     return (
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeader eyebrow="Analysis pipeline" title={`Building Mindprint: ${name}`} description={`${depth} · Goal: ${goal}`} />
-        <Panel className="relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-amber/10 to-transparent animate-scanline" />
-          <ol className="space-y-3">
-            {STAGES.map((s, i) => (
-              <li key={s} className="flex gap-4">
-                <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border font-mono text-[10px]", i < stage ? "border-amber bg-amber text-primary-foreground" : i === stage ? "border-amber text-amber" : "border-line-strong text-fg-dim")}>
-                  {i < stage ? <Check className="h-3.5 w-3.5" /> : i === stage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : i + 1}
-                </span>
-                <div><div className={cn("text-sm", i <= stage ? "text-fg" : "text-fg-dim")}>{s}</div>{log[i] && <div className="text-xs text-fg-muted">{log[i]}</div>}</div>
-              </li>
-            ))}
-          </ol>
-        </Panel>
+        <ResearchFlowPanel flow={intakeFlow({name,role,company,phase:snapshot?"saving":"extracting",ready:snapshot?.ready,extracted:snapshot?.extracted,sources:snapshot?.sources})}/>
       </div>
     );
   }
@@ -571,6 +519,22 @@ function Scan() {
     <div>
       <PageHeader eyebrow="New Scan" title={targetMp ? "Update Mindprint Research" : "Create a Mindprint"} description="Corroborated public pages are retrieved and attached automatically. Only uncertain identities remain optional."
 />
+      {(filling||filled||researchLoadError)&&<div className="mb-5">
+        <ResearchFlowPanel flow={intakeFlow({name,role,company,phase:filling?"searching":researchLoadError||!filled?.ok?"limited":"review",stats:filled?.researchStats,
+          ready:readyExpansions.length+uploads.length+(profile.trim()?1:0)+(posts.trim()?1:0),
+          sources:readyExpansions.map(e=>({label:e.name||e.type,url:e.url}))})}/>
+      </div>}
+      <div className="mb-5 rounded-lg border border-line bg-panel p-4 text-sm">
+        <label>Public research limit <select className={inputCls+" ml-1 max-w-full"} value={limit} onChange={e=>setLimit(Number(e.target.value))}>
+          <option value={-1}>Standard</option><option value={0}>Pasted and uploaded sources only</option>
+          {[1,3,5,10].map(n=><option key={n} value={n}>{n} lookup{n===1?"":"s"}</option>)}
+        </select></label>
+        <p className="mt-2 text-xs text-fg-muted">{used} lookups started on this page. Includes person, competitor and page retrieval requests. One lookup can use several provider calls. Reloading resets this limit.</p>
+      </div>
+      {!(companyWorkspace && companyMember) && <label className="mb-5 flex cursor-pointer items-start gap-3 rounded-lg border border-amber/40 bg-gradient-to-r from-amber/10 to-sky-400/10 p-4 text-sm">
+        <input type="checkbox" className="mt-1 accent-[var(--amber)]" checked={resumeAfterSave} onChange={e=>setResumeAfterSave(e.target.checked)} />
+        <span><strong>Build a résumé after this scan</strong><span className="mt-1 block text-xs text-fg-muted">Use a profile link, public bio or pasted work history. Review the draft after you save the Mindprint. No existing résumé required.</span></span>
+      </label>}
       {targetMp && <div className="mb-6 rounded border border-amber/50 p-3 text-sm">Updating <strong>{targetMp.subject.name}</strong>. Existing sources and evidence are preserved.</div>}
       {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
       <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { candidateRef.current = null; setReviewCandidate(null); setVerified(false); setRetrievalMessage(""); } }}>
@@ -623,7 +587,7 @@ function Scan() {
           <Panel title="Search public professional sources" eyebrow="01">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input className={inputCls} placeholder="LinkedIn link (optional) — or use full name and company below" value={url} onChange={(e) => setUrl(e.target.value)} onPaste={(e) => { const pasted = e.clipboardData.getData("text").trim(); if (/linkedin\.com\/in\//i.test(pasted)) { e.preventDefault(); setUrl(pasted); if (!inFlightResearch.current) void runAutofill(pasted); } }} onKeyDown={(e) => { if (e.key === "Enter") void runAutofill(); }} aria-label="Optional LinkedIn URL" />
-              <button className={cn(btnPrimary, "shrink-0")} type="button" onClick={() => void runAutofill(url, undefined, !!filled?.ok)} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? (expandingCoverage ? "Expanding all research pathways…" : "Finding sources…") : filled?.ok ? "Sync & Research Again (deep)" : "Research Public Web"}</button>
+              <button className={cn(btnPrimary, "shrink-0")} type="button" onClick={() => void runAutofill(url, undefined, !!filled?.ok)} disabled={filling}>{filling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{filling ? (depth === "Quick Scan" ? "Finding sources…" : "Researching public sources…") : filled?.ok ? "Sync & Research Again (deep)" : "Research Public Web"}</button>
             </div>
             <p className="mt-2 text-xs text-fg-dim">Paste a LinkedIn profile link to start searching LinkedIn and the wider public web automatically. You can also enter a full name and company to research without LinkedIn.</p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -809,9 +773,9 @@ function Scan() {
             <textarea className={cn(inputCls, "min-h-24")} value={about} onChange={(e) => setAbout(e.target.value)} />
             {filled?.researchStats?.analysisStatus === "source_only" && <p className="mt-3 text-xs text-amber">First-pass sources are ready. Save this Mindprint now, or use Sync & Research Again (deep) to run longer AI analysis.</p>}
             <p className="mt-3 text-xs text-fg-muted">{readyExpansions.length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
-            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || (filling && !expandingCoverage) || !hasContent} onClick={run}>
+            <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || filling || (!hasContent && !pendingScan.current)} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {running ? "Analyzing…" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
+              {running ? (pendingScan.current ? "Saving to cloud…" : "Analyzing…") : pendingScan.current ? "Retry Cloud Save" : resumeAfterSave ? "Save Mindprint & Build Résumé" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
             </button>
             {!hasContent && <p className="mt-2 text-xs text-amber">No attributable page text or verified quotes ready. Run public research or add a reviewed source before analysis.</p>}
             {readyExpansions.some(source => source.name.startsWith("Verified quoted excerpts:")) && <p className="mt-2 text-xs text-fg-muted">Some sources contain verified quotes rather than full pages. You can save them now; unsupported behavioral dimensions remain unassessed until more full text is available.</p>}

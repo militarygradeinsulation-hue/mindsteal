@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils";
 import { readableReportEvidence, readableReportIndicator } from "@/lib/mindprint/report-evidence-display";
 
 export function CommunicationDNA({ m }: { m: Model }) {
-  if (!m.spectrum.some(s => s.claim.evidence.length || s.claim.contradicting.length)) return null;
+  if (!m.spectrum.some(s => s.claim.evidence.length)) return null;
   return (
     <Panel id="communication" eyebrow="01" title="Communication DNA">
       <div className="mb-6 grid grid-cols-2 gap-2 md:grid-cols-4">{m.spectrum.filter((s) => s.claim.evidence.length).slice(0, 4).map((s) => <div key={s.key} className="border-l-2 border-amber bg-panel-2 p-3"><div className="eyebrow">{s.key}</div><div className="mt-1 text-sm">{s.position < 45 ? s.left : s.position > 55 ? s.right : "Mixed"}</div><div className="mt-1 font-mono text-xs text-fg-dim">{s.claim.evidence.length} records · {s.claim.confidence.score} confidence</div></div>)}</div>
-      <div className="grid gap-6 md:grid-cols-2">{m.spectrum.filter(s => s.claim.evidence.length || s.claim.contradicting.length).map((s) => <Spectrum key={s.key} left={s.left} right={s.right} position={s.position} claim={s.claim} />)}</div>
+      <div className="grid gap-6 md:grid-cols-2">{m.spectrum.filter(s => s.claim.evidence.length).map((s) => <Spectrum key={s.key} left={s.left} right={s.right} position={s.position} claim={s.claim} />)}</div>
     </Panel>
   );
 }
@@ -85,7 +85,7 @@ export function ThinkingArchitecture({ m }: { m: Model }) {
 }
 
 export function DecisionArchitecture({ m }: { m: Model }) {
-  if (!m.decisionInsights.length && !m.decisionTraits.some(d => d.basis !== 'insufficient' && d.supportScore > 0)) return null;
+  if (!m.decisionInsights.length && !m.decisionTraits.some(d => d.supportScore > 0)) return null;
   return (
     <Panel id="decision" eyebrow="03" title="Decision Architecture">
       <ArchitectureInsights items={m.decisionInsights} />
@@ -103,9 +103,9 @@ export function DecisionArchitecture({ m }: { m: Model }) {
           </div>
         ))}
       </div>}
-      {m.decisionFlow.length > 2 && <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>}
+      {m.decisionFlow.length > 2 && <p className="mt-3 text-xs text-fg-dim">Themes ordered by evidence weight, not an observed decision sequence.</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {m.decisionTraits.filter(d => d.basis !== 'insufficient' && d.supportScore > 0).map((d) => (
+        {m.decisionTraits.filter(d => d.supportScore > 0 && d.basis !== "insufficient").map((d) => (
           <div key={d.label} className="rounded-sm border border-line bg-panel-2/30 p-3">
             <div className="eyebrow">{d.label}</div>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2"><span className="text-base font-medium">{d.value}</span><WhyButton claim={d.claim} /></div>
@@ -151,6 +151,7 @@ export function AttentionMap({ m }: { m: Model }) {
 }
 
 export function LanguageFingerprint({ m }: { m: Model }) {
+  if (!m.language.avgSentenceLength) return null;
   const L = m.language;
   const rows: [string, string][] = [
     ["Avg sentence length", `${L.avgSentenceLength} words`], ["Reading complexity", `${L.readingComplexity} (${L.complexityScore})`],
@@ -162,7 +163,7 @@ export function LanguageFingerprint({ m }: { m: Model }) {
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Questions", L.questionRate], ["Team language", L.teamRate], ["Numbers", L.numbersRate], ["First person", L.firstPersonRate]].map(([label, value]) => <div key={label} className="min-w-0"><div className="flex justify-between gap-1 text-xs"><span>{label}</span><span className="font-mono text-amber">{value}%</span></div><div className="mt-2 h-1.5 bg-panel-3"><div className="h-full bg-amber" style={{ width: `${value}%` }} /></div></div>)}</div>
       <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-line py-1.5 text-sm"><span className="text-fg-muted">{k}</span><span className="text-right font-mono text-xs">{v}</span></div>)}</div>
       <div className="mt-4 text-sm"><span className="eyebrow mr-2">Preferred framing</span>{L.framing}</div>
-      <div className="mt-3 flex flex-wrap gap-1.5"><span className="eyebrow mr-1 self-center">Recurring phrases</span>{L.phrases.map((p) => <span key={p.phrase} className="rounded-sm bg-panel-3 px-2 py-0.5 font-mono text-[11px]">“{p.phrase}” ×{p.count}</span>)}{!L.phrases.length && <span className="text-xs text-fg-dim">None repeated</span>}</div>
+      <div className="mt-3 flex flex-wrap gap-1.5"><span className="eyebrow mr-1 self-center">Recurring phrases</span>{L.phrases.map((p) => <span key={p.phrase} className="rounded-sm bg-panel-3 px-2 py-0.5 font-mono text-[11px]">“{p.phrase}” ×{p.count}</span>)}</div>
       <div className="mt-4 eyebrow mb-2">Source snippets</div>
       <div className="grid gap-2 md:grid-cols-2">{L.samples.map((e) => <EvidenceCard key={e.id} e={e} />)}</div>
     </Panel>
@@ -281,7 +282,7 @@ export function CoverageMatrix({ m, mp }: { m: Model; mp: Mindprint }) {
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead><tr><th className="p-1.5 text-left font-normal text-fg-dim">Category</th>{types.map((t) => <th key={t} className="p-1.5 font-normal text-fg-dim">{SOURCE_LABEL[t]}</th>)}</tr></thead>
-          <tbody>{m.coverage.map((c) => (
+          <tbody>{m.coverage.filter(c => c.total > 0).map((c) => (
             <tr key={c.category} className="border-t border-line"><td className="p-1.5 capitalize">{c.category}</td>
               {types.map((t) => { const v = c.bySource[t] ?? 0; return <td key={t} className="p-1 text-center"><span className="inline-block w-8 rounded-sm py-0.5 font-mono" style={{ background: v ? `rgba(255,255,255,${Math.min(0.85, 0.15 + v * 0.14)})` : "transparent", color: v > 3 ? "var(--bg)" : undefined }}>{v || "·"}</span></td>; })}
             </tr>))}

@@ -127,7 +127,20 @@ import type { ResearchGraphResult } from "./scrapegraph-evidence";
 export interface RequestedResearchFinding { title: string; url: string; excerpt: string; }
 export interface RequestedResearch { question: string; searchedAt: string; findings: RequestedResearchFinding[]; status: "found" | "not_found"; }
 
+/** Owner-edited résumé saved with the profile. Never part of a public share. */
+export interface ResumeDraft {
+  text: string;
+  origin: "generated" | "records";
+  generatedAt?: string;
+  updatedAt: string;
+  editedAt?: string;
+  checks: string[];
+  refs: { sourceName: string; url?: string; detail: string }[];
+}
+
 export interface Mindprint {
+  /** Résumé created from this Mindprint, then edited by the owner. */
+  resumeDraft?: ResumeDraft;
   /** User-requested public research is kept separate from behavioral evidence. */
   requestedResearch?: RequestedResearch[];
   id: string;
@@ -160,6 +173,18 @@ export interface Mindprint {
   goldenReportIds?: string[];
   /** Reports manually attached to this profile, regardless of company. Private owner-vault data. */
   attachedGoldenReports?: CompanyGoldenReport[];
+  /** Owner-logged outcomes of hypothesis predictions. Drives per-person updates and cross-profile calibration. */
+  predictionOutcomes?: PredictionOutcome[];
+  forecastTrials?: ForecastTrial[];
+}
+
+export interface ForecastTrial { key:string; test:string; stated:number; opened:string; closed?:string; result?:"confirmed"|"refuted"|"unclear" }
+export interface PredictionOutcome {
+  key: string; category: string; claim: string;
+  /** Probability shown when the outcome was logged (0-100). */
+  stated: number;
+  result: "confirmed" | "refuted" | "unclear";
+  at: string; note?: string;
 }
 
 export interface Note { id: string; mindprintId: string; author: string; text: string; createdAt: string; private: boolean; }
@@ -169,7 +194,7 @@ export interface QueueItem { id: string; input: string; status: "awaiting_conten
 export interface Lens { id: string; name: string; description: string; weights: Record<string, number>; }
 export interface Playbook { id: string; name: string; goal: Goal; body: string; }
 export interface ReportVersion { id: string; mindprintId: string; version: number; createdAt: string; updatedAt?: string; overall: number; evidenceCount: number; format?: "quick" | "full" | "intel"; }
-export interface Share { token: string; mindprintId: string; createdAt: string; id?: string; reportId?: string; updatedAt?: string; expiresAt?: string; revokedAt?: string; }
+export interface Share { purpose?: "brain-code"; brainGrant?: { subject: string; sources: string[] }; token: string; mindprintId: string; createdAt: string; id?: string; reportId?: string; updatedAt?: string; expiresAt?: string; revokedAt?: string; }
 export interface Integration { id: string; name: string; category: string; description: string; status: "not_connected" | "demo_connected"; lastSync?: string; }
 export interface PrepReminder { id: string; mindprintId: string; title: string; at: string; }
 
@@ -184,6 +209,7 @@ export interface Settings {
 }
 
 export interface AppState {
+  trailNotes?: import("./trail-notes").TrailNote[];
   linkedinDrafts?: LinkedInConversationDraft[];
   resumeStudio?: ResumeStudioState;
   mindprints: Mindprint[];

@@ -137,7 +137,7 @@ export function DecisionEvidenceLabPanel({ mp, model, expanded = false, readOnly
     </div>
     {(expanded || tab === "Hypothesis stress test") && <section role="tabpanel" className="mt-4">${expanded && <h3 className="mb-3 text-lg font-medium">Hypothesis stress test</h3>}
       <p className="mb-4 text-xs leading-5 text-fg-muted">Research principle: look for explanations besides personality, and ask what would prove the preferred explanation wrong. A matched phrase does not establish a cause.</p>
-      <div className="grid gap-3 md:grid-cols-2">{lab.challenges.map(h => <article className="rounded border border-line p-4" key={h.id}>
+      <div className="grid gap-3 md:grid-cols-2">{lab.challenges.filter(h => h.matchedExcerpts > 0).map(h => <article className="rounded border border-line p-4" key={h.id}>
         <h3 className="text-sm font-medium text-amber">{h.statement}</h3>
         <p className="mt-2 text-sm leading-6">{h.explanation}</p>
         <p className="mt-2 font-mono text-[11px] text-fg-muted">{h.matchedExcerpts} matching source excerpts · {h.status === "decision_examples_available" ? "Decision records available to inspect" : h.status === "communication_only" ? "Communication examples only" : "Unsupported"}</p>

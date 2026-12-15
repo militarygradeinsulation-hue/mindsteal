@@ -11,6 +11,7 @@ import { buildThinkingGraph, type ThinkingGraph, type ThinkingLayer } from "../t
 import type { MindprintNode, MindprintProfile, CategoryType } from "./types";
 
 export const BRAIN_CATEGORIES: { layer: ThinkingLayer; category: CategoryType }[] = [
+  { layer: "professional", category: "Documented work" },
   { layer: "thinking", category: "How they think" },
   { layer: "communication", category: "Communication" },
   { layer: "decisions", category: "Decisions" },
@@ -26,6 +27,7 @@ export const BRAIN_CATEGORIES: { layer: ThinkingLayer; category: CategoryType }[
 const categoryByLayer: Record<ThinkingLayer, CategoryType> =
   Object.fromEntries(BRAIN_CATEGORIES.map(x => [x.layer, x.category])) as Record<ThinkingLayer, CategoryType>;
 const coordinates: Record<ThinkingLayer, [number, number, number]> = {
+  professional: [0.44, -0.12, 0.80],
   thinking: [0.66, 0.82, 0.68],
   communication: [-1.45, 0.69, 0.60],
   decisions: [-0.53, 0.72, 0.70],
@@ -83,17 +85,20 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
         const x = evidence.details[a.id], y = evidence.details[b.id];
         return y.sourceCount - x.sourceCount || y.evidenceCount - x.evidenceCount ||
           (y.confidence ?? 0) - (x.confidence ?? 0);
-      }).slice(0, 8),
-  ).slice(0, 72);
+      }),
+  );
   // One visible node per distinct observation. Do not repeat identical labels
   // simply because the source graph assigned them different evidence IDs.
   const seenLabels = new Set<string>();
   const candidates = rankedCandidates.filter(node => {
-    const label = (evidence.details[node.id]?.label ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const d = evidence.details[node.id];
+    const label = (d?.layer === "professional" && !d.id.startsWith("professional:concept:") ? "passage:" + (d.citations[0]?.excerpt ?? d.label) : d?.layer + ":" + (d?.label ?? "")).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     if (!label || seenLabels.has(label)) return false;
     seenLabels.add(label);
     return true;
-  }).slice(0, 48);
+  });
+  // All bounded source-backed observations remain accessible in both views.
+  // Canvas callout density is controlled separately by the renderer.
   // Alternate hemispheres within each evidence category, not by overall rank.
   // This keeps both halves readable even when one category dominates the scan.
   const layerIndex = new Map<string, number>();
@@ -134,7 +139,7 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   for (let i = 0; i < candidates.length; i++) for (let j = i + 1; j < candidates.length; j++) {
     const a = candidates[i].id, b = candidates[j].id;
     const da = evidence.details[a], db = evidence.details[b];
-    if (da.layer === db.layer || exactPairs.has(pairKey(a, b))) continue;
+    if (exactPairs.has(pairKey(a, b))) continue;
     const first = documentUrls(da.citations);
     if (!first.size) continue;
     const urls = [...documentUrls(db.citations)].filter(url => {
@@ -157,11 +162,10 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
   const contextCounts = new Map<string, number>();
   let contextualLinks = 0;
   for (const candidate of contextCandidates) {
-    // Avoid a hairball: no more than four contextual branches per node and
-    // 100 contextual paths for a large report.
-    if (contextualLinks >= 100) break;
-    if ((contextCounts.get(candidate.a) ?? 0) >= 4 ||
-        (contextCounts.get(candidate.b) ?? 0) >= 4) continue;
+    // Bound contextual branches to keep large mobile graphs responsive.
+    if (contextualLinks >= 320) break;
+    if ((contextCounts.get(candidate.a) ?? 0) >= 8 ||
+        (contextCounts.get(candidate.b) ?? 0) >= 8) continue;
     addLink(candidate.a, candidate.b, "document:" + candidate.a + ":" + candidate.b,
       "same_source", [], candidate.urls);
     contextCounts.set(candidate.a, (contextCounts.get(candidate.a) ?? 0) + 1);
@@ -183,10 +187,10 @@ export function buildNeuralPathData(mp: Mindprint, model: Model): NeuralPathData
     // vertical stagger. Coordinates are illustrative, not brain localization.
     const column = Math.floor(location.index / 2) % 3;
     const x = location.side * (0.68 + column * 0.27 + jitter(seed, 3) * 0.22);
-    const y = Math.max(-0.96, Math.min(1.05, base[1] * 0.48 + jitter(seed, 8) * 0.94 + (column - 1) * 0.15));
+    const y = Math.max(-0.96, Math.min(1.05, base[1] * 0.48 + jitter(seed, 8) * 1.30 + (column - 1) * 0.15));
     return {
       id: candidate.id,
-      label: d.label.length > 23 ? d.label.slice(0, 21).trim() + "…" : d.label,
+      label: candidate.label,
       fullTitle: d.label,
       category: categoryByLayer[d.layer as ThinkingLayer] ?? "Deeper hypotheses",
       x,

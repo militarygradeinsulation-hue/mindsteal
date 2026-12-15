@@ -8,7 +8,8 @@ vi.mock("./public-reader.server", async (importOriginal) => {
 });
 
 vi.mock("@tanstack/react-start", () => ({
-  createServerFn: () => ({ validator: () => ({ handler: (fn: unknown) => fn }) }),
+  createServerOnlyFn: (fn: unknown) => fn,
+  createServerFn: () => ({ inputValidator: () => ({ handler: (fn: unknown) => fn }) }),
 }));
 vi.mock("./professional-source-search.server", () => ({ discoverProfessionalSources: vi.fn(), discoverLinkedInFootprint: vi.fn() }));
 vi.mock("../gate.server", () => ({ getGateUser: vi.fn(async () => "owner") }));
@@ -85,10 +86,22 @@ describe("LinkedIn enrichment regression", () => {
     vi.stubEnv("AETHERIS_CRAWL_API_KEY", "removed-crawler-key");
     const result = await runPublicSourceEnrichment(url);
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Firecrawl or Lovable");
+    expect(result.error).toContain("Public discovery is disabled");
     expect(result.researchStats).toMatchObject({ extractorConfigured: false, attempted: 0, queries: 0 });
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses keyless discovery when paid credentials are absent", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "");
+    vi.stubEnv("MINDPRINT_FREE_LANES", "on");
+    const sourceUrl = "https://example.org/team/jane-example";
+    vi.mocked(discoverProfessionalSources).mockResolvedValueOnce({ hits: [{ url: sourceUrl, title: "Jane Example - Example Company", markdown: "Jane Example works at Example Company. " + "She coordinates operations and maintains project documentation. ".repeat(12) }], requests: 0, provider: "none" });
+    const result = await runPublicSourceEnrichment("", { name: "Jane Example", company: "Example Company" });
+    expect(result.ok).toBe(true);
+    expect(result.sources.some(source => source.url === sourceUrl)).toBe(true);
+    expect(discoverProfessionalSources).toHaveBeenCalled();
+    expect(result.researchStats?.extractorConfigured).toBe(true);
   });
 
   it("reuses the allowed provider's exact-profile photo without another scrape", async () => {
@@ -287,7 +300,7 @@ Example Company
     expect(result.name).toBe("Nidal Hamida");
     expect(result.sources.some(source => source.url === target)).toBe(true);
     expect(result.sources.some(source => source.url.endsWith("/someoneelse"))).toBe(false);
-    expect(discoverProfessionalSources).toHaveBeenCalledWith("Nidal Hamida", expect.any(String), expect.anything(), expect.any(String));
+    expect(discoverProfessionalSources).toHaveBeenCalledWith("Nidal Hamida", expect.any(String), expect.anything(), expect.any(String), expect.any(Number));
     expect(result.error).toBeUndefined();
   });
 
@@ -342,7 +355,7 @@ Example Company
     expect(result.sources.some(source => source.url === target)).toBe(true);
     expect(result.sources.some(source => source.url.endsWith("andy-vanderpool-other"))).toBe(false);
     expect(discoverProfessionalSources).toHaveBeenCalledWith(
-      "Andy Vanderpool", "", expect.anything(), "Senior Mortgage Underwriter",
+      "Andy Vanderpool", "", expect.anything(), "Senior Mortgage Underwriter", expect.any(Number),
     );
     expect(queries).toHaveLength(2);
   });
@@ -419,7 +432,7 @@ Example Company
         ? response({ error: "Enrichment is not enabled for person profiles on this team" }, 403)
         : response({ data: { web: [] } })));
     const result = await runPublicSourceEnrichment(url);
-    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything(), expect.any(String));
+    expect(discoverProfessionalSources).toHaveBeenCalledWith("Jane Example", "", expect.anything(), expect.any(String), expect.any(Number));
     expect(result.ok).toBe(true);
     expect(result.name).toBe("Jane Example");
     expect(result.sources.some(source => source.url === "https://example.org/team/jane-example")).toBe(true);
@@ -461,7 +474,8 @@ Example Company
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 
-  it.each(["LinkedIn Login, Sign in | LinkedIn", "Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"])("rejects error title %s and continues to the Lovable-managed connection", async title => {
+  // Page-level blocks are not retried on other keys (AGENTS.md): an error page must never become a source.
+  it.each(["LinkedIn Login, Sign in | LinkedIn", "Access Denied", "Just a moment", "Too Many Requests", "Service Unavailable"])("rejects error title %s and never saves the error page", async title => {
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-key");
     vi.stubGlobal("fetch", vi.fn(async (target: string, init?: RequestInit) => {
       expect(target).toBe("https://api.firecrawl.dev/v2/scrape");
@@ -470,9 +484,8 @@ Example Company
         metadata: { title: managed ? "Jane Example | LinkedIn" : title } } });
     }));
     const result = await runPublicSourceEnrichment(url);
-    expect(result.ok).toBe(true);
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(result.sources[0].excerpts[0]).not.toContain("Enter your password");
+    expect(JSON.stringify(result.sources ?? [])).not.toContain("Enter your password");
+    expect(JSON.stringify(result.sources ?? [])).not.toContain(title);
   });
 
   it("does not preserve a search result's error page when the failure is only in its title", async () => {
@@ -521,7 +534,7 @@ describe("namesake guard", () => {
     ], requests: 1, provider: "firecrawl" });
     const result = await runPublicSourceEnrichment("https://www.linkedin.com/in/emily-jamison-908b5a4/", {});
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Add their company or job title");
+    expect(result.error).toContain("Add the company or role");
     expect(discoverProfessionalSources).not.toHaveBeenCalled();
   });
 });
