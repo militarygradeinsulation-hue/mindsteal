@@ -1,9 +1,9 @@
 import { SpatialCore } from "./spatial-core";
 import { arrange, blend, type Arrangement } from "@/lib/mindprint/scene-layout";
 import type { Point3 } from "@/lib/mindprint/spatial-investigation";
-import { useId, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useId, useEffect, useMemo, useRef, useState, useCallback, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Expand, Shrink, Minus, Plus, RotateCcw } from "lucide-react";
-import { timeLayout, buildSpatialScene, DEFAULT_CAMERA, normalizeCamera, projectPoint, isTrailEdge, type Camera } from "@/lib/mindprint/spatial-investigation";
+import { timeLayout, buildSpatialScene, DEFAULT_CAMERA, normalizeCamera, projectPoint, isTrailEdge, zoomViewportAt, panViewport, type Camera, type Viewport } from "@/lib/mindprint/spatial-investigation";
 import type { LayerId, SceneFilter, SceneRecord } from "@/lib/mindprint/intelligence-view";
 
 type Props={
@@ -15,29 +15,15 @@ const short=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
 export function SpatialIntelligenceCanvas({allRecords,records,filter,page,selectedId,fitToken,trailIds,onLayer,onRecord}:Props){
   const box=useRef<HTMLDivElement>(null);
   const [size,setSize]=useState({width:760,height:460});
-  const [camera,setCamera]=useState<Camera>(DEFAULT_CAMERA);
-  const [pan,setPan]=useState({x:0,y:0});
+  const [viewport,setViewport]=useState<Viewport>({camera:DEFAULT_CAMERA,pan:{x:0,y:0}});
+  const {camera,pan}=viewport;
+  const setCamera=useCallback((update:Camera|((camera:Camera)=>Camera))=>setViewport(v=>({...v,camera:typeof update==="function"?update(v.camera):update})),[]);
+  const setPan=useCallback((next:{x:number;y:number})=>setViewport(v=>({...v,pan:next})),[]);
+  const [panMode,setPanMode]=useState(false);
+  const [sourceOnly,setSourceOnly]=useState(false);
   const [expanded,setExpanded]=useState(false);
   const touches=useRef(new Map<number,{x:number;y:number}>());
-  useEffect(()=>{
-    const svg=box.current?.querySelector("svg.mp-iv-svg");
-    if(!(svg instanceof SVGSVGElement))return;
-    let frame=0,delta=0;
-    const wheel=(event:WheelEvent)=>{
-      if(!event.deltaY)return;
-      setRunning(false);
-      event.preventDefault();
-      const unit=event.deltaMode===1?16:event.deltaMode===2?300:1;
-      delta+=event.deltaY*unit;
-      if(!frame)frame=requestAnimationFrame(()=>{
-        const factor=Math.exp(-Math.max(-240,Math.min(240,delta))*.0017);
-        setCamera(c=>normalizeCamera({...c,zoom:c.zoom*factor}));frame=0;delta=0;
-      });
-    };
-    svg.addEventListener("wheel",wheel,{passive:false});
-    return ()=>{svg.removeEventListener("wheel",wheel);cancelAnimationFrame(frame)};
-  },[]);
-  const drag=useRef<{id:number;x:number;y:number;moved:boolean}|null>(null);
+  const drag=useRef<{id:number;x:number;y:number;moved:boolean;pan:boolean}|null>(null);
   const suppressClick=useRef(false);
   const gradient=useId().replace(/[^a-z0-9]/gi,"");
   const [mode,setMode]=useState<Arrangement>("Orbit");
@@ -62,7 +48,10 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
     return()=>cancelAnimationFrame(frame);
   },[running,motion]);
   const [hover,setHover]=useState<string|null>(null);
-  const base=useMemo(()=>buildSpatialScene(records,filter,page,selectedId,trailIds,true),[records,filter,page,selectedId,trailIds]);
+  const selectedRecord=records.find(r=>r.id===selectedId);
+  const canIsolate=!!selectedRecord?.sourceKey;
+  useEffect(()=>{if(!canIsolate)setSourceOnly(false)},[canIsolate]);
+  const base=useMemo(()=>buildSpatialScene(records,filter,page,selectedId,trailIds,true,sourceOnly),[records,filter,page,selectedId,trailIds,sourceOnly]);
   const timeline=useMemo(()=>chronological?timeLayout(base,allRecords):null,[base,chronological,allRecords]);
   const layout=useMemo(()=>timeline?.layout??arrange(base,allRecords,mode,spread),[base,allRecords,mode,spread,timeline]);
   const previous=useRef(new Map<string,Point3>());
@@ -85,9 +74,31 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
     setMode(next);setRunning(false);setPan({x:0,y:0})
   };
   const detail=records.find(r=>r.id===(hover??(expanded?selectedId:null)));
-  const viewCamera=useMemo(()=>mode==="Orbit"?{...camera,zoom:camera.zoom*Math.min(1.16,Math.max(.68,1.22-144/size.height))}:{...camera,zoom:camera.zoom*(chronological?.77:.84)},[camera,mode,chronological,size.height]);
+  const viewScale=mode==="Orbit"?Math.min(1.16,Math.max(.68,1.22-144/size.height)):(chronological?.77:.84);
+  const viewCamera=useMemo(()=>({...camera,zoom:camera.zoom*viewScale}),[camera,viewScale]);
+  const inset=chronological&&size.width<490?24:0;
+  useEffect(()=>{
+    const svg=box.current?.querySelector("svg.mp-iv-svg");
+    if(!(svg instanceof SVGSVGElement))return;
+    let frame=0,delta=0,anchor={x:size.width/2,y:size.height/2};
+    const wheel=(event:WheelEvent)=>{
+      if(!event.deltaY)return;
+      setRunning(false);
+      event.preventDefault();
+      const rect=svg.getBoundingClientRect();
+      anchor={x:(event.clientX-rect.left)*size.width/Math.max(1,rect.width),y:(event.clientY-rect.top)*size.height/Math.max(1,rect.height)};
+      const unit=event.deltaMode===1?16:event.deltaMode===2?size.height:1;
+      delta+=event.deltaY*unit;
+      if(!frame)frame=requestAnimationFrame(()=>{
+        const factor=Math.exp(-Math.max(-240,Math.min(240,delta))*.0017);
+        setViewport(v=>zoomViewportAt(v,factor,anchor,size,viewScale,inset));frame=0;delta=0;
+      });
+    };
+    svg.addEventListener("wheel",wheel,{passive:false});
+    return ()=>{svg.removeEventListener("wheel",wheel);cancelAnimationFrame(frame)};
+  },[size,viewScale,inset]);
   useEffect(()=>{const el=box.current;if(!el)return;const measure=()=>{const b=el.getBoundingClientRect();if(b.width&&b.height)setSize({width:Math.round(b.width),height:Math.round(b.height)});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[]);
-  useEffect(()=>{setCamera(DEFAULT_CAMERA);setRunning(false);setSpread(1);setPan({x:0,y:0});},[fitToken]);
+  useEffect(()=>{setViewport({camera:DEFAULT_CAMERA,pan:{x:0,y:0}});setRunning(false);setSpread(1);setSourceOnly(false)},[fitToken]);
   useEffect(()=>{setRunning(false)},[selectedId,filter.focus]);
   const move=(yaw:number,pitch:number,zoom=0)=>setCamera(c=>normalizeCamera({yaw:c.yaw+yaw,pitch:c.pitch+pitch,zoom:c.zoom+zoom}));
   const aspect=mode==="Orbit"?Math.min(1.66,Math.max(1,size.width/size.height*.88)):1;
@@ -95,7 +106,6 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
     const p=projectPoint(n.point,viewCamera,size.width,size.height);
     return [n.id,{...p,x:size.width/2+(p.x-size.width/2)*aspect}];
   })),[scene,viewCamera,size,aspect]);
-  const inset=timeline&&size.width<490?24:0;
   const offset="translate("+(pan.x+inset)+" "+pan.y+")";
   function centerSelection(){
     const point=selectedId?points.get(selectedId):null;
@@ -130,23 +140,29 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
       touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(touches.current.size>1){drag.current=null;suppressClick.current=true;return;}
     }
-    if(e.button!==0||!e.isPrimary)return;
-    suppressClick.current=false;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+    if((e.button!==0&&e.button!==1)||!e.isPrimary)return;
+    if(e.button===1)e.preventDefault();
+    suppressClick.current=false;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,pan:panMode||e.shiftKey||e.button===1};
   }
   function pointerMove(e:ReactPointerEvent<SVGSVGElement>){
     const fingers=touches.current;
     if(fingers.has(e.pointerId)){
-      const distance=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
-      const before=fingers.size===2?distance():0;
+      const measure=()=>{const [a,b]=[...fingers.values()];return {distance:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+      const before=fingers.size===2?measure():null;
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      if(before>4){const factor=distance()/before;setCamera(c=>normalizeCamera({...c,zoom:c.zoom*factor}));return;}
+      if(before&&before.distance>4){
+        const after=measure(),rect=e.currentTarget.getBoundingClientRect();
+        const sx=size.width/Math.max(1,rect.width),sy=size.height/Math.max(1,rect.height);
+        const anchor={x:(before.x-rect.left)*sx,y:(before.y-rect.top)*sy};
+        setViewport(v=>panViewport(zoomViewportAt(v,after.distance/before.distance,anchor,size,viewScale,inset),(after.x-before.x)*sx,(after.y-before.y)*sy));return;
+      }
     }
     const d=drag.current;if(!d||d.id!==e.pointerId)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(!d.moved&&Math.hypot(dx,dy)<4)return;
     d.moved=true;suppressClick.current=true;d.x=e.clientX;d.y=e.clientY;
     if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);
-    move(dx*.008,dy*.008);
+    if(d.pan)setViewport(v=>panViewport(v,dx,dy));else move(dx*.008,dy*.008);
   }
   function pointerEnd(e:ReactPointerEvent<SVGSVGElement>){
     touches.current.delete(e.pointerId);
@@ -171,10 +187,11 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
       <button type="button" aria-label="Spatial zoom in" onClick={()=>move(0,0,.2)}><Plus size={16}/></button>
       <button type="button" aria-label="Spatial zoom out" onClick={()=>move(0,0,-.2)}><Minus size={16}/></button>
       <button type="button" aria-label="Reset spatial camera" onClick={()=>{setRunning(false);setSpread(1);setPan({x:0,y:0});setCamera(DEFAULT_CAMERA)}}><RotateCcw size={15}/></button>
-      <span>{Math.round(camera.zoom*100)}%</span>
+      <span aria-label="Spatial zoom level">{Math.round(camera.zoom*100)}%</span>
       <button type="button" title="Center selection" aria-label="Center selection" disabled={!selectedId} onClick={centerSelection}><Crosshair size={15}/></button>
       <button type="button" title="Expand graph" aria-label="Expand graph" aria-pressed={expanded} onClick={()=>{setExpanded(!expanded);setRunning(false)}}>{expanded?<Shrink size={15}/>:<Expand size={15}/>}</button>
     </div>
+    <div className="mp-spatial-investigation-tools" role="group" aria-label="Spatial investigation tools"><button type="button" aria-pressed={panMode} onClick={()=>{setRunning(false);setPanMode(v=>!v)}}>{panMode?"Pan active":"Pan"}</button><button type="button" disabled={!canIsolate} aria-pressed={sourceOnly} onClick={()=>{setRunning(false);setSourceOnly(v=>!v);setViewport({camera:DEFAULT_CAMERA,pan:{x:0,y:0}})}}>Source only</button></div>
     <svg width="100%" height="100%" viewBox={"0 0 "+size.width+" "+size.height} className="mp-iv-svg" role="group" aria-label="Rotatable three-dimensional professional evidence graph" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}>
       <defs>
        {[...new Set(ordered.map(n=>n.color))].map(color=><radialGradient key={color} id={gradient+color.slice(1)} cx=".33" cy=".28" r=".78">
@@ -227,7 +244,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
           {active&&<circle r={radius+10} fill="none" stroke={n.color} strokeDasharray="4 4"/>}
           <circle r={hub?radius+5:Math.max(11,radius+5)} fill="transparent"/>
           {(hub||lit)&&<circle r={radius+4} fill="none" stroke={traced?"#fff3d6":n.color} strokeOpacity=".6" strokeWidth={lit?1.5:1}/>}
-          <circle r={radius} fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} fillOpacity={hub||lit?1:.76} stroke="#181512" strokeWidth="1.2"/>
+          {!hub&&n.layer==="sources"?<rect data-node-shape="source" x={-radius*.78} y={-radius*.78} width={radius*1.56} height={radius*1.56} rx="1.5" transform="rotate(45)" fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} stroke="#181512" strokeWidth="1.2"/>:!hub&&n.layer==="review"?<path data-node-shape="review" d={"M0 "+(-radius)+" L"+radius+" "+radius+" L"+(-radius)+" "+radius+" Z"} fill={"url(#"+gradient+n.color.slice(1)+")"} stroke="#181512" strokeWidth="1.2"/>:<circle r={radius} fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} fillOpacity={hub||lit?1:.76} stroke="#181512" strokeWidth="1.2"/>}
           {hub&&mode==="Orbit"&&<text y="3.8" fontSize="10.5" fontWeight="750" textAnchor="middle" fill="#08111e">{records.filter(r=>r.layer===n.layer).length}</text>}
           {mode!=="Orbit"&&hub&&<text x={mode==="Layers"?9:-9} y={3} textAnchor={mode==="Layers"?"start":"end"} fontSize={size.width<490?9:11} paintOrder="stroke" stroke="#080c11" strokeWidth="3" fill={n.color}>{size.width<490?({communication:"Comms",decisions:"Decisions",affiliations:"Groups"} as Partial<Record<LayerId,string>>)[n.layer]??n.title:n.title}</text>}
           {label&&<text pointerEvents={hub?"auto":"none"} y={label} textAnchor="middle" fontSize={hub?12:10} fontWeight={hub?650:500} paintOrder="stroke" stroke="#10100f" strokeWidth="3" fill={lit?"#fff4e4":n.color}>{short(n.title,hub?20:28)}</text>}
@@ -236,6 +253,6 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
       </g>
     </svg>
     {detail&&<div className="mp-point-preview"><strong>{detail.title}</strong><div>{detail.sourceName} · {detail.year??"Undated"}</div>{short(detail.detail,155)}</div>}
-    <div className="mp-iv-canvas-legend"><span><i/> Source link</span><span><i className="mp-iv-dashed"/> Layer</span><span>{scene.recordCount} of {scene.availableCount} records · {timeline?"Record years":"Drag to orbit · Scroll to zoom"}</span></div>
+    <div className="mp-iv-canvas-legend"><span><i/> Source link</span><span><i className="mp-iv-dashed"/> Layer</span><span>{scene.recordCount} of {scene.availableCount} {sourceOnly?"same-source ":""}records · {timeline?"Record years":panMode?"Drag to pan · Scroll to zoom":"Drag to orbit · Shift + drag to pan · Scroll to zoom"}</span></div>
   </div>;
 }
