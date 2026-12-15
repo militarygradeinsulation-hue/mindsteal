@@ -2,6 +2,7 @@ import {useMemo,useRef,useState} from "react";
 import {Brain,Search,ArrowRight,ShieldCheck,BookOpen,CalendarDays,Quote,ExternalLink} from "lucide-react";
 import {resolveBrainCode} from "@/lib/mindprint/brain-code.functions";
 import type {BrainCodeReport} from "@/lib/mindprint/brain-code-report";
+import {BrainCodeRegistration} from "./brain-code-registration";
 
 const panel="min-w-0 rounded-xl border border-white/15 bg-[#0b111a]/95 p-4 sm:p-5";
 const linkStyle="break-words text-[#f0bb95] underline underline-offset-2";
@@ -29,7 +30,7 @@ function Dossier({report}:{report:BrainCodeReport}){
   };
   return <article className="mt-6 grid gap-4 text-white" aria-label="Brain Code intelligence report">
     <header className="rounded-2xl border border-[#b98562]/50 bg-gradient-to-br from-[#1e2c3b] to-[#0b1018] p-5 sm:p-8">
-      <p className="font-mono text-xs uppercase tracking-widest text-[#e0ad85]">Human intelligence formula · {report.shared?"Shared professional report":"Private workspace report"}</p>
+      <p className="font-mono text-xs uppercase tracking-widest text-[#e0ad85]">Human intelligence formula · {report.scope.startsWith("Private preview")?"Registration preview":report.shared?"Shared professional report":"Private workspace report"}</p>
       <h3 className="mt-2 break-words font-display text-3xl font-semibold sm:text-4xl">{report.identity.name}</h3>
       <p className="mt-2 text-base text-white/80">{[report.identity.role,report.identity.company].filter(Boolean).join(" · ")}</p>
       {report.identity.headline&&<p className="mt-2 max-w-3xl break-words text-sm leading-relaxed text-white/70">{report.identity.headline}</p>}
@@ -45,7 +46,7 @@ function Dossier({report}:{report:BrainCodeReport}){
       {!report.signature.terms.length&&<p className="mt-4 text-sm text-white/70">No attributable reasoning statements establish a formula in this collection yet.</p>}
       <div className="mt-4 grid gap-3 md:grid-cols-2">{report.signature.terms.map(term=><div key={term.code} className="min-w-0 rounded-lg border border-[#b98562]/35 bg-[#14202c] p-4">
         <div className="flex items-start gap-3"><b className="rounded border border-[#e0ad85]/40 px-2 py-1 font-mono text-[#f0bb95]">{term.code}</b><div><h4 className="font-semibold">{term.label}</h4><p className="mt-1 text-sm leading-relaxed text-white/80">{term.description}</p></div></div>
-        <details className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3"><summary className="cursor-pointer text-sm font-semibold text-[#f0bb95]">Supporting statements ({term.proof.length})</summary>{term.proof.map(p=><blockquote key={p.id} className="mt-3 border-l-2 border-[#b98562] pl-3 text-sm leading-relaxed"><Quote size={12} className="mb-1 text-[#e0ad85]"/><p className="break-words">{p.passage}</p><footer className="mt-1 text-xs text-white/65">{sourceLink(p.source)} · {p.basis.replace("_"," ")} · captured {p.captureDate}</footer></blockquote>)}</details>
+        <details className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3"><summary className="cursor-pointer text-sm font-semibold text-[#f0bb95]">Supporting statements ({term.proof.length})</summary>{term.proof.map(p=><blockquote key={p.id} className="mt-3 border-l-2 border-[#b98562] pl-3 text-sm leading-relaxed"><Quote size={12} className="mb-1 text-[#e0ad85]"/><p className="break-words">{p.passage}</p><footer className="mt-1 text-xs text-white/65">{sourceLink(p.source)} · {p.basis.replace("_"," ")} {p.captureDate?` · captured ${p.captureDate}`:""}</footer></blockquote>)}</details>
         <p className="mt-3 text-xs leading-relaxed text-white/75"><b className="text-[#e0ad85]">Next check:</b> {term.next}</p>
       </div>)}</div>
     </section>
@@ -65,7 +66,7 @@ function Dossier({report}:{report:BrainCodeReport}){
     </section>
     <section id="brain-sources" className={panel+" scroll-mt-24"}>
       <h3 className={heading}>Source index</h3>
-      <div className="mt-3 grid gap-2 md:grid-cols-2">{report.sources.map((s,i)=><article key={s.ref??i} className="rounded-lg border border-white/10 p-3 text-sm"><div className="break-words font-semibold">{sourceLink(s.ref)}</div><p className="mt-1 text-xs text-white/65">{s.type.replaceAll("_"," ")} · {s.basis.replaceAll("_"," ")} · captured {s.captureDate}</p></article>)}</div>
+      <div className="mt-3 grid gap-2 md:grid-cols-2">{report.sources.map((s,i)=><article key={s.ref??i} className="rounded-lg border border-white/10 p-3 text-sm"><div className="break-words font-semibold">{sourceLink(s.ref)}</div><p className="mt-1 text-xs text-white/65">{s.type.replaceAll("_"," ")} · {s.basis.replaceAll("_"," ")} {s.captureDate?` · captured ${s.captureDate}`:""}</p></article>)}</div>
     </section>
     <p className="rounded-lg border border-white/15 bg-[#0d1721] p-4 text-xs leading-relaxed text-white/75"><ShieldCheck size={16} className="mr-2 inline text-[#e0ad85]"/>{report.limitation} Private conversations and sensitive personal records are excluded from homepage lookup.</p>
   </article>
@@ -81,8 +82,8 @@ export function BrainCodeLookup(){
       const result=await resolveBrainCode({data:{code:code.trim()}});
       if(request!==generation.current)return;
       if(result.status==="ok"){setReport(result.report);setCode("");requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:"start"}));}
-      else if(result.status==="locked"){setLocked(true);setError("Unlock your workspace to use a personal Brain Code. A shared code includes an access suffix.");}
-      else setError("This code could not be resolved. Check the full code, your workspace access, and whether sharing has expired.");
+      else if(result.status==="locked"){setLocked(true);setError("This is a private workspace code (HIF1). To share a profile here without a sign-in, publish its website Brain Code (HIF2) from the profile, or register your own LinkedIn profile below.");}
+      else setError("This Brain Code is not available. Check the complete code and confirm its owner has published it or has not revoked access.");
     }catch{if(request===generation.current)setError("Unable to load the report. Try again after checking your connection.");}finally{if(request===generation.current)setBusy(false);}
   };
   const clear=()=>{generation.current++;setCode("");setReport(null);setError("");setBusy(false);setLocked(false)};
@@ -93,12 +94,13 @@ export function BrainCodeLookup(){
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-white/80 sm:text-base">Explore the person behind the code. View documented reasoning, professional background, decisions, chronological records and the evidence behind the formula.</p>
       <form onSubmit={submit} className="mt-5">
         <label htmlFor="brain-code-input" className="block text-sm font-semibold">Brain Code</label>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row"><input id="brain-code-input" type="password" autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={440} value={code} onChange={e=>setCode(e.target.value)} placeholder="HIF1[EV+PR+RC+SA]:…" required className="min-w-0 flex-1 rounded-lg border border-white/25 bg-[#080e17] px-4 py-3 font-mono text-base text-white placeholder:text-white/45"/><button className={action} type="submit" disabled={busy||!code.trim()}><Search size={17}/>{busy?"Resolving…":"Reveal intelligence"}<ArrowRight size={15}/></button></div>
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row"><input id="brain-code-input" type="text" autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={440} value={code} onChange={e=>setCode(e.target.value)} placeholder="HIF2[EV+PR+RC+SA]:…" required className="min-w-0 flex-1 rounded-lg border border-white/25 bg-[#080e17] px-4 py-3 font-mono text-base text-white placeholder:text-white/45"/><button className={action} type="submit" disabled={busy||!code.trim()}><Search size={17}/>{busy?"Resolving…":"Reveal intelligence"}<ArrowRight size={15}/></button></div>
       </form>
-      <p className="mt-3 text-xs leading-relaxed text-white/65"><ShieldCheck size={14} className="mr-1 inline"/>Personal codes require your workspace session. Shared codes require permission and can expire or be revoked. No public profile directory.</p>
-      {error&&<p role="alert" className="mt-3 rounded-lg border border-[#b98562]/40 bg-[#291f1b] p-3 text-sm text-white/90">{error}{locked&&<a href="/overview" className={linkStyle+" ml-2"}>Unlock workspace</a>}</p>}
+      <p className="mt-3 text-xs leading-relaxed text-white/65"><ShieldCheck size={14} className="mr-1 inline"/>Website Brain Codes (HIF2) open their approved professional report without an account or workspace access code. Private workspace codes remain restricted.</p>
+      {error&&<p role="alert" className="mt-3 rounded-lg border border-[#b98562]/40 bg-[#291f1b] p-3 text-sm text-white/90">{error}{locked&&<a href="/overview" className={linkStyle+" ml-2"}>Manage website codes</a>}</p>}
       {report&&<button type="button" className="mt-4 rounded border border-white/20 px-3 py-2 text-sm text-white/80" onClick={clear}>Clear report</button>}
     </div>
     <div ref={resultRef} className="scroll-mt-24">{report&&<Dossier key={report.signature.key+report.signature.updatedAt} report={report}/>}</div>
+    <BrainCodeRegistration onReport={next=>{generation.current++;setBusy(false);setError("");setLocked(false);setReport(next);if(next)requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:"start"}));}}/>
   </section>
 }
