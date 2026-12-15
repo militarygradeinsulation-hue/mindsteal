@@ -30,7 +30,16 @@ describe("Brain connection paths in every saved Mindprint", () => {
     expect(panel).toContain('useState<"bw-stencil" | "adobe-glow" | "light-stencil">("bw-stencil")');
     expect(panel).toContain('<BrainCanvas profile={displayProfile}');
     expect(panel).toContain('resetCameraTrigger={cameraTick} fitViewport');
-    expect(panel).toContain('if(!available)setRenderer("evidence")');
+    expect(panel).not.toContain("threeReady");
+    expect(panel).not.toContain('getContext("webgl2")');
+    const brain=readFileSync(new URL("../../../components/mp/brain-network/BrainCanvas.tsx",import.meta.url),"utf8");
+    const software=readFileSync(new URL("../../../components/mp/brain-network/AnatomicalCanvas2D.tsx",import.meta.url),"utf8");
+    expect(brain).toContain("<AnatomicalCanvas2D {...props}/>");
+    expect(brain).toContain('webglcontextlost');
+    expect(software).toContain("generateAnatomicalBrainNetwork(1)");
+    expect(software).toContain("spreadBrainNodePositions(profile.nodes)");
+    expect(software).toContain("net.coreLinePositions");
+    expect(software).not.toContain("EvidenceBrain");
     expect(panel).toContain('<BrainGraphicsBoundary');
     expect(panel).toContain('<EvidenceBrain nodes={visualNodes} edges={visualEdges}');
   });
