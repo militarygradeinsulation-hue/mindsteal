@@ -12,6 +12,7 @@ import { normalizeLinkedIn } from "@/lib/mindprint/public-report";
 import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { PersonAssistant, type PersonConversationRequest } from "@/components/mp/person-assistant";
 import { IntentWorkspace } from "@/components/mp/intent-workspace";
+import { InvestigationDesk } from "@/components/mp/investigation-desk";
 import { IntelligenceView } from "@/components/mp/intelligence-view";
 import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
@@ -140,6 +141,7 @@ function Profile() {
   const research = useServerFn(autoResearchPerson);
   const rebuildAnalysis = useRebuildAnalysis();
   const researchTopic = useServerFn(researchRequestedPublicTopic);
+  const deskRelationships = useStore(s => s.relationships);
   const allMindprints = useStore((s) => s.mindprints);
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
@@ -305,6 +307,10 @@ function Profile() {
             </div>
           </div>
         </div>
+        <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
+          workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
+          reports={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).length} action={executeIntentAction} suggest={prompt=>executeIntentAction("chat",prompt)}
+          update={fn=>update(mp.id,fn)} rehearse={q=>void navigate({to:"/simulator",search:{mp:mp.id,q}})} />
         <IntentWorkspace key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} researching={researching} onAction={executeIntentAction} />
         <IdentityPicker mp={mp} onPicked={() => { toast.info("Identity set. Rebuilding the analysis from this person's pages only…"); void rebuildAnalysis(mp.id).then(ok => ok && toast.success("Analysis rebuilt for the selected person.")); }} />
         <section className="mb-5 rounded-lg border border-line bg-panel p-4">

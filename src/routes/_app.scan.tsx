@@ -48,6 +48,17 @@ const STAGES = ANALYSIS_PIPELINE_STAGES;
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {
+  const [limit,setLimit]=useState(-1);
+  const requests=useRef(0);
+  const [used,setUsed]=useState(0);
+  function reserveLookup(){
+    if(limit>=0 && requests.current>=limit){
+      toast.info("Lookup limit reached. Paste a source or adjust the limit.");
+      return false;
+    }
+    setUsed(++requests.current);
+    return true;
+  }
   const { sample, existing, companyWorkspace, companyMember, companyReturn } = Route.useSearch();
   const workspaces = useStore(s => s.companyWorkspaces);
   const contextWorkspace = workspaces?.find(w => w.id === companyWorkspace && !w.deletedAt);
@@ -124,6 +135,7 @@ function Scan() {
   }, [focusedSourceUrl, expansions]);
 
   async function retrieveText(candidate: SearchCandidate) {
+    if(!reserveLookup())return;
     setRetrievingUrl(candidate.url);
     setRetrievalMessage("");
     try {
@@ -202,6 +214,7 @@ function Scan() {
       toast.info("Research is already running. Try Load again after it completes.");
       return false;
     }
+    if(!reserveLookup())return false;
     if (switchingPerson) {
       setName(""); setCompany(""); setRole("");
       setProfileDraft({ text: "", auto: false });
@@ -353,6 +366,7 @@ function Scan() {
   const researchCompetitors = useServerFn(researchCompanyCompetitors);
   async function loadCompetitors() {
     if (!usableCompany(company) || researchingCompetitors) return;
+    if(!reserveLookup())return;
     setResearchingCompetitors(true);
     try {
       const result = await researchCompetitors({ data: { company: company.trim() } });
@@ -529,6 +543,13 @@ function Scan() {
     <div>
       <PageHeader eyebrow="New Scan" title={targetMp ? "Update Mindprint Research" : "Create a Mindprint"} description="Corroborated public pages are retrieved and attached automatically. Only uncertain identities remain optional."
 />
+      <div className="mb-5 rounded-lg border border-line bg-panel p-4 text-sm">
+        <label>Public research limit <select className={inputCls+" ml-1 max-w-full"} value={limit} onChange={e=>setLimit(Number(e.target.value))}>
+          <option value={-1}>Standard</option><option value={0}>Pasted and uploaded sources only</option>
+          {[1,3,5,10].map(n=><option key={n} value={n}>{n} lookup{n===1?"":"s"}</option>)}
+        </select></label>
+        <p className="mt-2 text-xs text-fg-muted">{used} lookups started on this page. Includes person, competitor and page retrieval requests. One lookup can use several provider calls. Reloading resets this limit.</p>
+      </div>
       {targetMp && <div className="mb-6 rounded border border-amber/50 p-3 text-sm">Updating <strong>{targetMp.subject.name}</strong>. Existing sources and evidence are preserved.</div>}
       {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
       <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { candidateRef.current = null; setReviewCandidate(null); setVerified(false); setRetrievalMessage(""); } }}>

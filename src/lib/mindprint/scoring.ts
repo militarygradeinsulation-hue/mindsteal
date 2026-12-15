@@ -64,7 +64,22 @@ export function confidenceLabel(score: number): ConfidenceLabel {
   return "Emerging";
 }
 
+// Keep a single vote for syndicated copies. Retain the most reliable citation.
+// Distinct signal sets still belong in the model even when the text is identical.
+export function uniquePassages(records: EvidenceRecord[], bySignal = true): EvidenceRecord[] {
+  const kept = new Map<string, EvidenceRecord>();
+  for (const record of records) {
+    const text = record.rawExcerpt?.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+    const key = JSON.stringify([text || record.id, bySignal ? [...record.signals].sort() : null]);
+    const old = kept.get(key);
+    if (!old || recordContribution(record) > recordContribution(old)) kept.set(key, record);
+  }
+  return [...kept.values()];
+}
+
 export function scoreClaim(support: EvidenceRecord[], contradicting: EvidenceRecord[] = []): ConfidenceBreakdown {
+  support = uniquePassages(support, false);
+  contradicting = uniquePassages(contradicting, false);
   const n = support.length;
   if (n === 0) {
     return { score: 0, label: "Emerging", evidenceCount: 0, sourceBreadth: 0, repetition: 0, crossSource: 0, recency: 0, volume: 0, contradictionPenalty: 0 };
