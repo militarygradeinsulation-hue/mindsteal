@@ -7,7 +7,7 @@ import { buildExecutiveDecisionIntelligence } from "@/lib/mindprint/executive-de
 export function ExecutiveDecisionIntelligencePanel({ mp, model }: { mp: Mindprint; model: Model }) {
   const state = useStore(s => s);
   const report = useMemo(() => buildExecutiveDecisionIntelligence(mp, model, state), [mp, model, state]);
-  const dimensions = report.dimensions.filter(d => d.evidenceCount > 0 && d.grade !== "not_assessed");
+  const dimensions = report.dimensions.filter(d => d.evidenceCount > 0 && d.evidence.length > 0 && d.grade !== "not_assessed");
   if (!dimensions.length) return null;
   return <section className="mt-6 space-y-4 border border-line p-4" aria-label="Executive decision intelligence">
     <header><h2 className="text-lg font-semibold">Executive Decision Intelligence</h2>
@@ -20,7 +20,7 @@ export function ExecutiveDecisionIntelligencePanel({ mp, model }: { mp: Mindprin
         <p className="mt-1 text-sm">“{d.evidence[0]?.quote}”</p><p className="text-xs text-fg-muted">{d.evidence[0]?.source}</p>
         <p className="mt-1 text-xs text-fg-muted">{d.evidenceCount} excerpt(s) from {d.independentSources} recorded source(s)</p>
         <details className="mt-2"><summary className="cursor-pointer text-xs text-amber">Evidence and application</summary>
-          {d.evidence.length ? d.evidence.map(e=><p key={e.id} className="mt-2 border-l-2 border-line pl-2 text-xs">{e.quote} <span className="text-fg-muted">({e.source})</span></p>) : <p className="text-xs text-fg-muted">No supporting evidence.</p>}
+          {d.evidence.length ? d.evidence.map(e=><p key={e.id} className="mt-2 border-l-2 border-line pl-2 text-xs">{e.quote} <span className="text-fg-muted">({e.source})</span></p>) : null}
           <p className="mt-2 text-xs"><strong>Verify:</strong> {d.verify}</p>
           <p className="mt-1 text-xs"><strong>Apply:</strong> {d.application}</p>
         </details>
