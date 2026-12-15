@@ -49,7 +49,7 @@ const DEFS: Def[] = [
   {
     label: "Risk posture", direct: ["risk.cautious", "risk.experimental"], dossierTerms: /risk|cautio|uncertain|experiment|pilot|safety/i,
     options: [
-      { value: "Risk-managed", keys: ["risk.cautious", "proof.pilot", "proof.technical", "trust.consistency"] },
+      { value: "Risk-managed", keys: ["risk.cautious", "proof.technical", "trust.consistency"] },
       { value: "Experiment-led", keys: ["risk.experimental", "change.positive", "comm.exploratory", "proof.speed"] },
     ],
     question: "When a pilot fails, do they usually stop, redesign the test, or scale anyway?",
@@ -102,7 +102,15 @@ const numberSources = (rows: EvidenceRecord[]) => new Set(rows.map(sourceKey)).s
 export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: Dossier): DecisionEstimate[] {
   const records = dedupe(evidence);
   return DEFS.map(def => {
-    const scored = def.options.map(option => ({ option, ...weighted(records, option.keys) }));
+    const scored = def.options.map(option => {
+      // A controlled pilot to reduce risk is not evidence of an opposing
+      // risk appetite merely because the extractor also tags it as experimentation.
+      const candidates = def.label === "Risk posture" && option.value === "Experiment-led"
+        ? records.filter(e => !(e.signals.includes("risk.cautious") &&
+          /\b(?:reduc\w*|mitigat\w*|minimi[sz]\w*|manag\w*|limit\w*|control\w*)\b.{0,70}\b(?:risk|downside|exposure|uncertainty)\b/i.test(e.rawExcerpt)))
+        : records;
+      return { option, ...weighted(candidates, option.keys) };
+    });
     scored.sort((a,b) => (b.evidence.length + b.families * 0.5) - (a.evidence.length + a.families * 0.5));
     const best = scored[0], other = scored[1];
     const sources = numberSources(best.evidence);
