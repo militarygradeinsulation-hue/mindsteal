@@ -191,7 +191,7 @@ export function prepareIModel(
   ];
   const privateRecords = privateOn
     ? {
-        trail: notes.map((n) => ({
+        trail: notes.filter(n=>!n.reflection).map((n) => ({
           sensitive: sensitiveIds.has(n.id),
           id: n.id,
           target: n.target,
@@ -228,7 +228,7 @@ export function prepareIModel(
     const keep = <T extends { sensitive?: boolean }>(rows: T[]) =>
       rows.filter((r) => options.self || !r.sensitive).map(({ sensitive: _s, ...rest }) => rest);
     const trailOut = keep(trail);
-    const privateOut = privateRecords ? { ...privateRecords, trail: keep(privateRecords.trail) } : undefined;
+    const privateOut = privateRecords ? { ...privateRecords, trail: keep(privateRecords.trail), selfReflections:options.self?notes.filter(n=>n.reflection).map(n=>({recordedAt:n.updatedAt,statement:redact(n.event),kind:"User-authored conversation statement, not verified life event"})):undefined } : undefined;
     const withheld = options.self ? 0 : sensitiveIds.size;
     const guide = [
       options.self
