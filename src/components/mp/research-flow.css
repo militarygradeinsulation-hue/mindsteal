@@ -107,3 +107,12 @@
 .mp-rf-embedded .mp-rf-source-list h3{grid-column:1/-1}
 .mp-rf-embedded .mp-rf-footer{padding:10px 12px}
 @media(max-width:540px){.mp-rf-embedded .mp-rf-stage,.mp-rf-embedded .mp-rf-stage canvas{height:345px;min-height:345px}.mp-rf-embedded .mp-rf-sequence ol{grid-template-columns:repeat(2,minmax(0,1fr))}.mp-rf-embedded .mp-rf-source-list{max-height:250px}}
+
+.mp-rf-embedded{container-type:inline-size}
+@container (min-width:690px){
+ .mp-rf-embedded .mp-rf-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(235px,1fr)}
+ .mp-rf-embedded .mp-rf-sequence{grid-column:1/-1}
+ .mp-rf-embedded .mp-rf-metrics{border-left:1px solid #234653;border-top:0;overflow:auto;max-height:480px}
+ .mp-rf-embedded .mp-rf-metrics dl,.mp-rf-embedded .mp-rf-source-list{grid-template-columns:1fr}
+ .mp-rf-embedded .mp-rf-source-list{max-height:none}
+}
