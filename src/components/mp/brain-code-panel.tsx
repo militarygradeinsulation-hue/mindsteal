@@ -5,6 +5,7 @@ import { buildBrainSignature, brainProfessionalProfile } from "@/lib/mindprint/b
 import type { ReportShare } from "@/lib/mindprint/report-share-policy";
 import { createIntelReportLink, listIntelReportLinks, revokeIntelReportLink } from "@/lib/mindprint/report-share.functions";
 import { setState } from "@/lib/mindprint/store";
+import { manageWebsiteBrainCode } from "@/lib/mindprint/brain-code.functions";
 
 const btn="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-45";
 
@@ -14,6 +15,24 @@ export function BrainCodePanel({mp,report,onCreateReport}:{mp:Mindprint;report?:
   const [open,setOpen]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false);
   const [links,setLinks]=useState<ReportShare[]>([]),[message,setMessage]=useState("");
   const [days,setDays]=useState(7);
+  const [website,setWebsite]=useState<{published:boolean;code:string|null;needsRepublish?:boolean}|null>(null);
+  const [websiteConsent,setWebsiteConsent]=useState(false),[websiteBusy,setWebsiteBusy]=useState(false);
+  useEffect(()=>{
+    if(mp.demo){setWebsite(null);return;}
+    let current=true;
+    setWebsite(null);setWebsiteConsent(false);
+    void manageWebsiteBrainCode({data:{profileId:mp.id,action:"load"}}).then(value=>{if(current)setWebsite(value);}).catch(()=>{if(current)setWebsite({published:false,code:null});});
+    return()=>{current=false;};
+  },[mp.id,mp.updatedAt,mp.demo]);
+  async function websiteAction(action:"publish"|"revoke"){
+    if(websiteBusy||mp.demo)return;
+    setWebsiteBusy(true);setMessage("");
+    try{
+      const value=await manageWebsiteBrainCode({data:{profileId:mp.id,action,consent:websiteConsent}});
+      setWebsite(value);setWebsiteConsent(false);
+      setMessage(action==="publish"?"Website Brain Code published. Visitors can now view the approved professional report without a workspace login.":"Website lookup access revoked.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Could not update website access.");}finally{setWebsiteBusy(false);}
+  }
   useEffect(()=>{
     if(!open||!report||mp.demo)return;
     let current=true;
@@ -47,13 +66,22 @@ export function BrainCodePanel({mp,report,onCreateReport}:{mp:Mindprint;report?:
       <Brain size={24} className="shrink-0 text-[#e1ad85]"/>
       <div className="min-w-0 flex-1"><p className="font-mono text-[10px] uppercase tracking-[.14em] text-[#e1ad85]">I Model · Human Intelligence Formula</p>
       <h2 className="text-lg font-semibold">Brain Code</h2></div>
-      <button className={btn} type="button" onClick={()=>void copy(signature.code)}><Copy size={14}/>Copy code</button>
+      <button className={btn} type="button" onClick={()=>void copy(signature.code)}><Copy size={14}/>Copy private code</button>
       <button className={btn} type="button" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>{open?"Close controls":"Manage access"}</button>
     </div>
     <input readOnly aria-label="Personal Brain Code" onFocus={e=>e.currentTarget.select()} value={signature.code} className="mt-3 w-full rounded-md border border-[#b98562]/45 bg-[#090f17] px-3 py-3 font-mono text-sm tracking-wide text-[#ffe0c7]"/>
     <p className="mt-2 text-xs leading-relaxed text-white/75">{signature.terms.length?signature.terms.length+" supported formula terms · "+signature.passageCount+" distinct supporting passages.":"UN · No supported reasoning formula yet. Add attributable statements to establish it."} The formula evolves with evidence; its lookup key stays stable for this saved profile.</p>
     {signature.terms.length>0&&<div className="mt-3 flex flex-wrap gap-2">{signature.terms.map(t=><span key={t.code} className="rounded-md border border-[#b98562]/40 bg-[#1c222b] px-2 py-1 text-xs"><b className="font-mono text-[#f3bf97]">{t.code}</b> · {t.label}</span>)}</div>}
-    <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-white/65"><KeyRound size={14} className="mt-0.5 shrink-0"/>Personal code: signed-in workspace access only. It is not a password or a biological measurement. {mp.demo?"Example data cannot be resolved or shared.":"Enter it on the Mindprint homepage to view the professional intelligence report."}</p>
+    <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-white/65"><KeyRound size={14} className="mt-0.5 shrink-0"/>Private HIF1 code: signed-in workspace access only. It is not a password or a biological measurement. {mp.demo?"Example data cannot be resolved or shared.":"Publish a website code below to let visitors see an approved report without unlocking the workspace."}</p>
+    {!mp.demo&&<div className="mt-4 space-y-3 rounded-lg border border-[#b98562]/50 bg-[#0b111a] p-4">
+      <div><h3 className="text-sm font-semibold text-[#f0bb95]">Website Brain Code (HIF2)</h3><p className="mt-1 text-xs leading-relaxed text-white/75">Anyone with this code can view the approved professional report on the main website. Private workspace information is excluded. No sign-in is required to look up a published code.</p></div>
+      {website?.published&&website.code?<><input readOnly aria-label="Public website Brain Code" value={website.code} onFocus={e=>e.currentTarget.select()} className="w-full rounded-md border border-[#b98562]/45 bg-[#090f17] px-3 py-3 font-mono text-sm text-[#ffe0c7]"/><div className="flex flex-wrap gap-2"><button className={btn} type="button" onClick={()=>void copy(website.code!)}><Copy size={14}/>Copy website code</button><button className={btn} type="button" disabled={websiteBusy} onClick={()=>void websiteAction("revoke")}>Revoke website access</button></div></>:<>
+        {website?.needsRepublish&&<p className="text-xs text-[#f0bb95]">The saved profile changed. Approve the updated report before publishing it again.</p>}
+        <label className="flex items-start gap-2 text-xs leading-relaxed"><input type="checkbox" className="mt-1" checked={websiteConsent} onChange={e=>setWebsiteConsent(e.target.checked)}/>I am the person described, or have their explicit permission to publish this professional report for anyone with its website code.</label>
+        <button type="button" className={btn} disabled={!websiteConsent||websiteBusy||website===null} onClick={()=>void websiteAction("publish")}>{websiteBusy?"Publishing…":"Publish website Brain Code"}</button>
+      </>}
+      <a href="/#brain-code" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs text-[#e1ad85] underline"><ExternalLink size={13}/>Open website lookup</a>
+    </div>}
     {open&&!mp.demo&&<div className="mt-4 space-y-3 border-t border-white/15 pt-4">
       <div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 shrink-0 text-[#e1ad85]" size={18}/><div><h3 className="text-sm font-semibold">Share with permission</h3><p className="mt-1 text-xs leading-relaxed text-white/75">The recipient can read source-linked public professional material only. Private notes, conversations, sensitive details, and inferred psychological profiles stay private. Public sharing is off by default. A shared code only includes public source versions approved when you create it; new research requires a new code.</p></div></div>
       {!report?<button className={btn} type="button" onClick={onCreateReport}>Create Intel Report first</button>:<>
