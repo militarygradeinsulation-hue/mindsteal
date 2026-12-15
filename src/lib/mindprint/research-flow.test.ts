@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { intakeFlow, savedResearchFlow } from "./research-flow";
+import { intakeFlow, savedResearchFlow, isActiveResearchPhase, sourceFieldConnections } from "./research-flow";
 import { sampleProfile } from "../../../tests/report-ui/intelligence-view-sample";
 
 describe("connected research visualization",()=>{
@@ -38,4 +38,24 @@ describe("connected research visualization",()=>{
     expect(empty.mapped).toBe(false);
     expect(empty.metrics.find(m=>m.label==="Traceable passages")?.value).toBe(0);
   });
+  it("animates only the pending phases and never exposes source links during discovery",()=>{
+    expect(["searching","extracting","saving"].every(p=>isActiveResearchPhase(p as "searching"|"extracting"|"saving"))).toBe(true);
+    expect(isActiveResearchPhase("review")).toBe(false);
+    expect(isActiveResearchPhase("limited")).toBe(false);
+    expect(isActiveResearchPhase("saved")).toBe(false);
+    const connections=[{from:"intake:a",to:"intake:b",signals:["decision.test"]}];
+    expect(intakeFlow({name:"Taylor Example",phase:"searching",connections}).connections).toEqual([]);
+    expect(intakeFlow({name:"Taylor Example",phase:"saving",connections}).connections).toEqual(connections);
+  });
+  it("connects two actual distinct passages with a shared extracted signal",()=>{
+    const records=sampleProfile.evidence.slice(0,2).map(e=>({...e,signals:["decision.review"]}));
+    expect(sourceFieldConnections(sampleProfile.sources,records)).toEqual([
+      {from:"intake:s-career",to:"intake:s-decision",signals:["decision.review"]},
+    ]);
+    expect(sourceFieldConnections(sampleProfile.sources,[records[0],{...records[1],rawExcerpt:"This claim is not present in the captured document."}])).toEqual([]);
+    expect(sourceFieldConnections(sampleProfile.sources,[records[0],{...records[1],observationType:"inferred"}])).toEqual([]);
+    expect(sourceFieldConnections(sampleProfile.sources,sampleProfile.evidence)).toEqual([]);
+    expect(sourceFieldConnections(sampleProfile.sources.map(s=>({...s,url:"https://example.org/same"})),records)).toEqual([]);
+  });
+
 });
