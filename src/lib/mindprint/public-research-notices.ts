@@ -9,7 +9,9 @@ export function researchProviderNotices(
   if (!summary) return [];
   const notices: string[] = [];
   const analysis = result.researchStats?.analysisStatus;
-  if (analysis === "credits_exhausted") {
+  if (analysis === "source_only") {
+    notices.push("The first research pass returned verified public sources without waiting for deep AI analysis. You can analyze and save now, or use Expand Research for a deeper report.");
+  } else if (analysis === "credits_exhausted") {
     notices.push("AI report-generation credits appear exhausted. Public sources were retained, but full AI analysis did not run.");
   } else if (analysis === "rate_limited") {
     notices.push("AI report generation was rate-limited. This is a short fallback, not the full intelligence analysis.");

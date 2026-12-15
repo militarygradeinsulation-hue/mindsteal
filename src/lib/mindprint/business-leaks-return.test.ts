@@ -23,6 +23,7 @@ describe("Back to Business Leaks navigation on Mindprint reports", () => {
     expect(shareReport).toContain("permanentHomepageExampleSlug(token)");
     expect(shareReport).toContain("href={businessLeaksHome}");
     expect(shareReport).toContain("Back to Business Leaks Home");
-    expect(shareReport).toContain("if (original) return original");
+    // An unavailable shared report must never be replaced by a public example snippet.
+    expect(shareReport).not.toContain("if (original) return original");
   });
 });

@@ -5,7 +5,9 @@ import type { CompanyWorkspace, Mindprint, EvidenceRecord } from '../src/lib/min
 
 function person(id:string, signals:string[]=[]):Mindprint {
   const evidence:EvidenceRecord[] = signals.length ? [{id:id+'e',sourceId:id+'s',sourceType:'meeting_notes',sourceName:'Authorized notes',date:'2026-10-30',rawExcerpt:'We review the actual plan and the supporting evidence before deciding.',normalizedSignal:'Professional emphasis',signals,category:'decision',weight:1,recencyWeight:1,confidence:60,observationType:'user_provided',sourceReliability:0.8}] : [];
-  return { id,subject:{name:id,headline:'',role:'',company:''},goal:'Understand',depth:'Quick Scan',sources:[],evidence,createdAt:'2026-10-30',updatedAt:'2026-10-30',demo:false,favorite:false,pinned:false,tags:[],stakeholderRole:'Unassigned',snapshots:[],crmStatus:'not_synced' };
+  // Evidence counts only when its excerpt is in a saved source.
+  const sources = evidence.map(e=>({id:e.sourceId,type:e.sourceType,name:e.sourceName,date:e.date,text:e.rawExcerpt,observationType:e.observationType,reliability:0.8}));
+  return { id,subject:{name:id,headline:'',role:'',company:''},goal:'Understand',depth:'Quick Scan',sources,evidence,createdAt:'2026-10-30',updatedAt:'2026-10-30',demo:false,favorite:false,pinned:false,tags:[],stakeholderRole:'Unassigned',snapshots:[],crmStatus:'not_synced' };
 }
 test('0 and 1 people have no comparisons; two have one',()=>{
   assert.equal(pairMatrix([]).length,0);assert.equal(pairMatrix([person('a')]).length,0);assert.equal(pairMatrix([person('a'),person('b')]).length,1);
@@ -24,7 +26,7 @@ test('missing evidence never becomes neutral alignment, a role, or numerical com
 test('common ground requires attributable support for both claims',()=>{
   const a=person('a',['think.strategic']);const b=person('b',['think.strategic']);
   assert.equal(pairMatrix([a,b])[0].shared.filter(s=>s.group==='thinking').length,1);
-  b.evidence[0].rawExcerpt='';assert.equal(pairMatrix([a,b])[0].shared.length,0);
+  b.evidence[0].rawExcerpt='';b.sources[0].text='';assert.equal(pairMatrix([a,b])[0].shared.length,0);
 });
 test('conflicting evidence is retained and prompts conditional validation',()=>{
   const a=person('a',['comm.direct','comm.diplomatic']);const b=person('b',['comm.direct']);

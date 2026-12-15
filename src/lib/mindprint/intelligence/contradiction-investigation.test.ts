@@ -13,7 +13,7 @@ const ev = (overrides: Partial<EvidenceRecord>): EvidenceRecord => {
     sourceType: "meeting_transcript",
     sourceName: "n",
     date: "2026-10-01",
-    rawExcerpt: "x",
+    rawExcerpt: `Documented professional observation from distinct sample ${n}.`,
     normalizedSignal: "x",
     signals: [],
     category: "execution",

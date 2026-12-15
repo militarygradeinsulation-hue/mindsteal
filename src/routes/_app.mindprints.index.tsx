@@ -1,3 +1,5 @@
+import { mergedTrailDecisions } from "@/lib/mindprint/trail-notes";
+import { ProfileTools } from "@/components/mp/profile-tools";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -6,8 +8,11 @@ import { toast } from "sonner";
 import { Star, Pin, Merge, Trash2, ImagePlus, Loader2, X, FileText } from "lucide-react";
 import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { SubjectAvatar } from "@/components/mp/avatar";
-import { audit, setState, useStore } from "@/lib/mindprint/store";
+import { getState, audit, setState, useStore, saveResumeDraft } from "@/lib/mindprint/store";
 import { cn } from "@/lib/utils";
+import { useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
+import { needsRebuild } from "@/lib/mindprint/dossier-rebuild";
+import { CalibrationPanel } from "@/components/mp/calibration-panel";
 
 export const Route = createFileRoute("/_app/mindprints/")({
   head: () => ({
@@ -123,17 +128,47 @@ function List() {
   const toggle = (id: string, key: "favorite" | "pinned") => setState((s) => ({ ...s, mindprints: s.mindprints.map((m) => m.id === id ? { ...m, [key]: !m[key] } : m) }));
   const merge = () => {
     const [keep, ...rest] = sel;
+    const selected = getState().mindprints.filter(m => sel.includes(m.id));
+    if(getState().trailNotes?.some(n=>rest.includes(n.mindprintId)&&n.reflection&&!n.deleted)){toast.error("Keep the profile with private self-reflections as the first selected profile. Self-reflections cannot be moved to a different identity.");return;}
+    const decisionCases = mergedTrailDecisions(selected);
+    if (selected.length !== sel.length || !decisionCases) {
+      toast.error("Could not safely combine these records. Check for conflicting decisions or more than 100 cases. Both profiles are unchanged.");
+      return;
+    }
     setState((s) => {
       const others = s.mindprints.filter((m) => rest.includes(m.id));
-      return { ...s, mindprints: s.mindprints.filter((m) => !rest.includes(m.id)).map((m) => m.id === keep ? { ...m, sources: [...m.sources, ...others.flatMap((o) => o.sources)], evidence: [...m.evidence, ...others.flatMap((o) => o.evidence)], tags: Array.from(new Set([...m.tags, ...others.flatMap((o) => o.tags)])) } : m) };
+      return { ...s, trailNotes:s.trailNotes?.map(n=>rest.includes(n.mindprintId)?{...n,mindprintId:keep}:n), mindprints: s.mindprints.filter((m) => !rest.includes(m.id)).map((m) => m.id === keep ? { ...m, decisionCases, updatedAt: new Date().toISOString(), sources: [...m.sources, ...others.flatMap((o) => o.sources)], evidence: [...m.evidence, ...others.flatMap((o) => o.evidence)], tags: Array.from(new Set([...m.tags, ...others.flatMap((o) => o.tags)])) } : m) };
     });
     audit("Merged Mindprints", keep); toast.success("Merged. Sources and evidence combined; the first selected subject was kept."); setSel([]);
   };
-  const del = () => { if (!confirm(`Delete ${sel.length} Mindprint(s) and all underlying source data?`)) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((m) => !sel.includes(m.id)), notes: s.notes.filter((n) => !sel.includes(n.mindprintId)) })); audit("Deleted Mindprints", sel.join(", ")); setSel([]); toast.success("Deleted with underlying source data."); };
+  const del = () => { if (!confirm(`Delete ${sel.length} Mindprint(s) and all underlying source data?`)) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((m) => !sel.includes(m.id)), trailNotes:s.trailNotes?.filter(n=>!sel.includes(n.mindprintId)), notes: s.notes.filter((n) => !sel.includes(n.mindprintId)) })); audit("Deleted Mindprints", sel.join(", ")); setSel([]); toast.success("Deleted with underlying source data."); };
+
+  const rebuildOne = useRebuildAnalysis();
+  const [rebuilding, setRebuilding] = useState<{ done: number; total: number } | null>(null);
+  const stopRebuild = useRef(false);
+  const weak = useMemo(() => all.filter(({ mp }) => needsRebuild(mp)).map(({ mp }) => mp.id), [all]);
+  // Sequential and stoppable: one AI call per profile, no search or scraping credits.
+  const rebuildWeak = async () => {
+    stopRebuild.current = false;
+    setRebuilding({ done: 0, total: weak.length });
+    let ok = 0;
+    for (const [i, id] of weak.entries()) {
+      if (stopRebuild.current) break;
+      if (await rebuildOne(id).catch(() => false)) ok++;
+      setRebuilding({ done: i + 1, total: weak.length });
+    }
+    setRebuilding(null);
+    toast.success(`Rebuilt the analysis for ${ok} profile(s).`);
+  };
 
   return (
     <div>
-      <PageHeader eyebrow="Library" title="Mindprints" actions={<Link to="/scan" className={btnPrimary}>New Mindprint</Link>} />
+      <PageHeader eyebrow="Library" title="Mindprints" actions={<div className="flex flex-wrap gap-2">
+        {!!weak.length && (rebuilding
+          ? <button type="button" className={btnGhost} onClick={() => { stopRebuild.current = true; }}><Loader2 className="h-4 w-4 animate-spin" />Rebuilding {rebuilding.done}/{rebuilding.total} · Stop</button>
+          : <button type="button" className={btnGhost} title="Re-analyze saved sources for profiles with no cited hypotheses. No new searches or page reads." onClick={() => void rebuildWeak()}>Rebuild {weak.length} thin {weak.length === 1 ? "analysis" : "analyses"}</button>)}
+        <Link to="/scan" className={btnPrimary}>New Mindprint</Link></div>} />
+      <CalibrationPanel mindprints={all.map(({ mp }) => mp)} />
       <div className="mb-4 flex flex-wrap gap-2">
         <input className={cn(inputCls, "max-w-xs")} placeholder="Filter by name, company, tag" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={cn(inputCls, "w-auto")} value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Folder"><option value="all">All folders</option>{folders.map((f) => <option key={f}>{f}</option>)}</select>
@@ -149,7 +184,7 @@ function List() {
       {!rows.length ? <Empty title="No Mindprints match">Adjust filters or create a new scan.</Empty> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map(({ mp, m }) => (
-            <div key={mp.id} className={cn("relative min-w-0 rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
+            <div key={mp.id} className={cn("mp-person-card relative min-w-0 rounded-md border bg-panel/80 p-4", sel.includes(mp.id) ? "border-amber" : "border-line")}>
               <div className="flex items-start gap-3">
                 <input type="checkbox" aria-label={`Select ${mp.subject.name}`} className="mt-1 accent-[var(--amber)]" checked={sel.includes(mp.id)} onChange={() => setSel((s) => s.includes(mp.id) ? s.filter((x) => x !== mp.id) : [...s, mp.id])} />
                 <SubjectAvatar subject={mp.subject} />
@@ -162,8 +197,9 @@ function List() {
                 <span className="font-mono text-[11px] text-fg-dim">{m.evidenceCount} signals · {m.sourceTypes.length} source types</span>
                 {mp.demo && <DemoBadge />}
               </div>
+              <div className="mt-3 flex flex-wrap gap-2"><ProfileTools mp={mp} readContext={getState} saveResume={saveResumeDraft} /></div>
               <div className="mt-3 flex min-h-9 flex-wrap content-start gap-1 pr-12">{mp.folder && <span className="rounded-sm bg-panel-3 px-1.5 py-0.5 text-[11px]">{mp.folder}</span>}{mp.tags.map((t) => <span key={t} className="rounded-sm border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">#{t}</span>)}</div>
-              {(goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
+              {(mp.attachedGoldenReports?.some(report => !report.deletedAt) || goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
                 <span role="img" aria-label="Golden Report attached" title="Golden Report attached"
                   className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-md border"
                   style={{ color: "#CC5500", borderColor: "#CC550066", backgroundColor: "#CC550014" }}>

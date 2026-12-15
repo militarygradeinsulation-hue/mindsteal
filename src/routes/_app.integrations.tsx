@@ -104,15 +104,15 @@ function Integrations() {
               <div className="space-y-3 border border-line bg-panel-2 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><h3 className="text-sm font-semibold">Live page-retrieval tests</h3>
-                    <p className="text-xs text-fg-muted">Only runs on your click. Uses one public test URL and up to one Firecrawl scrape and one Scrape.do request; provider charges may apply.</p></div>
+                    <p className="text-xs text-fg-muted">Only runs on your click. Uses one public test URL across the free and built-in readers, plus optional hosted Aetheris Crawl, Firecrawl, and Scrape.do. Provider charges may apply.</p></div>
                   <button type="button" className={btnPrimary} disabled={checkingProviders} onClick={() => void runProviderChecks()}>
                     {checkingProviders ? "Testing…" : "Test scanner APIs"}
                   </button>
                 </div>
-                {providerHealth && (providerHealth.authorized ? <div className="grid gap-2 sm:grid-cols-3">
+                {providerHealth && (providerHealth.authorized ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                   {providerHealth.services.map(service => <div key={service.service} className="border border-line p-3 text-xs">
-                    <strong className="block text-fg">{service.service === "web_reader" ? "Public web reader" : service.service === "firecrawl" ? "Firecrawl" : "Scrape.do"}</strong>
-                    <span className={service.healthy ? "text-signal-ok" : "text-amber"}>{service.healthy ? "Connected and readable" : !service.configured ? "Key missing" : "Request failed or unreadable"}</span>
+                    <strong className="block text-fg">{service.service === "web_reader" ? "Public web reader" : service.service === "aetheris_internal" ? "Aetheris built-in reader" : service.service === "aetheris_crawl" ? "Aetheris Crawl (hosted)" : service.service === "firecrawl" ? "Firecrawl" : "Scrape.do"}</strong>
+                    <span className={service.healthy ? "text-signal-ok" : "text-amber"}>{service.healthy ? "Connected and readable" : !service.configured ? service.service === "aetheris_crawl" ? "Needs server URL" : "Key missing" : "Request failed or unreadable"}</span>
                     <p className="mt-1 text-fg-muted">{service.status !== null ? "HTTP " + service.status + " · " : ""}{service.readableCharacters.toLocaleString()} readable characters{service.failure ? " · " + service.failure.replaceAll("_", " ") : ""}</p>
                   </div>)}
                   <p className="col-span-full text-xs text-fg-dim">These checks prove only that the providers can read one public page. They do not guarantee LinkedIn access or deep-report quality. Checked {new Date(providerHealth.checkedAt).toLocaleString()}.</p>

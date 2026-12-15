@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const gateUser = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: (fn: unknown) => fn,
   createServerFn: () => ({
-    validator: (validate: (input: unknown) => unknown) => ({
+    inputValidator: (validate: (input: unknown) => unknown) => ({
       handler: (fn: (args: { data: unknown }) => unknown) =>
         async (args: { data: unknown }) => fn({ data: validate(args.data) }),
     }),

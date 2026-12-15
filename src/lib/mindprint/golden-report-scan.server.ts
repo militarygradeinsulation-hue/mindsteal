@@ -1,4 +1,4 @@
-import { isSiteUnlocked } from "../gate.server";
+import { getGateUser, isSiteUnlocked } from "../gate.server";
 
 type Json = Record<string, unknown>;
 
@@ -34,6 +34,7 @@ export async function handleGoldenReportScan(request: Request): Promise<Response
   const action = typeof body.action === "string" ? body.action : "";
 
   if (action === "start") {
+    if ((await getGateUser()) !== "owner") return response({ error: "Only the workspace owner can start company scans." }, 403);
     const url = typeof body.url === "string" ? body.url.trim() : "";
     const company = typeof body.company === "string" ? body.company.trim() : "";
     if (!url) return response({ error: "Company website is required." }, 400);

@@ -44,6 +44,14 @@ Businesses & affiliations
     expect(facts.businesses).toEqual([{ name: "Example Foundation", relationship: "Board member", description: "Public service organization.", url: "https://foundation.example.org/", sourceUrl: url }]);
   });
 
+  it("reads company headings followed by explicit non-executive role fields", () => {
+    const facts = recoverProfessionalFacts(doc("## Employment History\n### Example Engineering\n- **Title**: Executive Assistant\n- **Dates**: 2024 - Present\n- **Description**: Schedule and coordinate meetings.\n### Other Company\n- **Title**: Office Administrator\n- **Dates**: 2020 - 2024"));
+    expect(facts.career).toEqual([
+      {organization:"Example Engineering",title:"Executive Assistant",years:"2024 - Present",sourceUrl:url},
+      {organization:"Other Company",title:"Office Administrator",years:"2020 - 2024",sourceUrl:url},
+    ]);
+  });
+
   it("supports an explicitly labelled inline education entry", () => {
     expect(recoverProfessionalFacts(doc("Education: Example University, MSc Operations, 2015.")).education)
       .toEqual([{ school: "Example University", detail: "MSc Operations", years: "2015", sourceUrl: url }]);

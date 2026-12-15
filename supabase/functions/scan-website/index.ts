@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { isInternalCall, isPublicHttpUrl } from "../_shared/internal-guard.ts";
 import { computeWebsiteScore, gradeFromScore } from "../_shared/lead-scoring.ts";
 import type { WebsiteSignals } from "../_shared/lead-scoring.ts";
 
@@ -156,6 +157,7 @@ function resolveHref(href: string, base: string): string | null {
 }
 
 async function internalScrape(formattedUrl: string): Promise<{ ok: boolean; data: any }> {
+  if (!isPublicHttpUrl(formattedUrl)) return { ok: false, data: null };
   try {
     const res = await fetch(formattedUrl, {
       signal: AbortSignal.timeout(7000),
@@ -351,6 +353,10 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (!isInternalCall(req)) {
+    return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+
   try {
     const { url, tier } = await req.json();
     const publicWebsiteOnly = ["website_report", "digital_snapshot", "strategy_blueprint"].includes(tier);
@@ -366,6 +372,9 @@ serve(async (req) => {
     let formattedUrl = url.trim();
     if (!formattedUrl.startsWith("http://") && !formattedUrl.startsWith("https://")) {
       formattedUrl = `https://${formattedUrl}`;
+    }
+    if (!isPublicHttpUrl(formattedUrl)) {
+      return new Response(JSON.stringify({ error: "A public website URL is required." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Easter egg: detect Aetheris own domain

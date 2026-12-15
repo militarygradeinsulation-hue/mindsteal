@@ -73,6 +73,26 @@ describe("forensic casebook", () => {
     expect(c.timeline.every(x => x.explanation.includes("not ") || x.explanation.includes("not independently"))).toBe(true);
     expect(c.sources[0].flags.some(x => x.includes("provenance"))).toBe(true);
   });
+  it("preserves useful work context even when no fixed hypothesis matches", () => {
+    const quote = "She became the sole owner of the firm in 2022.";
+    const p = scan([doc("a", quote, "https://example.org/bio")], [e("1", "a", quote, ["fact.professional"])]);
+    const c = buildForensicCasebook(p, buildModel(p));
+    const row = c.matrix.find(r => r.excerpt === quote);
+    expect(row?.context).toBe("Business development and ownership");
+    expect(row?.url).toBe("https://example.org/bio");
+    expect(row?.excerpt).toBe(quote);
+  });
+  it("recovers valid saved source text and excludes untraceable or boilerplate rows", () => {
+    const quote = "She managed project delivery and construction administration for local clients.";
+    const p = scan([doc("a", quote + " Request a demo to view all our services.", "https://example.org/bio")], [
+      e("bad", "a", "Request a demo to view all our services.", ["think.operational"]),
+      e("invented", "a", "This professional made a decision not described in the source.", ["think.analytical"]),
+    ]);
+    const c = buildForensicCasebook(p, buildModel(p));
+    expect(c.matrix.some(r => r.excerpt === quote)).toBe(true);
+    expect(c.matrix.every(r => p.sources.some(s => s.id === r.sourceId && s.text.includes(r.excerpt)))).toBe(true);
+    expect(c.matrix.some(r => r.id === "bad" || r.id === "invented")).toBe(false);
+  });
   it("normalizes evidence punctuation and casing", () => {
     expect(evidenceFingerprint(" Evidence—based; REVIEW! ")).toBe("evidence based review");
   });

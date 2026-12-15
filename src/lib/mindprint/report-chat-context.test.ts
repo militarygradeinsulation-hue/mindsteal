@@ -53,6 +53,14 @@ describe("Ask This Report isolation and evidence", () => {
     expect(context.context).not.toContain("Private Person Beta");
     expect(context.context).not.toContain("source-mp_b");
   });
+  it("recovers saved passages even when a legacy report has no stored evidence", () => {
+    const a = { ...profile("mp_a", "Person Alpha"), evidence: [] };
+    const context = buildVaultReportChatContext(report, a);
+    const parsed = JSON.parse(context.context);
+    expect(parsed.evidence.length).toBeGreaterThan(0);
+    expect(parsed.evidence.every((e: { quote: string }) => a.sources.some(s => s.text.includes(e.quote)))).toBe(true);
+    expect(a.evidence).toHaveLength(0);
+  });
   it("extracts readable, cited report content without executing HTML", () => {
     const html = "<h1>Person Alpha</h1><h2>Decision architecture</h2><p>Reports cite R&amp;D and &quot;pilot&quot; evidence.</p>" +
       "<h2>Source record</h2><p>Operations interview: https://example.com/alpha</p><script>alert('evil')</script>";

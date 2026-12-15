@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Microscope } from "lucide-react";
+import { Microscope, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btnGhost } from "./kit";
 import { aetherScrapeWidgetFrame, AETHERSCRAPE_WIDGET_BASE } from "@/lib/mindprint/aetherscrape-widget";
@@ -9,24 +9,27 @@ import { aetherScrapeWidgetFrame, AETHERSCRAPE_WIDGET_BASE } from "@/lib/mindpri
  * Owner-provided AetherScrape widget. This is a MANUAL research companion,
  * not a source provider until a public authenticated JSON API is supplied.
  */
-export function AetherScrapeResearch({ personName, mindprintId }: {
+export function AetherScrapeResearch({ personName, mindprintId, onResearch, researching = false }: {
   personName: string;
   mindprintId: string;
+  onResearch: () => Promise<void>;
+  researching?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const frame = useMemo(() => aetherScrapeWidgetFrame(personName), [personName]);
   return <>
-    <button type="button" className={btnGhost} onClick={() => setOpen(true)}
+    <button type="button" className={btnGhost} disabled={researching} onClick={() => void onResearch()}
       aria-label={"Research " + personName + " with AetherScrape"}>
-      <Microscope className="h-4 w-4 shrink-0" />
-      AetherScrape Research
+      {researching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Microscope className="h-4 w-4 shrink-0" />}
+      {researching ? "Researching public sources…" : "AetherScrape Research"}
     </button>
+    <button type="button" className="text-xs text-amber underline" onClick={() => setOpen(true)}>Open external AetherScrape widget</button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="flex h-[min(95vh,850px)] w-[calc(100vw-1rem)] max-w-[1050px] flex-col overflow-hidden border border-line bg-background p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>AetherScrape Research · {personName}</DialogTitle>
           <DialogDescription>
-            This experimental research tool runs inside a restricted frame. It cannot access your Mindprint workspace or automatically import evidence.
+            The main AetherScrape Research button runs Mindprint’s integrated public research and saves attributable evidence. This optional external widget runs separately in a restricted frame and cannot automatically import evidence.
           </DialogDescription>
         </DialogHeader>
         {open && <iframe

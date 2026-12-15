@@ -16,6 +16,18 @@ const companyArticle = {
   markdown: "# Sibel Terhaar at Example Editorial\n" + summary + "\nRecent releases and interviews cover public events and published work.",
 };
 describe("broader research attribution and safety", () => {
+  it("does not let a search description establish facts absent from retrieved page text", () => {
+    const hit = {
+      url: "https://publisher.example.com/editorial/interview",
+      title: "Interview with Sibel Terhaar",
+      description: "Sibel Terhaar of Example Editorial discusses company operations.",
+      markdown: "Sibel Terhaar is interviewed about writing and editorial work. " +
+        "The story describes a series of published articles and practical projects, " +
+        "with remarks on research, professional development and public speaking.".repeat(2),
+    };
+    expect(classifyResearchHit(hit, linkedin, name, company)).toBeNull();
+  });
+
   it("does not require a third-party page to link to LinkedIn when independent name and company corroboration exists", () => {
     const doc = classifyResearchHit(companyArticle, linkedin, name, company);
     expect(doc?.attribution).toBe("name_and_company");
@@ -35,6 +47,28 @@ describe("broader research attribution and safety", () => {
     expect(saved).toContain("Police2Peace");
     expect(saved.length).toBeGreaterThan(2200);
   });
+  it("recognizes an interview URL with the full name inside a longer slug and the name in the publisher body", () => {
+    const doc = classifyResearchHit({
+      url: "https://podcast.example.com/episodes/meet-sibel-terhaar-and-her-career",
+      title: "A conversation about publishing | Podcast episode",
+      description: "Editorial guest",
+      markdown: ("Sibel Terhaar discusses her published work and professional projects. " +
+        "She describes practical challenges and lessons from authorship and speaking. ").repeat(4),
+    }, linkedin, name, "");
+    expect(doc).toMatchObject({ attribution: "name_and_url", evidenceClass: "page" });
+  });
+
+  it("does not promote an unrelated episode based only on a name in search snippets or path", () => {
+    const doc = classifyResearchHit({
+      url: "https://podcast.example.com/episodes/sibel-terhaar-story",
+      title: "A working conversation | Podcast episode",
+      description: "Sibel Terhaar, guest speaker",
+      markdown: ("The professional interview features entirely different speakers, " +
+        "and discusses unrelated projects and news. ").repeat(4),
+    }, linkedin, name, "");
+    expect(doc).toBeNull();
+  });
+
   it("recovers an exact-name author page without employer details and labels it a lower-strength URL match", () => {
     const doc = classifyResearchHit(companyArticle, linkedin, name, "");
     expect(doc?.attribution).toBe("name_and_url");
@@ -85,6 +119,26 @@ describe("broader research attribution and safety", () => {
     const result = selectResearchDocuments([companyArticle, dup, original], linkedin, name, company);
     expect(result.analyzed).toHaveLength(2);
     expect(result.checked).toBe(2);
+  });
+  it("accepts a name that appears as part of a longer URL path segment, not just an exact segment match", () => {
+    const authorPage = {
+      url: "https://publisher.example.com/authors/sibel-terhaar-phd",
+      title: "Sibel Terhaar - Author biography",
+      markdown: "Sibel Terhaar is a published author covering community initiatives and public speaking engagements. " +
+        "Recent work includes editorial pieces, interviews and ongoing contributions to regional publications.",
+    };
+    const doc = classifyResearchHit(authorPage, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
+  });
+  it("recognizes additional professional-context keywords such as staff/directory pages", () => {
+    const staffPage = {
+      url: "https://organization.example.org/staff/sibel-terhaar",
+      title: "Sibel Terhaar - Staff Directory Listing",
+      markdown: "Sibel Terhaar joined the organization to lead community initiatives and has spoken at several public events, " +
+        "contributing to multiple published pieces and ongoing editorial projects throughout the year.",
+    };
+    const doc = classifyResearchHit(staffPage, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
   });
 });
 describe("simplifySlugDerivedName", () => {

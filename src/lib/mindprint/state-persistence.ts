@@ -1,4 +1,7 @@
+import { mergeTrailNotes } from "./trail-notes";
+import { sanitizeResumeDraft } from "./resume-draft";
 import { sanitizeCouncilMemories } from "./council-memory";
+import { sanitizeGoldenReports } from "./golden-report";
 import { mergeResumeStudio, sanitizeResumeStudio } from "./resume-studio";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
@@ -21,6 +24,35 @@ function mergeById<T>(remote: T[] = [], local: T[] = []): T[] {
   return [...out.values()];
 }
 
+/** Concurrent uploads to the same person must survive normal cloud reconciliation. */
+function mergeProfileReportUploads(remote: AppState["mindprints"], local: AppState["mindprints"]) {
+  const remoteById = new Map(remote.map(person => [person.id, person]));
+  const localById = new Map(local.map(person => [person.id, person]));
+  return mergeById(remote, local).map(person => {
+    const remotePerson = remoteById.get(person.id);
+    const localPerson = localById.get(person.id);
+    if (!remotePerson || !localPerson) return person;
+    const originalReports = remotePerson.attachedGoldenReports ?? [];
+    const newerReports = localPerson.attachedGoldenReports ?? [];
+    if (!originalReports.length && !newerReports.length) return person;
+    const merged = new Map<string, typeof originalReports[number]>();
+    for (const report of [...originalReports, ...newerReports]) {
+      const prior = merged.get(report.id);
+      if (!prior || (!!report.deletedAt && !prior.deletedAt) ||
+        (Boolean(report.deletedAt) === Boolean(prior.deletedAt) &&
+        report.uploadedAt > prior.uploadedAt)) merged.set(report.id, report);
+    }
+    return {
+      ...person,
+      attachedGoldenReports: sanitizeGoldenReports([...merged.values()]),
+      goldenReportIds: [...new Set([
+        ...(remotePerson.goldenReportIds ?? []),
+        ...(localPerson.goldenReportIds ?? []),
+      ])],
+    };
+  });
+}
+
 /** Pure migration used by browser hydration; absent company fields never erase other saved work. */
 export function hydrateSavedState(value: unknown): AppState {
   const raw = value && typeof value === "object" && !Array.isArray(value) ? value as Partial<AppState> : {};
@@ -34,12 +66,23 @@ export function hydrateSavedState(value: unknown): AppState {
   saved.folders = Array.isArray(raw.folders) ? raw.folders.filter(x => typeof x === "string") : [];
   saved.settings = raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : SEED_STATE.settings;
   saved.audit = (saved.audit ?? []).filter(x => typeof x.at === "string");
+  const personIds = new Set((saved.mindprints ?? []).filter(m=>!m.demo).map(m=>m.id));
   const demoIds = new Set((saved.mindprints ?? []).filter(m => m.demo).map(m => m.id));
   const keep = <T extends { mindprintId?: string }>(xs: T[] | undefined) => (xs ?? []).filter(x => !x.mindprintId || !demoIds.has(x.mindprintId));
   return {
     ...SEED_STATE, ...saved,
     settings: { ...SEED_STATE.settings, ...saved.settings },
-    mindprints: (saved.mindprints ?? []).filter(m => !m.demo),
+    // Person-uploaded Golden Reports remain private and survive cloud hydration.
+    // Validate bounded content just as company-workspace imports are validated.
+    mindprints: (saved.mindprints ?? []).filter(m => !m.demo).map(person => ({
+      ...person,
+      resumeDraft: sanitizeResumeDraft(person.resumeDraft),
+      ...(person.attachedGoldenReports
+        ? { attachedGoldenReports: sanitizeGoldenReports(person.attachedGoldenReports)
+            .filter(report => report.matchedMindprintIds?.includes(person.id)) }
+        : {}),
+    })),
+    trailNotes: mergeTrailNotes(saved.trailNotes).filter(n=>personIds.has(n.mindprintId)),
     notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
     councilMemories: sanitizeCouncilMemories(saved.councilMemories),
     relationships: sanitizeRelationships(saved.relationships),
@@ -54,6 +97,9 @@ export function mergeSavedState(value: unknown, local: AppState): AppState {
   const next = { ...SEED_STATE, ...local, ...remote } as AppState;
   const lists = next as unknown as Record<string, unknown>;
   for (const k of LIST_KEYS) lists[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
+  next.mindprints = mergeProfileReportUploads(remote.mindprints, local.mindprints);
+  const ids = new Set(next.mindprints.map(m=>m.id));
+  next.trailNotes = mergeTrailNotes(remote.trailNotes,local.trailNotes).filter(n=>ids.has(n.mindprintId));
   next.linkedinDrafts = mergeById(remote.linkedinDrafts ?? [], local.linkedinDrafts ?? []).slice(-500);
   next.reports = mergeReports(remote.reports ?? [], local.reports ?? []);
   next.folders = [...new Set([...(remote.folders ?? []), ...(local.folders ?? [])])];

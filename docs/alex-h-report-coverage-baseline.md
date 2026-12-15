@@ -76,6 +76,15 @@ For reports produced now, include additional existing forensic casebook, decisio
 - `research-footprint.ts` + panel: every Full/Intel report explicitly shows all saved text documents, cited pages and public profile links in twelve channels with source provenance.
 - Regression fixtures test the Alex reference footprint: 23 URLs, 15 saved source texts, 35-document synthesis cap, diverse selection, and truthful classification.
 
+## November 18 coverage repair
+
+- `Quick Scan` retains a bounded first pass. `Deep Scan` and `Full Intelligence` now automatically request a second comprehensive pass across the existing 22 professional discovery lanes, instead of silently saving only the four-query preview. The initial verified sources appear immediately while the next pass runs, and the person cannot submit while research is still active.
+- The two passes merge by URL and identity, retaining full publisher text over search snippets, keeping earlier verified quotations when a later provider fails, and never merging research about a different named person.
+- Report footprint classification uses canonical URLs and known source types before generic title keywords. The word `research` alone no longer makes a page a book or publication.
+- Search previews are not counted as captured publisher texts. Validated graph references and source-linked career/education entries can appear as *cited references only*, not independently retrieved texts.
+- Missing channels must be identified as unverified. Source scarcity cannot be made up with invented biographies, posts, interview transcripts, citation counts, behavioral assumptions or unconfirmed publisher pages.
+- This repair does not retroactively acquire material for existing saved profiles. Owners must run `Auto Research · Web-wide` on affected profiles and regenerate any prior Intel report after additional verified sources are saved.
+
 ## Acceptance tests before claiming rebuilt and operational
 
 1. One existing Alex saved profile re-analysis: no fewer saved text sources or citations, stable report version history and correct substantive context.

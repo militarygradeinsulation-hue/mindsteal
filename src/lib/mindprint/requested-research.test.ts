@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-start", () => ({
-  createServerFn: () => ({ validator: (validate: (data: unknown) => unknown) => ({
+  createServerOnlyFn: (fn: unknown) => fn,
+  createServerFn: () => ({ inputValidator: (validate: (data: unknown) => unknown) => ({
     handler: (handler: (args: { data: unknown }) => unknown) =>
       async (args: { data: unknown }) => handler({ data: validate(args.data) }),
   }) }),

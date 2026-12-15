@@ -7,10 +7,11 @@ const tools = readFileSync(fileURLToPath(new URL("./report-reading-tools.tsx", i
 const profile = readFileSync(fileURLToPath(new URL("../../routes/_app.mindprints.$id.tsx", import.meta.url)), "utf8");
 
 describe("report reader controls on every report format", () => {
-  it("mounts universal tools in the shared report renderer, including inline iframe reports", () => {
+  it("mounts universal tools in the shared report renderer, including inline reports", () => {
     expect(report).toContain("<ReportReadingTools refreshKey=");
     expect(report).toContain('const [showDetailed, setShowDetailed] = useState(true)');
-    expect(profile).toContain('src={"/reports/" + encodeURIComponent(inlineReportId) + "?embedded=1"}');
+    // Inline reports render the same ReportDocument (with its reader tools) inside the dashboard.
+    expect(profile).toContain("<ReportDocument key={inlineReportId} id={inlineReportId} inline />");
   });
   it("provides full text, easy read and chart options, including nested sections", () => {
     expect(tools).toContain('"Full text"');

@@ -1,5 +1,6 @@
+import { supportedInference } from "./dossier";
 import type { AppState, EvidenceRecord, ReportVersion } from "./types";
-import { extractEvidence } from "./extract";
+import { extractEvidence, extractCommunicationSamples } from "./extract";
 import { buildModel, snapshotOf } from "./model";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 
@@ -10,7 +11,7 @@ export function regenerateReport(state: AppState, reportId: string, now: string,
   const mp = state.mindprints.find((m) => m.id === report.mindprintId);
   if (!mp) throw new Error("This report's Mindprint is missing. Restore the Mindprint before regenerating.");
   const records = new Map<string, EvidenceRecord>();
-  for (const e of [...mp.evidence, ...extractEvidence(mp.sources.filter((s) => s.observationType !== "inferred" && s.type !== "enrichment"))]) {
+  for (const e of [...mp.evidence, ...extractEvidence(mp.sources.filter((s) => s.observationType !== "inferred")), ...extractCommunicationSamples(mp)]) {
     const key = `${e.sourceId}:${e.rawExcerpt.trim()}`;
     const previous = records.get(key);
     records.set(key, previous ? { ...previous, signals: [...new Set([...previous.signals, ...e.signals])] } : e);
@@ -54,10 +55,10 @@ export const MINDSET_SECTIONS = [
 
 /** Quick Report content built only from saved dossier data. */
 export function quickReportContent(dossier: import("./dossier").Dossier | undefined) {
-  const inferences = (dossier?.inferences ?? []).filter((i) => i && i.claim).map((i) => ({
-    ...i, chain: i.chain ?? [], supporting: i.supporting ?? [], contradicting: i.contradicting ?? [],
-    probability: typeof i.probability === "number" && Number.isFinite(i.probability) ? i.probability : null,
-  }));
+  const inferences = (dossier?.inferences ?? []).flatMap(i => {
+    const qualified = supportedInference(i);
+    return qualified ? [{ ...qualified, probability: null }] : [];
+  });
   const mindset = MINDSET_SECTIONS.map(([key, label]) => ({ key, label, items: (dossier?.mindset?.[key] ?? []).filter((x) => typeof x === "string" && x.trim()) }))
     .filter((s) => s.items.length);
   return { inferences, mindset };

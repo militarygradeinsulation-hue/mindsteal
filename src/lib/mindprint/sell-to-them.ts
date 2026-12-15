@@ -1,5 +1,6 @@
 import type { AppState, CompanyGoldenReport, CompanyWorkspace, EvidenceRecord, Mindprint } from "./types";
 import type { Model } from "./model";
+import { getPersonGoldenReportLinks } from "./person-golden-reports";
 import { buildOrganizationalIntelligence } from "./organizational-intelligence";
 
 export interface SalesStrategy {
@@ -27,10 +28,7 @@ const unique = <T,>(items: T[], key: (item: T) => string) =>
   items.filter((item, index) => items.findIndex(x => key(x) === key(item)) === index);
 
 function linkedReports(mp: Mindprint, workspace?: CompanyWorkspace): CompanyGoldenReport[] {
-  if (!workspace) return [];
-  return (workspace.goldenReports ?? []).filter(r =>
-    !r.deletedAt && (r.matchedMindprintIds?.includes(mp.id) || mp.goldenReportIds?.includes(r.id))
-  );
+  return getPersonGoldenReportLinks(mp, workspace ? [workspace] : []).map(link => link.report);
 }
 
 function chooseBusinessProblem(mp: Mindprint, workspace?: CompanyWorkspace) {

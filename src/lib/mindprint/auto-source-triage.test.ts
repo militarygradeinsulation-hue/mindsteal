@@ -186,6 +186,47 @@ describe("automatic source research", () => {
     expect(result.accepted.some(doc => doc.attribution === "name_and_url" && doc.evidenceClass === "page")).toBe(true);
     expect(result.accepted.some(doc => doc.attribution === "exact_linkedin" && doc.evidenceClass === "search_excerpt")).toBe(true);
   });
+  it("recovers two independent long-form guest pages when LinkedIn is not indexed", async () => {
+    const body = ("Amy TerMarsch discussed public professional design work, client projects and team leadership during the interview. ").repeat(5);
+    const candidates: ResearchHit[] = [
+      {
+        url: "https://interviews.example.com/episodes/meeting-amy-termarsch",
+        title: "A working conversation | Podcast episode",
+        description: "Featuring Amy TerMarsch",
+      },
+      {
+        url: "https://stories.example.org/people/amy-termarsch-design-story",
+        title: "Creative work and leadership: A guest story",
+        description: "Amy TerMarsch joins the discussion",
+      },
+    ];
+    const visited: string[] = [];
+    const result = await triagePublicSources({
+      hits: candidates, linkedinUrl: linkedin, name, company: "",
+      // Distinct bodies: identical text is collapsed as mirrored content.
+      retrieve: async url => { visited.push(url); return body + " Source: " + url + "."; },
+    });
+    expect(visited).toHaveLength(2);
+    expect(result.retrieved).toBe(2);
+    expect(result.accepted).toHaveLength(2);
+    expect(result.accepted.every(doc => doc.evidenceClass === "page")).toBe(true);
+    expect(result.accepted.every(doc => doc.attribution === "name_and_url")).toBe(true);
+  });
+
+  it("does not accept two unrelated named pages from the same publisher without corroboration", async () => {
+    const body = ("Amy TerMarsch is discussed in this detailed professional podcast interview and episode. ").repeat(5);
+    const candidates: ResearchHit[] = [
+      { url: "https://podcasts.example.com/amy-termarsch-episode-one", title: "Episode one | Podcast", description: "Amy TerMarsch interview" },
+      { url: "https://podcasts.example.com/amy-termarsch-episode-two", title: "Episode two | Podcast", description: "Amy TerMarsch interview" },
+    ];
+    const result = await triagePublicSources({
+      hits: candidates, linkedinUrl: linkedin, name, company: "",
+      retrieve: async () => body,
+    });
+    expect(result.accepted).toHaveLength(0);
+    expect(result.ambiguous).toBe(2);
+  });
+
   it("keeps a same-name biography in review when exact profile identity is not corroborated", async () => {
     const bioText = ("Amy TerMarsch has described her professional design projects and work history. ").repeat(4);
     const result = await triagePublicSources({

@@ -1,3 +1,4 @@
+import { isSubstantivePassage } from "./facts-only";
 /** Additive ScrapeGraphAI-compatible evidence layer.
  *
  * This module does not crawl, call models, or replace existing research providers.
@@ -80,7 +81,7 @@ export function verifiedGraphFacts(
     const quote = normalize(candidate.quote || "");
     const url = candidate.sourceUrl || "";
     const doc = findDocument(accepted, url);
-    if (!doc || quote.length < 30 || quote.length > 600) continue;
+    if (!doc || quote.length < 30 || quote.length > 600 || !isSubstantivePassage(quote)) continue;
     // Whitespace normalisation is allowed; paraphrases and unverifiable
     // AI claims are not. The browser content is the authority here.
     if (!comparable(doc.text).includes(comparable(quote))) continue;
@@ -103,7 +104,7 @@ export function localResearchGraph(documents: readonly ResearchGraphDocument[], 
   for (const doc of docs) {
     const paragraphs = doc.text.split(/\n{2,}|(?<=[.!?])\s+(?=[A-Z])/)
       .map(normalize).filter(text => text.length >= 55 && text.length <= 600);
-    const ranked = paragraphs.map((quote, index) => ({
+    const ranked = paragraphs.filter(isSubstantivePassage).map((quote, index) => ({
       quote, index, score: (
         /\b(?:ceo|president|founder|director|engineer|operations|customers?|sales|team|company)\b/i.test(quote) ? 3 : 0
       ) + (/\b(?:led|built|designed|launched|published|developed|implemented|managed|responsible)\b/i.test(quote) ? 2 : 0)

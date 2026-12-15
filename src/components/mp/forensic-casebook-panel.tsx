@@ -14,7 +14,7 @@ const tabs = [
 ] as const;
 type Tab = typeof tabs[number]["id"];
 const fitLabel: Record<EvidenceFit, string> = {
-  distinct: "More specific", shared: "Compatible", unrelated: "No match",
+  distinct: "More specific", shared: "Compatible", unrelated: "",
 };
 const fitClass: Record<EvidenceFit, string> = {
   distinct: "border-amber/50 bg-amber/10 text-amber",
@@ -52,10 +52,14 @@ async function exportForensicManifest(mp: Mindprint, data: ReturnType<typeof bui
 
 export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
   const data = useMemo(() => buildForensicCasebook(mp, model), [mp, model]);
-  const [tab, setTab] = useState<Tab>("hypotheses");
+  const [tab, setTab] = useState<Tab>("matrix");
   const [selected, setSelected] = useState("all");
+  const supported = data.hypotheses.filter(h => h.compatible > 0);
   const rows = useMemo(() => expanded || selected === "all" ? data.matrix :
     data.matrix.filter(e => e.fits[selected] !== "unrelated"), [data.matrix, selected, expanded]);
+  const visibleTabs = tabs.filter(t => t.id === "hypotheses" ? supported.length > 0 : t.id === "matrix" ? data.matrix.length > 0 : t.id === "timeline" ? data.timeline.length > 0 : t.id === "sources" ? data.sources.length > 0 : supported.length > 0);
+  const activeTab = visibleTabs.some(t => t.id === tab) ? tab : visibleTabs[0]?.id;
+  if (!visibleTabs.length) return null;
 
   return <Panel eyebrow="Forensic research / Evidence-first" title="Forensic Casebook">
     <p className="max-w-3xl text-sm leading-6 text-fg-muted">
@@ -75,7 +79,7 @@ export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Min
         ["Unique excerpts", data.audit.uniqueExcerpts],
         ["Repeated copies", data.audit.duplicateExcerpts],
         ["Attributed outlets", data.audit.attributedOutlets],
-      ].map(([label, value]) => <div key={label} className="rounded border border-line bg-panel p-3">
+      ].filter(([, value]) => Number(value) > 0).map(([label, value]) => <div key={label} className="rounded border border-line bg-panel p-3">
         <div className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">{label}</div>
         <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
       </div>)}
@@ -86,14 +90,14 @@ export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Min
     </details>}
 
     <div className="no-print mt-5 flex flex-wrap gap-2 border-b border-line pb-3" role="tablist" aria-label="Forensic casebook sections">
-      {tabs.map(t => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-        className={"rounded border px-3 py-2 text-xs " + (tab === t.id ? "border-amber text-amber" : "border-line text-fg-muted hover:text-fg")}>{t.label}</button>)}
+      {visibleTabs.map(t => <button key={t.id} type="button" role="tab" aria-selected={activeTab === t.id} onClick={() => setTab(t.id)}
+        className={"rounded border px-3 py-2 text-xs " + (activeTab === t.id ? "border-amber text-amber" : "border-line text-fg-muted hover:text-fg")}>{t.label}</button>)}
     </div>
 
-    {(expanded || tab === "hypotheses") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Alternative hypotheses</h3>}
+    {supported.length > 0 && (expanded || activeTab === "hypotheses") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Alternative hypotheses</h3>}
       <p className="mb-4 text-xs leading-5 text-fg-muted">ACH-inspired comparison: “More specific” means the observation matches only one of these four explanation families. It does not establish a cause, calibrated probability or hidden psychological truth.</p>
       <div className="grid gap-3 md:grid-cols-2">
-        {data.hypotheses.map(h => <article key={h.id} className="rounded border border-line p-4">
+        {supported.map(h => <article key={h.id} className="rounded border border-line p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-medium text-amber">{h.label}</h3>
             <SearchCheck className="h-4 w-4 shrink-0 text-fg-muted" />
@@ -114,61 +118,32 @@ export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Min
       </div>
     </section>}
 
-    {(expanded || tab === "matrix") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Complete source-to-hypothesis matrix</h3>}
+    {data.matrix.length > 0 && (expanded || activeTab === "matrix") && <section role="tabpanel" className="mt-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-fg-muted">Each row represents a deduplicated cited excerpt, not a verified decision.</p>
-        {!expanded && <select aria-label="Filter hypothesis" className="max-w-full rounded border border-line bg-panel px-3 py-2 text-xs" value={selected}
-          onChange={e => setSelected(e.target.value)}>
-          <option value="all">All evidence</option>
-          {data.hypotheses.map(h => <option key={h.id} value={h.id}>{h.label}</option>)}
+        <h3 className="text-lg font-medium">Evidence and professional context</h3>
+        {!expanded && supported.length > 0 && <select aria-label="Filter evidence by theme" className="max-w-full rounded border border-line bg-panel px-3 py-2 text-xs" value={selected} onChange={e => setSelected(e.target.value)}>
+          <option value="all">All findings</option>
+          {supported.map(h => <option key={h.id} value={h.id}>{h.label}</option>)}
         </select>}
       </div>
-      <div className="space-y-3 md:hidden" aria-label="Evidence matrix mobile cards">
-        {(expanded ? rows : rows.slice(0, 40)).map((row, index) => <article key={row.id} className="min-w-0 overflow-hidden rounded-lg border border-line bg-panel-2 p-4">
-          <div className="flex min-w-0 items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-amber">Evidence {index + 1}</p>
-              <h4 className="mt-1 break-words text-sm font-semibold leading-6">{row.source}</h4>
-              <p className="mt-1 break-words text-xs leading-5 text-fg-muted">{row.date} · {row.outlet}</p>
+      <p className="mb-3 text-xs text-fg-muted">Original cited passages and relevant professional themes. A theme match is not proof of an actual decision or personal trait.</p>
+      <div className="space-y-3" aria-label="Evidence findings">
+        {rows.map(row => {
+          const themes = supported.filter(h => row.fits[h.id] === "distinct" || row.fits[h.id] === "shared");
+          return <article key={row.id} className="min-w-0 rounded border border-line bg-panel-2 p-3 sm:p-4">
+            <h4 className="text-sm font-semibold text-amber">{row.context}</h4>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">“{row.excerpt}”</p>
+            {themes.length > 0 && <div className="mt-3 flex flex-wrap gap-2" aria-label="Relevant themes">{themes.map(h => <span key={h.id} className={"rounded border px-2 py-1 text-xs " + fitClass[row.fits[h.id]]}>{h.label} · {fitLabel[row.fits[h.id]]}</span>)}</div>}
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
+              {row.url ? <a href={row.url} target="_blank" rel="noreferrer noopener" className="break-all text-amber underline">{row.source}</a> : <span>{row.source}</span>}
+              {row.date && <span>{row.date}</span>}
             </div>
-          </div>
-          <details className="mt-3 min-w-0 rounded-md border border-line bg-black/20 p-3">
-            <summary className="cursor-pointer text-xs font-semibold text-amber">Read cited excerpt</summary>
-            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-fg-muted">“{row.excerpt}”</p>
-          </details>
-          <div className="mt-4 space-y-2" aria-label="Hypothesis comparison">
-            {data.hypotheses.map(h => <div key={h.id} className="flex min-w-0 items-center justify-between gap-3 border-b border-line/70 py-2 last:border-b-0">
-              <span className="min-w-0 flex-1 break-words text-xs leading-5 text-fg-muted">{h.label}</span>
-              <span className={"shrink-0 rounded border px-2 py-1 text-[10px] font-medium " + fitClass[row.fits[h.id]]}>{fitLabel[row.fits[h.id]]}</span>
-            </div>)}
-          </div>
-        </article>)}
+          </article>;
+        })}
       </div>
-      <div className="hidden min-w-0 overflow-x-auto rounded border border-line md:block">
-
-        <table className="w-full min-w-[760px] table-fixed text-left text-xs">
-          <thead className="border-b border-line bg-panel text-fg-muted"><tr>
-            <th className="w-[32%] break-words p-3 font-medium">Source / excerpt</th>
-            {data.hypotheses.map(h => <th key={h.id} className="break-words p-3 font-medium">{h.label}</th>)}
-          </tr></thead>
-          <tbody>{(expanded ? rows : rows.slice(0, 40)).map(row => <tr key={row.id} className="border-b border-line align-top">
-            <td className="min-w-0 break-words p-3">
-              <details><summary className="cursor-pointer font-medium">{row.source}</summary>
-                <p className="mt-2 whitespace-pre-wrap break-words text-fg-muted">“{row.excerpt}”</p>
-                <p className="mt-2 font-mono text-[10px] text-fg-dim">{row.date} · {row.outlet}</p>
-              </details>
-            </td>
-            {data.hypotheses.map(h => <td key={h.id} className="break-words p-2">
-              <span className={"inline-flex rounded border px-2 py-1 text-[10px] " + fitClass[row.fits[h.id]]}>{fitLabel[row.fits[h.id]]}</span>
-            </td>)}
-          </tr>)}</tbody>
-        </table>
-      </div>
-      {!rows.length && <p className="p-4 text-xs text-fg-muted">No evidence matches this hypothesis. An empty cell does not disprove it.</p>}
-      {!expanded && rows.length > 40 && <p className="mt-2 text-xs text-fg-muted">Displaying 40 of {rows.length} evidence rows for readability.</p>}
     </section>}
 
-    {(expanded || tab === "timeline") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Chronology and source events</h3>}
+    {data.timeline.length > 0 && (expanded || activeTab === "timeline") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Chronology and source events</h3>}
       <p className="mb-4 text-xs text-fg-muted">A reconstruction of available publication dates and saved snapshots, not verified dates for the events discussed.</p>
       <ol className="space-y-3">
         {data.timeline.map(event => <li key={event.id} className="flex gap-3 border-l-2 border-amber/50 pl-4">
@@ -183,7 +158,7 @@ export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Min
       {!data.timeline.length && <p className="text-sm text-fg-muted">No valid dated sources or snapshots yet.</p>}
     </section>}
 
-    {(expanded || tab === "sources") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Source integrity audit</h3>}
+    {data.sources.length > 0 && (expanded || activeTab === "sources") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Source integrity audit</h3>}
       <p className="mb-3 text-xs text-fg-muted">Source URL, date, authorship and content integrity are separate checks. A public URL does not itself establish that the subject wrote the material.</p>
       <div className="space-y-3">{data.sources.map(s => <article key={s.id} className="rounded border border-line p-3">
         <div className="flex flex-wrap justify-between gap-2">
@@ -201,7 +176,7 @@ export function ForensicCasebookPanel({ mp, model, expanded = false }: { mp: Min
       {!data.sources.length && <p className="text-sm text-fg-muted">No saved sources in this Mindprint.</p>}
     </section>}
 
-    {(expanded || tab === "questions") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Further investigative questions</h3>}
+    {supported.length > 0 && (expanded || activeTab === "questions") && <section role="tabpanel" className="mt-4">{expanded && <h3 className="mb-3 text-lg font-medium">Further investigative questions</h3>}
       <div className="mb-3 flex items-center gap-2 text-sm"><ClipboardList className="h-4 w-4 text-amber" /> Questions designed to distinguish alternative explanations</div>
       <ol className="list-decimal space-y-3 pl-5 text-sm leading-6">{data.nextQuestions.map(q => <li key={q}>{q}</li>)}</ol>
       <p className="mt-4 text-xs text-fg-muted">Review answers voluntarily supplied by the subject and update the case file. Never mistake an unanswered question for an admission.</p>

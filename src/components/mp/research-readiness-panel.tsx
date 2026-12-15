@@ -10,8 +10,11 @@ export function ResearchReadinessPanel({ mp, compact = false }: { mp: Mindprint;
         <span className="text-fg-dim">{quality.traceableEvidence} cited signals · {quality.categories} evidence categories</span>
       </div>
       <p className="mt-2 text-fg-muted">
-        {quality.substantiveSources} distinct readable sources / {quality.totalSources} saved records · {quality.sourceDomains} publisher domains · {quality.independentDomains} independently retrieved publisher domains
+        {quality.substantiveSources} distinct full-text sources / {quality.totalSources} saved records · {quality.sourceDomains} full-text publisher domains · {quality.independentDomains} independently retrieved publisher domains
       </p>
+      {quality.searchPreviews > 0 && <p className="mt-1 text-[#deb180]">
+        {quality.searchPreviews} search preview(s) are identity references only, not retrieved pages or behavioral evidence.
+      </p>}
       {quality.grade !== "ready" && <p className="mt-1 text-[#deb180]">
         {quality.grade === "limited" ? "Limited-source report: do not treat unsupported conclusions as established." :
           "Research is developing; professional claims must remain tied to the underlying text."}

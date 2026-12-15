@@ -7,6 +7,8 @@ const label = { saved_text: "Captured text", cited_page: "Cited page", profile_l
  * analysis. Linked profiles and indexed pages cannot inflate signal totals. */
 export function ResearchFootprintPanel({ mp }: { mp: Mindprint }) {
   const data = mindprintResearchFootprint(mp);
+  const verifiedChannels = data.channels.filter(channel => channel.savedTexts > 0).length;
+  const missingChannels = data.channels.length - verifiedChannels;
   return <section aria-label="Research source footprint" className="ms-report-section border border-[#74533d] p-4 sm:p-6">
     <div className="eyebrow text-amber">Research pathways / Source provenance</div>
     <h2 className="mt-2 font-display text-2xl text-white">Where this intelligence comes from</h2>
@@ -18,20 +20,26 @@ export function ResearchFootprintPanel({ mp }: { mp: Mindprint }) {
       {([
         ["Captured texts",data.savedTexts],
         ["Substantive texts",data.substantive],
-        ["Cited pages",data.citedPages],
+        ["Additional cited references",data.citedPages],
         ["Independently retrieved domains",data.independentDomains],
       ] as const).map(([title,value])=><div key={title} className="border border-[#674a38] p-3">
         <div className="font-mono text-2xl text-[#dca578]">{value}</div>
         <div className="mt-1 font-mono text-[10px] uppercase tracking-wide text-fg-muted">{title}</div>
       </div>)}
     </div>
+    <div className="mt-3 border-l-2 border-[#b88355] pl-3 text-xs leading-5 text-fg-muted">
+      <strong className="text-white">{verifiedChannels} publishing {verifiedChannels === 1 ? "pathway" : "pathways"} with captured source text.</strong>
+      {data.substantive < 3 && <p className="no-print mt-2 text-[#dca578]">
+        Run Auto Research · Web-wide on the profile, then regenerate the report, to add more channels.
+      </p>}
+    </div>
     <div className="mt-4 grid gap-2 md:grid-cols-2">
-      {data.channels.map(group => {
+      {data.channels.filter(group => group.count > 0).map(group => {
         const selected = data.records.filter(x=>x.channel===group.name);
         return <details key={group.name} className="min-w-0 border border-[#674a38] bg-black/20 p-3">
           <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-2 text-sm">
             <span className="font-medium text-white">{group.name}</span>
-            <span className="font-mono text-xs text-[#dca578]">{group.savedTexts} texts / {group.count} links</span>
+            <span className="font-mono text-xs text-[#dca578]">{group.savedTexts + " captured" + (group.count - group.savedTexts ? " · " + (group.count - group.savedTexts) + " refs" : "")}</span>
           </summary>
           <div className="mt-2 space-y-2">
             {selected.length ? selected.map((item,i)=><div key={item.url+"|"+item.state+"|"+i}
@@ -42,14 +50,14 @@ export function ResearchFootprintPanel({ mp }: { mp: Mindprint }) {
                 {item.evidenceCount > 0 && <span className="font-mono text-[10px] text-white/65">{item.evidenceCount} evidence</span>}
               </div>
               <a href={item.url} target="_blank" rel="noreferrer noopener" className="mt-1 block break-all text-[#dca578] underline hover:text-white">{item.title || item.url}</a>
-            </div>) : <p className="text-xs text-fg-dim">No captured or cited links in this saved report. Search coverage is not proof of publication.</p>}
+            </div>) : <p className="text-xs text-fg-dim">No identity-matched captured source or cited reference is saved in this channel. This does not prove no public information exists.</p>}
           </div>
         </details>;
       })}
     </div>
     <p className="mt-3 text-xs text-fg-dim">
       {data.profileLinks} profile or platform link(s) are references only.
-      Verified identity matching and citation checks are performed separately;
+      Additional cited references exclude pages already stored as captured text. Verified identity matching and citation checks are performed separately;
       this display does not assert that all linked pages were downloaded or that two publishers are independent.
     </p>
   </section>;

@@ -57,7 +57,10 @@ describe("Thinking style / Why / Source focused reports", () => {
   });
   it("does not present inferred records as observed quotations", () => {
     const mp = person([source("a", textA)], [evidence("guess", "a", textA, ["think.analytical"], "inferred")]);
-    expect(thinkingStyleFindings(mp, buildModel(mp))).toEqual([]);
+    // The saved source itself can still support an observed finding; the inferred record never does.
+    const rows = thinkingStyleFindings(mp, buildModel(mp));
+    expect(rows.every(row => row.provenance === "observed" && row.sourceUrl === "https://example.com/interview/a")).toBe(true);
+    expect(rows.some(row => row.id.includes("guess"))).toBe(false);
   });
   it("makes the focused report the default while keeping extended material opt-in", () => {
     const scan = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");

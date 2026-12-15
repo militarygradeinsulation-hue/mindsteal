@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { researchScanPreflight, withResearchScanCors } from "@/lib/mindprint/public-scan-cors";
 import {
-  publicScan, startCheckout, handleStripeWebhook,
+  publicScan, publicBrainRegistration, startCheckout, handleStripeWebhook,
   purchaseStatus, getPaidReport, publicCheckoutConfiguration, failure,
 } from "@/lib/mindprint/public-funnel.server";
 
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/api/public/mindprint")({
       POST: async ({ request }) => {
         const action = new URL(request.url).searchParams.get("action");
         if (action === "scan") return withResearchScanCors(request, await publicScan(request));
+        if (action === "brain-registration") return publicBrainRegistration(request);
         if (action === "checkout") return startCheckout(request);
         if (action === "webhook") return handleStripeWebhook(request);
         return failure("Route not found.", 404);

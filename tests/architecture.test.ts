@@ -11,7 +11,8 @@ test('legacy profiles recover thinking and decision signals from saved source te
   const m = buildModel(profile({ sources: [source] }));
   assert.ok(m.thinking.find((x) => x.key === 'think.analytical')?.claim.evidence.length);
   assert.ok(m.decisionFlow.some((x) => x.step === 'Pilot'));
-  assert.ok(m.decisionTraits.find((x) => x.label === 'Implementation concern')?.claim.evidence.length);
+  // Decision traits need two independent sources; one interview cannot establish one.
+  assert.ok(!m.decisionTraits.some((x) => x.label === 'Implementation concern'));
 });
 test('rebuilding does not double count or mutate stored evidence', () => {
   const evidence = extractEvidence([source]);
@@ -22,12 +23,14 @@ test('rebuilding does not double count or mutate stored evidence', () => {
 });
 test('dossier-only scans expose cited styles without promoting interpretations to observations', () => {
   const trait = { label: 'Compares alternatives', explanation: 'Weighs tradeoffs before choosing.', confidence: 70, evidence: [{ text: 'I compare alternatives before choosing.', sourceUrl: 'https://example.com/interview' }] };
-  const mp = profile();
+  // Citations count only when the quote is in a saved, identity-bound source.
+  const mp = profile({ sources: [{ id: 'interview', type: 'article', name: 'Interview', url: 'https://example.com/interview', text: 'In the interview she said: I compare alternatives before choosing.', date: '2026-10-20', observationType: 'observed', reliability: 0.8 }] });
   mp.dossier = { psychology: { workingStyle: [trait], decisionStyle: [trait, { ...trait, evidence: [] }, { ...trait, evidence: [{ text: 'Unusable citation', sourceUrl: 'javascript:alert(1)' }] }] } } as Mindprint['dossier'];
   const m = buildModel(mp);
   assert.equal(m.thinkingInsights.length, 1);
   assert.equal(m.decisionInsights.length, 1);
-  assert.equal(m.evidenceCount, 0);
+  // Dossier interpretations add no observed evidence records.
+  assert.equal(m.evidenceCount, buildModel({ ...mp, dossier: undefined }).evidenceCount);
 });
 test('empty profiles never invent decision ratings or thinking claims', () => {
   const m = buildModel(profile());

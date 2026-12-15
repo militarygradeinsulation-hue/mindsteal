@@ -382,6 +382,48 @@ export type Database = {
         }
         Relationships: []
       }
+      mindprint_research_cache: {
+        Row: {
+          cache_key: string
+          changed_at: string
+          checked_at: string
+          content_hash: string
+          expires_at: string
+          first_seen_at: string
+          kind: string
+          owner_id: string
+          payload: Json
+          provider: string
+          source_url: string | null
+        }
+        Insert: {
+          cache_key: string
+          changed_at?: string
+          checked_at?: string
+          content_hash: string
+          expires_at: string
+          first_seen_at?: string
+          kind: string
+          owner_id: string
+          payload: Json
+          provider?: string
+          source_url?: string | null
+        }
+        Update: {
+          cache_key?: string
+          changed_at?: string
+          checked_at?: string
+          content_hash?: string
+          expires_at?: string
+          first_seen_at?: string
+          kind?: string
+          owner_id?: string
+          payload?: Json
+          provider?: string
+          source_url?: string | null
+        }
+        Relationships: []
+      }
       mindprint_vault: {
         Row: {
           id: string

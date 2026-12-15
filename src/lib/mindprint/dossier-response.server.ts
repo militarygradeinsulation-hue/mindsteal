@@ -98,6 +98,7 @@ export function normalizeDossierResponse(payload: unknown, sourceCount: number) 
       basis: ["direct", "triangulated", "extrapolated"].includes(text(item.basis)) ? text(item.basis) : "extrapolated",
       reasoning: text(item.reasoning), chain: texts(item.chain), supporting: citations(item.supporting),
       contradicting: citations(item.contradicting), wouldChangeIf: text(item.wouldChangeIf),
+      prediction: text(item.prediction), individuation: number(item.individuation, 50),
     })),
     mindset: { coreBeliefs: texts(mindset.coreBeliefs), mentalModels: texts(mindset.mentalModels), valuesHierarchy: texts(mindset.valuesHierarchy),
       vocabulary: texts(mindset.vocabulary), communicationRules: texts(mindset.communicationRules), decisionHeuristics: texts(mindset.decisionHeuristics),

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Firecrawl-transport cases switch the free reader off (the removed
 // PUBLIC_READER_FIRST flag used to do this); reader-first cases switch it on.
 const readerMode = vi.hoisted(() => ({ off: true }));
+const directMode = vi.hoisted(() => ({ page: null as null | { title: string; text: string } }));
+vi.mock("./aetheris-internal-reader.server", () => ({ readWithAetherisInternal: vi.fn(async () => directMode.page) }));
 vi.mock("./public-reader.server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./public-reader.server")>();
   return { ...actual, publicReaderEligible: (url: string) => !readerMode.off && actual.publicReaderEligible(url) };
@@ -27,15 +29,40 @@ const authorization = (init?: RequestInit) => new Headers(init?.headers).get("Au
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY"]) vi.stubEnv(name, "");
+  for (const name of ["FIRECRAWL_API_KEY", "FIRECRAWL_API_KEY_1", "FIRECRAWL_API_KEY_2", "firecrawl3", "SCRAPEDO_API_KEY", "LOVABLE_API_KEY", "PERPLEXITY_API_KEY", "AC_CRAWL_BASE_URL", "AC_API_KEY"]) vi.stubEnv(name, "");
   // Historical Firecrawl transport cases test only Firecrawl behavior.
   // Dedicated free-reader-first tests below verify production's default.
   readerMode.off = true;
+  directMode.page = null;
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unexpected provider request"); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("shared public research provider", () => {
+  it("uses the first-party Aetheris reader in production with no crawler server or paid key", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    directMode.page = { title: "Jane Example interview", text: markdown };
+    const state = createPublicResearchProviderState();
+    const result = await retrievePublicResearchPage(publicUrl, state);
+    expect(result?.markdown).toContain("Example University");
+    expect(publicResearchProviderSummary(state).diagnostics).toMatchObject([
+      { provider: "aetheris_internal", outcome: "success", operation: "scrape" },
+    ]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("falls through from the built-in reader to Firecrawl when a direct page is blocked", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const endpoints: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      endpoints.push(endpoint); return page();
+    }));
+    const result = await retrievePublicResearchPage(publicUrl, createPublicResearchProviderState());
+    expect(result?.markdown).toContain("Example University");
+    expect(endpoints).toEqual(["https://api.firecrawl.dev/v2/scrape"]);
+  });
+
   it("uses the free page reader before any Firecrawl credit for accessible public articles", async () => {
     readerMode.off = false;
     vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
@@ -51,6 +78,60 @@ describe("shared public research provider", () => {
     expect(publicResearchProviderSummary(state)).toMatchObject({
       attempted: 1, succeeded: 1, diagnostics: [{ provider: "public_reader", operation: "scrape", outcome: "success" }],
     });
+  });
+
+  it("uses Aetheris Crawl after the free reader fails, without spending Firecrawl credits", async () => {
+    readerMode.off = false;
+    vi.stubEnv("AC_CRAWL_BASE_URL", "https://crawl.aetheris.example");
+    vi.stubEnv("AC_API_KEY", "self-hosted-secret");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string, init?: RequestInit) => {
+      requested.push(endpoint);
+      if (endpoint.startsWith("https://r.jina.ai/"))
+        return new Response("Read error", { status: 503 });
+      expect(endpoint).toBe("https://crawl.aetheris.example/v1/scrape");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer self-hosted-secret");
+      return json({ success: true, data: { markdown, metadata: { title: "Jane Example bio", statusCode: 200 } } });
+    }));
+    const state = createPublicResearchProviderState();
+    const result = await retrievePublicResearchPage(publicUrl, state);
+    expect(result?.markdown).toContain("Example University");
+    expect(requested).toEqual(["https://r.jina.ai/" + publicUrl, "https://crawl.aetheris.example/v1/scrape"]);
+    expect(publicResearchProviderSummary(state).diagnostics.map(d => d.provider))
+      .toEqual(["public_reader", "aetheris_crawl"]);
+    expect(JSON.stringify(publicResearchProviderSummary(state))).not.toContain("self-hosted-secret");
+  });
+
+  it("falls back from failed Aetheris Crawl to Firecrawl without suppressing the page", async () => {
+    readerMode.off = false;
+    vi.stubEnv("AC_CRAWL_BASE_URL", "https://crawl.aetheris.example");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const endpoints: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => {
+      endpoints.push(endpoint);
+      if (endpoint.startsWith("https://r.jina.ai/")) return new Response("Not found", { status: 404 });
+      if (endpoint.includes("crawl.aetheris.example")) return new Response("Unavailable", { status: 502 });
+      return page();
+    }));
+    const state = createPublicResearchProviderState();
+    expect(await retrievePublicResearchText(publicUrl, state)).toContain("Example University");
+    expect(endpoints).toEqual([
+      "https://r.jina.ai/" + publicUrl, "https://crawl.aetheris.example/v1/scrape",
+      "https://api.firecrawl.dev/v2/scrape",
+    ]);
+    expect(publicResearchProviderSummary(state).diagnostics.map(d => d.provider))
+      .toEqual(["public_reader", "aetheris_crawl", "firecrawl"]);
+  });
+
+  it("never sends a LinkedIn URL to Aetheris Crawl even when enabled", async () => {
+    readerMode.off = false;
+    vi.stubEnv("AC_CRAWL_BASE_URL", "https://crawl.aetheris.example");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const endpoints: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (endpoint: string) => { endpoints.push(endpoint); return page(); }));
+    await retrievePublicResearchPage(profileUrl, createPublicResearchProviderState());
+    expect(endpoints).toEqual(["https://api.firecrawl.dev/v2/scrape"]);
   });
 
   it("uses Firecrawl only when the free public reader fails", async () => {
@@ -187,6 +268,37 @@ describe("shared public research provider", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("uses Perplexity even for full-depth discovery and never bundles paid page scraping", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("LOVABLE_API_KEY", "gateway-test");
+    const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
+      expect(endpoint).toContain("perplexity");
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toBeUndefined();
+      return json({ results: [{ url: publicUrl, title: "Jane Example biography", snippet: "Public biography" }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const results = await searchPublicResearch("Jane Example", createPublicResearchProviderState({ fullText: true }), 5, true);
+    expect(results[0]?.url).toBe(publicUrl);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("shares one quick-pass scrape allowance across parallel requests and deduplicates identical URLs", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
+    const fetchMock = vi.fn(async () => page());
+    vi.stubGlobal("fetch", fetchMock);
+    const state = createPublicResearchProviderState({ quick: true });
+    const results = await Promise.all([
+      retrievePublicResearchPage(profileUrl, state),
+      retrievePublicResearchPage(profileUrl, state),
+      retrievePublicResearchPage("https://www.linkedin.com/in/another-example", state),
+    ]);
+    expect(results[0]).not.toBeNull();
+    expect(results[1]).toEqual(results[0]);
+    expect(results[2]).toBeNull();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("caps parallel Firecrawl searches even without Perplexity configured", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     const fetchMock = vi.fn(async (endpoint: string, init?: RequestInit) => {
@@ -199,8 +311,8 @@ describe("shared public research provider", () => {
     const queries = Array.from({ length: MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN + 10 },
       (_, index) => searchPublicResearch("Jane Example " + index, state, 5, true));
     const results = await Promise.all(queries);
-    expect(fetchMock).toHaveBeenCalledTimes(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN);
-    expect(results.filter(hits => hits.length > 0)).toHaveLength(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN);
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN - 1);
+    expect(results.filter(hits => hits.length > 0)).toHaveLength(MAX_FIRECRAWL_SEARCH_REQUESTS_PER_SCAN - 1);
     expect(publicResearchSearchAvailable(state)).toBe(false);
   });
 
@@ -447,14 +559,14 @@ describe("shared public research provider", () => {
     expect(publicResearchProviderSummary(state).succeeded).toBe(0);
   });
 
-  it("falls back on malformed personal responses and keeps source validation in the managed path", async () => {
+  it("does not spend on another key after a malformed page response", async () => {
     vi.stubEnv("FIRECRAWL_API_KEY", "personal-test-secret");
     vi.stubEnv("FIRECRAWL_API_KEY_1", "managed-test-secret");
     vi.stubGlobal("fetch", vi.fn(async (_endpoint: string, init?: RequestInit) => authorization(init) === "Bearer personal-test-secret"
       ? new Response("not JSON") : page()));
     const state = createPublicResearchProviderState();
-    expect(await retrievePublicResearchPage(profileUrl, state)).not.toBeNull();
-    expect(publicResearchProviderSummary(state)).toMatchObject({ attempted: 2, succeeded: 1, failures: { invalid_response: 1 } });
+    expect(await retrievePublicResearchPage(profileUrl, state)).toBeNull();
+    expect(publicResearchProviderSummary(state)).toMatchObject({ attempted: 1, succeeded: 0, failures: { invalid_response: 1 } });
   });
 
   it("rejects ineligible targets before any retrieval and does not treat an AI-only key as scraping", async () => {
@@ -542,7 +654,7 @@ describe("Perplexity-only scanner regression", () => {
     expect(JSON.stringify(publicResearchProviderSummary(state))).not.toContain("paid-firecrawl-test");
   });
 
-  it.each([429, 500])("falls back to Firecrawl search when Perplexity returns HTTP %s", async status => {
+  it.each([400, 403, 404, 429, 500])("falls back to Firecrawl search when Perplexity returns HTTP %s", async status => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
     vi.stubEnv("firecrawl3", "firecrawl-fallback-test");
@@ -569,6 +681,26 @@ describe("Perplexity-only scanner regression", () => {
     ]);
   });
 
+  it("uses one alternate-index search on explicit zero-evidence recovery even when Perplexity is healthy", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
+    vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      requests.push(url);
+      expect(JSON.parse(String(init?.body)).scrapeOptions).toBeUndefined();
+      return url.includes("perplexity")
+        ? json({ results: [{ url: profileUrl, title: "Jane Example" }] })
+        : json({ data: { web: [{ url: publicUrl, title: "Jane Example interview" }] } });
+    }));
+    const state = createPublicResearchProviderState();
+    await searchPublicResearch("Jane Example", state, 6, false);
+    const result = await searchPublicResearch("Jane Example interview -site:linkedin.com", state, 6, false, true);
+    expect(result[0]?.url).toBe(publicUrl);
+    expect(requests.filter(url => url.includes("firecrawl.dev"))).toHaveLength(1);
+    expect(requests.filter(url => url.includes("perplexity"))).toHaveLength(1);
+  });
+
   it("keeps a healthy empty Perplexity search free of paid Firecrawl fallbacks", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
@@ -583,7 +715,7 @@ describe("Perplexity-only scanner regression", () => {
     expect(publicResearchSearchAvailable(state)).toBe(true);
   });
 
-  it("hard-caps Firecrawl search fallback to ten requests per scan even with concurrent lanes", async () => {
+  it("hard-caps Firecrawl search fallback to four requests per scan even with concurrent lanes", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "lovable-test");
     vi.stubEnv("PERPLEXITY_API_KEY", "perplexity-test");
     vi.stubEnv("firecrawl3", "firecrawl-test");
@@ -597,7 +729,7 @@ describe("Perplexity-only scanner regression", () => {
     await searchPublicResearch("Jane Example", state, 6, false);
     await Promise.all(Array.from({ length: 18 }, (_, i) =>
       searchPublicResearch("Jane Example history " + i, state, 6, false)));
-    expect(requests.filter(x => x.startsWith("https://api.firecrawl.dev/v2/search"))).toHaveLength(10);
+    expect(requests.filter(x => x.startsWith("https://api.firecrawl.dev/v2/search"))).toHaveLength(4);
     expect(requests.filter(x => x.includes("perplexity"))).toHaveLength(1);
     expect(publicResearchSearchAvailable(state)).toBe(false);
   });
@@ -614,8 +746,9 @@ describe("Perplexity-only scanner regression", () => {
 });
 
 describe("tandem page-read cascade", () => {
-  it("falls back to Scrape.do when the free reader and Firecrawl cannot read a public page", async () => {
+  it("uses Scrape.do before Firecrawl when the free reader cannot read a public page", async () => {
     vi.stubEnv("SCRAPEDO_API_KEY", "scrapedo-test");
+    vi.stubEnv("FIRECRAWL_API_KEY", "paid-test-key");
     readerMode.off = false;
     const body = "<html><head><title>Meet Jane Example</title></head><body><p>" + "Jane Example leads local publishing and partnerships across the region. ".repeat(8) + "</p></body></html>";
     const fetchMock = vi.fn(async (url: string) => String(url).startsWith("https://api.scrape.do/")
@@ -626,5 +759,6 @@ describe("tandem page-read cascade", () => {
     expect(page?.title).toBe("Meet Jane Example");
     expect(page?.markdown).toContain("Jane Example leads local publishing");
     expect(state.diagnostics.at(-1)).toMatchObject({ provider: "scrapedo", outcome: "success" });
+    expect(fetchMock.mock.calls.every(([url]) => !url.includes("api.firecrawl.dev"))).toBe(true);
   });
 });

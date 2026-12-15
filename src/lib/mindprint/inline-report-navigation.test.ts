@@ -14,8 +14,8 @@ describe("Person dashboard report preview", () => {
   });
 
   it("offers a contained viewer and explicit full-page expansion", () => {
-    expect(profile).toContain('<iframe key={inlineReportId}');
-    expect(profile).toContain('"?embedded=1"');
+    expect(profile).toContain('<ReportDocument key={inlineReportId} id={inlineReportId} inline />');
+    expect(profile).not.toContain('<iframe key={inlineReportId}');
     expect(profile).toContain('Expand report');
     expect(profile).toContain('Close preview');
     expect(profile).toContain('to="/reports/$id" params={{ id: inlineReportId }}');
@@ -24,5 +24,6 @@ describe("Person dashboard report preview", () => {
   it("hides standalone toolbar only for embedded reports", () => {
     expect(report).toContain('get("embedded") === "1"');
     expect(report).toContain('embedded && "hidden"');
+    expect(report).toContain('inline = false');
   });
 });

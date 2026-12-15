@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {NAV.filter(n => n.to !== "/campaigns" || isOwner).map((n) => {
         const active = path === n.to || path.startsWith(n.to + "/");
         return (
-          <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px] transition-colors", active ? "border-white bg-white text-black" : "text-fg-muted hover:border-white hover:bg-panel-2 hover:text-white")}>
+          <Link key={n.to} to={n.to} aria-current={active?"page":undefined} className={cn("flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px] transition-colors", active ? "border-white bg-white text-black" : "text-fg-muted hover:border-white hover:bg-panel-2 hover:text-white")}>
             <n.icon className="h-4 w-4" strokeWidth={1.5} />{n.label}
           </Link>
         );
@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <ExplainProvider>
-      <div className="min-h-screen bg-background">
+      <div className="mp-shell min-h-screen bg-background">
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/70 bg-black lg:flex no-print">
           <div className="px-6 py-5"><Logo /></div>
           <div className="ms-stencil-rule mx-6 mb-4" />
@@ -108,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
             <ReportViewBell />
-            <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 sm:ml-2">Council</span></Link>
+            <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 hidden sm:inline sm:ml-2">Council</span></Link>
             {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}
             <Link to="/scan" className="ms-action ms-action-primary ml-auto hidden px-3 py-1.5 md:inline-flex">New Mindprint</Link>
           </header>
