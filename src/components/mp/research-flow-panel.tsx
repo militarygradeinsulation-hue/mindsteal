@@ -27,12 +27,12 @@ function parts(x:number,y:number,z:number){
 }
 const shell=(x:number,y:number,z:number)=>Math.min(...parts(x,y,z));
 function seededRandom(a:number){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-/** Original mockup's 2,400-point shell, surface normals and fold shading.
+/** Original mockup's particle shell (5,200 points), surface normals and fold shading.
  * Decorative particles never represent a number of documents or people. */
 export function particles(){
   const rand=seededRandom(11),e=.002;
   const points:{from:Point;to:Point;normal:Point;groove:number;delay:number;lane:number}[]=[];
-  for(let i=0;i<7200&&points.length<2400;i++){
+  for(let i=0;i<15600&&points.length<5200;i++){
     let x=-1.15+2.2*rand(),y=-1+1.85*rand(),z=-.85+1.7*rand();
     for(let j=0;j<5;j++){
       const d=shell(x,y,z);if(Math.abs(d)<.0015)break;
@@ -46,7 +46,7 @@ export function particles(){
     const wx=x+.08*Math.sin(9*y+5*az),wy=y+.08*Math.sin(8*x+6*az);
     const groove=part===1?Math.sin(48*y+6*x):part===2?-.2:Math.sin(30*wx+5*Math.sin(7*wy+2*az)+3*Math.sin(11*wy-4*wx));
     const a=rand()*Math.PI*2,b=rand()*2-1,r=2.6+rand()*.5;
-    points.push({from:{x:Math.cos(a)*Math.sqrt(1-b*b)*r,y:b*r,z:Math.sin(a)*Math.sqrt(1-b*b)*r},to:{x:x*1.65,y:y*1.65,z:z*1.65},normal:{x:dx/l,y:dy/l,z:dz/l},groove,delay:rand()*.22,lane:Math.floor(rand()*23)});
+    points.push({from:{x:Math.cos(a)*Math.sqrt(1-b*b)*r,y:b*r,z:Math.sin(a)*Math.sqrt(1-b*b)*r},to:{x:x*1.5,y:y*1.5,z:z*1.5},normal:{x:dx/l,y:dy/l,z:dz/l},groove,delay:rand()*.22,lane:Math.floor(rand()*23)});
   }
   return points;
 }
@@ -57,6 +57,7 @@ type Props={flow:ResearchFlow;embedded?:boolean;selectedSourceKey?:string;onInsp
 
 export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,immersive=false,onExit,embedded=false,selectedSourceKey,onInspectSource,sourceCounts,onShowGraph}:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
+  const bloomCanvas=useRef<HTMLCanvasElement|null>(null);
   const [full,setFull]=useState(false);
   const [size,setSize]=useState({width:620,height:315});
   const [camera,setCamera]=useState(DEFAULT_CAMERA);
@@ -113,19 +114,19 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
     for(let ring=0;ring<3;ring++){
       const r=(2.05-ring*.2)*(1-.30*lock)+.25*morph,tilt=.25+ring*.85;
       const ringPoint=(a:number,rad:number)=>({x:Math.cos(a)*rad,y:Math.sin(a)*rad*Math.cos(tilt),z:Math.sin(a)*rad*Math.sin(tilt)});
-      ctx.beginPath();ctx.strokeStyle=lock>.55?"#ffb300":"#36dcff";ctx.lineWidth=ring===0?1.5:.8;ctx.globalAlpha=(.66-ring*.14)*(1-.75*morph);
+      ctx.beginPath();ctx.strokeStyle=lock>.55?"#ffb300":"#36dcff";ctx.lineWidth=ring===0?1.5:.8;ctx.globalAlpha=(.66-ring*.14)*(1-morph);
       for(let j=0;j<=96;j++){const q=p(ringPoint(j*Math.PI/48,r));j?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)}
       ctx.stroke();ctx.beginPath();
       for(let j=0;j<72;j++){const a=j*Math.PI/36;line(ringPoint(a,r),ringPoint(a,r+(j%6===0?.1:.04)))}
-      ctx.globalAlpha=.33*(1-.7*morph);ctx.stroke();
+      ctx.globalAlpha=.33*(1-morph);ctx.stroke();
     }
     // The streams have one anchor per actual source, not one per imaginary provider.
     const shown=flow.sources.slice(0,23);
     shown.forEach((source,i)=>{
       const y=1-2*(i+.5)/shown.length,a=i*2.39996,r=Math.sqrt(1-y*y),q=p({x:Math.cos(a)*r*2.48,y:y*2.05,z:Math.sin(a)*r*2.48});
       const chosen=!!source.sourceKey&&source.sourceKey===selectedSourceKey;
-      ctx.globalAlpha=chosen?.95:(.4+q.perspective*.12)*(1-.55*morph);ctx.strokeStyle=chosen?"#ffbc65":"#36dcff";ctx.lineWidth=chosen?2:1;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke();
-      ctx.fillStyle=chosen?"#ffcf83":"#bff4ff";ctx.fillRect(q.x-2,q.y-2,4,4);
+      ctx.globalAlpha=chosen?.95:(.4+q.perspective*.12)*(1-morph);ctx.strokeStyle=chosen?"#ffbc65":"#36dcff";ctx.lineWidth=chosen?2:1;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke();
+      if(chosen||morph<.98){ctx.fillStyle=chosen?"#ffcf83":"#bff4ff";ctx.fillRect(q.x-2,q.y-2,4,4)}
       if(!embedded&&w>=590&&i<10&&morph<.7){ctx.font="9px ui-monospace,monospace";ctx.fillStyle="#8cdaeb";ctx.globalAlpha=.85;ctx.fillText(short(source.label.toUpperCase(),24),Math.max(8,Math.min(w-145,q.x+7)),Math.max(70,Math.min(h-76,q.y-7)))}
     });
     ctx.globalCompositeOperation="lighter";
@@ -135,12 +136,23 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
       const a=dot.from,b=dot.to,rad=1-.73*u;
       const q=p({x:a.x*rad*(1-m)+b.x*m,y:a.y*rad*(1-m)+b.y*m,z:a.z*rad*(1-m)+b.z*m});
       const face=dot.normal.y*sp+(-dot.normal.x*sy+dot.normal.z*cy)*cp;
-      const rim=Math.pow(1-Math.abs(face),2)*.58;
-      const surface=Math.min(1,(.2+.8*Math.max(0,face))*(dot.groove>.15?1:.4)+rim);
-      ctx.globalAlpha=(q.depth<0?.55:1)*(morph>.15?(.18+.82*surface):collecting?.60:.36+.25*u);
-      ctx.fillStyle=m>.65?(dot.groove>.15?"#bff4ff":face>.2?"#36dcff":"#1f8fb0"):lock>.65?"#ffd69a":"#36dcff";
-      const r=Math.max(.7,(m>.65?1.9:1.25)*q.perspective);
+      // Rim light traces the silhouette; ridges and grooves carry the folds.
+      const rim=Math.pow(1-Math.abs(face),3);
+      const ridge=dot.groove>.15;
+      const surface=face<-.05?.06+rim*.45:Math.min(1,(.22+.78*Math.max(0,face))*(ridge?1:.3)+rim*.85);
+      ctx.globalAlpha=morph>.15?surface:(q.depth<0?.55:1)*(collecting?.60:.36+.25*u);
+      ctx.fillStyle=m>.65?(rim>.55||dot.groove>.7?"#bff4ff":ridge?"#36dcff":"#1f8fb0"):lock>.65?"#ffd69a":"#36dcff";
+      const r=Math.max(.7,(m>.65?(.9+1.0*Math.max(0,face)):1.25)*q.perspective*1.15);
       ctx.fillRect(q.x-r/2,q.y-r/2,r,r);
+    }
+    // Soft bloom: a quarter-size copy of the frame, blurred and added back.
+    const bloom=bloomCanvas.current??(bloomCanvas.current=document.createElement("canvas"));
+    const bw=Math.max(1,Math.round(cv.width/4)),bh=Math.max(1,Math.round(cv.height/4));
+    if(bloom.width!==bw||bloom.height!==bh){bloom.width=bw;bloom.height=bh}
+    const bctx=bloom.getContext("2d");
+    if(bctx&&typeof ctx.filter==="string"){
+      bctx.globalCompositeOperation="copy";bctx.drawImage(cv,0,0,bw,bh);
+      ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=.55;ctx.filter="blur("+Math.round(5*dpr)+"px)";ctx.drawImage(bloom,0,0,cv.width,cv.height);ctx.restore();
     }
     ctx.globalCompositeOperation="source-over";
     if(morph<.85){

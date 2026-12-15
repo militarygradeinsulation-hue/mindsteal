@@ -882,3 +882,13 @@
 .lt-rehearsal-gates{display:flex;gap:4px;flex:none;padding:6px;background:#071623;overflow-x:auto}.lt-rehearsal-gates button{flex:1 0 110px;max-width:200px;display:block;text-align:left;font-size:10px;line-height:1.35}.lt-rehearsal-gates small{display:block;font:10px var(--mono);color:#ffba63;margin-bottom:3px}
 .lt-terrain-scene{min-height:380px}
 @media(max-width:850px){.lt-timeline{flex:none;min-height:0;padding:7px}.lt-time-cards{max-height:200px}.lt-time-scroll{height:157px;min-height:157px}.lt-time-world{height:150px}.lt-time-cards button{padding:7px}.lt-terrain-scene{height:clamp(420px,57svh,560px)}.lt-modes button{font-size:11px;padding-inline:4px}.lt-modes small{display:none}}
+
+.lt-sensitive {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 179, 0, 0.55);
+  background: rgba(255, 179, 0, 0.1);
+  color: #ffd9a0;
+  font-size: 12px;
+  line-height: 1.45;
+}

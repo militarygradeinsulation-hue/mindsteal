@@ -28,6 +28,7 @@ import {
 import {
   blankNote,
   validTrailDate,
+  sensitiveTopics,
   type TrailNote,
 } from "@/lib/mindprint/trail-notes";
 import { TrailScene } from "./trail-scene";
@@ -888,6 +889,7 @@ function NoteEditor({
     );
   };
   const invalidDate = draft.date && !validTrailDate(draft.date);
+  const flagged = sensitiveTopics(draft);
   return (
     <Dialog.Root
       open
@@ -908,7 +910,8 @@ function NoteEditor({
           </div>
           <Dialog.Description>
             Private to this workspace. Use details the person has agreed to
-            share. Leave gaps blank.
+            share. Leave gaps blank. Keep health, family, beliefs, legal and
+            money matters out of notes about other people.
           </Dialog.Description>
           <form
             onSubmit={(e) => {
@@ -1037,6 +1040,13 @@ function NoteEditor({
                   The person explicitly described this connection.
                 </label>
               </>
+            )}
+            {flagged.length > 0 && (
+              <p className="lt-sensitive" role="status">
+                This note mentions {flagged.join(", ")}. It stays in your vault
+                and is left out of I Model exports unless the export describes
+                you. Remove it if the person did not ask you to keep it.
+              </p>
             )}
             <div className="lt-row">
               <button
