@@ -21,6 +21,7 @@ export function preserveServerViews(incoming: ReportShare[], remote: ReportShare
     return !authoritative ? share : {
       ...share,
       purpose: authoritative.purpose,
+      brainGrant: authoritative.brainGrant,
       viewCount: authoritative.viewCount ?? share.viewCount,
       lastViewedAt: authoritative.lastViewedAt ?? share.lastViewedAt,
       viewedReadAt: authoritative.viewedReadAt ?? share.viewedReadAt,
