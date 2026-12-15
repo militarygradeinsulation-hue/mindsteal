@@ -1,3 +1,4 @@
+import { ThinkingBrain3D } from "./thinking-brain-3d";
 import { useMemo, useRef, useState } from "react";
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
@@ -27,6 +28,8 @@ const groups: { id: ThinkingLayer; name: string }[] = [
 export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindprint; model: Model; expanded?: boolean }) {
   const neural = useMemo(() => buildNeuralPathData(mp, model), [mp, model]);
   const [showContext, setShowContext] = useState(true);
+  // The labeled map stays the default; the 3D brain is an optional second view.
+  const [view, setView] = useState<"map" | "brain3d">("map");
   const result = useMemo(() => {
     const base = neural.evidence;
     const context = Object.entries(neural.linked).flatMap(([a, links]) => links.filter(l => l.kind === "same_source" && a.localeCompare(l.id) < 0).map(l => ({ id: l.edgeId, a, b: l.id, kind: "theme" as const })));
@@ -62,14 +65,22 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
         <button type="button" className="inline-flex items-center gap-2 rounded border border-line px-3 py-2 text-xs hover:text-amber" onClick={() => canvas.current?.fit()}><ScanSearch className="h-4 w-4" /> Fit graph</button>
       </div>
     </div>
-    <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={showContext} onChange={e => setShowContext(e.target.checked)} /> Show contextual paths</label>
+    <div className="mb-3 flex flex-wrap items-center gap-3 text-xs">
+      <div className="inline-flex rounded border border-line" role="group" aria-label="Thinking graph view">
+        <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")} className={"px-3 py-1.5 " + (view === "map" ? "text-amber" : "text-fg-muted")}>Labeled map</button>
+        <button type="button" aria-pressed={view === "brain3d"} onClick={() => setView("brain3d")} className={"border-l border-line px-3 py-1.5 " + (view === "brain3d" ? "text-amber" : "text-fg-muted")}>3D brain</button>
+      </div>
+      {view === "map" && <label className="flex items-center gap-2"><input type="checkbox" checked={showContext} onChange={e => setShowContext(e.target.checked)} /> Show contextual paths</label>}
+    </div>
     <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter thinking domains">
       <button type="button" onClick={() => setLayer("all")} aria-pressed={layer === "all"} className={"rounded border px-3 py-1.5 text-xs " + (layer === "all" ? "border-amber text-amber" : "border-line text-fg-muted")}>All patterns</button>
       {groups.filter(x => Object.values(result.details).some(d => d.layer === x.id)).map(x => <button key={x.id} type="button" onClick={() => setLayer(x.id)} aria-pressed={layer === x.id} className={"rounded border px-3 py-1.5 text-xs " + (layer === x.id ? "border-amber text-amber" : "border-line text-fg-muted")}>{x.name}</button>)}
     </div>
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
+    <div className="grid min-w-0 gap-4">
       <div className="ms-report-graph min-w-0">
+        {view === "brain3d" ? <ThinkingBrain3D mp={mp} model={model} /> : <>
         <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={openNode} handle={canvas} showAllLabels nodeWeights={nodeWeights} edgeWeights={edgeWeights} onSelectEdge={id => { const edge = result.graph.edges.find(e => e.id === id); if (!edge) return; openNode(edge.a === root ? edge.b : edge.a); setActivePath(id); }} />
+        </>}
         <div className="ms-report-graph-print-index" aria-label="Full thinking graph node labels">
           {result.graph.nodes.filter(n => n.id !== root).map(n => <div key={n.id}>
             <span className="min-w-0">{result.details[n.id]?.label ?? n.label}</span>
