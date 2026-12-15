@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, Compass, Search } from "lucide-react";
 import { Panel, btnGhost, btnPrimary, inputCls } from "./kit";
 import { WORKSPACE_INTENTS, ACTION_LABELS, resolveWorkspaceIntent, workspaceContext, intentPassages,
@@ -40,16 +40,23 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
   const [suggestions, setSuggestions] = useState<WorkspaceIntent[]>([]);
   const [restricted, setRestricted] = useState(false);
   const [session, setSession] = useState(emptyTaskSession);
+  const sessionRef = useRef(session);
   const [loaded, setLoaded] = useState(false);
   const [notice, setNotice] = useState("");
   const context = useMemo(() => workspaceContext(mp), [mp]);
   const definition = WORKSPACE_INTENTS.find(x => x.id === selected);
   const passages = useMemo(() => selected ? intentPassages(context.findings, selected, submitted) : null, [context.findings, selected, submitted]);
   const metrics = outcomeSummary(session.metrics);
-  const dispatch = (event: TaskEvent) => setSession(s => transitionTask(s, event));
+  const dispatch = (event: TaskEvent) => {
+    const next = transitionTask(sessionRef.current, event);
+    sessionRef.current = next;
+    setSession(next);
+    // Persist before a route action can unmount this component.
+    try { sessionStorage.setItem(storageKey(mp.id), JSON.stringify({ session: next, intent: selected })); } catch { /* optional */ }
+  };
   useEffect(() => {
     const saved = readSession(mp.id);
-    setSession(saved.session); setSelected(saved.intent); setLoaded(true);
+    sessionRef.current = saved.session; setSession(saved.session); setSelected(saved.intent); setLoaded(true);
   }, [mp.id]);
   useEffect(() => {
     if (!loaded) return;
@@ -62,6 +69,7 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
   function select(intent: WorkspaceIntent) {
     if (!session.active) dispatch({ type: "start" });
     else if (selected && selected !== intent) dispatch({ type: "revise" });
+    if (restricted) { setSubmitted(""); setObjective(""); }
     setSelected(intent); setRestricted(false); setSuggestions([]); setNotice("");
   }
   function submit() {
@@ -72,7 +80,7 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
     else if (text !== submitted) dispatch({ type: "revise" });
     setSubmitted(text); setNotice("");
     if (result.kind === "restricted") {
-      setSelected(null); setSuggestions([]); setRestricted(true); return;
+      setSubmitted(""); setSelected(null); setSuggestions([]); setRestricted(true); return;
     }
     setRestricted(false);
     if (result.kind === "matched") { setSelected(result.intent); setSuggestions(result.alternatives); }
@@ -97,6 +105,7 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
 
   return <Panel id="aetheris-intent-workspace" className="no-print mb-5" eyebrow="Aetheris adaptive intelligence · Saved evidence" title={<span className="flex items-center gap-2"><Compass className="size-4 text-amber" /> What do you want to accomplish?</span>}>
     <p className="text-sm leading-6 text-fg-muted">Describe your outcome or select a starting point. Mindprint arranges the relevant evidence, questions and existing tools. No new search or AI request starts automatically.</p>
+    {mp.demo && <p className="mt-2 text-xs text-amber">Demo profile · synthetic records only.</p>}
     <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={e => { e.preventDefault(); submit(); }}>
       <label className="sr-only" htmlFor={"objective-" + mp.id}>Describe your objective</label>
       <input id={"objective-" + mp.id} className={inputCls + " min-w-0 flex-1"} value={objective} maxLength={500} onChange={e => setObjective(e.target.value)} placeholder="e.g. Prepare for a meeting about project delivery" />
@@ -143,7 +152,7 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
         {["meeting", "business"].includes(definition.id) && <section className="rounded border border-line p-3">
           <h4 className="text-sm font-medium">Linked business context</h4>
           <p className="mt-1 text-xs text-fg-muted">Linked Golden Reports are separate business context, not proof of an individual's actions or responsibility.</p>
-          {linkedReports.length ? <ul className="mt-2 space-y-3">{linkedReports.slice(0, 3).map(({ report }) => <li key={report.id} className="border-l border-line-strong pl-3"><span className="block text-sm font-medium">{report.title || report.fileName}</span>{report.executiveSummary && <p className="mt-1 text-xs text-fg-muted">{report.executiveSummary.slice(0, 300)}</p>}<p className="text-xs text-fg-muted">{report.findings.length} recorded business findings</p></li>)}</ul> : <p className="mt-2 text-sm text-fg-muted">No linked business report.</p>}
+          {linkedReports.length ? <ul className="mt-2 space-y-3">{linkedReports.slice(0, 3).map(({ report }) => <li key={report.id} className="border-l border-line-strong pl-3"><span className="block text-sm font-medium">{report.title || report.fileName}</span>{report.executiveSummary && <p className="mt-1 text-xs text-fg-muted">{report.executiveSummary.slice(0, 300)}</p>}<p className="text-xs text-fg-muted">{report.findings?.length ?? 0} recorded business findings</p></li>)}</ul> : <p className="mt-2 text-sm text-fg-muted">No linked business report.</p>}
         </section>}
       </div>
       <div className="rounded border border-line p-3">
