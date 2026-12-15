@@ -12,6 +12,7 @@ import { normalizeLinkedIn } from "@/lib/mindprint/public-report";
 import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { PersonAssistant, type PersonConversationRequest } from "@/components/mp/person-assistant";
 import { IntentWorkspace } from "@/components/mp/intent-workspace";
+import { IntelligenceView } from "@/components/mp/intelligence-view";
 import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
@@ -295,6 +296,7 @@ function Profile() {
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <IntelligenceView key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} onAction={executeIntentAction} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>

@@ -50,3 +50,14 @@ This phase is a deterministic adaptive interface, not an autonomous agent platfo
 - The user can refine the topic and exclude or restore passages in the current workspace. The original profile, sources and report readiness remain unchanged. Exclusions and refined topic are ephemeral, not persisted in the task counters.
 - The local document workflow now has four actual stages: collect, qualify, reason, assemble. It includes objective-specific gaps, selected account comparisons and proposed verification questions. Changed review inputs invalidate the previous draft.
 - Recommendations use registered actions; no auto-execution or new provider usage. New research remains explicitly confirmed, and proposed questions require user sending. This version uses lexical routing and explicit comparison rules, not a general-purpose semantic reasoning model or cross-application agent network.
+
+
+## Phase 4 — Intelligence View reference
+- Dedicated private profile action opens a full-screen scene with eight independent layers: career and education, communication, decisions and reasons, projects and execution, professional affiliations, linked business context, source documents and investigation.
+- Scene cards use saved record counts and exact saved-capture links, not estimated confidence or inferred personal relationships. A bounded, deterministic layout shows up to eight interactive records per page; D3 controls pan and zoom without continuously rebuilding the scene.
+- The inspector displays captured excerpts or documented background fields, source attribution, dated metadata, related records from the same saved capture and competing recorded accounts. Company reports are explicitly linked and separate from evidence about individuals. Review prompts are not findings.
+- Timeline filters use saved source dates, upload dates and source-verified period start years; these are not asserted event timestamps or proof a role was active. Undated items remain separate and optional.
+- Registered local commands select layers, search saved records, filter by year, inspect a selected record's source, fit the camera, or open existing meeting and conversation tools. This is deterministic natural-language navigation, not new model-driven scene generation.
+- Saved views are browser-tab scoped by profile and store only layer selections, focus and date controls. Raw commands, record text and source excerpts are not persisted by the view.
+- No new provider, paid lookup, background job, location tracking, cross-profile discovery or public sharing is introduced. The initial implementation is a two-dimensional evidence workbench, not a live surveillance system or 3D simulation.
+- CI verifies source scope, geometry, timeline and command parsing, plus actual Chromium desktop/mobile interactions and visual artifacts.
