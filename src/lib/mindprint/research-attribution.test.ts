@@ -120,6 +120,26 @@ describe("broader research attribution and safety", () => {
     expect(result.analyzed).toHaveLength(2);
     expect(result.checked).toBe(2);
   });
+  it("accepts a name that appears as part of a longer URL path segment, not just an exact segment match", () => {
+    const authorPage = {
+      url: "https://publisher.example.com/authors/sibel-terhaar-phd",
+      title: "Sibel Terhaar - Author biography",
+      markdown: "Sibel Terhaar is a published author covering community initiatives and public speaking engagements. " +
+        "Recent work includes editorial pieces, interviews and ongoing contributions to regional publications.",
+    };
+    const doc = classifyResearchHit(authorPage, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
+  });
+  it("recognizes additional professional-context keywords such as staff/directory pages", () => {
+    const staffPage = {
+      url: "https://organization.example.org/staff/sibel-terhaar",
+      title: "Sibel Terhaar - Staff Directory Listing",
+      markdown: "Sibel Terhaar joined the organization to lead community initiatives and has spoken at several public events, " +
+        "contributing to multiple published pieces and ongoing editorial projects throughout the year.",
+    };
+    const doc = classifyResearchHit(staffPage, linkedin, name, "");
+    expect(doc?.attribution).toBe("name_and_url");
+  });
 });
 describe("simplifySlugDerivedName", () => {
   it("drops a bare middle initial that ordinary prose never includes", () => {

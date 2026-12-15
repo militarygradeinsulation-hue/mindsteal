@@ -157,7 +157,7 @@ export function classifyResearchHit(
     // Body text must mention the full name at its opening, even when the
     // podcast episode's SEO title does not. The title/URL alone is not enough.
     (phrase(title, name) || phrase(text.slice(0, 2600), name)) &&
-    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader|guest|episode|story/i.test(title + " " + url) &&
+    /author|writer|speaker|interview|editor|article|profile|about|team|book|podcast|bio|founder|leader|guest|episode|story|staff|people|faculty|contributor|press|news|speakers?/i.test(title + " " + url) &&
     text.length >= 170
   ) {
     attribution = "name_and_url"; score = 60;

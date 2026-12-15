@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MindPrint · Neural view</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#ffffff; --paper:#000000;
+  --ink-70:rgba(255,255,255,.7); --ink-45:rgba(255,255,255,.45);
+  --ink-20:rgba(255,255,255,.2); --ink-10:rgba(255,255,255,.1);
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --stencil:'Big Shoulders Stencil Display','Arial Narrow',Impact,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--paper);color:var(--ink);font-family:var(--mono);overflow:hidden;-webkit-font-smoothing:antialiased}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--ink-20);cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+.mp{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr) auto;height:100%;gap:0 16px;padding:12px 16px}
+.bar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:12px}
+.bar .zoom{display:flex;gap:6px;margin-right:8px}
+.bar .zoom button{height:34px;min-width:38px;padding:0 10px;font-size:12px}
+.bar .zoom button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto}
+.chips::-webkit-scrollbar{display:none}
+.chip{height:34px;padding:0 12px;font-size:12px;white-space:nowrap;color:var(--ink-70)}
+.chip[aria-pressed="true"]{color:var(--paper);background:var(--ink);border-color:var(--ink)}
+
+.stage{position:relative;border:1px solid var(--ink-20);overflow:hidden;touch-action:none;min-height:0}
+.stage canvas{display:block;width:100%;height:100%;cursor:grab}
+.stage.dragging canvas{cursor:grabbing}
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1.3px);background-size:5px 5px}
+.reg{position:absolute;width:18px;height:18px;pointer-events:none;border-color:var(--ink-45);border-style:solid;border-width:0}
+.reg.tl{top:10px;left:10px;border-top-width:1px;border-left-width:1px}
+.reg.tr{top:10px;right:10px;border-top-width:1px;border-right-width:1px}
+.reg.bl{bottom:10px;left:10px;border-bottom-width:1px;border-left-width:1px}
+.reg.br{bottom:10px;right:10px;border-bottom-width:1px;border-right-width:1px}
+.labels{position:absolute;inset:0;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;font-size:11px;letter-spacing:.02em;white-space:nowrap;padding:2px 5px;
+  text-shadow:0 0 3px #000,0 0 6px #000;transform-origin:0 0;will-change:transform,opacity;transition:background .15s,color .15s}
+.lbl.sel{background:var(--ink);color:var(--paper);text-shadow:none;font-weight:600}
+.lbl.core{font-family:var(--stencil);font-size:18px;font-weight:900;letter-spacing:.06em}
+.hint{position:absolute;left:14px;bottom:12px;font-size:11px;color:var(--ink-45);pointer-events:none}
+
+.panel{grid-row:2/4;grid-column:2;border:1px solid var(--ink-20);overflow:auto;padding:20px 20px 28px;background:var(--paper)}
+.panel .handle{display:none}
+.kind{font-size:11px;color:var(--ink-45);margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.kind i{display:inline-block;width:8px;height:8px;border:1px solid var(--ink)}
+.title{font-family:var(--stencil);font-weight:900;font-size:34px;line-height:.95;letter-spacing:.02em;text-transform:uppercase;margin-bottom:16px;max-width:16ch}
+.body{font-size:13px;line-height:1.65;color:var(--ink-70);max-width:60ch}
+.sec{margin-top:22px}
+.sec h3{font-size:11px;font-weight:600;color:var(--ink);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--ink-20)}
+.conf{display:flex;gap:3px;margin-top:4px}
+.conf span{flex:1;height:10px;border:1px solid var(--ink-45)}
+.conf span.on{background:var(--ink);border-color:var(--ink)}
+.conf-l{font-size:11px;color:var(--ink-45);margin-top:6px}
+.ev{list-style:none;display:grid;gap:12px}
+.ev li{border-left:2px solid var(--ink);padding-left:10px;font-size:12.5px;line-height:1.55;color:var(--ink-70)}
+.ev cite{display:block;font-style:normal;color:var(--ink-45);font-size:11px;margin-top:4px}
+.qs{list-style:none;display:grid;gap:8px}
+.qs li{font-size:12.5px;line-height:1.55;color:var(--ink-70);padding-left:16px;position:relative}
+.qs li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;border:1px solid var(--ink)}
+.links{display:flex;flex-wrap:wrap;gap:6px}
+.links button{font-size:11.5px;padding:6px 9px;color:var(--ink-70)}
+.links button:hover{color:var(--paper);background:var(--ink)}
+.back{margin-top:24px;font-size:12px;padding:8px 12px}
+.foot{grid-column:1;padding-top:10px;font-size:11px;color:var(--ink-45)}
+
+@media (max-width:820px){
+  .mp{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;padding:10px}
+  .panel{position:fixed;left:0;right:0;bottom:0;grid-row:auto;grid-column:auto;max-height:62vh;z-index:5;
+    border-width:1px 0 0;padding:0 18px calc(24px + env(safe-area-inset-bottom,0px));
+    transform:translateY(calc(100% - 56px));transition:transform .28s ease}
+  .panel.open{transform:none}
+  .panel .handle{display:flex;align-items:center;justify-content:space-between;width:calc(100% + 36px);margin:0 -18px 14px;
+    height:56px;padding:0 18px;border:0;border-bottom:1px solid var(--ink-20);position:sticky;top:0;background:var(--paper);font-size:12px}
+  .panel .handle b{font-weight:600}
+  .title{font-size:28px}
+  .foot{padding-bottom:64px}
+  .lbl{font-size:10px}
+}
+@media (prefers-reduced-motion:reduce){.panel{transition:none}}
+</style>
+</head>
+<body>
+<div class="mp" id="mp">
+  <div class="bar">
+    <div class="zoom">
+      <button id="zin" aria-label="Zoom in">+</button>
+      <button id="zout" aria-label="Zoom out">−</button>
+      <button id="fit">Fit</button>
+      <button id="spin" aria-pressed="true">Spin</button>
+    </div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Filter patterns"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="labels" id="labels"></div>
+    <i class="reg tl"></i><i class="reg tr"></i><i class="reg bl"></i><i class="reg br"></i>
+    <div class="hint" id="hint">Drag to rotate · pinch or scroll to zoom</div>
+  </div>
+
+  <aside class="panel" id="panel" aria-live="polite">
+    <button class="handle" id="handle"><b id="handleTitle">Thinking core</b><span id="handleState">Open</span></button>
+    <div id="panelBody"></div>
+  </aside>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<!-- Replace this JSON with the subject's MindPrint data, or call MindPrint.load(data) / postMessage it in. -->
+<script type="application/json" id="mindprint-data">
+{
+  "core": {
+    "label": "Thinking Core",
+    "overview": "Strongest observed themes: decision speed, operational execution, and expanding access to ownership. These clues may explain part of the person’s professional operating style, but are not a verified account of their private identity. Select each node for the evidence, then test competing explanations.",
+    "questions": ["Ask what makes collaboration effective and how they handle a missed commitment."]
+  },
+  "nodes": [
+    {"id":"own","label":"Ownership and accountability","category":"drivers","region":"frontal","confidence":0.78,"summary":"Frames outcomes in terms of who owns them. Tends to take responsibility publicly and expects the same from others.","evidence":[{"quote":"Describes past roles by what they were accountable for rather than titles held.","source":"Sample · Profile summary"}],"questions":["Who owns the result when a project slips?"]},
+    {"id":"speed","label":"Decision speed: likely speed-oriented","category":"decisions","region":"prefrontal","confidence":0.84,"summary":"Moves from problem to plan quickly and prefers to adjust in motion over waiting for full information.","evidence":[{"quote":"Repeatedly emphasizes acting before conditions are perfect.","source":"Sample · Post history"},{"quote":"Talks about shipping first versions in days.","source":"Sample · Interview notes"}],"questions":["What would make them slow down a decision?"]},
+    {"id":"systems","label":"Systems-oriented thinking","category":"think","region":"parietal","confidence":0.8,"summary":"Looks for the underlying process behind symptoms. Explains problems as chains of cause and effect.","evidence":[{"quote":"Describes fixes as rebuilding a process, not patching an incident.","source":"Sample · Case write-up"}],"questions":["Which system did they last redesign, and why?"]},
+    {"id":"reframe","label":"Reframes entrenched problems","category":"think","region":"prefrontal","confidence":0.66,"summary":"Challenges the accepted framing of long-standing issues before proposing solutions.","evidence":[{"quote":"Opens with “the real problem isn’t what you think.”","source":"Sample · Talk transcript"}],"questions":["Which assumption do they challenge most often?"]},
+    {"id":"control","label":"Lack of control as a stressor","category":"friction","region":"limbic","confidence":0.58,"summary":"Friction shows up when outcomes depend on people or processes they cannot influence.","evidence":[{"quote":"Most negative language clusters around delays caused by others.","source":"Sample · Sentiment pass"}],"questions":["How do they respond when a dependency stalls?"]},
+    {"id":"ops","label":"Operational focus","category":"think","region":"motor","confidence":0.74,"summary":"Grounds abstract ideas in how work actually gets done day to day.","evidence":[{"quote":"Examples are drawn from floor-level operations, not strategy decks.","source":"Sample · Profile summary"}],"questions":["Where do they spend the first hour of the day?"]},
+    {"id":"info","label":"Information transparency","category":"trust","region":"temporal","confidence":0.69,"summary":"Trust builds through open access to numbers and context. Withheld information reads as a warning sign.","evidence":[{"quote":"Praises teams that share dashboards openly.","source":"Sample · Recommendation text"}],"questions":["What information do they expect without asking?"]},
+    {"id":"exec","label":"Operational execution","category":"events","region":"motor","confidence":0.82,"summary":"Track record of delivering on concrete operational changes with measurable results.","evidence":[{"quote":"Lists launches with dates and outcomes attached.","source":"Sample · Work history"}],"questions":["Which delivery are they proudest of?"]},
+    {"id":"riskapp","label":"Risk appetite","category":"decisions","region":"insula","confidence":0.63,"summary":"Comfortable taking bounded risks when the downside is understood and recoverable.","evidence":[{"quote":"Has started ventures while holding other commitments.","source":"Sample · Work history"}],"questions":["What risk did they decline, and why?"]},
+    {"id":"detail","label":"Detail-oriented review","category":"think","region":"occipital","confidence":0.6,"summary":"Notices small inconsistencies and treats them as signals of bigger issues.","evidence":[{"quote":"Points out specific errors in public examples they critique.","source":"Sample · Post history"}],"questions":["Which details do they check personally?"]},
+    {"id":"riskpos","label":"Risk posture: calculated","category":"decisions","region":"cingulate","confidence":0.57,"summary":"Weighs exposure against control. More cautious with reputation than with money.","evidence":[{"quote":"Separates ventures into distinct entities.","source":"Sample · Public filings"}],"questions":["What is a risk they would never take?"]},
+    {"id":"concept","label":"Conceptual framing","category":"think","region":"frontal","confidence":0.65,"summary":"Names ideas and builds frameworks around them to make them repeatable.","evidence":[{"quote":"Coins branded terms for methods.","source":"Sample · Website copy"}],"questions":["Which framework do they reuse most?"]},
+    {"id":"fin","label":"Financial independence","category":"drivers","region":"limbic","confidence":0.55,"summary":"Values control over income and pace more than stability alone.","evidence":[{"quote":"Describes self-directed work as a goal, not a fallback.","source":"Sample · Interview notes"}],"questions":["What does enough look like to them?"]},
+    {"id":"success","label":"Success measured by outcomes","category":"drivers","region":"parietal","confidence":0.71,"summary":"Measures success in results delivered rather than effort or activity.","evidence":[{"quote":"Uses numbers to describe wins.","source":"Sample · Case write-up"}],"questions":["Which metric do they watch weekly?"]},
+    {"id":"access","label":"Expanding access to ownership","category":"hypotheses","region":"temporal","confidence":0.5,"summary":"May be motivated by helping others own businesses or equity, not just their own.","evidence":[{"quote":"Advocates for partner and connector models.","source":"Sample · Post history"}],"questions":["Who do they most want to bring along?"]},
+    {"id":"priorities","label":"Likely priorities","category":"hypotheses","region":"cerebellum","confidence":0.48,"summary":"Probable current priorities based on recent activity: growth, systems, and independence.","evidence":[{"quote":"Recent activity concentrates on building and launching tools.","source":"Sample · Activity scan"}],"questions":["What would they drop if forced to pick one?"]},
+    {"id":"autonomy","label":"Autonomy versus structure","category":"hypotheses","region":"brainstem","confidence":0.52,"summary":"Wants freedom in how work is done, with clear structure around what is expected.","evidence":[{"quote":"Prefers defined outcomes with open methods.","source":"Sample · Interview notes"}],"questions":["When does structure help them rather than slow them?"]}
+  ],
+  "links": [
+    ["own","speed"],["own","control"],["own","exec"],["own","access"],["speed","systems"],["speed","ops"],
+    ["speed","exec"],["speed","riskapp"],["speed","detail"],["speed","reframe"],["systems","ops"],["systems","info"],
+    ["systems","detail"],["systems","riskpos"],["systems","concept"],["control","exec"],["control","riskapp"],["control","success"],
+    ["control","fin"],["ops","info"],["ops","exec"],["ops","detail"],["ops","concept"],["info","riskpos"],
+    ["info","detail"],["exec","detail"],["exec","riskpos"],["riskapp","concept"],["riskapp","riskpos"],["detail","riskpos"],
+    ["concept","fin"],["concept","riskpos"],["fin","success"],["success","priorities"],["success","autonomy"],["access","fin"]
+  ]
+}
+if(window.parent!==window) window.parent.postMessage({type:"mindprint:ready"},window.location.origin);
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+const CATS = {
+  all:"All patterns", think:"How they think", decisions:"Decisions", trust:"Trust",
+  drivers:"Expressed drivers", friction:"Workplace friction", hypotheses:"Deeper hypotheses", events:"Work events"
+};
+const REGION_NAMES = {
+  prefrontal:"Prefrontal", frontal:"Frontal lobe", motor:"Motor strip", parietal:"Parietal lobe",
+  occipital:"Occipital lobe", temporal:"Temporal lobe", insula:"Insula", limbic:"Limbic system",
+  cingulate:"Cingulate", cerebellum:"Cerebellum", brainstem:"Brainstem"
+};
+// Region anchors in brain space (x = right hemisphere positive)
+const REGIONS = {
+  prefrontal:[0.28,0.24,0.95], frontal:[0.34,0.55,0.5], motor:[0.36,0.66,0.02], parietal:[0.34,0.55,-0.5],
+  occipital:[0.28,0.22,-0.98], temporal:[0.6,-0.22,0.3], insula:[0.42,0.05,0.15], limbic:[0.16,-0.08,-0.05],
+  cingulate:[0.07,0.38,0.05], cerebellum:[0.3,-0.5,-0.85], brainstem:[0,-0.92,-0.45]
+};
+const CORE_POS = new THREE.Vector3(0,0.12,0.05);
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+function hash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967295}
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- renderer ---------- */
+const stage = $("#stage"), labelsEl = $("#labels");
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setClearColor(0x000000,1);
+stage.insertBefore(renderer.domElement, labelsEl);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x000000,3.2,6.4);
+const camera = new THREE.PerspectiveCamera(38,1,0.1,50);
+const world = new THREE.Group(); scene.add(world);
+const brain = new THREE.Group(); world.add(brain);
+const graph = new THREE.Group(); world.add(graph);
+
+/* ---------- textures ---------- */
+function canvasTex(draw){const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.strokeStyle="#fff";g.fillStyle="#fff";draw(g);const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;return t}
+const TEX = {
+  dot: canvasTex(g=>{g.beginPath();g.arc(64,64,60,0,7);g.fill()}),
+  node: canvasTex(g=>{g.beginPath();g.arc(64,64,22,0,7);g.fill();g.globalAlpha=.6;g.lineWidth=4;g.beginPath();g.arc(64,64,42,0,7);g.stroke()}),
+  sel: canvasTex(g=>{g.lineWidth=6;g.beginPath();g.arc(64,64,48,0,7);g.stroke();g.beginPath();g.arc(64,64,22,0,7);g.fill();
+    g.lineWidth=5;[[64,0,64,14],[64,114,64,128],[0,64,14,64],[114,64,128,64]].forEach(a=>{g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[2],a[3]);g.stroke()})}),
+  core: canvasTex(g=>{g.lineWidth=5;g.beginPath();g.arc(64,64,56,0,7);g.stroke();g.lineWidth=3;g.beginPath();g.arc(64,64,34,0,7);g.stroke();
+    g.beginPath();g.arc(64,64,11,0,7);g.fill();g.lineWidth=2.5;
+    for(let i=0;i<24;i++){const a=i/24*Math.PI*2;g.beginPath();g.moveTo(64+Math.cos(a)*40,64+Math.sin(a)*40);g.lineTo(64+Math.cos(a)*(i%6?46:51),64+Math.sin(a)*(i%6?46:51));g.stroke()}})
+};
+
+/* ---------- stencil brain ---------- */
+function surf(s,phi,theta){
+  const dx=Math.sin(phi)*Math.cos(theta), dy=Math.sin(phi)*Math.sin(theta), dz=Math.cos(phi);
+  const ax = (s*dx<0)?0.17:0.62, ay = dy>0?0.8:0.58, az = dz>0?1.2:1.16;
+  let r = 1/Math.sqrt((dx/ax)**2+(dy/ay)**2+(dz/az)**2);
+  const lat=Math.max(0,s*dx), low=Math.max(0,-dy);
+  r *= 1 + 0.2*lat*low*Math.max(0,1-Math.abs(dz-0.15)*1.5);            // temporal lobe bulge
+  r *= 1 + 0.034*Math.sin(dx*11+dz*8.3)*Math.sin(dy*12.7-dz*6.1)        // gyri
+         + 0.022*Math.sin(dz*19+dy*7+dx*5);
+  return new THREE.Vector3(dx*r + s*0.055, dy*r + 0.06, dz*r);
+}
+function lineMat(op){return new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:op,depthWrite:false})}
+function addLine(pts,mat,loop){const g=new THREE.BufferGeometry().setFromPoints(pts);brain.add(loop?new THREE.LineLoop(g,mat):new THREE.Line(g,mat))}
+
+function buildBrain(){
+  const contour=lineMat(.34), meridian=lineMat(.1), sulcus=lineMat(.85);
+  [1,-1].forEach(s=>{
+    const R=36;
+    for(let i=1;i<R;i++){                     // coronal-style contour rings, the stencil cut lines
+      const phi=i/R*Math.PI, pts=[];
+      for(let k=0;k<180;k++) pts.push(surf(s,phi,k/180*Math.PI*2));
+      addLine(pts,contour,true);
+    }
+    for(let m=0;m<12;m++){                    // faint meridians for volume
+      const th=m/12*Math.PI*2, pts=[];
+      for(let k=0;k<=80;k++) pts.push(surf(s,0.02+k/80*(Math.PI-0.04),th));
+      addLine(pts,meridian,false);
+    }
+    // central sulcus
+    let pts=[]; const t0=s>0?0.12:Math.PI-1.5, t1=s>0?1.5:Math.PI-0.12;
+    for(let k=0;k<=60;k++){const th=t0+(t1-t0)*k/60;pts.push(surf(s,Math.PI/2-0.04+0.07*Math.sin(th*7),th).multiplyScalar(1.006))}
+    addLine(pts,sulcus,false);
+    // lateral (Sylvian) fissure
+    pts=[];
+    for(let k=0;k<=50;k++){const ph=0.55+k/50*1.05;const th=s>0?(-0.05+0.22*(ph-0.55)):(Math.PI+0.05-0.22*(ph-0.55));pts.push(surf(s,ph,th).multiplyScalar(1.006))}
+    addLine(pts,sulcus,false);
+  });
+  // cerebellum folia
+  const cb=new THREE.Vector3(0,-0.5,-0.86), cr=[0.62,0.27,0.36], folia=lineMat(.4);
+  for(let i=1;i<16;i++){const y=-1+i/8*1; const k=Math.sqrt(Math.max(0,1-y*y)); const pts=[];
+    for(let j=0;j<120;j++){const a=j/120*Math.PI*2;pts.push(new THREE.Vector3(cb.x+Math.cos(a)*cr[0]*k*(1+0.03*Math.sin(a*14)),cb.y+y*cr[1],cb.z+Math.sin(a)*cr[2]*k))}
+    addLine(pts,folia,true)}
+  // brainstem
+  const a=new THREE.Vector3(0,-0.4,-0.32), b=new THREE.Vector3(0,-1.3,-0.52), stem=lineMat(.38);
+  for(let i=0;i<=11;i++){const t=i/11, c=a.clone().lerp(b,t), rr=0.17-0.06*t, pts=[];
+    for(let j=0;j<60;j++){const an=j/60*Math.PI*2;pts.push(new THREE.Vector3(c.x+Math.cos(an)*rr,c.y,c.z+Math.sin(an)*rr*0.85))}
+    addLine(pts,stem,true)}
+  for(let j=0;j<8;j++){const an=j/8*Math.PI*2;addLine([0,1].map(t=>{const c=a.clone().lerp(b,t),rr=0.17-0.06*t;return new THREE.Vector3(c.x+Math.cos(an)*rr,c.y,c.z+Math.sin(an)*rr*0.85)}),lineMat(.14),false)}
+  // grain point cloud
+  const N=3600, pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){const s=i%2?1:-1;const p=surf(s,Math.acos(1-2*Math.random()),Math.random()*Math.PI*2).multiplyScalar(0.985+Math.random()*0.02);pos.set([p.x,p.y,p.z],i*3)}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));
+  brain.add(new THREE.Points(g,new THREE.PointsMaterial({size:0.014,map:TEX.dot,transparent:true,opacity:.45,alphaTest:.1,depthWrite:false,color:0xffffff})));
+}
+buildBrain();
+
+/* ---------- graph state ---------- */
+let DATA=null, nodes=[], byId={}, links=[], pulses=null, pulseList=[], coreSprite=null, coreLabel=null;
+let selected=null, filter="all";
+
+function disposeGraph(){
+  graph.children.slice().forEach(o=>{graph.remove(o);o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()});
+  labelsEl.innerHTML=""; nodes=[];byId={};links=[];pulseList=[];pulses=null;
+}
+
+function nodePos(n,idx,regionCount){
+  const anchor=REGIONS[n.region]||REGIONS.frontal;
+  let s = n.hemisphere==="L"?-1:n.hemisphere==="R"?1:(regionCount%2?-1:1);
+  if(n.region==="brainstem") s=1;
+  const j=k=>(hash(n.id+k)-0.5);
+  return new THREE.Vector3(anchor[0]*s+j("x")*0.14, anchor[1]+j("y")*0.16, anchor[2]+j("z")*0.18);
+}
+
+function makeLabel(text,cls){const el=document.createElement("div");el.className="lbl"+(cls?" "+cls:"");el.textContent=text;labelsEl.appendChild(el);return el}
+function short(t,n){return t.length>n?t.slice(0,n-1)+"…":t}
+
+function curveBetween(a,b,lift){
+  const mid=a.clone().add(b).multiplyScalar(0.5);
+  const ctrl=mid.clone().lerp(CORE_POS,0.35).add(new THREE.Vector3(0,lift,0));
+  return new THREE.QuadraticBezierCurve3(a,ctrl,b).getPoints(36);
+}
+
+function build(data){
+  disposeGraph(); DATA=data; selected=null;
+  const regionSeen={};
+  (data.nodes||[]).forEach((n,i)=>{
+    regionSeen[n.region]=(regionSeen[n.region]||0)+1;
+    const p=nodePos(n,i,regionSeen[n.region]);
+    const mat=new THREE.SpriteMaterial({map:TEX.node,transparent:true,depthTest:false,depthWrite:false,fog:false});
+    const sp=new THREE.Sprite(mat); sp.position.copy(p); sp.scale.setScalar(0.11); sp.renderOrder=10; graph.add(sp);
+    const o={data:n,pos:p,sprite:sp,label:makeLabel(short(n.label,18)),neighbors:new Set(),links:[],sx:0,sy:0,vis:true,phase:hash(n.id)*6.28};
+    nodes.push(o); byId[n.id]=o;
+  });
+  coreSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.core,transparent:true,depthTest:false,depthWrite:false,fog:false}));
+  coreSprite.position.copy(CORE_POS);coreSprite.scale.setScalar(0.28);coreSprite.renderOrder=11;graph.add(coreSprite);
+  coreLabel=makeLabel((data.core&&data.core.label)||"Thinking Core","core");
+
+  const addLink=(a,b,isCore)=>{
+    const pts=isCore?curveBetween(CORE_POS,b.pos,0.02):curveBetween(a.pos,b.pos,0.12+hash(a.data.id+b.data.id)*0.12);
+    const g=new THREE.BufferGeometry().setFromPoints(pts);
+    const mat=isCore?new THREE.LineDashedMaterial({color:0xffffff,transparent:true,opacity:.22,dashSize:.03,gapSize:.025,depthWrite:false})
+                    :new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.26,depthWrite:false});
+    const line=new THREE.Line(g,mat); if(isCore) line.computeLineDistances(); line.renderOrder=5; graph.add(line);
+    const L={a:isCore?null:a,b,pts,line,isCore};links.push(L);
+    if(a){a.links.push(L);a.neighbors.add(b);b.neighbors.add(a)} b.links.push(L);
+    pulseList.push({L,off:Math.random(),spd:(isCore?0.09:0.12)+Math.random()*0.08,dir:Math.random()<.5?1:-1});
+  };
+  (data.links||[]).forEach(l=>{const s=Array.isArray(l)?l[0]:l.source, t=Array.isArray(l)?l[1]:l.target; if(byId[s]&&byId[t]) addLink(byId[s],byId[t],false)});
+  nodes.forEach(n=>addLink(null,n,true));
+
+  const pg=new THREE.BufferGeometry();
+  pg.setAttribute("position",new THREE.BufferAttribute(new Float32Array(pulseList.length*3),3));
+  pg.setAttribute("color",new THREE.BufferAttribute(new Float32Array(pulseList.length*3),3));
+  pulses=new THREE.Points(pg,new THREE.PointsMaterial({size:0.032,map:TEX.dot,vertexColors:true,transparent:true,alphaTest:.1,depthWrite:false,fog:false}));
+  pulses.renderOrder=8; graph.add(pulses);
+
+  buildChips();
+  $("#foot").textContent=`${nodes.length} evidence-backed patterns · ${(data.links||[]).length} shared-citation links · Tap a node to inspect`;
+  applyState(); renderPanel();
+}
+
+/* ---------- filters ---------- */
+function buildChips(){
+  const used=new Set(nodes.map(n=>n.data.category));
+  const el=$("#chips"); el.innerHTML="";
+  Object.keys(CATS).forEach(k=>{
+    if(k!=="all"&&!used.has(k)) return;
+    const b=document.createElement("button");b.className="chip";b.textContent=CATS[k];b.setAttribute("aria-pressed",String(filter===k));
+    b.onclick=()=>{filter=k;[...el.children].forEach(c=>c.setAttribute("aria-pressed",String(c===b)));applyState()};
+    el.appendChild(b);
+  });
+}
+
+/* ---------- visual state ---------- */
+function inFilter(n){return filter==="all"||n.data.category===filter}
+function applyState(){
+  nodes.forEach(n=>{
+    const isSel=selected===n, isNb=selected&&n.neighbors.has(selected);
+    let op = inFilter(n)?1:0.18;
+    if(selected&&!isSel&&!isNb) op=Math.min(op,0.22);
+    n.baseOp=op;
+    n.sprite.material.map=isSel?TEX.sel:TEX.node; n.sprite.material.needsUpdate=true;
+    n.sprite.scale.setScalar(isSel?0.17:isNb?0.12:0.11);
+    n.label.classList.toggle("sel",isSel);
+    n.label.textContent=isSel||isNb?n.data.label:short(n.data.label,18);
+  });
+  links.forEach(L=>{
+    const touches=selected&&(L.a===selected||L.b===selected);
+    const filt=filter==="all"||(L.a&&inFilter(L.a))||inFilter(L.b);
+    let op=L.isCore?.2:.26;
+    if(!filt) op=.04;
+    if(selected) op=touches?(L.isCore?.7:.95):.035;
+    L.line.material.opacity=op; L.hot=!!touches; L.dim=!filt;
+  });
+}
+
+/* ---------- panel ---------- */
+const panel=$("#panel"), body=$("#panelBody");
+function confBar(c){const on=Math.round(clamp(c,0,1)*10);let h='<div class="conf" aria-hidden="true">';for(let i=0;i<10;i++)h+=`<span class="${i<on?"on":""}"></span>`;return h+`</div><div class="conf-l">Evidence strength ${Math.round(c*100)}%</div>`}
+function renderPanel(){
+  if(!DATA) return;
+  let h;
+  if(!selected){
+    const c=DATA.core||{};
+    h=`<div class="kind"><i></i>Core overview</div><h2 class="title">${esc(c.label||"Thinking Core")}</h2><p class="body">${esc(c.overview||"")}</p>`;
+    if(c.questions&&c.questions.length) h+=`<div class="sec"><h3>Questions that unlock deeper understanding</h3><ul class="qs">${c.questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ul></div>`;
+    const strong=nodes.slice().sort((a,b)=>(b.data.confidence||0)-(a.data.confidence||0)).slice(0,6);
+    h+=`<div class="sec"><h3>Strongest patterns</h3><div class="links">${strong.map(n=>`<button data-go="${esc(n.data.id)}">${esc(n.data.label)}</button>`).join("")}</div></div>`;
+    $("#handleTitle").textContent=c.label||"Thinking core";
+  } else {
+    const d=selected.data;
+    h=`<div class="kind"><i></i>${esc(CATS[d.category]||d.category||"Pattern")} · ${esc(REGION_NAMES[d.region]||d.region||"")}</div>
+       <h2 class="title">${esc(d.label)}</h2>`;
+    if(d.confidence!=null) h+=confBar(d.confidence);
+    if(d.summary) h+=`<p class="body" style="margin-top:16px">${esc(d.summary)}</p>`;
+    if(d.evidence&&d.evidence.length) h+=`<div class="sec"><h3>Evidence</h3><ul class="ev">${d.evidence.map(e=>`<li>${esc(e.quote||e)}${e.source?`<cite>${esc(e.source)}</cite>`:""}</li>`).join("")}</ul></div>`;
+    const nb=[...selected.neighbors];
+    if(nb.length) h+=`<div class="sec"><h3>Connected patterns (${nb.length})</h3><div class="links">${nb.map(n=>`<button data-go="${esc(n.data.id)}">${esc(n.data.label)}</button>`).join("")}</div></div>`;
+    if(d.questions&&d.questions.length) h+=`<div class="sec"><h3>Test it with</h3><ul class="qs">${d.questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ul></div>`;
+    h+=`<button class="back" data-go="">Back to thinking core</button>`;
+    $("#handleTitle").textContent=d.label;
+  }
+  body.innerHTML=h; panel.scrollTop=0;
+  body.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>select(b.dataset.go||null));
+}
+$("#handle").onclick=()=>{panel.classList.toggle("open");$("#handleState").textContent=panel.classList.contains("open")?"Close":"Open"};
+
+/* ---------- camera / interaction ---------- */
+let rotX=0.28,rotY=0.65,tRotX=0.28,tRotY=0.65,vY=0,dist=4.6,tDist=4.6,spin=!reduceMotion;
+const spinBtn=$("#spin"); spinBtn.setAttribute("aria-pressed",String(spin));
+spinBtn.onclick=()=>{spin=!spin;spinBtn.setAttribute("aria-pressed",String(spin))};
+$("#zin").onclick=()=>{tDist=clamp(tDist*0.85,2.2,8)};
+$("#zout").onclick=()=>{tDist=clamp(tDist/0.85,2.2,8)};
+$("#fit").onclick=()=>{tDist=4.6;tRotX=0.28;select(null)};
+
+function select(id){
+  selected=id?byId[id]||null:null;
+  if(selected){
+    const p=selected.pos;
+    let ty=Math.atan2(-p.x,p.z); while(ty-tRotY>Math.PI) ty-=Math.PI*2; while(ty-tRotY<-Math.PI) ty+=Math.PI*2;
+    tRotY=ty; tRotX=clamp(Math.atan2(p.y,Math.hypot(p.x,p.z))*0.7,-0.7,0.7); vY=0;
+    if(matchMedia("(max-width:820px)").matches){panel.classList.add("open");$("#handleState").textContent="Close"}
+  }
+  applyState(); renderPanel();
+  try{ if(window.parent!==window) window.parent.postMessage({type:"mindprint:selected",id:selected?selected.data.id:null},"*") }catch(e){}
+}
+
+const ptrs=new Map(); let down=null, pinch0=0, dist0=0;
+const cv=renderer.domElement;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,t:performance.now(),moved:0};vY=0}
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);dist0=tDist}
+});
+cv.addEventListener("pointermove",e=>{
+  if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0)tDist=clamp(dist0*pinch0/d,2.2,8);if(down)down.moved=99;return}
+  if(!down) return;
+  const dx=e.clientX-down.lx, dy=e.clientY-down.ly; down.lx=e.clientX; down.ly=e.clientY;
+  down.moved+=Math.abs(dx)+Math.abs(dy);
+  if(down.moved>5){stage.classList.add("dragging");tRotY+=dx*0.008;tRotX=clamp(tRotX+dy*0.006,-1.1,1.1);vY=dx*0.008}
+});
+function up(e){
+  if(ptrs.has(e.pointerId)) ptrs.delete(e.pointerId);
+  if(down&&ptrs.size===0){
+    if(down.moved<=5) pick(e.clientX,e.clientY);
+    down=null; stage.classList.remove("dragging");
+  }
+  if(ptrs.size<2) pinch0=0;
+}
+cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+cv.addEventListener("wheel",e=>{e.preventDefault();tDist=clamp(tDist*(1+e.deltaY*0.0012),2.2,8)},{passive:false});
+addEventListener("keydown",e=>{if(e.key==="Escape") select(null)});
+
+function pick(cx,cy){
+  const r=stage.getBoundingClientRect(), x=cx-r.left, y=cy-r.top;
+  let best=null,bd=26;
+  nodes.forEach(n=>{if(!n.vis)return;const d=Math.hypot(n.sx-x,n.sy-y);if(d<bd){bd=d;best=n}});
+  if(!best&&coreLabel&&Math.hypot(coreSX-x,coreSY-y)<34){select(null);return}
+  if(best) select(best.data.id);
+}
+
+/* ---------- loop ---------- */
+let W=1,H=1,coreSX=0,coreSY=0;
+function resize(){const r=stage.getBoundingClientRect();W=Math.max(1,r.width);H=Math.max(1,r.height);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage); resize();
+
+const tmp=new THREE.Vector3(), tmp2=new THREE.Vector3();
+function project(local,el,isCore){
+  tmp.copy(local); graph.localToWorld(tmp);
+  tmp2.copy(tmp).applyMatrix4(camera.matrixWorldInverse); const depth=-tmp2.z;
+  tmp.project(camera);
+  const x=(tmp.x+1)/2*W, y=(1-tmp.y)/2*H;
+  const fade=clamp(1-(depth-(dist-1.2))/2.6,0.28,1);
+  return {x,y,fade,ok:tmp.z<1};
+}
+
+let last=performance.now();
+function tick(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(!down){ tRotY+=vY; vY*=0.93; if(spin&&!selected&&Math.abs(vY)<0.0005) tRotY+=dt*0.12 }
+  rotY+=(tRotY-rotY)*0.09; rotX+=(tRotX-rotX)*0.09; dist+=(tDist-dist)*0.1;
+  world.rotation.set(rotX,rotY,0);
+  camera.position.set(0,0,dist); camera.lookAt(0,-0.05,0);
+  scene.fog.near=dist-1.3; scene.fog.far=dist+1.9;
+  camera.updateMatrixWorld(); world.updateMatrixWorld();
+
+  // pulses
+  if(pulses){
+    const P=pulses.geometry.attributes.position.array, C=pulses.geometry.attributes.color.array, ts=now/1000;
+    pulseList.forEach((q,i)=>{
+      let t=((ts*q.spd*(q.L.hot?2.2:1))+q.off)%1; if(q.dir<0) t=1-t;
+      const f=t*(q.L.pts.length-1), k=Math.floor(f), a=q.L.pts[k], b=q.L.pts[Math.min(k+1,q.L.pts.length-1)], u=f-k;
+      P[i*3]=a.x+(b.x-a.x)*u; P[i*3+1]=a.y+(b.y-a.y)*u; P[i*3+2]=a.z+(b.z-a.z)*u;
+      const c=selected?(q.L.hot?1:0.06):(q.L.dim?0.08:0.6); C[i*3]=C[i*3+1]=C[i*3+2]=c;
+    });
+    pulses.geometry.attributes.position.needsUpdate=true; pulses.geometry.attributes.color.needsUpdate=true;
+  }
+  // nodes + labels
+  nodes.forEach(n=>{
+    const pr=project(n.pos);
+    n.sx=pr.x; n.sy=pr.y; n.vis=pr.ok;
+    const breathe=reduceMotion?1:1+0.06*Math.sin(now/700+n.phase);
+    n.sprite.material.opacity=n.baseOp*(0.45+0.55*pr.fade);
+    if(selected!==n) n.sprite.scale.setScalar((selected&&n.neighbors.has(selected)?0.12:0.11)*breathe);
+    const lo=selected===n?1:n.baseOp*pr.fade;
+    n.label.style.opacity=pr.ok?lo:0;
+    n.label.style.transform=`translate(${Math.round(pr.x+9)}px,${Math.round(pr.y-20)}px)`;
+    n.label.style.zIndex=selected===n?5:Math.round(pr.fade*4);
+  });
+  if(coreLabel){
+    const pr=project(CORE_POS); coreSX=pr.x; coreSY=pr.y;
+    coreLabel.style.transform=`translate(${Math.round(pr.x-48)}px,${Math.round(pr.y+24)}px)`;
+    coreLabel.style.opacity=selected?0.35:1;
+    coreSprite.material.opacity=selected?0.45:1;
+    coreSprite.material.rotation=reduceMotion?0:now/9000;
+  }
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+
+/* ---------- public API ---------- */
+window.MindPrint={
+  load(data){ build(typeof data==="string"?JSON.parse(data):data) },
+  select(id){ select(id) },
+  reset(){ tDist=4.6; tRotX=0.28; select(null) },
+  regions:Object.keys(REGIONS), categories:Object.keys(CATS).filter(k=>k!=="all")
+};
+addEventListener("message",e=>{
+  const m=e.data; if(!m||typeof m!=="object") return;
+  if(m.type==="mindprint:data") window.MindPrint.load(m.payload);
+  if(m.type==="mindprint:select") window.MindPrint.select(m.id);
+});
+
+let initial; try{ initial=JSON.parse($("#mindprint-data").textContent) }catch(e){ initial={nodes:[],links:[]} }
+build(initial);
+requestAnimationFrame(tick);
+setTimeout(()=>{const h=$("#hint");if(h)h.style.opacity="0";h.style.transition="opacity .6s"},6000);
+})();
+</script>
+</body>
+</html>
