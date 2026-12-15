@@ -90,6 +90,23 @@ describe("Firecrawl and Lovable professional discovery", () => {
     expect(provider.search).toHaveBeenCalledTimes(23);
   });
 
+  it("uses title disambiguation within the quick scan budget when employer is missing", async () => {
+    await discoverProfessionalSources("Jane Role", "", state(), "Operations Director", 4);
+    expect(provider.search.mock.calls[0][0]).toBe('"Jane Role" "Operations Director"');
+    expect(provider.search).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not cache a paid-provider outage as a successful discovery result", async () => {
+    vi.stubEnv("MINDPRINT_FREE_LANES", "on");
+    provider.free.mockResolvedValue([{ url: "https://example.org/keyless-outage" }]);
+    const first = await discoverProfessionalSources("Jane Outage", "Example Works", state(), "", 4);
+    expect(first.hits).toHaveLength(1);
+    provider.search.mockResolvedValue([{ url: "https://example.org/paid-restored" }]);
+    const second = await discoverProfessionalSources("Jane Outage", "Example Works", state(), "", 4);
+    expect(second.hits).toHaveLength(2);
+    expect(second.requests).toBe(4);
+  });
+
   it("reserves candidate slots for independent keyless sources in a large paid result set", async () => {
     vi.stubEnv("MINDPRINT_FREE_LANES", "on");
     const free = { url: "https://example.org/keyless-candidate", title: "Jane Mixed podcast" };
