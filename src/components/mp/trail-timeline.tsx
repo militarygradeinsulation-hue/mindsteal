@@ -15,7 +15,6 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
   const position=useRef<{scroll:number;anchor:number;width:number}|null>(null);
   const zoomRef=useRef(zoom);zoomRef.current=zoom;
   const drag=useRef<{id:number;x:number;left:number;moved:boolean}|null>(null);
-  const suppress=useRef(false);
   const [branchFilter,setBranchFilter]=useState("All");
   const geometry=useMemo(()=>{
     let x=70;
@@ -71,8 +70,8 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
       <div className="lt-row"><button aria-label="Zoom timeline out" onClick={()=>zoomAt(.8,width/2)}><Minus size={14}/></button><output aria-label="Timeline zoom">{Math.round(zoom*100)}%</output><button aria-label="Zoom timeline in" onClick={()=>zoomAt(1.25,width/2)}><Plus size={14}/></button><button aria-label="Focus selected event" onClick={focus}><Focus size={14}/></button><button aria-label="Reset timeline zoom" onClick={()=>zoomAt(1/zoom,width/2)}><RotateCcw size={14}/></button></div>
     </div>
     <div className="lt-time-scroll" ref={scroller} tabIndex={0} aria-label="Scrollable timeline"
-      onPointerDown={e=>{if(e.pointerType==="touch"||e.button!==0||(e.target as Element).closest("button"))return;drag.current={id:e.pointerId,x:e.clientX,left:e.currentTarget.scrollLeft,moved:false};suppress.current=false;}}
-      onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.x;if(Math.abs(dx)<4&&!d.moved)return;d.moved=true;suppress.current=true;if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.scrollLeft=d.left-dx;}}
+      onPointerDown={e=>{if(e.pointerType==="touch"||e.button!==0||(e.target as Element).closest("button"))return;drag.current={id:e.pointerId,x:e.clientX,left:e.currentTarget.scrollLeft,moved:false};}}
+      onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.x;if(Math.abs(dx)<4&&!d.moved)return;d.moved=true;if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.scrollLeft=d.left-dx;}}
       onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}>
       <div className="lt-time-world" style={{width:world}}>
         <div className="lt-time-axis"/>
@@ -80,7 +79,7 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
           const active=current?.year===g.year;
           const left=geometry.positions[i]/geometry.base*world;
           return <div className="lt-time-group" key={g.year} style={{left}} data-active={active}>
-            <button type="button" className="lt-time-year" aria-label={"Expand "+g.year+" timeline"} aria-expanded={active} onClick={()=>{if(!suppress.current)pickYear(g);suppress.current=false;}}><strong>{g.year}</strong><small>{g.events.length} event{g.events.length===1?"":"s"}</small></button>
+            <button type="button" className="lt-time-year" aria-label={"Expand "+g.year+" timeline"} aria-expanded={active} onClick={()=>pickYear(g)}><strong>{g.year}</strong><small>{g.events.length} event{g.events.length===1?"":"s"}</small></button>
             <i className="lt-time-stem"/>
             <div className="lt-time-marker" style={{background:palette[g.events[0].kind]}}/>
             <div className="lt-time-types">{Object.entries(palette).filter(([k])=>g.events.some(m=>m.kind===k)).map(([k,c])=><i key={k} style={{background:c}} title={k}/>)}</div>
