@@ -183,7 +183,7 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
 
 function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false, request, onRequestHandled,onReviewReflection }: {
   mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean;
-  request?: PersonConversationRequest | null; onRequestHandled?: () => void;
+  request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const context = useCouncilContextFiles();
