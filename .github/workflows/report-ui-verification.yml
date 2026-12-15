@@ -6,6 +6,15 @@ on:
       - "src/components/mp/section-custom-visual*"
       - "src/components/mp/report-reading-tools*"
       - "src/components/mp/intelligence-view*"
+      - "src/components/mp/brain-code-*"
+      - "src/components/mp/website-intelligence-brain*"
+      - "src/components/mp/website-anatomical-brain*"
+      - "src/components/mp/brain-network/**"
+      - "src/lib/mindprint/website-anatomical-brain*"
+      - "src/components/mp/evidence-brain*"
+      - "src/lib/mindprint/website-brain-graph*"
+      - "src/lib/mindprint/brain-report-handoff*"
+      - "src/routes/brain-report.tsx"
       - "src/lib/mindprint/intelligence-view*"
       - "src/components/mp/qualification-check.tsx"
       - "src/lib/mindprint/report-section-analysis.ts"
@@ -48,6 +57,7 @@ jobs:
           bunx vite --config tests/report-ui/vite.config.ts > /tmp/report-ui-vite.log 2>&1 &
           for i in $(seq 1 60); do curl --silent --fail http://127.0.0.1:4174 > /dev/null && break; sleep 1; done
           python tests/report-ui/browser.py
+          python tests/report-ui/brain-code-report-browser.py
           python tests/report-ui/intelligence-view-browser.py
       - name: Keep visual evidence and server diagnostics
         if: always()

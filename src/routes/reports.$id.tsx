@@ -125,7 +125,7 @@ export function SharedIntelReport({ report, mp, format = "intel", onBrandTap, ow
   return <ReportDocument id={report.id} shared={{ report: { ...report, format }, mp }} onBrandTap={onBrandTap} ownerMarked={ownerMarked} />;
 }
 
-function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: string; shared?: { report: ReportVersion; mp: Mindprint }; onBrandTap?: () => void; ownerMarked?: boolean }) {
+export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, inline = false }: { id: string; shared?: { report: ReportVersion; mp: Mindprint }; onBrandTap?: () => void; ownerMarked?: boolean; inline?: boolean }) {
   useEffect(() => { if (!shared) hydrateStore(); }, [shared]);
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
@@ -142,8 +142,8 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
   const [manualShareUrl, setManualShareUrl] = useState("");
   const [linksLoading, setLinksLoading] = useState(false);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(true);
-  const [embedded, setEmbedded] = useState(false);
-  useEffect(() => { setEmbedded(new URLSearchParams(window.location.search).get("embedded") === "1"); }, []);
+  const [embedded, setEmbedded] = useState(inline);
+  useEffect(() => { setEmbedded(inline || new URLSearchParams(window.location.search).get("embedded") === "1"); }, [inline]);
   const [showDetailed, setShowDetailed] = useState(true);
   const [connectionView, setConnectionView] = useState<"mindmap" | "brain">("mindmap");
   const installed = typeof window !== "undefined" && isInstalledApp();
@@ -350,7 +350,7 @@ function ReportDocument({ id, shared, onBrandTap, ownerMarked = false }: { id: s
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not revoke access."); }
     finally { setShareBusy(false); }
   };
-  const reportShares = [...cloudShares.filter(s => s.reportId === id), ...currentShares.filter(s => s.reportId === id && !cloudShares.some(saved => saved.id === s.id))]
+  const reportShares = [...cloudShares.filter(s => s.reportId === id && !s.purpose), ...currentShares.filter(s => s.reportId === id && !s.purpose && !cloudShares.some(saved => saved.id === s.id))]
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 

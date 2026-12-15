@@ -4,6 +4,7 @@ import { SEED_STATE } from "./seed";
 import { decodeVault, validateVaultPayload } from "./vault-transport";
 import { preserveServerViews } from "./report-view-events";
 import { asState, shares } from "./report-share-policy";
+import { notesForVaultSave } from "./trail-notes";
 import { createServerFn } from "@tanstack/react-start";
 import { getGateUser } from "../gate.server";
 
@@ -32,9 +33,11 @@ export const saveVault = createServerFn({ method: "POST" })
       .select("state,updated_at").eq("id", user).maybeSingle();
     if (readError) throw new Error("Could not check existing saved work.");
     const current = asState(remote?.state);
-    const safeState = current && incoming
-      ? { ...incoming, shares: preserveServerViews(shares(incoming), shares(current)) }
-      : decoded;
+    const safeState = {
+      ...incoming,
+      ...(current ? { shares: preserveServerViews(shares(incoming), shares(current)) } : {}),
+      trailNotes: notesForVaultSave(incoming.mindprints, current?.trailNotes, incoming.trailNotes),
+    };
     const row = { state: safeState as never, updated_at: new Date().toISOString() };
     if (remote) {
       const { data: saved, error } = await supabaseAdmin.from("mindprint_vault").update(row).eq("id", user).eq("updated_at", remote.updated_at).select("id").maybeSingle();

@@ -1,3 +1,4 @@
+import { reviewStage } from "./staged-review.server";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { chatWorkingWindow } from "./chat-storage";
 import { aetherisCompanyBrief } from "./aetheris-company-context";
@@ -46,6 +47,7 @@ export async function handleMindprintChat(request: Request): Promise<Response> {
   try {
     const parsed = await readCouncilChatBody(request);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Response("Invalid request.", { status: 400 });
+    if ("stagedReview" in parsed) return reviewStage(request, parsed.stagedReview, "mindprintId" in parsed ? parsed.mindprintId : undefined);
     body = parsed as ChatBody;
   } catch (error) { return new Response(error instanceof Error ? error.message : "Invalid request.", { status: 400 }); }
   const mindprintId = typeof body.mindprintId === "string" ? body.mindprintId : "";

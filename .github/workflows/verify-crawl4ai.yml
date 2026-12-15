@@ -1,0 +1,32 @@
+name: Verify Crawl4AI adapter
+on:
+  pull_request:
+    paths:
+      - "services/crawl4ai/**"
+      - ".github/workflows/verify-crawl4ai.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/crawl4ai/**"
+      - ".github/workflows/verify-crawl4ai.yml"
+permissions:
+  contents: read
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/crawl4ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install pytest httpx
+      - name: Python syntax
+        run: python -m compileall -q app.py test_app.py
+      - name: Adapter tests (no live crawling)
+        run: python -m pytest -q test_app.py

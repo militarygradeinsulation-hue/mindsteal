@@ -26,7 +26,10 @@ describe("Scan runtime reliability", () => {
   it("never waits on a separate competitor or headshot request when saving a Mindprint", () => {
     const scan = source("src/routes/_app.scan.tsx");
     const part = scan.slice(scan.indexOf("  async function run() {"), scan.indexOf("\n  function addBatch() {"));
-    expect(part).toContain("setRunning(true); setLog([]);\n    try {");
+    expect(part).toContain("setRunning(true); setAnalysisSnapshot(null);\n    try {");
+    expect(part).toContain("const evidence = extractEvidence(used);");
+    expect(part).toContain("await finishSavedScan();");
+    expect(part).not.toContain("setTimeout(");
     expect(part).toContain("setRunning(false);");
     expect(part).toContain("toast.error(");
     expect(part).not.toContain("await researchCompetitors(");

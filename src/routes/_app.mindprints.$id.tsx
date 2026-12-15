@@ -1,3 +1,7 @@
+import { LifeTrail } from "@/components/mp/life-trail";
+import { mergeTrailNotes } from "@/lib/mindprint/trail-notes";
+import { ProfileTools } from "@/components/mp/profile-tools";
+import { BrainCodePanel } from "@/components/mp/brain-code-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -12,6 +16,7 @@ import { normalizeLinkedIn } from "@/lib/mindprint/public-report";
 import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
 import { PersonAssistant, type PersonConversationRequest } from "@/components/mp/person-assistant";
 import { IntentWorkspace } from "@/components/mp/intent-workspace";
+import { InvestigationDesk } from "@/components/mp/investigation-desk";
 import { IntelligenceView } from "@/components/mp/intelligence-view";
 import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
@@ -26,7 +31,7 @@ import { optionalRequestedResearch } from "@/lib/mindprint/requested-research";
 import { SOURCE_LABEL, ADAPTERS } from "@/lib/mindprint/adapters";
 import { autoResearchPerson, researchRequestedPublicTopic } from "@/lib/mindprint/autofill.functions";
 import { mergeCompetitiveLandscape } from "@/lib/mindprint/competitor-merge";
-import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
+import { getState, audit, setState, uid, useStore, saveResumeDraft } from "@/lib/mindprint/store";
 import { addReportVersion, type ReportFormat } from "@/lib/mindprint/reports";
 import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
 import { hasReportValue } from "@/lib/mindprint/facts-only";
@@ -48,6 +53,7 @@ import { ThinkingGraphPanel } from "@/components/mp/thinking-graph-panel";
 import { AetherScrapeResearch } from "@/components/mp/aetherscrape-research";
 import { ForensicCasebookPanel } from "@/components/mp/forensic-casebook-panel";
 import { PersonGoldenReportConnections, isGoldenReportFile, usePersonGoldenReportUpload } from "@/components/mp/person-golden-report-connections";
+import { ReportDocument } from "@/routes/reports.$id";
 import { DecisionEvidenceLabPanel } from "@/components/mp/decision-evidence-lab-panel";
 import { DetectiveEngagePanel } from "@/components/mp/detective-engage-panel";
 import { SellToThemPanel } from "@/components/mp/sell-to-them-panel";
@@ -58,7 +64,7 @@ import { AdaptiveContextPanel } from "@/components/mp/adaptive-context-panel";
 import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-decision-intelligence-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
-  validateSearch: (input: Record<string, unknown>): { view?: "brain" } => ({ view: input.view === "brain" ? "brain" : undefined }),
+  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" | "intelligence" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : input.view === "intelligence" ? "intelligence" : undefined }),
   head: () => ({
     meta: [
       { title: "Mindprint Profile — MINDPRINT" },
@@ -140,6 +146,11 @@ function Profile() {
   const research = useServerFn(autoResearchPerson);
   const rebuildAnalysis = useRebuildAnalysis();
   const researchTopic = useServerFn(researchRequestedPublicTopic);
+  const trailNotes=useStore(s=>s.trailNotes);
+  const [trailRequest,requestTrail]=useState(0);
+  const [patternRequest,requestPatterns]=useState(0);
+  useEffect(()=>{requestTrail(0);requestPatterns(0)},[id]);
+  const deskRelationships = useStore(s => s.relationships);
   const allMindprints = useStore((s) => s.mindprints);
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
@@ -258,7 +269,7 @@ function Profile() {
         void rescan(false); return true;
     }
   };
-  const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
+  const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), trailNotes:s.trailNotes?.filter(n=>n.mindprintId!==mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
   return (
     <div>
@@ -296,7 +307,10 @@ function Profile() {
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <IntelligenceView key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} onAction={executeIntentAction} />
+              <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest}
+                onAsk={prompt=>executeIntentAction("chat",prompt)}
+                onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
+              <ProfileTools readContext={getState} key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} saveResume={saveResumeDraft} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>
@@ -305,6 +319,15 @@ function Profile() {
             </div>
           </div>
         </div>
+        <BrainCodePanel key={"brain-code-"+mp.id} mp={mp} report={latestIntelReport} onCreateReport={()=>report("intel")} />
+        <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
+          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} notes={trailNotes} patternRequest={patternRequest}
+          onSelfConversation={prompt=>setConversationRequest({id:uid("self-reflection"),selfReflection:true,prompt:prompt??"Help me reflect on my own reasoning using concrete examples. Ask me one question about a recent decision, what I considered, what evidence I used, and what I can verify next."})}
+          onRemoveReflection={noteId=>setState(s=>{const note=s.trailNotes?.find(n=>n.id===noteId&&n.mindprintId===mp.id&&n.reflection&&!n.deleted);return note?{...s,trailNotes:mergeTrailNotes(s.trailNotes,[{...note,deleted:true,updatedAt:new Date().toISOString()}])}:s;})} />
+        <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
+          workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
+          reports={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).length} action={executeIntentAction} suggest={prompt=>executeIntentAction("chat",prompt)}
+          update={fn=>update(mp.id,fn)} rehearse={q=>void navigate({to:"/simulator",search:{mp:mp.id,q}})} />
         <IntentWorkspace key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} researching={researching} onAction={executeIntentAction} />
         <IdentityPicker mp={mp} onPicked={() => { toast.info("Identity set. Rebuilding the analysis from this person's pages only…"); void rebuildAnalysis(mp.id).then(ok => ok && toast.success("Analysis rebuilt for the selected person.")); }} />
         <section className="mb-5 rounded-lg border border-line bg-panel p-4">
@@ -335,7 +358,7 @@ function Profile() {
             {researching ? "Searching public sources…" : "Auto Research · Web-wide"}
           </button>
           <Link to="/scan" search={{ existing: mp.id }} className={cn(btnGhost, "justify-center")}><Upload className="h-4 w-4 shrink-0" />Add Own Sources</Link>
-          <AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} />
+          <AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} onResearch={rescan} researching={researching} />
         </div>
         <details className="ms-profile-more mt-3 border border-line">
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium">More tools and actions</summary>
@@ -367,9 +390,10 @@ function Profile() {
             </button>
           </div>
         </div>
-        <iframe key={inlineReportId} title={inlineFormat + " report for " + mp.subject.name} src={"/reports/" + encodeURIComponent(inlineReportId) + "?embedded=1"}
-          className="block h-[min(75dvh,960px)] min-h-[480px] w-full border-0 bg-black" loading="eager" />
-        <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
+        <div className="max-h-[80dvh] min-h-[480px] overflow-y-auto overscroll-contain bg-black" role="region" aria-label={"Scroll the " + inlineFormat + " report"}>
+          <ReportDocument key={inlineReportId} id={inlineReportId} inline />
+        </div>
+        <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">The full report is displayed here inside the person dashboard. Expand only when you want a separate full-screen view.</p>
       </section>}
       <AdaptiveContextPanel key={mp.id} mp={mp} />
       <div id="mindprint-linked-golden" className="scroll-mt-20"><PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} pdfProgress={goldenUpload.pdfProgress} /></div>
@@ -462,7 +486,7 @@ function Profile() {
         </DialogContent>
       </Dialog>
       <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
-      <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} />
+      <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} onReviewReflection={()=>{setConversationRequest(null);requestPatterns(n=>n+1)}} />
     </div>
   );
 }

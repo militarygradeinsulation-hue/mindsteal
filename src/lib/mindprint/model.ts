@@ -4,7 +4,7 @@ import { isIdentityBoundSource, isAttributedSpeech, isSubstantivePassage, normal
 
 import type { EvidenceRecord, Mindprint, SourceType, EvidenceCategory } from "./types";
 import { EVIDENCE_CATEGORIES } from "./types";
-import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
+import { uniquePassages, scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
 import { verifiedDecisionEstimates, type DecisionEstimate } from "./decision-triangulation";
 import type { DossierTrait } from "./dossier";
 import { withRecoveredEvidence, splitSentences, topPhrases, topTerms } from "./extract";
@@ -29,7 +29,7 @@ const mass = (ev: EvidenceRecord[]) => ev.reduce((s, e) => s + e.weight * e.sour
 export function claim(ev: EvidenceRecord[], key: string, label: string, statement: string, contraKey?: string): Claim {
   const support = pick(ev, key);
   const contradicting = contraKey ? pick(ev, contraKey) : [];
-  return { key, label, statement, evidence: support, contradicting, confidence: scoreClaim(support, contradicting.slice(0, Math.max(0, contradicting.length - support.length))) };
+  return { key, label, statement, evidence: support, contradicting, confidence: scoreClaim(support, contradicting) };
 }
 
 export const SPECTRUM_DEFS = [
@@ -160,7 +160,7 @@ export function buildModel(mp: Mindprint): Model {
   // Merge by source + excerpt so an existing record is never counted twice.
   const usableSources = mp.sources.filter(s => isIdentityBoundSource(s, mp));
   // Use the same read-only recovery pipeline as reports, charts and assistants.
-  const ev = withRecoveredEvidence(mp).evidence;
+  const ev = uniquePassages(withRecoveredEvidence(mp).evidence);
   // Dossier interpretations stay separate from observed keyword signals.
   // Only expose interpretations with a usable source citation.
   const citedTraits = (items: DossierTrait[] = []) => items.flatMap((t) => {
@@ -191,7 +191,7 @@ export function buildModel(mp: Mindprint): Model {
     return { ...d, position, claim: {
       key: d.key, label: `${d.left} ↔ ${d.right}`,
       statement: leaning === "Balanced" ? (L.length || R.length ? `Both ${d.left.toLowerCase()} and ${d.right.toLowerCase()} occur in the sampled language (${L.length} and ${R.length} cited records).` : "No supported communication samples.") : `Leans ${leaning.toLowerCase()} (${support.length} supporting vs ${contra.length} opposing records).`,
-      evidence: support, contradicting: contra, confidence: scoreClaim(support, contra.slice(0, Math.floor(contra.length / 2))),
+      evidence: support, contradicting: contra, confidence: scoreClaim(support, contra),
     } };
   });
 
