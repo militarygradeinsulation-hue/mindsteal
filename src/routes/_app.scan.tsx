@@ -14,7 +14,7 @@ import { researchProviderNotices } from "@/lib/mindprint/public-research-notices
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { isUsableScanExpansion, readyAutofillSources } from "@/lib/mindprint/scan-evidence-bridge";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
-import { intakeFlow } from "@/lib/mindprint/research-flow";
+import { intakeFlow, sourceFieldConnections, type FlowSource, type FlowConnection } from "@/lib/mindprint/research-flow";
 import { ResearchFlowPanel } from "@/components/mp/research-flow-panel";
 import { duplicateOf } from "@/lib/mindprint/generators";
 import { autoResearchPerson, researchCompanyCompetitors, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
@@ -82,7 +82,7 @@ function Scan() {
   const [about, setAbout] = useState(aboutDefault);
   const pendingScan = useRef<{ id: string; slug: string | null; companyLinked: boolean; sourceCount: number; evidenceCount: number; name: string } | null>(null);
   const [running, setRunning] = useState(false);
-  const [analysisSnapshot,setAnalysisSnapshot] = useState<{ready:number;extracted:number;sources:{label:string;url?:string}[]}|null>(null);
+  const [analysisSnapshot,setAnalysisSnapshot] = useState<{ready:number;extracted:number;sources:FlowSource[];connections:FlowConnection[]}|null>(null);
   const [dupDecision, setDupDecision] = useState<"merge" | "separate" | null>(null);
   const [batch, setBatch] = useState("");
   const queue = useStore((s) => s.queue);
@@ -441,7 +441,7 @@ function Scan() {
     const competitiveLandscape = filled?.competitiveLandscape?.company.toLowerCase() === companyName.toLowerCase()
       ? filled.competitiveLandscape : undefined;
     const evidence = extractEvidence(used);
-    setAnalysisSnapshot({ready:used.length,extracted:evidence.length,sources:used.map(d=>({label:d.name,url:d.url}))});
+    setAnalysisSnapshot({ready:used.length,extracted:evidence.length,sources:used.map(d=>({label:d.name,url:d.url,sourceKey:"intake:"+d.id})),connections:sourceFieldConnections(used,evidence)});
     // The source extraction above is synchronous. Do not imitate ten timed
     // stages or claim that downstream reports already ran.
     // A headshot is optional. Do not make a finished person's evidence wait
@@ -506,11 +506,11 @@ function Scan() {
   }
 
   if (running) {
-    const snapshot=analysisSnapshot??(pendingScan.current?{ready:pendingScan.current.sourceCount,extracted:pendingScan.current.evidenceCount,sources:[]}:null);
+    const snapshot=analysisSnapshot??(pendingScan.current?{ready:pendingScan.current.sourceCount,extracted:pendingScan.current.evidenceCount,sources:[],connections:[]}:null);
     return (
       <div className="mx-auto max-w-6xl">
         <PageHeader eyebrow="Analysis pipeline" title={`Building Mindprint: ${name}`} description={`${depth} · Goal: ${goal}`} />
-        <ResearchFlowPanel flow={intakeFlow({name,role,company,phase:snapshot?"saving":"extracting",ready:snapshot?.ready,extracted:snapshot?.extracted,sources:snapshot?.sources})}/>
+        <ResearchFlowPanel flow={intakeFlow({name,role,company,phase:snapshot?"saving":"extracting",ready:snapshot?.ready,extracted:snapshot?.extracted,sources:snapshot?.sources,connections:snapshot?.connections})}/>
       </div>
     );
   }
