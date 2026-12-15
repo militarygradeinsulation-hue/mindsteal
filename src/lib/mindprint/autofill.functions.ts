@@ -9,7 +9,7 @@ import { discoverLinkedInFootprint, discoverProfessionalSources } from "./profes
 import { discoverCompetitiveLandscape, unavailableCompetitiveLandscape } from "./competitor-research.server";
 import type { CompetitiveLandscape } from "./types";
 import { z } from "zod";
-import type { Dossier, Cited } from "./dossier";
+import { supportedInference, type Dossier, type Cited } from "./dossier";
 import { linkedInProfileSlug } from "./public-source-discovery";
 import { completeTruncatedName, exactProfileName } from "./linkedin-profile-evidence";
 import { buildBalancedDossierCorpus } from "./balanced-dossier-corpus";
@@ -134,7 +134,7 @@ Fill EVERY field you can support from the sources:
 - topics: recurring professional themes they talk about.
 - psychology: describe HOW THEY THINK AND OPERATE, not that "signals exist". overview = 4-6 sentences a reader could act on: how they approach problems, what they optimize for, how they work with people, how they communicate, what pace they move at. Traits (motivators, workingStyle, decisionStyle, pressurePoints) each name a concrete pattern, explain it in plain language, and cite one or more verbatim passages. howToEngage = specific, practical moves that follow from the cited patterns. Leave out any trait you cannot cite.
 - mbti: leave letters empty and type blank; no forced personality typing.
-- inferences: this is the triangulation layer that fills gaps with high-probability hypotheses. Produce 8-16 when the evidence allows, using these categories: "Thinking style", "Operating rhythm", "Decision style", "Communication", "Motivators", "Trust and proof", "Likely friction", "Likely interests outside work", "Likely next move". Each one: a specific claim, probability 50-95 (how many independent clues agree), basis ("direct" if stated, "triangulated" if two or more clues agree, "extrapolated" if one clue implies it), reasoning, chain = the step-by-step clue path, at least one verbatim supporting passage, any contradicting passage, wouldChangeIf, prediction (one concrete thing the reader would observe in a meeting, email or post if the claim is true, so it can be tested), and individuation 0-100 (100 = specific to this person; under 40 = you would say the same about most people in the same role or industry). "Likely interests outside work" may only use public professional signals (businesses they own, clubs or boards, sports or hobbies they post about, events they speak at); never family, health, religion, politics or other sensitive traits.
+- inferences: report only specific professional observations or explicitly labeled interpretations supported by the retrieved material. No target count; return [] if unsupported. For a direct finding, cite a verbatim passage that actually states the claim. For a triangulated interpretation, require different substantive passages from at least two distinct documents that agree; include contradictory passages if present. Do not extrapolate private preferences, vulnerabilities, future behavior, or interests. Use categories tied to observed work, communication, expressed priorities and documented decisions. The legacy probability field is required by the schema but is NOT a behavioral probability; set it to 0. Each claim must be followed by its exact supporting text and the reasoning that connects that text to the claim. Omit any inference with missing, unrelated or conflicting support rather than inventing certainty. Use an empty prediction field.
 - mindset: a portable model of how they think: coreBeliefs, mentalModels, valuesHierarchy, vocabulary (their actual recurring words and phrases), communicationRules, decisionHeuristics, persuadedBy, turnedOffBy. Base each item on the cited sources; leave an array empty if nothing supports it.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
@@ -205,10 +205,11 @@ export const rebuildDossierFromSources = createServerFn({ method: "POST" })
         mbti: null,
         sources: docs.filter((_, i) => !irrelevant.has(i)).map(d => ({ url: d.url, title: d.title, kind: "" })),
         searchedPages: docs.length,
-        inferences: (x.inferences ?? []).map(f => {
+        inferences: (x.inferences ?? []).flatMap(f => {
           const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
-          return { ...f, probability: scoreInference(f, supporting.length, contradicting.length), supporting, contradicting };
-        }).sort((a, b) => b.probability - a.probability),
+          const qualified = supportedInference({ ...f, supporting, contradicting });
+          return qualified ? [{ ...qualified, probability: scoreInference(f, qualified.supporting.length, qualified.contradicting.length) }] : [];
+        }).sort((a, b) => b.supporting.length - a.supporting.length),
         mindset: x.mindset,
       };
       return { ok: true, dossier };
@@ -716,8 +717,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         searchedPages: docs.length,
         inferences: (x.inferences ?? []).map((f) => {
           const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
-          return { ...f, probability: scoreInference(f, supporting.length, contradicting.length), supporting, contradicting };
-        }).sort((a, b) => b.probability - a.probability),
+          const qualified = supportedInference({ ...f, supporting, contradicting });
+          return qualified ? [{ ...qualified, probability: scoreInference(f, qualified.supporting.length, qualified.contradicting.length) }] : [];
+        }).sort((a, b) => b.supporting.length - a.supporting.length),
         mindset: x.mindset,
       };
       const subject = { name: searchName, linkedinUrl: data.url };
