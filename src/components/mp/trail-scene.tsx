@@ -4,15 +4,14 @@ import {palette,lensValue,shorten,type Moment,type TrailLens} from "@/lib/mindpr
 import {chartDate,dateLabel} from "@/lib/mindprint/date-reconstruction";
 import {cockpitHeight,cockpitX,type Point} from "@/lib/mindprint/mockup-spatial-geometry";
 import type {EventBranch} from "@/lib/mindprint/trail-branches";
+import {zonesFor,zonePoint} from "@/lib/mindprint/brain-zones";
 import {EvidenceBrain,INITIAL_BRAIN_POSE,projectEvidencePoint,zoomBrainAt,type BrainPose,type VisualNode,type VisualEdge} from "./evidence-brain";
 
 type Props={lens:TrailLens;rows:Moment[];selected?:Moment;pin?:Moment;onSelect:(id:string)=>void;terrain:boolean;undated:boolean;stop:()=>void;branches:EventBranch[];onBranch:(m:Moment)=>void;rehearsal?:{questions:string[];cue:number;onCue:(i:number)=>void};pose:BrainPose;setPose:Dispatch<SetStateAction<BrainPose>>;onInspect?:()=>void};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const hash=(s:string)=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
-const nodePoint=(m:Moment):Point=>{
-  const h=hash(m.id),u=(h%997)/996,v=((h>>>12)%997)/996;
-  return {x:-.83+u*1.65,y:-.37+v*.92,z:(h&1)?1:-1};
-};
+const trailZones=(m:Moment)=>zonesFor([m.title,m.detail,m.reason,m.outcome,m.note?.feeling].filter(Boolean).join(" "),m.kind);
+const nodePoint=(m:Moment):Point=>zonePoint(trailZones(m)[0].id,m.id);
 export function TrailScene(props:Props){
   const {rows,selected,branches,onSelect,onBranch,terrain,lens,stop,pose,setPose,onInspect}=props;
   const linked=useMemo(()=>{
@@ -22,7 +21,7 @@ export function TrailScene(props:Props){
   },[rows,branches]);
   const nodes=useMemo<VisualNode[]>(()=>[...linked.values()].map(m=>({
     id:m.id,title:lens==="All"?m.title:lensValue(m,lens)||m.title,category:m.kind+" / "+(chartDate(m).slice(0,4)||"Undated"),
-    color:palette[m.kind],weight:m.sourceKey?1:0,point:nodePoint(m),
+    color:palette[m.kind],weight:m.sourceKey?1:0,point:nodePoint(m),zones:trailZones(m),
   })),[linked,lens]);
   const edges=useMemo<VisualEdge[]>(()=>{
     const map=new Map<string,VisualEdge>();

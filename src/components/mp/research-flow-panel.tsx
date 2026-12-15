@@ -5,6 +5,7 @@ import { savedResearchFlow, type ResearchFlow, type FlowSource } from "@/lib/min
 import type { Mindprint } from "@/lib/mindprint/types";
 import { DEFAULT_CAMERA, normalizeCamera, projectPoint } from "@/lib/mindprint/spatial-investigation";
 import { EvidenceBrain,type BrainPose,type VisualNode,type VisualEdge } from "./evidence-brain";
+import { zone as zoneInfo,type ZoneId } from "@/lib/mindprint/brain-zones";
 import "./research-flow.css";
 
 type Point = {x:number;y:number;z:number};
@@ -51,12 +52,26 @@ export function particles(){
   }
   return points;
 }
+/** The surface point of a functional zone on this particle brain (same axes:
+ * +x front, +y top, z side), scaled like the formed shell. */
+const zoneCache=new Map<ZoneId,Point>();
+export function zoneSurface(id:ZoneId):Point{
+  const hit=zoneCache.get(id);if(hit)return hit;
+  const z=zoneInfo(id),side=z.z<0?-1:1;let found={x:z.x,y:z.y,z:0};
+  for(let k=0;k<=45;k++){const zz=side*(.95-k*.021);if(shell(z.x,z.y,zz)<=0){found={x:z.x,y:z.y,z:zz};break}}
+  const out={x:found.x*1.5,y:found.y*1.5,z:found.z*1.5};zoneCache.set(id,out);return out;
+}
 const ease=(n:number)=>{const t=Math.min(1,Math.max(0,n));return t*t*(3-2*t)};
 const stages=["Source intake","Review sources","Extract evidence","Save profile"] as const;
 const short=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
 type Props={flow:ResearchFlow;graph?:{nodes:VisualNode[];edges:VisualEdge[];availableCount:number};selectedRecordId?:string;onInspectRecord?:(id:string)=>void;brainPose?:BrainPose;setBrainPose?:Dispatch<SetStateAction<BrainPose>>;onShowPatterns?:()=>void;embedded?:boolean;selectedSourceKey?:string;onInspectSource?:(source:FlowSource)=>void;sourceCounts?:ReadonlyMap<string,number>;onShowGraph?:()=>void;onBrain?:()=>void;onEvidence?:()=>void;onWorkspace?:()=>void;onTrail?:()=>void;immersive?:boolean;onExit?:()=>void};
 
-export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,immersive=false,onExit,embedded=false,selectedSourceKey,onInspectSource,sourceCounts,onShowGraph,graph,selectedRecordId,onInspectRecord,brainPose,setBrainPose,onShowPatterns}:Props){
+export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,immersive=false,onExit,embedded=false,selectedSourceKey:chosenKey,onInspectSource:inspect,sourceCounts,onShowGraph,graph,selectedRecordId,onInspectRecord,brainPose,setBrainPose,onShowPatterns}:Props){
+  // Without a host inspector the panel keeps its own selection, so a capture can still light its zones.
+  const [localKey,setLocalKey]=useState<string>();
+  const selectedSourceKey=chosenKey??localKey;
+  const onInspectSource=(source:FlowSource)=>{setLocalKey(source.sourceKey);inspect?.(source)};
+  const pickedSource=selectedSourceKey?flow.sources.find(x=>x.sourceKey===selectedSourceKey):undefined;
   const canvas=useRef<HTMLCanvasElement>(null);
   const bloomCanvas=useRef<HTMLCanvasElement|null>(null);
   const [full,setFull]=useState(false);
@@ -127,8 +142,16 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
     shown.forEach((source,i)=>{
       const y=1-2*(i+.5)/shown.length,a=i*2.39996,r=Math.sqrt(1-y*y),q=p({x:Math.cos(a)*r*2.48,y:y*2.05,z:Math.sin(a)*r*2.48});
       const chosen=!!source.sourceKey&&source.sourceKey===selectedSourceKey;
-      ctx.globalAlpha=(.4+q.perspective*.12)*(1-morph);ctx.strokeStyle=chosen?"#ffbc65":"#36dcff";ctx.lineWidth=chosen?2:1;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke();
-      if(morph<.98){ctx.fillStyle=chosen?"#ffcf83":"#bff4ff";ctx.fillRect(q.x-2,q.y-2,4,4)}
+      // Each stream ends at the zone its records light, not at an empty centre.
+      const ends=mapped&&source.zones?.length?source.zones.map(id=>({id,q:p(zoneSurface(id))})):[];
+      ctx.strokeStyle=chosen?"#ffbc65":"#36dcff";ctx.lineWidth=chosen?2:1;
+      if(!ends.length){ctx.globalAlpha=(.4+q.perspective*.12)*(1-morph);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(center.x,center.y);ctx.stroke()}
+      for(const [k,end] of ends.entries()){
+        ctx.globalAlpha=chosen?.95:(.4+q.perspective*.12)*(1-morph)*(k?.5:1);
+        if(chosen)ctx.strokeStyle=zoneInfo(end.id).color;
+        ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.quadraticCurveTo((q.x+end.q.x)/2,(q.y+end.q.y)/2-30,end.q.x,end.q.y);ctx.stroke();
+      }
+      if(morph<.98||chosen){ctx.fillStyle=chosen?"#ffcf83":"#bff4ff";ctx.fillRect(q.x-2,q.y-2,4,4)}
       if(!embedded&&w>=590&&i<10&&morph<.7){ctx.font="9px ui-monospace,monospace";ctx.fillStyle="#8cdaeb";ctx.globalAlpha=.85;ctx.fillText(short(source.label.toUpperCase(),24),Math.max(8,Math.min(w-145,q.x+7)),Math.max(70,Math.min(h-76,q.y-7)))}
     });
     ctx.globalCompositeOperation="lighter";
@@ -157,6 +180,17 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
       ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=.55;ctx.filter="blur("+Math.round(5*dpr)+"px)";ctx.drawImage(bloom,0,0,cv.width,cv.height);ctx.restore();
     }
     ctx.globalCompositeOperation="source-over";
+    // Light the zones of the selected capture once the brain has formed.
+    const lit=selectedSourceKey&&mapped?flow.sources.find(x=>x.sourceKey===selectedSourceKey)?.zones??[]:[];
+    if(lit.length&&morph>.2){
+      ctx.globalCompositeOperation="lighter";
+      for(const id of lit){const z=zoneInfo(id),q=p(zoneSurface(id)),r=26*q.perspective;
+        const g=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,r);g.addColorStop(0,z.color);g.addColorStop(.45,z.color+"66");g.addColorStop(1,"transparent");
+        ctx.globalAlpha=morph;ctx.fillStyle=g;ctx.fillRect(q.x-r,q.y-r,r*2,r*2)}
+      ctx.globalCompositeOperation="source-over";
+      ctx.font="10px ui-monospace,monospace";
+      for(const id of lit){const z=zoneInfo(id),q=p(zoneSurface(id));ctx.globalAlpha=morph;ctx.fillStyle=z.color;ctx.fillText(z.area.toUpperCase(),Math.min(w-170,q.x+12),q.y-6);ctx.fillStyle="#d9f6ff";ctx.fillText(z.label,Math.min(w-170,q.x+12),q.y+7)}
+    }
     if(morph<.85){
       const gr=ctx.createRadialGradient(center.x,center.y,0,center.x,center.y,46);
       gr.addColorStop(0,lock>.6?"rgba(255,230,180,1)":"rgba(220,250,255,1)");gr.addColorStop(.25,lock>.6?"rgba(255,179,0,.7)":"rgba(54,220,255,.6)");gr.addColorStop(1,"transparent");
@@ -188,7 +222,8 @@ export function ResearchFlowPanel({flow,onBrain,onEvidence,onWorkspace,onTrail,i
       <div className={"mp-rf-stage"+(live?" mp-rf-live":"")}>
         {live&&graph&&onInspectRecord?<><div className="mp-rf-live-title"><strong>LIVE EVIDENCE NETWORK</strong><small>Every highlighted path ends at a saved record. Select a node to inspect it.</small></div><div className="mp-rf-live-brain"><EvidenceBrain nodes={graph.nodes} edges={graph.edges} selectedId={selectedRecordId} onSelect={onInspectRecord} viewPose={brainPose} onPose={setBrainPose}/></div>{graph.availableCount>graph.nodes.length&&<p className="mp-rf-live-limit">Showing {graph.nodes.length} of {graph.availableCount} records. Select a capture or use filters to explore more.</p>}</>:<>        <div className="mp-rf-stage-label">{mapped?"RECONSTRUCTION PLAYBACK":"SOURCE INTAKE"}<small>Illustrative 3D field · not measured activity</small></div>
         <canvas ref={canvas} role="img" aria-label="Illustrative three-dimensional research field. Drag to orbit or use arrow keys. Scroll to zoom." tabIndex={0} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onKeyDown={e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();setCamera(c=>normalizeCamera({...c,yaw:c.yaw+(e.key==="ArrowLeft"?-.2:e.key==="ArrowRight"?.2:0),pitch:c.pitch+(e.key==="ArrowUp"?-.2:e.key==="ArrowDown"?.2:0)}))}}}/>
-        {onInspectSource&&anchors.map(({source,x,y},i)=>source.sourceKey&&x>14&&x<size.width-14&&y>56&&y<size.height-58?<button type="button" key={source.sourceKey} className="mp-rf-source-anchor" style={{left:x,top:y}} aria-label={"Inspect capture "+source.label} aria-pressed={selectedSourceKey===source.sourceKey} onClick={()=>{setPlaying(false);setProgress(1);onInspectSource(source)}} title={source.label}><i/><span>{i+1}</span></button>:null)}
+        {pickedSource?.zones?.length&&mapped?<div className="mp-rf-zones" aria-live="polite"><b>Lit by “{short(pickedSource.label,40)}”</b>{pickedSource.zones.map(id=>{const z=zoneInfo(id);return <span key={id} style={{"--zone":z.color} as React.CSSProperties}><i/>{z.label}<small>{z.area} · {z.role}</small></span>})}<em>Zones follow the words and record types in this capture. Illustrative, not measured activity.</em></div>:null}
+        {(inspect||mapped)&&anchors.map(({source,x,y},i)=>source.sourceKey&&x>14&&x<size.width-14&&y>56&&y<size.height-58?<button type="button" key={source.sourceKey} className="mp-rf-source-anchor" style={{left:x,top:y}} aria-label={"Inspect capture "+source.label} aria-pressed={selectedSourceKey===source.sourceKey} onClick={()=>{setPlaying(false);setProgress(1);onInspectSource(source)}} title={source.label}><i/><span>{i+1}</span></button>:null)}
         <div className="mp-rf-camera">{!embedded&&<button type="button" aria-label={immersive?"Exit full screen":"Expand research flow"} onClick={()=>immersive?onExit?.():setFull(true)}>{immersive?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button>}<button type="button" onClick={()=>zoom(.8)} aria-label="Research zoom out"><Minus size={14}/></button><span>{Math.round(camera.zoom*100)}%</span><button type="button" onClick={()=>zoom(1.25)} aria-label="Research zoom in"><Plus size={14}/></button><button type="button" onClick={()=>setCamera(DEFAULT_CAMERA)} aria-label="Reset research camera"><RotateCcw size={14}/></button></div>
 </>}
         {mapped&&motion&&<div className={live?"mp-rf-replay mp-rf-live-replay":"mp-rf-replay"}><button type="button" onClick={()=>{setProgress(0);setPlaying(true)}}>Replay research sequence</button><button type="button" onClick={()=>setPlaying(v=>!v)} disabled={progress>=1}>{playing?"Pause":"Play"}</button><input aria-label="Visualization position" type="range" min="0" max="1" step=".01" value={progress} onChange={e=>{setPlaying(false);setProgress(Number(e.target.value))}}/><select aria-label="Visualization speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>}

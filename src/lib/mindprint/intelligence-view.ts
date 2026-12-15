@@ -1,10 +1,11 @@
 import type { Mindprint, CompanyGoldenReport, SourceDocument } from "./types";
 import { workspaceContext, resolveWorkspaceIntent } from "./intent-workspace";
 import { buildReasoningReview, comparisonNote } from "./adaptive-reasoning";
-import { factsOnlyMindprint, canonicalSourceUrl, hasReportValue, normalizedText } from "./facts-only";
+import { factsOnlyMindprint, canonicalSourceUrl, hasReportValue, normalizedText, isStructuredProfessionalRecord } from "./facts-only";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { isResearchSearchPreview } from "./research-source-provenance";
 import { resumeSections } from "./professional-facts";
+import { isPageBoilerplate,isNavigationRun,inPublisherSection,statedSpan } from "./trail-dating";
 
 export const LAYERS = [
   { id:"history", label:"Career & education", short:"Career", description:"Documented roles, organizations and education", color:"#eea36d" },
@@ -30,8 +31,9 @@ export type IntelligenceScene = { scope:string; name:string; demo:boolean; recor
 export type SceneFilter = { layers:LayerId[]; focus:LayerId|null; through:number|null; includeUndated:boolean; query:string };
 export const defaultSceneFilter = ():SceneFilter => ({layers:[...ALL_LAYERS],focus:null,through:null,includeUndated:true,query:""});
 const safeUrl = (value?:string) => {
-  try { if(!value)return undefined; const u=new URL(value); return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:undefined; } catch {return undefined;}
+  try { if(!value?.trim())return undefined; const v=value.trim(); const u=new URL(/^[a-z][a-z0-9+.-]*:/i.test(v)?v:/^[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/.test(v)?"https://"+v:"invalid:"); return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:undefined; } catch {return undefined;}
 };
+const ROLE_LINE=/^[-*]?\s*(.{3,90}?)\s+(?:@|at)\s+(.{3,100}?)\s*\(([^)]{4,40})\)\s*\.?$/;
 const bounded = (s:string|undefined,n=900) => (s??"").trim().slice(0,n);
 const clean = (s:string|undefined) => (s??"").replace(/\s+/g," ").trim();
 export function recordedYear(value?:string):number|null {
@@ -77,15 +79,23 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
   for(const f of ctx.findings) {
     const s=docs.get(f.evidence.sourceId);
     if(!s||!normalizedText(s.text).includes(normalizedText(f.evidence.rawExcerpt)))continue;
+    if(isPageBoilerplate(f.evidence.rawExcerpt)||isNavigationRun(f.evidence.rawExcerpt)||inPublisherSection(s.text,f.evidence.rawExcerpt,mp.subject.name))continue;
+    // "Board Chair @ Org (October 2016 - September 2019)" is a dated role, not a decision.
+    const role=ROLE_LINE.exec(f.evidence.rawExcerpt.trim());const roleSpan=role?statedSpan(role[3]):undefined;
+    if(role&&roleSpan){add({id:"passage:"+f.evidence.id,layer:"history",title:role[1].trim(),detail:role[1].trim()+" at "+role[2].trim()+" · "+roleSpan.quote,...fromSource(s),year:Number(roleSpan.start.slice(0,4)),dateLabel:"Recorded period: "+roleSpan.quote,terms:[role[1].trim(),role[2].trim()]});continue;}
     const layer:LayerId=f.link?.kind==="stated reason"||f.link?.kind==="stated purpose"||f.evidence.category==="decision"?"decisions":
       ["communication","language"].includes(f.evidence.category)?"communication":"work";
     const label=f.terms.filter(x=>x.length>3).slice(0,3).join(" · ");
     add({id:"passage:"+f.evidence.id,layer,title:label||f.topic,detail:f.evidence.rawExcerpt,...fromSource(s),...dateInfo(s),terms:f.terms});
   }
   // Background fields need literal traceability; unverified dates are omitted.
+  const literalIn=(s:SourceDocument,fields:string[])=>fields.every(v=>hasReportValue(v)&&normalizedText(s.text).includes(normalizedText(v)));
+  // When the cited page is gone (a filtered contact broker) a structured profile
+  // record that literally contains every field can stand as the citation.
+  const profiles=[...docs.values()].filter(s=>isStructuredProfessionalRecord(s)||["linkedin_manual","profile_export","linkedin_connector"].includes(s.type));
   const match=(url:string,fields:string[])=> {
-    if(!safeUrl(url))return undefined;
-    return (byUrl.get(canonicalSourceUrl(url))??[]).find(s=>fields.every(v=>hasReportValue(v)&&normalizedText(s.text).includes(normalizedText(v))));
+    const cited=safeUrl(url)?(byUrl.get(canonicalSourceUrl(url))??[]).find(s=>literalIn(s,fields)):undefined;
+    return cited??profiles.find(s=>literalIn(s,fields));
   };
   const period=(s:SourceDocument,years:string)=>{
     const norm=(v:string)=>normalizedText(v).replace(/[–—]/g,"-").replace(/\s*-\s*/g,"-");
