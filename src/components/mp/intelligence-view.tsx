@@ -10,7 +10,7 @@ import { SpatialIntelligenceCanvas } from "./spatial-intelligence-canvas";
 import { traceSourcePath } from "@/lib/mindprint/spatial-investigation";
 import { ResearchFlowPanel } from "./research-flow-panel";
 import { savedResearchFlow, type FlowSource } from "@/lib/mindprint/research-flow";
-import { sourceForFlow, sourceRecordCount, intelligenceBrain } from "@/lib/mindprint/research-intelligence";
+import { sourceForFlow, sourceRecordCount, intelligenceBrain, captureDocument } from "@/lib/mindprint/research-intelligence";
 import { EvidenceBrain } from "./evidence-brain";
 import "./intelligence-view.css";
 
@@ -119,6 +119,7 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,initialMode="spati
   const selected=filter.focus?focused.find(r=>r.id===selectedId):undefined;
   const brain=useMemo(()=>viewMode==="brain"?intelligenceBrain(visible,selected?.id??null):null,[visible,selected?.id,viewMode]);
   const related=selected?relatedSceneRecords(scene,selected):[];
+  const capture=useMemo(()=>captureDocument(mp,selected?.sourceKey),[mp,selected?.sourceKey]);
   const trace=useMemo(()=>trailStart?traceSourcePath(scene.records,trailStart,trailEnd??undefined):null,[scene,trailStart,trailEnd]);
   const trailIds=trace?.kind==="traceable"?trace.ids:[];
   const visibleIds=useMemo(()=>new Set(visible.map(r=>r.id)),[visible]);
@@ -300,6 +301,7 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,initialMode="spati
           <p className="mp-iv-record-detail">{selected.detail}</p>
           {selected.dateLabel&&<p className="mp-iv-date">{selected.dateLabel}</p>}
           <div className="mp-iv-origin"><span className="mp-iv-kicker">ORIGIN</span><strong>{selected.sourceName}</strong>{selected.url&&<a href={selected.url} target="_blank" rel="noopener noreferrer">Open original source <ExternalLink size={13}/></a>}{selected.sourceKey&&<button type="button" onClick={()=>{setPlaying(false);setViewMode("research");}}>Highlight capture in Research Flow</button>}</div>
+          {capture&&<details className="mp-iv-capture" key={capture.id}><summary>Full saved professional source</summary><p className="mp-iv-note">Saved capture: {capture.date||"Date not recorded"}. This is not necessarily the event date.</p><pre>{capture.text}</pre></details>}
           {selected.comparison?.map((r,i)=><div key={i} className="mp-iv-comparison"><strong>{r.value}</strong><p>{r.record}</p>{r.url?<a href={r.url} target="_blank" rel="noopener noreferrer">{r.sourceName} <ExternalLink size={12}/></a>:<small>{r.sourceName}</small>}</div>)}
           {selected.sourceKey&&<div className="mp-iv-trace-actions"><button type="button" onClick={startTrace}>Trace exact source</button>{trailStart&&trailStart!==selected.id&&<button type="button" onClick={compareTrace}>Compare with trace origin</button>}</div>}
           {related.length>0&&<section><h4>Same saved document · {related.length}</h4><p className="mp-iv-note">Document links are not independent corroboration.</p><div className="mp-iv-record-list">{related.slice(0,12).map(r=><button type="button" key={r.id} onClick={()=>openRecord(r)}><span>{r.title}</span><small>{LAYERS.find(l=>l.id===r.layer)?.label}</small><ChevronRight size={14}/></button>)}</div>{related.length>12&&<p className="mp-iv-note">Showing 12 related records. Open their layers for the full list.</p>}</section>}
