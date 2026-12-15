@@ -30,3 +30,14 @@ Use evidence quality rather than model log probabilities as factual support. Do 
 - Validate intent recognition and task success with real users before expanding the routing engine or making marketing performance claims.
 
 This phase is a deterministic adaptive interface, not an autonomous agent platform or an MCP integration. It makes no new infrastructure or background-processing commitments.
+
+
+## Phase 2 — Context and execution reference
+- `src/lib/aetheris/context-execution.ts` defines the reusable context record, explicit provenance and scope filters, and synchronous registered execution contract.
+- `src/lib/mindprint/task-packet.ts` adapts the current authorized profile, verified saved passages, documented background, explicitly linked Golden Reports, and optionally selected owner notes and reminders.
+- Each of the seven existing objectives now produces a real, private, task-specific text document. Three actual local steps generate execution receipts: collect, qualify, assemble.
+- The user selects optional context before execution. Linked company findings and owner-entered context remain distinct from professional evidence. Other profiles' records, deleted or unlinked reports and unsafe URL schemes are excluded.
+- Users inspect the document and acknowledge its limitations before copying or downloading. A changed objective or changed input invalidates the reviewed draft. Discarding only removes the draft; original data remains unchanged, and prior exports cannot be undone.
+- Execution is local, synchronous and bounded. No model requests, research calls, new provider configuration, background jobs, network transfers or database changes are introduced by this module.
+- The context adapter consumes Golden Reports already linked in Mindprint; this is not a new live cross-application connection. The application-independent contract can be reused for separately authorized connectors in later phases. The private draft is not persisted by this planner.
+- Execution receipts report actual step completion and elapsed milliseconds, not inferred task success. Existing user-confirmed task feedback remains the authority for success. Provider costs are not metered here.

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, Compass, Search } from "lucide-react";
 import { Panel, btnGhost, btnPrimary, inputCls } from "./kit";
+import { TaskPacketPanel } from "./task-packet-panel";
 import { WORKSPACE_INTENTS, ACTION_LABELS, resolveWorkspaceIntent, workspaceContext, intentPassages,
   type WorkspaceIntent, type WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { emptyTaskSession, emptyMetrics, transitionTask, outcomeSummary, type TaskEvent, type TaskSession } from "@/lib/aetheris/intent-engine";
@@ -155,6 +156,8 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
           {linkedReports.length ? <ul className="mt-2 space-y-3">{linkedReports.slice(0, 3).map(({ report }) => <li key={report.id} className="border-l border-line-strong pl-3"><span className="block text-sm font-medium">{report.title || report.fileName}</span>{report.executiveSummary && <p className="mt-1 text-xs text-fg-muted">{report.executiveSummary.slice(0, 300)}</p>}<p className="text-xs text-fg-muted">{report.findings?.length ?? 0} recorded business findings</p></li>)}</ul> : <p className="mt-2 text-sm text-fg-muted">No linked business report.</p>}
         </section>}
       </div>
+      <TaskPacketPanel key={definition.id} mp={mp} context={context} intent={definition.id} query={submitted} linkedReports={linkedReports}
+        onExecution={() => { if (!sessionRef.current.active) dispatch({ type: "start" }); dispatch({ type: "action" }); }} />
       <div className="rounded border border-line p-3">
         <h4 className="text-sm font-medium">Choose the next action</h4>
         <div className="mt-2 flex flex-wrap gap-2">{definition.actions.map((action, i) => <button key={action} type="button" disabled={action === "research" && researching} className={(i === 0 ? btnPrimary : btnGhost) + " justify-center"} onClick={() => run(action)}>{action === "research" && researching ? "Researching…" : ACTION_LABELS[action]}<ArrowRight className="size-3.5" /></button>)}</div>
