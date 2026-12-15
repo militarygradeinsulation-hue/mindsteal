@@ -10,7 +10,10 @@ import { DossierView } from "@/components/mp/dossier-view";
 import { ResearchGraphPanel } from "@/components/mp/research-graph-panel";
 import { normalizeLinkedIn } from "@/lib/mindprint/public-report";
 import { CompetitiveLandscapePanel } from "@/components/mp/competitive-landscape-panel";
-import { PersonAssistant } from "@/components/mp/person-assistant";
+import { PersonAssistant, type PersonConversationRequest } from "@/components/mp/person-assistant";
+import { IntentWorkspace } from "@/components/mp/intent-workspace";
+import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
+import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { askMindprint, goalStrategy, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { buildModel, snapshotOf, type Model } from "@/lib/mindprint/model";
@@ -76,6 +79,9 @@ function Profile() {
   const { mp, model } = useMindprint(id);
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
+  const [activeTab, setActiveTab] = useState(view === "brain" ? "brain" : "model");
+  const [conversationRequest, setConversationRequest] = useState<PersonConversationRequest | null>(null);
+  useEffect(() => { setActiveTab(view === "brain" ? "brain" : "model"); setConversationRequest(null); }, [id, view]);
   const [transcript, setTranscript] = useState(false);
   const [htmlDialog, setHtmlDialog] = useState(false);
   const [researching, setResearching] = useState(false);
@@ -137,12 +143,13 @@ function Profile() {
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
   const latestReport = useStore((s) => s.reports.find((r) => r.mindprintId === id));
   const latestIntelReport = useStore((s) => s.reports.find((r) => r.mindprintId === id && r.format === "intel"));
+  const companyWorkspaces = useStore(s => s.companyWorkspaces);
   const companyWorkspace = useStore((s) => (s.companyWorkspaces ?? []).find((w) => !w.deletedAt && (w.members.some((member) => member.mindprintId === id) || (!!mp?.subject.company && w.name.toLowerCase() === mp.subject.company.toLowerCase()))));
   const learnProps = mp && !mp.demo ? { mp, cal } : undefined;
   if (!mp || !model) return <Empty title="Mindprint not found"><Link to="/mindprints" className="text-amber underline">Back to library</Link></Empty>;
   const m = model;
 
-  const rescan = async () => {
+  const rescan = async (includeTopic = true) => {
     if (researching) return;
     if (!mp.subject.name || mp.subject.name.trim().split(/\s+/).length < 2) {
       toast.error("Add a full name so Mindprint can identify public sources accurately.");
@@ -177,7 +184,7 @@ function Profile() {
       );
       let added = 0;
       let refreshed = 0;
-      const request = researchRequest.trim();
+      const request = includeTopic ? researchRequest.trim() : "";
       const custom = request && mp.subject.company && mp.subject.company !== "Company not provided"
         ? await optionalRequestedResearch({ company: mp.subject.company, request }, researchTopic)
         : null;
@@ -236,6 +243,20 @@ function Profile() {
     setInlineFormat(format);
     setInlineReportId(rid);
   };
+  const focusSection = (section: string) => requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ block: "start" }));
+  const executeIntentAction = (action: WorkspaceAction, draft?: string): boolean => {
+    switch (action) {
+      case "prep": void navigate({ to: "/prep", search: { mp: mp.id } }); return true;
+      case "evidence": setActiveTab("evidence"); focusSection("mindprint-analysis"); return true;
+      case "mindmap": setActiveTab("mindmap"); focusSection("mindprint-analysis"); return true;
+      case "chat": setConversationRequest({ id: uid("intent-chat"), prompt: draft || "What documented professional work should we discuss?" }); return true;
+      case "quick-report": report("quick"); return true;
+      case "golden-reports": focusSection("mindprint-linked-golden"); return true;
+      case "research":
+        if (researching || !window.confirm("Start the existing bounded public-source scan? It can use your configured research-provider allowance.")) return false;
+        void rescan(false); return true;
+    }
+  };
   const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
   return (
@@ -282,6 +303,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <IntentWorkspace key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} researching={researching} onAction={executeIntentAction} />
         <IdentityPicker mp={mp} onPicked={() => { toast.info("Identity set. Rebuilding the analysis from this person's pages only…"); void rebuildAnalysis(mp.id).then(ok => ok && toast.success("Analysis rebuilt for the selected person.")); }} />
         <section className="mb-5 rounded-lg border border-line bg-panel p-4">
           <h3 className="text-sm font-semibold">Update public sources and fill research gaps</h3>
@@ -348,7 +370,7 @@ function Profile() {
         <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">Scroll inside the report to read it, or expand for the complete page view. Your person dashboard stays open.</p>
       </section>}
       <AdaptiveContextPanel key={mp.id} mp={mp} />
-      <PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} pdfProgress={goldenUpload.pdfProgress} />
+      <div id="mindprint-linked-golden" className="scroll-mt-20"><PersonGoldenReportConnections mp={mp} upload={goldenUpload.upload} busy={goldenUpload.busy} pdfProgress={goldenUpload.pdfProgress} /></div>
       <OrganizationalIntelligencePanel mp={mp} />
       <ExecutiveDecisionIntelligencePanel mp={mp} model={m} />
       <Panel eyebrow="Executive Snapshot" title="What the evidence suggests" action={<WhyButton claim={{ key: "overall", label: "Overall confidence", statement: "Aggregate support across all evidence, tempered by source breadth.", evidence: mp.evidence, contradicting: [], confidence: m.overall }} />}>
@@ -364,6 +386,7 @@ function Profile() {
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></div>}
       <ResearchGraphPanel graph={mp.researchGraph} />
 
+      <div id="mindprint-analysis" className="scroll-mt-20" />
       {m.evidenceCount === 0 ? (
         <div className="mt-6 space-y-5">
           <Empty title="Insufficient evidence">This saved profile has no attributable evidence yet. Found web links must be reviewed before they become sources. <Link to="/scan" search={{ existing: mp.id }} className="text-amber underline">Research and add sources to this Mindprint</Link></Empty>
@@ -371,7 +394,7 @@ function Profile() {
           <ThinkingGraphPanel mp={mp} model={m} />
         </div>
       ) : (
-        <Tabs defaultValue={view === "brain" ? "brain" : "model"} className="mt-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
             {[["model", "Behavioral model"], ["brain", "3D Brain"], ["mindmap", "Mind Map Connections"], ["forensics", "Forensic casebook"], ["decisionlab", "Decision lab"], ["strategy", "Goal intelligence"], ["engage", "Detective / Engage"], ["why", "Why me / them / now"], ["evidence", "Evidence & confidence"], ["timeline", "Timeline"], ["ask", "Ask this Mindprint"], ["team", "Notes & team"], ["lens", "Lenses"]].map(([v, l]) => (
               <TabsTrigger key={v} value={v} className="rounded-sm border border-line px-3 py-1.5 text-xs data-[state=active]:border-amber data-[state=active]:bg-amber/10 data-[state=active]:text-amber">{l}</TabsTrigger>
@@ -437,7 +460,7 @@ function Profile() {
         </DialogContent>
       </Dialog>
       <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
-      <PersonAssistant mp={mp} />
+      <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} />
     </div>
   );
 }
