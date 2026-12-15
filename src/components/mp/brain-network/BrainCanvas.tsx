@@ -858,7 +858,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
       const isFilteredOut =
         activeCategory !== 'All patterns' && node.category !== activeCategory && !isCore;
 
-      const radius = isCore ? 0.095 : isActiveTarget ? 0.082 : 0.052;
+      const radius = isCore ? 0.095 : Math.min(0.105, 0.045 + Math.log2(1 + node.citations) * 0.012 + (isActiveTarget ? 0.012 : 0));
       const sphereGeo = new THREE.SphereGeometry(radius, 20, 20);
 
       let nodeHex = isActiveTarget
@@ -1166,7 +1166,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
           }`}
         >
           <Activity className="w-3.5 h-3.5" />
-          <span>Toggle Heatmap</span>
+          <span>Toggle evidence density</span>
         </button>
 
         {/* Camera Angle Quick Presets */}
@@ -1272,7 +1272,6 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
 
             const isHovered = hoveredNodeId === lbl.id;
             const isHighlighted = isHovered || lbl.isSelected;
-            const pct = Math.round(lbl.activityScore * 100);
 
             const heatBadgeClass =
               lbl.activityScore >= 0.78
@@ -1356,7 +1355,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                           : 'text-white bg-black/85 border-white/25'
                       }`}
                     >
-                      {lbl.label} {isHeatmapActive && !presentation ? `(${pct}%)` : ''}
+                      {lbl.label} {isHeatmapActive && !presentation ? `(${nodeObj.citations} excerpts)` : ''}
                     </span>
                   </div>
                 ) : (
@@ -1386,7 +1385,7 @@ export const BrainCanvas: React.FC<BrainCanvasProps> = ({
                         }`}
                       >
                         {lbl.label}
-                        {isHeatmapActive && !presentation ? ` • ${pct}%` : ''}
+                        {isHeatmapActive && !presentation ? ` · ${nodeObj.citations} excerpts` : ''}
                       </span>
                     </div>
 
