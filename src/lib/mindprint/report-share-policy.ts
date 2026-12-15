@@ -10,6 +10,7 @@ const safeId = z.string().min(1).max(140);
 export type ReportViewEvent = { id: string; at: string; viewerKey: string };
 export type ReportShare = {
   id: string; token: string; reportId: string; mindprintId: string;
+  purpose?: "brain-code";
   createdAt: string; updatedAt: string; expiresAt: string; revokedAt?: string;
   viewCount?: number; lastViewedAt?: string; viewedReadAt?: string; viewEvents?: ReportViewEvent[];
 };
@@ -32,9 +33,9 @@ export const shares = (state: AppState): ReportShare[] => Array.isArray(state.sh
     typeof s.reportId === "string" && "expiresAt" in s && typeof s.expiresAt === "string") as ReportShare[]
   : [];
 
-export function findShare(state: AppState, token: string): { share: ReportShare; report: ReportVersion; person: Mindprint } | null {
+export function findShare(state: AppState, token: string, purpose?: "brain-code"): { share: ReportShare; report: ReportVersion; person: Mindprint } | null {
   if (!ownerFromShareToken(token)) return null;
-  const share = shares(state).find(s => s.token === token);
+  const share = shares(state).find(s => s.token === token && s.purpose === purpose);
   if (!share || !active(share)) return null;
   const report = state.reports.find(r => r.id === share.reportId && r.mindprintId === share.mindprintId);
   const person = state.mindprints.find(p => p.id === share.mindprintId && !p.demo);
