@@ -1,5 +1,5 @@
 from pathlib import Path
-import re
+import re,json
 from playwright.sync_api import sync_playwright, expect
 
 out=Path("artifacts/report-ui")
@@ -224,6 +224,25 @@ with sync_playwright() as p:
     expect(page.locator("#last-action")).to_have_text("chat")
     for width in (390,1280):
         page.set_viewport_size({"width":width,"height":840})
+        page.get_by_role("button",name="I Model",exact=True).click()
+        dialog.get_by_role("button",name="This is me").click()
+        dialog.get_by_label("Additional context").fill("Prefer clear answers.")
+        dialog.get_by_role("button",name="Preview file").click()
+        for fmt in ["txt","json"]:
+            if fmt=="json":
+                dialog.get_by_role("button",name="Deep context · JSON").click()
+            preview=dialog.get_by_label("I Model file preview").input_value()
+            assert "Prefer clear answers." in preview and "Taylor Example" in preview
+            assert "incorrect.example" not in preview and "invented an unsupported" not in preview
+            assert dialog.locator(".mp-tools-body").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            with page.expect_download() as export:
+                dialog.get_by_role("button",name="Download I Model").click()
+            assert export.value.suggested_filename.endswith("."+fmt)
+            saved=export.value.path().read_text()
+            assert preview==saved
+            if fmt=="json":
+                assert json.loads(saved)["archive"]["sources"][0]["text"].startswith("Taylor Example")
+        dialog.get_by_role("button",name="Close",exact=True).click()
         page.get_by_role("button",name="Podcast Mode").click()
         expect(dialog).to_contain_text("Taylor Example")
         dialog.get_by_role("button",name="60 min").click()
