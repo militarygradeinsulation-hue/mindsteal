@@ -65,10 +65,10 @@ export function zonesFor(text: string, kind?: string): ZoneHit[] {
 }
 
 const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-/** A stable point inside a zone. The spread keeps neighbours readable. */
+/** A stable point inside a zone. The spread keeps numbered markers in one zone from hiding each other. */
 export function zonePoint(id: ZoneId, seed: string) {
   const z = zone(id), h = hash(seed);
-  return { x: z.x + ((h % 997) / 996 - .5) * .2, y: z.y + (((h >>> 12) % 997) / 996 - .5) * .16, z: z.z };
+  return { x: z.x + ((h % 997) / 996 - .5) * .36, y: z.y + (((h >>> 12) % 997) / 996 - .5) * .28, z: z.z };
 }
 
 export type ZoneActivity = { zone: BrainZone; count: number; examples: { text: string; why: string; id?: string }[] };
