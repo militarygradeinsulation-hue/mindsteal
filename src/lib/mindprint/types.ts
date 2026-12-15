@@ -69,6 +69,14 @@ export interface EvidenceRecord {
   observationType: ObservationType;
   sourceReliability: number;
   newSinceMeeting?: boolean;
+  /** Normalized claim text so the same fact from different sources can be grouped. */
+  claimKey?: string;
+  /** How many independent sources support this claim (set by triangulation). */
+  corroborationCount?: number;
+  /** How many independent sources contradict this claim (set by triangulation). */
+  conflictCount?: number;
+  /** Emerging | Moderate | Strong | Very Strong (set by triangulation). */
+  inferenceTier?: "Emerging" | "Moderate" | "Strong" | "Very Strong";
 }
 
 export interface Subject {
