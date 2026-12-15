@@ -110,6 +110,8 @@ export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
       continue;
     // A skills field is not an event; it stays in the profile views.
     if (passage && isSkillList(r.detail)) continue;
+    // An organization record for a role already on the trail is the same role, not a second event.
+    if (r.layer === "affiliations" && career.some((c) => c.terms.some((t) => normalizedText(t) === normalizedText(r.title)))) continue;
     const isChoice =
       r.layer === "decisions" ||
       /\b(?:decided|opted|chose|selected|switched|rejected|changed|turned down|instead of)\b/i.test(

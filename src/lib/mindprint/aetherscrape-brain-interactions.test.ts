@@ -19,7 +19,8 @@ describe("AetherScrape optional research companion", () => {
     expect(component).toContain("Open AetherScrape in a new tab");
     expect(component).toContain('rel="noopener noreferrer"');
     const profile = readFileSync(new URL("../../routes/_app.mindprints.$id.tsx", import.meta.url), "utf8");
-    expect(profile).toContain("<AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} />");
+    // The main button runs integrated research; the external widget still loads only when opened.
+    expect(profile).toContain("<AetherScrapeResearch personName={mp.subject.name} mindprintId={mp.id} onResearch={rescan} researching={researching} />");
   });
 
   it("escapes names so untrusted text cannot break out of the isolated script", () => {
