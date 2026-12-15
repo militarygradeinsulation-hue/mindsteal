@@ -248,9 +248,83 @@
 .mp-iv-scene-footer{min-height:32px}
 .mp-iv-selected,.mp-iv-layer-detail,.mp-point-preview{animation:none}
 
-/* Exact source investigation and explicit pan mode share the current workbench. */
-.mp-iv-spatial .mp-spatial-investigation-tools{position:absolute;top:52px;left:9px;display:flex;gap:4px;z-index:3;max-width:calc(100% - 18px);padding:3px;background:#0b121de8;border:1px solid #34495e;border-radius:8px}
-.mp-iv-spatial .mp-spatial-investigation-tools button{font-size:11px;min-height:29px;padding:4px 8px}
-.mp-iv-spatial .mp-spatial-investigation-tools button[aria-pressed=true]{color:#ffdfbd;background:#42271b;border-color:#b4774b}
+/* One workspace entry; all visualization modes share the same filter and inspector. */
+.mp-iv-launch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;margin:18px 0 24px;padding:20px;border:1px solid #31576a;border-radius:11px;background:radial-gradient(ellipse at 83% 50%,#12374778,transparent 65%),linear-gradient(110deg,#0a1820,#0c141e);color:#e7f6ff}
+.mp-iv-launch h2{font-size:clamp(20px,3vw,27px);font-weight:650;margin:5px 0;color:#edfaff}
+.mp-iv-launch p{font-size:12px;color:#adc8d7;margin:4px 0 12px;line-height:1.6}
+.mp-iv-launch .mp-iv-kicker{color:#86e5f9}
+.mp-iv-launch-stats{display:flex;flex-wrap:wrap;gap:6px}
+.mp-iv-launch-stats span{display:flex;align-items:center;gap:7px;border:1px solid #284b5b;background:#0b1b25;border-radius:6px;padding:6px 9px;font-size:11px;color:#b8d9e6}
+.mp-iv-launch-stats strong{font:650 17px ui-monospace,monospace;color:#a6eaff}
+.mp-iv-launch-actions{display:grid;gap:6px;min-width:200px}
+.mp-iv-launch-actions button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #3d6879;background:#112634;border-radius:7px;min-height:36px;padding:8px 13px;font-size:12px;color:#cbecfa}
+.mp-iv-launch-actions button:first-child{background:linear-gradient(115deg,#b4f0ff,#77c7eb);border-color:#b4f0ff;color:#0e2835;font-weight:700}
+.mp-iv-launch-actions button:hover{filter:brightness(1.15)}
+.mp-iv-research-summary{padding:10px;border:1px solid #2c495c;border-radius:8px;background:#0c1d29;margin:10px 0}
+.mp-iv-research-summary>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #244153;color:#aec7d9;font-size:11px}
+.mp-iv-research-summary>div strong{font:600 14px ui-monospace,monospace;color:#b5ecff}
+.mp-iv-research-summary>button{width:100%;margin-top:8px}
+.mp-iv-dialog .mp-iv-unified-modes{flex-wrap:wrap;align-items:center}
+.mp-iv-unified-modes button{white-space:nowrap;font-size:11px;padding:5px 8px}
+.mp-iv-dialog .mp-iv-evidence-brain{flex:none;min-height:470px;height:clamp(470px,57vh,720px);border:1px solid #305366;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.mp-iv-evidence-brain .mp-eb{min-height:0;flex:1}.mp-iv-evidence-brain>.mp-iv-note{margin:0;padding:7px 10px;background:#11212e}
+.mp-iv-dialog .mp-eb .mp-eb-node{min-height:0;padding:0;border:0;background:transparent}
+.mp-iv-dialog .mp-eb .mp-eb-label{min-height:0;display:block;padding:4px 6px;background:#020a11ee;border-radius:3px;text-align:left}
+.mp-iv-dialog .mp-rf .mp-rf-source-anchor{min-height:26px;padding:0;background:#06151ce8;border-radius:50%;border:1px solid #36dcff80}
+.mp-iv-dialog .mp-rf-source-anchor[aria-pressed=true]{background:#3d2a0f;border-color:#ffb300}
+.mp-iv-origin>button{margin-top:8px;font-size:11px}
+@media(max-width:650px){.mp-iv-launch{grid-template-columns:1fr;gap:12px;padding:14px}.mp-iv-launch-actions{min-width:0;grid-template-columns:1fr 1fr}.mp-iv-launch-actions button:first-child{grid-column:1/-1}.mp-iv-dialog .mp-iv-evidence-brain{height:clamp(470px,65dvh,620px)}.mp-iv-dialog .mp-iv-unified-modes{gap:4px}.mp-iv-unified-modes button{font-size:10px;padding:5px 6px}}
+
+.mp-iv-capture{margin:12px 0;padding:10px;border:1px solid #31566d;border-radius:7px;background:#081923}.mp-iv-capture summary{cursor:pointer;color:#a5e9fc;font-size:12px;font-weight:600}.mp-iv-capture pre{max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 system-ui,sans-serif;color:#e1edf6;margin:8px 0 0;padding:9px;background:#06101b;border:1px solid #284457}
+
+/* The shared evidence brain needs room for its record directory, not a clipped fixed panel. */
+.mp-iv-dialog .mp-iv-evidence-brain{height:auto;min-height:0;overflow:visible}
+.mp-iv-evidence-brain .mp-eb{height:auto;flex:none}
+.mp-iv-evidence-brain .mp-eb-space{flex:none;height:clamp(380px,55vh,680px)}
+@media(max-width:650px){.mp-iv-dialog .mp-iv-evidence-brain .mp-eb-space{height:390px}}
+
+/* Coherent workspace: the selected evidence stays visible while the canvas gets room. */
+.mp-iv-workbench[data-focus-mode=true]{grid-template-columns:minmax(0,1fr)}
+.mp-iv-workbench[data-focus-mode=true]>.mp-iv-layers,.mp-iv-workbench[data-focus-mode=true]>.mp-iv-inspector{display:none}
+.mp-iv-workbench[data-focus-mode=true]>.mp-iv-center{padding:12px clamp(12px,2vw,30px)}
+.mp-iv-workbench[data-focus-mode=true] .mp-iv-canvas:not(.mp-iv-wide){min-height:clamp(420px,66dvh,900px)}
+.mp-iv-workbench[data-focus-mode=true] .mp-iv-evidence-brain .mp-eb-space,.mp-iv-workbench[data-focus-mode=true] .mp-rf-live-brain .mp-eb-space{height:clamp(410px,66dvh,850px)}
+.mp-iv-selection-strip{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 12px;border:1px solid #34495e;border-radius:9px;background:#101e2b;color:#dceaf6;flex:none;min-width:0}
+.mp-iv-selection-strip>span{color:#9ab6ca;font:600 10px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
+.mp-iv-selection-strip>strong{flex:1 1 180px;min-width:0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.mp-iv-selection-strip button{margin-left:auto;flex:none}
+.mp-iv-dialog .mp-iv-unified-modes{gap:6px;padding:7px;border:1px solid #263c50;border-radius:10px;background:#0b1420}
+.mp-iv-dialog .mp-iv-unified-modes button{min-height:36px;font-size:12px;flex:0 1 auto;white-space:normal}
+.mp-iv-spatial .mp-space-options{max-width:calc(100% - 18px);flex-wrap:wrap}
+.mp-iv-spatial .mp-space-options button,.mp-iv-spatial .mp-iv-spatial-controls button{min-height:32px}
+.mp-iv-spatial .mp-iv-svg:focus-visible{outline:2px solid #ffbf89;outline-offset:-3px}
+@media (min-width:901px) and (min-height:641px){
+ .mp-iv-dialog .mp-iv-unified-modes{position:sticky;top:0;z-index:8;box-shadow:0 5px 12px #070d15a0}
+ .mp-iv-workbench[data-focus-mode=true] .mp-iv-unified-modes{position:sticky}
+}
+@media (max-width:900px),(max-height:640px){
+ .mp-iv-workbench>.mp-iv-inspector{order:0;min-height:0}
+ .mp-iv-workbench>.mp-iv-layers{order:1}
+ .mp-iv-workbench[data-focus-mode=true]>.mp-iv-center{padding:8px}
+ .mp-iv-workbench[data-focus-mode=true] .mp-iv-canvas:not(.mp-iv-wide){min-height:400px}
+ .mp-iv-workbench[data-focus-mode=true] .mp-iv-evidence-brain .mp-eb-space,.mp-iv-workbench[data-focus-mode=true] .mp-rf-live-brain .mp-eb-space{height:clamp(400px,65dvh,650px)}
+ .mp-iv-dialog .mp-iv-unified-modes button{min-height:40px;padding:6px 8px}
+ .mp-iv-selection-strip{padding:8px}
+}
+@media (max-width:540px){
+ .mp-iv-spatial .mp-layout-switch{left:6px;top:6px;right:6px;width:max-content;max-width:calc(100% - 12px)}
+ .mp-iv-spatial .mp-space-options{top:47px;left:6px;right:6px;bottom:auto;width:max-content}
+ .mp-iv-spatial .mp-space-options label{position:static;padding:3px}
+ .mp-iv-spatial .mp-space-options input{width:66px}
+ .mp-iv-spatial .mp-iv-spatial-controls{width:calc(100% - 12px);justify-content:center;bottom:30px}
+ .mp-iv-spatial .mp-iv-spatial-controls button{width:32px;min-height:36px}
+}
+
+/* Reserve the selection row before a record is selected. The inspect action
+ * must not change the canvas origin or interrupt an ongoing spatial task. */
+@media(max-width:900px),(max-height:640px){
+ .mp-iv-selection-strip{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:38px 36px;align-items:center;gap:4px 8px}
+ .mp-iv-selection-strip>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.4}
+ .mp-iv-selection-strip>button{grid-column:1/-1;grid-row:2;justify-self:end;margin-left:0;min-height:32px}
+}
 .mp-iv-spatial .mp-iv-node:hover [data-node-shape],.mp-iv-spatial .mp-iv-node:focus-visible [data-node-shape],.mp-iv-spatial .mp-iv-node[aria-pressed=true] [data-node-shape]{stroke:#fff;stroke-width:2}
-@container space (max-width:555px){.mp-iv-spatial .mp-spatial-investigation-tools{top:49px;left:5px}.mp-iv-spatial .mp-spatial-investigation-tools button{font-size:10px;padding:3px 6px}}

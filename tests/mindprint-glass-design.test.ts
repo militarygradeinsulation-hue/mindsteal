@@ -12,7 +12,10 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
   const shared = source("src/routes/shared-intel.$token.tsx");
   const report = source("src/routes/reports.$id.tsx");
   const brain = source("src/components/mp/homepage-brain.tsx");
-  const scoped = css.slice(css.indexOf("/* MINDPRINT homepage-only graphite glass"));
+  const start = css.indexOf("/* MINDPRINT homepage-only graphite glass");
+  const end = css.indexOf("/* Screen surfaces share the warm profile light");
+  const scoped = css.slice(start, end);
+  const workspace = css.slice(end);
 
   it("uses graphite glass and floating panels only in the homepage scope", () => {
     expect(scoped).toContain(".mp-glass-site {");
@@ -41,6 +44,14 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(scoped).not.toContain(".ms-app-header {");
   });
 
+  it("isolates the updated workspace theme from the report and public typography", () => {
+    expect(workspace).toContain(".mp-shell {");
+    expect(workspace).not.toMatch(/(?:^|\n)\s*:root\s*\{/);
+    expect(workspace).not.toMatch(/(?:^|\n)\s*body\s*\{/);
+    expect(workspace).not.toContain("--font-sans:");
+    expect(workspace).not.toContain(".mp-shell .company-ledger");
+    expect(workspace).toContain(".ms-report *");
+  });
   it("retains the original colors in workspace navigation and report readers", () => {
     expect(shell).toContain("border-white/70 bg-black");
     expect(shared).toContain("bg-[#16100c]");
@@ -87,7 +98,8 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(home).toContain('document.addEventListener("visibilitychange", resumeWhenVisible)');
     expect(home).toContain("setAllowHeroMotion(!reduceMotion && !saveData)");
     expect(home).toContain("onError={() => setHeroVideoFailed(true)}");
-    const heroPosition = home.indexOf('aria-label="Free proof offer"');
+    const heroPosition = home.indexOf('aria-labelledby="mindprint-cta-heading"');
+    expect(home).toContain('id="mindprint-cta-heading"');
     const brainPosition = home.indexOf("<HomepageBrain />");
     const examplesPosition = home.indexOf('aria-labelledby="public-examples-heading"');
     const qualificationPosition = home.indexOf('id="qualification-rules-heading"');

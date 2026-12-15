@@ -108,3 +108,41 @@ it("distinguishes similar subjects even when the same topic appears in both prof
     "served and project",
   );
 });
+
+it("does not crash when a documented role differs only in casing and lacks a first-person profile capture", () => {
+  const mp = {
+    ...a,
+    subject: { ...a.subject, role: "operations director" },
+    sources: a.sources.map(s => ({ ...s, type: "article" as const, observationType: "observed" as const })),
+  };
+  const result = buildResume(mp);
+  expect(result.text).toContain("Operations Director");
+  expect(result.refs.length).toBeGreaterThan(0);
+});
+
+it("builds a résumé immediately from a captured professional profile without a pre-existing dossier", () => {
+  const url="https://www.linkedin.com/in/taylor-example";
+  const mp={
+    ...a,
+    dossier:undefined,
+    subject:{...a.subject,linkedinUrl:url,role:"Design Director",company:"Acme Studio"},
+    sources:[{...a.sources[0],url,text:"Experience\nDesign Director at Acme Studio | 2021 - 2024\nEducation\nCentral University\nBA Design\nSkills: Figma; Prototyping\nCertifications: Product Design Certificate\nI managed a team of 12 designers."}],
+    evidence:[],
+  };
+  const resume=buildResume(mp);
+  expect(resume.hasProfessionalContent).toBe(true);
+  expect(resume.text).toContain("Design Director");
+  expect(resume.text).toContain("Acme Studio");
+  expect(resume.text).toContain("2021 - 2024");
+  expect(resume.text).toContain("Central University");
+  expect(resume.text).toContain("Figma · Prototyping");
+  expect(resume.text).toContain("Product Design Certificate");
+  expect(resume.text).not.toContain("Northline");
+});
+
+it("marks a profile with no professional sources as incomplete rather than fabricating a résumé",()=>{
+  const resume=buildResume({...a,sources:[],evidence:[]});
+  expect(resume.hasProfessionalContent).toBe(false);
+  expect(resume.text).toBe("Taylor Example");
+  expect(resume.sectionCount).toBe(0);
+});

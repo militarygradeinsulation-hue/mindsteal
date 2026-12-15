@@ -14,7 +14,8 @@ import { researchProviderNotices } from "@/lib/mindprint/public-research-notices
 import { mergeDossierBackground, sameDossierSubject } from "@/lib/mindprint/dossier-merge";
 import { isUsableScanExpansion, readyAutofillSources } from "@/lib/mindprint/scan-evidence-bridge";
 import { buildModel, snapshotOf } from "@/lib/mindprint/model";
-import { ANALYSIS_PIPELINE_STAGES } from "@/lib/mindprint/analysis-pipeline";
+import { intakeFlow } from "@/lib/mindprint/research-flow";
+import { ResearchFlowPanel } from "@/components/mp/research-flow-panel";
 import { duplicateOf } from "@/lib/mindprint/generators";
 import { autoResearchPerson, researchCompanyCompetitors, fetchPublicCandidateText, type AutofillResult } from "@/lib/mindprint/autofill.functions";
 import { usableCompany } from "@/lib/mindprint/research-attribution";
@@ -44,7 +45,6 @@ export const Route = createFileRoute("/_app/scan")({
   component: Scan,
 });
 
-const STAGES = ANALYSIS_PIPELINE_STAGES;
 const DEPTHS: Depth[] = ["Quick Scan", "Deep Scan", "Full Intelligence"];
 
 function Scan() {
@@ -81,7 +81,8 @@ function Scan() {
   const [goal, setGoal] = useState<Goal>("Sell"); const [depth, setDepth] = useState<Depth>("Deep Scan");
   const [about, setAbout] = useState(aboutDefault);
   const pendingScan = useRef<{ id: string; slug: string | null; companyLinked: boolean; sourceCount: number; evidenceCount: number; name: string } | null>(null);
-  const [running, setRunning] = useState(false); const [stage, setStage] = useState(-1); const [log, setLog] = useState<string[]>([]);
+  const [running, setRunning] = useState(false);
+  const [analysisSnapshot,setAnalysisSnapshot] = useState<{ready:number;extracted:number;sources:{label:string;url?:string}[]}|null>(null);
   const [dupDecision, setDupDecision] = useState<"merge" | "separate" | null>(null);
   const [batch, setBatch] = useState("");
   const queue = useStore((s) => s.queue);
@@ -384,7 +385,6 @@ function Scan() {
     pendingScan.current = null;
     if (pending.slug) setState(state => ({ ...state, queue: state.queue.filter(item => linkedInProfileSlug(item.input) !== pending.slug) }));
     setActiveQueueId(null);
-    setStage(STAGES.length);
     toast.success("Mindprint saved to cloud. " + pending.sourceCount + " sources and " + pending.evidenceCount + " evidence records.");
     if (companyWorkspace && companyMember) {
       audit(pending.companyLinked ? "Linked company member scan; authorization pending" : "Company scan saved; manual linking required", pending.name);
@@ -392,7 +392,7 @@ function Scan() {
       navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } });
       return;
     }
-    navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: resumeAfterSave ? "resume" : "brain" } });
+    navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: resumeAfterSave ? "resume" : "intelligence" } });
   }
 
   async function run() {
@@ -414,7 +414,7 @@ function Scan() {
     }
     if (!hasContent) { toast.error("No attributable text available. Review a source before analyzing."); return; }
     if (dup && !dupDecision && !targetMp) { toast.warning("Possible duplicate — choose merge or create separate."); return; }
-    setRunning(true); setLog([]);
+    setRunning(true); setAnalysisSnapshot(null);
     try {
     const ctx = { connected };
     const ingestedPosts = ADAPTERS[2].ingest({ text: posts }, ctx);
@@ -432,8 +432,7 @@ function Scan() {
       ...uploads.map((u) => ADAPTERS[3].ingest({ text: u.text, name: u.name }, ctx)),
       ...readyExpansions.map((e) => ADAPTERS[6].ingest({ text: e.text, type: e.type, name: e.name || e.type, url: e.url, observationType: e.auto ? "observed" : "user_provided" }, ctx)),
     ];
-    const msgs = results.map(r => r.message).filter(Boolean);
-    const { selected: used, discovered, deferred } = selectScanDocuments(results, uploads.length, depth);
+    const { selected: used } = selectScanDocuments(results, uploads.length, depth);
     if (!used.length) { setRunning(false); toast.error("No readable content. Add a source before analyzing."); return; }
     // Person scan/save must never wait on optional competitor lookup:
     // that endpoint makes several sequential public searches and can exceed
@@ -442,22 +441,9 @@ function Scan() {
     const competitiveLandscape = filled?.competitiveLandscape?.company.toLowerCase() === companyName.toLowerCase()
       ? filled.competitiveLandscape : undefined;
     const evidence = extractEvidence(used);
-    const lines = [
-      `${used.length} of ${discovered} readable text source(s) accepted${deferred ? ` (${deferred} deferred)` : ""}.`,
-      ...msgs,
-      `Text normalized into ${used.reduce((s, d) => s + d.text.split(/[.!?]/).length, 0)} segments.`,
-      `${evidence.length} evidence signals extracted.`,
-      "Signals clustered into communication, decision, trust and priority patterns.",
-      "Contradiction scan complete.",
-      "Confidence calculated from breadth, repetition, agreement, recency and contradictions.",
-      "Behavioral model assembled.",
-      `Strategy generated for goal: ${goal}.`,
-      "Conversation and meeting prep generated.",
-    ];
-    for (let i = 0; i < STAGES.length; i++) {
-      setStage(i); setLog((l) => [...l, lines[i] ?? ""]);
-      await new Promise((r) => setTimeout(r, depth === "Quick Scan" ? 40 : 70));
-    }
+    setAnalysisSnapshot({ready:used.length,extracted:evidence.length,sources:used.map(d=>({label:d.name,url:d.url}))});
+    // The source extraction above is synchronous. Do not imitate ten timed
+    // stages or claim that downstream reports already ran.
     // A headshot is optional. Do not make a finished person's evidence wait
     // on an additional LinkedIn photo request at the final Save step.
     const savedPortrait = photoUrl;
@@ -520,22 +506,11 @@ function Scan() {
   }
 
   if (running) {
+    const snapshot=analysisSnapshot??(pendingScan.current?{ready:pendingScan.current.sourceCount,extracted:pendingScan.current.evidenceCount,sources:[]}:null);
     return (
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeader eyebrow="Analysis pipeline" title={`Building Mindprint: ${name}`} description={`${depth} · Goal: ${goal}`} />
-        <Panel className="relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-amber/10 to-transparent animate-scanline" />
-          <ol className="space-y-3">
-            {STAGES.map((s, i) => (
-              <li key={s} className="flex gap-4">
-                <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border font-mono text-[10px]", i < stage ? "border-amber bg-amber text-primary-foreground" : i === stage ? "border-amber text-amber" : "border-line-strong text-fg-dim")}>
-                  {i < stage ? <Check className="h-3.5 w-3.5" /> : i === stage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : i + 1}
-                </span>
-                <div><div className={cn("text-sm", i <= stage ? "text-fg" : "text-fg-dim")}>{s}</div>{log[i] && <div className="text-xs text-fg-muted">{log[i]}</div>}</div>
-              </li>
-            ))}
-          </ol>
-        </Panel>
+        <ResearchFlowPanel flow={intakeFlow({name,role,company,phase:snapshot?"saving":"extracting",ready:snapshot?.ready,extracted:snapshot?.extracted,sources:snapshot?.sources})}/>
       </div>
     );
   }
@@ -544,6 +519,11 @@ function Scan() {
     <div>
       <PageHeader eyebrow="New Scan" title={targetMp ? "Update Mindprint Research" : "Create a Mindprint"} description="Corroborated public pages are retrieved and attached automatically. Only uncertain identities remain optional."
 />
+      {(filling||filled||researchLoadError)&&<div className="mb-5">
+        <ResearchFlowPanel flow={intakeFlow({name,role,company,phase:filling?"searching":researchLoadError||!filled?.ok?"limited":"review",stats:filled?.researchStats,
+          ready:readyExpansions.length+uploads.length+(profile.trim()?1:0)+(posts.trim()?1:0),
+          sources:readyExpansions.map(e=>({label:e.name||e.type,url:e.url}))})}/>
+      </div>}
       <div className="mb-5 rounded-lg border border-line bg-panel p-4 text-sm">
         <label>Public research limit <select className={inputCls+" ml-1 max-w-full"} value={limit} onChange={e=>setLimit(Number(e.target.value))}>
           <option value={-1}>Standard</option><option value={0}>Pasted and uploaded sources only</option>
