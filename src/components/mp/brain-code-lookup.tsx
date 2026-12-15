@@ -4,6 +4,7 @@ import {Brain,Search,ArrowRight,ShieldCheck,KeyRound} from "lucide-react";
 import {resolveBrainCode} from "@/lib/mindprint/brain-code.functions";
 import {unlockSite} from "@/lib/gate.functions";
 import {writeGateToken} from "@/lib/gate-client";
+import {parseBrainCode} from "@/lib/mindprint/brain-code";
 import type {BrainCodeReport} from "@/lib/mindprint/brain-code-report";
 import {stageBrainReport} from "@/lib/mindprint/brain-report-handoff";
 import {BrainCodeRegistration} from "./brain-code-registration";
@@ -22,7 +23,7 @@ export function BrainCodeSearch({onResolved}:{onResolved:(report:BrainCodeReport
     if(result.status==="ok"){setCode("");setAccessCode("");setLocked(false);onResolved(result.report);}
     else if(result.status==="locked"){setLocked(true);setError("");}
     else if(result.status==="invalid"){setLocked(false);setError("Enter the complete Brain Code, including all characters after the colon.");}
-    else setError("This report is not available in your current workspace or its sharing permission has expired. Check the code or use the workspace that created it.");
+    else {const legacy=parseBrainCode(entered);setLocked(!!legacy&&!legacy.token);setError("This report is not available in your current workspace or its sharing permission has expired. Check the code or use the workspace that created it.");}
   };
   const submit=async(e:React.FormEvent)=>{
     e.preventDefault();if(!code.trim()||busy)return;
