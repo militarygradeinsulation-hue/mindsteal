@@ -106,3 +106,22 @@
 @media(prefers-reduced-motion:reduce){.mp-iv-dialog *{scroll-behavior:auto!important;transition:none!important}}
 
 .mp-iv-trigger{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 13px;min-height:40px;border-radius:5px;border:1px solid #d79261;background:#b76532;color:#fff;font-size:13px;font-weight:650;cursor:pointer;line-height:1.4}.mp-iv-trigger:hover{background:#cc7946}.mp-iv-trigger:focus-visible{outline:2px solid #e8ab78;outline-offset:3px}
+
+/* Spatial mode shares the existing workbench and never starts a render loop. */
+.mp-iv-mode-bar{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.mp-iv-mode-bar button{min-height:28px;padding:4px 9px;font-size:11px}
+.mp-iv-mode-bar button[aria-pressed=true]{border-color:#d78d57;background:#392519;color:#ffd0a9}
+.mp-iv-mode-bar>span{font:10px ui-monospace,monospace;color:var(--iv-muted);margin-left:auto}
+.mp-iv-spatial{background:radial-gradient(ellipse at 50% 40%,#231a14 0%,#121110 52%,#0b0b0a 100%)}
+.mp-iv-spatial-controls{max-width:calc(100% - 16px);flex-wrap:wrap}
+.mp-iv-spatial-guide{position:absolute;bottom:27px;left:8px;right:8px;display:flex;align-items:center;gap:6px;font-size:10px;color:#bcad9c;pointer-events:none}
+.mp-iv-spatial .mp-iv-node:focus-visible circle:nth-of-type(2){stroke:#fff;stroke-width:2}
+.mp-iv-trail{display:flex;flex-direction:column;gap:8px;background:#211913;border:1px solid #8f6546;border-radius:6px;padding:12px;margin:8px 0 16px}
+.mp-iv-trail strong{font-size:13px;overflow-wrap:anywhere}
+.mp-iv-trail p{color:#cfbcaa;line-height:1.5;font-size:11px;margin:0}
+.mp-iv-trail ol{display:flex;flex-direction:column;gap:5px;list-style:none;padding:0;margin:0}
+.mp-iv-trail li button{width:100%;justify-content:flex-start;overflow-wrap:anywhere}
+.mp-iv-trail li button span{color:#f2b88b;font:11px ui-monospace,monospace;flex-shrink:0}
+.mp-iv-trace-actions{display:flex;flex-direction:column;gap:5px;margin:10px 0}
+.mp-iv-trace-actions button{justify-content:flex-start}
+@media(max-width:650px){.mp-iv-mode-bar>span{display:none}.mp-iv-spatial-controls{top:32px;left:8px;right:auto}.mp-iv-spatial-guide{font-size:9px;bottom:25px}}
