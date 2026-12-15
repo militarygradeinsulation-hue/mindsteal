@@ -108,3 +108,14 @@ it("distinguishes similar subjects even when the same topic appears in both prof
     "served and project",
   );
 });
+
+it("does not crash when a documented role differs only in casing and lacks a first-person profile capture", () => {
+  const mp = {
+    ...a,
+    subject: { ...a.subject, role: "operations director" },
+    sources: a.sources.map(s => ({ ...s, type: "article" as const, observationType: "observed" as const })),
+  };
+  const result = buildResume(mp);
+  expect(result.text).toContain("Operations Director");
+  expect(result.refs.length).toBeGreaterThan(0);
+});
