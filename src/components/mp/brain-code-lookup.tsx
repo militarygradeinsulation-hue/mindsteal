@@ -1,4 +1,4 @@
-import {useRef,useState,lazy,Suspense} from "react";
+import {useRef,useState,useEffect,lazy,Suspense} from "react";
 import {useNavigate} from "@tanstack/react-router";
 import {Brain,Search,ArrowRight,ShieldCheck} from "lucide-react";
 import {resolveBrainCode} from "@/lib/mindprint/brain-code.functions";
@@ -11,6 +11,7 @@ export function BrainCodeLookup(){
   const [code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[locked,setLocked]=useState(false);
   const navigate=useNavigate();
   const generation=useRef(0);
+  useEffect(()=>()=>{generation.current++;},[]);
   const submit=async(e:React.FormEvent)=>{
     e.preventDefault();if(!code.trim()||busy)return;
     const request=++generation.current;setBusy(true);clearBrainReport();setError("");setLocked(false);
