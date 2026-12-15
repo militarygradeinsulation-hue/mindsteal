@@ -6,8 +6,8 @@ import { normalizedText } from "./facts-only";
 /** Only explicitly projected professional context leaves the vault through this endpoint.
  * Raw capture bodies, private notes, third-party conversations, scores, sensitive categories,
  * internal IDs, and generated psychological profiles are not part of the lookup response. */
-export function buildBrainCodeReport(mp:Mindprint,shared=false){
-  const profile=brainProfessionalProfile(mp,shared);
+export function buildBrainCodeReport(mp:Mindprint,shared=false,approvedSelfWriting=false){
+  const profile=brainProfessionalProfile(mp,shared,approvedSelfWriting);
   const signature=buildBrainSignature(profile);
   const {data}=buildIModel(profile,{}, {self:false,privateContext:false,archive:false});
   const valid=(s:unknown):s is string=>typeof s==="string"&&safeBrainText(s);

@@ -25,7 +25,7 @@ export const Route = createFileRoute("/login")({
 function Login() {
   const router = useRouter();
   const { next } = Route.useSearch();
-  const [mode, setMode] = useState<"in" | "up" | "reset">("in");
+  const [mode, setMode] = useState<"in" | "up" | "reset">(next.includes("#brain-code-registration") ? "up" : "in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,7 +81,7 @@ function Login() {
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-primary">MINDPRINT account</p>
           <h1 className="mt-2 font-display text-3xl text-foreground">{mode === "up" ? "Create account" : mode === "reset" ? "Reset password" : "Sign in"}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Your account lets AI assistants you approve read your own Mindprints. Your access code still opens the workspace.</p>
+          <p className="mt-2 text-sm text-muted-foreground">{next.includes("#brain-code-registration") ? "Create or sign in to your account to control your LinkedIn-based Brain Code. You will return to your registration after signing in." : "Your account lets AI assistants you approve read your own Mindprints. Your access code still opens the workspace."}</p>
         </div>
         {mode !== "reset" && <div className="grid gap-2">
           <Button type="button" variant="outline" disabled={busy} onClick={() => social("google")} className="h-11 w-full">Continue with Google</Button>
