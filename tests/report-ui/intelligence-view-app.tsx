@@ -54,7 +54,7 @@ import { IntelligenceView } from "../../src/components/mp/intelligence-view";
 import { sampleProfile, linkedReports } from "./intelligence-view-sample";
 import "../../src/styles.css";
 function App() {
-  const [notes, setNotes] = useState(examples);
+  const [notes, setNotes] = useState([...examples,{...blankNote,id:"trail_self_fixture",mindprintId:sampleProfile.id,updatedAt:"2026-01-01T12:00:00Z",title:"Conversation statement",event:"I chose the plan because customer feedback mattered. I will test the alternatives.",source:"Self-reflection conversation",reflection:true}]);
   const [trail, requestTrail] = useState(0);
   const [last, setLast] = useState("");
   const [showFlow, setShowFlow] = useState(false);
@@ -67,6 +67,9 @@ function App() {
         openRequest={openRequest}
         mp={sampleProfile}
         linkedReports={linkedReports}
+        notes={notes}
+        onSelfConversation={()=>setLast("self-reflection")}
+        onRemoveReflection={id=>setNotes(old=>mergeTrailNotes(old,old.filter(n=>n.id===id).map(n=>({...n,deleted:true,updatedAt:"2026-01-02T00:00:00Z"}))))}
         onAction={(action) => {
           setLast(action);
           return true;
