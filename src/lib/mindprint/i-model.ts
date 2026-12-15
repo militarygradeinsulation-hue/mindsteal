@@ -3,7 +3,7 @@ import { factsOnlyMindprint, hasReportValue } from "./facts-only";
 import { withRecoveredEvidence } from "./extract";
 import { buildModel, type Claim } from "./model";
 import { buildLifeTrail } from "./life-trail";
-import { mergeTrailNotes } from "./trail-notes";
+import { mergeTrailNotes, sensitiveTopics } from "./trail-notes";
 import { buildResume } from "./profile-resume";
 import { professionalRecords } from "./profile-outputs";
 
@@ -64,6 +64,9 @@ export function prepareIModel(
   const own = <T extends { mindprintId: string }>(items?: T[]) =>
     privateOn && Array.isArray(items) ? items.filter((n) => n?.mindprintId === mp.id) : [];
   const notes = mergeTrailNotes(own(context.trailNotes)).filter((n) => !n.deleted);
+  // Notes that mention health, family, beliefs, legal or money trouble leave
+  // the vault only when the export describes the user themselves.
+  const sensitiveIds = new Set(notes.filter((n) => sensitiveTopics(n).length).map((n) => n.id));
   const sourceAllowed = (s: Mindprint["sources"][number]) =>
     privateOn ||
     (!["meeting_notes", "meeting_transcript"].includes(s.type) &&
@@ -119,6 +122,7 @@ export function prepareIModel(
     });
   const records = professionalRecords(verified);
   const trail = buildLifeTrail(verified, notes).map((m) => {
+    const sensitive = m.origin === "Private entry" && sensitiveIds.has(m.id);
     const match = records.find((r) => r.detail === m.detail);
     const ref = match?.sourceKey?.startsWith("saved:")
       ? sourceIds.get(match.sourceKey.slice(6))
@@ -138,6 +142,7 @@ export function prepareIModel(
       alternatives: relevant(m.alternatives),
       outcome: relevant(m.outcome),
       linkedMoment: m.prior,
+      sensitive,
       annotation: m.note?.id,
     };
   });
@@ -187,6 +192,7 @@ export function prepareIModel(
   const privateRecords = privateOn
     ? {
         trail: notes.map((n) => ({
+          sensitive: sensitiveIds.has(n.id),
           id: n.id,
           target: n.target,
           title: n.title,
@@ -219,6 +225,11 @@ export function prepareIModel(
   const resume = buildResume(verified);
   const professionalSummary = resume.refs.length ? redact(resume.text) : undefined;
   return (options: ModelOptions) => {
+    const keep = <T extends { sensitive?: boolean }>(rows: T[]) =>
+      rows.filter((r) => options.self || !r.sensitive).map(({ sensitive: _s, ...rest }) => rest);
+    const trailOut = keep(trail);
+    const privateOut = privateRecords ? { ...privateRecords, trail: keep(privateRecords.trail) } : undefined;
+    const withheld = options.self ? 0 : sensitiveIds.size;
     const guide = [
       options.self
         ? "The person described here is the user. Address them directly."
@@ -231,7 +242,8 @@ export function prepareIModel(
     ];
     if (mp.demo) guide.unshift("This is synthetic example data.");
     // Full exports retain source bodies, including line breaks, separately from
-    // the evidence the assistant may use. Raw records can contain unrelated text.
+    // the evidence the assistant may use. Raw records can contain unrelated text,
+    // so the same email, phone and link redaction applies as in the reading layer.
     const archive = options.archive
       ? {
           warning:
@@ -247,12 +259,12 @@ export function prepareIModel(
             observationType: s.observationType,
             reliability: s.reliability,
             url: link(s.url),
-            text: s.text,
+            text: typeof s.text === "string" ? redact(s.text) : s.text,
           })),
           evidence: verified.evidence.map((e) => ({
             id: e.id,
             sourceId: e.sourceId,
-            rawExcerpt: e.rawExcerpt,
+            rawExcerpt: typeof e.rawExcerpt === "string" ? redact(e.rawExcerpt) : e.rawExcerpt,
             category: e.category,
             observationType: e.observationType,
             signals: e.signals,
@@ -287,11 +299,11 @@ export function prepareIModel(
       identity,
       userProvidedContext: options.extra?.trim() || undefined,
       professionalSummary,
-      lifeTrail: trail,
+      lifeTrail: trailOut,
       evidence,
       hypotheses,
       sources,
-      privateRecords,
+      privateRecords: privateOut,
       archive,
     };
     const lines = [
@@ -305,7 +317,7 @@ export function prepareIModel(
         .map(([k, v]) => k + " = " + v),
       ...(data.userProvidedContext ? ["", "ADDED BY THE USER", data.userProvidedContext] : []),
       ...(professionalSummary ? ["", "PROFESSIONAL BACKGROUND", professionalSummary] : []),
-      ...(trail.length ? ["", "4D LIFE TRAIL", ...trail.map((m) => JSON.stringify(m))] : []),
+      ...(trailOut.length ? ["", "4D LIFE TRAIL", ...trailOut.map((m) => JSON.stringify(m))] : []),
       ...(evidence.length
         ? [
             "",
@@ -327,11 +339,11 @@ export function prepareIModel(
         ? ["", "INTERPRETATIONS TO CHECK", ...hypotheses.map((h) => JSON.stringify(h))]
         : []),
       ...(sources.length ? ["", "SOURCE INDEX", ...sources.map((s) => JSON.stringify(s))] : []),
-      ...(privateRecords
+      ...(privateOut
         ? [
             "",
             "PRIVATE OBSERVATIONS · Confirm interpretations with the person.",
-            JSON.stringify(privateRecords, null, 2),
+            JSON.stringify(privateOut, null, 2),
           ]
         : []),
     ];
@@ -347,6 +359,6 @@ export function prepareIModel(
       "-" +
       exportedAt.slice(0, 10) +
       (options.archive ? ".json" : ".txt");
-    return { file, filename, data };
+    return { file, filename, data, withheld };
   };
 }

@@ -123,3 +123,28 @@ export function mergedTrailDecisions(
   }
   return cases.size <= 100 ? [...cases.values()] : null;
 }
+
+// Private trail notes about another person must not carry special-category
+// details (health, family, beliefs, legal or money trouble) into exports.
+// Matching is deliberately literal: a flag asks the owner to check the note,
+// it never infers anything about the person.
+const SENSITIVE: [label: string, pattern: RegExp][] = [
+  ["health", /\b(?:diagnos\w*|illness|ill with|sick leave|cancer|tumou?r|surgery|surgical|hospital\w*|chemo\w*|therapy|therapist|counsel(?:l)?ing|psychiatr\w*|depress\w*|anxiety|panic attacks?|medicat\w*|prescri\w*|pregnan\w*|miscarriage|fertility|ivf|rehab|addict\w*|sober|sobriety|alcoholi\w*|eating disorder|disabilit\w*|adhd|autis\w*|mental health|heart attack)\b/i],
+  ["family or relationships", /\b(?:divorc\w*|separated from|custody|affair|marriage|married|wedding|engaged to|spouse|girlfriend|boyfriend|dating|newborn|(?:my|her|his|their) (?:wife|husband|partner|kids?|children|son|daughter|baby|mother|father|mom|dad|parents?|family))\b/i],
+  ["bereavement", /\b(?:died|death of|passed away|funeral|grief|grieving|bereave\w*|widow\w*)\b/i],
+  ["religion", /\b(?:church|mosque|synagogue|temple|religio\w*|faith|prayer|pray(?:ed|ing)?|bible|quran|torah|bapti\w*|converted to)\b/i],
+  ["politics", /\b(?:political|politics|democrat\w*|republican\w*|voted (?:for|against)|election|ballot|left-wing|right-wing|activis\w*)\b/i],
+  ["sexuality or gender", /\b(?:gay|lesbian|bisexual|transgender|queer|sexual\w*|sex life|came out)\b/i],
+  ["legal trouble", /\b(?:arrest\w*|convict\w*|jail|prison|dui|dwi|probation|criminal|charged with|police)\b/i],
+  ["money trouble", /\b(?:bankrupt\w*|foreclos\w*|evict\w*|debt collect\w*|in debt|owes? money|garnish\w*)\b/i],
+  ["immigration", /\b(?:immigra\w*|visa status|deport\w*|undocumented|asylum|green card)\b/i],
+];
+export function sensitiveTopics(
+  note: Partial<Pick<TrailNote, "title" | "event" | "context" | "reason" | "feeling" | "question" | "outcome" | "connection">>,
+): string[] {
+  const text = [note.title, note.event, note.context, note.reason, note.feeling, note.question, note.outcome, note.connection]
+    .filter((v): v is string => typeof v === "string")
+    .join(" \n ");
+  if (!text.trim()) return [];
+  return SENSITIVE.filter(([, re]) => re.test(text)).map(([label]) => label);
+}

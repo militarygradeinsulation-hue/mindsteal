@@ -2,9 +2,9 @@ import { mergedTrailDecisions, notesForVaultSave } from "./trail-notes";
 import { encodeVault, decodeVault, validateVaultPayload } from "./vault-transport";
 import { buildResume } from "./profile-resume";
 import { buildIntelligenceScene } from "./intelligence-view";
-import { it, expect } from "vitest";
+import { describe, it, expect } from "vitest";
 import { sampleProfile, decisionText } from "../../../tests/report-ui/intelligence-view-sample";
-import { blankNote, mergeTrailNotes, validTrailDate } from "./trail-notes";
+import { blankNote, mergeTrailNotes, sensitiveTopics, validTrailDate } from "./trail-notes";
 import { buildLifeTrail, lensValue, promptsFor, echoesFor } from "./life-trail";
 import { hydrateSavedState, mergeSavedState, reconcileOwnerVault } from "./state-persistence";
 import type { ProfessionalDecisionCase } from "./decision-evidence-lab";
@@ -222,4 +222,17 @@ it("keeps the Decision Lab target of a private annotation when combining profile
       { decisionCases: [{ ...choice, decision: "Different decision" }] },
     ]),
   ).toBeNull();
+});
+
+describe("sensitiveTopics", () => {
+  it("flags special-category details and ignores ordinary professional events", () => {
+    expect(sensitiveTopics({ event: "Took leave after a cancer diagnosis" })).toEqual(["health"]);
+    expect(sensitiveTopics({ event: "Her husband started a new job", feeling: "She went through a divorce" })).toEqual([
+      "family or relationships",
+    ]);
+    expect(sensitiveTopics({ event: "Her father passed away" })).toContain("bereavement");
+    expect(sensitiveTopics({ reason: "She voted for the incumbent in the election" })).toEqual(["politics"]);
+    expect(sensitiveTopics({ title: "Opened a second office", event: "Moved the parent company to Ohio and promoted Jason Carson" })).toEqual([]);
+    expect(sensitiveTopics({ title: "Promotion", event: "Became VP Operations and rebuilt the dock schedule" })).toEqual([]);
+  });
 });
