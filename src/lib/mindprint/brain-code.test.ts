@@ -1,6 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {brainKey,buildBrainSignature,matchBrainProfile,parseBrainCode,brainProfessionalProfile} from "./brain-code";
 import {buildBrainCodeReport} from "./brain-code-report";
+import {approvedWebsiteReport,parseWebsiteBrainCode,readWebsiteBrainState,websiteBrainCode,websiteReport,type WebsiteBrainState} from "./public-brain-code";
 import {findShare,grantedBrainPerson,makeBrainGrant,makeReportShareToken,type ReportShare} from "./report-share-policy";
 import {preserveServerViews} from "./report-view-events";
 import {SEED_STATE} from "./seed";
@@ -60,5 +61,44 @@ describe("Human Intelligence Formula",()=>{
     expect(grantedBrainPerson({...person,subject:{...person.subject,name:"Different Person"}},share)).toBeNull();
     expect(grantedBrainPerson(person,{...share,brainGrant:undefined})).toBeNull();
     expect(preserveServerViews([{...share,purpose:undefined,brainGrant:undefined}],[share])[0].brainGrant).toEqual(share.brainGrant);
+  });
+});
+
+describe("Website Brain Code registration and lookup",()=>{
+  const key="1234567890abcdef1234567890abcdef";
+  it("publishes the actual reviewed professional report under a separate website code",()=>{
+    const original=buildBrainCodeReport(person,true);
+    const approved=websiteReport(original,key);
+    expect(approved.signature.key).toBe(key);
+    expect(parseWebsiteBrainCode(approved.signature.code)).toEqual({key,formula:original.signature.formula});
+    expect(approved.identity).toEqual(original.identity);
+    expect(approved.evidence).toEqual(original.evidence);
+    expect(approved.sources).toHaveLength(1);
+    expect(approved.signature.terms.length).toBeGreaterThan(0);
+    expect(JSON.stringify(approved)).not.toContain("PRIVATE_ACCOUNT_NOTE");
+    expect(parseBrainCode(approved.signature.code)).toBeNull();
+    expect(parseWebsiteBrainCode("HIF2[ZZ]:"+key)).toBeNull();
+    expect(parseWebsiteBrainCode(websiteBrainCode("UN",key))?.key).toBe(key);
+    expect(parseWebsiteBrainCode("HIF2[EV]:"+key.slice(1))).toBeNull();
+  });
+  it("never resolves unpublished or revoked registrations and does not return vault grants",()=>{
+    const stored:WebsiteBrainState={schema:"mindprint.website-brain/v2",key,published:false,report:websiteReport(buildBrainCodeReport(person,true),key),grant:{owner:"PRIVATE_OWNER",profileId:person.id,profileUpdatedAt:at}};
+    expect(readWebsiteBrainState(stored,key)).toEqual(stored);
+    expect(approvedWebsiteReport(stored)).toBeNull();
+    const published={...stored,published:true};
+    expect(approvedWebsiteReport(published)?.identity.name).toBe(person.subject.name);
+    expect(JSON.stringify(approvedWebsiteReport(published))).not.toContain("PRIVATE_OWNER");
+    expect(approvedWebsiteReport({...published,published:false})).toBeNull();
+    expect(readWebsiteBrainState(published,"f".repeat(32))).toBeNull();
+  });
+  it("includes opted-in professional writing for self-registration, not private workspace material",()=>{
+    const self:SourceDocument={...source,id:"self-writing",name:"User-provided professional text",observationType:"user_provided"};
+    const draft={...person,sources:[self],evidence:[]};
+    expect(buildBrainCodeReport(draft,true).sources).toHaveLength(0);
+    const registered=buildBrainCodeReport(draft,true,true);
+    expect(registered.sources).toHaveLength(1);
+    expect(registered.sources[0].basis).toBe("user_provided");
+    expect(registered.signature.terms.length).toBeGreaterThan(0);
+    expect(JSON.stringify(registered)).not.toContain("PRIVATE_ACCOUNT_NOTE");
   });
 });
