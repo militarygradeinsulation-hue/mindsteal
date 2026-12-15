@@ -318,7 +318,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       return cached;
 
     };
-    const extractorConfigured = publicResearchSearchConfigured(ring);
+    // The built-in and keyless readers are independent of paid search credentials.
+    const keylessEnabled = process.env.MINDPRINT_FREE_LANES !== "off" && (process.env.NODE_ENV !== "test" || process.env.MINDPRINT_FREE_LANES === "on");
+    const extractorConfigured = publicResearchSearchConfigured(ring) || keylessEnabled;
     const slug = linkedInProfileSlug(data.url) ?? "";
     const providerFailure = (error: string, attempted = 0, queries = 0): AutofillResult => ({
       ...empty(error), researchStats: { discovered: 0, attributed: 0, forReview: 0, analyzed: 0, queries,
@@ -326,7 +328,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         providerSummary: publicResearchProviderSummary(ring) },
     });
     if (!extractorConfigured && !options.savedPreviews?.length) return providerFailure(
-      "Connect Firecrawl or Lovable's Firecrawl connection to scan public sources.");
+      "Public discovery is disabled. Enable keyless research or connect a public search provider.");
     // LinkedIn may block direct scraping, so use Lovable/Firecrawl search as
     // the primary identity/discovery layer and treat direct profile retrieval
     // as supplemental evidence only.
@@ -343,7 +345,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // Discover public source candidates alongside the LinkedIn footprint,
     // instead of spending another sequential search round on the same name.
     const earlyDiscoveryPromise = !slug && suppliedName && (options.quickResearch || usableCompany(suppliedCompany) || suppliedRole)
-      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 4 : 14).catch(() => ({
+      ? discoverProfessionalSources(simplifySlugDerivedName(suppliedName), suppliedCompany, ring, suppliedRole, options.quickResearch ? 6 : 23).catch(() => ({
           hits: [] as Hit[], requests: 0, provider: "none" as const,
         }))
       : null;
@@ -365,7 +367,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
       : null;
     // Free identity anchor: the indexed LinkedIn title from a keyless web search.
     // It supplies the real employer before any paid rescue or broad research.
-    if (slug && !exactIdentityHit && process.env.NODE_ENV !== "test" && process.env.MINDPRINT_FREE_LANES !== "off") {
+    if (slug && !exactIdentityHit && keylessEnabled) {
       const { freeExactLinkedInListing } = await import("./free-search-lanes.server");
       exactIdentityHit = await freeExactLinkedInListing(slug).catch(() => null);
     }
@@ -464,7 +466,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // the parallel discovery promise when name+company were supplied upfront).
     const discovery = earlyDiscoveryPromise
       ? await earlyDiscoveryPromise
-      : await discoverProfessionalSources(person, company, ring, titleResolvedRole, options.quickResearch ? 4 : 12).catch(() => ({
+      : await discoverProfessionalSources(person, company, ring, titleResolvedRole, options.quickResearch ? 6 : 23).catch(() => ({
           hits: [], requests: 0, provider: "none" as const,
         }));
     const exactListing = exactIdentityHit ??
@@ -534,14 +536,15 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         // is a search/identity seed, not a page-read attempt. Previously it
         // silently consumed one of 20 retrieval slots and counted as failed.
         (!profileReadEnabled || !(slug && linkedInProfileSlug(pageUrl) === slug)),
-      budget: options.quickResearch ? 4 : 12, maxDocs: 22, concurrency: options.quickResearch ? 4 : 5,
+      // Expand free/cached page coverage; the provider retains its paid-call ceilings.
+      budget: options.quickResearch ? 8 : 20, maxDocs: 22, concurrency: options.quickResearch ? 4 : 5,
     });
-    // A healthy search engine can return only LinkedIn listings, leaving no
-    // usable publisher text. On a user-requested deep scan, try two narrowly
+    // A healthy search engine can return only LinkedIn listings or a compiled
+    // profile, leaving no independent publisher text. On a deep scan, try narrowly
     // scoped alternate-index queries for independent professional sources.
     // The existing provider cap, attribution and evidence checks still apply.
     if (fullTextResearchEnabled(ring) && !options.quickResearch && slug && identityAnchored &&
-        !triage.accepted.some(doc => doc.evidenceClass === "page")) {
+        !triage.accepted.some(doc => doc.evidenceClass === "page" && doc.attribution !== "exact_linkedin")) {
       const safeName = searchName.replace(/["<>\\]/g, " ").trim().slice(0, 120);
       const safeCompany = company.replace(/["<>\\]/g, " ").trim().slice(0, 120);
       const identity = '"' + safeName + '"' + (usableCompany(safeCompany) ? ' "' + safeCompany + '"' : "");
