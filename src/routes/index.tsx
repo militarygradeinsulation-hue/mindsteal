@@ -5,6 +5,7 @@ import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { QualificationCheck } from "@/components/mp/qualification-check";
 import { HomepageBrain } from "@/components/mp/homepage-brain";
+import { BrainCodeLookup } from "@/components/mp/brain-code-lookup";
 import HalftoneWordmarkFooter from "@/components/ui/halftone-wordmark-footer";
 import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 import LiquidMetalShader from "@/components/ui/liquid-metal-shader";
@@ -155,7 +156,8 @@ function Landing() {
             </summary>
             <nav aria-label="Explore Mindprint" className="mp-glass-nav absolute right-0 top-full z-50 mt-2 w-[min(240px,85vw)] p-1 font-mono text-[11px] uppercase tracking-[.11em]">
 
-        <Link to="/council" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-[#dce8f7] hover:bg-[#171717] hover:text-white">Intelligence Council</Link>
+        <a href="#brain-code" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-[#e6ad86] hover:bg-[#171717] hover:text-white">Brain Code lookup</a>
+              <Link to="/council" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-[#dce8f7] hover:bg-[#171717] hover:text-white">Intelligence Council</Link>
               <Link to="/methodology" onClick={() => navigationRef.current?.removeAttribute("open")} className="block px-4 py-3 text-fg-muted hover:bg-[#171717] hover:text-white focus-visible:bg-[#171717]">Guardrails</Link>
             </nav>
           </details>
@@ -216,6 +218,8 @@ function Landing() {
             <p className="max-w-lg text-sm leading-6 text-white/75">See if your business qualifies. Three answers. Then the evidence.</p>
           </div>
         </section>
+
+        <BrainCodeLookup />
 
         <section aria-labelledby="qualification-rules-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">Rules to qualify first</p>
