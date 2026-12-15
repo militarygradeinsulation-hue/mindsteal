@@ -78,3 +78,32 @@
  .mp-rf-immersive .mp-rf-sequence,.mp-rf-immersive .mp-rf-metrics{padding:9px}
  .mp-rf-metrics dd{font-size:15px}
 }
+
+/* A research capture is selectable in the common Intelligence View inspector. */
+.mp-rf .mp-rf-source-anchor{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-height:26px;width:26px;padding:0;border:1px solid #36dcff80;border-radius:50%;background:#06151ce8;color:#bbf5ff;z-index:3;box-shadow:0 0 10px #36dcff45}
+.mp-rf-source-anchor i{position:absolute;inset:-4px;border:1px solid #36dcff40;border-radius:50%;pointer-events:none}
+.mp-rf .mp-rf-source-anchor[aria-pressed=true]{border-color:#ffc36a;color:#fff2cb;background:#3d2a0f;box-shadow:0 0 14px #ffb30099}
+.mp-rf-source-anchor[aria-pressed=true] i{border-color:#ffb300}
+.mp-rf .mp-rf-camera,.mp-rf .mp-rf-replay{z-index:4}
+.mp-rf-source-list{margin-top:12px;display:grid;gap:5px;max-height:330px;overflow:auto;scrollbar-width:thin}
+.mp-rf-source-list h3{font:600 10px ui-monospace,monospace;letter-spacing:.08em;color:#75e0fc;margin:0 0 4px}
+.mp-rf .mp-rf-source-list button{width:100%;justify-content:flex-start;text-align:left;align-items:flex-start;gap:8px;border-color:#27495e;background:#0a1924}
+.mp-rf-source-list button>span:nth-child(2){flex:1;min-width:0}.mp-rf-source-list button strong,.mp-rf-source-list button small{display:block;overflow-wrap:anywhere}.mp-rf-source-list button small{color:#94b6c8;font:10px ui-monospace,monospace;margin-top:4px}.mp-rf-source-number{color:#36dcff;font:10px ui-monospace,monospace;flex:none}.mp-rf-source-list svg{flex:none;margin-top:3px}
+.mp-rf .mp-rf-source-list button[aria-pressed=true]{border-color:#ffb300;background:#2c2415;color:#ffe0a0}
+.mp-rf-embedded{flex:none;min-width:0;border-radius:10px}
+.mp-rf-embedded .mp-rf-head{padding:10px 12px}
+.mp-rf-embedded .mp-rf-head h2{font-size:17px}.mp-rf-embedded .mp-rf-head p{font-size:11px}
+.mp-rf-embedded .mp-rf-grid{display:flex;flex-direction:column}
+.mp-rf-embedded .mp-rf-sequence{border-right:0;border-bottom:1px solid #234653;padding:10px 12px}
+.mp-rf-embedded .mp-rf-sequence ol{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px 0}
+.mp-rf-embedded .mp-rf-sequence li{font-size:10px;padding:6px 4px;gap:4px}
+.mp-rf-embedded .mp-rf-explain{margin:5px 0 0}
+.mp-rf-embedded .mp-rf-stage,.mp-rf-embedded .mp-rf-stage canvas{min-height:340px;height:clamp(340px,38vh,480px)}
+.mp-rf-embedded .mp-rf-metrics{border-left:0;border-top:1px solid #234653;padding:10px 12px}
+.mp-rf-embedded .mp-rf-metrics dl{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:6px 0;gap:6px}
+.mp-rf-embedded .mp-rf-metrics dl>div{padding:6px 8px;border:1px solid #244350;background:#071620;border-radius:4px}
+.mp-rf-embedded .mp-rf-metrics dd{font-size:16px}
+.mp-rf-embedded .mp-rf-source-list{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));max-height:230px}
+.mp-rf-embedded .mp-rf-source-list h3{grid-column:1/-1}
+.mp-rf-embedded .mp-rf-footer{padding:10px 12px}
+@media(max-width:540px){.mp-rf-embedded .mp-rf-stage,.mp-rf-embedded .mp-rf-stage canvas{height:345px;min-height:345px}.mp-rf-embedded .mp-rf-sequence ol{grid-template-columns:repeat(2,minmax(0,1fr))}.mp-rf-embedded .mp-rf-source-list{max-height:250px}}
