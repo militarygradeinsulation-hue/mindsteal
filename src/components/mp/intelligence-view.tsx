@@ -38,7 +38,7 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
   },[]);
   useEffect(()=>{
     const el=svg.current;if(!el)return;
-    const z=zoom<SVGSVGElement,unknown>().scaleExtent([0.65,3.5]).extent(()=>[[0,0],[sizeRef.current.width,sizeRef.current.height]])
+    const z=zoom<SVGSVGElement,unknown>().scaleExtent([0.65,3.5]).extent((): [[number,number],[number,number]]=>[[0,0],[sizeRef.current.width,sizeRef.current.height]])
       .clickDistance(5).on("zoom.scene",event=>world.current?.setAttribute("transform",event.transform.toString()))
       .on("end.scene",event=>setScale(event.transform.k));
     behavior.current=z;
