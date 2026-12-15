@@ -20,6 +20,7 @@ export function preserveServerViews(incoming: ReportShare[], remote: ReportShare
     const authoritative = byId.get(share.id);
     return !authoritative ? share : {
       ...share,
+      purpose: authoritative.purpose,
       viewCount: authoritative.viewCount ?? share.viewCount,
       lastViewedAt: authoritative.lastViewedAt ?? share.lastViewedAt,
       viewedReadAt: authoritative.viewedReadAt ?? share.viewedReadAt,
