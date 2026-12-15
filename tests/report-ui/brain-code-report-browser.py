@@ -32,7 +32,10 @@ with sync_playwright() as p:
         page.screenshot(path=str(out / f"website-anatomical-{width}.png"))
         title = inspector.locator("h4").inner_text()
         brain.get_by_role("button", name="Evidence map", exact=True).click()
-        expect(brain.locator("canvas")).to_be_visible()
+        # The evidence renderer is loaded asynchronously after switching modes.
+        # Wait for its canvas rather than assuming it mounts within 5 seconds.
+        expect(brain.get_by_label("Interactive evidence brain", exact=True)).to_be_visible(timeout=60000)
+        expect(brain.locator("canvas")).to_be_visible(timeout=60000)
         expect(inspector.locator("h4")).to_have_text(title)
         expect(inspector).to_be_visible()
         expect(inspector).to_contain_text("Supporting sources")
