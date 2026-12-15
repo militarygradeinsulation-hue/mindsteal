@@ -59,7 +59,7 @@ export function WebsiteAnatomicalBrain({report,graph,selectedId,onSelect,rotate,
       <div className="relative min-w-0" aria-label="Anatomical wireframe brain">
         <div className="h-[clamp(440px,66dvh,800px)] min-w-0 sm:h-[clamp(500px,70dvh,820px)]">
           {ready===true?<GraphicsBoundary onFailure={onFallback}><Suspense fallback={<div className="grid h-full place-items-center p-5 text-white/75" role="status">Loading anatomical brain…</div>}>
-            <BrainCanvas profile={profile} selectedNode={selected} onSelectNode={n=>{if(n)onSelect(n.id)}} activeCategory="All patterns" autoRotate={rotate&&!reduced} visualStyle={style} resetCameraTrigger={reset} heatmapMode={heatmap} onToggleHeatmap={()=>setHeatmap(v=>!v)} reducedMotion={reduced}/>
+            <BrainCanvas profile={profile} selectedNode={selected} onSelectNode={n=>{if(n)onSelect(n.id)}} activeCategory="All patterns" autoRotate={rotate&&!reduced} visualStyle={style} resetCameraTrigger={reset} heatmapMode={heatmap} onToggleHeatmap={()=>setHeatmap(v=>!v)} reducedMotion={reduced} fitViewport/>
           </Suspense></GraphicsBoundary>:<div className="grid h-full place-items-center p-5 text-white/75" role="status">{ready===null?"Checking graphics support…":"The evidence map is available on this device."}</div>}
         </div>
         <p className="border-t border-white/15 p-3 text-xs leading-relaxed text-white/65">Drag to orbit · right-drag or two-finger drag to pan · scroll or pinch to zoom · select a label or record. {profile.nodes.length} of {graph.nodes.length} records in this spatial view. All records remain accessible below.</p>
