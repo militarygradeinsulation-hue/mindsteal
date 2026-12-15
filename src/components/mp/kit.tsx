@@ -98,6 +98,7 @@ export function SignalBar({ label, value, claim, note }: { label: string; value:
 }
 
 export function Spectrum({ left, right, position, claim }: { left: string; right: string; position: number; claim: Claim }) {
+  if (!claim.evidence.length) return null;
   return (
     <div>
       <div className="mb-2 flex items-center justify-between text-xs">
