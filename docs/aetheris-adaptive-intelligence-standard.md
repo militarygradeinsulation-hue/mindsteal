@@ -1,0 +1,32 @@
+# Aetheris Adaptive Intelligence Standard — Phase 1
+Status: reference implementation in Mindprint.
+
+## Operating contract
+1. Understand: map a stated outcome to a bounded, inspectable intent. When multiple intents fit, present alternatives rather than claiming to know the user's preference.
+2. Discover: reuse authorized profile records, verify source traceability, and separate company findings from evidence about a person. Do not generate missing facts.
+3. Reason: select relevant existing passages, show coverage and explicitly disclose when a query has no matching topic.
+4. Execute: render a tested, accessible set of task-specific components. Use existing app actions and permissions. No unrestricted runtime code generation, external action, model call, or provider scan occurs merely from intent selection.
+5. Verify: distinguish opening a tool from a useful outcome. User feedback is the authority for completion. Corrections and revisions are measurable.
+
+## Reference implementation
+- src/lib/aetheris/intent-engine.ts is the portable deterministic routing and outcome-metric core.
+- src/lib/mindprint/intent-workspace.ts defines seven domain objectives, allowed action identifiers, and source-verified context selection.
+- src/components/mp/intent-workspace.tsx renders the progressive task workspace with existing design tokens, keyboard-operable controls, source links, review steps, and feedback.
+- The private Mindprint profile wires these actions to meeting preparation, evidence, mind map, quick report, linked Golden Reports, public research and person conversation.
+- Research requires a separate confirmation. Opening conversation only proposes a question; the user explicitly sends it. Existing access and provider configuration remain unchanged.
+
+## Evaluation
+The reference records task starts, explicit revisions, action requests, user-confirmed useful results, explicitly abandoned tasks, first-pass rate among confirmed results, and time between a reported correction and user verification. Counters and active objective category are browser-tab scoped per profile. Raw objective text, report content and conversation answers are not persisted by this planner. Existing app tools have their own storage policies.
+
+These are behavioral interaction metrics, not scientific measures of personality, model accuracy or total enterprise ROI. An action request is not a completed task. First-pass rate among confirmed results is not a success rate across all tasks.
+
+## Governance
+Use evidence quality rather than model log probabilities as factual support. Do not infer private attributes or make consequential employment decisions about people. Do not equate company-level findings with individual responsibility. High-risk actions must be permissioned, reviewed and auditable; do not promise reversibility for irreversible actions. Respect user control over network calls and spend.
+
+## Next phases
+- Reuse this contract in additional Aetheris applications by supplying application-specific intent definitions and allowlisted action handlers.
+- Add context retrieval from authorized app tools, structured execution traces, review gates, and rollback where supported.
+- Add authenticated, opt-in cross-session outcome aggregation, end-to-end acceptance tests, and measured cost per useful outcome using actual provider usage.
+- Validate intent recognition and task success with real users before expanding the routing engine or making marketing performance claims.
+
+This phase is a deterministic adaptive interface, not an autonomous agent platform or an MCP integration. It makes no new infrastructure or background-processing commitments.
