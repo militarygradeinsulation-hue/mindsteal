@@ -83,9 +83,7 @@ export function reconstructEventDates(mp:Mindprint,rows:Moment[]):Map<string,Dat
     if(years.length>1)out.set(r.id,{kind:"conflict",anchors,reason:"Matching event statements contain conflicting years. Review the cited passages before placing this event."});
     else if(years.length===1)out.set(r.id,{kind:origins.size>=2?"corroborated":"source-linked",year:years[0],anchors,reason:origins.size>=2?"Matching event wording and year appear in multiple distinct saved sources. Source independence is not established.":"One saved source explicitly dates the matching event. Confirm this placement; no capture timestamp was used."});
     else{
-      const p=pub(r.sourceKey);const doc=r.sourceKey?pages.get(r.sourceKey):undefined;
-      if(p&&doc)out.set(r.id,{kind:"said-on",year:p.date.slice(0,4),saidOn:p.date,anchors:[{year:p.date.slice(0,4),sourceKey:r.sourceKey!,sourceName:doc.name,url:withScheme(doc.url),quote:p.quote}],reason:"Placed on the date this page was published ("+dayLabel(p.date)+"). That dates when it was said, not when the event happened.",next:"When did this happen? A dated account would move it to its event date."});
-      else {
+      {
         const contextDoc=r.sourceKey?pages.get(r.sourceKey):undefined;
         const contexts=contextDoc&&(r.kind==="Work"||r.kind==="Decision")?roleContextFor(contextDoc,r.detail,spans):[];
         if(contexts.length){
@@ -97,6 +95,8 @@ export function reconstructEventDates(mp:Mindprint,rows:Moment[]):Map<string,Dat
           const h=contexts[0];
           out.set(r.id,{kind:"role-context",year:h.start.slice(0,4),start:h.start,end:h.end,open:h.open,anchors:contextAnchors,reason:"This exact passage is listed under the dated role "+h.title+" at "+h.org+". Its likely context is "+h.label+". The precise date of the activity is not stated.",next:"Confirm the activity date if a more precise placement is needed."});continue;
         }
+        const p=pub(r.sourceKey);const doc=contextDoc;
+        if(p&&doc){out.set(r.id,{kind:"said-on",year:p.date.slice(0,4),saidOn:p.date,anchors:[{year:p.date.slice(0,4),sourceKey:r.sourceKey!,sourceName:doc.name,url:withScheme(doc.url),quote:p.quote}],reason:"Placed on the date this page was published ("+dayLabel(p.date)+"). That dates when it was said, not when the event happened.",next:"When did this happen? A dated account would move it to its event date."});continue;}
         const capture=contextDoc?.date?.slice(0,10);
         const recordedOn=capture&&/^\d{4}-\d{2}-\d{2}$/.test(capture)&&Number.isFinite(Date.parse(capture))?capture:undefined;
         out.set(r.id,{kind:"unresolved",recordedOn,anchors:[],reason:recordedOn?"Saved source captured "+dayLabel(recordedOn)+". The event date is not established; the capture date is not used as an event date.":"No saved passage establishes an event date.",next:"When did “"+r.title+"” happen, and what record shows it?"});
