@@ -32,7 +32,7 @@ export function Panel({ title, eyebrow, action, children, className, id }: { tit
 
 export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: string; title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="mp-heading mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="max-w-3xl">
         {eyebrow && <div className="eyebrow mb-2 text-amber/80">{eyebrow}</div>}
         <h1 className="ms-stencil-heading text-3xl md:text-4xl">{title}</h1>
@@ -46,8 +46,8 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
 const LABEL_TONE: Record<string, string> = {
   Emerging: "text-fg-muted border-line-strong",
   Moderate: "text-gold-2 border-gold/40",
-  Strong: "text-amber border-amber/50",
-  "Very Strong": "text-primary-foreground bg-amber border-amber",
+  Strong: "text-signal-ok border-signal-ok/50",
+  "Very Strong": "text-primary-foreground bg-signal-ok border-signal-ok",
 };
 
 export function ConfidenceBadge({ score, compact }: { score: number; compact?: boolean }) {
@@ -71,7 +71,7 @@ export function DemoBadge() {
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="ms-surface px-5 py-4">
+    <div className="ms-surface mp-metric px-5 py-4">
       <div className="eyebrow">{label}</div>
       <div className="mt-2 font-display text-3xl">{value}</div>
       {hint && <div className="mt-1 text-xs text-fg-dim">{hint}</div>}
@@ -90,7 +90,7 @@ export function SignalBar({ label, value, claim, note }: { label: string; value:
         </span>
       </div>
       <div className="h-1.5 w-full rounded-full bg-panel-3">
-        <div className="h-full rounded-full bg-[color:var(--accent-burnt)]" style={{ width: `${Math.max(2, value)}%` }} />
+        <div className="mp-meter h-full rounded-full bg-[color:var(--accent-burnt)]" style={{ width: `${Math.max(2, value)}%` }} />
       </div>
       {note && <div className="mt-1 text-xs text-fg-dim">{note}</div>}
     </div>

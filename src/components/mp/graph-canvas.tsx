@@ -85,7 +85,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
   const isLit = (id: string) => (lit ? lit.has(id) : true) && (hoverLit ? hoverLit.has(id) : true);
 
   return (
-    <div ref={box} className="relative min-h-[420px] w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-bg" style={{ cursor: "grab", height: "min(70vh, 680px)" }}
+    <div ref={box} className="mp-relationships relative min-h-[420px] w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-bg" style={{ cursor: "grab", height: "min(70vh, 680px)" }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <svg width={size.w} height={size.h} role="group" aria-label="Relationship network. Use Tab to move between nodes and Enter to open details." className="block">
         <g transform={`translate(${t.x},${t.y}) scale(${t.k})`}>
@@ -98,7 +98,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
               : e.kind === "affiliation" ? { s: "var(--fg-dim)", w: 1.2, d: undefined, o: 0.5 }
               : { s: "var(--gold-2)", w: 1, d: "4 5", o: 0.4 };
             return <g key={e.id}>
-              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={onPath ? "var(--amber)" : st.s} strokeWidth={(onPath ? 4 : st.w + Math.min(3, Math.log2(edgeWeights?.[e.id] ?? 1))) / Math.max(0.6, t.k)} strokeDasharray={st.d} strokeOpacity={on ? (onPath ? 1 : st.o) : 0.06} style={{ transition: "stroke-opacity 160ms" }} />
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={onPath?"mp-path-ink":undefined} stroke={onPath ? "var(--amber)" : st.s} strokeWidth={(onPath ? 4 : st.w + Math.min(3, Math.log2(edgeWeights?.[e.id] ?? 1))) / Math.max(0.6, t.k)} strokeDasharray={st.d} strokeOpacity={on ? (onPath ? 1 : st.o) : 0.06} style={{ transition: "stroke-opacity 160ms" }} />
               {onSelectEdge && (e.id.startsWith("shared:") || e.id.startsWith("document:")) && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={10 / Math.max(0.6, t.k)} className="cursor-pointer" role="button" tabIndex={0} aria-label="Inspect evidence connection" onClick={() => { if (moved.current <= 4) onSelectEdge(e.id); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectEdge(e.id); } }} />}
             </g>;
           })}
@@ -123,13 +123,13 @@ function Node({ n, p, k, dim, sel, showLabel, onHover, onOpen, weight }: { n: Gr
       <title>{n.label}</title>
       <g transform={`scale(${s})`}>
         <circle className="ring" r={22} fill="none" stroke="var(--amber)" strokeWidth={1.5} opacity={sel ? 1 : 0} />
-        {n.kind === "company" && <rect x={-11} y={-11} width={22} height={22} fill="var(--panel-3)" stroke="var(--amber)" strokeWidth={1.5} />}
+        {n.kind === "company" && <rect x={-11} y={-11} width={22} height={22} fill="#102b3f" stroke="var(--chart-2)" strokeWidth={1.5} />}
         {n.kind === "person" && <circle r={11} fill="var(--bg)" stroke="var(--amber)" strokeWidth={n.meetings ? 3.5 : 1.5} />}
         {n.kind === "person" && n.meetings > 0 && <circle cx={10} cy={-10} r={4} fill="var(--amber)" />}
-        {n.kind === "theme" && <circle r={weight ? Math.min(13, 5 + Math.log2(1 + weight) * 1.8) : 5} fill="var(--gold-2)" />}
+        {n.kind === "theme" && <circle r={weight ? Math.min(13, 5 + Math.log2(1 + weight) * 1.8) : 5} fill="var(--chart-4)" />}
         {showLabel && <>
           <text y={n.kind === "theme" ? -12 : 30} textAnchor="middle" fontSize={n.kind === "theme" ? 12 : 14} stroke="var(--bg)" strokeWidth={4} strokeLinejoin="round" className="font-mono" aria-hidden>{short(n.label, max)}</text>
-          <text y={n.kind === "theme" ? -12 : 30} textAnchor="middle" fontSize={n.kind === "theme" ? 12 : 14} fill={n.kind === "theme" ? "var(--gold-2)" : "var(--fg)"} className="font-mono" aria-hidden>{short(n.label, max)}</text>
+          <text y={n.kind === "theme" ? -12 : 30} textAnchor="middle" fontSize={n.kind === "theme" ? 12 : 14} fill={n.kind === "theme" ? "var(--chart-4)" : "var(--fg)"} className="font-mono" aria-hidden>{short(n.label, max)}</text>
         </>}
       </g>
     </g>
