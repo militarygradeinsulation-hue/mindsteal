@@ -71,7 +71,11 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
     return()=>cancelAnimationFrame(frame);
   },[running,motion]);
   const [hover,setHover]=useState<string|null>(null);
-  const base=useMemo(()=>buildSpatialScene(records,filter,page,selectedId,trailIds,true),[records,filter,page,selectedId,trailIds]);
+  // Source only: keep the selected record's own capture and its records in view.
+  const [sourceOnly,setSourceOnly]=useState(false);
+  const canIsolate=!!records.find(r=>r.id===selectedId)?.sourceKey;
+  useEffect(()=>{if(!canIsolate)setSourceOnly(false)},[canIsolate]);
+  const base=useMemo(()=>buildSpatialScene(records,filter,page,selectedId,trailIds,true,sourceOnly),[records,filter,page,selectedId,trailIds,sourceOnly]);
   const timeline=useMemo(()=>chronological?timeLayout(base,allRecords):null,[base,chronological,allRecords]);
   const layout=useMemo(()=>timeline?.layout??arrange(base,allRecords,mode,spread),[base,allRecords,mode,spread,timeline]);
   const previous=useRef(new Map<string,Point3>());
@@ -96,7 +100,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
   const detail=records.find(r=>r.id===(hover??(expanded?selectedId:null)));
   const viewCamera=useMemo(()=>mode==="Orbit"?{...camera,zoom:camera.zoom*Math.min(1.16,Math.max(.68,1.22-144/size.height))}:{...camera,zoom:camera.zoom*(chronological?.77:.84)},[camera,mode,chronological,size.height]);
   useEffect(()=>{const el=box.current;if(!el)return;const measure=()=>{const b=el.getBoundingClientRect();if(b.width&&b.height)setSize({width:Math.round(b.width),height:Math.round(b.height)});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[]);
-  useEffect(()=>{setNavigation(n=>n.fitToken===fitToken?n:{...initialNavigation(fitToken),mode:n.mode});setRunning(false);},[fitToken]);
+  useEffect(()=>{setNavigation(n=>n.fitToken===fitToken?n:{...initialNavigation(fitToken),mode:n.mode});setRunning(false);setSourceOnly(false);},[fitToken]);
   useEffect(()=>{setRunning(false)},[selectedId,filter.focus]);
   const move=(yaw:number,pitch:number,zoom=0)=>{setRunning(false);setCamera(c=>normalizeCamera({yaw:c.yaw+yaw,pitch:c.pitch+pitch,zoom:c.zoom+zoom}));};
   function zoomAt(factor:number,anchor:ScreenPoint,center:ScreenPoint,translation:ScreenPoint={x:0,y:0}){
@@ -191,6 +195,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
       {mode!=="By year"&&<label>Spread<input aria-label="Layer spread" type="range" min=".7" max="1.45" step=".05" value={spread} onChange={e=>setSpread(Number(e.target.value))}/></label>}
       <button type="button" aria-pressed={running} onClick={()=>{if(!motion)setMotion(true);setRunning(!running)}}>{running?"Stop orbit":"Auto orbit"}</button>
       <button type="button" aria-pressed={panMode} onClick={()=>{setRunning(false);setPanMode(v=>!v)}} title="Drag to move the scene instead of rotating">Pan</button>
+      <button type="button" disabled={!canIsolate} aria-pressed={sourceOnly} onClick={()=>{setRunning(false);setSourceOnly(v=>!v)}} title="Show only records from the selected record's source">Source only</button>
       <button type="button" title="Toggle animation" aria-pressed={motion} onClick={()=>{setRunning(false);setMorph(1);setMotion(!motion)}}>Motion</button>
     </div>
     <div className="mp-iv-zoom mp-iv-spatial-controls" role="group" aria-label="Spatial camera controls">
@@ -201,7 +206,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
       <button type="button" aria-label="Spatial zoom in" onClick={()=>move(0,0,.2)}><Plus size={16}/></button>
       <button type="button" aria-label="Spatial zoom out" onClick={()=>move(0,0,-.2)}><Minus size={16}/></button>
       <button type="button" aria-label="Reset spatial camera" onClick={resetCamera}><RotateCcw size={15}/></button>
-      <span>{Math.round(camera.zoom*100)}%</span>
+      <span aria-label="Spatial zoom level">{Math.round(camera.zoom*100)}%</span>
       <button type="button" title="Center selection" aria-label="Center selection" disabled={!selectedId} onClick={centerSelection}><Crosshair size={15}/></button>
       <button type="button" title="Expand graph" aria-label="Expand graph" aria-pressed={expanded} onClick={()=>{setExpanded(!expanded);setRunning(false)}}>{expanded?<Shrink size={15}/>:<Expand size={15}/>}</button>
     </div>
@@ -257,7 +262,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
           {active&&<circle r={radius+10} fill="none" stroke={n.color} strokeDasharray="4 4"/>}
           <circle r={hub?radius+5:Math.max(11,radius+5)} fill="transparent"/>
           {(hub||lit)&&<circle r={radius+4} fill="none" stroke={traced?"#fff3d6":n.color} strokeOpacity=".6" strokeWidth={lit?1.5:1}/>}
-          <circle r={radius} fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} fillOpacity={hub||lit?1:.76} stroke="#181512" strokeWidth="1.2"/>
+          {!hub&&n.layer==="sources"?<rect data-node-shape="source" x={-radius*.78} y={-radius*.78} width={radius*1.56} height={radius*1.56} rx="1.5" transform="rotate(45)" fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} stroke="#181512" strokeWidth="1.2"/>:!hub&&n.layer==="review"?<path data-node-shape="review" d={"M0 "+(-radius)+" L"+radius+" "+radius+" L"+(-radius)+" "+radius+" Z"} fill={"url(#"+gradient+n.color.slice(1)+")"} stroke="#181512" strokeWidth="1.2"/>:<circle r={radius} fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} fillOpacity={hub||lit?1:.76} stroke="#181512" strokeWidth="1.2"/>}
           {hub&&mode==="Orbit"&&<text y="3.8" fontSize="10.5" fontWeight="750" textAnchor="middle" fill="#08111e">{records.filter(r=>r.layer===n.layer).length}</text>}
           {mode!=="Orbit"&&hub&&<text x={mode==="Layers"?9:-9} y={3} textAnchor={mode==="Layers"?"start":"end"} fontSize={size.width<490?9:11} paintOrder="stroke" stroke="#080c11" strokeWidth="3" fill={n.color}>{size.width<490?({communication:"Comms",decisions:"Decisions",affiliations:"Groups"} as Partial<Record<LayerId,string>>)[n.layer]??n.title:n.title}</text>}
           {label&&<text pointerEvents={hub?"auto":"none"} y={label} textAnchor="middle" fontSize={hub?12:10} fontWeight={hub?650:500} paintOrder="stroke" stroke="#10100f" strokeWidth="3" fill={lit?"#fff4e4":n.color}>{short(n.title,hub?20:28)}</text>}
@@ -266,6 +271,6 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
       </g>
     </svg>
     {detail&&<div className="mp-point-preview"><strong>{detail.title}</strong><div>{detail.sourceName} · {detail.year??"Undated"}</div>{short(detail.detail,155)}</div>}
-    <div className="mp-iv-canvas-legend"><span><i/> Source link</span><span><i className="mp-iv-dashed"/> Layer</span><span>{scene.recordCount} of {scene.availableCount} records · {timeline?"Record years":panMode?"Drag to pan · Scroll to zoom":"Drag to orbit · Shift + drag to pan · Scroll to zoom"}</span></div>
+    <div className="mp-iv-canvas-legend"><span><i/> Source link</span><span><i className="mp-iv-dashed"/> Layer</span><span>{scene.recordCount} of {scene.availableCount} {sourceOnly?"same-source ":""}records · {timeline?"Record years":panMode?"Drag to pan · Scroll to zoom":"Drag to orbit · Shift + drag to pan · Scroll to zoom"}</span></div>
   </div>;
 }

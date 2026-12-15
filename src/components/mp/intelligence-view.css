@@ -327,3 +327,4 @@
  .mp-iv-selection-strip>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.4}
  .mp-iv-selection-strip>button{grid-column:1/-1;grid-row:2;justify-self:end;margin-left:0;min-height:32px}
 }
+.mp-iv-spatial .mp-iv-node:hover [data-node-shape],.mp-iv-spatial .mp-iv-node:focus-visible [data-node-shape],.mp-iv-spatial .mp-iv-node[aria-pressed=true] [data-node-shape]{stroke:#fff;stroke-width:2}
