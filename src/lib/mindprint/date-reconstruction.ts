@@ -85,7 +85,7 @@ export function reconstructEventDates(mp:Mindprint,rows:Moment[]):Map<string,Dat
     else{
       {
         const contextDoc=r.sourceKey?pages.get(r.sourceKey):undefined;
-        const contexts=contextDoc&&(r.kind==="Work"||r.kind==="Decision")?roleContextFor(contextDoc,r.detail,spans):[];
+        const contexts=(r.kind==="Work"||r.kind==="Decision")?Array.from(pages.values()).flatMap(doc=>roleContextFor(doc,r.detail,spans)):[];
         if(contexts.length){
           const contextAnchors=contexts.map(h=>({year:h.start.slice(0,4),sourceKey:h.sourceKey,sourceName:h.sourceName,url:h.url,quote:h.quote}));
           const periods=new Set(contexts.map(h=>h.start+"|"+(h.end??"")+"|"+!!h.open));
@@ -93,7 +93,7 @@ export function reconstructEventDates(mp:Mindprint,rows:Moment[]):Map<string,Dat
             out.set(r.id,{kind:"conflict",anchors:contextAnchors,reason:"The same responsibility appears under different dated role periods. No single period can be established.",next:"Which role period applies to this record?"});continue;
           }
           const h=contexts[0];
-          out.set(r.id,{kind:"role-context",year:h.start.slice(0,4),start:h.start,end:h.end,open:h.open,anchors:contextAnchors,reason:"This exact passage is listed under the dated role "+h.title+" at "+h.org+". Its likely context is "+h.label+". The precise date of the activity is not stated.",next:"Confirm the activity date if a more precise placement is needed."});continue;
+          out.set(r.id,{kind:"role-context",year:h.start.slice(0,4),start:h.start,end:h.end,open:h.open,anchors:contextAnchors,reason:"The matching saved passage is listed under the dated role "+h.title+" at "+h.org+". Its likely context is "+h.label+". The precise date of the activity is not stated.",next:"Confirm the activity date if a more precise placement is needed."});continue;
         }
         const p=pub(r.sourceKey);const doc=contextDoc;
         if(p&&doc){out.set(r.id,{kind:"said-on",year:p.date.slice(0,4),saidOn:p.date,anchors:[{year:p.date.slice(0,4),sourceKey:r.sourceKey!,sourceName:doc.name,url:withScheme(doc.url),quote:p.quote}],reason:"Placed on the date this page was published ("+dayLabel(p.date)+"). That dates when it was said, not when the event happened.",next:"When did this happen? A dated account would move it to its event date."});continue;}
