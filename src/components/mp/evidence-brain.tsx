@@ -39,13 +39,14 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
   const [pan,setPan]=useState(false);
   const [query,setQuery]=useState("");
   const [directoryPage,setDirectoryPage]=useState(0);
+  useEffect(()=>{if(!selectedId)setOnlyLinks(false)},[selectedId]);
   const fingers=useRef(new Map<number,{x:number;y:number}>());
   const dragging=useRef(false),moved=useRef(false);
   const shell=useMemo(()=>brainShell(),[]);
   // Select a bounded visual neighbourhood. The existing index remains the full collection.
   const linked=useMemo(()=>new Set(edges.flatMap(e=>e.a===selectedId?[e.b]:e.b===selectedId?[e.a]:[])),[edges,selectedId]);
   const visible=useMemo(()=>{
-    const order=(n:VisualNode)=>n.id===selectedId?0:n.core?1:linked.has(n.id)?2:3;
+    const order=(n:VisualNode)=>n.id===selectedId?0:linked.has(n.id)?1:n.core?2:3;
     return [...nodes].filter(n=>!onlyLinks||n.id===selectedId||linked.has(n.id)).sort((a,b)=>order(a)-order(b)).slice(0,64);
   },[nodes,linked,selectedId,onlyLinks]);
   // Stable positions do not depend on selected node or a filtered list order.
