@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { getGateUser } from "../gate.server";
-import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, addMissingShareReport, MISSING_INTEL_REPORT, type ShareSnapshot, type ReportShare } from "./report-share-policy";
+import { asState, shares, findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, makeBrainGrant, addMissingShareReport, MISSING_INTEL_REPORT, type ShareSnapshot, type ReportShare } from "./report-share-policy";
 import { reportFormat } from "./reports";
 import { homepageShowcaseFallback, type HomepageShowcaseCard } from "./homepage-showcase";
 const safeId = z.string().min(1).max(140);
@@ -50,11 +50,14 @@ export const createIntelReportLink = createServerFn({ method: "POST" })
     const mp = state.mindprints.find(p => p.id === report?.mindprintId && !p.demo);
     if (!report || !mp) throw new Error(MISSING_INTEL_REPORT);
     if (data.purpose === "brain-code" && !data.subjectConsent) throw new Error("Explicit permission from the person is required to share a Brain Code.");
+    const brainGrant=data.purpose==="brain-code"?makeBrainGrant(mp):undefined;
+    if(brainGrant&&!brainGrant.sources.length)throw new Error("No verified public professional sources are available to share.");
     const now = new Date();
     const share: ReportShare = {
       id: "intelshare_" + randomBytes(12).toString("hex"),
       token: makeReportShareToken(owner), reportId: report.id, mindprintId: mp.id,
       purpose: data.purpose,
+      brainGrant,
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + data.days * 86400000).toISOString(),
     };
