@@ -61,7 +61,7 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
   const layerIds=new Set([...filter.layers.filter(l=>!filter.focus||l===filter.focus),...Array.from(chosen.values(),r=>r.layer)]);
   for(const [i,layer] of LAYERS.entries()){
     if(!layerIds.has(layer.id))continue;
-    const center=hubPoint(i),list=[...chosen.values()].filter(r=>r.layer===layer.id);
+    const center=hubPoint(i),list=[...chosen.values()].filter(r=>r.layer===layer.id).sort((a,b)=>a.id.localeCompare(b.id));
     nodes.push({id:"layer:"+layer.id,kind:"layer",layer:layer.id,title:layer.short,subtitle:visible.filter(r=>r.layer===layer.id).length+" records",color:layer.color,point:center});
     for(const [j,r] of list.entries()){
       // A stable cluster in all three dimensions, not a force simulation.
