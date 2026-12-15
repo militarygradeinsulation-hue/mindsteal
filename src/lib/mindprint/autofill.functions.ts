@@ -715,7 +715,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
         mbti: letters.length === 4 ? { type: letters.map((l) => l.letter).join(""), confidence: mbtiConf, letters, caveat: "Estimated from public professional communication only. Not a validated assessment; people often present differently at work than elsewhere." } : null,
         sources: docs.filter((_, i) => !irrelevant.has(i)).map((d) => ({ url: d.url, title: d.title, kind: "" })),
         searchedPages: docs.length,
-        inferences: (x.inferences ?? []).map((f) => {
+        inferences: (x.inferences ?? []).flatMap((f) => {
           const supporting = cite(f.supporting), contradicting = cite(f.contradicting);
           const qualified = supportedInference({ ...f, supporting, contradicting });
           return qualified ? [{ ...qualified, probability: scoreInference(f, qualified.supporting.length, qualified.contradicting.length) }] : [];
