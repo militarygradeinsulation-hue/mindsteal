@@ -8,9 +8,10 @@ const MIN = 0.2, MAX = 3;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
-export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onSelect, handle }: {
+export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onSelect, handle, nodeWeights, edgeWeights, onSelectEdge }: {
   graph: Graph; pos: Map<string, Pos>; visible: Set<string>; lit: Set<string> | null; pathEdges: Set<string>;
   selected: string | null; onSelect: (id: string) => void; handle: Ref<CanvasHandle>;
+  nodeWeights?: Record<string, number>; edgeWeights?: Record<string, number>; onSelectEdge?: (id: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 560 });
@@ -96,11 +97,14 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
             const st = e.kind === "explicit" ? { s: "var(--amber)", w: 2.6, d: undefined, o: 0.9 }
               : e.kind === "affiliation" ? { s: "var(--fg-dim)", w: 1.2, d: undefined, o: 0.5 }
               : { s: "var(--gold-2)", w: 1, d: "4 5", o: 0.4 };
-            return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={onPath ? "var(--amber)" : st.s} strokeWidth={(onPath ? 4 : st.w) / Math.max(0.6, t.k)} strokeDasharray={st.d} strokeOpacity={on ? (onPath ? 1 : st.o) : 0.06} style={{ transition: "stroke-opacity 160ms" }} />;
+            return <g key={e.id}>
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={onPath ? "var(--amber)" : st.s} strokeWidth={(onPath ? 4 : st.w + Math.min(3, Math.log2(edgeWeights?.[e.id] ?? 1))) / Math.max(0.6, t.k)} strokeDasharray={st.d} strokeOpacity={on ? (onPath ? 1 : st.o) : 0.06} style={{ transition: "stroke-opacity 160ms" }} />
+              {onSelectEdge && (e.id.startsWith("shared:") || e.id.startsWith("document:")) && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={10 / Math.max(0.6, t.k)} className="cursor-pointer" role="button" tabIndex={0} aria-label="Inspect evidence connection" onClick={() => { if (moved.current <= 4) onSelectEdge(e.id); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectEdge(e.id); } }} />}
+            </g>;
           })}
           {graph.nodes.map((n) => visible.has(n.id) && (
             <Node key={n.id} n={n} p={pos.get(n.id)!} k={t.k} dim={!isLit(n.id)} sel={selected === n.id} showLabel={focus === n.id || (hoverLit?.has(n.id) ?? false) || (lit?.has(n.id) ?? false) || (n.kind === "theme" ? t.k > 0.85 : t.k > 0.5)}
-              onHover={setHover} onOpen={() => { if (moved.current <= 4) onSelect(n.id); }} />
+              weight={nodeWeights?.[n.id]} onHover={setHover} onOpen={() => { if (moved.current <= 4) onSelect(n.id); }} />
           ))}
         </g>
       </svg>
@@ -108,7 +112,7 @@ export function GraphCanvas({ graph, pos, visible, lit, pathEdges, selected, onS
   );
 }
 
-function Node({ n, p, k, dim, sel, showLabel, onHover, onOpen }: { n: GraphNode; p: Pos; k: number; dim: boolean; sel: boolean; showLabel: boolean; onHover: (id: string | null) => void; onOpen: () => void }) {
+function Node({ n, p, k, dim, sel, showLabel, onHover, onOpen, weight }: { n: GraphNode; p: Pos; k: number; dim: boolean; sel: boolean; showLabel: boolean; onHover: (id: string | null) => void; onOpen: () => void; weight?: number }) {
   const s = Math.min(1.4, 1 / k); // legible when zoomed out; layout reserves ~1.45x label room so this can't collide
   const max = n.kind === "theme" ? 14 : 20;
   return (
@@ -122,7 +126,7 @@ function Node({ n, p, k, dim, sel, showLabel, onHover, onOpen }: { n: GraphNode;
         {n.kind === "company" && <rect x={-11} y={-11} width={22} height={22} fill="var(--panel-3)" stroke="var(--amber)" strokeWidth={1.5} />}
         {n.kind === "person" && <circle r={11} fill="var(--bg)" stroke="var(--amber)" strokeWidth={n.meetings ? 3.5 : 1.5} />}
         {n.kind === "person" && n.meetings > 0 && <circle cx={10} cy={-10} r={4} fill="var(--amber)" />}
-        {n.kind === "theme" && <circle r={5} fill="var(--gold-2)" />}
+        {n.kind === "theme" && <circle r={weight ? Math.min(13, 5 + Math.log2(1 + weight) * 1.8) : 5} fill="var(--gold-2)" />}
         {showLabel && <>
           <text y={n.kind === "theme" ? -12 : 30} textAnchor="middle" fontSize={n.kind === "theme" ? 12 : 14} stroke="var(--bg)" strokeWidth={4} strokeLinejoin="round" className="font-mono" aria-hidden>{short(n.label, max)}</text>
           <text y={n.kind === "theme" ? -12 : 30} textAnchor="middle" fontSize={n.kind === "theme" ? 12 : 14} fill={n.kind === "theme" ? "var(--gold-2)" : "var(--fg)"} className="font-mono" aria-hidden>{short(n.label, max)}</text>
