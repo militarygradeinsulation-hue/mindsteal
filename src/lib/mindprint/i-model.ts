@@ -131,6 +131,8 @@ export function prepareIModel(
       id: m.id,
       kind: m.kind,
       eventDate: m.date || undefined,
+      sourceLinkedYear: m.dateResolution?.year,
+      dateReview:m.dateResolution&&m.dateResolution.kind!=="unresolved"?{status:m.dateResolution.kind,reason:m.dateResolution.reason,anchors:m.dateResolution.anchors.map(a=>({year:a.year,source:sourceIds.get(a.sourceKey.slice(6))||row(a.sourceName),quote:row(a.quote),url:link(a.url)}))}:undefined,
       period: m.period,
       event: row(m.detail),
       title: row(m.title),
