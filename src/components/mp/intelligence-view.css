@@ -125,3 +125,11 @@
 .mp-iv-trace-actions{display:flex;flex-direction:column;gap:5px;margin:10px 0}
 .mp-iv-trace-actions button{justify-content:flex-start}
 @media(max-width:650px){.mp-iv-mode-bar>span{display:none}.mp-iv-spatial-controls{top:32px;left:8px;right:auto}.mp-iv-spatial-guide{font-size:9px;bottom:25px}}
+
+.mp-iv-canvas.mp-iv-spatial{background:radial-gradient(ellipse at 50% 47%,#37211680,transparent 63%),radial-gradient(#a7b5cf22 .8px,transparent 1px) 0 0/21px 21px,#080c11}
+.mp-iv-spatial .mp-iv-node:hover circle,.mp-iv-spatial .mp-iv-node[aria-pressed=true] circle:last-of-type{filter:drop-shadow(0 0 5px #ffb179)}
+.mp-iv-spatial-controls [aria-pressed=true]{color:#ffac72;border-color:#ed8640}
+.mp-iv-dialog .mp-iv-canvas.mp-iv-wide{position:fixed;inset:0;z-index:20;height:100%;border-radius:0}
+.mp-flow{stroke-dasharray:8 5}
+@media(prefers-reduced-motion:no-preference){.mp-flow{animation:mp-flow 1.2s linear infinite}}
+@keyframes mp-flow{to{stroke-dashoffset:-26}}

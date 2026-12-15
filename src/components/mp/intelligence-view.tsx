@@ -176,7 +176,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
   const runCommand=(raw:string)=>{
     const parsed=parseSceneCommand(raw);
     switch(parsed.kind){
-      case "spatial":setViewMode("spatial");fit();setStatus("Spatial evidence view. Drag to rotate or use the camera controls.");break;
+      case "spatial":setViewMode("spatial");fit();setStatus("Spatial evidence view. Drag to rotate. Scroll or pinch to zoom.");break;
       case "map":setViewMode("map");fit();setStatus("2D layer map restored.");break;
       case "trace":if(selected)startTrace();else setStatus("Select a source-linked record first.");break;
       case "clear-trace":clearTrace();break;
@@ -189,6 +189,9 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
         const matches=filterScene(scene,next);
         const layers=[...new Set(matches.map(r=>r.layer))];
         setFilter({...next,focus:layers.length===1?layers[0]:null});clearSelection();fit();
+        if(matches.length===1) {
+          setFilter({...next,focus:matches[0].layer});setPage(0);setSelectedId(matches[0].id);
+        }
         setStatus(matches.length+" saved record(s) match the search.");break;
       }
       case "timeline":if(!playing)togglePlayback();break;

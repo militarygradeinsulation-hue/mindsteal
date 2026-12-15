@@ -7,13 +7,13 @@ import { isResearchSearchPreview } from "./research-source-provenance";
 
 export const LAYERS = [
   { id:"history", label:"Career & education", short:"Career", description:"Documented roles, organizations and education", color:"#eea36d" },
-  { id:"communication", label:"Communication", short:"Communication", description:"Source-traceable professional communication records", color:"#e7c49c" },
+  { id:"communication", label:"Communication", short:"Communication", description:"Source-traceable professional communication records", color:"#70c9ff" },
   { id:"decisions", label:"Decisions & reasons", short:"Decisions", description:"Recorded decisions, reasons and purposes", color:"#df8757" },
-  { id:"work", label:"Projects & execution", short:"Work", description:"Documented work, responsibilities and projects", color:"#f2d7b8" },
-  { id:"affiliations", label:"Professional affiliations", short:"Affiliations", description:"Documented organizations and professional roles", color:"#cfa478" },
-  { id:"business", label:"Business context", short:"Business", description:"Explicitly linked Golden Reports, separate from personal evidence", color:"#b99b7a" },
+  { id:"work", label:"Projects & execution", short:"Work", description:"Documented work, responsibilities and projects", color:"#6ce2b7" },
+  { id:"affiliations", label:"Professional affiliations", short:"Affiliations", description:"Documented organizations and professional roles", color:"#bc9dff" },
+  { id:"business", label:"Business context", short:"Business", description:"Explicitly linked Golden Reports, separate from personal evidence", color:"#f3cc77" },
   { id:"sources", label:"Source documents", short:"Sources", description:"Saved documents linked to professional records", color:"#d9d9d4" },
-  { id:"review", label:"Investigation", short:"Review", description:"Evidence gaps and recorded accounts to examine", color:"#dc766c" },
+  { id:"review", label:"Investigation", short:"Review", description:"Evidence gaps and recorded accounts to examine", color:"#ff6974" },
 ] as const;
 export type LayerId = typeof LAYERS[number]["id"];
 export const ALL_LAYERS: LayerId[] = LAYERS.map(l=>l.id);

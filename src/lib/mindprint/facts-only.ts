@@ -78,6 +78,8 @@ export function eligibleEvidence(mp: Mindprint, records: EvidenceRecord[] = mp.e
     if (!src || e.observationType === "inferred" || !isSubstantivePassage(e.rawExcerpt) ||
         !normalizedText(src.text).includes(quote) || seen.has(quote)) return [];
     if (src.type === "enrichment" && !isStructuredProfessionalRecord(src)) return [];
+    // The verified capture is authoritative, even for stale saved citation metadata.
+    e = { ...e, sourceName: src.name, sourceUrl: src.url, sourceType: src.type, date: src.date };
     if (isStructuredProfessionalRecord(src)) {
       const label = professionalPassageLabel(e.rawExcerpt);
       if (!label) return [];

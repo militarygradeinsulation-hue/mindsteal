@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_app/simulator")({
   component: Sim,
 });
 
-const SCENARIOS = ["First discovery call", "Executive readout", "Pricing conversation", "Technical deep-dive", "Partnership kickoff"];
+const SCENARIOS = ["Evidence review", "Interview", "Negotiation", "First discovery call", "Executive readout", "Pricing conversation", "Technical deep-dive", "Partnership kickoff"];
 
 function Sim() {
   const { mp: mpId, q } = Route.useSearch();
@@ -32,7 +32,7 @@ function Sim() {
   const navigate = useNavigate();
   const id = mpId ?? mps[0]?.id ?? "";
   const { mp, model } = useMindprint(id);
-  const [goal, setGoal] = useState<Goal>("Sell"); const [scenario, setScenario] = useState(SCENARIOS[0]);
+  const [goal, setGoal] = useState<Goal>(mp?.goal ?? "Sell"); const [scenario, setScenario] = useState(q ? SCENARIOS[0] : SCENARIOS[3]);
   const [c, setC] = useState<SimControls>({ difficulty: 50, skepticism: 50, timePressure: 40, brevity: 50, technicalDepth: 40 });
   const [turns, setTurns] = useState<SimTurn[]>([]); const [input, setInput] = useState(""); const [coach, setCoach] = useState(true); const [ended, setEnded] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -43,12 +43,17 @@ function Sim() {
   }, [mp?.id, q, scenario]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [turns]);
 
+  const [live,setLive]=useState(false);
   const [busy, setBusy] = useState(false);
   const send = async () => {
     if (!input.trim() || !mp || !model || busy) return;
     const userTurn: SimTurn = { role: "user", text: input };
     const history = [...turns, userTurn];
     setTurns([...history, { role: "sim", text: "…" }]); setInput(""); setBusy(true);
+    if (!live) {
+      const reply = simulateReply(userTurn.text, model, mp, c, history.filter(t=>t.role==="user").length);
+      setTurns([...history,reply]);setBusy(false);return;
+    }
     const profile = JSON.stringify({ decisionTraits: model.decisionTraits, friction: model.friction.map((f) => f.label), language: model.language, thinking: model.thinking.map((t) => t.key) }).slice(0, 6000);
     try {
       const res = await fetch("/api/simulate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
@@ -79,6 +84,8 @@ function Sim() {
         <select className={inputCls + " w-56"} value={id} onChange={(e) => navigate({ to: "/simulator", search: { mp: e.target.value } })} aria-label="Counterpart">{mps.map((m) => <option key={m.id} value={m.id}>{m.subject.name}</option>)}</select>} />
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel title="Setup">
+          <label className="flex items-center justify-between text-sm">Use live AI <Switch checked={live} disabled={busy} onCheckedChange={setLive}/></label>
+          <p className="mb-4 mt-1 text-xs text-fg-muted">{live?"Sending a turn shares profile excerpts with the AI service and may use credits.":"Local practice uses saved patterns and rules. No AI calls."}</p>
           <label className="eyebrow">Goal</label>
           <select className={cn(inputCls, "mb-3 mt-1")} value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>{GOALS.map((g) => <option key={g}>{g}</option>)}</select>
           <label className="eyebrow">Scenario</label>
