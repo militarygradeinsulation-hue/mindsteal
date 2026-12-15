@@ -98,3 +98,23 @@ export function traceSourcePath(records:readonly SceneRecord[],fromId:string,toI
 export function isTrailEdge(edge:SpatialEdge,ids:readonly string[]){
   return edge.kind==="capture"&&ids.some((id,i)=>i>0&&((ids[i-1]===edge.a&&id===edge.b)||(ids[i-1]===edge.b&&id===edge.a)));
 }
+
+/** Group dated evidence on an ordered axis. Undated captures occupy a separate lane. */
+export function timeLayout(scene:SpatialScene,records:readonly SceneRecord[]){
+ const dates=new Map(records.map(r=>[r.id,r.year]))
+ const visibleYears=scene.nodes.flatMap(n=>n.kind==="record"?[dates.get(n.id)??null]:[])
+ const years=[...new Set(visibleYears)].sort((a,b)=>(a??Infinity)-(b??Infinity))
+ const lanes=years.map((year,i)=>({year,x:years.length===1?0:(i/(years.length-1)-.5)*2.75}))
+ const slots=new Map<string,number>()
+ const nodes=scene.nodes.map(n=>{
+  const layer=LAYERS.findIndex(l=>l.id===n.layer)
+  const y=1.05-layer*.3
+  if(n.kind==="layer")return {...n,point:{x:-1.86,y,z:0}}
+  const lane=lanes.find(l=>l.year===(dates.get(n.id)??null))!
+  const key=n.layer+"/"+lane.year
+  const index=slots.get(key)??0
+  slots.set(key,index+1)
+  return {...n,point:{x:lane.x,y:y+Math.sin(index*2.4)*.085,z:index===0?0:(index%2?1:-1)*Math.min(1.1,Math.ceil(index/2)*.21)}}
+ })
+ return {layout:{...scene,nodes},lanes}
+}

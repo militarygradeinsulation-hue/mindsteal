@@ -144,3 +144,6 @@
     padding: 9px;
   }
 }
+.mp-desk button:disabled{opacity:.53;cursor:default}
+.mp-desk .mp-trials,.mp-desk details article{border:1px solid #324752;background:linear-gradient(110deg,#16242d,#0e1216);border-radius:9px;padding:16px;margin:12px 0}
+.mp-desk details textarea[readonly]{font:12px/1.55 monospace;color:#abdcff}

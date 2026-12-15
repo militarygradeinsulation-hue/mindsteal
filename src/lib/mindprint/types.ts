@@ -162,8 +162,10 @@ export interface Mindprint {
   attachedGoldenReports?: CompanyGoldenReport[];
   /** Owner-logged outcomes of hypothesis predictions. Drives per-person updates and cross-profile calibration. */
   predictionOutcomes?: PredictionOutcome[];
+  forecastTrials?: ForecastTrial[];
 }
 
+export interface ForecastTrial { key:string; test:string; stated:number; opened:string; closed?:string; result?:"confirmed"|"refuted"|"unclear" }
 export interface PredictionOutcome {
   key: string; category: string; claim: string;
   /** Probability shown when the outcome was logged (0-100). */
