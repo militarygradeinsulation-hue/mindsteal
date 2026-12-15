@@ -36,11 +36,11 @@ export function posterior(statedPct: number, outcomes: PredictionOutcome[]): { p
 export type CalibrationBin = { lo: number; hi: number; n: number; stated: number; actual: number };
 export type Calibration = { n: number; brier: number | null; bins: CalibrationBin[]; byCategory: { category: string; n: number; actual: number; stated: number }[] };
 
-const BIN_EDGES = [50, 60, 70, 80, 96];
+const BIN_EDGES = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 101];
 
 /** Calibration across every profile's decided outcomes (confirmed or refuted). */
 export function calibration(mindprints: Pick<Mindprint, "predictionOutcomes">[]): Calibration {
-  const decided = mindprints.flatMap(m => m.predictionOutcomes ?? []).filter(o => o.result !== "unclear");
+  const decided = mindprints.flatMap(m => m.predictionOutcomes ?? []).filter(o => (o.result === "confirmed" || o.result === "refuted") && Number.isFinite(o.stated) && o.stated >= 0 && o.stated <= 100);
   const bins: CalibrationBin[] = BIN_EDGES.slice(0, -1).map((lo, i) => ({ lo, hi: BIN_EDGES[i + 1]!, n: 0, stated: 0, actual: 0 }));
   const cats = new Map<string, { n: number; hits: number; stated: number }>();
   let brier = 0;
@@ -125,4 +125,19 @@ export function withOwnerObservations(mp: Mindprint, text: string): Mindprint {
     id: OWNER_OBSERVATIONS_ID, type: "meeting_notes", name: "Owner observations (logged outcomes and notes)",
     url: OWNER_OBSERVATIONS_URL, date: new Date().toISOString(), text, observationType: "user_provided", reliability: 0.9,
   }] };
+}
+
+// Lock the observable test before the outcome is known. Never backfill from historical feedback.
+export function openTrial(mp:Mindprint,f:Inference,at=new Date().toISOString()):Mindprint{
+ const key=hypothesisKey(f), trials=mp.forecastTrials??[]
+ if(!f.prediction?.trim()||!f.supporting?.length||!Number.isFinite(f.probability)||f.probability<0||f.probability>100||trials.some(t=>t.key===key&&!t.closed))return mp
+ return {...mp,updatedAt:at,forecastTrials:[...trials,{key,test:f.prediction.trim().slice(0,600),stated:Math.round(f.probability),opened:at}]}
+}
+export function closeTrial(mp:Mindprint,key:string,opened:string,result:OutcomeResult,at=new Date().toISOString()):Mindprint{
+ return {...mp,updatedAt:at,forecastTrials:(mp.forecastTrials??[]).map(t=>t.key===key&&t.opened===opened&&!t.closed&&at>opened?{...t,result,closed:at}:t)}
+}
+export function trialScore(people:Mindprint[]){
+ const trials=people.flatMap(p=>p.forecastTrials??[])
+ const evaluated=trials.filter(t=>t.closed&&t.closed>t.opened&&(t.result==="confirmed"||t.result==="refuted")&&Number.isFinite(t.stated)&&t.stated>=0&&t.stated<=100)
+ return {n:evaluated.length,unclear:trials.filter(t=>t.result==="unclear").length,brier:evaluated.length?evaluated.reduce((sum,t)=>sum+(t.stated/100-Number(t.result==="confirmed"))**2,0)/evaluated.length:null}
 }

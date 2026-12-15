@@ -1,3 +1,4 @@
+import {InvestigationRun,IntrosHandoff,ForecastPanel} from "./review-tools";
 import type {
   CompanyWorkspace,
   CompanyGoldenReport,
@@ -524,6 +525,7 @@ export function InvestigationDesk({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
+
               <nav>
                 {(["confirmed", "refuted", "unclear"] as const).map(
                   (result) => (
@@ -555,6 +557,7 @@ export function InvestigationDesk({
               citations.
             </p>
           )}
+          <ForecastPanel mp={mp} f={f} update={update}/>
           {history.map((h, i) => (
             <blockquote key={i}>
               <small>
@@ -566,6 +569,8 @@ export function InvestigationDesk({
           ))}
         </>
       )}
+      <InvestigationRun mp={mp}/>
+      <IntrosHandoff mp={mp}/>
       <details>
         <summary>AI investigation · Choose a review</summary>
         <p>
@@ -604,6 +609,7 @@ export function InvestigationDesk({
           Preview in assistant ↗
         </button>
       </details>
+
       <nav>
         <button onClick={() => action("evidence")}>All evidence</button>
         <button onClick={() => action("prep")}>Meeting brief ↗</button>

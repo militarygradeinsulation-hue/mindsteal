@@ -133,3 +133,7 @@
 .mp-flow{stroke-dasharray:8 5}
 @media(prefers-reduced-motion:no-preference){.mp-flow{animation:mp-flow 1.2s linear infinite}}
 @keyframes mp-flow{to{stroke-dashoffset:-26}}
+.mp-iv-spatial .mp-time-mode{position:absolute;z-index:3;right:10px;bottom:43px;padding:6px 10px;background:#101820;border:1px solid #596a78;border-radius:6px;color:#d4eaff;font-size:12px}
+.mp-iv-spatial .mp-time-mode[aria-pressed=true]{border-color:#ec9055;color:#ffc99b;background:#392011}
+.mp-point-preview{position:absolute;z-index:2;bottom:45px;left:9px;width:min(365px,calc(100% - 105px));padding:10px;border-radius:8px;background:#10161bf5;color:#f4f5f8;font-size:12px;line-height:1.45;border:1px solid #566675;pointer-events:none;overflow-wrap:anywhere;max-height:38%;overflow:hidden}
+.mp-point-preview div{color:#a6d7ff;font:11px monospace;margin:4px 0}
