@@ -4,6 +4,7 @@ import { btnGhost, btnPrimary } from "./kit";
 import { useStore } from "@/lib/mindprint/store";
 import { executeWorkspacePacket, type PacketInput, type PacketOptions } from "@/lib/mindprint/task-packet";
 import { intentPassages } from "@/lib/mindprint/intent-workspace";
+import { buildReasoningReview } from "@/lib/mindprint/adaptive-reasoning";
 
 type Props = Omit<PacketInput,"notes"|"reminders"|"options"> & { onExecution: () => void };
 const defaults: PacketOptions = { business:false, notes:false, reminders:false };
@@ -15,6 +16,7 @@ function revisionKey(input: PacketInput): string {
   return JSON.stringify([
     input.mp.id,input.mp.updatedAt,input.mp.subject.name,input.mp.demo,input.intent,input.query,input.options,
     input.context.background,input.context.readiness,input.context.sourceCount,input.context.findings.length,
+    buildReasoningReview(input.context,input.intent,input.query,input.options.business?input.linkedReports.length:0),
     relevant.rows.map(f=>[f.evidence.id,f.evidence.sourceId,f.evidence.rawExcerpt,f.evidence.sourceName,f.evidence.observationType,f.safeUrl]),
     input.options.business ? input.linkedReports.slice(0,6).map(({report})=>[report.id,report.version,report.deletedAt,report.title,report.fileName,report.executiveSummary,report.findings?.slice(0,3),report.matchedMindprintIds]) : [],
     input.options.notes ? input.notes.filter(n=>n.mindprintId===input.mp.id).slice(-6) : [],
@@ -64,7 +66,7 @@ export function TaskPacketPanel({ mp, context, intent, query, linkedReports, onE
   return <section className="space-y-3 rounded border border-line-strong bg-panel p-4" aria-label="Context and execution engine" data-testid="aetheris-task-execution">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><p className="eyebrow text-amber">Context engine · Local execution</p><h4 className="mt-1 flex items-center gap-2 text-base font-medium"><ListChecks className="size-4 text-amber" /> Build a working document</h4>
-      <p className="mt-1 text-xs leading-5 text-fg-muted">Collect the relevant saved records, separate their provenance, and assemble a task-specific document. No new AI or research request.</p></div>
+      <p className="mt-1 text-xs leading-5 text-fg-muted">Collect the relevant saved records, separate their provenance, review gaps and assemble a task-specific document. No new AI or research request.</p></div>
       <span className="rounded border border-line px-2 py-1 text-[10px] text-fg-muted">LOCAL · NO PROVIDER CALL</span>
     </div>
     <fieldset className="rounded border border-line p-3">
