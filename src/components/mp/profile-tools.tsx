@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  Fingerprint,
   Mic,
   FileText,
   X,
@@ -13,6 +14,7 @@ import {
 import type { Mindprint } from "@/lib/mindprint/types";
 import { podcastGuide } from "@/lib/mindprint/profile-outputs";
 import { buildResume, type Reference } from "@/lib/mindprint/profile-resume";
+import { prepareIModel, type ModelContext } from "@/lib/mindprint/i-model";
 import "./profile-tools.css";
 
 function ReferenceLine({ row }: { row: Reference }) {
@@ -66,10 +68,7 @@ function Podcast({ mp }: { mp: Mindprint }) {
   const [index, setIndex] = useState(0);
   const [angle, setAngle] = useState("");
   const [draft, setDraft] = useState("");
-  const cues = useMemo(
-    () => podcastGuide(mp, duration, angle),
-    [mp, duration, angle],
-  );
+  const cues = useMemo(() => podcastGuide(mp, duration, angle), [mp, duration, angle]);
   const pos = Math.min(index, cues.length - 1),
     cue = cues[pos];
   const clock = (minute: number) => String(minute).padStart(2, "0") + ":00";
@@ -82,10 +81,7 @@ function Podcast({ mp }: { mp: Mindprint }) {
         c.question,
         c.follow,
         c.source
-          ? "Host notes only\n" +
-            c.source.detail +
-            "\n" +
-            (c.source.url || c.source.sourceName)
+          ? "Host notes only\n" + c.source.detail + "\n" + (c.source.url || c.source.sourceName)
           : "",
       ]
         .filter(Boolean)
@@ -125,9 +121,7 @@ function Podcast({ mp }: { mp: Mindprint }) {
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Optional episode focus"
         />
-        <button type="submit">
-          {angle && !draft.trim() ? "Clear focus" : "Set focus"}
-        </button>
+        <button type="submit">{angle && !draft.trim() ? "Clear focus" : "Set focus"}</button>
       </form>
       <div className="mp-cue-grid">
         <div className="mp-cue" aria-live="polite">
@@ -166,12 +160,7 @@ function Podcast({ mp }: { mp: Mindprint }) {
         </div>
         <nav aria-label="Episode outline">
           {cues.map((c, i) => (
-            <button
-              type="button"
-              key={i}
-              onClick={() => setIndex(i)}
-              aria-pressed={pos === i}
-            >
+            <button type="button" key={i} onClick={() => setIndex(i)} aria-pressed={pos === i}>
               <span>{clock(c.minute)}</span>
               {c.topic}
             </button>
@@ -180,8 +169,7 @@ function Podcast({ mp }: { mp: Mindprint }) {
       </div>
       {!cues.some((c) => c.source) && (
         <p>
-          These are opening prompts. Add professional sources to get questions
-          about specific work.
+          These are opening prompts. Add professional sources to get questions about specific work.
         </p>
       )}
     </>
@@ -199,17 +187,14 @@ function Resume({ mp }: { mp: Mindprint }) {
       .replace(/\s+/g, "_") + "_Resume";
   function download() {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([text], { type: "text/plain;charset=utf-8" }),
-    );
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     a.download = fileName + ".txt";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   function print() {
     const frame = document.createElement("iframe");
-    frame.style.cssText =
-      "position:fixed;top:0;left:-200vw;width:800px;height:1000px;border:0";
+    frame.style.cssText = "position:fixed;top:0;left:-200vw;width:800px;height:1000px;border:0";
     document.body.appendChild(frame);
     const doc = frame.contentDocument!,
       win = frame.contentWindow!;
@@ -223,22 +208,12 @@ function Resume({ mp }: { mp: Mindprint }) {
       .split("\n")
       .forEach((line, i) => {
         const el = doc.createElement(
-          !i
-            ? "h1"
-            : !line.trim()
-              ? "br"
-              : /^[A-Z][A-Z &]{3,45}$/.test(line)
-                ? "h2"
-                : "p",
+          !i ? "h1" : !line.trim() ? "br" : /^[A-Z][A-Z &]{3,45}$/.test(line) ? "h2" : "p",
         );
         el.textContent = line;
         doc.body.appendChild(el);
       });
-    win.addEventListener(
-      "afterprint",
-      () => setTimeout(() => frame.remove(), 500),
-      { once: true },
-    );
+    win.addEventListener("afterprint", () => setTimeout(() => frame.remove(), 500), { once: true });
     try {
       win.focus();
       win.print();
@@ -302,13 +277,13 @@ function Resume({ mp }: { mp: Mindprint }) {
             </details>
           ) : (
             <p>
-              For a fuller draft, scan the person’s professional profile or
-              paste their work history in New Scan.
+              For a fuller draft, scan the person’s professional profile or paste their work history
+              in New Scan.
             </p>
           )}
           <p>
-            Save a copy before closing. Edits stay in this window. Only the
-            draft goes into your export.
+            Save a copy before closing. Edits stay in this window. Only the draft goes into your
+            export.
           </p>
         </aside>
       </div>
@@ -316,24 +291,161 @@ function Resume({ mp }: { mp: Mindprint }) {
   );
 }
 
+function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelContext }) {
+  const [archive, setArchive] = useState(false);
+  const [privateOn, setPrivate] = useState(false);
+  const [self, setSelf] = useState(false);
+  const [extra, setExtra] = useState("");
+  const [timestamp] = useState(() => new Date().toISOString());
+  const [preview, setPreview] = useState(false);
+  const [context] = useState(() => readContext?.() ?? {});
+  const prepare = useMemo(
+    () => prepareIModel(mp, context, privateOn, timestamp),
+    [mp, context, privateOn, timestamp],
+  );
+  const { file, filename, data } = useMemo(
+    () => prepare({ archive, self, extra }),
+    [prepare, archive, self, extra],
+  );
+  const bytes = new Blob([file]).size;
+  const prompt = self
+    ? "Use my attached I Model to personalize this conversation. Check with me before assuming a preference or goal."
+    : "Use the attached I Model as context for this person. Cite the evidence and flag anything I should confirm.";
+  function download() {
+    const element = document.createElement("a");
+    const url = URL.createObjectURL(
+      new Blob([file], {
+        type: archive ? "application/json;charset=utf-8" : "text/plain;charset=utf-8",
+      }),
+    );
+    element.href = url;
+    element.download = filename;
+    document.body.appendChild(element);
+    element.click();
+    element.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  return (
+    <>
+      <div className="im-stats">
+        {[
+          [data.sources.length, "Sources"],
+          [data.evidence.length, "Passages"],
+          [data.lifeTrail.length, "Life events"],
+          [data.hypotheses.length, "Hypotheses"],
+        ].map(([n, label]) => (
+          <div key={label}>
+            <strong>{n}</strong>
+            {label}
+          </div>
+        ))}
+      </div>
+      <div className="im-layout">
+        <section className="im-options">
+          <div className="mp-tools-row" role="group" aria-label="Whose profile is this?">
+            <button type="button" aria-pressed={self} onClick={() => setSelf(true)}>
+              This is me
+            </button>
+            <button type="button" aria-pressed={!self} onClick={() => setSelf(false)}>
+              Someone else
+            </button>
+          </div>
+          <div className="mp-tools-row" role="group" aria-label="File format">
+            <button type="button" aria-pressed={!archive} onClick={() => setArchive(false)}>
+              Chat context · TXT
+            </button>
+            <button type="button" aria-pressed={archive} onClick={() => setArchive(true)}>
+              Deep context · JSON
+            </button>
+          </div>
+          <p>
+            {archive
+              ? "Includes original source text and structured evidence. Sources may contain personal or third-party details. Review before sharing."
+              : "Includes the saved profile, career history, timeline, cited passages and interpretations to check."}
+          </p>
+          <label className="im-extra">
+            Additional context
+            <textarea
+              rows={3}
+              value={extra}
+              onChange={(e) => setExtra(e.target.value)}
+              placeholder={
+                self
+                  ? "My current goals, how I like answers, recent changes…"
+                  : "What should the assistant know about your work together?"
+              }
+            />
+          </label>
+          <label className="im-private">
+            <input
+              type="checkbox"
+              checked={privateOn}
+              onChange={(e) => setPrivate(e.target.checked)}
+            />
+            <span>
+              Include private context
+              <small>
+                {" "}
+                Life Trail notes, decisions, meeting evidence, comments and chat memories for this
+                person. Only include information you have permission to share.
+              </small>
+            </span>
+          </label>
+        </section>
+        <aside className="im-help">
+          <div className="mp-tools-label">Use in an AI chat</div>
+          <p>Attach the file to your conversation and send this message.</p>
+          <blockquote>{prompt}</blockquote>
+          <div className="mp-tools-row">
+            <CopyText text={prompt} />
+            <span>Starter prompt</span>
+          </div>
+          <p>
+            Attach it again in a new chat if needed. Download a fresh copy after changes. Mindprint
+            sends nothing to an AI service during export.
+          </p>
+        </aside>
+      </div>
+      {!data.sources.length && (
+        <p role="status">
+          Only saved details are available. Add a source to give the assistant evidence.
+        </p>
+      )}
+      <div className="mp-tools-row">
+        <button type="button" className="im-download" onClick={download}>
+          <Download size={16} /> Download I Model
+        </button>
+        <button type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>
+          {preview ? "Hide preview" : "Preview file"}
+        </button>
+        <span>
+          {filename} ·{" "}
+          {bytes < 1048576 ? Math.ceil(bytes / 1024) + " KB" : (bytes / 1048576).toFixed(1) + " MB"}
+        </span>
+      </div>
+      {preview && (
+        <textarea aria-label="I Model file preview" readOnly className="im-preview" value={file} />
+      )}
+    </>
+  );
+}
+
 export function ProfileTools({
+  readContext,
   mp,
   openResume = false,
 }: {
   mp: Mindprint;
+  readContext?: () => ModelContext;
   openResume?: boolean;
 }) {
-  const [mode, setMode] = useState<"podcast" | "resume" | null>(
+  const [mode, setMode] = useState<"podcast" | "resume" | "model" | null>(
     openResume ? "resume" : null,
   );
   const podcast = mode === "podcast";
   return (
     <>
-      <button
-        type="button"
-        className="mp-tool-launch"
-        onClick={() => setMode("podcast")}
-      >
+      <button type="button" className="mp-tool-launch" onClick={() => setMode("podcast")}>
         <Mic size={16} />
         Podcast Mode
       </button>
@@ -344,6 +456,9 @@ export function ProfileTools({
       >
         <FileText size={16} />
         Build résumé
+      </button>
+      <button type="button" className="mp-tool-launch im-launch" onClick={() => setMode("model")}>
+        <Fingerprint size={16} /> I Model
       </button>
       <Dialog.Root
         open={!!mode}
@@ -366,15 +481,19 @@ export function ProfileTools({
               <div>
                 <div className="mp-tools-label">
                   {mp.demo ? "Demo · " : ""}
-                  {podcast
-                    ? "The Business Forensic Architect"
-                    : "Professional résumé"}
+                  {mode === "model"
+                    ? "I Model · Portable AI context"
+                    : podcast
+                      ? "The Business Forensic Architect"
+                      : "Professional résumé"}
                 </div>
                 <Dialog.Title>{mp.subject.name}</Dialog.Title>
                 <Dialog.Description>
-                  {podcast
-                    ? "Podcast Mode · Interview guide"
-                    : "Editable draft · Check the sources with the candidate"}
+                  {mode === "model"
+                    ? "Create a personal context file for ChatGPT or another AI assistant."
+                    : podcast
+                      ? "Podcast Mode · Interview guide"
+                      : "Editable draft · Check the sources with the candidate"}
                 </Dialog.Description>
               </div>
               <Dialog.Close className="mp-tools-close" aria-label="Close">
@@ -382,7 +501,9 @@ export function ProfileTools({
               </Dialog.Close>
             </header>
             <div className="mp-tools-body">
-              {podcast ? (
+              {mode === "model" ? (
+                <IModel key={mp.id} mp={mp} readContext={readContext} />
+              ) : podcast ? (
                 <Podcast key={mp.id} mp={mp} />
               ) : (
                 <Resume key={mp.id} mp={mp} />

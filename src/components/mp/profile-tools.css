@@ -234,3 +234,106 @@
     min-height: 39dvh;
   }
 }
+.im-launch,
+.mp-tools-dialog button.im-download {
+  border-color: #54a7ac;
+  color: #d9fff8;
+  background: linear-gradient(120deg, #164654, #233052 80%);
+}
+.im-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #3b556c;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #0c3c43, #142841 47%, #342846 78%, #432c27);
+  padding: 14px 0;
+}
+.im-stats > div {
+  display: grid;
+  text-align: center;
+  font-size: 12px;
+  color: #d7e7f2;
+}
+.im-stats > div + div {
+  border-left: 1px solid #c5e5ff30;
+}
+.im-stats strong {
+  font-size: 24px;
+  color: white;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.im-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.im-options,
+.im-help,
+.im-extra {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.im-options p,
+.im-private small {
+  display: block;
+  font-size: 13px;
+  color: #b7cada;
+}
+.im-help {
+  padding: 16px;
+  border: 1px solid #33495e;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #162a3d, #121923);
+}
+.im-help blockquote {
+  padding: 2px 12px;
+  border-left: 2px solid #62dacca;
+  color: #e3f5ff;
+  font-size: 15px;
+}
+.im-extra textarea,
+.im-preview {
+  resize: vertical;
+  width: 100%;
+  min-width: 0;
+  background: #060d17;
+  border: 1px solid #435973;
+  border-radius: 9px;
+  padding: 10px;
+  color: #e2eefb;
+  font-size: 14px;
+}
+.im-preview {
+  height: 260px;
+  font: 13px/1.5 monospace;
+}
+.im-private {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+}
+.im-private input {
+  accent-color: #6be9de;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+@media (max-width: 680px) {
+  .im-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .im-options .mp-tools-row button {
+    flex: 1 1 105px;
+    padding-inline: 5px;
+  }
+  .im-stats > div {
+    font-size: 11px;
+  }
+  .im-extra textarea {
+    font-size: 16px;
+  }
+}

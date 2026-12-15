@@ -4,6 +4,7 @@ import { buildReasoningReview, comparisonNote } from "./adaptive-reasoning";
 import { factsOnlyMindprint, canonicalSourceUrl, hasReportValue, normalizedText } from "./facts-only";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { isResearchSearchPreview } from "./research-source-provenance";
+import { resumeSections } from "./professional-facts";
 
 export const LAYERS = [
   { id:"history", label:"Career & education", short:"Career", description:"Documented roles, organizations and education", color:"#eea36d" },
@@ -101,6 +102,27 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
     const detail=hasReportValue(r.detail)&&normalizedText(s.text).includes(normalizedText(r.detail))?r.detail:"";
     const d=period(s,r.years);
     add({id:"education:"+i,layer:"history",title:r.school,detail:[r.school,detail,d.dateLabel?r.years:""].filter(Boolean).join(" · "),...fromSource(s),...d,terms:[r.school,detail]});
+  }
+  // A pasted profile can have no public URL. Keep the exact saved source
+  // as its citation. Never match URL-less records to unrelated dossier data.
+  for (const s of docs.values()) {
+    if (s.url?.trim() || s.observationType !== "user_provided" || s.id === "src_owner_observations" ||
+        !["linkedin_manual", "profile_export", "linkedin_connector"].includes(s.type)) continue;
+    const text = s.text.slice(0, 50000);
+    const raw = normalizedText(text);
+    const literal = (v: string) => hasReportValue(v) && raw.includes(normalizedText(v));
+    const fields = resumeSections(text);
+    const addHistory = (kind: "career" | "education", i: number, title: string, extra: string, years: string) => {
+      if (!literal(title) || (kind === "career" && !literal(extra))) return;
+      const background = kind === "career" ? title + " at " + extra : [title, extra].filter(Boolean).join(" · ");
+      if (/@|https?:|[<>]|(?:\d[ ().-]*){10}|\b(?:phone|email|private|salary|diagnosis|religion|political|disability|marital|birth|married|children|gender)\b/i.test(background)) return;
+      const d = period(s, years);
+      const detail = background + (d.dateLabel ? " · " + years : "");
+      if (records.some(r => r.layer === "history" && normalizedText(r.detail) === normalizedText(detail))) return;
+      add({id: kind + ":saved:" + s.id + ":" + i, layer: "history", title, detail, ...fromSource(s), ...d, terms: [title, extra]});
+    };
+    fields.career.forEach((r, i) => addHistory("career", i, r.title, r.organization, r.years));
+    fields.education.forEach((r, i) => addHistory("education", i, r.school, literal(r.detail) ? r.detail : "", r.years));
   }
   for(const [i,r] of (verified.dossier?.businesses??[]).entries()){
     const s=match(r.sourceUrl,[r.name,r.relationship]);if(!s)continue;

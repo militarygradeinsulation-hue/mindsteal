@@ -42,10 +42,7 @@ export const blankNote: TrailNote = {
 export function validTrailDate(v: string) {
   if (!/^(?:19|20)\d{2}(?:-\d\d-\d\d)?$/.test(v)) return false;
   if (v.length === 4) return true;
-  return (
-    Number.isFinite(Date.parse(v)) &&
-    new Date(v).toISOString().slice(0, 10) === v
-  );
+  return Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 }
 export function mergeTrailNotes(...groups: unknown[]): TrailNote[] {
   const out = new Map<string, TrailNote>();
@@ -89,18 +86,40 @@ export function mergeTrailNotes(...groups: unknown[]): TrailNote[] {
         n.link = str("link", 110);
         n.connection = str("connection");
         n.reported = row.reported === true && !!n.source;
-        if (!n.connection || n.link === n.id || n.link === n.target)
-          n.link = "";
+        if (!n.connection || n.link === n.id || n.link === n.target) n.link = "";
       }
       const key = JSON.stringify([n.mindprintId, n.id]),
         prior = out.get(key);
-      if (
-        !prior ||
-        n.deleted ||
-        (!prior.deleted && n.updatedAt > prior.updatedAt)
-      )
-        out.set(key, n);
+      if (!prior || n.deleted || (!prior.deleted && n.updatedAt > prior.updatedAt)) out.set(key, n);
     }
   }
   return [...out.values()];
+}
+
+// A previous release or a second tab may submit an incomplete note list.
+// Only reconcile within the authenticated owner's vault. A deleted profile
+// must drop its notes, and a removed note must stay removed on later saves.
+export function notesForVaultSave(
+  people: readonly { id: string; demo?: boolean }[],
+  current: unknown,
+  incoming: unknown,
+) {
+  const keep = new Set(people.filter((p) => p && !p.demo).map((p) => p.id));
+  return mergeTrailNotes(current, incoming).filter((n) => keep.has(n.mindprintId));
+}
+
+// Profile merges already move annotations. Move their Decision Lab targets
+// with them, or leave both profiles intact if the lab cannot represent the result.
+export function mergedTrailDecisions(
+  people: readonly Pick<import("./types").Mindprint, "decisionCases">[],
+) {
+  const cases = new Map<string, import("./decision-evidence-lab").ProfessionalDecisionCase>();
+  for (const person of people) {
+    for (const item of person.decisionCases ?? []) {
+      const old = cases.get(item.id);
+      if (old && JSON.stringify(old) !== JSON.stringify(item)) return null;
+      cases.set(item.id, item);
+    }
+  }
+  return cases.size <= 100 ? [...cases.values()] : null;
 }

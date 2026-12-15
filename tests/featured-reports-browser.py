@@ -37,9 +37,13 @@ async def verify(playwright, width, height):
     assert paths == ["/examples/" + slug for slug in PUBLIC_SLUGS]
     assert all("/shared-intel/" not in path for path in paths)
 
-    await page.wait_for_function(
-        '() => [...document.querySelectorAll(\'a[aria-label^="View public Mindprint example for "] img\')].every(img => img.naturalWidth > 0)'
-    )
+    # Phone viewports can leave the last lazy image outside the fetch area.
+    # Checking an empty image list would also let four broken portraits pass.
+    for card in await cards.all():
+        await card.scroll_into_view_if_needed()
+        await expect(card.locator("img")).to_have_js_property("complete", True, timeout=30000)
+        await expect(card.locator("img")).not_to_have_js_property("naturalWidth", 0, timeout=30000)
+        await expect(card.locator("img")).to_have_count(1)
     await cards.first.scroll_into_view_if_needed()
     await cards.first.screenshot(path=str(OUTPUT / f"featured-first-{width}.png"))
 
