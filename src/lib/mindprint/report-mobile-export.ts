@@ -71,12 +71,31 @@ function ascii(str: string) {
     .replace(/\u00ae/g, "(R)").replace(/\u00a9/g, "(C)")
     .replace(/[^\x20-\x7E]/g, "?");
 }
-const literal = (s: string) => "(" + ascii(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)") + ")";
-function lines(text: string, size: number, width = 516): string[] {
-  const maxChars = Math.max(28, Math.floor(width / (size * 0.53)));
+// The standard PDF font has WinAnsi coverage. Preserve supported accented
+// names and punctuation, and let callers fall back to browser print for other scripts.
+const winAnsiExtra = "€\u0000‚ƒ„…†‡ˆ‰Š‹Œ\u0000Ž\u0000\u0000‘’“”•–—˜™š›œ\u0000žŸ";
+function winAnsiByte(ch:string):number{
+  const code=ch.codePointAt(0)??0;
+  if((code>=32&&code<=126)||(code>=160&&code<=255))return code;
+  const index=winAnsiExtra.indexOf(ch);
+  return index>=0&&ch!=="\u0000"?128+index:-1;
+}
+export function supportsResumePdf(text:string):boolean{
+  return [...text.normalize("NFC")].every(ch=>/\s/u.test(ch)||winAnsiByte(ch)>=0);
+}
+const literal = (s: string, resume=false) => {
+  if(!resume)return "(" + ascii(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)") + ")";
+  return "(" + [...tidy(s).normalize("NFC")].map(ch=>{
+    const b=winAnsiByte(ch);
+    if(b<0)throw new Error("Use browser print to preserve the original characters.");
+    return b>=127?"\\"+b.toString(8).padStart(3,"0"):ch==="("||ch===")"||ch==="\\"?"\\"+ch:ch;
+  }).join("") + ")";
+};
+function lines(text: string, size: number, width = 516, resume=false): string[] {
+  const maxChars = Math.max(28, Math.floor(width / (size * (resume ? 0.59 : 0.53))));
   const out: string[] = [];
   let current = "";
-  for (const word of ascii(tidy(text)).split(/\s+/)) {
+  for (const word of (resume ? tidy(text).normalize("NFC") : ascii(tidy(text))).split(/\s+/)) {
     if (!word) continue;
     if (word.length > maxChars) {
       if (current) { out.push(current); current = ""; }
@@ -91,40 +110,41 @@ function lines(text: string, size: number, width = 516): string[] {
 }
 
 /** Native text PDF: readable, paginated, selectable, no raster screenshot. */
-export function reportPdfBytes(input: string | ReportBlock[], subject: string): Uint8Array {
+export function reportPdfBytes(input: string | ReportBlock[], subject: string, options: { layout?: "resume" } = {}): Uint8Array {
+  const resume=options.layout==="resume";
   const blocks = typeof input === "string"
     ? input.split(/\n\s*\n/).map(text => ({ kind: "body" as const, text }))
     : input;
   const pages: string[][] = [[]];
-  let y = 707;
-  const newPage = () => { pages.push([]); y = 707; };
+  let y = resume ? 742 : 707;
+  const newPage = () => { pages.push([]); y = resume ? 731 : 707; };
   const add = (command: string) => pages[pages.length - 1].push(command);
   const textAt = (txt: string, x: number, pos: number, size: number, bold: boolean, color = "0.12 0.13 0.16") => {
     add(color + " rg BT /" + (bold ? "F2" : "F1") + " " + size +
-      " Tf 1 0 0 1 " + x + " " + pos + " Tm " + literal(txt) + " Tj ET");
+      " Tf 1 0 0 1 " + x + " " + pos + " Tm " + literal(txt,resume) + " Tj ET");
   };
   for (const block of blocks) {
     const kind = block.kind;
-    const size = kind === "title" ? 18 : kind === "heading" ? 14 : kind === "subheading" ? 11.5 : kind === "caption" ? 9 : 10.5;
-    const step = kind === "title" ? 25 : kind === "heading" ? 20 : kind === "subheading" ? 16 : 15;
-    const gap = kind === "heading" ? 13 : kind === "subheading" ? 7 : kind === "title" ? 12 : 8;
-    const wrapped = lines(block.text, size);
+    const size = kind === "title" ? (resume?23:18) : kind === "heading" ? (resume?11.5:14) : kind === "subheading" ? 11.5 : kind === "caption" ? 9 : 10.5;
+    const step = kind === "title" ? (resume?29:25) : kind === "heading" ? (resume?17:20) : kind === "subheading" ? 16 : resume?13.5:15;
+    const gap = resume ? (kind==="title"?6:kind==="heading"?5:kind==="bullet"?2:5) : kind === "heading" ? 13 : kind === "subheading" ? 7 : kind === "title" ? 12 : 8;
+    const wrapped = lines(block.text, size, 516, resume);
     if (!wrapped.length) continue;
     // Keep section headings together with at least two subsequent lines.
     if (y < 78 + step * Math.min(wrapped.length + (kind === "heading" ? 2 : 0), 4)) newPage();
-    y -= kind === "heading" ? 12 : 0;
+    y -= kind === "heading" ? (resume?8:12) : 0;
     for (const line of wrapped) {
       if (y < 66) newPage();
       textAt(line, 48, y, size, ["title","heading","subheading"].includes(kind),
-        kind === "heading" || kind === "subheading" ? "0.43 0.25 0.12" : "0.12 0.13 0.16");
+        kind === "heading" || kind === "subheading" ? (resume?"0.10 0.28 0.39":"0.43 0.25 0.12") : "0.12 0.13 0.16");
       y -= step;
     }
     y -= gap;
   }
   const objects: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+    "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica"+(resume?" /Encoding /WinAnsiEncoding":"")+" >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold"+(resume?" /Encoding /WinAnsiEncoding":"")+" >>",
   ];
   const ids: number[] = [];
   for (let i = 0; i < pages.length; i++) {
@@ -135,7 +155,9 @@ export function reportPdfBytes(input: string | ReportBlock[], subject: string): 
       "0.72 0.72 0.72 RG 0.6 w 48 741 m 564 741 l S\n";
     const footer = "0.45 0.45 0.45 rg BT /F1 9 Tf 1 0 0 1 48 39 Tm " +
       literal("MINDPRINT | " + subject + "    /    " + (i + 1) + " of " + pages.length) + " Tj ET\n";
-    const stream = header + pages[i].join("\n") + "\n" + footer;
+    const resumeFooter = !resume ? "" : "0.45 0.45 0.45 rg BT /F1 9 Tf 1 0 0 1 48 39 Tm " +
+      literal(subject + "    /    " + (i + 1) + " of " + pages.length,true) + " Tj ET\n";
+    const stream = (resume?"":header) + pages[i].join("\n") + "\n" + (resume?resumeFooter:footer);
     objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + streamId + " 0 R >>");
     objects.push("<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream");
   }

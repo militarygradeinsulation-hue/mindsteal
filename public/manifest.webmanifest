@@ -1,1 +1,16 @@
-{"name":"Mindprint Software by Aetheris","short_name":"MINDPRINT","start_url":"/","display":"standalone","background_color":"#080808","theme_color":"#080808","icons":[]}
+{
+  "name": "Mindprint Software by Aetheris",
+  "short_name": "MINDPRINT",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080b11",
+  "theme_color": "#080b11",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

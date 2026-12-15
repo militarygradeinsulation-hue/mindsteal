@@ -16,9 +16,15 @@ import { COUNCIL_ROLES, type CouncilRoleId } from "@/lib/mindprint/council-roles
 import { CouncilPeoplePicker } from "@/lib/mindprint/council-people-picker";
 import { CouncilContextUpload, useCouncilContextFiles } from "./council-context-upload";
 import type { Mindprint } from "@/lib/mindprint/types";
+import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
 import { captureCouncilMemory, addCouncilMemory } from "@/lib/mindprint/council-memory";
-import { readLocalConversation, saveLocalConversation, sanitizeChatMessages } from "@/lib/mindprint/chat-storage";
+import { readLocalConversation, saveLocalConversation, sanitizeChatMessages, chatWorkingWindow } from "@/lib/mindprint/chat-storage";
+import { buildPersonaBrief } from "@/lib/mindprint/persona-chat";
+import { factsOnlyMindprint, isAttributedSpeech } from "@/lib/mindprint/facts-only";
+import { withRecoveredEvidence } from "@/lib/mindprint/extract";
+import { blankNote,mergeTrailNotes } from "@/lib/mindprint/trail-notes";
+import { languageMarkers,PATTERNS,selfPatternEntries,summarizePatterns } from "@/lib/mindprint/reasoning-patterns";
 
 const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
 
@@ -41,10 +47,13 @@ class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () 
   }
 }
 
-export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true }: {
+export type PersonConversationRequest = { id: string; prompt: string; selfReflection?: boolean };
+export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true, request, onRequestHandled,onReviewReflection }: {
   mp: Mindprint; embedded?: boolean; defaultCouncil?: boolean; allowSubjectLens?: boolean;
+  request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const [open, setOpen] = useState(embedded);
+  useEffect(() => { if (request) setOpen(true); }, [request?.id]);
   const [readingExpanded, setReadingExpanded] = useState(false);
   const readingContainer = useRef<HTMLDivElement>(null);
   const readingPanel = useRef<HTMLElement>(null);
@@ -156,7 +165,7 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
       aria-label={embedded ? "Intelligence Council conversation" : `Ask about ${mp.subject.name}`}>
       <header className="flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-3 py-2 sm:px-4">
         <span className="flex size-8 shrink-0 items-center justify-center border border-amber/40 text-amber"><Fingerprint className="size-4" /></span>
-        <div className="min-w-0 flex-1"><div className="truncate font-mono text-[11px] uppercase text-amber">{embedded ? "MINDPRINT / Intelligence Council" : "MINDPRINT / Analyst"}</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div>
+        <div className="min-w-0 flex-1"><div className="truncate font-mono text-[11px] uppercase text-amber">{embedded ? "MINDPRINT / Intelligence Council" : "MINDPRINT / Conversation"}</div><div className="truncate text-xs text-fg-muted">{mp.subject.name}</div></div>
         <button type="button" aria-label={readingExpanded ? "Exit expanded reading" : "Expand AI reading area"} aria-pressed={readingExpanded}
           onClick={() => setReadingExpanded(value => !value)} className="flex min-h-10 shrink-0 items-center gap-1.5 border border-amber/40 px-2 text-xs text-amber hover:bg-amber/10">
           {readingExpanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
@@ -165,15 +174,16 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
         {!embedded && <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="Close assistant"><X className="size-4" /></Button>}
       </header>
       <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => embedded ? window.location.reload() : close()}>
-        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} />}
+        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} request={request} onRequestHandled={onRequestHandled} onReviewReflection={onReviewReflection?()=>{close();onReviewReflection()}:undefined} />}
       </AssistantErrorBoundary>
     </section>}
     {!embedded && !readingExpanded && <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>}
   </div>;
 }
 
-function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false }: {
+function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false, request, onRequestHandled,onReviewReflection }: {
   mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean;
+  request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const context = useCouncilContextFiles();
@@ -185,10 +195,18 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
   const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [showMem, setShowMem] = useState(false);
+  const [captureSelf,setCaptureSelf]=useState(false);
+  const [lastReflection,setLastReflection]=useState<string[]>([]);
+  const reflectionNotes=useStore(st=>st.trailNotes);
+  const reflectionEntries=useMemo(()=>captureSelf?selfPatternEntries(reflectionNotes,mp.id):[],[captureSelf,reflectionNotes,mp.id]);
+  const reflectionPatterns=useMemo(()=>summarizePatterns(reflectionEntries),[reflectionEntries]);
+  const nextCheck=reflectionPatterns.find(p=>p.id==="evidence"&&!p.entries.length)??reflectionPatterns.find(p=>p.id==="outcomes"&&!p.entries.length)??reflectionPatterns.find(p=>p.entries.length)??reflectionPatterns[0];
+  useEffect(()=>{if(request?.selfReflection){setMindset("joseph");setCouncilOpen(false);setCaptureSelf(false)}},[request?.id]);
   const peopleRef = useRef(selectedPeople); peopleRef.current = selectedPeople;
   const mindsetRef = useRef(mindset); mindsetRef.current = mindset;
   const councilRef = useRef(councilOpen); councilRef.current = councilOpen;
   const rolesRef = useRef(roles); rolesRef.current = roles;
+  const profileRef = useRef(mp); profileRef.current = mp;
   const transport = useRef(new DefaultChatTransport({ api: "/api/mindprint-chat", headers: async (): Promise<Record<string, string>> => {
     const headers: Record<string, string> = {};
     const gate = readGateToken();
@@ -198,11 +216,21 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
     } catch { /* A missing optional account session must not block gate-only users. */ }
     return headers;
-  }, body: () => ({ contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name,
-    goldenReports: (getState().companyWorkspaces || []).flatMap(w => (w.goldenReports || [])
-      .filter(report => !report.deletedAt && report.matchedMindprintIds?.includes(mp.id))
-      .map(report => ({
-        id: report.id, linkedMindprintId: mp.id, name: report.fileName, company: w.name,
+  }, prepareSendMessagesRequest: ({ body, messages }) => ({
+    body: { ...body, messages: chatWorkingWindow(messages) },
+  }), body: () => {
+    const latest = getState().mindprints.find(person => person.id === profileRef.current.id) ?? profileRef.current;
+    const verified = factsOnlyMindprint(withRecoveredEvidence(latest));
+    const docs = new Map(verified.sources.map(s => [s.id, s]));
+    const evidence = verified.evidence.slice(0, 100).map(e => ({ id: e.id.slice(0, 80), rawExcerpt: e.rawExcerpt.slice(0, 700), sourceName: e.sourceName.slice(0, 150), sourceUrl: e.sourceUrl?.slice(0, 500), confidence: e.confidence, attributed: !!docs.get(e.sourceId) && isAttributedSpeech(docs.get(e.sourceId)!, verified) && !e.signals.includes("fact.professional") }));
+    const profileContext = mindsetRef.current === "subject" && !councilRef.current ? buildPersonaBrief(latest, "") : undefined;
+    return ({ profileContext, contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name,
+    goldenReports: getPersonGoldenReportLinks(
+      getState().mindprints.find(person => person.id === mp.id) ?? mp,
+      getState().companyWorkspaces || [],
+    ).map(({ report, workspaceName }) => ({
+        id: report.id, linkedMindprintId: mp.id, name: report.fileName,
+        company: report.companyName || workspaceName || "",
         executiveSummary: report.executiveSummary.slice(0, 900),
         findings: report.findings.slice(0, 14).map(f => ({
           title: f.title.slice(0, 150), summary: f.summary.slice(0, 550),
@@ -212,8 +240,8 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
           name: l.name.slice(0, 150), rootCause: (l.rootCause || "").slice(0, 500),
           annualLow: l.annualLow, annualHigh: l.annualHigh,
         })),
-      }))).slice(0, 4),
-    mindset: mindsetRef.current, autoCouncil: councilRef.current && autoCouncilRef.current, councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence: mp.evidence.map((e) => ({ id: e.id, rawExcerpt: e.rawExcerpt, sourceName: e.sourceName, sourceUrl: e.sourceUrl, confidence: e.confidence })) }) })).current;
+      })).slice(0, 4),
+    mindset: mindsetRef.current, autoCouncil: councilRef.current && autoCouncilRef.current, councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence }) } })).current;
   const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
     if (message.role !== "assistant") return;
     const ask = [...all].reverse().find((m) => m.role === "user");
@@ -244,11 +272,12 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
     </div>}
     {allowSubjectLens && !councilOpen && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-panel-2 px-3 py-2 text-xs" data-testid="subject-conversation-mode">
       <span className="min-w-0 text-fg-muted">{mindset === "subject" ? <><span className="font-semibold text-amber">Conversation with {mp.subject.name}</span> <span className="text-fg-dim">· Mindprint AI simulation based on saved professional evidence</span></> : "Joseph's investigative lens · evidence analyst"}</span>
-      <button type="button" role="switch" aria-checked={mindset === "subject"} disabled={busy}
-        onClick={() => setMindset(v => v === "subject" ? "joseph" : "subject")}
-        className="min-h-9 shrink-0 border border-amber/40 px-2 text-amber disabled:opacity-50">
-        {mindset === "subject" ? "Use analyst" : "Talk as person"}
-      </button>
+      <div className="flex shrink-0 gap-1" role="group" aria-label="Conversation perspective">
+        <button type="button" aria-pressed={mindset === "subject"} disabled={busy} onClick={() => { mindsetRef.current = "subject"; setMindset("subject"); }}
+          className={"min-h-9 border px-2 disabled:opacity-50 " + (mindset === "subject" ? "border-amber bg-amber/15 font-semibold text-amber" : "border-line text-fg-muted")}>Talk as person</button>
+        <button type="button" aria-pressed={mindset === "joseph"} disabled={busy} onClick={() => { mindsetRef.current = "joseph"; setMindset("joseph"); }}
+          className={"min-h-9 border px-2 disabled:opacity-50 " + (mindset === "joseph" ? "border-amber bg-amber/15 font-semibold text-amber" : "border-line text-fg-muted")}>Analyst</button>
+      </div>
     </div>}
     {/* This drawer never takes the majority of the reading space. Hidden, not remounted. */}
     <div hidden={readingExpanded || (!councilExpanded && !showMem)} className="max-h-[28%] shrink-0 overflow-y-auto overscroll-contain border-b border-line sm:max-h-[35%]" data-testid="council-settings-drawer">
@@ -285,7 +314,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       </div>
     </div>
     <Conversation className="min-h-0 flex-1 [&>div]:overscroll-contain" initial="instant" resize="instant" aria-label="AI conversation replies" data-testid="ai-reading-area"><ConversationContent className="gap-5 px-4 py-5 sm:px-5">
-      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : "Evidence analyst"} description={councilOpen ? "Describe your idea or upload context. Use Edit members to choose perspectives." : mindset === "subject" ? `Start a direct, evidence-grounded conversation in ${mp.subject.name}\u0027s professional perspective.` : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
+      {!messages.length && <ConversationEmptyState title={councilOpen ? "Intelligence Council" : mindset === "subject" ? "Talk with " + mp.subject.name : "Evidence analyst"} description={councilOpen ? "Describe your idea or upload context. Use Edit members to choose perspectives." : mindset === "subject" ? `Ask ${mp.subject.name} a question directly. This is an AI simulation grounded in documented professional information.` : "Ask about observable communication, decisions or trust signals."} icon={<Fingerprint className="size-8 text-amber" />} />}
       {messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "user" ? "rounded-sm border border-amber/30 bg-amber text-primary-foreground" : "bg-transparent p-0 text-foreground"}>
         {message.parts.map((part, index) => part.type === "text" ? message.role === "assistant" && councilOpen && defaultCouncil ? <CouncilSpeakerResponse key={index} text={part.text} /> : <MessageResponse key={index} className="text-base leading-7 [overflow-wrap:anywhere]">{part.text}</MessageResponse> : null)}
       </MessageContent>{message.role === "assistant" && <AssistantMessageActions text={textOf(message)} messageId={message.id} label={councilOpen ? "Intelligence Council" : mp.subject.name} disabled={busy && message.id === messages[messages.length - 1]?.id} />}</Message>)}
@@ -293,6 +322,20 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       {error && <p className="text-xs text-danger" role="alert">{error.message}</p>}
     </ConversationContent><ConversationScrollButton aria-label="Jump to latest response" /></Conversation>
     <div className="shrink-0 border-t border-line p-2 sm:p-3" data-testid="compact-chat-composer">
+      {allowSubjectLens&&!defaultCouncil&&!mp.demo&&!councilOpen&&<div className="mb-2 rounded border border-line p-2 text-xs"><label className="flex items-start gap-2"><input type="checkbox" checked={captureSelf} onChange={e=>{setCaptureSelf(e.target.checked);if(e.target.checked){setMindset("joseph");mindsetRef.current="joseph";}}}/> <span><strong>This is my own profile. Save my typed statements for self-reflection.</strong><br/><span className="text-fg-muted">Optional for this conversation. Only your typed messages are recorded in the private vault, not AI replies or suggested questions. Review and remove them in Patterns &amp; reflection.</span></span></label>{captureSelf&&<details className="mt-2" open={lastReflection.length>0?true:undefined}><summary className="cursor-pointer text-amber">Live self-reflection · {reflectionEntries.length} saved statements</summary>{lastReflection.length>0&&<p className="mt-1 text-amber" role="status">Latest language markers: {lastReflection.join(" · ")}</p>}<div className="mt-1 flex flex-wrap gap-1">{reflectionPatterns.filter(p=>p.entries.length).map(p=><span key={p.id} className="rounded border border-line px-1.5 py-1" style={{color:p.color}}>{p.label}: {p.entries.length}</span>)}</div><p className="mt-1 text-fg-muted">Next check: {nextCheck.question}</p>{onReviewReflection&&<button type="button" disabled={busy} className="mt-1 text-amber underline" onClick={onReviewReflection}>Open updated pattern map</button>}</details>}</div>}
+      {request && allowSubjectLens && <div className="mb-2 rounded border border-amber/40 p-3" aria-label="Suggested conversation question">
+        <p className="text-xs font-medium text-amber">From your selected objective</p>
+        <p className="mt-1 break-words text-sm">{request.prompt}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={busy || context.reading} onClick={() => {
+            if (busy || context.readingRef.current) return;
+            mindsetRef.current = request.selfReflection?"joseph":"subject"; setMindset(mindsetRef.current); councilRef.current = false; setCouncilOpen(false);
+            const prompt = request.prompt.slice(0, 2500); onRequestHandled?.(); void sendMessage({ text: prompt });
+          }}>Send suggested question</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={onRequestHandled}>Dismiss</Button>
+        </div>
+        <p className="mt-1 text-[10px] text-fg-muted">Sending starts a normal AI conversation request.</p>
+      </div>}
       <CouncilContextUpload context={context} disabled={busy} />
       <PromptInput className="relative border-line-strong bg-panel-2" onSubmit={({ text }) => {
       const value = text.trim();
@@ -302,6 +345,12 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       setCouncilExpanded(false);
       setShowMem(false);
       if (window.matchMedia("(pointer: coarse)").matches) textarea.current?.blur();
+      if(captureSelf&&mindsetRef.current==="joseph"&&!councilRef.current&&!mp.demo){
+        const note={...blankNote,id:uid("trail"),mindprintId:mp.id,updatedAt:new Date().toISOString(),reflection:true,title:"Conversation statement",event:value,source:"Self-reflection conversation"};
+        setState(st=>({...st,trailNotes:mergeTrailNotes(st.trailNotes,[note])}));
+        const markers=languageMarkers(value);
+        setLastReflection(markers.length?markers.map(m=>PATTERNS.find(p=>p.id===m.id)!.label):["Statement saved; no matching marker"]);
+      }
       void sendMessage({ text: value });
     }}>
       <PromptInputTextarea ref={textarea} rows={1} className="min-h-12 max-h-24 resize-none py-3 pr-14 text-base" maxLength={2500} aria-label="Message to Mindprint" placeholder={context.files.length ? "Ask about your attached context…" : councilOpen ? autoCouncil ? "Ask anything · experts switch automatically…" : "Ask your council…" : mindset === "subject" ? `Talk with ${mp.subject.name}…` : "Ask about this person…"} disabled={busy || context.reading} />

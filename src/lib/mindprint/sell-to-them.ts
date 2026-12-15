@@ -1,5 +1,6 @@
 import type { AppState, CompanyGoldenReport, CompanyWorkspace, EvidenceRecord, Mindprint } from "./types";
 import type { Model } from "./model";
+import { getPersonGoldenReportLinks } from "./person-golden-reports";
 import { buildOrganizationalIntelligence } from "./organizational-intelligence";
 
 export interface SalesStrategy {
@@ -27,10 +28,7 @@ const unique = <T,>(items: T[], key: (item: T) => string) =>
   items.filter((item, index) => items.findIndex(x => key(x) === key(item)) === index);
 
 function linkedReports(mp: Mindprint, workspace?: CompanyWorkspace): CompanyGoldenReport[] {
-  if (!workspace) return [];
-  return (workspace.goldenReports ?? []).filter(r =>
-    !r.deletedAt && (r.matchedMindprintIds?.includes(mp.id) || mp.goldenReportIds?.includes(r.id))
-  );
+  return getPersonGoldenReportLinks(mp, workspace ? [workspace] : []).map(link => link.report);
 }
 
 function chooseBusinessProblem(mp: Mindprint, workspace?: CompanyWorkspace) {
@@ -97,9 +95,43 @@ export function buildSellToThem(mp: Mindprint, model: Model, state: Pick<AppStat
   const angle = situation.verified
     ? `The report flags ${situation.findings[0]?.title || "an operating issue"}. That's worth testing against the actual workflow.`
     : `I have a working assumption about ${company || "your operation"}. ${situation.opening} I'm not treating that as a proven problem.`;
-  const brief = `${firstName}, most companies don't lose money because nobody is working hard. They lose it between decisions, handoffs and follow-through.\n\n${angle}\n\nI map the chain, find what the evidence actually supports, and separate the real problem from the noise. If the evidence isn't there, I'll say so.\n\n${sender}`;
-  const direct = `${firstName}, you can have good people and good systems and still lose value between them. That's the part most companies don't measure.\n\n${angle}\n\nMy work is to establish where the chain breaks before anybody spends money fixing the wrong thing.\n\n${sender}`;
-  const outreach = `Most business problems get labeled as software, sales or people problems before anyone traces the whole process. That's backwards.\n\n${angle}\n\nAt Aetheris, I investigate the evidence and the decisions behind it. I'm interested in what can be proved, not another impressive report that changes nothing.\n\n${sender}`;
+  const supportedRivals = mp.competitiveLandscape?.company.toLowerCase() === company.toLowerCase()
+    ? mp.competitiveLandscape.competitors : [];
+  const rivalLine = supportedRivals.length
+    ? `The initial research names ${supportedRivals.map(r => r.name).join(", ")} in public company comparisons. Those references are worth checking, not proof of a business leak.`
+    : "Your competitor list still needs credible source validation. I will not pretend otherwise.";
+  const qualification = "I am evaluating a small group of companies with a decision-maker who can act on verified findings. If the intelligence holds up and there is an opportunity worth addressing, then we discuss a partnership.";
+  const brief = `${firstName}, most companies think they know their competition. Very few have mapped where they actually lose their advantage.
+
+${angle}
+
+${rivalLine}
+
+I'll show you the evidence. You check it. If it's not useful, we stop.
+
+${qualification}
+
+We're qualifying partners, not chasing demo appointments.
+
+${sender}`;
+  const direct = `${firstName}, I am not asking you to buy another intelligence tool.
+
+Most companies can name their rivals. Fewer can show a sourced comparison and decide what to change.
+
+${angle}
+
+I show the work. You verify it. If you're a decision-maker prepared to act on a real finding, I'll consider whether a limited partnership makes sense.
+
+${sender}`;
+  const outreach = `Most businesses think they know their competition. Few have actually mapped the evidence.
+
+${rivalLine}
+
+At Aetheris, I am evaluating serious operators for a proof-first intelligence partnership. We verify the person, the company and publicly supported competitor matches before claiming an advantage.
+
+No pitch. First, prove the intelligence is worth your attention. Then, if you can move on it, we discuss fit.
+
+${sender}`;
   return {
     person, company, seller: sender,
     fit: `This is a research-based opportunity to investigate an operational problem, not evidence that ${person} intends to buy.`,
@@ -127,7 +159,7 @@ export function buildSellToThem(mp: Mindprint, model: Model, state: Pick<AppStat
       { concern: "Show me ROI.", response: "We should measure a verified baseline first. Any financial scenario before that is an assumption, not recovered cash." },
       { concern: "This is not a priority.", response: "Then a sale is premature. Establish whether a single workflow creates enough measurable cost to warrant attention." },
     ],
-    offer: "Offer a limited Aetheris diagnostic of one process, with source-backed findings, a friction map, a proposed owner and measurable validation criteria. Do not promise a fixed recovery amount.",
+    offer: "Offer a limited proof-first intelligence review. Confirm the decision-maker, show the source-backed competitor shortlist and one measurable operating hypothesis, then qualify implementation readiness before proposing a partnership. Do not promise a fixed recovery amount.",
     validation: [
       "Confirm the person's current title, company and decision authority.",
       "Check the company's actual process records or ask for an authorized operational sample.",

@@ -6,6 +6,9 @@
  */
 import type { AutofillResult } from "./autofill.functions";
 import { fromEnrichment } from "./public-report";
+import { withRecoveredEvidence } from "./extract";
+import { factsOnlyMindprint } from "./facts-only";
+import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { buildModel, type Claim } from "./model";
 
 type Citation = { excerpt:string; source:string; sourceUrl?:string };
@@ -25,7 +28,7 @@ const supported=(items:Insight[],limit=8)=>items.filter(x=>x.evidenceCount>0).sl
 export type PublicExpandedMindprint = ReturnType<typeof expandPublicMindprint>;
 
 export function expandPublicMindprint(url:string,data:AutofillResult,createdAt:string) {
-  const mp=fromEnrichment(url,data,createdAt);
+  const mp=factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(fromEnrichment(url,data,createdAt))));
   const m=buildModel(mp);
   // Source-free profiles have no behavioral findings. In particular, a URL
   // alone does not imply that public LinkedIn content has been retrieved.
@@ -67,7 +70,7 @@ export function expandPublicMindprint(url:string,data:AutofillResult,createdAt:s
     ...priorities.slice(0,2).map(x=>"Can you share an example of "+x.label.toLowerCase()+" shaping a recent decision?"),
   ].slice(0,6);
   const observedSamples=hasEvidence ? Array.from(new Map(
-    [...m.thinking,...m.trust,...m.proof,...m.leadership].flatMap(x=>x.claim.evidence)
+    mp.evidence
       .filter(x=>x.rawExcerpt.trim().length>20)
       .map(e=>[e.sourceId+":"+e.rawExcerpt.trim(),e])
   ).values()).slice(0,15).map(e=>({

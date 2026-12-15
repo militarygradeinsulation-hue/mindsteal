@@ -19,19 +19,23 @@ describe("public Mindprint SEO and AEO", () => {
     expect(sitemap).not.toContain("/reports/");
     expect(sitemap).not.toContain("/brief/");
     expect(sitemap).not.toContain("token=");
+    for (const slug of ["stay-dry-roofing", "joe-degrandis", "joe-ciuni", "hamida-architects"]) {
+      expect(sitemap).toContain("<loc>" + PUBLIC_ORIGIN + "/golden-preview/" + slug + "</loc>");
+    }
   });
-  it("exposes source-grounded application identity and accurate free and paid pricing", () => {
+  it("exposes source-grounded application identity without outdated checkout offers", () => {
     const json = JSON.parse(jsonLd(homepageStructuredData)) as {
-      "@graph": Array<{ "@type": string; name?: string; offers?: {price: string}; provider?: unknown; }>
+      "@graph": Array<{ "@type": string; name?: string; offers?: unknown; provider?: unknown; }>
     };
-    const app = json["@graph"].find(node => node["@type"] === "WebApplication");
+    const app = json["@graph"].find(node => node["@type"] === "SoftwareApplication");
     const service = json["@graph"].find(node => node["@type"] === "Service");
     expect(app?.name).toBe(PUBLIC_NAME);
-    expect(app?.offers?.price).toBe("0");
-    expect(service?.offers?.price).toBe("49");
-    expect(json["@graph"].some(node => node["@type"] === "Service" && node.offers?.price === "99")).toBe(true);
+    expect(service?.name).toContain("Golden Report");
+    expect(app?.offers).toBeUndefined();
+    expect(service?.offers).toBeUndefined();
     expect(json["@graph"].find(node => node["@type"] === "Organization")?.name).toBe("Aetheris Technology");
     expect(JSON.stringify(json)).not.toContain("aggregateRating");
+    expect(JSON.stringify(json)).not.toContain('"/#try-mindprint"');
   });
   it("all FAQ answers in structured data come from the same visible content", () => {
     const faq = JSON.parse(jsonLd(faqStructuredData)) as {
@@ -44,6 +48,16 @@ describe("public Mindprint SEO and AEO", () => {
       expect(item.acceptedAnswer.text).toBe(mindprintFAQ[i].answer);
     });
     expect(mindprintFAQ.some(x => x.answer.includes("does not read thoughts"))).toBe(true);
+    expect(mindprintFAQ.some(x => x.answer.includes("meeting"))).toBe(true);
+    expect(mindprintFAQ.some(x => x.answer.includes("LinkedIn profile ranking"))).toBe(true);
+  });
+  it("links the existing public branded icon from the root and manifest", () => {
+    const root = file("src/routes/__root.tsx");
+    const manifest = JSON.parse(file("public/manifest.webmanifest")) as { icons: Array<{src: string}> };
+    expect(root).toContain('href: "/favicon.svg"');
+    expect(file("public/favicon.svg")).toContain("<svg");
+    expect(manifest.icons.some(icon => icon.src === "/favicon.svg")).toBe(true);
+    expect(file("src/routes/how-it-works.tsx")).not.toContain("$20 Report");
   });
   it("allows publicly useful content but discourages crawling confidential routes", () => {
     const robots = file("public/robots.txt");

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AskReportRouteImport } from './routes/ask-report'
+import { Route as BrainReportRouteImport } from './routes/brain-report'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -22,6 +23,7 @@ import { Route as PurchaseInfoRouteImport } from './routes/purchase-info'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AppCampaignsRouteImport } from './routes/_app.campaigns'
 import { Route as AppCompaniesRouteImport } from './routes/_app.companies'
 import { Route as AppCompanyMindprintRouteImport } from './routes/_app.company-mindprint'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
@@ -53,6 +55,7 @@ import { Route as ApiSimulateRouteImport } from './routes/api/simulate'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as EmbedMindprintRouteImport } from './routes/embed.mindprint'
 import { Route as ExamplesSlugRouteImport } from './routes/examples.$slug'
+import { Route as GoldenPreviewSlugRouteImport } from './routes/golden-preview.$slug'
 import { Route as MindprintRunRouteImport } from './routes/mindprint.run'
 import { Route as ReportsIdRouteImport } from './routes/reports.$id'
 import { Route as SharedIntelTokenRouteImport } from './routes/shared-intel.$token'
@@ -64,6 +67,9 @@ import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$i
 import { Route as ApiPublicImportRouteImport } from './routes/api/public/import'
 import { Route as ApiPublicMindprintRouteImport } from './routes/api/public/mindprint'
 import { Route as ApiPublicPackagesRouteImport } from './routes/api/public/packages'
+import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
+import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
+import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -77,6 +83,11 @@ const AppRoute = AppRouteImport.update({
 const AskReportRoute = AskReportRouteImport.update({
   id: '/ask-report',
   path: '/ask-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrainReportRoute = BrainReportRouteImport.update({
+  id: '/brain-report',
+  path: '/brain-report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -130,6 +141,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AppCampaignsRoute = AppCampaignsRouteImport.update({
+  id: '/campaigns',
+  path: '/campaigns',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCompaniesRoute = AppCompaniesRouteImport.update({
   id: '/companies',
   path: '/companies',
@@ -285,6 +301,11 @@ const ExamplesSlugRoute = ExamplesSlugRouteImport.update({
   path: '/examples/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GoldenPreviewSlugRoute = GoldenPreviewSlugRouteImport.update({
+  id: '/golden-preview/$slug',
+  path: '/golden-preview/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MindprintRunRoute = MindprintRunRouteImport.update({
   id: '/mindprint/run',
   path: '/mindprint/run',
@@ -340,10 +361,27 @@ const ApiPublicPackagesRoute = ApiPublicPackagesRouteImport.update({
   path: '/api/public/packages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
+  id: '/lovable/email/auth/preview',
+  path: '/lovable/email/auth/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
+  id: '/lovable/email/auth/webhook',
+  path: '/lovable/email/auth/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LovableEmailTransactionalPreviewRoute =
+  LovableEmailTransactionalPreviewRouteImport.update({
+    id: '/lovable/email/transactional/preview',
+    path: '/lovable/email/transactional/preview',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
+  '/brain-report': typeof BrainReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -354,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/campaigns': typeof AppCampaignsRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
@@ -385,6 +424,7 @@ export interface FileRoutesByFullPath {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
+  '/golden-preview/$slug': typeof GoldenPreviewSlugRoute
   '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
   '/shared-intel/$token': typeof SharedIntelTokenRoute
@@ -396,10 +436,14 @@ export interface FileRoutesByFullPath {
   '/api/public/packages': typeof ApiPublicPackagesRoute
   '/accounts/': typeof AppAccountsIndexRoute
   '/mindprints/': typeof AppMindprintsIndexRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ask-report': typeof AskReportRoute
+  '/brain-report': typeof BrainReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -410,6 +454,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/campaigns': typeof AppCampaignsRoute
   '/companies': typeof AppCompaniesRoute
   '/company-mindprint': typeof AppCompanyMindprintRoute
   '/compare': typeof AppCompareRoute
@@ -441,6 +486,7 @@ export interface FileRoutesByTo {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
+  '/golden-preview/$slug': typeof GoldenPreviewSlugRoute
   '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
   '/shared-intel/$token': typeof SharedIntelTokenRoute
@@ -452,12 +498,16 @@ export interface FileRoutesByTo {
   '/api/public/packages': typeof ApiPublicPackagesRoute
   '/accounts': typeof AppAccountsIndexRoute
   '/mindprints': typeof AppMindprintsIndexRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/ask-report': typeof AskReportRoute
+  '/brain-report': typeof BrainReportRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -468,6 +518,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/unlock': typeof UnlockRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/_app/campaigns': typeof AppCampaignsRoute
   '/_app/companies': typeof AppCompaniesRoute
   '/_app/company-mindprint': typeof AppCompanyMindprintRoute
   '/_app/compare': typeof AppCompareRoute
@@ -499,6 +550,7 @@ export interface FileRoutesById {
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
+  '/golden-preview/$slug': typeof GoldenPreviewSlugRoute
   '/mindprint/run': typeof MindprintRunRoute
   '/reports/$id': typeof ReportsIdRoute
   '/shared-intel/$token': typeof SharedIntelTokenRoute
@@ -510,12 +562,16 @@ export interface FileRoutesById {
   '/api/public/packages': typeof ApiPublicPackagesRoute
   '/_app/accounts/': typeof AppAccountsIndexRoute
   '/_app/mindprints/': typeof AppMindprintsIndexRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/ask-report'
+    | '/brain-report'
     | '/how-it-works'
     | '/login'
     | '/mcp'
@@ -526,6 +582,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/unlock'
     | '/.well-known/oauth-protected-resource'
+    | '/campaigns'
     | '/companies'
     | '/company-mindprint'
     | '/compare'
@@ -557,6 +614,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
+    | '/golden-preview/$slug'
     | '/mindprint/run'
     | '/reports/$id'
     | '/shared-intel/$token'
@@ -568,10 +626,14 @@ export interface FileRouteTypes {
     | '/api/public/packages'
     | '/accounts/'
     | '/mindprints/'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
+    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/ask-report'
+    | '/brain-report'
     | '/how-it-works'
     | '/login'
     | '/mcp'
@@ -582,6 +644,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/unlock'
     | '/.well-known/oauth-protected-resource'
+    | '/campaigns'
     | '/companies'
     | '/company-mindprint'
     | '/compare'
@@ -613,6 +676,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
+    | '/golden-preview/$slug'
     | '/mindprint/run'
     | '/reports/$id'
     | '/shared-intel/$token'
@@ -624,11 +688,15 @@ export interface FileRouteTypes {
     | '/api/public/packages'
     | '/accounts'
     | '/mindprints'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
+    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/ask-report'
+    | '/brain-report'
     | '/how-it-works'
     | '/login'
     | '/mcp'
@@ -639,6 +707,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/unlock'
     | '/.well-known/oauth-protected-resource'
+    | '/_app/campaigns'
     | '/_app/companies'
     | '/_app/company-mindprint'
     | '/_app/compare'
@@ -670,6 +739,7 @@ export interface FileRouteTypes {
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
+    | '/golden-preview/$slug'
     | '/mindprint/run'
     | '/reports/$id'
     | '/shared-intel/$token'
@@ -681,12 +751,16 @@ export interface FileRouteTypes {
     | '/api/public/packages'
     | '/_app/accounts/'
     | '/_app/mindprints/'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
+    | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   AskReportRoute: typeof AskReportRoute
+  BrainReportRoute: typeof BrainReportRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
@@ -708,6 +782,7 @@ export interface RootRouteChildren {
   BriefTokenRoute: typeof BriefTokenRoute
   EmbedMindprintRoute: typeof EmbedMindprintRoute
   ExamplesSlugRoute: typeof ExamplesSlugRoute
+  GoldenPreviewSlugRoute: typeof GoldenPreviewSlugRoute
   MindprintRunRoute: typeof MindprintRunRoute
   ReportsIdRoute: typeof ReportsIdRoute
   SharedIntelTokenRoute: typeof SharedIntelTokenRoute
@@ -715,6 +790,9 @@ export interface RootRouteChildren {
   ApiPublicImportRoute: typeof ApiPublicImportRoute
   ApiPublicMindprintRoute: typeof ApiPublicMindprintRoute
   ApiPublicPackagesRoute: typeof ApiPublicPackagesRoute
+  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
+  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
+  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -738,6 +816,13 @@ declare module '@tanstack/react-router' {
       path: '/ask-report'
       fullPath: '/ask-report'
       preLoaderRoute: typeof AskReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brain-report': {
+      id: '/brain-report'
+      path: '/brain-report'
+      fullPath: '/brain-report'
+      preLoaderRoute: typeof BrainReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -809,6 +894,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/.well-known/oauth-protected-resource'
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/campaigns': {
+      id: '/_app/campaigns'
+      path: '/campaigns'
+      fullPath: '/campaigns'
+      preLoaderRoute: typeof AppCampaignsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/companies': {
       id: '/_app/companies'
@@ -1027,6 +1119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamplesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/golden-preview/$slug': {
+      id: '/golden-preview/$slug'
+      path: '/golden-preview/$slug'
+      fullPath: '/golden-preview/$slug'
+      preLoaderRoute: typeof GoldenPreviewSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mindprint/run': {
       id: '/mindprint/run'
       path: '/mindprint/run'
@@ -1104,10 +1203,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPackagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/auth/preview': {
+      id: '/lovable/email/auth/preview'
+      path: '/lovable/email/auth/preview'
+      fullPath: '/lovable/email/auth/preview'
+      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/webhook': {
+      id: '/lovable/email/auth/webhook'
+      path: '/lovable/email/auth/webhook'
+      fullPath: '/lovable/email/auth/webhook'
+      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppCampaignsRoute: typeof AppCampaignsRoute
   AppCompaniesRoute: typeof AppCompaniesRoute
   AppCompanyMindprintRoute: typeof AppCompanyMindprintRoute
   AppCompareRoute: typeof AppCompareRoute
@@ -1135,6 +1256,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCampaignsRoute: AppCampaignsRoute,
   AppCompaniesRoute: AppCompaniesRoute,
   AppCompanyMindprintRoute: AppCompanyMindprintRoute,
   AppCompareRoute: AppCompareRoute,
@@ -1167,6 +1289,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   AskReportRoute: AskReportRoute,
+  BrainReportRoute: BrainReportRoute,
   HowItWorksRoute: HowItWorksRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
@@ -1189,6 +1312,7 @@ const rootRouteChildren: RootRouteChildren = {
   BriefTokenRoute: BriefTokenRoute,
   EmbedMindprintRoute: EmbedMindprintRoute,
   ExamplesSlugRoute: ExamplesSlugRoute,
+  GoldenPreviewSlugRoute: GoldenPreviewSlugRoute,
   MindprintRunRoute: MindprintRunRoute,
   ReportsIdRoute: ReportsIdRoute,
   SharedIntelTokenRoute: SharedIntelTokenRoute,
@@ -1196,6 +1320,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicImportRoute: ApiPublicImportRoute,
   ApiPublicMindprintRoute: ApiPublicMindprintRoute,
   ApiPublicPackagesRoute: ApiPublicPackagesRoute,
+  LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
+  LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
+  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

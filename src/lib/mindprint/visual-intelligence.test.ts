@@ -11,8 +11,14 @@ function evidence(id = "e1", signals = ["think.analytical", "comm.data", "comm.d
     rawExcerpt: "PRIVATE EXCERPT: review the technical data and the detailed assumptions", normalizedSignal: "Review evidence", signals,
     category: "communication", weight: 1, recencyWeight: 1, confidence: 0.8, observationType: "observed", sourceReliability: 0.9 };
 }
+// Evidence counts only when its excerpt is in a saved source (facts-only projection).
+function sourcesFor(records: EvidenceRecord[]) {
+  const ids = [...new Set(records.map(r => r.sourceId))];
+  return ids.map(id => { const rs = records.filter(r => r.sourceId === id); return { id, type: "meeting_notes" as const, name: rs[0]!.sourceName, url: rs[0]!.sourceUrl, date: now,
+    text: rs.map(r => r.rawExcerpt).join(" "), observationType: rs[0]!.observationType, reliability: 0.9 }; });
+}
 function person(id = "a", records: EvidenceRecord[] = []): Mindprint {
-  return { id, subject: { name: `Person ${id}`, company: "Example", headline: "Operations", role: "Operator" }, goal: "Understand", depth: "Quick Scan", sources: [], evidence: records,
+  return { id, subject: { name: `Person ${id}`, company: "Example", headline: "Operations", role: "Operator" }, goal: "Understand", depth: "Quick Scan", sources: sourcesFor(records), evidence: records,
     createdAt: now, updatedAt: now, demo: false, favorite: false, pinned: false, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced" };
 }
 function company(): CompanyWorkspace {
@@ -35,8 +41,28 @@ describe("Mindprint visual evidence adapters", () => {
     expect(p.records).toHaveLength(0);
   });
   it("builds a quadrant only when both actual communication axes are supported", () => {
-    expect(buildVisualPeople([person("a", [evidence("e1", ["comm.data"])])])[0].quadrant).toBeNull();
+    expect(buildVisualPeople([person("a", [{ ...evidence("e1", ["comm.data"]), rawExcerpt: "We reviewed the quarterly numbers together before the session started this morning at the office downtown." }])])[0].quadrant).toBeNull();
     expect(buildVisualPeople([person("a", [evidence()])])[0].quadrant).not.toBeNull();
+  });
+  it("recovers actual authored communication features without predefined keyword matches", () => {
+    const mp = person();
+    const body = "I completed the first review yesterday. We agreed to revisit the remaining items after our next meeting. I remember when I started this project many years ago. We delivered 20 projects.";
+    mp.sources = [{ id: "writing", type: "linkedin_manual", name: "Writing sample", text: body, date: now, reliability: .9, observationType: "user_provided" }];
+    const p = buildVisualPeople([mp])[0];
+    expect(p.signals.communication.some(d => d.key === "length")).toBe(true);
+    expect(p.signals.communication.some(d => d.key === "voice")).toBe(true);
+    expect(p.quadrant).not.toBeNull();
+    expect(p.records.every(e => body.includes(e.rawExcerpt))).toBe(true);
+    expect(mp.evidence).toEqual([]);
+  });
+  it("preserves compiled professional evidence without claiming the biography is authored speech", () => {
+    const mp = person();
+    mp.sources = [{ id: "bio", type: "linkedin_manual", name: "Compiled profile", date: now, reliability: .8, observationType: "observed",
+      text: "# Person A\n\n## About\n\nShe managed project delivery and coordination for her clients.\n\n## Employment History\n\n### Studio\n- **Description**: She became the sole owner of the company.\n\n## Skills\n\nDesign" }];
+    const p = buildVisualPeople([mp])[0];
+    expect(p.records.length).toBeGreaterThan(0);
+    expect(p.signals.communication).toHaveLength(0);
+    expect(p.quadrant).toBeNull();
   });
   it("deduplicates cited records repeated across claims", () => {
     const mp = person("a", [evidence()]);
@@ -52,9 +78,10 @@ describe("Mindprint visual evidence adapters", () => {
     expect(buildVisualPeople([person("a", [bad])])[0].records).toHaveLength(0);
   });
   it("keeps observed, user-provided and inferred record counts distinct", () => {
-    const records = [evidence(), { ...evidence("e2"), sourceId: "s2", rawExcerpt: "Provided summary", observationType: "user_provided" as const }, { ...evidence("e3"), sourceId: "s3", rawExcerpt: "An inferred hypothesis", observationType: "inferred" as const }];
+    const records = [evidence(), { ...evidence("e2"), sourceId: "s2", rawExcerpt: "Provided summary of the technical data review", observationType: "user_provided" as const }, { ...evidence("e3"), sourceId: "s3", rawExcerpt: "An inferred hypothesis", observationType: "inferred" as const }];
     const p = buildVisualPeople([person("a", records)])[0];
-    expect([p.observed, p.provided, p.inferred]).toEqual([1, 1, 1]);
+    // Inferred records never render as evidence (facts-only); observed and provided stay distinct.
+    expect([p.observed, p.provided, p.inferred]).toEqual([1, 1, 0]);
   });
   it("limits profiles, removes duplicate IDs and does not mutate saved data", () => {
     const a = person("a", [evidence()]), b = person("b");

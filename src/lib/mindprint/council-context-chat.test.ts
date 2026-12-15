@@ -30,6 +30,8 @@ vi.mock("ai", () => ({
 }));
 
 import { handleMindprintChat } from "./chat.server";
+import { chatWorkingWindow } from "./chat-storage";
+import type { UIMessage } from "ai";
 
 const file = {
   id: "ctx_test", name: "Launch plan.txt", format: "txt", size: 60,
@@ -87,6 +89,33 @@ describe("Council uploaded context reaches generation", () => {
     expect((await handleMindprintChat(request({ ...baseBody(), contextFiles: [file] }))).status).toBe(401);
     expect(harness.requests).toHaveLength(0);
   });
+  it("accepts long conversations and large report evidence without erasing the saved history", async () => {
+    const history: UIMessage[] = Array.from({ length: 85 }, (_, index) => ({
+      id: "old-" + index, role: index % 2 ? "assistant" : "user",
+      parts: [{ type: "text", text: "Earlier discussion ".repeat(240) }],
+    }));
+    const incoming = baseBody().messages[0];
+    const messages = [...history, incoming] as UIMessage[];
+    const payload = { ...baseBody(), messages };
+    expect(JSON.stringify(payload).length).toBeGreaterThan(192000);
+    expect((await handleMindprintChat(request(payload))).status).toBe(200);
+    expect(harness.requests[0].messages.at(-1)?.content).toBe(incoming.parts[0].text);
+    expect(harness.responseOptions[0].originalMessages).toHaveLength(80);
+    expect(JSON.stringify(harness.requests[0].messages).length).toBeLessThan(30000);
+    const window = chatWorkingWindow(messages);
+    expect(window.length).toBeLessThanOrEqual(16);
+    expect(window.at(-1)?.id).toBe(incoming.id);
+    expect(messages).toHaveLength(86);
+  });
+
+  it("retains the hard byte limit and validates the latest question", async () => {
+    expect((await handleMindprintChat(request({ ...baseBody(), extra: "x".repeat(768001) }))).status).toBe(400);
+    const body = baseBody();
+    body.messages[0].parts[0].text = "x".repeat(2501);
+    expect((await handleMindprintChat(request(body))).status).toBe(400);
+    expect(harness.requests).toHaveLength(0);
+  });
+
   it("handles malformed JSON shapes without throwing", async () => {
     expect((await handleMindprintChat(request(null))).status).toBe(400);
     expect((await handleMindprintChat(request([]))).status).toBe(400);

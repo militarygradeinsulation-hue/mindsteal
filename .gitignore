@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 21st.dev local authentication
+.config/21st/
+**/.config/21st/

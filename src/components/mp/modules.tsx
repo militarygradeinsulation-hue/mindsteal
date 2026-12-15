@@ -9,10 +9,11 @@ import { cn } from "@/lib/utils";
 import { readableReportEvidence, readableReportIndicator } from "@/lib/mindprint/report-evidence-display";
 
 export function CommunicationDNA({ m }: { m: Model }) {
+  if (!m.spectrum.some(s => s.claim.evidence.length)) return null;
   return (
     <Panel id="communication" eyebrow="01" title="Communication DNA">
       <div className="mb-6 grid grid-cols-2 gap-2 md:grid-cols-4">{m.spectrum.filter((s) => s.claim.evidence.length).slice(0, 4).map((s) => <div key={s.key} className="border-l-2 border-amber bg-panel-2 p-3"><div className="eyebrow">{s.key}</div><div className="mt-1 text-sm">{s.position < 45 ? s.left : s.position > 55 ? s.right : "Mixed"}</div><div className="mt-1 font-mono text-xs text-fg-dim">{s.claim.evidence.length} records · {s.claim.confidence.score} confidence</div></div>)}</div>
-      <div className="grid gap-6 md:grid-cols-2">{m.spectrum.map((s) => <Spectrum key={s.key} left={s.left} right={s.right} position={s.position} claim={s.claim} />)}</div>
+      <div className="grid gap-6 md:grid-cols-2">{m.spectrum.filter(s => s.claim.evidence.length).map((s) => <Spectrum key={s.key} left={s.left} right={s.right} position={s.position} claim={s.claim} />)}</div>
     </Panel>
   );
 }
@@ -60,13 +61,14 @@ function ArchitectureInsights({ items }: { items: DossierTrait[] }) {
 }
 
 export function ThinkingArchitecture({ m }: { m: Model }) {
+  if (!m.thinkingInsights.length && !m.thinking.some(t => t.claim.evidence.length)) return null;
   return (
     <Panel id="thinking" eyebrow="02" title="Thinking Architecture" action={<span className="text-[11px] text-fg-dim">Ranked relative signal strength · not a personality diagnosis</span>}>
       <ArchitectureInsights items={m.thinkingInsights} />
       {!m.thinkingInsights.length && !m.thinking.some((t) => t.claim.evidence.length) && <p className="mb-4 text-sm text-fg-muted">No supported thinking patterns yet. Add profile text, posts or an interview using Add evidence, or rescan to retrieve more public sources.</p>}
       <SignalChart title="Thinking signal strength" description="Relative weighted language evidence, normalized to the strongest observed signal (100). Unobserved patterns are omitted." rows={m.thinking.filter((t) => t.claim.evidence.length).map((t) => ({ name: t.label, value: t.strength }))} unit="relative strength" />
       <div className="ms-thinking-traits-grid grid gap-5 md:grid-cols-3">
-        {m.thinking.map((t, i) => (
+        {m.thinking.filter(t => t.claim.evidence.length).map((t, i) => (
           <div key={t.key} className="ms-report-signal-card min-w-0 rounded-sm border border-line p-3">
             <div className="flex items-center justify-between"><span className="font-mono text-xs text-amber">#{i + 1}</span><ConfidenceBadge score={t.claim.confidence.score} compact /></div>
             <SignalBar label={t.label} value={t.strength} claim={t.claim} />
@@ -83,6 +85,7 @@ export function ThinkingArchitecture({ m }: { m: Model }) {
 }
 
 export function DecisionArchitecture({ m }: { m: Model }) {
+  if (!m.decisionInsights.length && !m.decisionTraits.some(d => d.supportScore > 0)) return null;
   return (
     <Panel id="decision" eyebrow="03" title="Decision Architecture">
       <ArchitectureInsights items={m.decisionInsights} />
@@ -100,9 +103,9 @@ export function DecisionArchitecture({ m }: { m: Model }) {
           </div>
         ))}
       </div>}
-      {m.decisionFlow.length > 2 && <p className="mt-3 text-xs text-fg-dim">Likely sequence ordered by evidence weight. A hypothesis about emphasis, not a record of actual decisions.</p>}
+      {m.decisionFlow.length > 2 && <p className="mt-3 text-xs text-fg-dim">Themes ordered by evidence weight, not an observed decision sequence.</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {m.decisionTraits.map((d) => (
+        {m.decisionTraits.filter(d => d.supportScore > 0 && d.basis !== "insufficient").map((d) => (
           <div key={d.label} className="rounded-sm border border-line bg-panel-2/30 p-3">
             <div className="eyebrow">{d.label}</div>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2"><span className="text-base font-medium">{d.value}</span><WhyButton claim={d.claim} /></div>
@@ -122,15 +125,17 @@ export function DecisionArchitecture({ m }: { m: Model }) {
 }
 
 export function TrustArchitecture({ m }: { m: Model }) {
+  if (!m.trust.some(t => t.claim.evidence.length)) return null;
   return (
     <Panel id="trust" eyebrow="04" title="Trust Architecture" action={<span className="text-[11px] text-fg-dim">Relative signal strength</span>}>
       <SignalChart title="Trust signal strength" description="Relative weighted evidence for each observed trust signal. 100 marks the strongest signal in this profile." rows={m.trust.filter((t) => t.claim.evidence.length).map((t) => ({ name: t.label, value: t.strength }))} unit="relative strength" />
-      <div className="grid gap-4 md:grid-cols-2">{m.trust.map((t) => <SignalBar key={t.key} label={t.label} value={t.strength} claim={t.claim} note={`${t.claim.evidence.length} records`} />)}</div>
+      <div className="grid gap-4 md:grid-cols-2">{m.trust.filter(t => t.claim.evidence.length).map((t) => <SignalBar key={t.key} label={t.label} value={t.strength} claim={t.claim} note={`${t.claim.evidence.length} records`} />)}</div>
     </Panel>
   );
 }
 
 export function AttentionMap({ m }: { m: Model }) {
+  if (!m.attention.terms.length && !m.attention.categories.length) return null;
   const max = Math.max(1, ...m.attention.terms.map((t) => t.count));
   return (
     <Panel id="attention" eyebrow="05" title="Attention Map">
@@ -146,6 +151,7 @@ export function AttentionMap({ m }: { m: Model }) {
 }
 
 export function LanguageFingerprint({ m }: { m: Model }) {
+  if (!m.language.avgSentenceLength) return null;
   const L = m.language;
   const rows: [string, string][] = [
     ["Avg sentence length", `${L.avgSentenceLength} words`], ["Reading complexity", `${L.readingComplexity} (${L.complexityScore})`],
@@ -157,7 +163,7 @@ export function LanguageFingerprint({ m }: { m: Model }) {
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Questions", L.questionRate], ["Team language", L.teamRate], ["Numbers", L.numbersRate], ["First person", L.firstPersonRate]].map(([label, value]) => <div key={label} className="min-w-0"><div className="flex justify-between gap-1 text-xs"><span>{label}</span><span className="font-mono text-amber">{value}%</span></div><div className="mt-2 h-1.5 bg-panel-3"><div className="h-full bg-amber" style={{ width: `${value}%` }} /></div></div>)}</div>
       <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-line py-1.5 text-sm"><span className="text-fg-muted">{k}</span><span className="text-right font-mono text-xs">{v}</span></div>)}</div>
       <div className="mt-4 text-sm"><span className="eyebrow mr-2">Preferred framing</span>{L.framing}</div>
-      <div className="mt-3 flex flex-wrap gap-1.5"><span className="eyebrow mr-1 self-center">Recurring phrases</span>{L.phrases.map((p) => <span key={p.phrase} className="rounded-sm bg-panel-3 px-2 py-0.5 font-mono text-[11px]">“{p.phrase}” ×{p.count}</span>)}{!L.phrases.length && <span className="text-xs text-fg-dim">None repeated</span>}</div>
+      <div className="mt-3 flex flex-wrap gap-1.5"><span className="eyebrow mr-1 self-center">Recurring phrases</span>{L.phrases.map((p) => <span key={p.phrase} className="rounded-sm bg-panel-3 px-2 py-0.5 font-mono text-[11px]">“{p.phrase}” ×{p.count}</span>)}</div>
       <div className="mt-4 eyebrow mb-2">Source snippets</div>
       <div className="grid gap-2 md:grid-cols-2">{L.samples.map((e) => <EvidenceCard key={e.id} e={e} />)}</div>
     </Panel>
@@ -165,6 +171,7 @@ export function LanguageFingerprint({ m }: { m: Model }) {
 }
 
 export function PrioritySignals({ m }: { m: Model }) {
+  if (!m.priorities.length) return null;
   return (
     <Panel id="priorities" eyebrow="07" title="Priority Signals">
       <div className="space-y-3">
@@ -173,8 +180,8 @@ export function PrioritySignals({ m }: { m: Model }) {
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p.label}</div><div className="flex items-center gap-2"><ConfidenceBadge score={p.confidence.score} /><WhyButton claim={p} /></div></div>
             <p className="mt-1 text-sm text-fg-muted">Hypothesis: {p.statement}</p>
             <div className="mt-2 grid gap-2 text-xs md:grid-cols-2">
-              <div><span className="eyebrow text-signal-ok">Supporting ({p.evidence.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">“{p.evidence[0]?.rawExcerpt}”</p></div>
-              <div><span className="eyebrow text-danger">Contradictory ({p.contradicting.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">{p.contradicting[0] ? `“${p.contradicting[0].rawExcerpt}”` : "None observed."}</p></div>
+              <div><span className="eyebrow text-signal-ok">Supporting ({p.evidence.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">“{readableReportIndicator(p.evidence[0]?.rawExcerpt ?? "")}”</p></div>
+              <div><span className="eyebrow text-danger">Contradictory ({p.contradicting.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">{p.contradicting[0] ? `“${readableReportIndicator(p.contradicting[0].rawExcerpt)}”` : "None observed."}</p></div>
             </div>
           </div>
         ))}
@@ -185,6 +192,7 @@ export function PrioritySignals({ m }: { m: Model }) {
 }
 
 export function FrictionMap({ m }: { m: Model }) {
+  if (!m.friction.length) return null;
   return (
     <Panel id="friction" eyebrow="08" title="Friction Map">
       <div className="grid gap-3 md:grid-cols-2">
@@ -204,15 +212,16 @@ export function FrictionMap({ m }: { m: Model }) {
 }
 
 export function RiskChange({ m }: { m: Model }) {
+  if (!m.risk.some(r => r.claim.evidence.length)) return null;
   return (
     <Panel id="risk" eyebrow="09" title="Risk / Change Signals">
-      <div className="mb-4 grid gap-1 sm:grid-cols-5">{m.risk.map((r) => <div key={r.key} className="min-w-0"><div className="mb-1 truncate text-[11px] text-fg-muted" title={r.label}>{r.label}</div><div className="h-2 bg-panel-3"><div className="h-full bg-gold-2" style={{ width: `${r.claim.confidence.score}%` }} /></div></div>)}</div>
+      <div className="mb-4 grid gap-1 sm:grid-cols-5">{m.risk.filter(r => r.claim.evidence.length).map((r) => <div key={r.key} className="min-w-0"><div className="mb-1 truncate text-[11px] text-fg-muted" title={r.label}>{r.label}</div><div className="h-2 bg-panel-3"><div className="h-full bg-gold-2" style={{ width: `${r.claim.confidence.score}%` }} /></div></div>)}</div>
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {m.risk.map((r) => (
+        {m.risk.filter(r => r.claim.evidence.length).map((r) => (
           <div key={r.key} className="rounded-sm border border-line p-3">
             <div className="flex items-center justify-between gap-2"><span className="font-medium">{r.label}</span><ConfidenceBadge score={r.claim.confidence.score} compact /></div>
             <p className="mt-1 text-xs text-fg-muted">{r.claim.evidence.length ? `Observed language: ${r.description.toLowerCase()}.` : "Not observed in available material."}</p>
-            {r.claim.evidence[0] ? <p className="mt-3 line-clamp-3 border-l border-amber/50 pl-2 text-xs">“{r.claim.evidence[0].rawExcerpt}”</p> : <p className="mt-3 text-xs text-fg-dim">Add public writing or interview excerpts to assess this signal.</p>}
+            {r.claim.evidence[0] ? <p className="mt-3 line-clamp-3 border-l border-amber/50 pl-2 text-xs">“{readableReportIndicator(r.claim.evidence[0].rawExcerpt)}”</p> : <p className="mt-3 text-xs text-fg-dim">Add public writing or interview excerpts to assess this signal.</p>}
             <div className="mt-3 flex items-center justify-between gap-2 text-xs"><span className="font-mono text-fg-dim">{r.claim.evidence.length} records {r.claim.evidence[0] ? `· ${r.claim.evidence[0].sourceName}` : ""}</span><WhyButton claim={r.claim} /></div>
           </div>
         ))}
@@ -222,14 +231,16 @@ export function RiskChange({ m }: { m: Model }) {
 }
 
 export function LeadershipSignals({ m }: { m: Model }) {
+  if (!m.leadership.some(l => l.claim.evidence.length)) return null;
   return (
     <Panel id="leadership" eyebrow="10" title="Leadership / Operating Signals">
-      <div className="grid gap-4 md:grid-cols-2">{m.leadership.map((l) => <SignalBar key={l.key} label={l.label} value={l.strength} claim={l.claim} />)}</div>
+      <div className="grid gap-4 md:grid-cols-2">{m.leadership.filter(l => l.claim.evidence.length).map((l) => <SignalBar key={l.key} label={l.label} value={l.strength} claim={l.claim} />)}</div>
     </Panel>
   );
 }
 
 export function ContradictionEngine({ m }: { m: Model }) {
+  if (!m.contradictions.length) return null;
   return (
     <Panel id="contradictions" eyebrow="11" title="Contradiction Engine">
       {m.contradictions.length ? (
@@ -248,10 +259,11 @@ export function ContradictionEngine({ m }: { m: Model }) {
 }
 
 export function ProofPreferences({ m }: { m: Model }) {
+  if (!m.proof.some(p => p.claim.evidence.length)) return null;
   return (
     <Panel id="proof" eyebrow="12" title="Decision Triggers / Proof Preferences">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {m.proof.map((p) => (
+        {m.proof.filter(p => p.claim.evidence.length).map((p) => (
           <div key={p.key} className={cn("rounded-sm border p-3", p.strength > 60 ? "border-amber/50 bg-amber/5" : "border-line")}>
             <div className="flex items-center justify-between text-sm"><span>{p.label}</span><WhyButton claim={p.claim} /></div>
             <div className="mt-2 h-1 rounded-full bg-panel-3"><div className="h-full rounded-full bg-amber" style={{ width: `${p.strength}%` }} /></div>
@@ -270,7 +282,7 @@ export function CoverageMatrix({ m, mp }: { m: Model; mp: Mindprint }) {
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead><tr><th className="p-1.5 text-left font-normal text-fg-dim">Category</th>{types.map((t) => <th key={t} className="p-1.5 font-normal text-fg-dim">{SOURCE_LABEL[t]}</th>)}</tr></thead>
-          <tbody>{m.coverage.map((c) => (
+          <tbody>{m.coverage.filter(c => c.total > 0).map((c) => (
             <tr key={c.category} className="border-t border-line"><td className="p-1.5 capitalize">{c.category}</td>
               {types.map((t) => { const v = c.bySource[t] ?? 0; return <td key={t} className="p-1 text-center"><span className="inline-block w-8 rounded-sm py-0.5 font-mono" style={{ background: v ? `rgba(255,255,255,${Math.min(0.85, 0.15 + v * 0.14)})` : "transparent", color: v > 3 ? "var(--bg)" : undefined }}>{v || "·"}</span></td>; })}
             </tr>))}

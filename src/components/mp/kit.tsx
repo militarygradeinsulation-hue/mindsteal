@@ -9,6 +9,8 @@ import { confidenceLabel } from "@/lib/mindprint/scoring";
 import { useStore } from "@/lib/mindprint/store";
 import { HelpCircle } from "lucide-react";
 import { readableReportEvidence } from "@/lib/mindprint/report-evidence-display";
+import { withRecoveredEvidence } from "@/lib/mindprint/extract";
+import { factsOnlyMindprint } from "@/lib/mindprint/facts-only";
 import { withRecoveredProfessionalFacts } from "@/lib/mindprint/dossier-recovery";
 
 export function Panel({ title, eyebrow, action, children, className, id }: { title?: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
@@ -30,7 +32,7 @@ export function Panel({ title, eyebrow, action, children, className, id }: { tit
 
 export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: string; title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="mp-heading mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="max-w-3xl">
         {eyebrow && <div className="eyebrow mb-2 text-amber/80">{eyebrow}</div>}
         <h1 className="ms-stencil-heading text-3xl md:text-4xl">{title}</h1>
@@ -44,8 +46,8 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
 const LABEL_TONE: Record<string, string> = {
   Emerging: "text-fg-muted border-line-strong",
   Moderate: "text-gold-2 border-gold/40",
-  Strong: "text-amber border-amber/50",
-  "Very Strong": "text-primary-foreground bg-amber border-amber",
+  Strong: "text-signal-ok border-signal-ok/50",
+  "Very Strong": "text-primary-foreground bg-signal-ok border-signal-ok",
 };
 
 export function ConfidenceBadge({ score, compact }: { score: number; compact?: boolean }) {
@@ -69,7 +71,7 @@ export function DemoBadge() {
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="ms-surface px-5 py-4">
+    <div className="ms-surface mp-metric px-5 py-4">
       <div className="eyebrow">{label}</div>
       <div className="mt-2 font-display text-3xl">{value}</div>
       {hint && <div className="mt-1 text-xs text-fg-dim">{hint}</div>}
@@ -88,7 +90,7 @@ export function SignalBar({ label, value, claim, note }: { label: string; value:
         </span>
       </div>
       <div className="h-1.5 w-full rounded-full bg-panel-3">
-        <div className="h-full rounded-full bg-[color:var(--accent-burnt)]" style={{ width: `${Math.max(2, value)}%` }} />
+        <div className="mp-meter h-full rounded-full bg-[color:var(--accent-burnt)]" style={{ width: `${Math.max(2, value)}%` }} />
       </div>
       {note && <div className="mt-1 text-xs text-fg-dim">{note}</div>}
     </div>
@@ -96,6 +98,7 @@ export function SignalBar({ label, value, claim, note }: { label: string; value:
 }
 
 export function Spectrum({ left, right, position, claim }: { left: string; right: string; position: number; claim: Claim }) {
+  if (!claim.evidence.length) return null;
   return (
     <div>
       <div className="mb-2 flex items-center justify-between text-xs">
@@ -121,7 +124,7 @@ export function ExplainProvider({ children, expanded = false }: { children: Reac
   const [claim, setClaim] = useState<Claim | null>(null);
   return (
     <IntelReportCtx.Provider value={expanded}>
-    <ExplainCtx.Provider value={setClaim}>
+    <ExplainCtx.Provider value={c => { if (c.evidence.length) setClaim(c); }}>
       {children}
       <Sheet open={!!claim} onOpenChange={(o) => !o && setClaim(null)}>
         <SheetContent className="w-full overflow-y-auto border-line bg-panel sm:max-w-xl">
@@ -163,6 +166,7 @@ export function ExplainProvider({ children, expanded = false }: { children: Reac
 export function WhyButton({ claim, label = "Why?" }: { claim: Claim; label?: string }) {
   const open = useExplain();
   const intel = useContext(IntelReportCtx);
+  if (!claim.evidence.length) return null;
   // Inline-only markup is deliberate: WhyButton appears inside <span> controls,
   // table cells and chart captions. A block <details> would break SSR hydration.
   if (intel) return <span className="ms-intel-why my-2 min-w-0 max-w-full rounded-sm border border-amber/30 p-3 text-xs">
@@ -184,7 +188,6 @@ export function WhyButton({ claim, label = "Why?" }: { claim: Claim; label?: str
 
 export function EvidenceCard({ e, subject }: { e: EvidenceRecord; subject?: string }) {
   const readable = readableReportEvidence(e.rawExcerpt);
-  const changed = readable !== e.rawExcerpt.trim();
   return (
     <div className="ms-report-evidence-card min-w-0 max-w-full rounded-sm border border-line bg-panel-2/60 p-3">
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px]">
@@ -194,10 +197,6 @@ export function EvidenceCard({ e, subject }: { e: EvidenceRecord; subject?: stri
         <span className="ml-auto font-mono text-fg-dim">{e.date.slice(0, 10)}</span>
       </div>
       <blockquote className="ms-report-evidence-text min-w-0 max-w-full border-l-2 border-amber/60 pl-3 text-sm leading-relaxed">“{readable}”</blockquote>
-      {changed && <details className="no-print mt-2 min-w-0">
-        <summary className="cursor-pointer text-xs text-amber">View unchanged source excerpt</summary>
-        <pre className="mt-2 max-w-full whitespace-pre-wrap break-all border border-line p-2 text-xs leading-5 text-fg-muted">{e.rawExcerpt}</pre>
-      </details>}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
         <span>{e.normalizedSignal}</span>
         <span className="min-w-0 max-w-full break-words font-mono text-fg-dim">
@@ -212,7 +211,7 @@ export function EvidenceCard({ e, subject }: { e: EvidenceRecord; subject?: stri
 
 export function useMindprint(id: string) {
   const saved = useStore((s) => s.mindprints.find((m) => m.id === id));
-  const mp = useMemo(() => saved ? withRecoveredProfessionalFacts(saved) : undefined, [saved]);
+  const mp = useMemo(() => saved ? factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(saved))) : undefined, [saved]);
   const model = useMemo(() => (mp ? buildModel(mp) : null), [mp]);
   return { mp, model };
 }

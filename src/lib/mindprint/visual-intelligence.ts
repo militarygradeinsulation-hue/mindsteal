@@ -1,3 +1,5 @@
+import { withRecoveredEvidence } from "./extract";
+import { normalizedText } from "./facts-only";
 import type { Claim } from "./model";
 import type { CompanyWorkspace, EvidenceRecord, Mindprint, Relationship } from "./types";
 import { comparePair, extractCollaborationSignals, type PersonSignals, type SignalGroup } from "./collaboration";
@@ -10,9 +12,9 @@ export const VISUAL_AREAS: { key: SignalGroup; label: string }[] = [
 export const percent = (n: unknown): number | null => typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : null;
 export function uniqueVisualEvidence(claims: Claim[]): EvidenceRecord[] {
   const records = new Map<string, EvidenceRecord>();
-  for (const claim of claims) for (const e of claim.evidence) {
+  for (const claim of claims) for (const e of [...claim.evidence, ...claim.contradicting]) {
     if (!e.sourceName?.trim() || !e.rawExcerpt?.trim()) continue;
-    records.set(`${e.sourceId}:${e.rawExcerpt.trim()}`, e);
+    records.set(normalizedText(e.rawExcerpt), e);
   }
   return [...records.values()];
 }
@@ -39,9 +41,11 @@ export interface VisualPerson {
 }
 export function buildVisualPeople(people: Mindprint[]): VisualPerson[] {
   return [...new Map(people.map(p => [p.id, p])).values()].slice(0, 4).map(mp => {
-    const signals = extractCollaborationSignals(mp);
+    const recovered = withRecoveredEvidence(mp);
+    const signals = extractCollaborationSignals(recovered);
     const claims = [...Object.values(signals.groups).flat(), ...signals.communication.map(d => d.claim)];
-    const records = uniqueVisualEvidence(claims);
+    // Count recovered professional observations even if no preset chart axis matches.
+    const records = [...new Map([...recovered.evidence, ...uniqueVisualEvidence(claims)].map(e => [normalizedText(e.rawExcerpt), e])).values()];
     const mode = signals.communication.find(d => d.key === "mode");
     const length = signals.communication.find(d => d.key === "length");
     const x = percent(mode?.position), y = percent(length?.position);

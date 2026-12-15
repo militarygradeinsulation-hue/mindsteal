@@ -125,6 +125,51 @@ export type Database = {
         }
         Relationships: []
       }
+      mindprint_campaigns: {
+        Row: {
+          body_text: string
+          created_at: string
+          id: string
+          last_error: string | null
+          name: string
+          provider_broadcast_id: string | null
+          queued_at: string | null
+          segment_id: string | null
+          status: string
+          subject: string
+          test_sent_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          body_text: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          name: string
+          provider_broadcast_id?: string | null
+          queued_at?: string | null
+          segment_id?: string | null
+          status?: string
+          subject: string
+          test_sent_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body_text?: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          name?: string
+          provider_broadcast_id?: string | null
+          queued_at?: string | null
+          segment_id?: string | null
+          status?: string
+          subject?: string
+          test_sent_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       mindprint_conversations: {
         Row: {
           id: string
@@ -334,6 +379,48 @@ export type Database = {
           created_at?: string
           id?: string
           url_hash?: string
+        }
+        Relationships: []
+      }
+      mindprint_research_cache: {
+        Row: {
+          cache_key: string
+          changed_at: string
+          checked_at: string
+          content_hash: string
+          expires_at: string
+          first_seen_at: string
+          kind: string
+          owner_id: string
+          payload: Json
+          provider: string
+          source_url: string | null
+        }
+        Insert: {
+          cache_key: string
+          changed_at?: string
+          checked_at?: string
+          content_hash: string
+          expires_at: string
+          first_seen_at?: string
+          kind: string
+          owner_id: string
+          payload: Json
+          provider?: string
+          source_url?: string | null
+        }
+        Update: {
+          cache_key?: string
+          changed_at?: string
+          checked_at?: string
+          content_hash?: string
+          expires_at?: string
+          first_seen_at?: string
+          kind?: string
+          owner_id?: string
+          payload?: Json
+          provider?: string
+          source_url?: string | null
         }
         Relationships: []
       }

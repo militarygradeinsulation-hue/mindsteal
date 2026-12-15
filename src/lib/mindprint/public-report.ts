@@ -1,7 +1,9 @@
 import type { AutofillResult } from "./autofill.functions";
-import type { SourceDocument, SourceType, Mindprint } from "./types";
-import { extractEvidence, splitSentences } from "./extract";
+import type { SourceDocument, SourceType, Mindprint, CompetitiveLandscape } from "./types";
+import { extractEvidence, splitSentences, withRecoveredEvidence } from "./extract";
 import { citesExactLinkedInProfile, distinctEvidencePassages, normalizedPassage } from "./public-source-discovery";
+import { factsOnlyMindprint, isSubstantivePassage, hasReportValue } from "./facts-only";
+import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { buildModel } from "./model";
 import { meetingBrief } from "./generators";
 import { ANALYSIS_PIPELINE_STAGES } from "./analysis-pipeline";
@@ -17,6 +19,7 @@ export type PublicPreview = {
   coverage: "not_retrieved" | "limited" | "report_ready";
   unlockEligible: boolean;
   nextStep: string;
+  competitiveLandscape?: CompetitiveLandscape;
   limitation: string; createdAt: string;
 };
 export function normalizeLinkedIn(value: string): string | null {
@@ -47,12 +50,12 @@ const typeFrom = (s: string): SourceType => s === "linkedin_connector" ? "linked
 /** Align source intake with the maximum saved research corpus. */
 export const MAX_PUBLIC_REPORT_SOURCES = 35;
 export function fromEnrichment(url: string, data: AutofillResult, at: string): Mindprint {
-  const sources: SourceDocument[] = (data.sources || []).filter(s => s.excerpts.some(e => e.trim().length >= 20)).slice(0, MAX_PUBLIC_REPORT_SOURCES).map((s,i) => ({
+  const sources: SourceDocument[] = (data.sources || []).filter(s => s.evidenceClass !== "search_excerpt" && s.excerpts.some(e => e.trim().length >= 20)).slice(0, MAX_PUBLIC_REPORT_SOURCES).map((s,i) => ({
     id: "public-" + i, type: typeFrom(s.kind), name: brief(s.title || s.url, 120), url: s.url,
     date: "", // Search access time is NOT the original publication date.
     observationType: s.title.startsWith("User-provided") ? "user_provided" : "observed",
     reliability: s.kind === "linkedin_connector" ? .8 : s.kind === "linkedin_post" ? .8 : s.kind === "linkedin" ? .75 : .65,
-    text: s.excerpts.filter(x => x.trim().length >= 20).slice(0, 12).join("\n\n").slice(0, 24000),
+    text: s.excerpts.filter(x => x.trim().length >= 20).join("\n\n").slice(0, 24000),
   }));
   return {
     id: "public", subject: { name: brief(data.name || "Profile holder", 120), role: brief(data.role || "Not established", 120), company: brief(data.company || "Not established", 120), headline: brief(data.headline || "Public profile", 240), linkedinUrl: url },
@@ -64,12 +67,12 @@ export function fromEnrichment(url: string, data: AutofillResult, at: string): M
       !src.name.startsWith("Search result corroboration:") &&
       src.type !== "linkedin_connector"
     )),
-    dossier: data.dossier || undefined, createdAt: at, updatedAt: at,
+    dossier: data.dossier || undefined, competitiveLandscape: data.competitiveLandscape, createdAt: at, updatedAt: at,
     demo: false, favorite: false, pinned: false, tags: [], stakeholderRole: "Unassigned", snapshots: [], crmStatus: "not_synced",
   };
 }
 export function createPublicReport(id: string, url: string, data: AutofillResult, at: string) {
-  const mp = fromEnrichment(url, data, at);
+  const mp = factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(fromEnrichment(url, data, at))));
   const m = buildModel(mp);
   const meeting = meetingBrief(m,mp,"");
   const dimensions = [
@@ -119,7 +122,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
       sourceUrl: e.sourceUrl,
     }));
   const sourceExcerptHighlights = mp.sources.flatMap(src =>
-    distinctEvidencePassages(splitSentences(src.text)).slice(0, 2).map(excerpt => ({
+    distinctEvidencePassages(splitSentences(src.text).filter(isSubstantivePassage)).slice(0, 2).map(excerpt => ({
       label: "Professional source found",
       observation: "The text is attributable to the indicated source, but does not by itself establish a dependable working pattern.",
       evidence: brief(excerpt, 250),
@@ -150,6 +153,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
       : "Independent professional passages support a deeper evidence-based report. Review what was found before purchasing.";
   const preview: PublicPreview = {
     id, name: mp.subject.name, role: mp.subject.role, company: mp.subject.company, url,
+    competitiveLandscape: data.competitiveLandscape,
     sourceCount: mp.sources.length, evidenceCount: m.evidenceCount,
     distinctPassages, analyzedWords,
     confidence: m.evidenceCount ? m.overall.label : "Insufficient evidence",
@@ -157,14 +161,42 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     limitation: "Professional communication hypotheses from available public or clearly labeled user-provided text. A LinkedIn URL is not a connected account or verified identity; this is not a psychological assessment.",
     createdAt: at,
   };
+  const externalLink = (label: string, value?: string): string => {
+    if (!value) return p(label + ": not verified");
+    try {
+      const u = new URL(value);
+      if (u.protocol !== "https:" || u.username || u.password || u.port)
+        return p(label + ": not verified");
+      return "<p style='line-height:1.6;overflow-wrap:anywhere'><strong>" + escapeHtml(label) +
+        ":</strong> <a style='color:#d98c56' href='" + escapeHtml(u.href) +
+        "' rel='noreferrer noopener'>" + escapeHtml(u.href) + "</a></p>";
+    } catch { return p(label + ": not verified"); }
+  };
   const p = (text:string) => "<p style='line-height:1.65;color:#ddd'>" + escapeHtml(text) + "</p>";
   const h = (text:string) => "<h2 style='color:#d98c56;margin-top:30px;border-bottom:1px solid #513d32;padding-bottom:8px'>" + escapeHtml(text) + "</h2>";
   const items: string[] = [
     "<div style='background:#080808;color:#fff;max-width:760px;margin:auto;padding:32px;font-family:Arial,Helvetica,sans-serif'>",
     "<div style='color:#d98c56;letter-spacing:2px'>MINDPRINT SOFTWARE BY AETHERIS</div>",
     "<h1>" + escapeHtml(mp.subject.name) + "</h1>",
-    p(mp.subject.role + " · " + mp.subject.company + " · " + at.slice(0,10)),
+    externalLink("Person LinkedIn", normalizeLinkedIn(url) || undefined),
+    p([mp.subject.role, mp.subject.company, at.slice(0,10)].filter(hasReportValue).join(" · ")),
     p("Professional communication intelligence. Based on observable material, not a validated personality test, diagnosis, or prediction of behavior."),
+    h("Company and three closest research-backed competitors"),
+    p("Employer: " + mp.subject.company + ". Competitive sources are separate from evidence about the person."),
+    externalLink("Current employer website", mp.competitiveLandscape?.companyWebsiteUrl),
+    externalLink("Current employer LinkedIn", mp.competitiveLandscape?.companyLinkedInUrl),
+    ...(mp.competitiveLandscape?.competitors.length
+      ? mp.competitiveLandscape.competitors.map((r, index) =>
+          "<section style='padding:12px;border:1px solid #40332c;margin:12px 0'><strong>" +
+          escapeHtml(String(index + 1) + ". " + r.name) + "</strong>" +
+          p(r.rationale) +
+          externalLink(r.name + " official website", r.websiteUrl) +
+          externalLink(r.name + " LinkedIn company page", r.linkedInUrl) +
+          p("Comparison evidence: " + r.evidenceTitle) +
+          "<a style='color:#d98c56' href='" + escapeHtml(r.evidenceUrl) +
+          "' rel='noreferrer noopener'>" + escapeHtml(r.evidenceUrl) + "</a></section>")
+      : [p(mp.competitiveLandscape?.note || "Competitive research was not available for this scan.")]),
+    p("This is a source-backed shortlist, not a verified market-share ranking."),
     h("Executive perspective"),
     ...m.synthesis.slice(0, 5).map(p),
     p("Source-backed text documents: " + mp.sources.length + " · Evidence signals: " + m.evidenceCount + " · Evidence confidence: " + preview.confidence),
@@ -209,7 +241,7 @@ export function createPublicReport(id: string, url: string, data: AutofillResult
     h("How to engage and test the interpretation"),
     ...(mp.dossier?.psychology?.howToEngage || []).slice(0, 10).map(p),
     h("Recurring vocabulary and mental frameworks"),
-    p("Vocabulary: " + ((mp.dossier?.mindset?.vocabulary || []).slice(0, 14).join(", ") || "Not established")),
+    ...(mp.dossier?.mindset?.vocabulary?.length ? [p("Vocabulary: " + mp.dossier.mindset.vocabulary.join(", "))] : []),
     ...((mp.dossier?.mindset?.mentalModels || []).slice(0, 5)).map(x => p("Possible framework: " + x)),
     h("What the available evidence cannot establish"),
     ...m.blindSpots.slice(0, 8).map(p),

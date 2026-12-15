@@ -11,7 +11,11 @@ export function exactProfileName(title = "", text = ""): string {
   for (const heading of headings) {
     const name = heading.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
       .replace(/\*\*|__/g, "").replace(/\s*\|\s*LinkedIn.*$/i, "")
-      .split(/\s[-–—|]\s/)[0].trim();
+      .split(/\s[-–—|]\s/)[0].trim()
+      // LinkedIn names commonly include credentials (e.g. "Nidal Hamida, AIA").
+      // Strip ONLY recognized trailing professional designations, never arbitrary
+      // words or location fragments, before validating the displayed name.
+      .replace(/(?:,\s*(?:AIA|FAIA|NCARB|RIBA|RA|PE|P\.E\.|MBA|CPA|CFA|CFP|PMP|CISSP|Ph\.?D\.?|M\.?D\.?|M\.?Arch|JD|J\.D\.|RN|DDS|DVM|Esq\.?|LEED\s+AP(?:\s+BD\+C)?))+\s*$/i, "").trim();
     const words = name.split(/\s+/);
     if (words.length < 2 || words.length > 5 || name.length < 5 ||
         /\b(?:linkedin|login|sign\s+in|sign\s+up|log\s+in|join\s+now|join\s+linkedin|experience|education|public\s+profile|page\s+not\s+found|security\s+verification|people\s+also\s+viewed|access\s+denied|just\s+a\s+moment|too\s+many\s+requests|service\s+unavailable|bad\s+gateway|internal\s+server\s+error|request\s+blocked|not\s+found|rate\s+limit|forbidden)\b/i.test(name)) continue;

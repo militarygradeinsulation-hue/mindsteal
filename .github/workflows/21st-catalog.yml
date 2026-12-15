@@ -1,0 +1,38 @@
+name: 21st.dev catalog check
+
+on:
+  workflow_dispatch:
+    inputs:
+      query:
+        description: 'Component search phrase'
+        required: true
+        default: 'dashboard'
+
+permissions:
+  contents: read
+
+jobs:
+  catalog-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API_KEY_21ST: ${{ secrets.API_KEY_21ST }}
+    steps:
+      - name: Check API key configured
+        shell: bash
+        run: |
+          if [ -z "$API_KEY_21ST" ]; then
+            echo "::error::Set the API_KEY_21ST repository Actions secret first."
+            exit 1
+          fi
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install 21st CLI
+        run: npm install --global @21st-dev/cli@1.18.0
+      - name: Search 21st component catalog (read-only)
+        env:
+          SEARCH_QUERY: ${{ inputs.query }}
+        shell: bash
+        run: 21st search "$SEARCH_QUERY" --api-key "$API_KEY_21ST"

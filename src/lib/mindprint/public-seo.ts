@@ -2,41 +2,41 @@
  * Public SEO/AEO descriptions. No private scan, payment, or customer data.
  */
 export const PUBLIC_ORIGIN = "https://mindsteal.lovable.app";
-export const AETHERIS_SITE = "https://businessforensics.tech";
+export const AETHERIS_SITE = "https://aetheris.technology";
 export const PUBLIC_NAME = "Mindprint Software by Aetheris";
 
 export const mindprintFAQ = [
   {
-    question: "What is Mindprint Software by Aetheris?",
-    answer: "Mindprint analyzes attributable professional writing to show observed communication, decision-framing, and collaboration signals. Each interpretation is linked to its evidence and limitations. It does not read thoughts, diagnose a person, or guarantee future behavior.",
+    question: "What does Mindprint analyze?",
+    answer: "Mindprint examines available, attributable professional communication and published business context. It highlights language, decision framing, stated priorities and possible collaboration patterns, with cited evidence and limitations. It does not read thoughts, diagnose a person, or guarantee future behavior.",
   },
   {
-    question: "Can I scan a LinkedIn profile with only its URL?",
-    answer: "Start with a LinkedIn personal-profile URL and confirm that it is your profile or that you have permission. Mindprint looks for publicly available professional text and websites explicitly linked to that profile. LinkedIn can restrict what is publicly accessible, so additional text may be needed.",
+    question: "How does Mindprint help with sales meetings?",
+    answer: "Use public professional evidence to prepare a relevant opening, identify the subject's stated priorities, plan thoughtful questions and avoid unsupported assumptions. These are conversation-planning hypotheses, not guaranteed predictions or private insights.",
   },
   {
-    question: "What happens if LinkedIn does not provide enough information?",
-    answer: "Mindprint displays what it actually found, even when evidence is limited. You can add your professional About section or posts to improve coverage. A thin scan cannot be upgraded to a full paid report.",
+    question: "Does Mindprint optimize LinkedIn profiles or rankings?",
+    answer: "No. Mindprint is designed for professional communication research, meeting preparation and evidence-led business intelligence. It does not promise LinkedIn profile ranking, recruiter visibility or resume optimization.",
   },
   {
-    question: "What do I get for free?",
-    answer: "The free preview shows available evidence coverage, up to two different source-backed highlights, and what remains unknown. The preview is not a full personality assessment.",
+    question: "Can I supply a LinkedIn URL?",
+    answer: "LinkedIn and other professional URLs can serve as research starting points. Public retrieval varies by platform and privacy setting. Mindprint cannot guarantee a full scrape or access restricted material; supply or authorize additional text when needed.",
   },
   {
-    question: "How much is a full Mindprint report?",
-    answer: "Mindprint offers a $49 Full Intelligence Report and a $99 Intel Edition as one-time purchases, when sufficient source material exists and checkout is enabled. Intel includes a more detailed source-attributed examination of patterns, decision signals, and evidence.",
+    question: "What if there is not enough evidence?",
+    answer: "The report identifies research gaps and limits conclusions to the material actually available. Missing evidence is not replaced with invented quotes, psychological claims or fabricated confidence.",
   },
   {
-    question: "How will the full report be delivered?",
-    answer: "Once the payment and email integrations are active, Stripe confirms the purchase and Mindprint automatically emails the complete report through Resend. The email includes a private link for viewing and printing or saving the report as a PDF.",
+    question: "Can I review examples before contacting Aetheris?",
+    answer: "Yes. The homepage displays example Mindprint dossiers and Golden Reports. Golden Report amounts are modeled exposure scenarios rather than financially verified losses.",
   },
   {
-    question: "Is Mindprint a psychological test or a hiring tool?",
-    answer: "No. Mindprint presents hypotheses about professional communication drawn from observable text. It is not a validated personality test or a medical diagnosis and must not be the sole basis for hiring, promotion, termination, credit, or other consequential decisions.",
+    question: "How do I qualify for a business engagement?",
+    answer: "The homepage offers a three-question eligibility check for companies reporting $5 million to $25 million in revenue, with active CRM, sales and marketing, and prior frustration with agencies or consultants. Contact information is requested only after all three answers are yes.",
   },
   {
-    question: "How long are reports stored?",
-    answer: "Unpaid previews are set to expire after 48 hours. Paid report links are set to expire 90 days after delivery. Automatic cleanup runs opportunistically, so stored copies may remain until cleanup occurs. The complete report is also included in the delivery email.",
+    question: "Is Mindprint a psychological test or hiring score?",
+    answer: "No. It is not a validated personality assessment, mental-health diagnosis or employee suitability verdict. Public communication evidence must not be the sole basis of consequential employment or credit decisions.",
   },
 ] as const;
 
@@ -54,53 +54,32 @@ const website = {
   publisher: { "@id": PUBLIC_ORIGIN + "/#publisher" },
 };
 const software = {
-  "@type": "WebApplication",
+  "@type": "SoftwareApplication",
   "@id": PUBLIC_ORIGIN + "/#application",
   name: PUBLIC_NAME,
   url: PUBLIC_ORIGIN + "/",
-  description: "Source-aware professional communication intelligence: scan an authorized LinkedIn profile for a free evidence-backed preview, then purchase a Full report for $49 or Intel Edition for $99 when evidence supports it.",
+  description: "Evidence-backed professional communication and business intelligence, including meeting preparation, source-linked Mindprint dossiers, and business forensics examples.",
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   provider: { "@id": PUBLIC_ORIGIN + "/#publisher" },
-  offers: {
-    "@type": "Offer",
-    name: "Free evidence-backed professional preview",
-    price: "0",
-    priceCurrency: "USD",
-    url: PUBLIC_ORIGIN + "/#try-mindprint",
-    description: "Free preview; Full is $49 and Intel is $99 when sufficient public evidence supports them.",
-  },
 };
-const intelService = {
+const intelligenceService = {
   "@type": "Service",
-  "@id": PUBLIC_ORIGIN + "/#intel-report",
-  name: "Mindprint Intel Edition",
-  description: "Full professional intelligence report plus expanded evidence-backed decision patterns and comparative source appendix.",
+  "@id": PUBLIC_ORIGIN + "/#intelligence-service",
+  name: "Mindprint and Golden Report business intelligence",
+  description: "Research-based company intelligence and professional communication preparation, with evidence limitations and engagement scope agreed before purchase.",
   provider: { "@id": PUBLIC_ORIGIN + "/#publisher" },
-  offers: { "@type": "Offer", price: "99", priceCurrency: "USD", url: PUBLIC_ORIGIN + "/#try-mindprint" },
-};
-const paidService = {
-  "@type": "Service",
-  "@id": PUBLIC_ORIGIN + "/#full-report",
-  name: "Mindprint Full Intelligence Report",
-  description: "Detailed, evidence-referenced professional intelligence report by email, when source coverage supports one.",
-  provider: { "@id": PUBLIC_ORIGIN + "/#publisher" },
-  offers: {
-    "@type": "Offer",
-    price: "49",
-    priceCurrency: "USD",
-    url: PUBLIC_ORIGIN + "/#try-mindprint",
-  },
+  areaServed: "US",
 };
 
 export const homepageStructuredData = {
   "@context": "https://schema.org",
   "@graph": [
-    publisher, website, software, paidService, intelService,
+    publisher, website, software, intelligenceService,
     {
       "@type": "WebPage",
       "@id": PUBLIC_ORIGIN + "/#webpage",
-      name: PUBLIC_NAME + " | LinkedIn Profile Intelligence",
+      name: PUBLIC_NAME + " | Business and Professional Communication Intelligence",
       url: PUBLIC_ORIGIN + "/",
       isPartOf: { "@id": PUBLIC_ORIGIN + "/#website" },
       about: { "@id": PUBLIC_ORIGIN + "/#application" },

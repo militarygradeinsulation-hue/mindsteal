@@ -3,7 +3,7 @@ import { recordReportView, unseenReportViews, preserveServerViews } from "./repo
 import { readFileSync } from "node:fs";
 import { SEED_STATE } from "./seed";
 import type { AppState, Mindprint, ReportVersion } from "./types";
-import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, type ReportShare } from "./report-share-policy";
+import { findShare, makeReportShareToken, ownerFromShareToken, publicSharePerson, addMissingShareReport, type ReportShare } from "./report-share-policy";
 import { HOMEPAGE_SHOWCASE, isPermanentHomepageReport, homepageShowcaseUrl } from "./homepage-showcase";
 
 const person = {
@@ -77,7 +77,14 @@ describe("isolated public Intel report capabilities", () => {
     expect(findShare(makeState(token, { revokedAt: new Date().toISOString() }), token)).toBeNull();
   });
   it("exports professional report data without unrelated owner or meeting details", () => {
-    const sanitized = publicSharePerson(person);
+    const sanitized = publicSharePerson({
+      ...person,
+      attachedGoldenReports: [{
+        id: "private-upload", fileName: "private.pdf", format: "pdf", version: 1,
+        uploadedAt: "2026-11-16", title: "Confidential", executiveSummary: "Private report",
+        findings: [], leaks: [], matchedMindprintIds: [person.id],
+      }],
+    });
     expect(sanitized.subject.name).toBe(person.subject.name);
     expect(sanitized.evidence.map(e => e.id)).toEqual(["ev_public"]);
     expect(sanitized.sources.map(s => s.id)).toEqual(["source_public"]);
@@ -86,8 +93,20 @@ describe("isolated public Intel report capabilities", () => {
     expect(sanitized.aboutMe).toBeUndefined();
     expect(sanitized.dossier).toBeUndefined();
     expect(sanitized.goldenReportIds).toEqual([]);
+    expect(sanitized.attachedGoldenReports).toEqual([]);
     expect(sanitized.assignee).toBeUndefined();
     expect(sanitized.tags).toEqual([]);
+  });
+  it("does not expose owner-provided documents or derived private information", () => {
+    const quote = "The company managed a private project implementation.";
+    const p = { ...person, sources: [...person.sources, { ...person.sources[0], id: "upload", type: "article" as const, text: quote, name: "Private upload", url: "https://example.org/upload", observationType: "user_provided" as const }],
+      researchGraph: { engine: "local" as const, pages: 1, facts: [{ kind: "process" as const, quote, sourceUrl: "https://example.org/upload", sourceTitle: "Private upload", basis: "source_quote" as const }] },
+      requestedResearch: [{ question: "Private owner question", searchedAt: "2026-12-09", findings: [], status: "not_found" as const }] };
+    const result = publicSharePerson(p);
+    expect(result.sources.some(s => s.id === "upload")).toBe(false);
+    expect(result.researchGraph).toBeUndefined();
+    expect(result.requestedResearch).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain(quote);
   });
   it("public route never loads app shell, workspace gate, or a report assistant", () => {
     const route = readFileSync(new URL("../../routes/shared-intel.$token.tsx", import.meta.url), "utf8");
@@ -100,5 +119,29 @@ describe("isolated public Intel report capabilities", () => {
     expect(route).not.toContain("Ask This Report");
     expect(document).toContain('!shared && <ReportAssistant');
     expect(document).toContain("Share Intel Report Only");
+  });
+});
+
+describe("targeted Intel report sharing", () => {
+  it("uses the saved cloud report without needing any browser snapshot", () => {
+    const state = makeState(makeReportShareToken("owner"));
+    expect(addMissingShareReport(state, "owner", intel.id)).toBe(state);
+  });
+  it("adds only a missing report and matching profile while preserving unrelated state and existing links", () => {
+    const state = makeState(makeReportShareToken("owner"));
+    const nextPerson = { ...person, id: "person_2" };
+    const nextReport = { ...intel, id: "report_2", mindprintId: nextPerson.id };
+    const next = addMissingShareReport(state, "owner", nextReport.id, { owner: "owner", person: nextPerson, report: nextReport });
+    expect(next.reports).toEqual([intel, nextReport]);
+    expect(next.mindprints).toEqual([person, nextPerson]);
+    expect(next.shares).toBe(state.shares);
+    expect(state.reports).toHaveLength(1);
+  });
+  it("rejects cross-owner snapshots, mismatched profiles and non-Intel reports", () => {
+    const state = { ...makeState(makeReportShareToken("owner")), reports: [] };
+    const snapshot = { owner: "other", person, report: intel };
+    expect(() => addMissingShareReport(state, "owner", intel.id, snapshot)).toThrow();
+    expect(() => addMissingShareReport(state, "owner", intel.id, { ...snapshot, owner: "owner", person: { ...person, id: "other" } })).toThrow();
+    expect(() => addMissingShareReport(state, "owner", intel.id, { ...snapshot, owner: "owner", report: { ...intel, format: "quick" } })).toThrow();
   });
 });

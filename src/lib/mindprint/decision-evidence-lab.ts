@@ -218,8 +218,7 @@ export function buildDecisionLab(mp: Mindprint, model: Model): DecisionLab {
   const book = buildForensicCasebook(mp, model);
   const challenges: ObservationChallenge[] = CHALLENGE_DEFS.map(h => {
     const matching = book.matrix.filter(e => {
-      const source = mp.evidence.find(x => x.id === e.id);
-      return !!source && h.signals.some(s => source.signals.includes(s));
+      return h.signals.some(s => e.signals.includes(s));
     });
     return {
       id: h.id, statement: h.statement, explanation: h.explanation,

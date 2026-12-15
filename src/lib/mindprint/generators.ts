@@ -1,8 +1,10 @@
+import { executiveBrief } from "./profile-outputs";
 // Deterministic generators for strategy, messaging, simulation and briefs.
 // Each is a placeholder for an AI service and returns evidence references.
 import type { EvidenceRecord, Goal, Mindprint } from "./types";
 import type { Claim, Model } from "./model";
 import { splitSentences } from "./extract";
+import { contextualFindings, rankContext, explorationQuestion, contextTerms } from "./adaptive-context";
 
 const lean = (m: Model, key: string) => m.spectrum.find((s) => s.key === key)?.position ?? 50;
 const topProof = (m: Model, n = 3) => m.proof.filter((p) => p.strength > 0).slice(0, n).map((p) => p.label);
@@ -24,6 +26,7 @@ export function goalStrategy(goal: Goal, m: Model, mp: Mindprint): StrategyItem[
   const data = lean(m, "mode") > 55;
   const risk = m.decisionTraits.find((d) => d.label === "Risk posture");
   const pri = m.priorities[0];
+  const prep = goal === "Prepare for Meeting" ? meetingBrief(m,mp,"") : null;
   const base: Record<Goal, StrategyItem[]> = {
     Sell: [
       { title: "Meeting opening", items: [data ? `Open with one quantified result relevant to ${topic(m)}.` : `Open with the customer problem in a short story, then the result.`, concise ? "State the purpose and time box in the first 30 seconds." : "Give context before the ask."], claim: m.spectrum[3].claim },
@@ -58,8 +61,8 @@ export function goalStrategy(goal: Goal, m: Model, mp: Mindprint): StrategyItem[
       { title: "Examples to prepare", items: ["A measurable result you owned end to end.", "A failure and what you changed.", "A time you simplified a complex system or process."] },
     ],
     "Prepare for Meeting": [
-      { title: "Briefing sheet", items: meetingBrief(m, mp, "").read.slice(0, 3) },
-      { title: "Lead with", items: meetingBrief(m, mp, "").leadWith },
+      { title: "Briefing sheet", items: prep?.read.slice(0, 3) ?? [] },
+      { title: "Lead with", items: prep?.leadWith ?? [] },
     ],
     Understand: [
       { title: "What stands out", items: m.synthesis.slice(0, 3) },
@@ -76,16 +79,14 @@ export function whyEngine(m: Model, mp: Mindprint, aboutMe: string) {
   const whyThem: WhyClaim[] = m.priorities.slice(0, 3).map((p) => ({ text: `${mp.subject.name} repeatedly signals ${p.label.toLowerCase()} (${p.confidence.label}).`, evidence: p.evidence.slice(0, 3) }));
   const overlaps = m.attention.terms.filter((t) => aboutWords.has(t.term));
   const whyMe: WhyClaim[] = [];
-  if (!aboutMe.trim()) whyMe.push({ text: "Add your About Me / Company context in Settings to generate two-sided fit.", evidence: [] });
   for (const o of overlaps.slice(0, 3)) whyMe.push({ text: `Your context mentions "${o.term}", a recurring theme in their content (${o.count} mentions).`, evidence: mp.evidence.filter((e) => e.rawExcerpt.toLowerCase().includes(o.term)).slice(0, 3) });
   if (/\d/.test(aboutMe) && lean(m, "mode") > 55) whyMe.push({ text: "Your context includes quantified results, which matches their evidence-first framing.", evidence: m.spectrum[3].claim.evidence.slice(0, 3) });
   if (/pilot/i.test(aboutMe) && m.proof.find((p) => p.key === "proof.pilot")?.strength) whyMe.push({ text: "You reference a pilot; they publicly favor pilots before scaling.", evidence: m.proof.find((p) => p.key === "proof.pilot")!.claim.evidence.slice(0, 3) });
   if (/api|integrat/i.test(aboutMe) && m.thinking.find((t) => t.key === "think.systems")?.strength) whyMe.push({ text: "Your integration story maps to their systems and implementation concerns.", evidence: m.thinking.find((t) => t.key === "think.systems")!.claim.evidence.slice(0, 3) });
-  if (aboutMe.trim() && whyMe.length === 0) whyMe.push({ text: "No clear overlap found between your context and their observable priorities. Consider sharpening your context.", evidence: [] });
   const whyNow: WhyClaim[] = m.timing.map((t) => ({ text: `${t.label}: ${t.statement}`, evidence: t.evidence.slice(0, 3) }));
-  const recent = mp.evidence.filter((e) => e.recencyWeight > 0.9);
+  // Only dated content (posts, meetings) shows current focus. Web pages carry capture dates.
+  const recent = mp.evidence.filter((e) => e.recencyWeight > 0.9 && /^(?:linkedin_post|x_post|meeting_transcript|meeting_notes)$/.test(e.sourceType));
   if (recent.length) whyNow.push({ text: `${recent.length} signals from the last ~8 weeks — their current focus is visible.`, evidence: recent.slice(0, 3) });
-  if (!whyNow.length) whyNow.push({ text: "No observable timing signal. Don't manufacture urgency.", evidence: [] });
   return { whyThem, whyMe, whyNow };
 }
 
@@ -166,30 +167,7 @@ export function predictQuestions(m: Model): PredictedQuestion[] {
 }
 
 export function meetingBrief(m: Model, mp: Mindprint, aboutMe: string) {
-  const concise = lean(m, "length") < 50, data = lean(m, "mode") > 55, concrete = lean(m, "level") > 55;
-  const questions = predictQuestions(m);
-  return {
-    read: [
-      `${mp.subject.name} (${mp.subject.role}, ${mp.subject.company}).`,
-      m.synthesis[0] ?? "", m.synthesis[2] ?? "",
-      `Overall model confidence: ${m.overall.label} (${m.overall.score}) from ${m.evidenceCount} signals.`,
-    ].filter(Boolean),
-    do: [concise ? "Keep it short and structured." : "Provide full context.", data ? "Anchor every claim in a number." : "Use a concrete customer story.", "Name owners and dates for next steps."],
-    dont: m.friction.slice(0, 3).map((f) => `Avoid ${f.label.toLowerCase()}.`),
-    leadWith: [data ? "One quantified outcome from a comparable customer." : "The shared problem, told as a short story.", concrete ? "Specific mechanics, not vision." : "The bigger picture, then the mechanics."],
-    avoid: m.friction.map((f) => f.label),
-    likelyQuestions: questions.slice(0, 5).map((q) => q.question),
-    proof: topProof(m, 3),
-    askThem: [
-      `What would make ${m.priorities[0]?.label.toLowerCase() ?? "this initiative"} a clear win in six months?`,
-      "What has gotten in the way of similar initiatives before?",
-      "Who else needs to be comfortable before this moves forward?",
-    ],
-    opening: m.timing[0] ? `Acknowledge the ${m.timing[0].label.toLowerCase()} and connect it to a specific priority.` : `Open with their recurring theme: ${topic(m)}.`,
-    objections: [leansRiskManaged(m) ? "Implementation risk" : "Strategic priority", "Ownership and accountability", data ? "ROI evidence quality" : "Team alignment"],
-    nextStep: m.proof.find((p) => p.key === "proof.pilot")?.strength ? "Scoped pilot with a pre-agreed success metric and named owners." : "Follow-up working session with the people who would use it.",
-    aboutMe,
-  };
+  return { ...executiveBrief(mp), aboutMe };
 }
 
 // ---- Simulator ----
@@ -230,17 +208,22 @@ export function scorecard(turns: SimTurn[], m: Model) {
     questionQuality: clamp((qs / n) * 100),
     friction: clamp(flags.length * 20),
     missedCues: flags.map((f) => ({ "no-evidence": "Claims made without evidence", "too-long": "Message length exceeded observed preference", hype: "Hype language used" }[f] ?? f)),
-    nextMove: meetingBrief(m, { subject: { name: "", role: "", company: "", headline: "" } } as Mindprint, "").nextStep,
+    nextMove: m.proof.find(p => p.key === "proof.pilot")?.strength ? "Agree on a pilot, a measure and an owner." : "Arrange a session with the people doing the work.",
   };
 }
 
 export function askMindprint(q: string, mp: Mindprint) {
-  const terms = (q.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((t) => !["what", "does", "they", "their", "about", "think", "with", "this", "that", "have", "how"].includes(t));
-  const scored = mp.evidence.map((e) => ({ e, s: terms.reduce((s, t) => s + (e.rawExcerpt.toLowerCase().includes(t) || e.normalizedSignal.toLowerCase().includes(t) || e.category.includes(t) ? 1 : 0), 0) }))
-    .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 5);
+  const terms = contextTerms(q);
+  const intent = /\b(?:decid\w*|decision|risk|why)\b/i.test(q) ? "decisions" :
+    /\b(?:communicat\w*|language|talk|writ\w*)\b/i.test(q) ? "communication" :
+    /\b(?:partner\w*|collaborat\w*|connect\w*)\b/i.test(q) ? "connections" : "understand";
+  const scored = terms.length ? rankContext(contextualFindings(mp), intent, q).slice(0, 8) : [];
   if (!scored.length) return { answer: "No observable evidence addresses this question. MINDPRINT will not speculate beyond the evidence base.", evidence: [] as EvidenceRecord[] };
-  const labels = Array.from(new Set(scored.map((x) => x.e.normalizedSignal.toLowerCase())));
-  return { answer: `Based on ${scored.length} matching evidence record(s), the observable pattern is: ${labels.slice(0, 3).join("; ")}. This is an evidence summary, not a statement of intent.`, evidence: scored.map((x) => x.e) };
+  const first = scored[0];
+  const context = first.link ? " The passage states a " + first.link.kind.replace("stated ", "") + ": " + first.link.context : "";
+  return { answer: "A relevant saved passage states: “" + first.evidence.rawExcerpt + "”." + context +
+    " Explore further: " + explorationQuestion(first, intent) + " The cited material does not establish private intent.",
+    evidence: scored.map(x => x.evidence) };
 }
 
 export function bridgeStrategy(a: { mp: Mindprint; m: Model }, b: { mp: Mindprint; m: Model }): string[] {

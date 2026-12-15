@@ -1,4 +1,9 @@
 # MINDPRINT roadmap
+- [x] Short-topic research: accept nonempty topics and isolate appendix failures; 94 regression tests passed and unlocked saved-profile controls checked. Photo finding stale: current provider retains configured Firecrawl with Perplexity.
+- [x] Set up all six branded authentication email templates; compilation passes. Delivery activation remains pending verification/publication.
+- [x] Enable Microsoft and Apple and add sign-in buttons; preserve the access-code gate. Desktop/mobile rendering checked; real provider account completion unverified.
+- [x] Configure managed app-email support for businessforensics.tech; retain API-key-protected previews and no generic send endpoint.
+- [ ] Email delivery activation: waiting for businessforensics.tech DNS verification; monitor More → Emails.
 - [x] New request: denser anonymous anatomical brain, existing heatmap/core rendering, responsive density/pixel cap and WebGL fallback; 55 tests and desktop/mobile interactions/screenshots; no publish
 - [x] New request: checkout moved after brain/examples/public scan; cleaned choices and form, prices/checkout unchanged; desktop/mobile selection and screenshots checked
 - [x] Featured examples: four real loaded faces and fallback verified; public Quick/Full/Intel back-home link added; unlimited-access policy tests passed

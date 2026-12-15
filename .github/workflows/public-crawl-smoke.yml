@@ -1,0 +1,30 @@
+# Ported from #96. Run by hand (Actions → Live crawler smoke probe → Run workflow)
+# to check that GitHub runners can reach the public reader and the live sites.
+# It never fails the build and never requests a real person's profile.
+name: Live crawler smoke probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify network-level scrape fallbacks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request
+          targets = {
+            "mindprint_site": "https://forensicai.technology/",
+            "aetheris_site": "https://businessforensics.tech/",
+            "jina_reader": "https://r.jina.ai/https://example.com/",
+          }
+          for label, url in targets.items():
+            req = urllib.request.Request(url, headers={"User-Agent": "MindprintSmoke/1.0", "Accept": "text/plain,text/html"})
+            try:
+              with urllib.request.urlopen(req, timeout=18) as r:
+                data = r.read(60000)
+                print(label, "status", r.status, "bytes", len(data), "type", r.headers.get("Content-Type", ""))
+            except Exception as e:
+              print(label, "error", type(e).__name__, str(e)[:150])
+          PY

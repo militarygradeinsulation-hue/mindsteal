@@ -1,0 +1,53 @@
+name: Mindprint research add-on checks
+on:
+  push:
+    paths:
+      - "src/lib/mindprint/scrapegraph-**"
+      - "src/lib/mindprint/research-cache.server**"
+      - "src/lib/mindprint/autofill.functions.ts"
+      - "src/lib/mindprint/autofill-result-merge.ts"
+      - "src/lib/mindprint/autofill-result-merge.test.ts"
+      - "src/lib/mindprint/research-footprint.ts"
+      - "src/lib/mindprint/research-footprint.test.ts"
+      - "src/lib/mindprint/alex-h-report-baseline.test.ts"
+      - "src/components/mp/research-footprint-panel.tsx"
+      - "src/lib/mindprint/aetheris-crawl*"
+      - "src/lib/mindprint/aetheris-internal-reader*"
+      - "src/lib/mindprint/public-research-provider*"
+      - "src/lib/mindprint/scanner-provider-health*"
+      - "src/routes/_app.integrations.tsx"
+      - "src/lib/mindprint/model.ts"
+      - "src/lib/mindprint/model-search-preview.test.ts"
+      - "src/lib/mindprint/source-refresh.ts"
+      - "src/lib/mindprint/scan-evidence-bridge.ts"
+      - "src/lib/mindprint/scan-evidence-bridge.test.ts"
+      - "src/lib/mindprint/professional-source-search.server.ts"
+      - "src/lib/mindprint/professional-source-search.test.ts"
+      - "src/lib/mindprint/public-research-notices.ts"
+      - "tests/scan-runtime-reliability.test.ts"
+      - "src/lib/mindprint/source-refresh.test.ts"
+      - "src/lib/mindprint/report-research-readiness.ts"
+      - "src/lib/mindprint/report-research-readiness.test.ts"
+      - "src/lib/mindprint/research-source-provenance.ts"
+      - "src/lib/mindprint/research-attribution.ts"
+      - "src/lib/mindprint/research-attribution.test.ts"
+      - "src/routes/_app.scan.tsx"
+      - "src/routes/_app.mindprints.$id.tsx"
+      - "src/lib/mindprint/types.ts"
+      - "src/components/mp/research-graph-panel.tsx"
+      - "tests/scrapegraph-integration.test.ts"
+      - "tools/scrapegraphai_worker.py"
+      - ".github/workflows/mindprint-research-addon.yml"
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Test additive evidence graph and cache
+        run: bunx vitest run src/lib/mindprint/scrapegraph-evidence.test.ts src/lib/mindprint/research-cache.server.test.ts tests/mindprint-queued-url-load.test.ts tests/scrapegraph-integration.test.ts src/lib/mindprint/source-refresh.test.ts src/lib/mindprint/report-research-readiness.test.ts src/lib/mindprint/research-attribution.test.ts src/lib/mindprint/model-search-preview.test.ts src/lib/mindprint/aetheris-crawl.test.ts src/lib/mindprint/aetheris-internal-reader.test.ts src/lib/mindprint/public-research-provider.test.ts src/lib/mindprint/scanner-provider-health.test.ts src/lib/mindprint/professional-source-search.test.ts src/lib/mindprint/scan-evidence-bridge.test.ts src/lib/mindprint/autofill-result-merge.test.ts src/lib/mindprint/research-footprint.test.ts src/lib/mindprint/alex-h-report-baseline.test.ts tests/scan-runtime-reliability.test.ts
+      - name: Verify production build
+        run: bun run build

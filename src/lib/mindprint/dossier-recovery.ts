@@ -2,6 +2,7 @@ import type { Mindprint, SourceType } from "./types";
 import { factualDossier } from "./professional-facts";
 import { mergeDossierBackground } from "./dossier-merge";
 import { linkedInProfileSlug } from "./public-source-discovery";
+import { isIdentityBoundSource, isStructuredProfessionalRecord } from "./facts-only";
 
 const BIOGRAPHICAL_SOURCES = new Set<SourceType>([
   "linkedin_connector", "linkedin_manual", "profile_export",
@@ -16,7 +17,7 @@ export function withRecoveredProfessionalFacts(mp: Mindprint): Mindprint {
   const target = linkedInProfileSlug(mp.subject?.linkedinUrl ?? "");
   if (!target) return mp;
   const docs = (Array.isArray(mp.sources) ? mp.sources : []).flatMap(source => {
-    if (!source || !BIOGRAPHICAL_SOURCES.has(source.type) || source.observationType === "inferred" ||
+    if (!source || (!BIOGRAPHICAL_SOURCES.has(source.type) && !isStructuredProfessionalRecord(source)) || !isIdentityBoundSource(source, mp) ||
         typeof source.text !== "string" || !source.text.trim() || typeof source.url !== "string") return [];
     const sourceProfile = linkedInProfileSlug(source.url);
     // A general article can mention other people's education. Literal recovery

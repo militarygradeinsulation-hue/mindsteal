@@ -7,10 +7,10 @@ import { PUBLIC_ORIGIN, PUBLIC_NAME, mindprintFAQ, faqStructuredData, jsonLd } f
 export const Route = createFileRoute("/how-it-works")({
   head: () => ({
     meta: [
-      { title: "How Mindprint Works | LinkedIn Scan, Free Preview & $20 Report" },
-      { name: "description", content: "How Mindprint Software by Aetheris scans public professional material, explains its evidence, and delivers an optional $49 Full intelligence report by email." },
+      { title: "How Mindprint Works | Professional Research & Meeting Preparation" },
+      { name: "description", content: "How Mindprint examines professional communication evidence, identifies research gaps, and helps prepare better sales conversations and business decisions." },
       { property: "og:title", content: "How Mindprint Works | Mindprint Software by Aetheris" },
-      { property: "og:description", content: "Evidence-backed LinkedIn profile previews, source limitations, $49 Full reports and private email delivery." },
+      { property: "og:description", content: "Evidence-backed professional communication research, cited Mindprint examples and practical meeting preparation." },
       { property: "og:url", content: PUBLIC_ORIGIN + "/how-it-works" },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary" },
@@ -26,22 +26,22 @@ function HowItWorks() {
     <div className="min-h-screen bg-black text-white">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--accent-border)] px-5 py-5 md:px-12">
         <Logo />
-        <Link to="/" className="ms-action ms-action-primary px-5">Scan a LinkedIn profile <ArrowRight size={15} /></Link>
+        <Link to="/" className="ms-action ms-action-primary px-5">View Mindprint examples <ArrowRight size={15} /></Link>
       </header>
       <main className="mx-auto max-w-5xl px-5 py-12 md:px-10 md:py-20">
         <div className="ms-stencil-label">MINDPRINT / HOW IT WORKS</div>
         <h1 className="ms-stencil-heading mt-5 max-w-4xl text-[clamp(34px,5vw,60px)]">From a professional profile to evidence-backed insights</h1>
         <p className="mt-6 max-w-3xl text-base leading-8 text-fg-muted">
           {PUBLIC_NAME} examines attributable professional language, not private thoughts.
-          It starts with a free LinkedIn URL scan, shows the evidence available, and only
-          offers the $49 Full report when the record supports deeper analysis.
+          Review real source-backed Mindprint and Golden Report examples, see what the evidence supports,
+          and use observed communication patterns to prepare better conversations. A public profile is a starting point, not proof of full access.
         </p>
         <section aria-label="The four steps" className="mt-12 grid gap-px border border-[color:var(--accent-border)] bg-[color:var(--accent-border)] sm:grid-cols-2">
           {[
-            ["01", "Enter your URL", "Use your own LinkedIn URL or a profile you have permission to analyze. No login required for the public preview."],
-            ["02", "Review the evidence", "Mindprint checks attributable public text, shows genuinely different examples, and reports missing coverage."],
-            ["03", "Unlock when supported", "When enough professional text exists, the complete report is available for a one-time $49 Full report purchase."],
-            ["04", "Receive your report", "With payment and email integrations active, verified payment triggers an automatic full-report email and a private printable link."],
+            ["01", "Start with attributable sources", "Look at available professional posts, biographies, interviews, company material and other public evidence. A URL does not guarantee access to restricted pages."],
+            ["02", "Separate facts from hypotheses", "See cited excerpts, uncertainties and missing information. Mindprint describes observed communication and decision framing without claiming to know private motives."],
+            ["03", "Prepare a better conversation", "Use documented priorities and communication signals to draft meeting questions, anticipate areas to verify and focus on the business problem first."],
+            ["04", "Compare with business intelligence", "Explore Golden Reports for operating friction, conversion pathways and competitor context. Financial scenarios need the company's own records before they can be confirmed."],
           ].map(([number, title, detail]) => (
             <div key={number} className="bg-black p-6">
               <span className="ms-stencil-index">{number} / PROCESS</span>
@@ -77,7 +77,7 @@ function HowItWorks() {
             </div>
           </div>
         </section>
-        <Link to="/" className="ms-action ms-action-primary mt-10 inline-flex px-6">Create my free preview <ArrowRight size={16}/></Link>
+        <Link to="/" className="ms-action ms-action-primary mt-10 inline-flex px-6">See Mindprint and Golden Report examples <ArrowRight size={16}/></Link>
       </main>
       <footer className="mx-auto max-w-5xl border-t border-[color:var(--accent-border)] px-5 py-7 font-mono text-[10px] text-fg-muted">{COPYRIGHT_TEXT}</footer>
     </div>

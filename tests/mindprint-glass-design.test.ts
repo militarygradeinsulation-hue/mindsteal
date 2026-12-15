@@ -12,7 +12,10 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
   const shared = source("src/routes/shared-intel.$token.tsx");
   const report = source("src/routes/reports.$id.tsx");
   const brain = source("src/components/mp/homepage-brain.tsx");
-  const scoped = css.slice(css.indexOf("/* MINDPRINT homepage-only graphite glass"));
+  const start = css.indexOf("/* MINDPRINT homepage-only graphite glass");
+  const end = css.indexOf("/* Screen surfaces share the warm profile light");
+  const scoped = css.slice(start, end);
+  const workspace = css.slice(end);
 
   it("uses graphite glass and floating panels only in the homepage scope", () => {
     expect(scoped).toContain(".mp-glass-site {");
@@ -41,6 +44,14 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(scoped).not.toContain(".ms-app-header {");
   });
 
+  it("isolates the updated workspace theme from the report and public typography", () => {
+    expect(workspace).toContain(".mp-shell {");
+    expect(workspace).not.toMatch(/(?:^|\n)\s*:root\s*\{/);
+    expect(workspace).not.toMatch(/(?:^|\n)\s*body\s*\{/);
+    expect(workspace).not.toContain("--font-sans:");
+    expect(workspace).not.toContain(".mp-shell .company-ledger");
+    expect(workspace).toContain(".ms-report *");
+  });
   it("retains the original colors in workspace navigation and report readers", () => {
     expect(shell).toContain("border-white/70 bg-black");
     expect(shared).toContain("bg-[#16100c]");
@@ -55,21 +66,55 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(scoped).toContain(":focus-visible");
   });
 
-  it("removes brown homepage backgrounds without changing the offer CTAs", () => {
+  it("keeps the premium homepage and directs all offer CTAs to the qualification rules", () => {
     expect(home).toContain("mp-glass-site");
-    expect(home).toContain("mp-glass-hero");
-    expect(home).toContain("mp-glass-headline");
+    expect(home).toContain("mp-proof-hero");
+    expect(home).toContain("mp-proof-hero-media");
+    expect(home).toContain("<LiquidMetalButton");
     expect(home).toContain("mp-glass-card");
-    expect(home).toContain('href="#try-mindprint"');
-    expect(home).toContain('href="#public-examples-heading"');
+    expect(home).toContain('href="#qualification-rules-heading"');
+    expect(home).toContain("<QualificationCheck />");
+    expect(home).not.toContain("<PublicScanFunnel />");
     expect(home).not.toMatch(/#130e0b|#16100c|#0b0a09|#553b2c|#63422d|#8b5026/i);
   });
 
-  it("keeps the interactive brain, four real featured portraits, and scan", () => {
+  it("preserves the original hero video and live proof-led homepage sections", () => {
+    const image = readFileSync(new URL("../public/mindprint-proof-hero.webp", import.meta.url));
+    expect(image.byteLength).toBeGreaterThan(10000);
+    expect(image.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(image.toString("ascii", 8, 12)).toBe("WEBP");
+    expect(home).toContain('src="/mindprint-proof-hero.webp"');
+    const video = readFileSync(new URL("../public/mindprint-proof-hero.mp4", import.meta.url));
+    expect(video.byteLength).toBe(1385569);
+    expect(video.toString("ascii", 4, 8)).toBe("ftyp");
+    expect(home).toContain('src="/mindprint-proof-hero.mp4"');
+    expect(home).toContain('poster="/mindprint-proof-hero.webp"');
+    expect(home).toContain("autoPlay");
+    expect(home).toContain("muted");
+    expect(home).toContain("loop");
+    expect(home).toContain("playsInline");
+    expect(home).toContain('preload="auto"');
+    expect(home).toContain("video.loop = true");
+    expect(home).toContain('document.addEventListener("visibilitychange", resumeWhenVisible)');
+    expect(home).toContain("setAllowHeroMotion(!reduceMotion && !saveData)");
+    expect(home).toContain("onError={() => setHeroVideoFailed(true)}");
+    const heroPosition = home.indexOf('aria-labelledby="mindprint-cta-heading"');
+    expect(home).toContain('id="mindprint-cta-heading"');
+    const brainPosition = home.indexOf("<HomepageBrain />");
+    const examplesPosition = home.indexOf('aria-labelledby="public-examples-heading"');
+    const qualificationPosition = home.indexOf('id="qualification-rules-heading"');
+    expect(heroPosition).toBeGreaterThan(-1);
+    expect(qualificationPosition).toBeGreaterThan(heroPosition);
+    expect(brainPosition).toBeGreaterThan(heroPosition);
+    expect(examplesPosition).toBeGreaterThan(brainPosition);
+    expect(home).toContain("goldenReportExamples.map(");
+  });
+
+  it("keeps the interactive brain, four featured portraits, and qualification test", () => {
     expect(home).toContain("<HomepageBrain />");
     expect(home).toContain("featuredReports.map(");
     expect(home).toContain("<img src={images[imageIndex]}");
-    expect(home).toContain("<PublicScanFunnel />");
+    expect(home).toContain("<QualificationCheck />");
     expect(brain).toContain('visualStyle="bw-stencil"');
   });
 

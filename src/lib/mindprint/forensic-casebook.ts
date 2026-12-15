@@ -11,6 +11,8 @@
  */
 import type { EvidenceRecord, Mindprint, SourceDocument } from "./types";
 import type { Model } from "./model";
+import { withRecoveredEvidence } from "./extract";
+import { isIdentityBoundSource, isSubstantivePassage, normalizedText, professionalPassageLabel } from "./facts-only";
 
 export type EvidenceFit = "distinct" | "shared" | "unrelated";
 export type ForensicSource = {
@@ -26,6 +28,7 @@ export type ForensicHypothesis = {
 export type ForensicMatrixRow = {
   id: string; sourceId: string; date: string; source: string; excerpt: string;
   outlet: string; fits: Record<string, EvidenceFit>; specificTo: string | null;
+  context: string; signals: string[]; url?: string;
 };
 export type ForensicTimelineEvent = {
   id: string; date: string; type: "source" | "snapshot"; title: string;
@@ -103,9 +106,30 @@ function realEvidence(mp: Mindprint): EvidenceRecord[] {
     return true;
   });
 }
+/** Describe the material, not an unobserved personality trait. */
+function evidenceContext(e: EvidenceRecord): string | null {
+  const topic = professionalPassageLabel(e.rawExcerpt);
+  if (topic) return topic;
+  const labels: Record<string, string> = {
+    communication: "Communication sample", decision: "Decision context", trust: "Credibility references",
+    risk: "Risk context", leadership: "Leadership context", priorities: "Professional priorities",
+    execution: "Work and delivery", "strategic thinking": "Strategy and reasoning",
+    "relationship style": "Collaboration context", language: "Language sample", attention: "Professional topics",
+    learning: "Professional learning", "change orientation": "Change and innovation",
+  };
+  return e.signals.some(k => /^(?:comm|decision|trust|risk|lead|exec|think|lang|change|proof|fact)\./.test(k)) ? labels[e.category] || null : null;
+}
+
 export function buildForensicCasebook(mp: Mindprint, model: Model): ForensicCasebook {
-  const validEvidence = realEvidence(mp);
+  const rawEvidence = realEvidence(mp);
   const bySource = new Map(mp.sources.map(s => [s.id, s]));
+  const recovered = withRecoveredEvidence(mp).evidence;
+  const validEvidence = recovered.filter(e => {
+    const source = bySource.get(e.sourceId);
+    return !!source && isIdentityBoundSource(source, mp) && isSubstantivePassage(e.rawExcerpt) && normalizedText(source.text).includes(normalizedText(e.rawExcerpt));
+  });
+  // Preserve diagnostic counts for valid mirrored copies without letting them inflate findings.
+  const validRaw = rawEvidence.filter(e => { const src = bySource.get(e.sourceId); return !!src && isIdentityBoundSource(src, mp) && isSubstantivePassage(e.rawExcerpt) && normalizedText(src.text).includes(normalizedText(e.rawExcerpt)); });
   const sourceEvidence = new Map<string, EvidenceRecord[]>();
   for (const e of validEvidence) sourceEvidence.set(e.sourceId, [...(sourceEvidence.get(e.sourceId) ?? []), e]);
 
@@ -125,7 +149,7 @@ export function buildForensicCasebook(mp: Mindprint, model: Model): ForensicCase
   });
   const normalized = new Map<string, string>();
   let duplicateExcerpts = 0;
-  for (const e of validEvidence) {
+  for (const e of validRaw) {
     const fingerprint = evidenceFingerprint(e.rawExcerpt);
     if (!fingerprint) continue;
     if (normalized.has(fingerprint)) duplicateExcerpts++;
@@ -138,18 +162,21 @@ export function buildForensicCasebook(mp: Mindprint, model: Model): ForensicCase
     const key = evidenceFingerprint(e.rawExcerpt);
     if (key && !unique.has(key)) unique.set(key, e);
   }
-  const evidence = [...unique.values()].slice(0, 90);
-  const matrix: ForensicMatrixRow[] = evidence.map(e => {
+  const evidence = [...unique.values()];
+  const matrix: ForensicMatrixRow[] = evidence.flatMap(e => {
     const matched = HYPOTHESES.filter(h => h.signals.some(s => e.signals.includes(s as string))).map(h => h.id);
     const fits: Record<string, EvidenceFit> = {};
     for (const h of HYPOTHESES) fits[h.id] =
       !matched.includes(h.id) ? "unrelated" : matched.length === 1 ? "distinct" : "shared";
-    return {
-      id: e.id, sourceId: e.sourceId, date: publishedDate(e.date) || "Date unknown",
-      source: e.sourceName, excerpt: e.rawExcerpt.slice(0, 420),
-      outlet: bySource.has(e.sourceId) ? originOf(bySource.get(e.sourceId)!) : "unlinked",
+    const context = evidenceContext(e) || HYPOTHESES.find(h => matched.includes(h.id))?.label;
+    if (!context) return [];
+    const source = bySource.get(e.sourceId)!;
+    return [{
+      id: e.id, sourceId: e.sourceId, date: publishedDate(source.date) || "",
+      source: source.name, excerpt: e.rawExcerpt,
+      outlet: originOf(source), url: safeUrl(source.url), context, signals: e.signals,
       fits, specificTo: matched.length === 1 ? matched[0] : null,
-    };
+    }];
   });
   const hypotheses: ForensicHypothesis[] = HYPOTHESES.map(h => {
     const matches = matrix.filter(row => row.fits[h.id] !== "unrelated");
@@ -177,7 +204,7 @@ export function buildForensicCasebook(mp: Mindprint, model: Model): ForensicCase
   ].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)).slice(0, 24);
   const attributedOutlets = new Set(sources.filter(s =>
     s.url && s.verification === "observed" && s.textLength).map(s => s.origin)).size;
-  const missingEvidenceSources = validEvidence.filter(e => !bySource.has(e.sourceId)).length;
+  const missingEvidenceSources = rawEvidence.filter(e => !bySource.has(e.sourceId)).length;
   const flags: string[] = [];
   if (!validEvidence.length) flags.push("No usable text-based observations. Do not generate a psychological profile from a name or URL.");
   if (attributedOutlets < 2) flags.push("Fewer than two attributable publication outlets. Cross-source corroboration is limited.");
@@ -198,7 +225,7 @@ export function buildForensicCasebook(mp: Mindprint, model: Model): ForensicCase
     sources, hypotheses, matrix, timeline,
     audit: {
       totalSources: sources.length, usableSources: sources.filter(s => s.textLength > 0).length,
-      usableEvidence: validEvidence.length, uniqueExcerpts: unique.size, duplicateExcerpts,
+      usableEvidence: validEvidence.length + duplicateExcerpts, uniqueExcerpts: unique.size, duplicateExcerpts,
       attributedOutlets, missingEvidenceSources,
     }, flags, nextQuestions,
     methodologicalNote: "ACH-inspired consistency review. Ratings show whether an excerpt is compatible with an explanation and whether it distinguishes that explanation from others. This is not a validated psychological instrument, calibrated likelihood, proof of causation, or evidence of concealed private motives. Competing explanations may coexist.",

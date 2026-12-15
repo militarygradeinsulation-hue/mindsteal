@@ -1,0 +1,423 @@
+.mp-tool-launch,
+.mp-tools-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  border-radius: 8px;
+  border: 1px solid #946448;
+  background: linear-gradient(115deg, #432c21, #241e1d);
+  color: #ffdbb8;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.mp-resume-launch {
+  border-color: #46637b;
+  background: linear-gradient(115deg, #1b3547, #131e2d);
+  color: #b7e1ff;
+}
+.mp-tool-launch svg,
+.mp-tools-close {
+  flex: none;
+}
+.mp-tools-shade {
+  position: fixed;
+  inset: 0;
+  background: #020711c9;
+  backdrop-filter: blur(5px);
+  z-index: 150;
+}
+.mp-tools-dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 151;
+  display: flex;
+  flex-direction: column;
+  width: min(940px, 96vw);
+  max-height: 93dvh;
+  background: #0b111b;
+  color: #ebf2fb;
+  border: 1px solid #344455;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 32px 95px #0009;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.mp-tools-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 19px 25px;
+  background:
+    radial-gradient(ellipse at 0% 0%, #5c3727, transparent 65%),
+    linear-gradient(115deg, #231e20, #122c40);
+  border-bottom: 1px solid #364656;
+  gap: 12px;
+}
+.mp-tools-dialog h2 {
+  font-size: clamp(21px, 3vw, 30px);
+  font-weight: 650;
+  line-height: 1.2;
+  margin: 3px 0;
+}
+.mp-tools-dialog header p,
+.mp-tools-dialog aside,
+.mp-tools-dialog .mp-tools-row span {
+  color: #c0cfe0;
+  font-size: 13px;
+}
+.mp-tools-label {
+  color: #ffc08f;
+  font-size: 11px;
+  letter-spacing: 1.35px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+.mp-tools-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 21px 25px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.mp-tools-dialog button {
+  background: #121f2e;
+  border-color: #324760;
+  color: #d7ecff;
+}
+.mp-tools-dialog button[aria-pressed="true"],
+.mp-tools-dialog button:hover:not(:disabled),
+.mp-tool-launch:hover {
+  background: #3a2921;
+  border-color: #c98757;
+  color: #ffdec6;
+}
+.mp-tools-dialog button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mp-tools-dialog :focus-visible,
+.mp-tool-launch:focus-visible {
+  outline: 2px solid #8acaf9;
+  outline-offset: 2px;
+}
+.mp-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.mp-tools-row input,
+.mp-tools-row textarea {
+  flex: 1 1 150px;
+  min-width: 0;
+  padding: 9px;
+  background: #121d2a;
+  color: #edf5fc;
+  border: 1px solid #364d68;
+  border-radius: 8px;
+}
+.mp-tools-row input::placeholder {
+  color: #a8b8c9;
+}
+.mp-cue-grid,
+.mp-resume-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 32%);
+  gap: 17px;
+  align-items: start;
+}
+.mp-cue {
+  padding: clamp(14px, 2.6vw, 28px);
+  background: linear-gradient(135deg, #1c3042, #111a26 60%, #201b1e);
+  border: 1px solid #374f63;
+  border-radius: 13px;
+}
+.mp-cue h3 {
+  font-size: clamp(21px, 2.25vw, 30px);
+  line-height: 1.28;
+  margin: 9px 0 24px;
+  letter-spacing: -0.02em;
+  font-weight: 550;
+}
+.mp-cue > p {
+  font-size: 17px;
+  color: #cbe8ff;
+  margin: 6px 0 22px;
+}
+.mp-cue-grid nav {
+  display: grid;
+  gap: 6px;
+}
+.mp-cue-grid nav button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.mp-cue-grid nav span {
+  font: 12px monospace;
+  color: #90d2ff;
+}
+.mp-tools-dialog summary,
+.mp-ref a {
+  color: #91d4ff;
+  cursor: pointer;
+}
+.mp-tools-dialog details,
+.mp-tools-dialog aside > p {
+  margin-top: 16px;
+}
+.mp-ref {
+  padding: 9px 0;
+  font-size: 13px;
+  border-top: 1px solid #38465c;
+  margin-top: 7px;
+}
+.mp-paper {
+  background: #fafbfe;
+  color: #192634;
+  display: block;
+  width: 100%;
+  min-height: 49dvh;
+  resize: vertical;
+  border-radius: 6px;
+  padding: 22px;
+  white-space: pre-wrap;
+  font:
+    15px/1.5 Arial,
+    sans-serif;
+}
+.mp-paper h3 {
+  font-weight: 700;
+  color: #1a4967;
+  border-bottom: 1px solid #a6bdcc;
+}
+.mp-resume-grid ul {
+  list-style: disc;
+  padding-left: 17px;
+  margin-top: 12px;
+}
+.mp-resume-grid li {
+  margin-bottom: 7px;
+}
+@media (max-width: 680px) {
+  .mp-cue-grid,
+  .mp-resume-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-tools-dialog > header,
+  .mp-tools-body {
+    padding: 14px;
+  }
+  .mp-tools-dialog button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .mp-tools-row {
+    gap: 5px;
+  }
+  .mp-tools-dialog textarea,
+  .mp-tools-row input {
+    font-size: 16px;
+  }
+  .mp-paper {
+    padding: 14px;
+    min-height: 39dvh;
+  }
+}
+.im-launch,
+.mp-tools-dialog button.im-download {
+  border-color: #54a7ac;
+  color: #d9fff8;
+  background: linear-gradient(120deg, #164654, #233052 80%);
+}
+.im-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #3b556c;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #0c3c43, #142841 47%, #342846 78%, #432c27);
+  padding: 14px 0;
+}
+.im-stats > div {
+  display: grid;
+  text-align: center;
+  font-size: 12px;
+  color: #d7e7f2;
+}
+.im-stats > div + div {
+  border-left: 1px solid #c5e5ff30;
+}
+.im-stats strong {
+  font-size: 24px;
+  color: white;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.im-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.im-options,
+.im-help,
+.im-extra {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.im-options p,
+.im-private small {
+  display: block;
+  font-size: 13px;
+  color: #b7cada;
+}
+.im-help {
+  padding: 16px;
+  border: 1px solid #33495e;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #162a3d, #121923);
+}
+.im-help blockquote {
+  padding: 2px 12px;
+  border-left: 2px solid #62dacca;
+  color: #e3f5ff;
+  font-size: 15px;
+}
+.im-extra textarea,
+.im-preview {
+  resize: vertical;
+  width: 100%;
+  min-width: 0;
+  background: #060d17;
+  border: 1px solid #435973;
+  border-radius: 9px;
+  padding: 10px;
+  color: #e2eefb;
+  font-size: 14px;
+}
+.im-preview {
+  height: 260px;
+  font: 13px/1.5 monospace;
+}
+.im-private {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+}
+.im-private input {
+  accent-color: #6be9de;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+@media (max-width: 680px) {
+  .im-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .im-options .mp-tools-row button {
+    flex: 1 1 105px;
+    padding-inline: 5px;
+  }
+  .im-stats > div {
+    font-size: 11px;
+  }
+  .im-extra textarea {
+    font-size: 16px;
+  }
+}
+.im-withheld {
+  border: 1px solid rgba(255, 179, 0, 0.5);
+  background: rgba(255, 179, 0, 0.08);
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.mp-tools-dialog button.mp-resume-create {
+  border-color: #e0a15e;
+  background: linear-gradient(135deg, #5a3a1d, #3b2a1c);
+  color: #ffe2bd;
+  font-weight: 600;
+}
+.mp-tools-dialog button.mp-resume-create:disabled {
+  opacity: 0.7;
+}
+.mp-resume-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #9fd6ff;
+}
+.mp-resume-error {
+  color: #ffb4b4;
+}
+.mp-resume-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  white-space: normal;
+}
+.mp-resume-empty h3 {
+  margin: 0;
+  font-size: 22px;
+  border: 0;
+}
+.mp-resume-empty p {
+  margin: 0;
+  max-width: 52ch;
+  color: #34465a;
+}
+.mp-tools-dialog .mp-resume-empty button.mp-resume-create {
+  font-size: 15px;
+  padding: 12px 18px;
+}
+.mp-tools-dialog .mp-resume-empty button.mp-resume-link {
+  border: 0;
+  background: none;
+  color: #1a5b86;
+  padding: 0;
+  text-decoration: underline;
+}
+.mp-resume-paper {
+  white-space: normal;
+  cursor: text;
+}
+.mp-resume-paper h2 {
+  margin: 0;
+  font-size: 26px;
+  color: #10202e;
+}
+.mp-resume-paper h3 {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+.mp-resume-paper p {
+  margin: 0;
+}
+.mp-resume-paper .mp-resume-role {
+  font-weight: 700;
+  margin-top: 8px;
+}
+.mp-resume-paper .mp-resume-bullet {
+  padding-left: 16px;
+  text-indent: -11px;
+}
+.mp-resume-paper .mp-resume-bullet::before {
+  content: "• ";
+}
+.mp-resume-gap {
+  height: 6px;
+}

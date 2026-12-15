@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { registerSharedReportView, suppressSharedReportOwnView } from "@/lib/mindprint/report-view-notifications.functions";
 import type { ReportFormat } from "@/lib/mindprint/reports";
 import { readSharedIntelReport } from "@/lib/mindprint/report-share.functions";
+import { permanentHomepageExampleSlug } from "@/lib/mindprint/homepage-showcase";
 import { SharedIntelReport } from "./reports.$id";
 
 /**
@@ -14,8 +15,15 @@ import { SharedIntelReport } from "./reports.$id";
  */
 export const Route = createFileRoute("/shared-intel/$token")({
   loader: async ({ params }) => {
-    try { return await readSharedIntelReport({ data: { token: params.token } }); }
-    catch { return null; }
+    // Open ONLY the saved owner-approved Intel Report. Do not replace an
+    // unavailable or transiently failing full report with an editorial
+    // /examples/ page, since that presents a snippet as the original report.
+    // Revoked and deleted shares still remain inaccessible.
+    try {
+      return await readSharedIntelReport({ data: { token: params.token } });
+    } catch {
+      return null;
+    }
   },
   head: () => ({
     meta: [
@@ -36,6 +44,8 @@ function Shared() {
   const data = Route.useLoaderData();
   const [format, setFormat] = useState<ReportFormat>("intel");
   const { token } = Route.useParams();
+  const isFeaturedPublicExample = Boolean(permanentHomepageExampleSlug(token));
+  const businessLeaksHome = "https://every-business-leaks.lovable.app/";
   const [ownerMarked, setOwnerMarked] = useState(false);
   const ownerMarkedRef = useRef(false);
   const tapState = useRef({ count: 0, last: 0 });
@@ -84,7 +94,8 @@ function Shared() {
   if (!data) return <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
     <div className="max-w-md border border-[#8b5026] p-8 text-center">
       <h1 className="text-2xl font-semibold">Report unavailable</h1>
-      <p className="mt-3 text-sm text-white/70">This link has expired, was revoked, or is invalid. Request a new Intel Report link from the sender.</p>
+      <p className="mt-3 text-sm text-white/70">The original saved Intel Report could not be loaded. It may have been revoked or temporarily unavailable. A short public example is not a substitute for this report.</p>
+      <a className="mt-6 inline-flex min-h-11 items-center border border-[#e1a16f] px-4 py-2 text-sm font-semibold text-[#e1a16f]" href="https://every-business-leaks.lovable.app/#work">Return to Mindprints</a>
     </div>
   </main>;
   return <div className="ms-shared-intel min-h-screen bg-black text-white">
@@ -106,6 +117,11 @@ function Shared() {
       <Button asChild variant="ghost" className="min-h-11 shrink-0 text-foreground">
         <Link to="/" preload={false}><ArrowLeft aria-hidden="true" />Back to homepage</Link>
       </Button>
+      {isFeaturedPublicExample && (
+        <a href={businessLeaksHome} aria-label="Back to Business Leaks website home" className="inline-flex min-h-11 items-center gap-2 border border-[#e1a16f] px-4 py-2 font-mono text-xs font-semibold uppercase text-[#e1a16f] hover:bg-[#23180f]">
+          <ArrowLeft size={16} aria-hidden="true" /> Back to Business Leaks Home
+        </a>
+      )}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose Quick, Full or Intel report">
         {(["quick", "full", "intel"] as const).map(view => <button key={view} type="button"
           aria-pressed={format === view} onClick={() => { setFormat(view); window.scrollTo({ top: 0, behavior: "smooth" }); }}

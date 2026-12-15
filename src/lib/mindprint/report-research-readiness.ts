@@ -1,4 +1,5 @@
 import type { Mindprint, SourceDocument } from "./types";
+import { isResearchSearchPreview } from "./research-source-provenance";
 
 /**
  * Source-quality preflight used before Full/Intel report creation and inside
@@ -10,6 +11,7 @@ export type ReportReadiness = {
   grade: ReportReadinessGrade;
   label: string;
   totalSources: number;
+  searchPreviews: number;
   substantiveSources: number;
   shortSources: number;
   sourceDomains: number;
@@ -42,7 +44,9 @@ const sourceKey = (source: SourceDocument) => {
 };
 
 export function reportResearchReadiness(mp: Mindprint): ReportReadiness {
-  const sources = mp.sources.filter(s => s.observationType !== "inferred" && typeof s.text === "string" && !!s.text.trim());
+  const searchPreviews = mp.sources.filter(isResearchSearchPreview).length;
+  const sources = mp.sources.filter(s => s.observationType !== "inferred" &&
+    !isResearchSearchPreview(s) && typeof s.text === "string" && !!s.text.trim());
   const unique = new Map<string, SourceDocument>();
   let duplicateDocuments = 0;
   for (const source of sources) {
@@ -70,7 +74,8 @@ export function reportResearchReadiness(mp: Mindprint): ReportReadiness {
     if (dedupEvidence.has(key)) continue;
     // An extracted citation must actually be found in its recorded source.
     const traceable = !!source && excerpt.length >= 12 &&
-      source.observationType !== "inferred" && tidy(source.text).includes(tidy(excerpt));
+      source.observationType !== "inferred" && !isResearchSearchPreview(source) &&
+      tidy(source.text).includes(tidy(excerpt));
     dedupEvidence.set(key, { category: evidence.category, traceable });
   }
   const evidence = [...dedupEvidence.values()];
@@ -81,6 +86,10 @@ export function reportResearchReadiness(mp: Mindprint): ReportReadiness {
   const educationEntries = Array.isArray(mp.dossier?.education) ? mp.dossier.education.length : 0;
   const issues: string[] = [];
   const nextSteps: string[] = [];
+  if (searchPreviews) {
+    issues.push(searchPreviews + " saved search preview(s) have no retrieved full-page text.");
+    nextSteps.push("Retry these exact source URLs; retain identity clues until the publisher page is readable.");
+  }
   if (substantive.length < 5) {
     issues.push("Only " + substantive.length + " substantive distinct sources (target: 5+).");
     nextSteps.push("Run web-wide research for interviews, company biographies, authored work and public talks.");
@@ -117,6 +126,7 @@ export function reportResearchReadiness(mp: Mindprint): ReportReadiness {
     grade: ready ? "ready" : developing ? "developing" : "limited",
     label: ready ? "Research-ready" : developing ? "Evidence developing" : "Limited source coverage",
     totalSources: mp.sources.length,
+    searchPreviews,
     substantiveSources: substantive.length,
     shortSources: documents.length - substantive.length,
     sourceDomains: domains.size,

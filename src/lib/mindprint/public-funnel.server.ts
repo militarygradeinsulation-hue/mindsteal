@@ -4,15 +4,23 @@
  * Resend email delivery, and bearer-protected HTML report.
  */
 import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runPublicSourceEnrichment, type AutofillResult } from "./autofill.functions";
-import { createPublicReport, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
+import { discoverCompetitiveLandscape, unavailableCompetitiveLandscape } from "./competitor-research.server";
+import { createPublicResearchProviderState } from "./public-research-provider.server";
+import { usableCompany } from "./research-attribution";
+import { createPublicReport, fromEnrichment, normalizeLinkedIn, hasMatchingLinkedInSource, escapeHtml, PRICE_CENTS, PREVIEW_EXPIRY_HOURS } from "./public-report";
 import { paidAskReportUrl } from "./report-chat-context";
 import { paidTierLabel, paidTierPrice, packPaidReports, renderIntelAppendix, tierForPaidStripeSession, unpackPaidReport, PAID_MINDPRINT_PRICES } from "./public-paid-tiers";
 import { savePublicMindprint, type PublicMindmapSave } from "./public-auto-save.server";
 import { parseContactPaste } from "./contact-paste";
 import { expandPublicMindprint } from "./public-expanded-intelligence";
 import { quotaDecision, quotaMessage, quotaRetrySeconds, type QuotaReason, type ScanMode } from "./public-scan-quota";
+import { websiteKey, loadWebsiteBrain, saveWebsiteBrain } from "./brain-code-registry.server";
+import { websiteReport } from "./public-brain-code";
+import { buildBrainCodeReport } from "./brain-code-report";
+import { safeBrainText } from "./brain-code";
 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
@@ -181,6 +189,19 @@ export async function publicScan(request: Request): Promise<Response> {
     let result: AutofillResult;
     if (suppliedText) {
       result = fallbackFromText(url || "", suppliedText);
+      // User-provided identity is never automatically treated as verified
+      // professional evidence. Company competition is researched separately.
+      const claimedEmployer = usableCompany(leadCompany) ? leadCompany : result.company;
+      if (usableCompany(claimedEmployer)) {
+        result.company = claimedEmployer;
+        try {
+          result.competitiveLandscape = await discoverCompetitiveLandscape(claimedEmployer, createPublicResearchProviderState());
+        } catch {
+          result.competitiveLandscape = unavailableCompetitiveLandscape(claimedEmployer);
+        }
+      } else {
+        result.competitiveLandscape = unavailableCompetitiveLandscape("", "company_unresolved");
+      }
     } else {
       try {
         const found = await runPublicSourceEnrichment(url!, { name: leadName, company: leadCompany });
@@ -194,12 +215,15 @@ export async function publicScan(request: Request): Promise<Response> {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const report = createPublicReport(id, url || "", result, now);
+    // Supabase JSON columns accept serialized objects; nested typed research
+    // interfaces are converted to their actual JSON representation first.
+    const previewJson: Json = JSON.parse(JSON.stringify(report.preview));
     const intelligence = expandPublicMindprint(url || "", result, now);
     if (leadId) {
       const leadUpdate = await supabaseAdmin.from("mindprint_public_leads").update({
         updated_at: now,
         scan_status: report.preview.unlockEligible ? "completed" : "limited",
-        scan_preview: report.preview,
+        scan_preview: previewJson,
         source_count: report.preview.sourceCount,
       }).eq("id", leadId);
       if (leadUpdate.error) console.error("mindprint lead result update", leadUpdate.error);
@@ -242,7 +266,7 @@ export async function publicScan(request: Request): Promise<Response> {
       });
     }
     const stored = await supabaseAdmin.from("mindprint_public_orders").insert({
-      id, linkedin_url: url || "user-provided-contact:" + await digest(suppliedText), preview: report.preview, report_html: packPaidReports(report.html, report.html + renderIntelAppendix(intelligence)),
+      id, linkedin_url: url || "user-provided-contact:" + await digest(suppliedText), preview: previewJson, report_html: packPaidReports(report.html, report.html + renderIntelAppendix(intelligence)),
       status: "preview", expires_at: new Date(Date.now() + PREVIEW_EXPIRY_HOURS * 3600_000).toISOString(),
     });
     if (stored.error) {
@@ -429,7 +453,10 @@ export async function purchaseStatus(request: Request): Promise<Response> {
   try {
     const session = await stripe("checkout/sessions/" + encodeURIComponent(sessionId));
     if (session.payment_status !== "paid") return ok({status:"pending"});
-    const status = await fulfill(session);
+    // Read-only: delivery happens exclusively from the signature-verified webhook.
+    const q = await supabaseAdmin.from("mindprint_public_orders").select("status").eq("stripe_session_id", session.id).maybeSingle();
+    if (q.error) throw q.error;
+    const status = q.data?.status === "delivered" ? "delivered" : "processing";
     return ok({ status, note: status === "delivered" ? "Your full report has been sent to the checkout email address." : "Payment received. Report delivery is being processed." });
   } catch(e) { console.error("payment status",e); return failure("Unable to verify payment. If you were charged, contact support with your payment receipt.",503); }
 }
@@ -456,3 +483,80 @@ export async function getPaidReport(request: Request): Promise<Response> {
   return new Response(html,{status:200,headers:{...jsonHeaders,"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
 }
 export function publicCheckoutConfiguration() { return ok({ checkoutReady: deliveryReady(), priceCents:PRICE_CENTS, prices:PAID_MINDPRINT_PRICES, currency:"USD" }); }
+
+
+// Website registrations are isolated from workspace scans and paid checkout.
+// The account is verified by Supabase; a LinkedIn URL is a source reference,
+// not proof that the registrant controls that LinkedIn account.
+const brainRegistrationInput=z.object({
+  action:z.enum(["load","preview","publish","revoke"]),
+  url:z.string().trim().max(500),
+  fullName:z.string().trim().max(120).optional(),
+  company:z.string().trim().max(160).optional(),
+  role:z.string().trim().max(160).optional(),
+  profileText:z.string().trim().max(10000).optional(),
+  consent:z.boolean().optional(),
+  publishConsent:z.boolean().optional(),
+});
+export async function publicBrainRegistration(request:Request):Promise<Response>{
+  try {
+    const bearer=/^Bearer (\S+)$/i.exec(request.headers.get("authorization")||"")?.[1];
+    if(!bearer)return failure("Sign in to register or manage your own Brain Code.",401);
+    const {data:auth,error:authError}=await supabaseAdmin.auth.getUser(bearer);
+    if(authError||!auth.user||auth.user.is_anonymous||(auth.user.email&&!auth.user.email_confirmed_at))
+      return failure("Confirm your account and sign in to manage your Brain Code.",401);
+    const parsed=brainRegistrationInput.safeParse(await request.json());
+    if(!parsed.success)return failure("Enter a valid LinkedIn profile URL.",422);
+    const input=parsed.data,url=normalizeLinkedIn(input.url);
+    if(!url)return failure("Use a personal LinkedIn profile URL such as linkedin.com/in/username.",422);
+    const key=websiteKey("account",auth.user.id,url);
+    const previous=await loadWebsiteBrain(key),stored=previous?.state;
+    const result=(state:NonNullable<typeof stored>)=>ok({published:state.published,
+      code:state.published?state.report.signature.code:null,
+      report:{...state.report,scope:state.published?state.report.scope:"Private preview of the professional information you can approve for publication"}});
+    if(input.action==="load")return stored?result(stored):ok({published:false,code:null,report:null});
+    if(input.action==="revoke"){
+      if(!stored)return ok({published:false,code:null,report:null});
+      const next={...stored,published:false,approvedAt:undefined};
+      await saveWebsiteBrain(next,previous);
+      return result(next);
+    }
+    if(input.action==="publish"){
+      if(!stored)return failure("Build and review your report first.",409);
+      if(input.publishConsent!==true)return failure("Confirm that you approve publication of the displayed professional report.",422);
+      const next={...stored,published:true,approvedAt:new Date().toISOString()};
+      await saveWebsiteBrain(next,previous);
+      return result(next);
+    }
+    if(input.consent!==true)return failure("Confirm that this is your profile and that you authorize research of your professional information.",422);
+    // A published report stays available until its owner revokes it; avoid
+    // silently replacing the approved snapshot or spending credits on repeats.
+    if(stored?.published)return result(stored);
+    const suppliedText=input.profileText?.trim()||"";
+    if(stored&&!suppliedText)return result(stored);
+    if(suppliedText&&(suppliedText.length<40||!input.fullName||!safeBrainText(input.fullName)))return failure("Provide your name and at least 40 characters of your own professional writing.",422);
+    const mode:ScanMode=suppliedText?"provided_text":"public_lookup";
+    const reservation=await reserveQuota(request,url,mode);
+    if(!reservation.allowed)return failure(quotaMessage(mode,reservation.reason,reservation.retryAfterSeconds),429);
+    const at=new Date().toISOString();
+    let sourceResult:AutofillResult;
+    if(suppliedText){
+      sourceResult={...fallbackFromText(url,suppliedText),name:input.fullName!,role:input.role||"Not established",company:input.company||"Not established",headline:"Self-submitted professional material (identity not independently verified)"};
+    }else{
+      const found=await runPublicSourceEnrichment(url,{name:input.fullName,company:input.company,role:input.role},createPublicResearchProviderState({fullText:true,quick:true}),{skipCompetitors:true,quickResearch:true});
+      if(!found.ok||!hasMatchingLinkedInSource(url,found))
+        return failure("LinkedIn did not provide attributable professional material. Add your name and paste your own LinkedIn About section or professional writing below.",422);
+      sourceResult=found;
+    }
+    const profile={...fromEnrichment(url,sourceResult,at),id:"website-registration-"+key,updatedAt:at};
+    const report=websiteReport(buildBrainCodeReport(profile,true,!!suppliedText),key);
+    if(!report.sources.length||(!report.evidence.length&&!report.timeline.length&&!report.signature.terms.length))
+      return failure("Not enough source-backed professional information was found. Paste a few paragraphs of your own public professional writing and try again.",422);
+    const next={schema:"mindprint.website-brain/v2" as const,key,published:false,report};
+    await saveWebsiteBrain(next,previous);
+    return result(next);
+  }catch(error){
+    console.error("[brain-registration] operation failed",error instanceof Error?error.name:"unknown");
+    return failure("The Brain Code registration could not be completed. Try again or add your own professional writing.",503);
+  }
+}

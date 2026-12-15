@@ -1,0 +1,2 @@
+Managed app emails use the server-only send-email helper from fixed feature triggers; do not create queues, generic send endpoints, or unsubscribe infrastructure because Lovable manages delivery and recipient suppression.
+Authentication emails retain all six scaffolded actions and use createAuthEmailHandler for verification and delivery; customize templates rather than replacing the handler because authentication emails are load-bearing.

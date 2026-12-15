@@ -28,3 +28,22 @@ export function parseHeadlineRoleCompany(tail: string): { role: string; company:
   if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(text)) return { role: "", company: text };
   return { role: text, company: "" };
 }
+
+/**
+ * Employer and title from a retrieved profile body (provider record or page text).
+ * "- **Company**: [Emboss Design](…)", "- **Title**: Owner/CEO", or a headline line
+ * "Owner, CEO, Architect @ Emboss Design | …". Used as the identity anchor before discovery.
+ */
+export function roleCompanyFromProfileText(text: string): { role: string; company: string } {
+  const head = (text || "").slice(0, 4000);
+  const clean = (v = "") => v.replace(/[*_[\]]/g, "").replace(/\(https?:[^)]*\)/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+  let company = clean(/\*\*Company\*\*:\s*\[?([^\]\n(]{2,100})/i.exec(head)?.[1]);
+  let role = clean(/\*\*Title\*\*:\s*([^\n]{2,120})/i.exec(head)?.[1]);
+  const line = /^\s*\**\s*([^\n*@]{2,100}?)\s+(?:@|at)\s+([^|\n*]{2,80})/m.exec(head.replace(/^#.*$/gm, ""));
+  if (line) {
+    if (!role) role = clean(line[1]);
+    if (!company) company = clean(line[2]);
+  }
+  if (/^(?:linkedin|company|n\/a|none|self[- ]employed)$/i.test(company)) company = "";
+  return { role, company };
+}

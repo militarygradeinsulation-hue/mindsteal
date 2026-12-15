@@ -9,7 +9,7 @@ import {
 } from "@/lib/mindprint/visual-intelligence";
 import {
   CommunicationBars, CommunicationQuadrant, ComparisonHeatmap, EvidenceMix,
-  EvidenceRadar, PersonKey, ProfileHistory, RelationshipNetwork, ThinkingBars, VisualCard,
+  EvidenceRadar, PersonKey, ProfileHistory, ProfessionalEvidence, RelationshipNetwork, ThinkingBars, VisualCard,
 } from "./visual-charts";
 import "./visual-intelligence.css";
 
@@ -69,6 +69,7 @@ export function VisualIntelligence({ people, relationships, workspace, companySc
       <CommunicationBars person={current} privateEvidence={companyScoped} />
       <EvidenceMix person={current} />
       <CommunicationQuadrant people={profiles} choose={setFocus} />
+      <ProfessionalEvidence person={current} privateEvidence={companyScoped} />
       <ProfileHistory key={current.id} person={current} />
     </div>}
     {tab === "team" && <div className="viz-grid">

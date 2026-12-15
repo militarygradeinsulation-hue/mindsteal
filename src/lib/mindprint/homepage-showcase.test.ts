@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, homepageShowcaseFallback, verifiedExamplePortrait, verifiedExamplePortraitSources } from "./homepage-showcase";
+import { HOMEPAGE_SHOWCASE, homepagePortraitUrl, homepageShowcaseUrl, homepageShowcaseFallback, publicHomepageExampleUrl, permanentHomepageExampleSlug, verifiedExamplePortrait, verifiedExamplePortraitSources } from "./homepage-showcase";
 import { PUBLIC_EXAMPLES } from "./public-examples";
 
 describe("homepage Mindprint portraits", () => {
@@ -33,6 +33,45 @@ describe("homepage Mindprint portraits", () => {
     }
   });
 
+  it("keeps all four canonical links stable regardless of the old report vault", () => {
+    const slugs = ["alex-hormozi", "codie-sanchez", "gary-vaynerchuk", "justin-welsh"];
+    expect(HOMEPAGE_SHOWCASE.map(item => item.slug)).toEqual(slugs);
+    expect(HOMEPAGE_SHOWCASE.map(item => publicHomepageExampleUrl(item.slug))).toEqual(
+      slugs.map(slug => "/examples/" + slug)
+    );
+    for (const item of HOMEPAGE_SHOWCASE) {
+      expect(permanentHomepageExampleSlug(item.token)).toBe(item.slug);
+    }
+    expect(permanentHomepageExampleSlug("unknown-or-revoked-token")).toBeNull();
+    expect(publicHomepageExampleUrl("unknown-person")).toBe("");
+    const server = readFileSync(new URL("./report-share.functions.ts", import.meta.url), "utf8");
+    const handler = server.slice(server.indexOf("export const getHomepageMindprintShowcase"));
+    expect(handler).toContain("homepageShowcaseFallback()");
+    expect(handler).not.toContain("mindprint_vault");
+    expect(handler).not.toContain("supabaseAdmin");
+    expect(handler).not.toContain("homepageShowcaseUrl(item.token)");
+  });
+
+  it("never silently substitutes a short example when a complete shared Intel Report is unavailable", () => {
+    const route = readFileSync(new URL("../../routes/shared-intel.$token.tsx", import.meta.url), "utf8");
+    expect(route).toContain("return await readSharedIntelReport");
+    expect(route).toContain("<SharedIntelReport report={data.report}");
+    expect(route).toContain("A short public example is not a substitute");
+    expect(route).not.toContain('to: "/examples/$slug"');
+    expect(route).not.toContain("throw redirect(");
+  });
+
+  it("opens the permanent example immediately, with live research only by request", () => {
+    const route = readFileSync(new URL("../../routes/examples.$slug.tsx", import.meta.url), "utf8");
+    expect(route).toContain("return { person };");
+    expect(route).toContain("person.experience.map");
+    expect(route).toContain("person.lenses.map");
+    expect(route).toContain("person.sources.map");
+    expect(route).toContain("onClick={() => void loadLiveResearch()}");
+    const loader = route.slice(route.indexOf("loader: async"), route.indexOf("head: ("));
+    expect(loader).not.toContain("readPublicExampleMindprint(");
+  });
+
   it("keeps the complete owner signature and all four live outbound links in the footer", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
     expect(route).toContain('aria-label="Owner and professional links"');
@@ -43,7 +82,7 @@ describe("homepage Mindprint portraits", () => {
     expect(route).toContain("https://obsidianvibe.live/");
     expect(route).toContain("https://aetheris.technology/");
     expect(route).toContain("https://www.linkedin.com/in/thejosephtoney");
-    expect(route.indexOf("<footer")).toBeGreaterThan(route.indexOf("<PublicScanFunnel />"));
+    expect(route.indexOf("<footer")).toBeGreaterThan(route.indexOf("<QualificationCheck />"));
   });
 
   it("accepts HTTPS public photos and bounded uploaded image data", () => {
@@ -67,7 +106,7 @@ describe("homepage Mindprint portraits", () => {
 
   it("shows exactly one featured report grid, removing the duplicate examples", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
-    expect(route).toContain("See the Proof: Real Mindprints");
+    expect(route).toContain("Mindprints");
     expect(route).toContain("FeaturedReportCard");
     expect(route).toContain("featuredReports.map");
     expect(route).not.toContain("Public Figure Examples");
@@ -76,31 +115,47 @@ describe("homepage Mindprint portraits", () => {
     expect(route).toContain("setImageIndex(i => i + 1)");
   });
 
-  it("keeps the proof-first brain, four Mindprints and intake without homepage pricing or Golden Reports", () => {
+  it("keeps the proof-first brain, four Mindprints, Golden PDF examples, and the qualification intake", () => {
     const route = readFileSync(new URL("../../routes/index.tsx", import.meta.url), "utf8");
-    const form = readFileSync(new URL("../../components/mp/public-scan-funnel.tsx", import.meta.url), "utf8");
-    expect(route).toContain("No pitch. Just proof.");
-    expect(route).toContain("Give me three companies.");
-    expect(route).toContain("Money-back guarantee");
+    const qualification = readFileSync(new URL("../../components/mp/qualification-check.tsx", import.meta.url), "utf8");
+    expect(route).toContain("Rules to qualify first");
+    expect(route).toContain("No exceptions");
+    expect(route).toContain("YOUR brain");
+    expect(route).toContain("No commitment. Just evidence.");
     expect(route).toContain("<HomepageBrain />");
     expect(route).toContain("featuredReports.map");
-    expect(route).toContain("<PublicScanFunnel />");
-    expect(route).not.toContain("golden-examples-heading");
-    expect(route).not.toContain("goldenReports");
-    expect(route).not.toContain("<PackageCheckout />");
-    expect(route).not.toContain("getHomepageGoldenShowcase");
-    expect(form).not.toContain("Full Mindprint · $200");
-    expect(form).not.toContain('href="#package-checkout"');
-    expect(form).toContain('id="try-mindprint"');
-    expect(form).toContain("startScan");
-    expect(form).toContain("setFullName");
-    expect(form).toContain("setEmail");
-    expect(form).toContain("setCompany");
-    expect(form).toContain("setPhone");
-    expect(form).toContain("setPermission");
-    // Existing buyers can still reach receipt status through their checkout return link.
-    expect(form).toContain("Payment confirmation");
-    expect(form).toContain("Check delivery status");
+    expect(route).toContain("goldenReportExamples.map");
+    expect(route).toContain('href={"/golden-reports/" + report.id + ".pdf"}');
+    expect(route).toContain("<QualificationCheck />");
+    expect(route).not.toContain("<PublicScanFunnel />");
+    expect(qualification).toContain("submitQualifiedInterest");
+    expect(qualification).toContain("contact");
+    expect(qualification).toContain("requirements.map("); // the three-rule decision UI
+  });
+
+  it("uses the human-intelligence invitation as the primary landing CTA and preserves the existing qualification flow", () => {
+    const route=readFileSync(new URL("../../routes/index.tsx",import.meta.url),"utf8");
+    const hero=route.slice(route.indexOf('aria-labelledby="mindprint-cta-heading"'),route.indexOf("<BrainCodeLookup />"));
+    for(const phrase of [
+      "What if I told you I could use",
+      "YOUR brain",
+      "to create solutions to your own business problems?",
+      "Your knowledge. Your experience. Your decision patterns. Your way of thinking.",
+      "Combined with artificial intelligence, business forensics, and systems architecture.",
+      "How do I get AI to recommend my business?",
+      "Does AI recommend my business today?",
+      "How do I create an AI agent that thinks and operates on my behalf?",
+      "Rather than force your business to adapt to technology, I make technology adapt to your business.",
+      "three minutes or less.",
+      "Before you spend a dollar.",
+      "No commitment. Just evidence.",
+    ])expect(hero).toContain(phrase);
+    expect(hero).toContain('href="#qualification-rules-heading" label="Request my free three-minute demo"');
+    expect(hero).toContain('href="https://businessforensics.tech"');
+    expect(hero.indexOf('id="mindprint-cta-heading"')).toBeLessThan(hero.indexOf("mp-proof-hero-media"));
+    expect(route).toContain('id="qualification-rules-heading"');
+    expect(route).not.toContain('label="Stop Guessing. Start Knowing."');
+    expect(route).toContain("<BrainCodeLookup />");
   });
 
   it("gives all four exact featured identities verified portrait fallbacks", () => {
@@ -140,7 +195,8 @@ describe("homepage Mindprint portraits", () => {
     expect(scan).not.toContain("fetchLinkedInPhoto(");
     expect(scan).not.toContain("photoPromise");
     const scanPage = readFileSync(new URL("../../routes/_app.scan.tsx", import.meta.url), "utf8");
-    expect(scanPage).toContain("const discoveredPhoto = !photoUrl");
-    expect(scanPage).toContain("const savedPortrait = photoUrl || discoveredPhoto");
+    // Saving never waits on a separate headshot request.
+    expect(scanPage).toContain("const savedPortrait = photoUrl;");
+    expect(scanPage).not.toContain("discoveredPhoto");
   });
 });

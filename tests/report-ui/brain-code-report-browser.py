@@ -1,0 +1,108 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+out = Path("artifacts/report-ui")
+out.mkdir(parents=True, exist_ok=True)
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
+    for width, height in [(1440, 900), (390, 844)]:
+        page = browser.new_page(viewport={"width": width, "height": height})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto("http://127.0.0.1:4174/brain-code-report.html", wait_until="networkidle")
+        report = page.get_by_role("article", name="Brain Code intelligence report")
+        expect(report.get_by_role("heading", name="Taylor Example", exact=True)).to_be_visible()
+        expect(report.locator("details")).to_have_count(0)
+        expect(report.locator("select")).to_have_count(0)
+        brain = report.get_by_role("region", name="Interactive intelligence brain")
+        expect(brain.get_by_role("button", name="Anatomical brain", exact=True)).to_have_attribute("aria-pressed", "true")
+        anatomical = brain.get_by_label("Anatomical wireframe brain", exact=True)
+        expect(anatomical.locator("canvas")).to_be_visible(timeout=60000)
+        expect(anatomical.locator('[data-brain-engine="anatomical-webgl"]')).to_be_visible()
+        inspector = brain.get_by_role("complementary", name="Selected brain evidence")
+        expect(inspector).to_contain_text("Supporting sources")
+        directory = brain.get_by_role("region", name="Anatomical brain record directory")
+        expect(directory).to_be_visible()
+        expect(directory.get_by_role("button", pressed=True).first).to_be_visible()
+        brain.get_by_role("button", name="Evidence density on", exact=True).click()
+        expect(brain.get_by_role("button", name="Evidence density off", exact=True)).to_be_visible()
+        brain.get_by_role("button", name="Evidence density off", exact=True).click()
+        brain.get_by_role("button", name="Zoom anatomical brain in", exact=True).click()
+        page.screenshot(path=str(out / f"website-anatomical-{width}.png"))
+        title = inspector.locator("h4").inner_text()
+        brain.get_by_role("button", name="Evidence map", exact=True).click()
+        # The evidence renderer is loaded asynchronously after switching modes.
+        # Wait for its canvas rather than assuming it mounts within 5 seconds.
+        expect(brain.get_by_label("Interactive evidence brain", exact=True)).to_be_visible(timeout=60000)
+        expect(brain.locator("canvas")).to_be_visible(timeout=60000)
+        expect(inspector.locator("h4")).to_have_text(title)
+        expect(inspector).to_be_visible()
+        expect(inspector).to_contain_text("Supporting sources")
+        expect(inspector).to_contain_text("Connected records")
+        expect(brain.get_by_role("region", name="Brain record directory")).to_be_visible()
+        inspector.get_by_role("button").first.click()
+        expect(inspector).to_contain_text("Supporting sources")
+        brain.get_by_role("button", name="Zoom brain in", exact=True).click()
+        expect(brain.get_by_label("Brain zoom")).not_to_have_text("100%")
+        brain.get_by_role("button", name="Reset brain camera").click()
+        expect(brain.get_by_label("Brain zoom")).to_have_text("100%")
+        expect(report.get_by_role("heading", name="Professional background and chronological records")).to_be_visible()
+        expect(report.get_by_role("heading", name="Evidence library")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"), "Report has horizontal overflow"
+        assert not errors, errors
+        page.screenshot(path=str(out / f"website-brain-{width}.png"), full_page=True)
+        page.close()
+    for width,height in [(1440,900),(390,844)]:
+        page=browser.new_page(viewport={"width":width,"height":height})
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.goto("http://127.0.0.1:4174/brain-code-report.html?full-report=1",wait_until="networkidle")
+        scene=page.get_by_label("3D thinking connection paths for Taylor Example",exact=True)
+        expect(page.get_by_label("Brain renderer",exact=True)).to_have_value("webgl")
+        expect(page.get_by_label("3D brain appearance",exact=True)).to_have_value("bw-stencil")
+        expect(scene.locator("canvas")).to_be_visible(timeout=60000)
+        expect(scene.locator('[data-brain-engine="anatomical-webgl"]')).to_be_visible()
+        scene.get_by_role("button",name="Zoom anatomical brain in",exact=True).click()
+        expect(scene.get_by_role("button",name="Toggle evidence density",exact=True)).to_be_visible()
+        scene.get_by_role("button",name="Toggle evidence density",exact=True).click()
+        expect(scene.get_by_role("button",name="Toggle evidence density",exact=True)).to_have_attribute("aria-pressed","true")
+        inspector=page.get_by_label("Selected connection path evidence",exact=True)
+        title=inspector.locator("h3").inner_text()
+        page.screenshot(path=str(out/f"full-report-original-brain-{width}.png"))
+        page.get_by_label("Brain renderer",exact=True).select_option("evidence")
+        expect(scene.get_by_label("Interactive evidence brain",exact=True)).to_be_visible()
+        expect(inspector.locator("h3")).to_have_text(title)
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
+        assert not errors,errors
+        page.close()
+    # On a mobile viewport with WebGL disabled, render the same anatomy.
+    for url in ["http://127.0.0.1:4174/brain-code-report.html?full-report=1","http://127.0.0.1:4174/brain-code-report.html"]:
+        page=browser.new_page(viewport={"width":390,"height":844},has_touch=True,is_mobile=True)
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl2'||type==='webgl'||type==='experimental-webgl')return null;return original.call(this,type,...args);}""")
+        page.goto(url,wait_until="networkidle")
+        brain=page.locator('[data-brain-engine="anatomical-software"]')
+        expect(brain).to_be_visible(timeout=60000)
+        expect(brain.locator("canvas")).to_be_visible()
+        page.wait_for_function("""()=>{const c=document.querySelector('[data-brain-engine="anatomical-software"] canvas');if(!c||!c.width)return false;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let bright=0;for(let i=0;i<d.length;i+=16){if(d[i]>70&&d[i+1]>70&&d[i+2]>70)bright++;}return bright>100;}""")
+        expect(page.get_by_label("Interactive evidence brain",exact=True)).to_have_count(0)
+        if "full-report" in url:
+            expect(page.get_by_label("Brain renderer",exact=True)).to_have_value("webgl")
+        else:
+            expect(page.get_by_role("button",name="Anatomical brain",exact=True)).to_have_attribute("aria-pressed","true")
+        brain.get_by_role("button",name="Zoom anatomical brain in",exact=True).click()
+        expect(brain.get_by_label("Anatomical brain zoom",exact=True)).to_have_text("118%")
+        brain.get_by_role("button",name="Fit graph",exact=True).click()
+        expect(brain.get_by_label("Anatomical brain zoom",exact=True)).to_have_text("100%")
+        heat=brain.get_by_role("button",name="Toggle evidence density",exact=True)
+        before=heat.get_attribute("aria-pressed")
+        heat.click()
+        expect(heat).to_have_attribute("aria-pressed","false" if before=="true" else "true")
+        brain.locator("canvas").scroll_into_view_if_needed()
+        page.screenshot(path=str(out / ("full-report-software-390.png" if "full-report" in url else "website-anatomical-software-390.png")))
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
+        assert not errors,errors
+        page.close()
+    browser.close()
