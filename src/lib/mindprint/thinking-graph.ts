@@ -9,7 +9,7 @@ import { contextualLink } from "./adaptive-context";
 import { canonicalSourceUrl, isIdentityBoundSource, isSubstantivePassage, professionalPassageLabel, normalizedText } from "./facts-only";
 import type { Mindprint, EvidenceRecord } from "./types";
 import type { Claim, Model } from "./model";
-import type { DossierTrait, Cited } from "./dossier";
+import { supportedInference, type DossierTrait, type Cited } from "./dossier";
 import type { Graph, GraphNode, GraphEdge } from "./graph";
 
 export type ThinkingLayer = "thinking" | "communication" | "decisions" | "trust" | "proof" | "leadership" | "risk" | "drivers" | "friction" | "hypotheses" | "situations" | "professional";
@@ -168,16 +168,14 @@ export function buildThinkingGraph(mp: Mindprint, model: Model): ThinkingGraph {
   (mp.dossier?.psychology.pressurePoints ?? []).slice(0, 4)
     .forEach((x, i) => fromTrait("friction", "work-context:" + i, x));
 
-  // Deeper professional-priority hypotheses must be supported by independent
-  // sources, not a single headline recycled into several AI conclusions.
-  // Triangulated hypotheses: each needs at least one verified quote (facts-only already
-  // dropped uncited ones). The node label is the claim itself, so the map reads as how they think.
-  (mp.dossier?.inferences ?? []).filter(f => f.claim.trim() &&
-    !/health|trauma|diagnos|religion|politic|sex life|family status|ethnic|sexual orientation|vulnerability/i.test(f.category + " " + f.claim))
-    .filter(f => citationsFromDossier(f.supporting).length >= 1)
-    .slice(0, 12).forEach((f, i) => make("hypotheses", "cited-inference:" + i, f.claim.length > 70 ? f.category : f.claim,
-      f.claim + (f.reasoning ? " " + f.reasoning : "") + (f.prediction ? " Watch for: " + f.prediction : ""),
-      citationsFromDossier(f.supporting), Math.min(f.basis === "direct" ? 90 : 75, f.probability), f.wouldChangeIf));
+  // Recheck saved and imported hypotheses against the actual source text.
+  // No model-estimated percentage is presented as a measured likelihood.
+  (mp.dossier?.inferences ?? []).flatMap(f => {
+    const qualified = supportedInference(f, c => citationsFromDossier([c]).some(validCitation));
+    return qualified && !/health|trauma|diagnos|religion|politic|sex life|family status|ethnic|sexual orientation|vulnerability/i.test(qualified.category + " " + qualified.claim) ? [qualified] : [];
+  }).slice(0, 12).forEach((f, i) => make("hypotheses", "cited-inference:" + i, f.claim.length > 70 ? f.category : f.claim,
+      f.claim + (f.reasoning ? " " + f.reasoning : ""),
+      citationsFromDossier(f.supporting), null, f.wouldChangeIf));
   model.timing.filter(c => c.evidence.length).slice(0, 5)
     .forEach(c => fromClaim("situations", c.key, c.label,
       c, c.statement));
