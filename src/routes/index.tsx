@@ -178,6 +178,10 @@ function Landing() {
             </h1>
             <p className="mt-5 max-w-4xl text-lg font-semibold leading-relaxed text-white/95 sm:text-2xl">Your knowledge. Your experience. Your decision patterns. Your way of thinking.</p>
             <p className="mt-3 max-w-3xl text-base leading-7 text-white/80 sm:text-lg">Combined with artificial intelligence, business forensics, and systems architecture.</p>
+            <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+              <LiquidMetalButton href="#qualification-rules-heading" label="Request my free three-minute demo" ariaLabel="Request a free three-minute demonstration for your company" className="w-full sm:w-auto" />
+              <p className="text-sm font-medium text-white/75">No commitment. Just evidence.</p>
+            </div>
             <div className="mt-7 rounded-2xl border border-white/15 bg-[#0c131d]/80 p-4 sm:p-6">
               <p className="font-mono text-xs font-bold uppercase tracking-[.14em] text-[#e6ad86]">Now consider three questions:</p>
               <ol className="mt-4 grid gap-3 md:grid-cols-3">
@@ -247,7 +251,7 @@ function Landing() {
 
         <section aria-labelledby="qualification-rules-heading" className="mp-glass-section border-b px-4 py-10 sm:px-6 md:px-8 md:py-14">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[.17em] text-[#dce8f7]">Rules to qualify first</p>
-          <h2 id="qualification-rules-heading" className="mt-2 max-w-4xl text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">Three requirements. No exceptions to the process.</h2>
+          <h2 id="qualification-rules-heading" className="mt-2 scroll-mt-28 max-w-4xl text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">Three requirements. No exceptions to the process.</h2>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-white/70">I am looking for companies that have the resources, working systems and willingness to confront what is not working. Only a few are truly willing to pay the price for what it takes.</p>
           <QualificationCheck />
         </section>
