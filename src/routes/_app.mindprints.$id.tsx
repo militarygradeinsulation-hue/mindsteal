@@ -62,7 +62,7 @@ import { AdaptiveContextPanel } from "@/components/mp/adaptive-context-panel";
 import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-decision-intelligence-panel";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
-  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : undefined }),
+  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" | "intelligence" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : input.view === "intelligence" ? "intelligence" : undefined }),
   head: () => ({
     meta: [
       { title: "Mindprint Profile — MINDPRINT" },
@@ -317,7 +317,7 @@ function Profile() {
           </div>
         </div>
         <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
-          profileEntry onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} />
+          profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} />
         <InvestigationDesk key={"desk-"+mp.id} mp={mp} model={m} people={allMindprints} relationships={deskRelationships ?? []}
           workspace={companyWorkspace} linked={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).map(x=>x.report)}
           reports={getPersonGoldenReportLinks(mp,companyWorkspaces ?? []).length} action={executeIntentAction} suggest={prompt=>executeIntentAction("chat",prompt)}
