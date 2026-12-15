@@ -303,7 +303,7 @@ function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelC
     () => prepareIModel(mp, context, privateOn, timestamp),
     [mp, context, privateOn, timestamp],
   );
-  const { file, filename, data } = useMemo(
+  const { file, filename, data, withheld } = useMemo(
     () => prepare({ archive, self, extra }),
     [prepare, archive, self, extra],
   );
@@ -406,6 +406,13 @@ function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelC
           </p>
         </aside>
       </div>
+      {withheld > 0 && (
+        <p role="status" className="im-withheld">
+          {withheld === 1 ? "1 private note was" : withheld + " private notes were"} left out
+          because {withheld === 1 ? "it mentions" : "they mention"} health, family, beliefs, legal
+          or money matters. Those stay in your vault unless the I Model describes you.
+        </p>
+      )}
       {!data.sources.length && (
         <p role="status">
           Only saved details are available. Add a source to give the assistant evidence.

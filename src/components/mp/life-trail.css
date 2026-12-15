@@ -847,3 +847,12 @@
     height: 55px;
   }
 }
+.lt-sensitive {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 179, 0, 0.55);
+  background: rgba(255, 179, 0, 0.1);
+  color: #ffd9a0;
+  font-size: 12px;
+  line-height: 1.45;
+}

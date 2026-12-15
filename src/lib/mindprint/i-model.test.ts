@@ -121,3 +121,36 @@ it("recovers traceable older passages and supplies evidence IDs for working hypo
   }).data;
   expect(readings.hypotheses.find((h) => h.lens === "Thinking")?.supporting).toContain("E1");
 });
+it("redacts contact details in full archive exports while keeping line breaks", () => {
+  const body = "Line one: reach me at jane.doe@example.com\nCall +1 (317) 555-0199 after 5pm.";
+  const profile = {
+    ...mp,
+    sources: [{ ...mp.sources[0], text: body + "\n" + mp.sources[0].text }],
+    evidence: mp.evidence.map((e) => ({ ...e, rawExcerpt: e.rawExcerpt + " Contact jane.doe@example.com" })),
+  };
+  const { data, file } = buildIModel(profile, {}, { archive: true }, at);
+  expect(file).not.toMatch(/jane\.doe@example\.com|555-0199/);
+  const text = data.archive!.sources[0].text as string;
+  expect(text).toContain("[email removed]");
+  expect(text).toContain("[phone removed]");
+  expect(text.split("\n").length).toBeGreaterThan(2);
+  expect(data.archive!.evidence.every((e) => !String(e.rawExcerpt).includes("@example.com"))).toBe(true);
+});
+it("withholds private trail notes on sensitive topics unless the I Model describes the user", () => {
+  const sensitive = {
+    ...note,
+    id: "trail_sensitive",
+    title: "Hard year",
+    event: "Her husband was in the hospital for surgery",
+  };
+  const ctx = { ...context, trailNotes: [note, sensitive] };
+  const other = buildIModel(mp, ctx, { privateContext: true }, at);
+  expect(other.withheld).toBe(1);
+  expect(other.file).not.toMatch(/hospital|surgery|Hard year/);
+  expect(other.data.privateRecords?.trail.map((n) => n.id)).toEqual(["trail_first"]);
+  expect(JSON.stringify(other.data.lifeTrail)).not.toContain("Hard year");
+  const self = buildIModel(mp, ctx, { privateContext: true, self: true }, at);
+  expect(self.withheld).toBe(0);
+  expect(self.file).toContain("Hard year");
+  expect(JSON.stringify(self.data)).not.toContain('"sensitive"');
+});
