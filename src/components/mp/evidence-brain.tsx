@@ -51,6 +51,8 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
   const {w,h}=size;
   const screen=useMemo(()=>visible.map(n=>({...projectEvidencePoint(positions.get(n.id)!,pose,w,h),n})),[visible,positions,pose,w,h]);
   const decoration=useMemo(()=>{const r=seededRandom(7);return Array.from({length:760},()=>({a:r()*Math.PI*2,r:1.60+(r()+r()-1)*.13,h:(r()-.5)*.08,color:colors[Math.floor(r()*colors.length)]}));},[]);
+  const activeNodes=useMemo(()=>visible.filter(n=>n.id===selectedId||linked.has(n.id)),[visible,selectedId,linked]);
+  const selectedZone=visible.find(n=>n.id===selectedId);
   const densityValues=useMemo(()=>{
     if(!density&&mode!=="Sources")return null;
     const a=new Float32Array(shell.n);
@@ -93,6 +95,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
     const drawRing=(front:boolean)=>{for(const d of decoration){const z=Math.sin(d.a)*d.r,y=d.h,q=pr({x:Math.cos(d.a)*d.r,y:y*Math.cos(.38)-z*Math.sin(.38)-.05,z:y*Math.sin(.38)+z*Math.cos(.38)});if((q.depth>0)!==front)continue;ctx.globalAlpha=front?.66:.19;ctx.fillStyle=d.color;ctx.fillRect(q.x,q.y,front?1.5:1,front?1.5:1)}};
     drawRing(false);
     const limit=-.12+1.05*(slice/100);
+    const activation=activeNodes.map(n=>({p:positions.get(n.id)!,color:n.color}));
     ctx.globalCompositeOperation="lighter";
     for(let i=0;i<shell.n;i+=(w<430?2:1)){
       const k=i*3,x=shell.P[k],y=shell.P[k+1],z=shell.P[k+2];if(z>limit)continue;
@@ -106,6 +109,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
       ctx.fillStyle=densityValues?(heat>.67?"#ffc45e":heat>.35?"#4be3a0":"#23658d"):style==="white"?"#edf7ff":style==="light"?"#c6e7f2":ridge||rim>.55?"#c2f8ff":"#178fbc";
       const r=clamp((ridge?1.7:1.1)*q.perspective*Math.sqrt(pose.zoom),.7,3.4);
       ctx.fillRect(q.x-r/2,q.y-r/2,r,r);
+      if(selectedId&&activation.length){let strongest=0,tone="#ffc45e";for(const a of activation){const d=(a.p.x-x)**2+(a.p.y-y)**2+(a.p.z-z)**2;const v=Math.exp(-d/.035);if(v>strongest){strongest=v;tone=a.color;}}if(strongest>.08){ctx.globalAlpha=Math.min(.96,strongest)*Math.max(.25,face+.5);ctx.fillStyle=tone;ctx.fillRect(q.x-r,q.y-r,r*2,r*2);}}
     }
     ctx.globalCompositeOperation="source-over";
     for(const path of paths){
@@ -117,7 +121,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
     drawRing(true);
     if(slice<100){ctx.globalAlpha=.9;ctx.fillStyle="#ffb300";for(let x=-1.15;x<=1.05;x+=.025)for(let y=-.95;y<=.85;y+=.025){const i=brainSdfForContour(x,y,limit);if(i){const q=pr({x,y,z:limit});ctx.fillRect(q.x,q.y,1.6,1.6)}}}
     ctx.globalAlpha=1;
-  },[shell,pose,w,h,mode,slice,paths,selectedId,decoration,densityValues,style]);
+  },[shell,pose,w,h,mode,slice,paths,selectedId,decoration,densityValues,style,activeNodes,positions]);
   const labels=useMemo(()=>{
     const result=new Map<string,{x:number;y:number}>();
     const used:{x:number;y:number}[]=[];
@@ -158,7 +162,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
           {l&&<button type="button" tabIndex={-1} className="mp-eb-label" onClick={choose} aria-pressed={active} style={{left:l.x,top:l.y,zIndex:active?13:8}}><small>{q.n.category}</small>{shrink(q.n.title)}</button>}
         </div>
       })}
-      <div className="mp-eb-hud"><b>{mode==="Sources"||density?"EVIDENCE DENSITY":"SOURCE-BACKED BRAIN"}</b><small>{visible.length} / {nodes.length} records · {paths.length} displayed paths</small><small>Illustrative geometry · not measured brain activity</small></div>
+      <div className="mp-eb-hud"><b>{mode==="Sources"||density?"EVIDENCE DENSITY":"SOURCE-BACKED BRAIN"}</b><small>{visible.length} / {nodes.length} records · {paths.length} displayed paths</small><small>{selectedZone?selectedZone.category+" · "+linked.size+" connected records":"Select a node to illuminate its evidence zone"}</small><small>Illustrative information zones · not measured brain activity</small></div>
       <div className="mp-eb-hint">Drag to orbit · Shift + drag to pan · Wheel / pinch to zoom · Select a node for evidence</div>
     </div>
     <div className={"mp-eb-camera "+(trail?"lt-camera":"")}><button aria-label={trail?"Zoom trail out":"Zoom brain out"} onClick={()=>zoom(.85)}><Minus size={14}/></button><output aria-label="Brain zoom">{Math.round(pose.zoom*100)}%</output><button aria-label={trail?"Zoom trail in":"Zoom brain in"} onClick={()=>zoom(1.18)}><Plus size={14}/></button><button aria-label="Focus brain node" onClick={focus} disabled={!selectedId}><Focus size={14}/> Focus</button><button aria-label={trail?"Reset trail camera":"Reset brain camera"} onClick={()=>{stop();setPose(INITIAL_BRAIN_POSE);setSlice(100)}}><RotateCcw size={14}/></button><label>Slice <input aria-label="Brain slice" type="range" min="15" max="100" value={slice} onChange={e=>setSlice(Number(e.target.value))}/></label>{onFocusBranch&&selectedId&&<button onClick={()=>onFocusBranch(selectedId)}>Open full event</button>}</div>

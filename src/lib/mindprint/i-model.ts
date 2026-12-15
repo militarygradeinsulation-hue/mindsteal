@@ -131,6 +131,8 @@ export function prepareIModel(
       id: m.id,
       kind: m.kind,
       eventDate: m.date || undefined,
+      sourceLinkedYear: m.dateResolution?.year,
+      dateReview:m.dateResolution&&m.dateResolution.kind!=="unresolved"?{status:m.dateResolution.kind,reason:m.dateResolution.reason,anchors:m.dateResolution.anchors.map(a=>({year:a.year,source:sourceIds.get(a.sourceKey.slice(6))||row(a.sourceName),quote:row(a.quote),url:link(a.url)}))}:undefined,
       period: m.period,
       event: row(m.detail),
       title: row(m.title),
@@ -191,7 +193,7 @@ export function prepareIModel(
   ];
   const privateRecords = privateOn
     ? {
-        trail: notes.map((n) => ({
+        trail: notes.filter(n=>!n.reflection).map((n) => ({
           sensitive: sensitiveIds.has(n.id),
           id: n.id,
           target: n.target,
@@ -228,7 +230,7 @@ export function prepareIModel(
     const keep = <T extends { sensitive?: boolean }>(rows: T[]) =>
       rows.filter((r) => options.self || !r.sensitive).map(({ sensitive: _s, ...rest }) => rest);
     const trailOut = keep(trail);
-    const privateOut = privateRecords ? { ...privateRecords, trail: keep(privateRecords.trail) } : undefined;
+    const privateOut = privateRecords ? { ...privateRecords, trail: keep(privateRecords.trail), selfReflections:options.self?notes.filter(n=>n.reflection).map(n=>({recordedAt:n.updatedAt,statement:redact(n.event),kind:"User-authored conversation statement, not verified life event"})):undefined } : undefined;
     const withheld = options.self ? 0 : sensitiveIds.size;
     const guide = [
       options.self

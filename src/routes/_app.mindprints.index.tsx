@@ -129,6 +129,7 @@ function List() {
   const merge = () => {
     const [keep, ...rest] = sel;
     const selected = getState().mindprints.filter(m => sel.includes(m.id));
+    if(getState().trailNotes?.some(n=>rest.includes(n.mindprintId)&&n.reflection&&!n.deleted)){toast.error("Keep the profile with private self-reflections as the first selected profile. Self-reflections cannot be moved to a different identity.");return;}
     const decisionCases = mergedTrailDecisions(selected);
     if (selected.length !== sel.length || !decisionCases) {
       toast.error("Could not safely combine these records. Check for conflicting decisions or more than 100 cases. Both profiles are unchanged.");

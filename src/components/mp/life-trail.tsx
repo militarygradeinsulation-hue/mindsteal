@@ -34,6 +34,7 @@ import {
 import { TrailScene } from "./trail-scene";
 import { INITIAL_BRAIN_POSE } from "./evidence-brain";
 import { TrailTimeline } from "./trail-timeline";
+import { chartDate,dateLabel } from "@/lib/mindprint/date-reconstruction";
 import { eventBranches, savedEventSource } from "@/lib/mindprint/trail-branches";
 import "./life-trail.css";
 
@@ -47,7 +48,7 @@ type Props = {
 const kinds = Object.keys(palette) as TrailKind[];
 const color = (kind: TrailKind) =>
   ({ "--tone": palette[kind] }) as React.CSSProperties;
-const when = (r: Moment) => r.period || r.date || "Undated";
+const when = dateLabel;
 const field = (label: string, value?: string) =>
   value ? (
     <section>
@@ -94,7 +95,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
   const all = useMemo(() => buildLifeTrail(mp, notes), [mp, notes]);
   const insight = useRef<HTMLElement>(null);
   const [id, choose] = useState("");
-  const [dateView, setDateView] = useState(() => all.some((r) => r.date));
+  const [dateView, setDateView] = useState(() => all.some((r) => chartDate(r)));
   const [query, search] = useState("");
   const [kind, setKind] = useState<TrailKind | null>(null);
   const [mode, setMode] = useState<"Timeline" | "Brain" | "Terrain" | "Rehearse">("Timeline");
@@ -113,7 +114,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
           m.title,
           m.detail,
           m.source,
-          m.date,
+          chartDate(m),
           m.context,
           m.reason,
           m.outcome,
@@ -135,9 +136,9 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
     () => matching.filter((m) => !kind || m.kind === kind),
     [matching, kind],
   );
-  const dated = filtered.filter((m) => m.date).length;
+  const dated = filtered.filter((m) => chartDate(m)).length;
   const rows = useMemo(
-    () => filtered.filter((m) => !!m.date === dateView),
+    () => filtered.filter((m) => !!chartDate(m) === dateView),
     [filtered, dateView],
   );
   const selected = rows.find((r) => r.id === id) ?? rows[0];
@@ -162,14 +163,14 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
     stop();
     setKind(null);
     search("");
-    setDateView(!!m.date);
+    setDateView(!!chartDate(m));
     choose(m.id);
   };
   const toggle = (k: TrailKind | null) => {
     stop();
     setKind(k);
     const options = matching.filter((m) => !k || m.kind === k);
-    if (!options.some((m) => !!m.date === dateView)) setDateView(!dateView);
+    if (!options.some((m) => !!chartDate(m) === dateView)) setDateView(!dateView);
   };
   const save = (note: TrailNote) => {
     onSave(note);
@@ -184,7 +185,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
       return;
     }
     choose(note.target || note.id);
-    setDateView(!!(note.date || existed?.date));
+    setDateView(!!(note.date || chartDate(existed)));
     setStatus("Saved to this profile");
   };
   useEffect(() => {
@@ -218,7 +219,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
   const group = useMemo(() => {
     const bands = new Map<string, number[]>();
     rows.forEach((m, i) => {
-      const key = m.date.slice(0, 4);
+      const key = chartDate(m).slice(0, 4);
       if (!bands.has(key)) bands.set(key, []);
       bands.get(key)!.push(i);
     });
@@ -420,7 +421,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                       <button
                         key={year}
                         aria-label={year + ", " + items.length + " records"}
-                        aria-pressed={selected.date.slice(0, 4) === year}
+                        aria-pressed={chartDate(selected).slice(0, 4) === year}
                         onClick={() => seek(items[0])}
                       >
                         <i
@@ -549,7 +550,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
               {!!all.length && (
                 <button
                   onClick={() =>
-                    reveal(all.find((m) => !!m.date !== dateView) ?? all[0])
+                    reveal(all.find((m) => !!chartDate(m) !== dateView) ?? all[0])
                   }
                 >
                   View available records
@@ -576,6 +577,12 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                     ? " · Year in passage · verify"
                     : ""}
               </p>
+              {selected.dateResolution&&<section className="lt-date-evidence" aria-label="Date reconstruction evidence">
+                <h4>{selected.dateResolution.kind==="corroborated"?"Corroborated year":selected.dateResolution.kind==="source-linked"?"Source-linked year":selected.dateResolution.kind==="conflict"?"Conflicting date evidence":"Date needs evidence"}</h4>
+                <p>{selected.dateResolution.reason}</p>
+                {selected.dateResolution.anchors.map((a,i)=><article key={a.sourceKey+":"+i}><strong>{a.year} · {a.sourceName}</strong><p>{a.quote}</p>{a.url&&/^https?:\/\//i.test(a.url)&&<a href={a.url} target="_blank" rel="noopener noreferrer">Open source ↗</a>}</article>)}
+                <button type="button" onClick={()=>edit(selected)}>{selected.dateResolution.year?"Confirm or correct date":"Add dated evidence"}</button>
+              </section>}
               {mode === "Rehearse" ? (
                 <div className="lt-rehearse">
                   <h4>
@@ -916,7 +923,7 @@ function NoteEditor({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (invalidDate) return;
+              if (invalidDate || (draft.date && !draft.source.trim())) return;
               save({ ...draft, updatedAt: new Date().toISOString() });
             }}
           >
@@ -973,7 +980,7 @@ function NoteEditor({
               "source",
               "Source or conversation",
               "How do you know?",
-              draft.reported || !!draft.feeling.trim(),
+              draft.reported || !!draft.feeling.trim() || !!draft.date,
             )}
             {input(
               "context",
