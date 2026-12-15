@@ -23,6 +23,7 @@ export type SceneRecord = {
   sourceName:string; sourceKey?:string; url?:string;
   year:number|null; dateLabel?:string;
   terms:string[];
+  comparison?: {value:string; record:string; sourceName:string; url?:string}[];
 };
 export type IntelligenceScene = { scope:string; name:string; demo:boolean; records:SceneRecord[]; minYear:number|null; maxYear:number|null };
 export type SceneFilter = { layers:LayerId[]; focus:LayerId|null; through:number|null; includeUndated:boolean; query:string };
@@ -51,9 +52,11 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
   const verified=factsOnlyMindprint(withRecoveredProfessionalFacts(mp));
   const docs=new Map(verified.sources.filter(s=>s.observationType!=="inferred"&&!isResearchSearchPreview(s)).map(s=>[s.id,s]));
   const byUrl=new Map<string,SourceDocument[]>();
+  const docsByKey=new Map<string,SourceDocument>();
   for(const s of docs.values()) {
+    const k=documentKey(s); if(!docsByKey.has(k))docsByKey.set(k,s);
     if(!safeUrl(s.url))continue;
-    const k=documentKey(s); byUrl.set(k,[...(byUrl.get(k)??[]),s]);
+    byUrl.set(k,[...(byUrl.get(k)??[]),s]);
   }
   const records:SceneRecord[]=[];
   const ids=new Set<string>();
@@ -122,14 +125,14 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
   const referenced=new Map<string,SceneRecord[]>();
   for(const r of records)if(r.sourceKey)referenced.set(r.sourceKey,[...(referenced.get(r.sourceKey)??[]),r]);
   for(const [key,linked] of referenced){
-    const s=[...docs.values()].find(s=>documentKey(s)===key);if(!s)continue;
+    const s=docsByKey.get(key);if(!s)continue;
     add({id:"source:"+s.id,layer:"sources",title:s.name,detail:linked.length+" linked professional record(s). Open an associated record to inspect its captured passage or documented field.",...fromSource(s),...dateInfo(s),terms:[s.name]});
   }
   const review=buildReasoningReview(ctx,"evidence","",linkedReports.filter(x=>!x.report.deletedAt&&(reportIds.has(x.report.id)||x.report.matchedMindprintIds?.includes(mp.id))).length);
   for(const g of review.gaps)add({id:"gap:"+g.id,layer:"review",title:g.title,detail:g.detail+"\n\nReview question: "+g.question,provenance:"review prompt",sourceName:"Saved-record review",year:null,terms:[g.title]});
-  for(const [i,c] of review.comparisons.entries())add({id:"comparison:"+i,layer:"review",title:c.field,detail:c.subject+"\n"+c.records.map(r=>r.value+" · "+r.sourceName).join("\n")+"\n\n"+comparisonNote,provenance:"review prompt",sourceName:"Recorded-account comparison",year:null,terms:[c.subject,c.field]});
+  for(const [i,c] of review.comparisons.entries())add({id:"comparison:"+i,layer:"review",title:c.field,detail:c.subject+"\n\n"+comparisonNote,provenance:"review prompt",sourceName:"Recorded-account comparison",year:null,terms:[c.subject,c.field],comparison:c.records.map(r=>({value:r.value,record:r.quote,sourceName:r.sourceName,url:safeUrl(r.url)}))});
   const years=records.flatMap(r=>r.year===null?[]:[r.year]);
-  return {scope:mp.id,name:mp.subject.name,demo:mp.demo,records,minYear:years.length?Math.min(...years):null,maxYear:years.length?Math.max(...years):null};
+  return {scope:mp.id,name:mp.subject.name,demo:mp.demo,records,minYear:years.reduce<number|null>((min,y)=>min===null?y:Math.min(min,y),null),maxYear:years.reduce<number|null>((max,y)=>max===null?y:Math.max(max,y),null)};
 }
 
 export function filterScene(scene:IntelligenceScene,filter:SceneFilter):SceneRecord[]{
@@ -159,7 +162,7 @@ export function parseSceneCommand(raw:string):SceneCommand{
   if(/\b(?:where did you find|source for this|show (?:the )?supporting source)\b/.test(q))return {kind:"selected-source"};
   if(/\b(?:prepare|prep)\b.*\bmeeting\b/.test(q)||q==="meeting brief")return {kind:"meeting"};
   if(/^(?:open |start )?(?:chat|conversation|talk with (?:them|this person))$/.test(q))return {kind:"conversation"};
-  const year=/^(?:through|as of|year|show records through|show records from)\s+((?:19|20)\d{2})$/.exec(q);
+  const year=/^(?:through|as of|year|show records through)\s+((?:19|20)\d{2})$/.exec(q);
   if(year)return {kind:"year",year:Number(year[1])};
   if(/\b(?:timeline|play timeline|history playback)\b/.test(q))return {kind:"timeline"};
   const search=/^(?:find|search(?: for)?|filter(?: by)?)\s+(.+)$/.exec(q);
@@ -187,4 +190,44 @@ export function validateSavedView(value:unknown):SavedSceneView|null{
   if(!Array.isArray(v.layers)||!v.layers.every(l=>ALL_LAYERS.includes(l))||typeof v.includeUndated!=="boolean")return null;
   const layers=[...new Set(v.layers)];
   return {layers,focus:v.focus&&layers.includes(v.focus)?v.focus:null,through:typeof v.through==="number"&&Number.isInteger(v.through)&&v.through>=1900&&v.through<=2099?v.through:null,includeUndated:v.includeUndated};
+}
+
+
+export const SCENE_PAGE_SIZE=8;
+export type SceneNode = {
+  id:string; kind:"layer"|"record"; layer:LayerId; recordId?:string;
+  x:number;y:number; width:number;height:number; title:string; subtitle:string;color:string;
+};
+export function layerRecords(records:readonly SceneRecord[],layer:LayerId){
+  return records.filter(r=>r.layer===layer).sort((a,b)=>(b.year??0)-(a.year??0)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id));
+}
+/** Fixed positions instead of a force simulation. Zoom and selection do not
+ * cause the scene to jump. Each page has at most eight interactive cards. */
+export function layoutScene(records:readonly SceneRecord[],filter:SceneFilter,page:number,width:number,height:number){
+  const w=Math.max(280,width),h=Math.max(300,height);
+  const marginX=Math.max(54,Math.min(110,w/6));
+  const marginY=Math.max(45,Math.min(80,h/6));
+  const positions=[
+    [marginX,marginY],[w/2,marginY],[w-marginX,marginY],[w-marginX,h/2],
+    [w-marginX,h-marginY],[w/2,h-marginY],[marginX,h-marginY],[marginX,h/2],
+  ];
+  const cardW=Math.min(180,Math.floor(w/3)-12), cardH=w<500?54:64;
+  const focus=filter.focus && filter.layers.includes(filter.focus)?filter.focus:null;
+  const list=focus?layerRecords(records,focus):[];
+  const pageCount=Math.max(1,Math.ceil(list.length/SCENE_PAGE_SIZE));
+  const safePage=Math.max(0,Math.min(Math.trunc(page)||0,pageCount-1));
+  const nodes:SceneNode[]=[];
+  if(focus){
+    const layer=LAYERS.find(l=>l.id===focus)!;
+    list.slice(safePage*SCENE_PAGE_SIZE,(safePage+1)*SCENE_PAGE_SIZE).forEach((record,i)=>{
+      nodes.push({id:record.id,kind:"record",layer:focus,recordId:record.id,x:positions[i][0],y:positions[i][1],width:cardW,height:cardH,title:record.title,subtitle:record.year===null?"Undated":String(record.year),color:layer.color});
+    });
+  }else{
+    LAYERS.forEach((layer,i)=>{
+      if(!filter.layers.includes(layer.id))return;
+      const count=records.filter(r=>r.layer===layer.id).length;
+      nodes.push({id:"layer:"+layer.id,kind:"layer",layer:layer.id,x:positions[i][0],y:positions[i][1],width:cardW,height:cardH,title:w<500?layer.short:layer.label,subtitle:count+" record"+(count===1?"":"s"),color:layer.color});
+    });
+  }
+  return {nodes,root:{x:w/2,y:h/2,r:Math.min(w<500?42:65,w/8)},page:safePage,pageCount,focusedCount:list.length,focus};
 }
