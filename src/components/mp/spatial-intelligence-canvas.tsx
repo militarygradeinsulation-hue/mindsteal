@@ -1,5 +1,8 @@
+import { SpatialCore } from "./spatial-core";
+import { arrange, blend, focusOrbit, type Arrangement } from "@/lib/mindprint/scene-layout";
+import type { Point3 } from "@/lib/mindprint/spatial-investigation";
 import { useId, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Minus, Plus, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Expand, Shrink, Minus, Plus, RotateCcw } from "lucide-react";
 import { timeLayout, buildSpatialScene, DEFAULT_CAMERA, normalizeCamera, projectPoint, isTrailEdge, type Camera } from "@/lib/mindprint/spatial-investigation";
 import type { LayerId, SceneFilter, SceneRecord } from "@/lib/mindprint/intelligence-view";
 
@@ -22,6 +25,7 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
     let frame=0,delta=0;
     const wheel=(event:WheelEvent)=>{
       if(!event.deltaY)return;
+      setRunning(false);
       event.preventDefault();
       const unit=event.deltaMode===1?16:event.deltaMode===2?300:1;
       delta+=event.deltaY*unit;
@@ -36,19 +40,63 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
   const drag=useRef<{id:number;x:number;y:number;moved:boolean}|null>(null);
   const suppressClick=useRef(false);
   const gradient=useId().replace(/[^a-z0-9]/gi,"");
-  const [chronological,setChronological]=useState(false);
+  const [mode,setMode]=useState<Arrangement>("Orbit");
+  const chronological=mode==="By year";
+  const [spread,setSpread]=useState(1);
+  const [running,setRunning]=useState(false);
+  const [motion,setMotion]=useState(true);
+  useEffect(()=>{
+    const media=matchMedia("(prefers-reduced-motion: reduce)");
+    const apply=()=>{setMotion(!media.matches);if(media.matches)setRunning(false)};
+    apply();media.addEventListener("change",apply);return()=>media.removeEventListener("change",apply)
+  },[]);
+  useEffect(()=>{
+    if(!running||!motion)return;
+    let frame=0,previous=performance.now();
+    const tick=(now:number)=>{
+      const elapsed=now-previous;
+      if(elapsed>=33){previous=now;setCamera(c=>normalizeCamera({...c,yaw:c.yaw+Math.min(60,elapsed)*.00019}))}
+      frame=requestAnimationFrame(tick);
+    };
+    frame=requestAnimationFrame(tick);
+    return()=>cancelAnimationFrame(frame);
+  },[running,motion]);
   const [hover,setHover]=useState<string|null>(null);
   const base=useMemo(()=>buildSpatialScene(records,filter,page,selectedId,trailIds),[records,filter,page,selectedId,trailIds]);
   const timeline=useMemo(()=>chronological?timeLayout(base,records):null,[base,chronological,records]);
-  const scene=timeline?.layout??base;
+  const layout=useMemo(()=>mode==="Orbit"&&selectedId&&center
+    ?focusOrbit(base,selectedId,trailIds,spread):timeline?.layout??arrange(base,records,mode,spread),[base,records,mode,spread,timeline,selectedId,center,trailIds]);
+  const previous=useRef(new Map<string,Point3>());
+  const [morph,setMorph]=useState(1);
+  const lastMode=useRef(mode);
+  useEffect(()=>{
+    if(lastMode.current===mode)return;
+    lastMode.current=mode;
+    if(!motion){setMorph(1);return}
+    const start=performance.now();let frame=0;
+    const tick=(now:number)=>{const value=Math.min(1,Math.max(0,(now-start)/550));setMorph(value);if(value<1)frame=requestAnimationFrame(tick)};
+    frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)
+  },[mode,motion]);
+  const scene=useMemo(()=>morph===1?layout:{...layout,nodes:layout.nodes.map(n=>({...n,point:blend(previous.current.get(n.id)??n.point,n.point,morph)}))},[layout,morph]);
+  const hubs=scene.nodes.filter(n=>n.kind==="layer");
+  const showCore=mode==="Orbit"&&hubs.length>1&&scene.recordCount>0&&!selectedId;
+  const choose=(next:Arrangement)=>{
+    if(next===mode)return;
+    previous.current=new Map(scene.nodes.map(n=>[n.id,n.point]));setMorph(motion?0:1);
+    setMode(next);setRunning(false);setCenter(false);setCamera(DEFAULT_CAMERA);setSpread(1)
+  };
   const detail=records.find(r=>r.id===hover);
-  const viewCamera=useMemo(()=>chronological?{...camera,zoom:camera.zoom*.77}:camera,[camera,chronological]);
+  const viewCamera=useMemo(()=>mode==="Orbit"?{...camera,zoom:camera.zoom*Math.min(1.16,Math.max(.68,1.22-144/size.height))}:{...camera,zoom:camera.zoom*(chronological?.77:.84)},[camera,mode,chronological,size.height]);
   useEffect(()=>{const el=box.current;if(!el)return;const measure=()=>{const b=el.getBoundingClientRect();if(b.width&&b.height)setSize({width:Math.round(b.width),height:Math.round(b.height)});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[]);
-  useEffect(()=>{setCamera(DEFAULT_CAMERA);},[fitToken]);
+  useEffect(()=>{setCamera(DEFAULT_CAMERA);setRunning(false);setSpread(1);},[fitToken]);
   useEffect(()=>{if(selectedId)setCenter(true)},[selectedId]);
   const move=(yaw:number,pitch:number,zoom=0)=>setCamera(c=>normalizeCamera({yaw:c.yaw+yaw,pitch:c.pitch+pitch,zoom:c.zoom+zoom}));
-  const points=useMemo(()=>new Map(scene.nodes.map(n=>[n.id,projectPoint(n.point,viewCamera,size.width,size.height)])),[scene,viewCamera,size]);
-  const target=center&&selectedId?points.get(selectedId):null;
+  const aspect=mode==="Orbit"?Math.min(1.66,Math.max(1,size.width/size.height*.88)):1;
+  const points=useMemo(()=>new Map(scene.nodes.map(n=>{
+    const p=projectPoint(n.point,viewCamera,size.width,size.height);
+    return [n.id,{...p,x:size.width/2+(p.x-size.width/2)*aspect}];
+  })),[scene,viewCamera,size,aspect]);
+  const target=mode==="Orbit"&&center&&selectedId?points.get(selectedId):null;
   const offset=target?"translate("+(size.width/2-target.x)+" "+(size.height/2-target.y)+")":timeline&&size.width<490?"translate(24 0)":undefined;
   const ordered=useMemo(()=>[...scene.nodes].sort((a,b)=>points.get(a.id)!.depth-points.get(b.id)!.depth),[scene,points]);
   const connected=useMemo(()=>new Set(scene.edges.filter(e=>e.kind==="capture"&&(e.a===selectedId||e.b===selectedId)).flatMap(e=>[e.a,e.b])),[scene,selectedId]);
@@ -58,18 +106,21 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
     const result=new Map<string,number>();
     const rank=(n:typeof ordered[number])=>n.id===selectedId?0:trailIds.includes(n.id)?1:n.kind==="layer"?2:connected.has(n.id)?3:4;
     for(const n of [...ordered].sort((a,b)=>rank(a)-rank(b))){
+      if(mode!=="Orbit"&&n.kind==="layer")continue;
       if(rank(n)===4&&camera.zoom<=1.55)continue;
       const p=points.get(n.id)!,w=Math.min(n.title.length,n.kind==="layer"?20:28)*3.3+5;
-      for(const dy of [28,-19,44,-35]){
+      for(const dy of [29,-22,44,-36,59,-50]){
         const y=p.y+dy;
+        if(showCore&&Math.hypot(Math.max(0,Math.abs(p.x-size.width/2)-w),y-size.height/2)<Math.min(size.width,size.height)*.102*viewCamera.zoom)continue;
         if(slots.some(s=>Math.abs(y-s.y)<15&&Math.abs(p.x-s.x)<s.w+w))continue;
         if(ordered.some(other=>{const q=points.get(other.id)!;return Math.abs(y-4-q.y)<(other.kind==="layer"?15:9)&&Math.abs(p.x-q.x)<w+5}))continue;
         result.set(n.id,dy);slots.push({x:p.x,y,w});break;
       }
     }
     return result;
-  },[points,ordered,selectedId,connected,trailIds,camera.zoom]);
+  },[points,ordered,selectedId,connected,trailIds,camera.zoom,mode,size,showCore,viewCamera]);
   function pointerDown(e:ReactPointerEvent<SVGSVGElement>){
+    setRunning(false);
     if(e.pointerType==="touch"){
       touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(touches.current.size>1){drag.current=null;suppressClick.current=true;return;}
@@ -98,8 +149,15 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
     drag.current=null;
     if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
   }
-  return <div ref={box} className={"mp-iv-canvas mp-iv-spatial"+(expanded?" mp-iv-wide":"")} data-testid="spatial-intelligence-canvas">
-    <div className="mp-iv-canvas-label"><span className="mp-iv-dot"/> SPATIAL EXPLORATION<small>{scene.recordCount} of {scene.availableCount} matching records</small></div>
+  return <div ref={box} data-motion={motion?"on":"off"} className={"mp-iv-canvas mp-iv-spatial"+(expanded?" mp-iv-wide":"")} data-testid="spatial-intelligence-canvas">
+    <div className="mp-layout-switch" role="group" aria-label="Spatial layout">
+      {(["Orbit","Layers","By year"] as const).map(item=><button type="button" key={item} aria-pressed={mode===item} onClick={()=>choose(item)}>{item}</button>)}
+    </div>
+    <div className="mp-space-options">
+      {mode!=="By year"&&<label>Spread<input aria-label="Layer spread" type="range" min=".7" max="1.45" step=".05" value={spread} onChange={e=>setSpread(Number(e.target.value))}/></label>}
+      <button type="button" aria-pressed={running} onClick={()=>{if(!motion)setMotion(true);setRunning(!running)}}>{running?"Stop orbit":"Auto orbit"}</button>
+      <button type="button" title="Toggle animation" aria-pressed={motion} onClick={()=>{setRunning(false);setMorph(1);setMotion(!motion)}}>Motion</button>
+    </div>
     <div className="mp-iv-zoom mp-iv-spatial-controls" role="group" aria-label="Spatial camera controls">
       <button type="button" aria-label="Rotate left" onClick={()=>move(-.25,0)}><ArrowLeft size={16}/></button>
       <button type="button" aria-label="Rotate right" onClick={()=>move(.25,0)}><ArrowRight size={16}/></button>
@@ -107,12 +165,11 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
       <button type="button" aria-label="Tilt down" onClick={()=>move(0,.18)}><ArrowDown size={16}/></button>
       <button type="button" aria-label="Spatial zoom in" onClick={()=>move(0,0,.2)}><Plus size={16}/></button>
       <button type="button" aria-label="Spatial zoom out" onClick={()=>move(0,0,-.2)}><Minus size={16}/></button>
-      <button type="button" aria-label="Reset spatial camera" onClick={()=>{setCenter(false);setCamera(DEFAULT_CAMERA)}}><RotateCcw size={15}/></button>
+      <button type="button" aria-label="Reset spatial camera" onClick={()=>{setRunning(false);setSpread(1);setCenter(false);setCamera(DEFAULT_CAMERA)}}><RotateCcw size={15}/></button>
       <span>{Math.round(camera.zoom*100)}%</span>
       <button type="button" title="Center selection" aria-label="Center selection" aria-pressed={center} onClick={()=>setCenter(!center)}><Crosshair size={15}/></button>
-      <button type="button" title="Expand graph" aria-label="Expand graph" aria-pressed={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"−":"⛶"}</button>
+      <button type="button" title="Expand graph" aria-label="Expand graph" aria-pressed={expanded} onClick={()=>{setExpanded(!expanded);setRunning(false)}}>{expanded?<Shrink size={15}/>:<Expand size={15}/>}</button>
     </div>
-    <button type="button" className="mp-time-mode" aria-pressed={chronological} onClick={()=>{setChronological(!chronological);setCenter(false);setCamera(DEFAULT_CAMERA)}}>By year</button>
     <svg width="100%" height="100%" viewBox={"0 0 "+size.width+" "+size.height} className="mp-iv-svg" role="group" aria-label="Rotatable three-dimensional professional evidence graph" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}>
       <defs>
        {[...new Set(ordered.map(n=>n.color))].map(color=><radialGradient key={color} id={gradient+color.slice(1)} cx=".33" cy=".28" r=".78">
@@ -126,35 +183,54 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
         return <g key={lane.year??"undated"} pointerEvents="none"><line x1={a.x} x2={b.x} y1={a.y} y2={b.y} stroke="#96cced" strokeOpacity=".25" strokeDasharray="2 4"/>
           {(i%spacing===0||lane.year===null)&&<text x={a.x} y={a.y-8} fill="#b5dffc" fontSize="10" textAnchor="middle">{lane.year??"Undated"}</text>}</g>
       })}
-      {!timeline&&[1,1.6,2.2].map(r=>{
-        const ring=Array.from({length:65},(_,i)=>{const a=i*Math.PI/32;return projectPoint({x:Math.cos(a)*r,y:-.92,z:Math.sin(a)*r},camera,size.width,size.height);});
-        return <polyline key={r} points={ring.map(p=>p.x+","+p.y).join(" ")} stroke="#946a49" strokeOpacity=".18" fill="none" strokeDasharray="3 6"/>;
+      {mode==="Layers"&&hubs.map(h=>{
+        const corners=[[-1.5,-.52],[1.56,-.52],[1.56,.52],[-1.5,.52]].map(([x,z])=>projectPoint({x,y:h.point.y,z},viewCamera,size.width,size.height))
+        return <polygon key={h.id} pointerEvents="none" points={corners.map(c=>c.x+","+c.y).join(" ")} fill={h.color} fillOpacity=".07" stroke={h.color} strokeOpacity=".38"/>
       })}
+      {showCore&&<>
+        {[.74,1.08,1.38].map((radius,i)=>{
+          const ring=Array.from({length:81},(_,j)=>{const a=j*Math.PI/40;return projectPoint({x:Math.sin(a)*radius*spread,y:Math.cos(a)*radius*spread,z:Math.cos(3*a)*.29*spread},viewCamera,size.width,size.height)});
+          return <polyline key={i} points={ring.map(p=>(size.width/2+(p.x-size.width/2)*aspect)+","+p.y).join(" ")} fill="none" stroke={i===1?"#85c8ff":"#edb186"} strokeOpacity={i===1?.29:.19} strokeDasharray={i===1?"2 5":"1 4"}/>
+        })}
+
+      </>}
       {scene.edges.map((e,i)=>{
         const a=points.get(e.a)!,b=points.get(e.b)!;
         const trail=isTrailEdge(e,trailIds),active=e.kind==="capture"&&(e.a===selectedId||e.b===selectedId||e.a===hover||e.b===hover);
-        return <line className={trail||active?"mp-flow":undefined} key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={trail?"#fff3d6":e.kind==="capture"?"#f7a76a":"#83674e"} strokeWidth={trail?3:active?2:1} strokeOpacity={trail?1:active?0.95:e.kind==="capture"?0.54:0.22} strokeDasharray={e.kind==="membership"?"3 4":undefined}/>;
+        const color=scene.nodes.find(n=>n.id===e.b)?.color??"#d3edff";
+        const strength=trail?1:active?.99:e.kind==="capture"?.6:.4;
+        const bend=e.kind==="capture"?.12:.04;
+        const path="M"+a.x+" "+a.y+" Q"+((a.x+b.x)/2+(a.y-b.y)*bend)+" "+((a.y+b.y)/2+(b.x-a.x)*bend)+" "+b.x+" "+b.y;
+        return <g key={i} fill="none" pointerEvents="none">
+          {(trail||active)&&<path d={path} stroke={color} strokeWidth="8" opacity=".17"/>}
+          <path d={path} stroke={trail?"#fff8df":e.kind==="capture"?"#ffd3a4":color} opacity={selectedId&&!trail&&!active?strength*.54:strength} strokeWidth={active||trail?2:1.1} strokeDasharray={e.kind==="membership"?"2 4":undefined}/>
+          {motion&&e.kind==="capture"&&<path d={path} pathLength={100} stroke={trail?"#fff3c9":"#ffcd9b"} strokeWidth={active?3:1.9} strokeLinecap="round" strokeDasharray="4 96" className="mp-spark" style={{animationDelay:-(i%10)*.37+"s"}}/>}
+        </g>;
       })}
+      {showCore&&<SpatialCore camera={viewCamera} width={size.width} height={size.height} count={base.availableCount} id={gradient}/>}
       {ordered.map(n=>{
         const p=points.get(n.id)!,hub=n.kind==="layer",active=selectedId===n.recordId&&n.kind==="record",traced=trailIds.includes(n.id),lit=active||traced||connected.has(n.id);
-        const radius=(hub?(timeline?6:10):lit?7:4.5)*Math.max(.8,Math.min(1.45,p.perspective));
-        const label=timeline&&hub?undefined:labels.get(n.id)??(active?28:undefined);
-        const activate=()=>{if(n.kind==="layer")onLayer(n.layer);else {setExpanded(false);onRecord(n.recordId!);}};
+        const radius=(hub?(mode!=="Orbit"?6:12):lit?8:5.5)*Math.max(.8,Math.min(1.45,p.perspective));
+        const label=mode!=="Orbit"&&hub?undefined:labels.get(n.id)??(active||hub?28:undefined);
+        const activate=()=>{setRunning(false);setHover(null);if(n.kind==="layer")onLayer(n.layer);else {setExpanded(false);onRecord(n.recordId!);}};
         return <g key={n.id} role="button" tabIndex={0} aria-label={n.title+", "+n.subtitle} aria-pressed={n.kind==="record"?active:undefined} className="mp-iv-node" onPointerEnter={()=>setHover(n.recordId??null)} onPointerLeave={()=>setHover(null)} onFocus={()=>setHover(n.recordId??null)} onBlur={()=>setHover(null)} transform={"translate("+p.x+" "+p.y+")"} onClick={()=>{if(!suppressClick.current)activate();suppressClick.current=false;}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate();}}}>
           <title>{n.title} — {n.subtitle}</title>
+          {hub&&<circle r={radius*2.8} fill={n.color} opacity=".07" pointerEvents="none"/>}
+          {hub&&<circle r={radius+7} fill="none" stroke={n.color} strokeWidth="1.5" strokeDasharray="1 5" opacity=".65" className="mp-spin"/>}
           <circle r={radius*2.2} fill={n.color} opacity={lit?.22:.08} pointerEvents="none"/>
+          {traced&&<circle r={radius+13} fill="none" stroke="#ffc387" strokeWidth="1.5" strokeDasharray="9 5" className="mp-spin"/>}
           {active&&<circle r={radius+10} fill="none" stroke={n.color} strokeDasharray="4 4"/>}
-          <circle r={radius+8} fill="transparent"/>
+          <circle r={hub?radius+5:Math.max(11,radius+5)} fill="transparent"/>
           {(hub||lit)&&<circle r={radius+4} fill="none" stroke={traced?"#fff3d6":n.color} strokeOpacity=".6" strokeWidth={lit?1.5:1}/>}
           <circle r={radius} fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} fillOpacity={hub||lit?1:.76} stroke="#181512" strokeWidth="1.2"/>
-          {timeline&&hub&&<text x={-9} y={3} textAnchor="end" fontSize={size.width<490?9:11} paintOrder="stroke" stroke="#080c11" strokeWidth="3" fill={n.color}>{size.width<490?({communication:"Comms",decisions:"Decisions",affiliations:"Groups"} as Partial<Record<LayerId,string>>)[n.layer]??n.title:n.title}</text>}
-          {label&&<text y={label} textAnchor="middle" fontSize={hub?11:10} fontWeight={hub?650:500} paintOrder="stroke" stroke="#10100f" strokeWidth="3" fill={lit?"#fff4e4":n.color}>{short(n.title,hub?20:28)}</text>}
+          {hub&&mode==="Orbit"&&<text y="3.8" fontSize="10.5" fontWeight="750" textAnchor="middle" fill="#08111e">{records.filter(r=>r.layer===n.layer).length}</text>}
+          {mode!=="Orbit"&&hub&&<text x={mode==="Layers"?9:-9} y={3} textAnchor={mode==="Layers"?"start":"end"} fontSize={size.width<490?9:11} paintOrder="stroke" stroke="#080c11" strokeWidth="3" fill={n.color}>{size.width<490?({communication:"Comms",decisions:"Decisions",affiliations:"Groups"} as Partial<Record<LayerId,string>>)[n.layer]??n.title:n.title}</text>}
+          {label&&<text pointerEvents={hub?"auto":"none"} y={label} textAnchor="middle" fontSize={hub?12:10} fontWeight={hub?650:500} paintOrder="stroke" stroke="#10100f" strokeWidth="3" fill={lit?"#fff4e4":n.color}>{short(n.title,hub?20:28)}</text>}
         </g>;
       })}
       </g>
     </svg>
     {detail&&<div className="mp-point-preview"><strong>{detail.title}</strong><div>{detail.sourceName} · {detail.year??"Undated"}</div>{short(detail.detail,155)}</div>}
-    <div className="mp-iv-spatial-guide"><Crosshair size={13}/> {timeline?"Record years in order · Rotate to separate overlapping records":"Drag to orbit · Scroll or pinch to zoom · Select to inspect"}</div>
-    <div className="mp-iv-canvas-legend"><span><i/> Exact saved-source link</span><span><i className="mp-iv-dashed"/> Layer membership</span><span>Spatial position is layout only.</span></div>
+    <div className="mp-iv-canvas-legend"><span><i/> Source link</span><span><i className="mp-iv-dashed"/> Layer</span><span>{scene.recordCount} of {scene.availableCount} records · {timeline?"Record years":"Drag to orbit · Scroll to zoom"}</span></div>
   </div>;
 }

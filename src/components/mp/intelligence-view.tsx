@@ -1,3 +1,4 @@
+import { presets,sceneQuestion,yearBands } from "@/lib/mindprint/scene-layout";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { select, zoom, zoomIdentity, type ZoomBehavior } from "d3";
@@ -67,12 +68,12 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
       <defs><pattern id={patternId} width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#71604f" opacity=".28"/></pattern></defs>
       <rect width={size.width} height={size.height} fill={"url(#"+patternId+")"}/>
       <g ref={world}>
-        {[1.4,2.1,2.9].map(mult=><circle key={mult} cx={root.x} cy={root.y} r={root.r*mult} fill="none" stroke="#6a4932" strokeOpacity=".25" strokeDasharray="3 8"/>)}
+        {[1.4,2.1,2.9].map(mult=><circle key={mult} cx={root.x} cy={root.y} r={root.r*mult} fill="none" stroke="#6ca3d1" strokeOpacity=".25" strokeDasharray="3 8"/>)}
         {nodes.map(n=><line key={"edge:"+n.id} x1={root.x} y1={root.y} x2={n.x} y2={n.y} stroke={n.color} strokeWidth={selectedId===n.recordId?2:1} strokeOpacity={n.kind==="record"&&selectedId===n.recordId?0.85:0.32} strokeDasharray={n.layer==="review"?"4 4":undefined}/>)}
         {selectedNode&&sharedNodes.map(n=><line key={"shared:"+n.id} x1={selectedNode.x} y1={selectedNode.y} x2={n.x} y2={n.y} stroke="#ffb579" strokeWidth="2" strokeOpacity=".85" strokeDasharray="5 6"/>)}
         <g role={scene.focus?"button":undefined} tabIndex={scene.focus?0:undefined} aria-label={scene.focus?"Return to layer overview":"Profile record overview"} onClick={scene.focus?onOverview:undefined} onKeyDown={e=>{if(scene.focus&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onOverview();}}} className={scene.focus?"mp-iv-node":undefined}>
           <circle cx={root.x} cy={root.y} r={root.r+5} fill="none" stroke="#e59158" strokeOpacity=".6" strokeWidth="1"/>
-          <circle cx={root.x} cy={root.y} r={root.r} fill="#1d1713" stroke="#e59158" strokeWidth="1.5"/>
+          <circle cx={root.x} cy={root.y} r={root.r} fill="#132337" stroke="#e59158" strokeWidth="1.5"/>
           <text x={root.x} y={root.y-9} textAnchor="middle" fill="#f3ae76" fontSize={size.width<500?9:11} letterSpacing="1.8">{scene.focus?"LAYER":"PROFILE"}</text>
           <text x={root.x} y={root.y+12} textAnchor="middle" fill="#fff1df" fontSize={size.width<500?18:25} fontWeight="600">{scene.focus?scene.focusedCount:records.length}</text>
           <text x={root.x} y={root.y+27} textAnchor="middle" fill="#a99a89" fontSize="9">{scene.focus?"BACK TO MAP":"RECORDS"}</text>
@@ -83,7 +84,7 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
           const lines=wrappedLabel(n.title,chars);
           return <g key={n.id} className="mp-iv-node" role="button" tabIndex={0} aria-label={n.title+", "+n.subtitle} aria-pressed={n.kind==="record"?active:undefined} onClick={()=>activate(n)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate(n);}}}>
             <title>{n.title} — {n.subtitle}</title>
-            <rect x={n.x-n.width/2} y={n.y-n.height/2} width={n.width} height={n.height} rx="7" fill={active?"#362316":"#191918"} stroke={active?"#ffbd83":n.color} strokeOpacity={active?1:.6} strokeWidth={active?2:1}/>
+            <rect x={n.x-n.width/2} y={n.y-n.height/2} width={n.width} height={n.height} rx="7" fill={active?"#362316":"#111e30"} stroke={active?"#ffbd83":n.color} strokeOpacity={active?1:.6} strokeWidth={active?2:1}/>
             <rect x={n.x-n.width/2+1} y={n.y-n.height/2+7} width="3" height={n.height-14} rx="1.5" fill={n.color}/>
             <text x={n.x} y={n.y-(lines.length>1?11:5)} fontSize={size.width<500?10:12} textAnchor="middle" fontWeight="600" fill="#f5eee5">{lines.map((line,i)=><tspan key={i} x={n.x} dy={i===0?0:13}>{line}</tspan>)}</text>
             <text x={n.x} y={n.y+n.height/2-9} textAnchor="middle" fill={n.color} fontSize={size.width<500?9:10}>{n.subtitle}</text>
@@ -98,14 +99,14 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
 function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void}){
   const scene=useMemo(()=>buildIntelligenceScene(mp,linkedReports),[mp,linkedReports]);
   const [filter,setFilter]=useState<SceneFilter>(defaultSceneFilter);
-  const [viewMode,setViewMode]=useState<"map"|"spatial">("map");
+  const [viewMode,setViewMode]=useState<"map"|"spatial">("spatial");
   const [trailStart,setTrailStart]=useState<string|null>(null);
   const [trailEnd,setTrailEnd]=useState<string|null>(null);
   const [selectedId,setSelectedId]=useState<string|null>(null),[page,setPage]=useState(0),[fitToken,setFitToken]=useState(0);
   const inspectorRef=useRef<HTMLElement>(null),centerRef=useRef<HTMLElement>(null);
   const [command,setCommand]=useState(""),[status,setStatus]=useState("Select a layer to explore its records."),[playing,setPlaying]=useState(false);
   const visible=useMemo(()=>filterScene(scene,filter),[scene,filter]);
-  const focused=filter.focus?layerRecords(visible,filter.focus):[];
+  const focused=useMemo(()=>filter.focus?layerRecords(visible,filter.focus):[],[filter.focus,visible]);
   const pageCount=Math.max(1,Math.ceil(focused.length/SCENE_PAGE_SIZE)),safePage=Math.min(page,pageCount-1);
   const currentRecords=focused.slice(safePage*SCENE_PAGE_SIZE,(safePage+1)*SCENE_PAGE_SIZE);
   const selected=filter.focus?focused.find(r=>r.id===selectedId):undefined;
@@ -116,14 +117,19 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
   const traceHidden=trailIds.some(id=>!visibleIds.has(id));
   const trailOrigin=trailStart?scene.records.find(r=>r.id===trailStart):undefined;
   const counts=useMemo(()=>new Map(LAYERS.map(l=>[l.id,scene.records.filter(r=>r.layer===l.id).length])),[scene]);
-  const years=useMemo(()=>{const out=new Map<number,number>();for(const r of filterScene(scene,{...filter,through:null,includeUndated:false})){if(r.year!==null)out.set(r.year,(out.get(r.year)??0)+1);}return out;},[scene,filter.layers,filter.query]);
-  const peak=Math.max(1,...years.values());
+  const years=useMemo(()=>yearBands(filterScene(scene,{...filter,through:null,includeUndated:false})),[scene,filter]);
+  const available=useMemo(()=>new Map(LAYERS.map(l=>[l.id,visible.filter(r=>r.layer===l.id).length])),[visible]);
+  const draft=useMemo(()=>sceneQuestion(selected?visible:filter.focus?focused:visible,selected),[visible,selected,filter.focus,focused]);
+  const [pinned,setPinned]=useState<string[]>([]);
+  const pins=pinned.flatMap(id=>scene.records.find(r=>r.id===id)??[]);
+  const peak=Math.max(1,...Array.from(years.values(),v=>v.total));
   const fit=()=>setFitToken(n=>n+1);
   const clearSelection=()=>{setPage(0);setSelectedId(null);};
   const overview=()=>{setFilter(f=>({...f,focus:null}));clearSelection();fit();setStatus("Layer overview. Select any layer to inspect.");};
   const reset=()=>{setTrailStart(null);setTrailEnd(null);setPlaying(false);setFilter(defaultSceneFilter());clearSelection();fit();setStatus("All layers and dates restored.");};
   const showLayer=(layer:LayerId)=>{
     setFilter(f=>({...f,focus:layer,layers:f.layers.includes(layer)?f.layers:[...f.layers,layer]}));clearSelection();fit();
+    if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)requestAnimationFrame(()=>centerRef.current?.scrollIntoView({block:"start"}));
     setStatus("Showing "+LAYERS.find(l=>l.id===layer)!.label.toLowerCase()+". Select a record to inspect its source.");
   };
   const openRecord=(record:SceneRecord)=>{
@@ -143,11 +149,11 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     if(next.kind==="unavailable"){setStatus(next.description);return;}
     setTrailStart(selected.id);setTrailEnd(null);setViewMode("spatial");
     setFilter(f=>({...f,layers:[...new Set([...f.layers,"sources" as LayerId])],query:"",through:null,includeUndated:true}));
-    setPlaying(false);fit();setStatus("Tracing the exact saved source. Select another record to compare its source path.");
+    setPlaying(false);fit();jumpToGraph();setStatus("Tracing the exact saved source. Select another record to compare its source path.");
   };
   const compareTrace=()=>{
     if(!selected||!trailStart||selected.id===trailStart)return;
-    setTrailEnd(selected.id);setStatus(traceSourcePath(scene.records,trailStart,selected.id).description);
+    setTrailEnd(selected.id);jumpToGraph();setStatus(traceSourcePath(scene.records,trailStart,selected.id).description);
   };
   const clearTrace=()=>{setTrailStart(null);setTrailEnd(null);setStatus("Source trace cleared.");};
   const revealTrace=()=>{
@@ -173,6 +179,14 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     return()=>window.clearTimeout(timer);
   },[playing,filter.through,scene.maxYear,scene.minYear]);
   const goTo=(action:WorkspaceAction,draft?:string)=>{if(onAction(action,draft)){setPlaying(false);onClose();}};
+  const jumpToGraph=()=>{
+    if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)requestAnimationFrame(()=>centerRef.current?.scrollIntoView({block:"start"}))
+  };
+  const applyPreset=(preset:typeof presets[number])=>{
+    setPlaying(false);setTrailStart(null);setTrailEnd(null);clearSelection();fit();jumpToGraph();
+    setFilter(f=>({...f,layers:[...preset.layers],focus:null}));
+    setStatus(preset.title+" layers selected. Your search and date filters remain active.");
+  };
   const runCommand=(raw:string)=>{
     const parsed=parseSceneCommand(raw);
     switch(parsed.kind){
@@ -206,11 +220,11 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     setCommand("");
   };
   const saveView=()=>{
-    try{const {layers,focus,through,includeUndated}=filter;sessionStorage.setItem(storageKey(mp.id),JSON.stringify({layers,focus,through,includeUndated}));setStatus("View saved for this profile in this browser tab. Search text is not saved.");}
+    try{const {layers,focus,through,includeUndated}=filter;sessionStorage.setItem(storageKey(mp.id),JSON.stringify({layers,focus,through,includeUndated,viewMode}));setStatus("View saved for this profile in this browser tab. Search text is not saved.");}
     catch{setStatus("Browser session storage is unavailable.");}
   };
   const restoreView=()=>{
-    try{const saved=validateSavedView(JSON.parse(sessionStorage.getItem(storageKey(mp.id))??"null"));if(!saved){setStatus("No saved view for this profile in this tab.");return;}setPlaying(false);setFilter({...saved,query:""});clearSelection();fit();setStatus("Saved view restored.");}
+    try{const raw=JSON.parse(sessionStorage.getItem(storageKey(mp.id))??"null");const saved=validateSavedView(raw);if(!saved){setStatus("No saved view for this profile in this tab.");return;}setPlaying(false);if(raw.viewMode==="map"||raw.viewMode==="spatial")setViewMode(raw.viewMode);setFilter({...saved,query:""});clearSelection();fit();setStatus("Saved view restored.");}
     catch{setStatus("Saved view could not be restored.");}
   };
   const layer=filter.focus?LAYERS.find(l=>l.id===filter.focus):undefined;
@@ -223,30 +237,32 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     <Dialog.Description className="mp-iv-sr">Explore documented professional records by layer, inspect sources, and filter by recorded year. All controls are local unless you explicitly open an existing tool.</Dialog.Description>
     <div className="mp-iv-command-bar">
       <form onSubmit={e=>{e.preventDefault();runCommand(command);}}><Search size={17}/><input aria-label="Intelligence view command" value={command} maxLength={240} onChange={e=>setCommand(e.target.value)} placeholder="Show career, find delivery, through 2020…"/><button type="submit" className="mp-iv-accent" disabled={!command.trim()}>Run</button></form>
-      <div className="mp-iv-command-actions"><button type="button" onClick={()=>goTo("prep")}><CalendarDays size={15}/> Meeting brief</button><button type="button" onClick={()=>goTo("chat","What documented professional work should we discuss?")}>Conversation <ArrowRight size={14}/></button></div>
+      <div className="mp-iv-command-actions">
+        <button type="button" className="mp-iv-ai" disabled={!draft} title="Preview a question with up to four saved excerpts in the profile assistant" onClick={()=>goTo("chat",draft)}><Radar size={15}/>{selected?"Ask about record":"Ask about view"}</button><button type="button" onClick={()=>goTo("prep")}><CalendarDays size={15}/> Meeting brief</button><button type="button" onClick={()=>goTo("chat","What documented professional work should we discuss?")}>Conversation <ArrowRight size={14}/></button></div>
     </div>
     <div className="mp-iv-workbench">
       <aside className="mp-iv-layers" aria-label="Information layers">
         <div className="mp-iv-section-heading"><Layers3 size={17}/><span>Information layers</span></div>
-        <p className="mp-iv-muted">Toggle a layer or open its detail.</p>
-        <div className="mp-iv-layer-list">{LAYERS.map(l=><div key={l.id} className={"mp-iv-layer"+(filter.focus===l.id?" is-focused":"")}>
+        <p className="mp-iv-muted">Check to show. Select a name to explore.</p>
+        <div className="mp-layer-presets">{presets.map(p=><button key={p.title} type="button" aria-pressed={filter.layers.length===p.layers.length&&p.layers.every(id=>filter.layers.includes(id))} onClick={()=>applyPreset(p)}>{p.title}</button>)}</div>
+        <div className="mp-iv-layer-list">{LAYERS.map(l=><div key={l.id} style={{"--layer":l.color,"--portion":(100*(available.get(l.id)??0)/Math.max(1,...counts.values()))+"%"} as React.CSSProperties} className={"mp-iv-layer"+(filter.focus===l.id?" is-focused":"")}>
           <input type="checkbox" aria-label={"Show "+l.label+" layer"} checked={filter.layers.includes(l.id)} onChange={()=>toggleLayer(l.id)}/>
-          <button type="button" aria-pressed={filter.focus===l.id} onClick={()=>showLayer(l.id)} title={l.description}><span className="mp-iv-layer-color" style={{background:l.color}}/><span>{l.label}</span><b>{counts.get(l.id)??0}</b></button>
+          <button type="button" aria-pressed={filter.focus===l.id} onClick={()=>showLayer(l.id)} title={l.description}><span className="mp-iv-layer-color" style={{background:l.color}}/><span>{l.label}</span><b title={(counts.get(l.id)??0)+" saved"}>{filter.layers.includes(l.id)?available.get(l.id)??0:"Off"}</b></button>
         </div>)}</div>
         <div className="mp-iv-side-actions"><button type="button" onClick={reset}><RotateCcw size={14}/> Reset view</button><button type="button" onClick={saveView}><Save size={14}/> Save view</button><button type="button" onClick={restoreView}>Restore saved view</button></div>
-        <p className="mp-iv-note">Layer totals count saved records, not confidence or personality scores. Views are saved only in this browser tab.</p>
+        <p className="mp-iv-note">Counts follow your filters. Views save in this tab. Pins clear on close.</p>
       </aside>
       <main className="mp-iv-center" ref={centerRef}>
         <div className="mp-iv-scene-toolbar"><div>{layer?<button type="button" onClick={overview}><ArrowLeft size={15}/> Overview</button>:<span className="mp-iv-kicker">PROFESSIONAL RECORD MAP</span>}<strong>{layer?.label??"All enabled layers"}</strong></div>
           <label className="mp-iv-filter"><Search size={14}/><input aria-label="Filter saved records" value={filter.query} onChange={e=>setQuery(e.target.value)} placeholder="Filter records"/>{filter.query&&<button type="button" aria-label="Clear record filter" onClick={()=>setQuery("")}><X size={14}/></button>}</label>
         </div>
-        <div className="mp-iv-mode-bar" role="group" aria-label="Intelligence visualization mode"><button type="button" aria-pressed={viewMode==="map"} onClick={()=>{setViewMode("map");fit();}}>2D map</button><button type="button" aria-pressed={viewMode==="spatial"} onClick={()=>{setViewMode("spatial");fit();}}>3D spatial</button><span>Same records · different perspective</span></div>
+        <div className="mp-iv-mode-bar" role="group" aria-label="Intelligence visualization mode"><button type="button" aria-pressed={viewMode==="map"} onClick={()=>{setViewMode("map");fit();}}>2D map</button><button type="button" aria-pressed={viewMode==="spatial"} onClick={()=>{setViewMode("spatial");fit();}}>3D spatial</button><span>Pick a node to inspect its source</span></div>
         {viewMode==="spatial"?<SpatialIntelligenceCanvas records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} trailIds={trailIds} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}}/>:<SceneCanvas records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}} onOverview={overview}/>}
         <div className="mp-iv-scene-footer"><span>{filter.focus?focused.length:visible.length} matching record(s){filter.focus? " in layer":""}</span>{filter.focus&&<div className="mp-iv-pagination"><button type="button" aria-label="Previous record page" disabled={safePage===0} onClick={()=>{setPage(safePage-1);setSelectedId(null);}}><ChevronLeft size={15}/></button><span>{safePage+1} / {pageCount}</span><button type="button" aria-label="Next record page" disabled={safePage>=pageCount-1} onClick={()=>{setPage(safePage+1);setSelectedId(null);}}><ChevronRight size={15}/></button></div>}<span>{filter.through===null?"All years":"Through "+filter.through}</span></div>
         <section className="mp-iv-timeline" aria-label="Professional record timeline">
           <div className="mp-iv-timeline-heading"><div><CalendarDays size={16}/><strong>Record timeline</strong></div><div><button type="button" onClick={togglePlayback} disabled={scene.minYear===null||scene.minYear===scene.maxYear} aria-label={playing?"Pause timeline":"Play timeline"}>{playing?<Pause size={14}/>:<Play size={14}/>} {playing?"Pause":"Play"}</button><button type="button" onClick={()=>changeYear(null)}>All years</button></div></div>
           {scene.minYear!==null&&scene.maxYear!==null?<>
-            <div className="mp-iv-histogram" aria-hidden="true">{Array.from({length:scene.maxYear-scene.minYear+1},(_,i)=>scene.minYear!+i).map(y=><span key={y} title={y+": "+(years.get(y)??0)+" records"} style={{height:Math.max(2,((years.get(y)??0)/peak)*100)+"%",opacity:filter.through!==null&&y>filter.through?0.25:0.9}}/>)}</div>
+            <div className="mp-iv-histogram" aria-hidden="true">{Array.from({length:scene.maxYear-scene.minYear+1},(_,i)=>scene.minYear!+i).map(y=><span key={y} title={y+" · "+(years.get(y)?.description??"No records")} style={{background:years.get(y)?.background??"transparent",height:Math.max(2,((years.get(y)?.total??0)/peak)*100)+"%",opacity:filter.through!==null&&y>filter.through?0.25:0.9}}/>)}</div>
             <input className="mp-iv-range" aria-label="Show records through year" type="range" min={scene.minYear} max={scene.maxYear} step={1} value={Math.min(scene.maxYear,Math.max(scene.minYear,filter.through??scene.maxYear))} onChange={e=>changeYear(Number(e.target.value))}/>
             <div className="mp-iv-timeline-labels"><span>{scene.minYear}</span><b>{filter.through===null?"All recorded years":"Through "+filter.through}</b><span>{scene.maxYear}</span></div>
           </>:<p className="mp-iv-muted">No dated source records are available.</p>}
@@ -256,10 +272,16 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
       </main>
       <aside className="mp-iv-inspector" aria-label="Evidence inspector" ref={inspectorRef}>
         <div className="mp-iv-section-heading"><Crosshair size={17}/><span>Record inspector</span></div>
+        <button type="button" className="mp-back-map" onClick={()=>centerRef.current?.scrollIntoView({block:"start"})}>Back to graph</button>
+        {pins.length>0&&<section className="mp-pinboard"><div className="mp-iv-kicker">Compare records · {pins.length}/3</div>
+          {pins.map(r=><article key={r.id}><button type="button" onClick={()=>openRecord(r)}>{r.title}</button><p>{r.detail.slice(0,170)}{r.detail.length>170?"…":""}</p><small>{r.sourceName} · {r.year??"Undated"}</small><button type="button" aria-label={"Unpin "+r.title} onClick={()=>setPinned(ids=>ids.filter(id=>id!==r.id))}><X size={13}/></button></article>)}
+          {pins.length>1&&<button className="mp-iv-ai" type="button" onClick={()=>goTo("chat",sceneQuestion(pins)+" Compare the pinned records side by side. Distinguish different contexts from genuine contradictions. Flag records sharing the same source.")}>Compare with AI ↗</button>}
+        </section>}
         {trailOrigin&&<section className="mp-iv-trail" aria-label="Source investigation path"><div className="mp-iv-kicker">SOURCE INVESTIGATION PATH</div><strong>{trailOrigin.title}</strong><p>{trace?.description}</p>{trace?.kind==="traceable"&&<ol>{trailIds.map((id,i)=>{const r=scene.records.find(r=>r.id===id);return r?<li key={id}><button type="button" onClick={()=>openRecord(r)}><span>{i+1}</span>{r.title}</button></li>:null;})}</ol>}{traceHidden&&<button type="button" onClick={revealTrace}>Reveal hidden path records</button>}<button type="button" onClick={clearTrace}>Clear source trace</button></section>}
         {selected?<div className="mp-iv-selected">
           <button type="button" onClick={()=>{setSelectedId(null);if(window.matchMedia("(max-width:900px),(max-height:640px)").matches)centerRef.current?.scrollIntoView({block:"start",behavior:"auto"});}} className="mp-iv-back"><ArrowLeft size={14}/> Layer records</button>
           <div className="mp-iv-kicker">{provenanceLabel[selected.provenance]}</div><h3>{selected.title}</h3>
+          {sceneQuestion([selected])&&!pinned.includes(selected.id)&&<button type="button" disabled={pinned.length>=3} onClick={()=>setPinned(ids=>[...ids,selected.id])}>Pin for comparison</button>}
           <p className="mp-iv-record-detail">{selected.detail}</p>
           {selected.dateLabel&&<p className="mp-iv-date">{selected.dateLabel}</p>}
           <div className="mp-iv-origin"><span className="mp-iv-kicker">ORIGIN</span><strong>{selected.sourceName}</strong>{selected.url&&<a href={selected.url} target="_blank" rel="noopener noreferrer">Open original source <ExternalLink size={13}/></a>}</div>
@@ -267,7 +289,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
           {selected.sourceKey&&<div className="mp-iv-trace-actions"><button type="button" onClick={startTrace}>Trace exact source</button>{trailStart&&trailStart!==selected.id&&<button type="button" onClick={compareTrace}>Compare with trace origin</button>}</div>}
           {related.length>0&&<section><h4>Same saved document · {related.length}</h4><p className="mp-iv-note">Document links are not independent corroboration.</p><div className="mp-iv-record-list">{related.slice(0,12).map(r=><button type="button" key={r.id} onClick={()=>openRecord(r)}><span>{r.title}</span><small>{LAYERS.find(l=>l.id===r.layer)?.label}</small><ChevronRight size={14}/></button>)}</div>{related.length>12&&<p className="mp-iv-note">Showing 12 related records. Open their layers for the full list.</p>}</section>}
           <button className="mp-iv-accent mp-iv-wide" type="button" onClick={()=>goTo(selected.layer==="business"?"golden-reports":"evidence")}>{selected.layer==="business"?"Open linked Golden Reports":"Open profile evidence"}<ArrowRight size={14}/></button>
-        </div>:layer?<div className="mp-iv-layer-detail"><div className="mp-iv-kicker">LAYER DETAIL</div><h3>{layer.label}</h3><p className="mp-iv-muted">{layer.description}</p><p className="mp-iv-count">{focused.length}<small> matching records</small></p>{currentRecords.length?<div className="mp-iv-record-list">{currentRecords.map(r=><button key={r.id} type="button" onClick={()=>openRecord(r)}><span>{r.title}</span><small>{r.dateLabel??"Undated"}</small><ChevronRight size={14}/></button>)}</div>:<p className="mp-iv-muted">No saved records match these filters. Change the year, search, or layer.</p>}</div>:<div className="mp-iv-layer-detail"><div className="mp-iv-kicker">PROFILE OVERVIEW</div><h3>{scene.name}</h3><p className="mp-iv-muted">Explore the map to inspect documented work, source material, professional history and review prompts. Select a layer or record to see its context.</p><div className="mp-iv-stat"><strong>{visible.length}</strong><span>Matching records</span></div><div className="mp-iv-stat"><strong>{visible.filter(r=>r.layer==="sources").length}</strong><span>Visible source nodes</span></div><div className="mp-iv-stat"><strong>{visible.filter(r=>r.layer==="review").length}</strong><span>Review prompts</span></div><div className="mp-iv-examples"><h4>Try a command</h4>{["Show career","Show decisions","Show sources","Show gaps"].map(c=><button type="button" key={c} onClick={()=>runCommand(c)}>{c}<ChevronRight size={14}/></button>)}</div></div>}
+        </div>:layer?<div className="mp-iv-layer-detail"><div className="mp-iv-kicker">LAYER DETAIL</div><h3>{layer.label}</h3><p className="mp-iv-muted">{layer.description}</p><p className="mp-iv-count">{focused.length}<small> matching records</small></p>{currentRecords.length?<div className="mp-iv-record-list">{currentRecords.map(r=><button key={r.id} type="button" onClick={()=>openRecord(r)}><span>{r.title}</span><small>{r.dateLabel??"Undated"}</small><ChevronRight size={14}/></button>)}</div>:<p className="mp-iv-muted">No saved records match these filters. Change the year, search, or layer.</p>}</div>:<div className="mp-iv-layer-detail"><div className="mp-iv-kicker">PROFILE OVERVIEW</div><h3>{scene.name}</h3><p className="mp-iv-muted">Select a point for the source excerpt. Pin up to three records to compare them.</p><div className="mp-iv-stat"><strong>{visible.length}</strong><span>Matching records</span></div><div className="mp-iv-stat"><strong>{visible.filter(r=>r.layer==="sources").length}</strong><span>Visible source nodes</span></div><div className="mp-iv-stat"><strong>{visible.filter(r=>r.layer==="review").length}</strong><span>Review prompts</span></div><div className="mp-iv-examples"><h4>Explore records</h4>{visible.filter(r=>r.layer!=="sources"&&r.layer!=="review").slice(0,3).map(r=><button type="button" key={r.id} onClick={()=>openRecord(r)}><span>{r.title.slice(0,65)}<small className="mp-related-date">{r.dateLabel??r.sourceName}</small></span><ChevronRight size={13}/></button>)}<h4>Try a command</h4>{["Show career","Show decisions","Show sources","Show gaps"].map(c=><button type="button" key={c} onClick={()=>runCommand(c)}>{c}<ChevronRight size={14}/></button>)}</div></div>}
       </aside>
     </div>
     <footer className="mp-iv-status" role="status"><span className="mp-iv-dot"/><span>{status}</span><span className="mp-iv-local">LOCAL VIEW · NO NEW PROVIDER CALL</span></footer>
