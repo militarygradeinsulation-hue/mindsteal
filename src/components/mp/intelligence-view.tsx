@@ -4,8 +4,7 @@ import { select, zoom, zoomIdentity, type ZoomBehavior } from "d3";
 import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Crosshair, ExternalLink, Layers3, Maximize2, Minus, Pause, Play, Plus, Radar, RotateCcw, Save, Search, X } from "lucide-react";
 import type { Mindprint, CompanyGoldenReport } from "@/lib/mindprint/types";
 import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
-import { ALL_LAYERS, LAYERS, SCENE_PAGE_SIZE, buildIntelligenceScene, defaultSceneFilter, filterScene, layerRecords, layoutScene, parseSceneCommand, relatedSceneRecords, validateSavedView, type LayerId, type IntelligenceScene, type SceneFilter, type SceneRecord, type SceneNode } from "@/lib/mindprint/intelligence-view";
-import { btnPrimary } from "./kit";
+import { LAYERS, SCENE_PAGE_SIZE, buildIntelligenceScene, defaultSceneFilter, filterScene, layerRecords, layoutScene, parseSceneCommand, relatedSceneRecords, validateSavedView, type LayerId, type SceneFilter, type SceneRecord, type SceneNode } from "@/lib/mindprint/intelligence-view";
 import "./intelligence-view.css";
 
 type Props = {mp:Mindprint;linkedReports:readonly {report:CompanyGoldenReport;workspaceName?:string}[];onAction:(action:WorkspaceAction,draft?:string)=>boolean};
@@ -228,7 +227,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
 export function IntelligenceView(props:Props){
   const [open,setOpen]=useState(false);
   return <Dialog.Root open={open} onOpenChange={setOpen}>
-    <Dialog.Trigger asChild><button type="button" className={btnPrimary+" justify-center"}><Radar className="h-4 w-4 shrink-0"/> Intelligence View</button></Dialog.Trigger>
+    <Dialog.Trigger asChild><button type="button" className="mp-iv-trigger"><Radar className="h-4 w-4 shrink-0"/> Intelligence View</button></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className="mp-iv-overlay"/><Dialog.Content className="mp-iv-dialog">{open&&<Workbench key={props.mp.id} {...props} onClose={()=>setOpen(false)}/>}</Dialog.Content></Dialog.Portal>
   </Dialog.Root>;
 }
