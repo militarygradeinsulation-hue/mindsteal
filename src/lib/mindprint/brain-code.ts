@@ -1,5 +1,5 @@
 import type { Mindprint } from "./types";
-import { eligibleEvidence, isIdentityBoundSource, isStructuredProfessionalRecord, normalizedText } from "./facts-only";
+import { eligibleEvidence, isAttributedSpeech, isSubstantivePassage, isIdentityBoundSource, isStructuredProfessionalRecord, normalizedText } from "./facts-only";
 import { withRecoveredEvidence, splitSentences } from "./extract";
 import { sensitiveTopics } from "./trail-notes";
 
@@ -53,14 +53,24 @@ export function buildBrainSignature(mp:Mindprint):BrainSignature{
   const proofs:FormulaProof[]=[];
   const seen=new Set<string>();
   const evidence=eligibleEvidence(profile,withRecoveredEvidence(profile).evidence);
-  for(const e of evidence){
+  const candidates=evidence.map(e=>({sourceId:e.sourceId,rawExcerpt:e.rawExcerpt}));
+  // A literal statement may not trigger an existing general-purpose evidence
+  // category. Inspect attributable source text as well, without using AI labels.
+  for(const src of profile.sources){
+    const named=normalizedText(src.name).includes(normalizedText(profile.subject.name))&&!!profile.subject.name;
+    if(isAttributedSpeech(src,profile)||named&&["website","company_bio","podcast_transcript","video_transcript"].includes(src.type)){
+      for(const sentence of splitSentences(src.text.slice(0,120000)))candidates.push({sourceId:src.id,rawExcerpt:sentence});
+    }
+  }
+  for(const e of candidates){
     const src=sourceById.get(e.sourceId);
     if(!src||isStructuredProfessionalRecord(src))continue;
+    const named=!!profile.subject.name&&normalizedText(src.name).includes(normalizedText(profile.subject.name));
+    if(!isAttributedSpeech(src,profile)&&!(named&&["website","company_bio","podcast_transcript","video_transcript"].includes(src.type)))continue;
     for(const raw of splitSentences(e.rawExcerpt)){
       const passage=raw.replace(/\s+/g," ").trim();
       const key=normalizedText(passage).replace(/[^\p{L}\p{N}]+/gu," ").trim();
-      if(!key||seen.has(key)||passage.length<22||passage.length>500||!safeBrainText(passage)||!normalizedText(src.text).includes(normalizedText(passage)))continue;
-      // Exclude credential and third-person biography signals; do not infer from job title or numeric claims.
+      if(!key||seen.has(key)||passage.length<22||passage.length>500||!isSubstantivePassage(passage)||!safeBrainText(passage)||!normalizedText(src.text).includes(normalizedText(passage)))continue;
       if(!/\b(?:I|I.m|I.ve|I.d|my|we|we.re|we.ve|our)\b/i.test(passage)&&!/^(?:evidence before opinion|people before platforms|prove it before scaling|use what.s already there|show me the actual workflow|question assumptions)\b/i.test(passage))continue;
       if(!FORMULA_TERMS.some(t=>t.rule.test(passage)))continue;
       seen.add(key);
