@@ -1,6 +1,7 @@
 import { LifeTrail } from "@/components/mp/life-trail";
 import { mergeTrailNotes } from "@/lib/mindprint/trail-notes";
 import { ProfileTools } from "@/components/mp/profile-tools";
+import { BrainCodePanel } from "@/components/mp/brain-code-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -317,6 +318,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <BrainCodePanel key={"brain-code-"+mp.id} mp={mp} report={latestIntelReport} onCreateReport={()=>report("intel")} />
         <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
           profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} notes={trailNotes} patternRequest={patternRequest}
           onSelfConversation={prompt=>setConversationRequest({id:uid("self-reflection"),selfReflection:true,prompt:prompt??"Help me reflect on my own reasoning using concrete examples. Ask me one question about a recent decision, what I considered, what evidence I used, and what I can verify next."})}
