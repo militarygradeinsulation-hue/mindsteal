@@ -2,7 +2,8 @@ import { resolveIntent, type IntentDefinition, type IntentResolution } from "../
 import type { Mindprint } from "./types";
 import { contextualFindings, rankContext, contextSourceCount, type Intent, type ContextFinding } from "./adaptive-context";
 import { reportResearchReadiness } from "./report-research-readiness";
-import { factsOnlyMindprint, hasReportValue, canonicalSourceUrl } from "./facts-only";
+import { factsOnlyMindprint, hasReportValue, canonicalSourceUrl, normalizedText } from "./facts-only";
+import type { RecordedValue } from "../aetheris/reasoning-engine";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { withRecoveredEvidence } from "./extract";
 
@@ -62,13 +63,26 @@ const safeLink = (value?: string) => {
 
 export function workspaceContext(mp: Mindprint) {
   const verified = factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(mp)));
-  const findings = contextualFindings(verified);
+  const sourceById = new Map(verified.sources.map(source=>[source.id,source]));
+  const findings = contextualFindings(verified).flatMap(f=>{
+    const source = sourceById.get(f.evidence.sourceId);
+    return source ? [{...f,evidence:{...f.evidence,sourceUrl:source.url,sourceName:source.name,sourceType:source.type,observationType:source.observationType}}] : [];
+  });
   const background: WorkspaceBackground[] = [
     ...(verified.dossier?.career ?? []).map(x => ({ label: "Career", detail: [x.title, x.organization, x.years].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
     ...(verified.dossier?.education ?? []).map(x => ({ label: "Education", detail: [x.school, x.detail, x.years].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
     ...(verified.dossier?.businesses ?? []).map(x => ({ label: "Professional affiliation", detail: [x.name, x.relationship].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
   ].filter(x => !!x.detail && !!x.url).slice(0, 12);
-  return { findings, background, readiness: reportResearchReadiness(verified),
+  // A date discrepancy is only reviewable if the role, organization AND dates
+  // actually appear in the saved source. Different periods may both be correct.
+  const normalizeDates = (value:string) => normalizedText(value).replace(/[–—]/g,"-").replace(/\s*-\s*/g,"-");
+  const careerDateRecords: RecordedValue[] = (verified.dossier?.career ?? []).flatMap(row=>{
+    if (!hasReportValue(row.years) || !/\b(?:19|20)\d{2}\b/.test(row.years) || !safeLink(row.sourceUrl)) return [];
+    const source = verified.sources.find(x=>!!x.url && canonicalSourceUrl(x.url)===canonicalSourceUrl(row.sourceUrl) && [row.organization,row.title,row.years].every(v=>normalizeDates(x.text).includes(normalizeDates(v))));
+    if (!source) return [];
+    return [{scope:"profile-review",subject:row.title+" at "+row.organization,field:"recorded employment dates",value:normalizeDates(row.years),sourceKey:canonicalSourceUrl(row.sourceUrl),sourceName:source.name,quote:row.title+" · "+row.organization+" · "+row.years,url:safeLink(source.url)}];
+  });
+  return { findings, background, careerDateRecords, readiness: reportResearchReadiness(verified),
     sourceCount: contextSourceCount(findings) };
 }
 
