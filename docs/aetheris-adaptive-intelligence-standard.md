@@ -61,3 +61,12 @@ This phase is a deterministic adaptive interface, not an autonomous agent platfo
 - Saved views are browser-tab scoped by profile and store only layer selections, focus and date controls. Raw commands, record text and source excerpts are not persisted by the view.
 - No new provider, paid lookup, background job, location tracking, cross-profile discovery or public sharing is introduced. The initial implementation is a two-dimensional evidence workbench, not a live surveillance system or 3D simulation.
 - CI verifies source scope, geometry, timeline and command parsing, plus actual Chromium desktop/mobile interactions and visual artifacts.
+
+
+## Phase 4.1 — Spatial intelligence and source investigation
+- Optional spatial mode projects deterministic three-dimensional record and layer coordinates onto an interactive SVG. Orbit, tilt and zoom controls update only on user interaction, with no GPU requirement or continuous render loop. The full 2D map and record pages remain available.
+- The spatial graph displays at most 40 selected records and eight layer hubs. It explicitly reports the displayed subset; records are not discarded from the saved profile.
+- Solid links connect records to exact saved capture nodes. Dashed links indicate visual layer membership, never social relationships, independent corroboration or causal links. Spatial distances and positions do not encode personality, influence or confidence.
+- The source investigation trail links a selected record to its exact saved capture and, optionally, another record citing that capture. An absent path is reported as unavailable. A matching URL, keyword, publisher or layer does not establish a path.
+- Filters remain authoritative; the operator can reveal hidden path records explicitly. The source trace is ephemeral and not uploaded or stored. Local commands select 2D or spatial mode, start a source trace or clear it. They do not invoke a model or paid lookup.
+- Regression and browser checks cover camera projection, bounded graph size, capture-link integrity, path selection, desktop/mobile controls and return to the existing 2D view.
