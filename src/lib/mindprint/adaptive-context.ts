@@ -72,9 +72,20 @@ export function contextBranches(findings: ContextFinding[], intent: Intent, quer
 export function relatedContext(finding: ContextFinding, findings: ContextFinding[]) {
   const counts = new Map<string,number>();
   for (const f of findings) for (const term of f.terms) counts.set(term,(counts.get(term) ?? 0)+1);
+  const phrases = (value: string) => {
+    const tokens = value.toLowerCase().match(/[a-z][a-z0-9-]*/g) ?? [];
+    return tokens.slice(0,-1).flatMap((word,i) =>
+      word.length >= 4 && tokens[i+1].length >= 4 && !STOP.has(word) && !STOP.has(tokens[i+1]) ? [word+" "+tokens[i+1]] : []);
+  };
+  const ownPhrases = new Set(phrases(finding.evidence.rawExcerpt));
   return findings.filter(f => normalizedText(f.evidence.rawExcerpt) !== normalizedText(finding.evidence.rawExcerpt))
-    .map(f => ({finding:f, shared:f.terms.filter(t => finding.terms.includes(t) && (counts.get(t) ?? 0) <= Math.max(2,findings.length*.35))}))
-    .filter(f => f.shared.length >= 2).sort((a,b) => b.shared.length-a.shared.length);
+    .map(f => {
+      const shared = f.terms.filter(t => finding.terms.includes(t) && (counts.get(t) ?? 0) <= Math.max(2,findings.length*.35));
+      const exact = [...new Set(phrases(f.evidence.rawExcerpt).filter(p => ownPhrases.has(p) &&
+        contextTerms(p).some(t => shared.includes(t))))];
+      return {finding:f, shared:[...new Set([...exact,...shared])], linked: exact.length > 0 || shared.length >= 2};
+    })
+    .filter(f => f.linked).sort((a,b) => b.shared.length-a.shared.length);
 }
 export function contextSourceCount(findings: ContextFinding[]) {
   return new Set(findings.map(f => f.evidence.sourceUrl ? canonicalSourceUrl(f.evidence.sourceUrl) : f.evidence.sourceId)).size;
