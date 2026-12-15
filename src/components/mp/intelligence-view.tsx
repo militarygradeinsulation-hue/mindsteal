@@ -1,5 +1,5 @@
 import { presets,sceneQuestion,yearBands } from "@/lib/mindprint/scene-layout";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { select, zoom, zoomIdentity, type ZoomBehavior } from "d3";
 import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Crosshair, ExternalLink, Layers3, Maximize2, Minus, Pause, Play, Plus, Radar, RotateCcw, Save, Search, X } from "lucide-react";
@@ -118,6 +118,16 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,notes,onSelfConver
   const [trailEnd,setTrailEnd]=useState<string|null>(null);
   const [selectedId,setSelectedId]=useState<string|null>(null),[page,setPage]=useState(0),[fitToken,setFitToken]=useState(0);
   const inspectorRef=useRef<HTMLElement>(null),centerRef=useRef<HTMLElement>(null),layersRef=useRef<HTMLElement>(null);
+  const layerAnchor=useRef<{element:HTMLElement;top:number;scroller:HTMLElement}|null>(null);
+  const preserveLayerAnchor=(element:HTMLElement)=>{
+    if(!window.matchMedia("(max-width:900px),(max-height:640px)").matches)return;
+    const scroller=element.closest<HTMLElement>(".mp-iv-dialog");
+    if(scroller)layerAnchor.current={element,top:element.getBoundingClientRect().top,scroller};
+  };
+  useLayoutEffect(()=>{
+    const anchor=layerAnchor.current;layerAnchor.current=null;
+    if(anchor&&anchor.element.isConnected)anchor.scroller.scrollTop+=anchor.element.getBoundingClientRect().top-anchor.top;
+  },[filter]);
   const revealPanel=(panel:"layers"|"details")=>{setFocusWorkspace(false);setPanelRequest(p=>({panel,serial:(p?.serial??0)+1}));};
   useEffect(()=>{if(!panelRequest||focusWorkspace)return;const el=panelRequest.panel==="details"?inspectorRef.current:layersRef.current;el?.scrollTo({top:0});el?.scrollIntoView({block:"nearest",behavior:"instant"});},[panelRequest,focusWorkspace]);
   const [command,setCommand]=useState(""),[status,setStatus]=useState("Select a layer to explore its records."),[playing,setPlaying]=useState(false);
@@ -274,7 +284,7 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,notes,onSelfConver
         <div className="mp-layer-presets">{presets.map(p=><button key={p.title} type="button" aria-pressed={filter.layers.length===p.layers.length&&p.layers.every(id=>filter.layers.includes(id))} onClick={()=>applyPreset(p)}>{p.title}</button>)}</div>
         <div className="mp-iv-layer-list">{LAYERS.map(l=><div key={l.id} style={{"--layer":l.color,"--portion":(100*(available.get(l.id)??0)/Math.max(1,...counts.values()))+"%"} as React.CSSProperties} className={"mp-iv-layer"+(filter.focus===l.id?" is-focused":"")}>
           <input type="checkbox" aria-label={"Show "+l.label+" layer"} checked={filter.layers.includes(l.id)} onChange={()=>toggleLayer(l.id)}/>
-          <button type="button" aria-pressed={filter.focus===l.id} onClick={()=>showLayer(l.id)} title={l.description}><span className="mp-iv-layer-color" style={{background:l.color}}/><span>{l.label}</span><b title={(counts.get(l.id)??0)+" saved"}>{filter.layers.includes(l.id)?available.get(l.id)??0:"Off"}</b></button>
+          <button type="button" aria-pressed={filter.focus===l.id} onClick={e=>{preserveLayerAnchor(e.currentTarget);showLayer(l.id)}} title={l.description}><span className="mp-iv-layer-color" style={{background:l.color}}/><span>{l.label}</span><b title={(counts.get(l.id)??0)+" saved"}>{filter.layers.includes(l.id)?available.get(l.id)??0:"Off"}</b></button>
         </div>)}</div>
         <div className="mp-iv-research-summary" aria-label="Saved research overview"><span className="mp-iv-kicker">RESEARCH / SAVED CAPTURES</span>{researchFlow.metrics.map(m=><div key={m.label}><span>{m.label}</span><strong>{m.value}</strong></div>)}<button type="button" onClick={()=>{setPlaying(false);setViewMode("research")}}>Explore research flow <ArrowRight size={14}/></button></div>
         <div className="mp-iv-side-actions"><button type="button" onClick={reset}><RotateCcw size={14}/> Reset view</button><button type="button" onClick={saveView}><Save size={14}/> Save view</button><button type="button" onClick={restoreView}>Restore saved view</button></div>

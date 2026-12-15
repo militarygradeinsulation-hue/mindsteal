@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Activity, Brain, Network, Pause, Play, RotateCcw, ShieldCheck, Search, BookOpen, Link2, Maximize2, Minimize2 } from "lucide-react";
 import type { Mindprint } from "@/lib/mindprint/types";
@@ -11,6 +11,12 @@ import { EvidenceBrain, type VisualNode, type VisualEdge } from "./evidence-brai
 
 const BrainCanvas = lazy(() => import("./brain-network/BrainCanvas").then(module => ({ default: module.BrainCanvas })));
 
+class BrainGraphicsBoundary extends Component<{children:ReactNode},{failed:boolean}> {
+  override state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  override render(){return this.state.failed?<p role="status" className="p-4 text-sm text-zinc-400">Unable to load the anatomical brain. Refresh the report to try again. The evidence and pattern directory remain available.</p>:this.props.children;}
+}
+
 export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: Model }) {
   const neural = useMemo(() => buildNeuralPathData(mp, model), [mp, model]);
   const rootId = "core:" + mp.id;
@@ -19,32 +25,18 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
   const [category, setCategory] = useState<CategoryType>("All patterns");
   const [rotate, setRotate] = useState(false);
   const [heatmap, setHeatmap] = useState(false);
-  const [renderer,setRenderer]=useState<"evidence"|"webgl">("evidence");
+  const [renderer,setRenderer]=useState<"evidence"|"webgl">("webgl");
   const [includeContext, setIncludeContext] = useState(true);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [cameraTick, setCameraTick] = useState(0);
-  const [threeReady, setThreeReady] = useState<boolean | null>(null);
-  const [visualStyle, setVisualStyle] = useState<"bw-stencil" | "adobe-glow" | "light-stencil">("adobe-glow");
+  const [visualStyle, setVisualStyle] = useState<"bw-stencil" | "adobe-glow" | "light-stencil">("bw-stencil");
   useEffect(() => {
     if (!expanded) return;
     const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") setExpanded(false); };
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
   }, [expanded]);
-
-  // The scene is browser-only. A true 2D Thinking Graph remains available
-  // for devices without WebGL2 or reduced graphics support.
-  useEffect(() => {
-    let available = false;
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("webgl2");
-      available = !!ctx;
-      ctx?.getExtension("WEBGL_lose_context")?.loseContext();
-    } catch { available = false; }
-    setThreeReady(available);
-  }, []);
 
   useEffect(() => {
     setSelectedId(rootId);
@@ -136,7 +128,7 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
                 {expanded ? <Minimize2 className="size-3" /> : <Maximize2 className="size-3" />}
                 {expanded ? "Exit expanded view" : "Expand Brain"}
               </button>
-              <button type="button" onClick={() => setRotate(s => !s)} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60" aria-pressed={!rotate}>
+              <button type="button" onClick={() => setRotate(s => !s)} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60" aria-pressed={rotate}>
                 {rotate ? <Pause className="size-3" /> : <Play className="size-3" />}{rotate ? "Pause" : "Rotate"}
               </button>
               <button type="button" onClick={() => setHeatmap(s => !s)} className="inline-flex items-center gap-1 border border-white/20 px-2 py-1 hover:border-white/60" aria-pressed={heatmap}><Activity className="size-3" />{heatmap ? "Heat on" : "Heat off"}</button>
@@ -144,23 +136,17 @@ export function BrainConnectionPathPanel({ mp, model }: { mp: Mindprint; model: 
             </div>
           </div>
           <div className={expanded ? "relative min-h-0 min-w-0 flex-1 md:mr-[min(38vw,480px)]" : "relative h-[min(74vh,840px)] min-h-[520px] min-w-0 sm:min-h-[620px]"} aria-label={"3D thinking connection paths for " + mp.subject.name}>
-            {renderer==="evidence" ? <EvidenceBrain nodes={visualNodes} edges={visualEdges} selectedId={selected.id} onSelect={id=>{setSelectedId(id);setActivePath(null);setRotate(false)}} rotate={rotate} onStop={()=>setRotate(false)} reset={cameraTick} density={heatmap} style={visualStyle==="bw-stencil"?"white":visualStyle==="light-stencil"?"light":"cyan"}/> : threeReady === null ? <p className="p-5 text-sm text-zinc-400">Preparing the brain visualization…</p> :
-              threeReady ? (
-                <Suspense fallback={<p className="p-5 text-sm text-zinc-400">Loading interactive brain…</p>}>
-                  <BrainCanvas profile={displayProfile} selectedNode={selected} onSelectNode={node => setSelectedId(node?.id ?? rootId)}
+            {renderer==="evidence" ? <EvidenceBrain nodes={visualNodes} edges={visualEdges} selectedId={selected.id} onSelect={id=>{setSelectedId(id);setActivePath(null);setRotate(false)}} rotate={rotate} onStop={()=>setRotate(false)} reset={cameraTick} density={heatmap} style={visualStyle==="bw-stencil"?"white":visualStyle==="light-stencil"?"light":"cyan"}/> : (
+                <BrainGraphicsBoundary><Suspense fallback={<p className="p-5 text-sm text-zinc-400">Loading interactive brain…</p>}>
+                  <BrainCanvas profile={displayProfile} selectedNode={selected} onSelectNode={node => {setSelectedId(node?.id ?? rootId);setActivePath(null);setRotate(false)}}
                     activeCategory={category} autoRotate={rotate} heatmapMode={heatmap} onToggleHeatmap={() => setHeatmap(s => !s)}
-                    visualStyle={visualStyle} resetCameraTrigger={cameraTick} />
-                </Suspense>
-              ) : <div className="h-full overflow-y-auto p-4 text-zinc-300">
-                <p className="mb-3 text-sm">3D rendering is unavailable on this device. The source-backed pattern list remains interactive below.</p>
-                {visiblePatterns.map(n =>
-                  <button className="mb-2 block w-full border border-white/20 px-3 py-2 text-left text-sm hover:border-amber" key={n.id}
-                    onClick={() => setSelectedId(n.id)} title={n.fullTitle}>{n.label}</button>)}
-              </div>}
+                    visualStyle={visualStyle} resetCameraTrigger={cameraTick} fitViewport />
+                </Suspense></BrainGraphicsBoundary>
+              )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 px-3 py-2 text-[11px] text-zinc-400">
             <span>Drag to rotate · scroll/pinch to zoom · tap a node</span>
-            <select aria-label="Brain renderer" value={renderer} onChange={e=>setRenderer(e.target.value as typeof renderer)} className="border border-white/20 bg-black p-1 text-zinc-200"><option value="evidence">Evidence brain</option><option value="webgl">Original WebGL brain</option></select>
+            <select aria-label="Brain renderer" value={renderer} onChange={e=>{setRenderer(e.target.value as typeof renderer);setRotate(false)}} className="border border-white/20 bg-black p-1 text-zinc-200"><option value="webgl">Original anatomical brain</option><option value="evidence">Evidence map</option></select>
             <select value={visualStyle} onChange={e => setVisualStyle(e.target.value as typeof visualStyle)}
               aria-label="3D brain appearance" className="border border-white/20 bg-black p-1 text-zinc-200">
               <option value="bw-stencil">White stencil</option>

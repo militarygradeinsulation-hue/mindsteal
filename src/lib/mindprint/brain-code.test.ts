@@ -1,8 +1,7 @@
 import {describe,it,expect} from "vitest";
+import {readFileSync} from "node:fs";
 import {brainKey,buildBrainSignature,matchBrainProfile,parseBrainCode,brainProfessionalProfile} from "./brain-code";
 import {buildBrainCodeReport} from "./brain-code-report";
-import {websiteEvidenceBrain} from "./website-evidence-brain";
-import {readFileSync} from "node:fs";
 import {approvedWebsiteReport,parseWebsiteBrainCode,readWebsiteBrainState,websiteBrainCode,websiteReport,type WebsiteBrainState} from "./public-brain-code";
 import {findShare,grantedBrainPerson,makeBrainGrant,makeReportShareToken,type ReportShare} from "./report-share-policy";
 import {preserveServerViews} from "./report-view-events";
@@ -106,31 +105,23 @@ describe("Website Brain Code registration and lookup",()=>{
 });
 
 
-describe("Standalone Brain Code evidence brain",()=>{
-  it("indexes authorized records, connects actual proof and sources, and omits private data",()=>{
-    const approved=buildBrainCodeReport(person,true);
-    const graph=websiteEvidenceBrain(approved);
-    expect(graph.nodes.length).toBeGreaterThan(1);
-    expect(graph.initialId).toMatch(/^formula:/);
-    expect(new Set(graph.nodes.map(n=>n.id)).size).toBe(graph.nodes.length);
-    expect(graph.nodes.every(n=>graph.records.has(n.id)&&n.zones?.length)).toBe(true);
-    expect(graph.edges.every(e=>graph.records.has(e.a)&&graph.records.has(e.b))).toBe(true);
-    for(const e of graph.edges){
-      const a=graph.records.get(e.a)!,b=graph.records.get(e.b)!;
-      if(e.kind==="Exact cited source")expect(a.source).toBe(b.source);
-      else expect(approved.signature.terms.find(t=>t.code===a.formula)?.proof.some(p=>p.source===b.source&&p.passage.replace(/\s+/g," ").trim()===b.detail)).toBe(true);
-    }
-    expect(JSON.stringify([...graph.records.values()])).not.toContain("PRIVATE_ACCOUNT_NOTE");
-    const empty=websiteEvidenceBrain({...approved,sources:[],evidence:[],timeline:[],signature:{...approved.signature,terms:[]}});
-    expect(empty.nodes).toEqual([]);expect(empty.edges).toEqual([]);
-  });
-  it("opens a separate route and never collapses the dossier's information",()=>{
+describe("Existing Brain Code lookup",()=>{
+  it("retains the submitted private code while authenticating and retries the authorized lookup",()=>{
     const lookup=readFileSync(new URL("../../components/mp/brain-code-lookup.tsx",import.meta.url),"utf8");
-    const dossier=readFileSync(new URL("../../components/mp/brain-code-dossier.tsx",import.meta.url),"utf8");
-    const route=readFileSync(new URL("../../routes/brain-report.tsx",import.meta.url),"utf8");
-    expect(lookup).toContain('navigate({to:"/brain-report"})');
-    expect(route).toContain("<BrainCodeDossier");
-    expect(dossier).toContain("<WebsiteEvidenceBrain");
-    expect(dossier).not.toMatch(/<details|<summary|<select/);
+    expect(lookup).toContain('const request=++generation.current,entered=code.trim()');
+    expect(lookup).toContain('if(!result.ok)');
+    expect(lookup).toContain('writeGateToken(result.token)');
+    expect(lookup).toContain('await finish(request,entered)');
+    expect(lookup).toContain('onResolved(result.report)');
+    expect(lookup.indexOf('writeGateToken(result.token)')).toBeLessThan(lookup.indexOf('await finish(request,entered)'));
+    expect(lookup).not.toContain('Manage website codes');
+  });
+  it("makes the published code the primary clipboard action and opens authorized private or published reports",()=>{
+    const panel=readFileSync(new URL("../../components/mp/brain-code-panel.tsx",import.meta.url),"utf8");
+    expect(panel).toContain('copy(publishedCode)');
+    expect(panel).toContain('openReport(publishedCode??signature.code)');
+    expect(panel).toContain('stageBrainReport(result.report)');
+    expect(panel).toContain('navigate({to:"/brain-report"})');
+    expect(panel).toContain('disabled={!websiteConsent||websiteBusy||website===null}');
   });
 });

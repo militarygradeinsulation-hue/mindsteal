@@ -319,3 +319,11 @@
  .mp-iv-spatial .mp-iv-spatial-controls{width:calc(100% - 12px);justify-content:center;bottom:30px}
  .mp-iv-spatial .mp-iv-spatial-controls button{width:32px;min-height:36px}
 }
+
+/* Reserve the selection row before a record is selected. The inspect action
+ * must not change the canvas origin or interrupt an ongoing spatial task. */
+@media(max-width:900px),(max-height:640px){
+ .mp-iv-selection-strip{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:38px 36px;align-items:center;gap:4px 8px}
+ .mp-iv-selection-strip>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.4}
+ .mp-iv-selection-strip>button{grid-column:1/-1;grid-row:2;justify-self:end;margin-left:0;min-height:32px}
+}

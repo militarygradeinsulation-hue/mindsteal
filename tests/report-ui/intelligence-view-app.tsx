@@ -50,8 +50,6 @@ import { intakeFlow } from "../../src/lib/mindprint/research-flow";
 import { ProfileTools } from "../../src/components/mp/profile-tools";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrainCodeDossier } from "../../src/components/mp/brain-code-dossier";
-import { buildBrainCodeReport } from "../../src/lib/mindprint/brain-code-report";
 import { IntelligenceView } from "../../src/components/mp/intelligence-view";
 import { sampleProfile, linkedReports } from "./intelligence-view-sample";
 import "../../src/styles.css";
@@ -62,8 +60,6 @@ function App() {
   const [showFlow, setShowFlow] = useState(false);
   const [pending, setPending] = useState(false);
   const [openRequest, setOpenRequest] = useState(0);
-  const [website, setWebsite] = useState(false);
-  if(website)return <main style={{padding:12}}><BrainCodeDossier report={buildBrainCodeReport(sampleProfile,true,true)}/></main>;
   return (
     <div style={{ padding: 24 }}>
       <h1>Private profile fixture</h1>
@@ -114,7 +110,6 @@ function App() {
         </>
       )}
       <p id="last-action">{last}</p>
-      <button onClick={()=>setWebsite(true)}>Show website Brain Code report</button>
     </div>
   );
 }

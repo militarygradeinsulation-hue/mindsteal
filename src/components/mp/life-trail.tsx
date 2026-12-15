@@ -399,7 +399,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
                   );
                 })}
               </div>
-              {mode==="Timeline"?<TrailTimeline rows={rows} selected={selected} branches={branches} onSelect={reveal}/>:mode==="Arc"?<TrailArc rows={filtered} selected={selected} onSelect={reveal} onDate={m=>{stop();edit(m)}} onAdd={()=>{stop();edit(null)}}/>:<TrailScene
+              {mode==="Timeline"?<TrailTimeline rows={filtered} selected={selected} branches={branches} onSelect={reveal}/>:mode==="Arc"?<TrailArc rows={filtered} selected={selected} onSelect={reveal} onDate={m=>{stop();edit(m)}} onAdd={()=>{stop();edit(null)}}/>:<TrailScene
                 lens={lens}
                 rows={rows}
                 selected={selected}

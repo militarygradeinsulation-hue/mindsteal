@@ -1,16 +1,15 @@
 import type {BrainCodeReport} from "./brain-code-report";
 
-// Client-side, single-use handoff. No report data or capability code is
-// written to the URL, browser storage, server module state, or history state.
-let pending:BrainCodeReport|null=null;
+// One-use, browser-memory navigation handoff. Never store a private code,
+// report, or bearer capability in a URL, browser storage, or server singleton.
+let pending:{report:BrainCodeReport;expires:number}|undefined;
 export function stageBrainReport(report:BrainCodeReport){
-  if(typeof window==="undefined")throw new Error("Report navigation requires a browser");
-  pending=report;
+  if(typeof window==="undefined")return;
+  pending={report,expires:Date.now()+60_000};
 }
-export function takeBrainReport(){
+export function peekBrainReport():BrainCodeReport|null{
   if(typeof window==="undefined")return null;
-  const report=pending;
-  pending=null;
-  return report;
+  if(!pending||pending.expires<Date.now()){pending=undefined;return null;}
+  return pending.report;
 }
-export function clearBrainReport(){pending=null;}
+export function clearBrainReport(){if(typeof window!=="undefined")pending=undefined;}
