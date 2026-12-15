@@ -1,11 +1,12 @@
 import { useEffect,useLayoutEffect,useMemo,useRef,useState } from "react";
 import { Minus,Plus,RotateCcw,GitBranch,ArrowRight,Focus } from "lucide-react";
+import { chartDate,dateLabel } from "@/lib/mindprint/date-reconstruction";
 import { palette,type Moment } from "@/lib/mindprint/life-trail";
 import { timelineGroups,timelineYear,anchoredTimelineScroll,type EventBranch } from "@/lib/mindprint/trail-branches";
 
 type Props={rows:Moment[];selected?:Moment;branches:EventBranch[];onSelect:(m:Moment)=>void};
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-const yearOf=(m?:Moment)=>m?.date?.slice(0,4)||"Undated";
+const yearOf=(m?:Moment)=>chartDate(m).slice(0,4)||"Undated";
 export function TrailTimeline({rows,selected,branches,onSelect}:Props){
   const groups=useMemo(()=>timelineGroups(rows),[rows]);
   const [year,setYear]=useState(yearOf(selected));
@@ -79,7 +80,7 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
           const active=current?.year===g.year;
           const left=geometry.positions[i]/geometry.base*world;
           return <div className="lt-time-group" key={g.year} style={{left}} data-active={active}>
-            <button type="button" className="lt-time-year" aria-label={"Expand "+g.year+" timeline"} aria-expanded={active} onClick={()=>pickYear(g)}><strong>{g.year}</strong><small>{g.events.length} event{g.events.length===1?"":"s"}</small></button>
+            <button type="button" className="lt-time-year" aria-label={"Expand "+g.year+" timeline"} aria-expanded={active} onClick={()=>pickYear(g)}><strong>{g.year}</strong><small>{g.events.length} event{g.events.length===1?"":"s"}{g.events.some(m=>!m.date&&m.dateResolution?.year)?" · linked":""}</small></button>
             <i className="lt-time-stem"/>
             <div className="lt-time-marker" style={{background:palette[g.events[0].kind]}}/>
             <div className="lt-time-types">{Object.entries(palette).filter(([k])=>g.events.some(m=>m.kind===k)).map(([k,c])=><i key={k} style={{background:c}} title={k}/>)}</div>
@@ -91,12 +92,12 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
     {current&&<div className="lt-time-detail">
       <div className="lt-time-section"><h3><GitBranch size={14}/> {current.year} / {current.events.length} event{current.events.length===1?"":"s"}</h3>
         <div className="lt-time-cards">{current.events.map(m=><button type="button" key={m.id} aria-pressed={selected?.id===m.id} style={{"--tone":palette[m.kind]} as React.CSSProperties} onClick={()=>onSelect(m)}>
-          <small>{m.period||m.date||"Undated"} · {m.kind}</small><strong>{m.title}</strong><span>{m.detail}</span><em>Inspect event <ArrowRight size={12}/></em>
+          <small>{dateLabel(m)} · {m.kind}</small><strong>{m.title}</strong><span>{m.detail}</span><em>Inspect event <ArrowRight size={12}/></em>
         </button>)}</div>
       </div>
       {selected&&<div className="lt-time-section"><h3><GitBranch size={14}/> Connected records / {branches.length}</h3>
         <p>Expand a branch to inspect its complete event record. Connections are classified by their actual basis, not assumed causation.</p>
-        {!!branches.length&&<><div className="lt-branch-filters">{["All",...types].map(t=><button key={t} aria-pressed={branchFilter===t} onClick={()=>setBranchFilter(t)}>{t} ({t==="All"?branches.length:branches.filter(b=>b.kind===t).length})</button>)}</div><div className="lt-time-cards">{visibleBranches.map(b=><button type="button" key={b.moment.id} style={{"--tone":palette[b.moment.kind]} as React.CSSProperties} onClick={()=>onSelect(b.moment)}><small>{b.kind} · {b.moment.date||"Undated"}</small><strong>{b.moment.title}</strong><span>{b.explanation}</span><em>Follow branch <ArrowRight size={12}/></em></button>)}</div></>}
+        {!!branches.length&&<><div className="lt-branch-filters">{["All",...types].map(t=><button key={t} aria-pressed={branchFilter===t} onClick={()=>setBranchFilter(t)}>{t} ({t==="All"?branches.length:branches.filter(b=>b.kind===t).length})</button>)}</div><div className="lt-time-cards">{visibleBranches.map(b=><button type="button" key={b.moment.id} style={{"--tone":palette[b.moment.kind]} as React.CSSProperties} onClick={()=>onSelect(b.moment)}><small>{b.kind} · {dateLabel(b.moment)}</small><strong>{b.moment.title}</strong><span>{b.explanation}</span><em>Follow branch <ArrowRight size={12}/></em></button>)}</div></>}
       </div>}
     </div>}
   </section>;
