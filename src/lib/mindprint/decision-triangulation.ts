@@ -1,4 +1,5 @@
-import type { EvidenceRecord } from "./types";
+import type { EvidenceRecord, Mindprint } from "./types";
+import { canonicalSourceUrl, eligibleEvidence, isAttributedSpeech } from "./facts-only";
 import type { Claim } from "./model";
 import type { Dossier, Cited } from "./dossier";
 import { scoreClaim } from "./scoring";
@@ -95,17 +96,7 @@ function weighted(rows: EvidenceRecord[], keys: string[]): { evidence: EvidenceR
   const selected = dedupe(rows.filter(e => e.signals?.some(key => keys.includes(key))));
   return { evidence: selected, families: new Set(keys.filter(key => selected.some(e => e.signals.includes(key)))).size };
 }
-const sourceKey = (e: EvidenceRecord) => {
-  if (!e.sourceUrl) return e.sourceId;
-  try {
-    const url = new URL(e.sourceUrl);
-    if (!["https:", "http:"].includes(url.protocol)) return e.sourceId;
-    url.hash = "";
-    for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
-    url.searchParams.sort();
-    return url.hostname.toLowerCase().replace(/^www\./, "") + url.pathname.replace(/\/+$/, "") + url.search;
-  } catch { return e.sourceId; }
-};
+const sourceKey = (e: EvidenceRecord) => e.sourceUrl ? canonicalSourceUrl(e.sourceUrl) : e.sourceId;
 const numberSources = (rows: EvidenceRecord[]) => new Set(rows.map(sourceKey)).size;
 
 export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: Dossier): DecisionEstimate[] {
@@ -152,4 +143,16 @@ export function triangulateDecisionTraits(evidence: EvidenceRecord[], dossier?: 
       independentSources: sources || new Set(dossierCitations.map(x => x.sourceUrl)).size, supportScore: score, validationQuestion: def.question, dossierCitations,
     };
   });
+}
+
+/** One evidence gate for report panels and the behavioral model. Use the saved
+ * source URL, not a potentially stale citation URL on an evidence record.
+ * Third-party descriptions are not proof of a person's decision preferences. */
+export function verifiedDecisionEstimates(mp: Mindprint, records: EvidenceRecord[] = mp.evidence): DecisionEstimate[] {
+  const docs = new Map(mp.sources.filter(s => isAttributedSpeech(s, mp) || mp.demo).map(s => [s.id, s]));
+  const verified = eligibleEvidence(mp, records).flatMap(e => {
+    const source = docs.get(e.sourceId);
+    return source ? [{ ...e, sourceUrl: source.url, sourceType: source.type, sourceName: source.name }] : [];
+  });
+  return triangulateDecisionTraits(verified);
 }
