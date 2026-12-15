@@ -1,4 +1,6 @@
 import {describe,it,expect} from "vitest";
+import {readFileSync} from "node:fs";
+import {buildBrainCodeScene} from "./brain-code-scene";
 import {brainKey,buildBrainSignature,matchBrainProfile,parseBrainCode,brainProfessionalProfile} from "./brain-code";
 import {buildBrainCodeReport} from "./brain-code-report";
 import {approvedWebsiteReport,parseWebsiteBrainCode,readWebsiteBrainState,websiteBrainCode,websiteReport,type WebsiteBrainState} from "./public-brain-code";
@@ -100,5 +102,44 @@ describe("Website Brain Code registration and lookup",()=>{
     expect(registered.sources[0].basis).toBe("user_provided");
     expect(registered.signature.terms.length).toBeGreaterThan(0);
     expect(JSON.stringify(registered)).not.toContain("PRIVATE_ACCOUNT_NOTE");
+  });
+});
+
+
+describe("Brain Code intelligence page",()=>{
+  it("projects only approved statements and exact source links into the shared brain",()=>{
+    const approved=websiteReport(buildBrainCodeReport(person,true),"1234567890abcdef1234567890abcdef");
+    const graph=buildBrainCodeScene(approved);
+    const refs=new Set(approved.sources.map(s=>s.ref));
+    const ids=new Set(graph.nodes.map(n=>n.id));
+    expect(graph.nodes.length).toBeGreaterThan(approved.sources.length);
+    expect(ids.size).toBe(graph.nodes.length);
+    expect(graph.nodes.some(n=>n.id==="term:PR")).toBe(true);
+    expect(graph.nodes.every(n=>n.zones?.length&&Number.isFinite(n.point.x))).toBe(true);
+    for(const edge of graph.edges){
+      expect(ids.has(edge.a)&&ids.has(edge.b)).toBe(true);
+      const a=graph.records.get(edge.a)!,b=graph.records.get(edge.b)!;
+      if(edge.kind==="Supporting statement")expect(a.passages?.some(p=>p.text===b.text&&b.sources.includes(p.source))).toBe(true);
+      else expect(a.sources.some(ref=>b.sources.includes(ref))&&edge.b.startsWith("source:")).toBe(true);
+    }
+    expect([...graph.records.values()].every(r=>r.sources.every(s=>refs.has(s)))).toBe(true);
+    expect(JSON.stringify([...graph.records.values()])).not.toContain("PRIVATE_ACCOUNT_NOTE");
+    expect(buildBrainCodeScene({...approved,sources:[]}).nodes).toEqual([]);
+    expect(buildBrainCodeScene(approved).nodes).toEqual(graph.nodes);
+  });
+  it("opens a separate report route without encoding the report or code in the address, and has no collapsed report sections",()=>{
+    const read=(path:string)=>readFileSync(new URL(path,import.meta.url),"utf8");
+    const lookup=read("../../components/mp/brain-code-lookup.tsx");
+    const dossier=read("../../components/mp/brain-code-dossier.tsx");
+    const page=read("../../routes/brain-report.tsx");
+    const visual=read("../../components/mp/brain-code-visual.tsx");
+    expect(lookup).toContain('router.navigate({href:"/brain-report"})');
+    expect(lookup).toContain("stageBrainCodeReport(result.report)");
+    expect(page).toContain('createFileRoute("/brain-report")');
+    expect(page).toContain("ssr:false");
+    expect(page).toContain("noindex,nofollow,noarchive");
+    expect(dossier).not.toMatch(/<details|<summary|<select/);
+    expect(dossier).toContain("<BrainCodeVisual");
+    expect(visual).toContain("<EvidenceBrain");
   });
 });
