@@ -19,6 +19,8 @@ export type Moment = {
   date: string;
   period?: string;
   source: string;
+  sourceKey?: string;
+  terms?: string[];
   url?: string;
   origin: "Profile" | "Decision lab" | "Private entry";
   reason?: string;
@@ -138,6 +140,8 @@ export function buildLifeTrail(mp: Mindprint, notes: TrailNote[] = []) {
       date,
       reason,
       source: r.sourceName,
+      sourceKey: r.sourceKey,
+      terms: r.terms,
       url: r.url,
       origin: "Profile",
     });
