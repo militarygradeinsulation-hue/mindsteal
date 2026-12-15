@@ -923,7 +923,7 @@ function NoteEditor({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (invalidDate) return;
+              if (invalidDate || (draft.date && !draft.source.trim())) return;
               save({ ...draft, updatedAt: new Date().toISOString() });
             }}
           >
@@ -980,7 +980,7 @@ function NoteEditor({
               "source",
               "Source or conversation",
               "How do you know?",
-              draft.reported || !!draft.feeling.trim(),
+              draft.reported || !!draft.feeling.trim() || !!draft.date,
             )}
             {input(
               "context",
