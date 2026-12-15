@@ -24,6 +24,10 @@ export async function savedMindprintForOwner(mindprintId: string): Promise<Mindp
 
 /** Optional persona enrichment shares the same owner-bound profile lookup. */
 export async function subjectPersonaBrief(mindprintId: string, question: string): Promise<PersonaBrief | null> {
-  const mp = await savedMindprintForOwner(mindprintId);
-  return mp ? buildPersonaBrief(mp, question) : null;
+  try {
+    const mp = await savedMindprintForOwner(mindprintId);
+    return mp ? buildPersonaBrief(mp, question) : null;
+  } catch {
+    return null;
+  }
 }
