@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {ArrowRight,Copy,Linkedin,ShieldCheck} from "lucide-react";
 import {supabase} from "@/integrations/supabase/client";
 import type {BrainCodeReport} from "@/lib/mindprint/brain-code-report";
@@ -9,7 +9,7 @@ const field="w-full min-w-0 rounded-lg border border-white/20 bg-[#080e17] px-3 
 const primary="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#e0ad85] bg-[#e0ad85] px-4 py-2 text-sm font-bold text-[#0b111a] hover:bg-[#f5c6a4] disabled:opacity-50";
 const secondary="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10 disabled:opacity-50";
 
-export function BrainCodeRegistration({onReport}:{onReport:(report:BrainCodeReport|null)=>void}){
+export function BrainCodeRegistration({renderReport}:{renderReport:(report:BrainCodeReport)=>ReactNode}){
   const [url,setUrl]=useState(""),[fullName,setFullName]=useState(""),[company,setCompany]=useState(""),[role,setRole]=useState(""),[profileText,setProfileText]=useState("");
   const [ready,setReady]=useState(false),[signedIn,setSignedIn]=useState(false),[consent,setConsent]=useState(false),[approval,setApproval]=useState(false);
   const [busy,setBusy]=useState(false),[result,setResult]=useState<Registration|null>(null),[error,setError]=useState(""),[message,setMessage]=useState("");
@@ -26,11 +26,11 @@ export function BrainCodeRegistration({onReport}:{onReport:(report:BrainCodeRepo
     return()=>{active=false;generation.current++;data.subscription.unsubscribe();};
   },[]);
   function changeUrl(value:string){
-    generation.current++;setUrl(value);setResult(null);setApproval(false);setBusy(false);setMessage("");setError("");onReport(null);
+    generation.current++;setUrl(value);setResult(null);setApproval(false);setBusy(false);setMessage("");setError("");
   }
   function signUp(){
     try{sessionStorage.setItem(pendingUrl,url.trim());}catch{/* The visitor can enter the URL again. */}
-    window.location.assign("/login?mode=up&next="+encodeURIComponent("/#brain-code-registration"));
+    window.location.assign("/login?next="+encodeURIComponent("/#brain-code-registration"));
   }
   async function operation(action:"preview"|"publish"|"revoke"|"load"){
     if(busy)return;
@@ -46,11 +46,11 @@ export function BrainCodeRegistration({onReport}:{onReport:(report:BrainCodeRepo
       const payload=await response.json();
       if(!response.ok)throw new Error(payload.error||"Registration could not be completed.");
       if(request!==generation.current)return;
-      setResult(payload);setApproval(false);onReport(payload.report||null);
+      setResult(payload);setApproval(false);
       try{sessionStorage.setItem(pendingUrl,url.trim());}catch{/* Storage is optional. */}
       if(action==="publish")setMessage("Your website Brain Code is live. Anyone with the code can read this approved report.");
       else if(action==="revoke")setMessage("Website access removed. Your draft remains available to you.");
-      else if(payload.report)setMessage(payload.published?"Your published Brain Code is ready to share.":"Review your report below, then approve it to receive a website code.");
+      else if(payload.report)setMessage(payload.published?"Your published Brain Code is ready to share.":"Review your report, then approve it to receive a website code.");
       else setMessage("No registration for this URL yet. Build your report to get started.");
     }catch(e){if(request===generation.current)setError(e instanceof Error?e.message:"Registration failed.");}
     finally{if(request===generation.current)setBusy(false);}
@@ -85,10 +85,11 @@ export function BrainCodeRegistration({onReport}:{onReport:(report:BrainCodeRepo
       </div>
       {!signedIn&&<p className="text-xs leading-relaxed text-white/65">Create or sign in to your account once so you can control and revoke your code. Your LinkedIn URL identifies the professional source; it does not authenticate ownership of that LinkedIn account.</p>}
     </form>
+    {result?.report&&<div className="mt-5">{renderReport(result.report)}</div>}
     {result?.report&&!result.published&&<div className="mt-4 space-y-3 rounded-lg border border-[#b98562]/40 bg-[#0b111a] p-4">
       <p className="text-sm font-semibold text-[#f0bb95]">Your report is ready for review.</p>
       <p className="text-sm text-white/75">{result.report.identity.name} · {result.report.sources.length} sources · {result.report.evidence.length} passages · {result.report.signature.terms.length} documented reasoning terms. The draft is not accessible by website code yet.</p>
-      <label className="flex items-start gap-2 text-sm leading-relaxed"><input type="checkbox" className="mt-1" checked={approval} onChange={e=>setApproval(e.target.checked)} disabled={busy}/>I have reviewed the report below, and approve sharing this professional information with anyone who has my website Brain Code.</label>
+      <label className="flex items-start gap-2 text-sm leading-relaxed"><input type="checkbox" className="mt-1" checked={approval} onChange={e=>setApproval(e.target.checked)} disabled={busy}/>I have reviewed the report above, and approve sharing this professional information with anyone who has my website Brain Code.</label>
       <button type="button" className={primary} disabled={busy||!approval} onClick={()=>void operation("publish")}>Publish my Brain Code</button>
     </div>}
     {result?.published&&result.code&&<div className="mt-4 space-y-3 rounded-lg border border-[#b98562]/45 bg-[#0b111a] p-4">
