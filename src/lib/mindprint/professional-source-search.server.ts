@@ -6,7 +6,7 @@ import {
 import { freeDiscovery } from "./free-search-lanes.server";
 
 /** Keyless lanes run beside paid search. Off in unit tests (they mock fetch) or by env. */
-const freeLanesEnabled = () => process.env.NODE_ENV !== "test" && process.env.MINDPRINT_FREE_LANES !== "off";
+const freeLanesEnabled = () => process.env.MINDPRINT_FREE_LANES !== "off" && (process.env.NODE_ENV !== "test" || process.env.MINDPRINT_FREE_LANES === "on");
 
 /** Discovery is not evidence. Only later content retrieval and independent
  * identity corroboration may promote a search result into a Mindprint. */
