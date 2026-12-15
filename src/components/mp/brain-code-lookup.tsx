@@ -101,6 +101,6 @@ export function BrainCodeLookup(){
       {report&&<button type="button" className="mt-4 rounded border border-white/20 px-3 py-2 text-sm text-white/80" onClick={clear}>Clear report</button>}
     </div>
     <div ref={resultRef} className="scroll-mt-24">{report&&<Dossier key={report.signature.key+report.signature.updatedAt} report={report}/>}</div>
-    <BrainCodeRegistration onReport={next=>{generation.current++;setBusy(false);setError("");setLocked(false);setReport(next);if(next)requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:"start"}));}}/>
+    <BrainCodeRegistration renderReport={next=><Dossier key={next.signature.key+next.signature.updatedAt} report={next}/>}/>
   </section>
 }
