@@ -101,12 +101,10 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
     setSelected(null); setObjective(""); setSubmitted(""); setSuggestions([]); setRestricted(false); setNotice(""); setRefinedTopic(null); setExcludedIds([]);
   }
   function reviseEvidence(nextTopic?: string) {
+    if (nextTopic !== undefined && resolveWorkspaceIntent(nextTopic).kind === "restricted") { setNotice("Use a documented professional topic rather than a private trait or consequential decision."); return; }
     if (!sessionRef.current.active) dispatch({type:"start"});
     dispatch({type:"revise"});
-    if (nextTopic !== undefined) {
-      if (resolveWorkspaceIntent(nextTopic).kind === "restricted") { setNotice("Use a documented professional topic rather than a private trait or consequential decision."); return; }
-      setRefinedTopic(nextTopic);
-    }
+    if (nextTopic !== undefined) setRefinedTopic(nextTopic);
     setNotice("Context refined for this objective. Saved records are unchanged.");
   }
   function run(action: WorkspaceAction) {
