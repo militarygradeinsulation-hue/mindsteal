@@ -5,7 +5,7 @@ import { isIdentityBoundSource, isAttributedSpeech, isSubstantivePassage, normal
 import type { EvidenceRecord, Mindprint, SourceType, EvidenceCategory } from "./types";
 import { EVIDENCE_CATEGORIES } from "./types";
 import { scoreClaim, type ConfidenceBreakdown, relativeStrength, clamp } from "./scoring";
-import { triangulateDecisionTraits, type DecisionEstimate } from "./decision-triangulation";
+import { verifiedDecisionEstimates, type DecisionEstimate } from "./decision-triangulation";
 import type { DossierTrait } from "./dossier";
 import { withRecoveredEvidence, splitSentences, topPhrases, topTerms } from "./extract";
 import { isResearchSearchPreview } from "./research-source-provenance";
@@ -159,7 +159,6 @@ export function buildModel(mp: Mindprint): Model {
   // Rebuild legacy scans from their saved source text without mutating the vault.
   // Merge by source + excerpt so an existing record is never counted twice.
   const usableSources = mp.sources.filter(s => isIdentityBoundSource(s, mp));
-  const sourcesById = new Map(usableSources.map(s => [s.id, s]));
   // Use the same read-only recovery pipeline as reports, charts and assistants.
   const ev = withRecoveredEvidence(mp).evidence;
   // Dossier interpretations stay separate from observed keyword signals.
@@ -211,7 +210,7 @@ export function buildModel(mp: Mindprint): Model {
     .sort((a, b) => mass(b.claim.evidence) - mass(a.claim.evidence)).slice(0, 4);
   const decisionFlow = [{ step: "Problem Recognition" }, ...steps, { step: "Decision" }];
 
-  const decisionTraits = triangulateDecisionTraits(ev.filter(e => { const src = sourcesById.get(e.sourceId); return !!src && isAttributedSpeech(src, mp); }), undefined).filter(d => d.basis !== "insufficient" && d.independentSources >= 2 && d.claim.evidence.length >= 2);
+  const decisionTraits = verifiedDecisionEstimates(mp, ev).filter(d => d.basis !== "insufficient" && d.independentSources >= 2 && d.claim.evidence.length >= 2);
 
   const catCounts = EVIDENCE_CATEGORIES.map((c) => ({ category: c, count: ev.filter((e) => e.category === c).length })).filter((c) => c.count).sort((a, b) => b.count - a.count);
   const authoredSources = usableSources.filter(s => isAttributedSpeech(s, mp) || mp.demo);
