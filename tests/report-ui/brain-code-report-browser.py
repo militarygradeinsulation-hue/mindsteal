@@ -19,6 +19,7 @@ with sync_playwright() as p:
         expect(brain.get_by_role("button", name="Anatomical brain", exact=True)).to_have_attribute("aria-pressed", "true")
         anatomical = brain.get_by_label("Anatomical wireframe brain", exact=True)
         expect(anatomical.locator("canvas")).to_be_visible(timeout=60000)
+        expect(anatomical.locator('[data-brain-engine="anatomical-webgl"]')).to_be_visible()
         inspector = brain.get_by_role("complementary", name="Selected brain evidence")
         expect(inspector).to_contain_text("Supporting sources")
         directory = brain.get_by_role("region", name="Anatomical brain record directory")
@@ -58,6 +59,7 @@ with sync_playwright() as p:
         expect(page.get_by_label("Brain renderer",exact=True)).to_have_value("webgl")
         expect(page.get_by_label("3D brain appearance",exact=True)).to_have_value("bw-stencil")
         expect(scene.locator("canvas")).to_be_visible(timeout=60000)
+        expect(scene.locator('[data-brain-engine="anatomical-webgl"]')).to_be_visible()
         scene.get_by_role("button",name="Zoom anatomical brain in",exact=True).click()
         expect(scene.get_by_role("button",name="Toggle evidence density",exact=True)).to_be_visible()
         scene.get_by_role("button",name="Toggle evidence density",exact=True).click()
@@ -71,12 +73,33 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
         assert not errors,errors
         page.close()
-    # A device that cannot initialize WebGL still shows interactive evidence.
-    page=browser.new_page(viewport={"width":390,"height":844})
-    page.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl2'||type==='webgl'||type==='experimental-webgl')return null;return original.call(this,type,...args);}""")
-    page.goto("http://127.0.0.1:4174/brain-code-report.html?full-report=1")
-    expect(page.get_by_label("Brain renderer",exact=True)).to_have_value("evidence")
-    expect(page.get_by_text("The original anatomical brain requires WebGL2.",exact=False)).to_be_visible()
-    expect(page.get_by_label("Interactive evidence brain",exact=True)).to_be_visible()
-    page.close()
+    # On a mobile viewport with WebGL disabled, render the same anatomy.
+    for url in ["http://127.0.0.1:4174/brain-code-report.html?full-report=1","http://127.0.0.1:4174/brain-code-report.html"]:
+        page=browser.new_page(viewport={"width":390,"height":844},has_touch=True,is_mobile=True)
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl2'||type==='webgl'||type==='experimental-webgl')return null;return original.call(this,type,...args);}""")
+        page.goto(url,wait_until="networkidle")
+        brain=page.locator('[data-brain-engine="anatomical-software"]')
+        expect(brain).to_be_visible(timeout=60000)
+        expect(brain.locator("canvas")).to_be_visible()
+        page.wait_for_function("""()=>{const c=document.querySelector('[data-brain-engine="anatomical-software"] canvas');if(!c||!c.width)return false;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let bright=0;for(let i=0;i<d.length;i+=16){if(d[i]>70&&d[i+1]>70&&d[i+2]>70)bright++;}return bright>100;}""")
+        expect(page.get_by_label("Interactive evidence brain",exact=True)).to_have_count(0)
+        if "full-report" in url:
+            expect(page.get_by_label("Brain renderer",exact=True)).to_have_value("webgl")
+        else:
+            expect(page.get_by_role("button",name="Anatomical brain",exact=True)).to_have_attribute("aria-pressed","true")
+        brain.get_by_role("button",name="Zoom anatomical brain in",exact=True).click()
+        expect(brain.get_by_label("Anatomical brain zoom",exact=True)).to_have_text("118%")
+        brain.get_by_role("button",name="Fit graph",exact=True).click()
+        expect(brain.get_by_label("Anatomical brain zoom",exact=True)).to_have_text("100%")
+        heat=brain.get_by_role("button",name="Toggle evidence density",exact=True)
+        before=heat.get_attribute("aria-pressed")
+        heat.click()
+        expect(heat).to_have_attribute("aria-pressed","false" if before=="true" else "true")
+        brain.locator("canvas").scroll_into_view_if_needed()
+        page.screenshot(path=str(out / ("full-report-software-390.png" if "full-report" in url else "website-anatomical-software-390.png")))
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
+        assert not errors,errors
+        page.close()
     browser.close()
