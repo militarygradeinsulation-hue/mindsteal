@@ -222,6 +222,16 @@ with sync_playwright() as p:
     expect(inspector.locator(".mp-pinboard article")).to_have_count(2)
     inspector.get_by_role("button",name=re.compile("Compare with AI")).click()
     expect(page.locator("#last-action")).to_have_text("chat")
+    generated_requests=[]
+    sample_id="intelligence-view-fixture"
+    def fake_resume(route):
+        generated_requests.append(json.loads(route.request.post_data or "{}"))
+        route.fulfill(status=200,content_type="application/json",body=json.dumps({"draft":{
+            "text":"Taylor Example\nOperations Director · Northline Studio\n\nPROFESSIONAL SUMMARY\nOperations leader who documents decisions.\n\nPROFESSIONAL EXPERIENCE\nOperations Director · Northline Studio\n• Cut dock dwell time by tracking cost per load.",
+            "origin":"generated","generatedAt":"2026-12-15T12:00:00Z","updatedAt":"2026-12-15T12:00:00Z",
+            "checks":["Add the dates for Operations Director at Northline Studio."],
+            "refs":[{"sourceName":"Example source","url":"https://example.org/","detail":"S1"}]}}))
+    page.route("**/api/resume-studio",fake_resume)
     for width in (390,1280):
         page.set_viewport_size({"width":width,"height":840})
         page.get_by_role("button",name="I Model",exact=True).click()
@@ -253,11 +263,23 @@ with sync_playwright() as p:
         page.screenshot(path=str(out/("podcast-"+str(width)+".png")))
         dialog.get_by_role("button",name="Close",exact=True).click()
         page.get_by_role("button",name="Build résumé",exact=True).click()
+        empty=dialog.locator(".mp-resume-empty")
+        expect(empty).to_contain_text("One click, full résumé")
+        if width==390:
+            # One click writes the full résumé, then every line stays editable.
+            empty.get_by_role("button",name="Create full résumé",exact=True).click()
+            expect(dialog.locator(".mp-resume-paper")).to_contain_text("Cut dock dwell time")
+            expect(dialog.locator(".mp-resume-status")).to_contain_text("Created from this Mindprint")
+            assert generated_requests and generated_requests[-1]["action"]=="generate" and generated_requests[-1]["mindprintId"]==sample_id
+            dialog.get_by_role("button",name="Edit",exact=True).click()
+        else:
+            empty.get_by_role("button",name="Or start from saved records only",exact=True).click()
         draft=dialog.get_by_role("textbox",name="Editable résumé")
         assert "Northline Studio" in draft.input_value()
         draft.fill(draft.input_value()+"\nReviewed work sample")
-        dialog.get_by_role("button",name="Preview").click()
+        dialog.get_by_role("button",name="Done editing",exact=True).click()
         expect(dialog.locator(".mp-paper")).to_contain_text("Reviewed work sample")
+        expect(dialog.locator(".mp-resume-status")).to_contain_text("Edited and saved",timeout=4000)
         assert dialog.locator(".mp-tools-body").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         page.screenshot(path=str(out/("resume-"+str(width)+".png")))
         with page.expect_download() as export:

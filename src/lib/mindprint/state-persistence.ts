@@ -1,4 +1,5 @@
 import { mergeTrailNotes } from "./trail-notes";
+import { sanitizeResumeDraft } from "./resume-draft";
 import { sanitizeCouncilMemories } from "./council-memory";
 import { sanitizeGoldenReports } from "./golden-report";
 import { mergeResumeStudio, sanitizeResumeStudio } from "./resume-studio";
@@ -75,6 +76,7 @@ export function hydrateSavedState(value: unknown): AppState {
     // Validate bounded content just as company-workspace imports are validated.
     mindprints: (saved.mindprints ?? []).filter(m => !m.demo).map(person => ({
       ...person,
+      resumeDraft: sanitizeResumeDraft(person.resumeDraft),
       ...(person.attachedGoldenReports
         ? { attachedGoldenReports: sanitizeGoldenReports(person.attachedGoldenReports)
             .filter(report => report.matchedMindprintIds?.includes(person.id)) }

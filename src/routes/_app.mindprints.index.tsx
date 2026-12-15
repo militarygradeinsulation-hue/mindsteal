@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Star, Pin, Merge, Trash2, ImagePlus, Loader2, X, FileText } from "lucide-react";
 import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { SubjectAvatar } from "@/components/mp/avatar";
-import { getState, audit, setState, useStore } from "@/lib/mindprint/store";
+import { getState, audit, setState, useStore, saveResumeDraft } from "@/lib/mindprint/store";
 import { cn } from "@/lib/utils";
 import { useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
 import { needsRebuild } from "@/lib/mindprint/dossier-rebuild";
@@ -196,7 +196,7 @@ function List() {
                 <span className="font-mono text-[11px] text-fg-dim">{m.evidenceCount} signals · {m.sourceTypes.length} source types</span>
                 {mp.demo && <DemoBadge />}
               </div>
-              <div className="mt-3 flex flex-wrap gap-2"><ProfileTools mp={mp} readContext={getState} /></div>
+              <div className="mt-3 flex flex-wrap gap-2"><ProfileTools mp={mp} readContext={getState} saveResume={saveResumeDraft} /></div>
               <div className="mt-3 flex min-h-9 flex-wrap content-start gap-1 pr-12">{mp.folder && <span className="rounded-sm bg-panel-3 px-1.5 py-0.5 text-[11px]">{mp.folder}</span>}{mp.tags.map((t) => <span key={t} className="rounded-sm border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">#{t}</span>)}</div>
               {(mp.attachedGoldenReports?.some(report => !report.deletedAt) || goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
                 <span role="img" aria-label="Golden Report attached" title="Golden Report attached"
