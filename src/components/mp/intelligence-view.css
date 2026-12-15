@@ -212,8 +212,8 @@
 }
 @media(max-width:900px),(max-height:640px){
  .mp-iv-center{order:-1;overflow:visible}
- .mp-iv-inspector{order:0}
- .mp-iv-layers{order:1}
+ .mp-iv-inspector{order:1;min-height:54dvh}
+ .mp-iv-layers{order:0}
  .mp-iv-command-actions{flex-wrap:wrap}
  .mp-iv-dialog .mp-iv-spatial{height:clamp(438px,60dvh,600px)}
  .mp-iv-dialog .mp-iv-spatial.mp-iv-wide{height:100dvh}
@@ -239,3 +239,11 @@
 @media(max-width:900px),(max-height:640px){
  .mp-iv-dialog button.mp-back-map{display:flex;margin-bottom:10px;width:100%}
 }
+
+/* Inspection changes the detail pane without moving the camera or scroll anchor. */
+.mp-iv-dialog{overflow-anchor:none}
+.mp-iv-scene-toolbar>div{min-width:0;min-height:34px;flex-wrap:nowrap}
+.mp-iv-scene-toolbar strong,.mp-iv-mode-bar>span,.mp-iv-status>span:nth-child(2){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-iv-scene-toolbar button{flex-shrink:0}
+.mp-iv-scene-footer{min-height:32px}
+.mp-iv-selected,.mp-iv-layer-detail,.mp-point-preview{animation:none}

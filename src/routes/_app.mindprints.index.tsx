@@ -1,3 +1,4 @@
+import { ProfileTools } from "@/components/mp/profile-tools";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -188,6 +189,7 @@ function List() {
                 <span className="font-mono text-[11px] text-fg-dim">{m.evidenceCount} signals · {m.sourceTypes.length} source types</span>
                 {mp.demo && <DemoBadge />}
               </div>
+              <div className="mt-3 flex flex-wrap gap-2"><ProfileTools mp={mp} /></div>
               <div className="mt-3 flex min-h-9 flex-wrap content-start gap-1 pr-12">{mp.folder && <span className="rounded-sm bg-panel-3 px-1.5 py-0.5 text-[11px]">{mp.folder}</span>}{mp.tags.map((t) => <span key={t} className="rounded-sm border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">#{t}</span>)}</div>
               {(mp.attachedGoldenReports?.some(report => !report.deletedAt) || goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
                 <span role="img" aria-label="Golden Report attached" title="Golden Report attached"

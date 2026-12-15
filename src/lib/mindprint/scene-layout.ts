@@ -1,4 +1,4 @@
-import { LAYERS, type SceneRecord } from "./intelligence-view";
+import { LAYERS, layerRecords, type SceneRecord } from "./intelligence-view";
 import {
   timeLayout,
   type Point3,
@@ -20,12 +20,12 @@ export function arrange(
   spread: number,
 ) {
   if (mode === "By year") return timeLayout(scene, records).layout;
-  const hubs = scene.nodes.filter((n) => n.kind === "layer");
+  // A record owns its position in the full profile, independent of the selection.
+  const groups = LAYERS.map((layer) => layerRecords(records, layer.id));
+  const hubs = LAYERS;
   const nodes = scene.nodes.map((n) => {
-    const i = hubs.findIndex((h) => h.layer === n.layer);
-    const siblings = scene.nodes.filter(
-      (r) => r.kind === "record" && r.layer === n.layer,
-    );
+    const i = hubs.findIndex((h) => h.id === n.layer);
+    const siblings = groups[i];
     const j = siblings.findIndex((r) => r.id === n.id);
     const angle = (Math.PI * 2 * i) / Math.max(1, hubs.length) + Math.PI / 8;
     if (mode === "Layers") {
@@ -39,28 +39,23 @@ export function arrange(
           x:
             j < 0
               ? -1.42
-              : -0.52 + (1.96 * ((j % 6) + 0.5)) / Math.min(6, siblings.length),
+              : -0.52 +
+                (1.96 *
+                  ((j % 6) + 0.5 + 0.21 * Math.sin(Math.floor(j / 6) * 1.3))) /
+                  Math.min(6, siblings.length),
           y,
-          z:
-            j < 0
-              ? 0
-              : (Math.floor(j / 6) -
-                  Math.floor((siblings.length - 1) / 6) / 2) *
-                0.48,
+          z: j < 0 ? 0 : Math.sin(Math.floor(j / 6) * 2.4) * 0.55,
         },
       };
     }
-    const ring = hubs.length === 1 ? 0 : 1.075 * spread;
+    const ring = 1.075 * spread;
     const center = {
       x: Math.sin(angle) * ring,
       y: Math.cos(angle) * ring,
       z: Math.cos(3 * angle) * 0.29 * spread,
     };
     if (j < 0) return { ...n, point: center };
-    const radius =
-      hubs.length === 1
-        ? 0.62 + 0.12 * Math.floor(j / 6)
-        : 0.39 + 0.095 * Math.floor(j / 5);
+    const radius = 0.39 + 0.095 * Math.min(3, Math.floor(j / 5));
     const a = j * 2.39996 + angle + 0.6;
     return {
       ...n,

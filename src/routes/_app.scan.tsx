@@ -77,6 +77,7 @@ function Scan() {
   const profile = profileDraft.text; const posts = postsDraft.text;
   const [uploads, setUploads] = useState<{ name: string; text: string }[]>([]);
   const [expansions, setExpansions] = useState<{ type: SourceType; name: string; url: string; text: string; auto?: boolean }[]>([]);
+  const [resumeAfterSave,setResumeAfterSave] = useState(false);
   const [goal, setGoal] = useState<Goal>("Sell"); const [depth, setDepth] = useState<Depth>("Deep Scan");
   const [about, setAbout] = useState(aboutDefault);
   const pendingScan = useRef<{ id: string; slug: string | null; companyLinked: boolean; sourceCount: number; evidenceCount: number; name: string } | null>(null);
@@ -391,7 +392,7 @@ function Scan() {
       navigate({ to: companyReturn === "company-mindprint" ? "/company-mindprint" : "/companies", search: { workspace: companyWorkspace, tab: "Team" } });
       return;
     }
-    navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: "brain" } });
+    navigate({ to: "/mindprints/$id", params: { id: pending.id }, search: { view: resumeAfterSave ? "resume" : "brain" } });
   }
 
   async function run() {
@@ -550,6 +551,10 @@ function Scan() {
         </select></label>
         <p className="mt-2 text-xs text-fg-muted">{used} lookups started on this page. Includes person, competitor and page retrieval requests. One lookup can use several provider calls. Reloading resets this limit.</p>
       </div>
+      {!(companyWorkspace && companyMember) && <label className="mb-5 flex cursor-pointer items-start gap-3 rounded-lg border border-amber/40 bg-gradient-to-r from-amber/10 to-sky-400/10 p-4 text-sm">
+        <input type="checkbox" className="mt-1 accent-[var(--amber)]" checked={resumeAfterSave} onChange={e=>setResumeAfterSave(e.target.checked)} />
+        <span><strong>Build a résumé after this scan</strong><span className="mt-1 block text-xs text-fg-muted">Use a profile link, public bio or pasted work history. Review the draft after you save the Mindprint. No existing résumé required.</span></span>
+      </label>}
       {targetMp && <div className="mb-6 rounded border border-amber/50 p-3 text-sm">Updating <strong>{targetMp.subject.name}</strong>. Existing sources and evidence are preserved.</div>}
       {contextWorkspace && contextMember && <div className="mb-6 border border-line p-4 text-sm">Company scan: {contextWorkspace.name} / {contextMember.name}. Saving returns to Team and links this report; inclusion requires authorization. <Link to="/companies" search={{ workspace: contextWorkspace.id, tab: "Team" }} className="text-amber underline">Return to Team</Link></div>}
       <Dialog open={reviewCandidate !== null} onOpenChange={open => { if (!open) { candidateRef.current = null; setReviewCandidate(null); setVerified(false); setRetrievalMessage(""); } }}>
@@ -790,7 +795,7 @@ function Scan() {
             <p className="mt-3 text-xs text-fg-muted">{readyExpansions.length + uploads.length + (profile.trim() ? 1 : 0) + (posts.trim() ? 1 : 0)} text source(s) ready · uncertain matches excluded</p>
             <button className={cn(btnPrimary, "mt-4 w-full")} disabled={running || filling || (!hasContent && !pendingScan.current)} onClick={run}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {running ? (pendingScan.current ? "Saving to cloud…" : "Analyzing…") : pendingScan.current ? "Retry Cloud Save" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
+              {running ? (pendingScan.current ? "Saving to cloud…" : "Analyzing…") : pendingScan.current ? "Retry Cloud Save" : resumeAfterSave ? "Save Mindprint & Build Résumé" : targetMp ? "Add Sources & Update Mindprint" : "Analyze & Save Mindprint"}
             </button>
             {!hasContent && <p className="mt-2 text-xs text-amber">No attributable page text or verified quotes ready. Run public research or add a reviewed source before analysis.</p>}
             {readyExpansions.some(source => source.name.startsWith("Verified quoted excerpts:")) && <p className="mt-2 text-xs text-fg-muted">Some sources contain verified quotes rather than full pages. You can save them now; unsupported behavioral dimensions remain unassessed until more full text is available.</p>}

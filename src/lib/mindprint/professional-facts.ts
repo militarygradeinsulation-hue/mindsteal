@@ -42,10 +42,19 @@ function unique<T>(items: T[]): T[] {
  * literal section entries only; it does not infer a biography from prose,
  * search snippets, a profile headline, an employer name, or a URL slug. */
 export function recoverProfessionalFacts(docs: ProfessionalFactDocument[]): ProfessionalFacts {
+  return parseSections(docs,false);
+}
+
+/** Pasted work histories have no URL. Keep these entries local to the draft.
+ * The regular public evidence pipeline still requires a valid public URL. */
+export function resumeSections(text:string):ProfessionalFacts {
+  return parseSections([{text,url:""}],true);
+}
+function parseSections(docs: ProfessionalFactDocument[],local:boolean):ProfessionalFacts {
   const facts: ProfessionalFacts = { education: [], career: [], businesses: [] };
   for (const doc of docs) {
-    const sourceUrl = publicResearchUrl(doc.url);
-    if (!sourceUrl || typeof doc.text !== "string") continue;
+    const sourceUrl = local ? "" : publicResearchUrl(doc.url) || "";
+    if ((!local && !sourceUrl) || typeof doc.text !== "string") continue;
     const lines = doc.text.replace(/\r\n?/g, "\n").split("\n").map(raw => ({ raw, value: clean(raw), level: /^\s*(#{1,6})\s/.exec(raw)?.[1].length || 0 }));
     let section: Section = null, sectionLevel = 0;
     let school: Dossier["education"][number] | null = null;

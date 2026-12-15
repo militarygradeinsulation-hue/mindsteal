@@ -1,5 +1,5 @@
 import { SpatialCore } from "./spatial-core";
-import { arrange, blend, focusOrbit, type Arrangement } from "@/lib/mindprint/scene-layout";
+import { arrange, blend, type Arrangement } from "@/lib/mindprint/scene-layout";
 import type { Point3 } from "@/lib/mindprint/spatial-investigation";
 import { useId, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Expand, Shrink, Minus, Plus, RotateCcw } from "lucide-react";
@@ -7,16 +7,16 @@ import { timeLayout, buildSpatialScene, DEFAULT_CAMERA, normalizeCamera, project
 import type { LayerId, SceneFilter, SceneRecord } from "@/lib/mindprint/intelligence-view";
 
 type Props={
-  records:SceneRecord[];filter:SceneFilter;page:number;selectedId:string|null;fitToken:number;trailIds:readonly string[];
+  allRecords:SceneRecord[];records:SceneRecord[];filter:SceneFilter;page:number;selectedId:string|null;fitToken:number;trailIds:readonly string[];
   onLayer:(id:LayerId)=>void;onRecord:(id:string)=>void;
 };
 const short=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
 
-export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitToken,trailIds,onLayer,onRecord}:Props){
+export function SpatialIntelligenceCanvas({allRecords,records,filter,page,selectedId,fitToken,trailIds,onLayer,onRecord}:Props){
   const box=useRef<HTMLDivElement>(null);
   const [size,setSize]=useState({width:760,height:460});
   const [camera,setCamera]=useState<Camera>(DEFAULT_CAMERA);
-  const [center,setCenter]=useState(true);
+  const [pan,setPan]=useState({x:0,y:0});
   const [expanded,setExpanded]=useState(false);
   const touches=useRef(new Map<number,{x:number;y:number}>());
   useEffect(()=>{
@@ -62,10 +62,9 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
     return()=>cancelAnimationFrame(frame);
   },[running,motion]);
   const [hover,setHover]=useState<string|null>(null);
-  const base=useMemo(()=>buildSpatialScene(records,filter,page,selectedId,trailIds),[records,filter,page,selectedId,trailIds]);
-  const timeline=useMemo(()=>chronological?timeLayout(base,records):null,[base,chronological,records]);
-  const layout=useMemo(()=>mode==="Orbit"&&selectedId&&center
-    ?focusOrbit(base,selectedId,trailIds,spread):timeline?.layout??arrange(base,records,mode,spread),[base,records,mode,spread,timeline,selectedId,center,trailIds]);
+  const base=useMemo(()=>buildSpatialScene(records,filter,page,selectedId,trailIds,true),[records,filter,page,selectedId,trailIds]);
+  const timeline=useMemo(()=>chronological?timeLayout(base,allRecords):null,[base,chronological,allRecords]);
+  const layout=useMemo(()=>timeline?.layout??arrange(base,allRecords,mode,spread),[base,allRecords,mode,spread,timeline]);
   const previous=useRef(new Map<string,Point3>());
   const [morph,setMorph]=useState(1);
   const lastMode=useRef(mode);
@@ -79,25 +78,31 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
   },[mode,motion]);
   const scene=useMemo(()=>morph===1?layout:{...layout,nodes:layout.nodes.map(n=>({...n,point:blend(previous.current.get(n.id)??n.point,n.point,morph)}))},[layout,morph]);
   const hubs=scene.nodes.filter(n=>n.kind==="layer");
-  const showCore=mode==="Orbit"&&hubs.length>1&&scene.recordCount>0&&!selectedId;
+  const showCore=mode==="Orbit"&&hubs.length>1&&scene.recordCount>0;
   const choose=(next:Arrangement)=>{
     if(next===mode)return;
     previous.current=new Map(scene.nodes.map(n=>[n.id,n.point]));setMorph(motion?0:1);
-    setMode(next);setRunning(false);setCenter(false);setCamera(DEFAULT_CAMERA);setSpread(1)
+    setMode(next);setRunning(false);setPan({x:0,y:0})
   };
-  const detail=records.find(r=>r.id===hover);
+  const detail=records.find(r=>r.id===(hover??(expanded?selectedId:null)));
   const viewCamera=useMemo(()=>mode==="Orbit"?{...camera,zoom:camera.zoom*Math.min(1.16,Math.max(.68,1.22-144/size.height))}:{...camera,zoom:camera.zoom*(chronological?.77:.84)},[camera,mode,chronological,size.height]);
   useEffect(()=>{const el=box.current;if(!el)return;const measure=()=>{const b=el.getBoundingClientRect();if(b.width&&b.height)setSize({width:Math.round(b.width),height:Math.round(b.height)});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[]);
-  useEffect(()=>{setCamera(DEFAULT_CAMERA);setRunning(false);setSpread(1);},[fitToken]);
-  useEffect(()=>{if(selectedId)setCenter(true)},[selectedId]);
+  useEffect(()=>{setCamera(DEFAULT_CAMERA);setRunning(false);setSpread(1);setPan({x:0,y:0});},[fitToken]);
+  useEffect(()=>{setRunning(false)},[selectedId,filter.focus]);
   const move=(yaw:number,pitch:number,zoom=0)=>setCamera(c=>normalizeCamera({yaw:c.yaw+yaw,pitch:c.pitch+pitch,zoom:c.zoom+zoom}));
   const aspect=mode==="Orbit"?Math.min(1.66,Math.max(1,size.width/size.height*.88)):1;
   const points=useMemo(()=>new Map(scene.nodes.map(n=>{
     const p=projectPoint(n.point,viewCamera,size.width,size.height);
     return [n.id,{...p,x:size.width/2+(p.x-size.width/2)*aspect}];
   })),[scene,viewCamera,size,aspect]);
-  const target=mode==="Orbit"&&center&&selectedId?points.get(selectedId):null;
-  const offset=target?"translate("+(size.width/2-target.x)+" "+(size.height/2-target.y)+")":timeline&&size.width<490?"translate(24 0)":undefined;
+  const inset=timeline&&size.width<490?24:0;
+  const offset="translate("+(pan.x+inset)+" "+pan.y+")";
+  function centerSelection(){
+    const point=selectedId?points.get(selectedId):null;
+    if(!point)return;
+    setRunning(false);
+    setPan({x:size.width/2-point.x-inset,y:size.height/2-point.y});
+  }
   const ordered=useMemo(()=>[...scene.nodes].sort((a,b)=>points.get(a.id)!.depth-points.get(b.id)!.depth),[scene,points]);
   const connected=useMemo(()=>new Set(scene.edges.filter(e=>e.kind==="capture"&&(e.a===selectedId||e.b===selectedId)).flatMap(e=>[e.a,e.b])),[scene,selectedId]);
   // Reserve label areas in priority order so distant records cannot obscure a selection.
@@ -165,9 +170,9 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
       <button type="button" aria-label="Tilt down" onClick={()=>move(0,.18)}><ArrowDown size={16}/></button>
       <button type="button" aria-label="Spatial zoom in" onClick={()=>move(0,0,.2)}><Plus size={16}/></button>
       <button type="button" aria-label="Spatial zoom out" onClick={()=>move(0,0,-.2)}><Minus size={16}/></button>
-      <button type="button" aria-label="Reset spatial camera" onClick={()=>{setRunning(false);setSpread(1);setCenter(false);setCamera(DEFAULT_CAMERA)}}><RotateCcw size={15}/></button>
+      <button type="button" aria-label="Reset spatial camera" onClick={()=>{setRunning(false);setSpread(1);setPan({x:0,y:0});setCamera(DEFAULT_CAMERA)}}><RotateCcw size={15}/></button>
       <span>{Math.round(camera.zoom*100)}%</span>
-      <button type="button" title="Center selection" aria-label="Center selection" aria-pressed={center} onClick={()=>setCenter(!center)}><Crosshair size={15}/></button>
+      <button type="button" title="Center selection" aria-label="Center selection" disabled={!selectedId} onClick={centerSelection}><Crosshair size={15}/></button>
       <button type="button" title="Expand graph" aria-label="Expand graph" aria-pressed={expanded} onClick={()=>{setExpanded(!expanded);setRunning(false)}}>{expanded?<Shrink size={15}/>:<Expand size={15}/>}</button>
     </div>
     <svg width="100%" height="100%" viewBox={"0 0 "+size.width+" "+size.height} className="mp-iv-svg" role="group" aria-label="Rotatable three-dimensional professional evidence graph" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}>
@@ -212,8 +217,8 @@ export function SpatialIntelligenceCanvas({records,filter,page,selectedId,fitTok
         const p=points.get(n.id)!,hub=n.kind==="layer",active=selectedId===n.recordId&&n.kind==="record",traced=trailIds.includes(n.id),lit=active||traced||connected.has(n.id);
         const radius=(hub?(mode!=="Orbit"?6:12):lit?8:5.5)*Math.max(.8,Math.min(1.45,p.perspective));
         const label=mode!=="Orbit"&&hub?undefined:labels.get(n.id)??(active||hub?28:undefined);
-        const activate=()=>{setRunning(false);setHover(null);if(n.kind==="layer")onLayer(n.layer);else {setExpanded(false);onRecord(n.recordId!);}};
-        return <g key={n.id} role="button" tabIndex={0} aria-label={n.title+", "+n.subtitle} aria-pressed={n.kind==="record"?active:undefined} className="mp-iv-node" onPointerEnter={()=>setHover(n.recordId??null)} onPointerLeave={()=>setHover(null)} onFocus={()=>setHover(n.recordId??null)} onBlur={()=>setHover(null)} transform={"translate("+p.x+" "+p.y+")"} onClick={()=>{if(!suppressClick.current)activate();suppressClick.current=false;}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate();}}}>
+        const activate=()=>{setRunning(false);setHover(null);if(n.kind==="layer")onLayer(n.layer);else {onRecord(n.recordId!);}};
+        return <g key={n.id} data-node-id={n.id} role="button" tabIndex={0} aria-label={n.title+", "+n.subtitle} aria-pressed={n.kind==="record"?active:undefined} className="mp-iv-node" onPointerEnter={()=>setHover(n.recordId??null)} onPointerLeave={()=>setHover(null)} onFocus={()=>setHover(n.recordId??null)} onBlur={()=>setHover(null)} transform={"translate("+p.x+" "+p.y+")"} onClick={()=>{if(!suppressClick.current)activate();suppressClick.current=false;}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate();}}}>
           <title>{n.title} — {n.subtitle}</title>
           {hub&&<circle r={radius*2.8} fill={n.color} opacity=".07" pointerEvents="none"/>}
           {hub&&<circle r={radius+7} fill="none" stroke={n.color} strokeWidth="1.5" strokeDasharray="1 5" opacity=".65" className="mp-spin"/>}

@@ -1,3 +1,4 @@
+import { executiveBrief } from "./profile-outputs";
 // Deterministic generators for strategy, messaging, simulation and briefs.
 // Each is a placeholder for an AI service and returns evidence references.
 import type { EvidenceRecord, Goal, Mindprint } from "./types";
@@ -25,6 +26,7 @@ export function goalStrategy(goal: Goal, m: Model, mp: Mindprint): StrategyItem[
   const data = lean(m, "mode") > 55;
   const risk = m.decisionTraits.find((d) => d.label === "Risk posture");
   const pri = m.priorities[0];
+  const prep = goal === "Prepare for Meeting" ? meetingBrief(m,mp,"") : null;
   const base: Record<Goal, StrategyItem[]> = {
     Sell: [
       { title: "Meeting opening", items: [data ? `Open with one quantified result relevant to ${topic(m)}.` : `Open with the customer problem in a short story, then the result.`, concise ? "State the purpose and time box in the first 30 seconds." : "Give context before the ask."], claim: m.spectrum[3].claim },
@@ -59,8 +61,8 @@ export function goalStrategy(goal: Goal, m: Model, mp: Mindprint): StrategyItem[
       { title: "Examples to prepare", items: ["A measurable result you owned end to end.", "A failure and what you changed.", "A time you simplified a complex system or process."] },
     ],
     "Prepare for Meeting": [
-      { title: "Briefing sheet", items: meetingBrief(m, mp, "").read.slice(0, 3) },
-      { title: "Lead with", items: meetingBrief(m, mp, "").leadWith },
+      { title: "Briefing sheet", items: prep?.read.slice(0, 3) ?? [] },
+      { title: "Lead with", items: prep?.leadWith ?? [] },
     ],
     Understand: [
       { title: "What stands out", items: m.synthesis.slice(0, 3) },
@@ -165,30 +167,7 @@ export function predictQuestions(m: Model): PredictedQuestion[] {
 }
 
 export function meetingBrief(m: Model, mp: Mindprint, aboutMe: string) {
-  const concise = lean(m, "length") < 50, data = lean(m, "mode") > 55, concrete = lean(m, "level") > 55;
-  const questions = predictQuestions(m);
-  return {
-    read: [
-      `${mp.subject.name} (${mp.subject.role}, ${mp.subject.company}).`,
-      m.synthesis[0] ?? "", m.synthesis[2] ?? "",
-      `Overall model confidence: ${m.overall.label} (${m.overall.score}) from ${m.evidenceCount} signals.`,
-    ].filter(Boolean),
-    do: [concise ? "Keep it short and structured." : "Provide full context.", data ? "Anchor every claim in a number." : "Use a concrete customer story.", "Name owners and dates for next steps."],
-    dont: m.friction.slice(0, 3).map((f) => `Avoid ${f.label.toLowerCase()}.`),
-    leadWith: [data ? "One quantified outcome from a comparable customer." : "The shared problem, told as a short story.", concrete ? "Specific mechanics, not vision." : "The bigger picture, then the mechanics."],
-    avoid: m.friction.map((f) => f.label),
-    likelyQuestions: questions.slice(0, 5).map((q) => q.question),
-    proof: topProof(m, 3),
-    askThem: [
-      `What would make ${m.priorities[0]?.label.toLowerCase() ?? "this initiative"} a clear win in six months?`,
-      "What has gotten in the way of similar initiatives before?",
-      "Who else needs to be comfortable before this moves forward?",
-    ],
-    opening: m.timing[0] ? `Acknowledge the ${m.timing[0].label.toLowerCase()} and connect it to a specific priority.` : m.priorities[0] ? `Open on ${m.priorities[0].label.toLowerCase()}, the priority their own material repeats most.` : m.attention.terms.length ? `Open with their recurring theme: ${topic(m)}.` : "Open with a specific question about the work they are doing now.",
-    objections: [leansRiskManaged(m) ? "Implementation risk" : "Strategic priority", "Ownership and accountability", data ? "ROI evidence quality" : "Team alignment"],
-    nextStep: m.proof.find((p) => p.key === "proof.pilot")?.strength ? "Scoped pilot with a pre-agreed success metric and named owners." : "Follow-up working session with the people who would use it.",
-    aboutMe,
-  };
+  return { ...executiveBrief(mp), aboutMe };
 }
 
 // ---- Simulator ----
@@ -229,7 +208,7 @@ export function scorecard(turns: SimTurn[], m: Model) {
     questionQuality: clamp((qs / n) * 100),
     friction: clamp(flags.length * 20),
     missedCues: flags.map((f) => ({ "no-evidence": "Claims made without evidence", "too-long": "Message length exceeded observed preference", hype: "Hype language used" }[f] ?? f)),
-    nextMove: meetingBrief(m, { subject: { name: "", role: "", company: "", headline: "" } } as Mindprint, "").nextStep,
+    nextMove: m.proof.find(p => p.key === "proof.pilot")?.strength ? "Agree on a pilot, a measure and an owner." : "Arrange a session with the people doing the work.",
   };
 }
 
