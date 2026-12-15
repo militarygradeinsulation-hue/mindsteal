@@ -3,6 +3,7 @@ import type { Mindprint, SourceDocument } from "./types";
 import {
   hasReportValue,
   isIdentityBoundSource,
+  isStructuredProfessionalRecord,
   normalizedText,
 } from "./facts-only";
 import { linkedInProfileSlug } from "./public-source-discovery";
@@ -122,8 +123,8 @@ export function buildResume(mp: Mindprint) {
   };
   for (const d of docs) {
     const own = firstPerson(d, mp);
-    if (own) {
-      if (!linkedInProfileSlug(d.url || "")) {
+    if (own || isStructuredProfessionalRecord(d)) {
+      {
         const fields = resumeSections(d.text.slice(0, 50000));
         for (const job of fields.career) {
           if (
@@ -147,7 +148,7 @@ export function buildResume(mp: Mindprint) {
       for (const raw of d.text.split(/\r?\n/)) {
         const line = clean(raw).replace(/\*\*/g, "");
         const heading =
-          /^(skills|core competencies|technical skills|certifications|licenses & certifications)\s*(?::\s*(.*))?$/i.exec(
+          /^(skills|core competencies|technical skills|professional skills|certifications|licenses (?:&|and) certifications)\s*(?::\s*(.*))?$/i.exec(
             line,
           );
         if (heading)
@@ -164,7 +165,7 @@ export function buildResume(mp: Mindprint) {
         const value = heading ? heading[2] : line;
         if (!value) continue;
         for (const v of value
-          .split(section === skills ? /[,|•·]/ : /[|•]/)
+          .split(section === skills ? /[,;|•·]/ : /[|•]/)
           .map(clean)) {
           if (
             section.length < 16 &&
@@ -185,7 +186,7 @@ export function buildResume(mp: Mindprint) {
         name.length >= 4 &&
         normalizedText(sentence).startsWith(normalizedText(name) + " ");
       if (!named && !(own && /^I /i.test(sentence))) continue;
-      const verb = sentence.slice(named ? name.length : 1).trim();
+      const verb = sentence.slice(named ? name.length : 1).trim().replace(/^also\s+/i, "");
       if (
         /^(?:served as|worked as|was appointed|joined|is (?:the |an? )?).{3,80}\b(?:at|for|as|of)\b/i.test(
           verb,
@@ -198,12 +199,12 @@ export function buildResume(mp: Mindprint) {
             normalizedText(verb).includes(normalizedText(t)),
           ),
         ) &&
-        positions.length < 6
+        positions.length < 24
       ) {
         add(positions, sentence, d, sentence);
       }
       if (
-        highlights.length >= 6 ||
+        highlights.length >= 12 ||
         !/^(?:led|built|managed|launched|created|delivered|implemented|designed|developed|reduced|increased|improved|grew|founded|coordinated|trained|directed|organized|established|oversaw|negotiated|supervised|mentored|published|automated|introduced|earned|completed)\b/i.test(
           verb,
         )
@@ -219,21 +220,20 @@ export function buildResume(mp: Mindprint) {
       c.dateLabel?.replace(/^Recorded period: /, "") || "",
     ]),
   );
-  const experience = [...jobs, ...positions];
+  const experience = [...jobs, ...positions].filter((value,i,all) =>
+    all.findIndex(v=>normalizedText(v)===normalizedText(value))===i);
   const intro = career.slice(0, 2).map((c) => c.title + " at " + c.terms[1]);
   const summary =
-    highlights[0] ||
-    (intro.length > 1
-      ? "Experience includes " + intro.join(" and ") + "."
-      : "");
+    intro.length ? "Professional experience includes " + intro.join(" and ") + "." :
+    highlights[0] || "";
+  const accomplishments = intro.length ? highlights : highlights.slice(1);
   const sections = [
     ["Professional summary", summary],
     ["Skills", join(skills)],
     ["Professional experience", experience.join("\n\n")],
     [
       "Selected accomplishments",
-      highlights
-        .slice(1)
+      accomplishments
         .map((h) => "• " + h)
         .join("\n"),
     ],
@@ -260,5 +260,6 @@ export function buildResume(mp: Mindprint) {
       ? "Add education if applicable."
       : "Verify credentials and completion dates.",
   ].filter(Boolean);
-  return { text, refs, review };
+  const uniqueRefs = refs.filter((r,i,all)=>all.findIndex(other=>other.sourceName===r.sourceName && other.url===r.url && normalizedText(other.detail)===normalizedText(r.detail))===i);
+  return { text, refs: uniqueRefs, review, hasProfessionalContent: sections.length > 0 || !!headline, sectionCount: sections.length };
 }

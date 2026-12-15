@@ -1,5 +1,6 @@
 import {describe,it,expect,vi,afterEach} from "vitest";
 import {buildWebsiteBrainGraph} from "./website-brain-graph";
+import {websiteAnatomicalProfile} from "./website-anatomical-brain";
 import {buildBrainCodeReport} from "./brain-code-report";
 import {stageBrainReport,peekBrainReport,clearBrainReport} from "./brain-report-handoff";
 import {sampleProfile} from "../../../tests/report-ui/intelligence-view-sample";
@@ -46,5 +47,38 @@ describe("Dedicated report navigation",()=>{
     stageBrainReport(report);
     vi.spyOn(Date,"now").mockReturnValue(62000);
     expect(peekBrainReport()).toBeNull();
+  });
+});
+
+
+describe("Original anatomical renderer for Brain Code",()=>{
+  it("uses actual approved records with only the saved graph's bidirectional edges",()=>{
+    const graph=buildWebsiteBrainGraph(report);
+    const profile=websiteAnatomicalProfile(report,graph);
+    expect(profile.name).toBe(report.identity.name);
+    expect(profile.nodes.length).toBeGreaterThan(0);
+    expect(profile.nodes.length).toBeLessThanOrEqual(48);
+    const ids=new Set(profile.nodes.map(n=>n.id));
+    const expected=new Set(graph.edges.map(e=>[e.a,e.b].sort().join("|")));
+    for(const n of profile.nodes){
+      expect(graph.records.has(n.id)).toBe(true);
+      expect(n.description).toBe(graph.records.get(n.id)!.text);
+      for(const other of n.connections){
+        expect(ids.has(other)).toBe(true);
+        expect(expected.has([n.id,other].sort().join("|"))).toBe(true);
+        expect(profile.nodes.find(x=>x.id===other)?.connections).toContain(n.id);
+      }
+    }
+    expect(JSON.stringify(profile)).not.toContain("PRIVATE_ACCOUNT_NOTE");
+  });
+  it("keeps a selected record accessible in a bounded dense scene",()=>{
+    const graph=buildWebsiteBrainGraph(report);
+    const selected=graph.nodes.at(-1)!.id;
+    const scene=websiteAnatomicalProfile(report,graph,selected,3);
+    expect(scene.nodes).toHaveLength(3);
+    expect(scene.nodes.some(n=>n.id===selected)).toBe(true);
+    expect(scene.nodes.every(n=>n.connections.every(id=>scene.nodes.some(other=>other.id===id)))).toBe(true);
+    expect(websiteAnatomicalProfile(report,graph,selected,3)).toEqual(scene);
+    expect(websiteAnatomicalProfile(report,buildWebsiteBrainGraph({...report,sources:[],timeline:[],evidence:[]})).nodes).toEqual([]);
   });
 });

@@ -25,6 +25,7 @@ function GoldenLibraryPage(){
   const [items,setItems]=useState<Item[]>([]);
   const [loading,setLoading]=useState(false);
   const [connecting,setConnecting]=useState(false);
+  const [lastSynced,setLastSynced]=useState<string>("");
   const [error,setError]=useState("");
   const linkedScanIds=useMemo(()=>new Set(state.companyWorkspaces.flatMap(w=>(w.goldenReports??[]).map(r=>r.sourceScanId).filter(Boolean) as string[])),[state.companyWorkspaces]);
 
@@ -39,6 +40,7 @@ function GoldenLibraryPage(){
         offset=d.nextOffset;
       }
       setItems(all);
+      setLastSynced(new Date().toISOString());
     }catch(e){setError(e instanceof Error?e.message:"Could not load Golden Report Library.");}
     finally{setLoading(false);}
   }
@@ -70,7 +72,8 @@ function GoldenLibraryPage(){
       <div><div className="eyebrow text-amber">AETHERIS / GOLDEN REPORT INTELLIGENCE</div><h1 className="mt-2 text-3xl">Golden Report Library</h1><p className="mt-2 max-w-3xl text-sm text-fg-muted">All completed Golden Reports available to Mindprint. Connect them to Company Mindprints and existing people using exact identity and company evidence.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={()=>void load()} disabled={loading}><RefreshCw className={loading?"animate-spin":""}/>Refresh</Button><Button onClick={()=>void connectAll()} disabled={connecting||!items.length}>{connecting?<Loader2 className="animate-spin"/>:<Link2/>}{connecting?"Connecting…":"Connect Library"}</Button></div>
     </div>
-    {error&&<p className="mb-4 text-sm text-danger">{error}</p>}
+    {error&&<p role="alert" className="mb-4 text-sm text-danger">Golden Report Library unavailable: {error}. Check the Mindprint Supabase URL, service credentials, and forensic_scans table.</p>}
+    <p className="mb-4 text-xs text-fg-muted">Last library refresh: {lastSynced ? new Date(lastSynced).toLocaleString() : "Not yet connected"} · Linking remains manual to avoid associating confidential reports with the wrong people.</p>
     <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
       <Stat label="Reports" value={items.length}/>
       <Stat label="Connected" value={[...linkedScanIds].length}/>

@@ -18,6 +18,8 @@ import { readGateToken } from "@/lib/gate-client";
 import { podcastGuide } from "@/lib/mindprint/profile-outputs";
 import { buildResume, type Reference } from "@/lib/mindprint/profile-resume";
 import { prepareIModel, type ModelContext } from "@/lib/mindprint/i-model";
+import { resumeFileName, resumePdfFile, downloadResumeFile } from "@/lib/mindprint/profile-resume-export";
+import { supportsResumePdf } from "@/lib/mindprint/report-mobile-export";
 import "./profile-tools.css";
 
 function ReferenceLine({ row }: { row: Reference }) {
@@ -212,11 +214,7 @@ function Resume({ mp, save }: { mp: Mindprint; save?: (id: string, draft: Resume
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const fallback = useMemo(() => buildResume(mp), [mp]);
-  const fileName =
-    (mp.subject.name || "Profile")
-      .replace(/[^\p{L}\p{N} ]/gu, "")
-      .trim()
-      .replace(/\s+/g, "_") + "_Resume";
+  const fileName = resumeFileName(mp.subject.name || "Profile");
   const persist = (draft: ResumeDraft) => save?.(mp.id, draft);
   // Edits save to the Mindprint shortly after typing stops.
   useEffect(() => {
@@ -285,6 +283,17 @@ function Resume({ mp, save }: { mp: Mindprint; save?: (id: string, draft: Resume
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
+  // A selectable-text PDF without a print dialog when every character fits the PDF font.
+  const nativePdf = supportsResumePdf(text + " " + mp.subject.name);
+  function downloadPdf() {
+    try {
+      const file = resumePdfFile(text, mp.subject.name);
+      downloadResumeFile(file, file.name);
+      setError("");
+    } catch {
+      setError("The PDF could not be saved. Use Print or save the text.");
+    }
+  }
   function print() {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;top:0;left:-200vw;width:800px;height:1000px;border:0";
@@ -338,9 +347,15 @@ function Resume({ mp, save }: { mp: Mindprint; save?: (id: string, draft: Resume
           <Download size={15} />
           Save TXT
         </button>
+        {nativePdf && (
+          <button type="button" disabled={!has} onClick={downloadPdf}>
+            <Download size={15} />
+            Download PDF
+          </button>
+        )}
         <button type="button" disabled={!has} onClick={print}>
           <Printer size={15} />
-          Print / Save PDF
+          {nativePdf ? "Print" : "Print / Save PDF"}
         </button>
       </div>
       {(status || error) && (
