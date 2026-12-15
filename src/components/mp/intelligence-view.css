@@ -125,3 +125,19 @@
 .mp-iv-trace-actions{display:flex;flex-direction:column;gap:5px;margin:10px 0}
 .mp-iv-trace-actions button{justify-content:flex-start}
 @media(max-width:650px){.mp-iv-mode-bar>span{display:none}.mp-iv-spatial-controls{top:32px;left:8px;right:auto}.mp-iv-spatial-guide{font-size:9px;bottom:25px}}
+
+/* Spatial evidence navigation: tools and preview stay outside the graph's hit targets. */
+.mp-iv-spatial-enhanced{background:radial-gradient(ellipse at 50% 42%,#24180f 0%,#141311 45%,#080909 100%);border-color:#765038}
+.mp-iv-spatial-enhanced .mp-iv-canvas-label{font-weight:700;color:#efb285}
+.mp-iv-spatial-enhanced .mp-iv-spatial-controls{background:#100f0eeb;border-color:#6e4b35}
+.mp-iv-spatial-enhanced .mp-iv-spatial-scale{font:11px ui-monospace,monospace;color:#f6bd91;padding:0 4px;min-width:39px;text-align:center}
+.mp-iv-spatial-tools{position:absolute;top:51px;right:8px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100% - 16px);justify-content:flex-end}
+.mp-iv-spatial-tools button{font-size:10px;min-height:27px;padding:4px 6px;background:#141210ed;border-color:#574130}
+.mp-iv-spatial-tools button[aria-pressed=true]{color:#ffe0c6;background:#382219;border-color:#b4774b}
+.mp-iv-spatial-readout{position:absolute;left:9px;bottom:53px;max-width:min(280px,calc(100% - 18px));padding:9px 12px;display:flex;flex-direction:column;gap:4px;background:#100e0de8;border:1px solid #735037;border-left:3px solid #eea36d;border-radius:4px;pointer-events:none;z-index:2}
+.mp-iv-spatial-readout span{font:9px ui-monospace,monospace;color:#d69e77;letter-spacing:1px}
+.mp-iv-spatial-readout strong{font-size:12px;line-height:1.35;color:#fff0e0;overflow-wrap:anywhere}
+.mp-iv-spatial-readout small{font-size:10px;color:#c4ad98;line-height:1.35}
+.mp-iv-spatial-enhanced .mp-iv-canvas-legend{color:#d1beaa}
+.mp-iv-spatial-enhanced .mp-iv-node:focus-visible{outline:none;filter:drop-shadow(0 0 3px #ffe2b9)}
+@media(max-width:650px){.mp-iv-spatial-enhanced .mp-iv-spatial-controls{top:34px;left:8px;right:auto;gap:3px}.mp-iv-spatial-tools{top:76px;left:8px;right:8px;justify-content:flex-start}.mp-iv-spatial-tools button{font-size:10px;min-height:30px}.mp-iv-spatial-readout{bottom:54px;max-width:220px;padding:6px 8px}.mp-iv-spatial-enhanced .mp-iv-canvas-legend{font-size:8px}}
