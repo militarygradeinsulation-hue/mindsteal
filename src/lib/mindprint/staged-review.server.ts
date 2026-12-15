@@ -2,6 +2,8 @@ import { generateText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
+import { savedMindprintForOwner } from "./persona-chat.server";
+import { reviewPassagesMatch, stages } from "./review-run";
 import {
   createLovableAiGatewayRunIdFetch,
   getLovableAiGatewayRunId,
@@ -13,6 +15,7 @@ const schema = z.object({
   stage,
   objective: z.string().trim().min(1).max(480),
   passages: z.array(z.string().min(24).max(650)).min(1).max(18),
+  sourceIds: z.array(z.string().min(1).max(200)).min(1).max(18),
   prior: z
     .array(
       z.object({
@@ -34,9 +37,18 @@ const roles = {
     "Consider the analyst and skeptic. Offer distinct plausible meeting scenarios, practical next steps and questions that could test them. Describe possibilities only.",
 };
 // Invoked after the existing site gate and bounded request reader in handleMindprintChat.
-export async function reviewStage(request: Request, value: unknown) {
+export async function reviewStage(request: Request, value: unknown, mindprintId: unknown) {
   const parsed = schema.safeParse(value);
   if (!parsed.success) return new Response("Invalid review.", { status: 400 });
+  if (typeof mindprintId !== "string" || !mindprintId || mindprintId.length > 120)
+    return new Response("Select a saved Mindprint.", { status: 400 });
+  const mp = await savedMindprintForOwner(mindprintId);
+  const { passages, sourceIds, prior, stage: currentStage } = parsed.data;
+  if (!mp || !reviewPassagesMatch(mp, sourceIds, passages))
+    return new Response("Selected passages do not match the saved Mindprint.", { status: 409 });
+  if (prior.some(f => stages.indexOf(f.stage) >= stages.indexOf(currentStage) ||
+      f.quote.trim().length < 24 || !passages[f.index]?.includes(f.quote.trim())))
+    return new Response("Prior findings must cite the selected saved passages.", { status: 400 });
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) return new Response("Review service unavailable.", { status: 503 });
   const run = createLovableAiGatewayRunIdFetch(
