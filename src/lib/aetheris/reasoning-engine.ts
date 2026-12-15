@@ -26,18 +26,15 @@ export function compareRecordedValues(scope: string, rows: readonly RecordedValu
     // Require different literal values from different captured sources.
     // Different URLs still do not establish independent authorship.
     if (!records.some(a => records.some(b => a.sourceKey !== b.sourceKey && normalizedValue(a.value) !== normalizedValue(b.value)))) continue;
-    const selected: RecordedValue[] = [];
-    const seen = new Set<string>();
+    // Start with a genuine cross-source pair so a bounded result cannot
+    // accidentally lose its second source when one publisher has many values.
+    const first = records.find(a=>records.some(b=>a.sourceKey!==b.sourceKey && normalizedValue(a.value)!==normalizedValue(b.value)))!;
+    const second = records.find(b=>first.sourceKey!==b.sourceKey && normalizedValue(first.value)!==normalizedValue(b.value))!;
+    const selected = [first,second];
+    const seen = new Set(selected.map(r=>normalizedValue(r.value)));
     for (const row of records) {
       const key = normalizedValue(row.value);
-      if (seen.has(key)) continue;
-      seen.add(key); selected.push(row);
-    }
-    // If first-seen values are from the same source, choose a genuine cross-source pair.
-    if (new Set(selected.map(r=>r.sourceKey)).size < 2) {
-      const first = records.find(a=>records.some(b=>a.sourceKey!==b.sourceKey && normalizedValue(a.value)!==normalizedValue(b.value)))!;
-      const second = records.find(b=>first.sourceKey!==b.sourceKey && normalizedValue(first.value)!==normalizedValue(b.value))!;
-      selected.splice(0,selected.length,first,second);
+      if (!seen.has(key)) { seen.add(key); selected.push(row); }
     }
     out.push({subject:records[0].subject,field:records[0].field,records:selected.slice(0,4)});
   }
