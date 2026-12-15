@@ -32,7 +32,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
     const context = Object.entries(neural.linked).flatMap(([a, links]) => links.filter(l => l.kind === "same_source" && a.localeCompare(l.id) < 0).map(l => ({ id: l.edgeId, a, b: l.id, kind: "theme" as const })));
     return { ...base, graph: { ...base.graph, edges: showContext ? [...base.graph.edges, ...context] : base.graph.edges } };
   }, [neural, showContext]);
-  const pos = useMemo(() => layout(result.graph, 200), [result.graph]);
+  const pos = useMemo(() => layout(result.graph, 300), [result.graph]);
   const canvas = useRef<CanvasHandle>(null);
   const root = "core:" + mp.id;
   const [selection, setSelection] = useState(root);
@@ -69,7 +69,7 @@ export function ThinkingGraphPanel({ mp, model, expanded = false }: { mp: Mindpr
     </div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
       <div className="ms-report-graph min-w-0">
-        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={openNode} handle={canvas} nodeWeights={nodeWeights} edgeWeights={edgeWeights} onSelectEdge={id => { const edge = result.graph.edges.find(e => e.id === id); if (!edge) return; openNode(edge.a === root ? edge.b : edge.a); setActivePath(id); }} />
+        <GraphCanvas graph={result.graph} pos={pos} visible={visible} lit={null} pathEdges={new Set()} selected={selected} onSelect={openNode} handle={canvas} showAllLabels nodeWeights={nodeWeights} edgeWeights={edgeWeights} onSelectEdge={id => { const edge = result.graph.edges.find(e => e.id === id); if (!edge) return; openNode(edge.a === root ? edge.b : edge.a); setActivePath(id); }} />
         <div className="ms-report-graph-print-index" aria-label="Full thinking graph node labels">
           {result.graph.nodes.filter(n => n.id !== root).map(n => <div key={n.id}>
             <span className="min-w-0">{result.details[n.id]?.label ?? n.label}</span>
