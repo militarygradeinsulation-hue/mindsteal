@@ -5,6 +5,8 @@ export interface TrailNote {
   mindprintId: string;
   updatedAt: string;
   deleted?: boolean;
+  /** Explicitly opted-in first-person conversation statement, not a life event. */
+  reflection?: boolean;
   target: string;
   title: string;
   date: string;
@@ -73,10 +75,11 @@ export function mergeTrailNotes(...groups: unknown[]): TrailNote[] {
       else {
         n.target = str("target", 110);
         n.title = str("title", 100);
-        n.event = str("event");
+        n.reflection = row.reflection === true;
+        n.event = str("event",n.reflection?2500:650);
         if (!n.target && (!n.title || !n.event)) continue;
         n.kind = row.kind === "Decision" ? "Decision" : "Life event";
-        n.date = validTrailDate(str("date")) ? str("date") : "";
+        n.date = !n.reflection&&validTrailDate(str("date")) ? str("date") : "";
         n.reason = str("reason");
         n.context = str("context");
         n.outcome = str("outcome");
