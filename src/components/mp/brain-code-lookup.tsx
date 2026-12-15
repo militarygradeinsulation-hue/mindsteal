@@ -1,4 +1,4 @@
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {useRouter} from "@tanstack/react-router";
 import {Brain,Search,ArrowRight,ShieldCheck} from "lucide-react";
 import {resolveBrainCode} from "@/lib/mindprint/brain-code.functions";
@@ -13,6 +13,7 @@ export function BrainCodeLookup(){
   const router=useRouter();
   const [code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[locked,setLocked]=useState(false);
   const generation=useRef(0);
+  useEffect(()=>()=>{generation.current++;},[]);
   const submit=async(e:React.FormEvent)=>{
     e.preventDefault();if(!code.trim()||busy)return;
     const request=++generation.current;setBusy(true);clearBrainCodeHandoff();setError("");setLocked(false);
@@ -22,7 +23,7 @@ export function BrainCodeLookup(){
       if(result.status==="ok"){stageBrainCodeReport(result.report);setCode("");await router.navigate({href:"/brain-report"});}
       else if(result.status==="locked"){setLocked(true);setError("This is a private workspace code (HIF1). To share a profile here without a sign-in, publish its website Brain Code (HIF2) from the profile, or register your own LinkedIn profile below.");}
       else setError("This Brain Code is not available. Check the complete code and confirm its owner has published it or has not revoked access.");
-    }catch{if(request===generation.current)setError("Unable to load the report. Try again after checking your connection.");}finally{if(request===generation.current)setBusy(false);}
+    }catch{if(request===generation.current){clearBrainCodeHandoff();setError("Unable to load the report. Try again after checking your connection.");}}finally{if(request===generation.current)setBusy(false);}
   };
   return <section id="brain-code" aria-labelledby="brain-code-title" className="mp-glass-section scroll-mt-24 border-y border-white/10 px-4 py-10 sm:px-6 md:px-8 md:py-14">
     <div className="rounded-2xl border border-[#b98562]/50 bg-gradient-to-br from-[#172636] via-[#101821] to-[#090d14] p-5 sm:p-8">
