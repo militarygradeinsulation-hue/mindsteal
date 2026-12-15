@@ -373,6 +373,26 @@ with sync_playwright() as p:
         result=export.value.path().read_text()
         assert "Reviewed work sample" in result and "Host notes" not in result and "Check roles" not in result
         dialog.get_by_role("button",name="Close",exact=True).click()
+    # Website dossier uses the real interactive brain, and all sections stay open.
+    for width in (1440,390):
+        page.set_viewport_size({"width":width,"height":900})
+        page.goto("http://127.0.0.1:4174/intelligence-view.html",wait_until="networkidle")
+        page.get_by_role("button",name="Show website Brain Code report",exact=True).click()
+        dossier=page.get_by_role("article",name="Brain Code intelligence report")
+        expect(dossier).to_be_visible()
+        expect(dossier.get_by_role("heading",name="Taylor Example",exact=True)).to_be_visible()
+        expect(dossier.locator("details,select")).to_have_count(0)
+        brain=dossier.locator(".mp-web-brain")
+        expect(brain.locator("canvas")).to_be_visible()
+        expect(brain.locator(".mp-eb-directory-list button").first).to_be_visible()
+        brain.get_by_label("Zoom brain in",exact=True).click()
+        expect(brain.get_by_label("Brain zoom",exact=True)).not_to_have_text("100%")
+        brain.get_by_label("Reset brain camera",exact=True).click()
+        expect(brain.get_by_label("Brain zoom",exact=True)).to_have_text("100%")
+        brain.locator(".mp-eb-directory-list button").first.click()
+        expect(brain.get_by_label("Selected brain record",exact=True)).to_contain_text("Connected records")
+        assert page.locator("body").evaluate("el=>el.scrollWidth<=window.innerWidth+1")
+        page.screenshot(path=str(out/("website-brain-"+str(width)+".png")))
     assert not errors,errors
     browser.close()
 print("PASS: real Intelligence View desktop/mobile, SVG layer and record drill-down, source links, zoom, commands, timeline, saved view and existing action handoff.")
