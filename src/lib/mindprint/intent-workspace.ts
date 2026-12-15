@@ -1,6 +1,6 @@
 import { resolveIntent, type IntentDefinition, type IntentResolution } from "../aetheris/intent-engine";
 import type { Mindprint } from "./types";
-import { contextualFindings, rankContext, contextSourceCount, type Intent, type ContextFinding } from "./adaptive-context";
+import { contextualFindings, rankContext, contextSourceCount, contextTerms, type Intent, type ContextFinding } from "./adaptive-context";
 import { reportResearchReadiness } from "./report-research-readiness";
 import { factsOnlyMindprint, hasReportValue, canonicalSourceUrl, normalizedText } from "./facts-only";
 import type { RecordedValue } from "../aetheris/reasoning-engine";
@@ -57,7 +57,7 @@ export function resolveWorkspaceIntent(text: string): IntentResolution<Workspace
 export type WorkspaceBackground = { label: string; detail: string; url?: string };
 const safeLink = (value?: string) => {
   if (!value) return undefined;
-  try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined; }
+  try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : undefined; }
   catch { return undefined; }
 };
 
@@ -86,11 +86,20 @@ export function workspaceContext(mp: Mindprint) {
     sourceCount: contextSourceCount(findings) };
 }
 
+const objectiveGenericTerms = new Set("prepare prepping meeting appointment interview call agenda discuss discussion talking report summary summarize create generate build export download research scan rescan search find missing gap gaps update verify evidence source sources inspect mindmap mind map background career understand professional conversation talk chat rehearse question questions company business person someone information unique think thinking personality".split(" "));
+export function objectiveTopicTerms(query: string): string[] {
+  return contextTerms(query).filter(t=>!objectiveGenericTerms.has(t));
+}
+export function topicMatches(f: ContextFinding, terms: readonly string[]): boolean {
+  return terms.length > 0 && terms.some(t=>f.terms.includes(t));
+}
+
 export function intentPassages(findings: ContextFinding[], intent: WorkspaceIntent, query: string) {
   const definition = WORKSPACE_INTENTS.find(x => x.id === intent)!;
   // Prefer relevant exact topic matches when present. A general objective such
   // as "prepare for a meeting" must not erase all saved evidence.
-  const topical = query.trim() ? rankContext(findings, definition.contextIntent, query) : [];
+  const terms = objectiveTopicTerms(query);
+  const topical = terms.length ? rankContext(findings.filter(f=>topicMatches(f,terms)), definition.contextIntent, terms.join(" ")) : [];
   const ranked = topical.length ? topical : rankContext(findings, definition.contextIntent);
   const seen = new Set<string>();
   const diverse = ranked.filter(f => {
