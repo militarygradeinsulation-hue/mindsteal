@@ -73,8 +73,10 @@ with sync_playwright() as p:
     trail_dialog.locator(".lt-list button").filter(has_text="Revised expansion").click()
     expect(trail_dialog.locator(".lt-inspect")).to_contain_text("Possible link")
     expect(trail_dialog.locator(".lt-camera")).to_contain_text("118%")
-    expect(trail_dialog.locator(".mp-eb-zone").first).to_be_visible()
-    expect(trail_dialog.locator(".mp-eb-lit")).to_contain_text("Decisions")
+    # Lit zones are listed beside the brain with the word that lit them and a next question.
+    zones=trail_dialog.get_by_label("Highlighted information zones",exact=True)
+    expect(zones).to_be_visible()
+    expect(zones).to_contain_text("Decisions & judgment")
     page.screenshot(path=str(out/"life-trail-brain.png"))
     trail_dialog.locator(".lt-lenses button").filter(has_text="Feelings").click()
     expect(trail_dialog.locator(".lt-reading")).to_contain_text("relieved")

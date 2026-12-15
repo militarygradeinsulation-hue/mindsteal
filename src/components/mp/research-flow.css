@@ -135,3 +135,12 @@
 .mp-rf-zones i{width:8px;height:8px;border-radius:50%;background:var(--zone);box-shadow:0 0 8px var(--zone)}
 .mp-rf-zones small{grid-column:2;color:#8fb3c0;font-size:10px}
 .mp-rf-zones em{font-size:10px;color:#6f93a0;font-style:normal}
+
+/* Keep the shared brain full width even in the embedded research workspace. */
+.mp-rf-embedded .mp-rf-grid:has(.mp-rf-live){display:flex;flex-direction:column}
+.mp-rf-embedded .mp-rf-grid:has(.mp-rf-live) .mp-rf-metrics{max-height:none;border-left:0;border-top:1px solid #234653}
+.mp-rf-embedded .mp-rf-live-brain{height:auto;min-width:0}
+.mp-rf-embedded .mp-rf-live-brain .mp-eb{height:auto;min-height:0}
+.mp-rf-embedded .mp-rf-live-brain .mp-eb-space{flex:none;height:clamp(380px,55vh,660px)}
+.mp-rf-embedded .mp-rf-live-brain .mp-eb-space>canvas{height:100%;min-height:0}
+@media(max-width:540px){.mp-rf-embedded .mp-rf-live-brain .mp-eb-space{height:390px}}

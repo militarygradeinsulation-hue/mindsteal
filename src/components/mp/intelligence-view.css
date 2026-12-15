@@ -276,3 +276,9 @@
 @media(max-width:650px){.mp-iv-launch{grid-template-columns:1fr;gap:12px;padding:14px}.mp-iv-launch-actions{min-width:0;grid-template-columns:1fr 1fr}.mp-iv-launch-actions button:first-child{grid-column:1/-1}.mp-iv-dialog .mp-iv-evidence-brain{height:clamp(470px,65dvh,620px)}.mp-iv-dialog .mp-iv-unified-modes{gap:4px}.mp-iv-unified-modes button{font-size:10px;padding:5px 6px}}
 
 .mp-iv-capture{margin:12px 0;padding:10px;border:1px solid #31566d;border-radius:7px;background:#081923}.mp-iv-capture summary{cursor:pointer;color:#a5e9fc;font-size:12px;font-weight:600}.mp-iv-capture pre{max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 system-ui,sans-serif;color:#e1edf6;margin:8px 0 0;padding:9px;background:#06101b;border:1px solid #284457}
+
+/* The shared evidence brain needs room for its record directory, not a clipped fixed panel. */
+.mp-iv-dialog .mp-iv-evidence-brain{height:auto;min-height:0;overflow:visible}
+.mp-iv-evidence-brain .mp-eb{height:auto;flex:none}
+.mp-iv-evidence-brain .mp-eb-space{flex:none;height:clamp(380px,55vh,680px)}
+@media(max-width:650px){.mp-iv-dialog .mp-iv-evidence-brain .mp-eb-space{height:390px}}

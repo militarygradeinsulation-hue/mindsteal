@@ -13,7 +13,7 @@ export const INITIAL_BRAIN_POSE:Pose={yaw:-.42,pitch:.16,zoom:1,x:0,y:0};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 type Props={nodes:VisualNode[];edges:VisualEdge[];selectedId?:string;onSelect:(id:string)=>void;rotate?:boolean;onStop?:()=>void;reset?:number;density?:boolean;trail?:boolean;style?:"cyan"|"white"|"light";onFocusBranch?:(id:string)=>void;viewPose?:Pose;onPose?:Dispatch<SetStateAction<Pose>>};
 type Mode="Surface"|"X-ray"|"Paths"|"Sources";
-const shrink=(s:string,n=22)=>s.length>n?s.slice(0,n-1)+"…":s;
+
 export function projectEvidencePoint(p:Point,c:Pose,w:number,h:number){
   const cy=Math.cos(c.yaw),sy=Math.sin(c.yaw),cp=Math.cos(c.pitch),sp=Math.sin(c.pitch);
   const x=p.x*cy+p.z*sy,z=-p.x*sy+p.z*cy,y=p.y*cp-z*sp,depth=p.y*sp+z*cp;
@@ -37,24 +37,46 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
   const [slice,setSlice]=useState(100);
   const [onlyLinks,setOnlyLinks]=useState(false);
   const [pan,setPan]=useState(false);
+  const [query,setQuery]=useState("");
+  const [directoryPage,setDirectoryPage]=useState(0);
+  useEffect(()=>{if(!selectedId)setOnlyLinks(false)},[selectedId]);
   const fingers=useRef(new Map<number,{x:number;y:number}>());
   const dragging=useRef(false),moved=useRef(false);
   const shell=useMemo(()=>brainShell(),[]);
   // Select a bounded visual neighbourhood. The existing index remains the full collection.
   const linked=useMemo(()=>new Set(edges.flatMap(e=>e.a===selectedId?[e.b]:e.b===selectedId?[e.a]:[])),[edges,selectedId]);
   const visible=useMemo(()=>{
-    const order=(n:VisualNode)=>n.id===selectedId?0:n.core?1:linked.has(n.id)?2:3;
+    const order=(n:VisualNode)=>n.id===selectedId?0:linked.has(n.id)?1:n.core?2:3;
     return [...nodes].filter(n=>!onlyLinks||n.id===selectedId||linked.has(n.id)).sort((a,b)=>order(a)-order(b)).slice(0,64);
   },[nodes,linked,selectedId,onlyLinks]);
   // Stable positions do not depend on selected node or a filtered list order.
   const positions=useMemo(()=>new Map(visible.map(n=>[n.id,n.core?{x:0,y:.02,z:.05}:snapToBrain(n.point.x,n.point.y,n.point.z<0?-1:1)])),[visible]);
-  const shown=useMemo(()=>new Set(visible.map(n=>n.id)),[visible]);
-  const paths=useMemo(()=>edges.filter(e=>shown.has(e.a)&&shown.has(e.b)&&positions.has(e.a)&&positions.has(e.b)).slice(0,240).map(e=>({...e,points:curveBetween(positions.get(e.a)!,positions.get(e.b)!)})),[edges,shown,positions]);
   const {w,h}=size;
-  const screen=useMemo(()=>visible.map(n=>({...projectEvidencePoint(positions.get(n.id)!,pose,w,h),n})),[visible,positions,pose,w,h]);
+  const projected=useMemo(()=>visible.map(n=>({...projectEvidencePoint(positions.get(n.id)!,pose,w,h),n})),[visible,positions,pose,w,h]);
+  // The surface is a spatial overview, not a text index. Never stack hit targets.
+  // Keep the selected node first, then its exact links; the directory preserves every record.
+  const screen=useMemo(()=>{
+    const sorted=[...projected].sort((a,b)=>Number(b.n.id===selectedId)-Number(a.n.id===selectedId)||Number(linked.has(b.n.id))-Number(linked.has(a.n.id))||Number(!!b.n.core)-Number(!!a.n.core)||b.depth-a.depth);
+    const accepted:typeof projected=[];
+    for(const q of sorted){
+      if(q.x<22||q.x>w-22||q.y<76||q.y>h-32)continue;
+      if(accepted.some(a=>Math.hypot(a.x-q.x,a.y-q.y)<42))continue;
+      accepted.push(q);
+      if(accepted.length>=(w<480?8:16))break;
+    }
+    return accepted;
+  },[projected,w,h,selectedId,linked]);
+  const shown=useMemo(()=>new Set(screen.map(q=>q.n.id)),[screen]);
+  const paths=useMemo(()=>edges.filter(e=>shown.has(e.a)&&shown.has(e.b)&&positions.has(e.a)&&positions.has(e.b)).slice(0,120).map(e=>({...e,points:curveBetween(positions.get(e.a)!,positions.get(e.b)!)})),[edges,shown,positions]);
+  const recordNumbers=useMemo(()=>new Map(nodes.map((n,i)=>[n.id,i+1])),[nodes]);
+  const directory=useMemo(()=>{
+    const term=query.trim().toLowerCase();
+    return nodes.filter(n=>(!onlyLinks||!selectedId||n.id===selectedId||linked.has(n.id))&&(!term||(n.title+" "+n.category+" "+(n.zones??[]).map(z=>zoneInfo(z.id).label+" "+z.why).join(" ")).toLowerCase().includes(term)));
+  },[nodes,query,onlyLinks,selectedId,linked]);
+  const directoryPages=Math.max(1,Math.ceil(directory.length/12)),safeDirectoryPage=Math.min(directoryPage,directoryPages-1);
   const decoration=useMemo(()=>{const r=seededRandom(7);return Array.from({length:760},()=>({a:r()*Math.PI*2,r:1.60+(r()+r()-1)*.13,h:(r()-.5)*.08,color:colors[Math.floor(r()*colors.length)]}));},[]);
-  const activeNodes=useMemo(()=>visible.filter(n=>n.id===selectedId||linked.has(n.id)),[visible,selectedId,linked]);
-  const selectedZone=visible.find(n=>n.id===selectedId);
+  const activeNodes=useMemo(()=>visible.filter(n=>shown.has(n.id)&&(n.id===selectedId||linked.has(n.id))),[visible,shown,selectedId,linked]);
+  const selectedZone=nodes.find(n=>n.id===selectedId);
   // The selected record lights every zone its words or record type name.
   const litZones=useMemo(()=>(selectedZone?.zones??[]).map(h=>({...h,info:zoneInfo(h.id),p:snapToBrain(zoneInfo(h.id).x,zoneInfo(h.id).y,zoneInfo(h.id).z)})),[selectedZone]);
   const densityValues=useMemo(()=>{
@@ -123,29 +145,19 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
       if(hot){const q=pr(path.points[12]);ctx.fillStyle="#ffe9b1";ctx.globalAlpha=.94;ctx.beginPath();ctx.arc(q.x,q.y,2.6,0,Math.PI*2);ctx.fill()}
     }
     // Paths from the selected record to each zone it lights end on the lit area.
-    const from=selectedId?positions.get(selectedId):undefined;
-    if(from)for(const z of litZones){if(Math.hypot(z.p.x-from.x,z.p.y-from.y,z.p.z-from.z)<.08)continue;line(curveBetween(from,z.p),z.info.color,.9,1.6,[3,4]);const q=pr(z.p);ctx.globalAlpha=.95;ctx.fillStyle=z.info.color;ctx.beginPath();ctx.arc(q.x,q.y,3.2,0,Math.PI*2);ctx.fill()}
+    const from=selectedId&&shown.has(selectedId)?positions.get(selectedId):undefined;
+    if(from)for(const z of litZones){const q=pr(z.p);if(q.x<8||q.x>w-8||q.y<76||q.y>h-32||Math.hypot(z.p.x-from.x,z.p.y-from.y,z.p.z-from.z)<.08)continue;line(curveBetween(from,z.p),z.info.color,.9,1.6,[3,4]);ctx.globalAlpha=.95;ctx.fillStyle=z.info.color;ctx.beginPath();ctx.arc(q.x,q.y,3.2,0,Math.PI*2);ctx.fill()}
     drawRing(true);
     if(slice<100){ctx.globalAlpha=.9;ctx.fillStyle="#ffb300";for(let x=-1.15;x<=1.05;x+=.025)for(let y=-.95;y<=.85;y+=.025){const i=brainSdfForContour(x,y,limit);if(i){const q=pr({x,y,z:limit});ctx.fillRect(q.x,q.y,1.6,1.6)}}}
     ctx.globalAlpha=1;
-  },[shell,pose,w,h,mode,slice,paths,selectedId,decoration,densityValues,style,activeNodes,positions,litZones]);
-  const labels=useMemo(()=>{
-    const result=new Map<string,{x:number;y:number}>();
-    const used:{x:number;y:number}[]=[];
-    const sorted=[...screen].sort((a,b)=>Number(b.n.id===selectedId)-Number(a.n.id===selectedId)||Number(linked.has(b.n.id))-Number(linked.has(a.n.id))||b.depth-a.depth);
-    for(const q of sorted){
-      if(q.x<20||q.x>w-20||q.y<45||q.y>h-40)continue;
-      for(const d of [-32,33,-64,65,-95,96]){const x=clamp(q.x,70,w-70),y=q.y+d;if(y<38||y>h-26||used.some(t=>Math.abs(t.x-x)<142&&Math.abs(t.y-y)<29))continue;
-        used.push({x,y});result.set(q.n.id,{x,y});break;}
-    }return result;
-  },[screen,w,h,selectedId,linked]);
+  },[shell,pose,w,h,mode,slice,paths,selectedId,decoration,densityValues,style,activeNodes,positions,litZones,shown]);
   const stop=()=>{onStop?.();};
   const zoom=(f:number)=>{stop();setPose(c=>zoomBrainAt(c,f,w/2,h/2,w,h));};
   const focus=()=>{stop();const p=selectedId&&positions.get(selectedId);if(!p)return;setPose(c=>{const next={...c,yaw:Math.atan2(-p.x,p.z),pitch:clamp(p.y*.6,-.65,.65),zoom:Math.max(c.zoom,1.65),x:0,y:0};const q=projectEvidencePoint(p,next,w,h);return {...next,x:w/2-q.x,y:h*.51-q.y}})};
   return <div className={"mp-eb "+(trail?"mp-eb-trail":"")}>
     <div className="mp-eb-tools" aria-label="Brain display mode">
       {(["Surface","X-ray","Paths","Sources"] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>{stop();setMode(m)}}>{m}</button>)}
-      <button aria-pressed={onlyLinks} disabled={!selectedId} onClick={()=>setOnlyLinks(v=>!v)}>Selected links</button>
+      <button aria-pressed={onlyLinks} disabled={!selectedId} onClick={()=>{setOnlyLinks(v=>!v);setDirectoryPage(0)}}>Selected links</button>
       <button aria-pressed={pan} onClick={()=>setPan(v=>!v)}>Pan</button>
     </div>
     <div ref={container} className={"mp-eb-space "+(trail?"lt-space":"")} tabIndex={0} aria-label="Interactive evidence brain"
@@ -160,20 +172,27 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
       onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)){fingers.current.delete(e.pointerId);if(!fingers.current.size)dragging.current=false;}}}
       onKeyDown={e=>{if(e.target!==e.currentTarget)return;if(e.key==="+"||e.key==="="){e.preventDefault();zoom(1.18)}if(e.key==="-"){e.preventDefault();zoom(.85)}}}>
       <canvas ref={canvas} aria-hidden="true"/>
-      <svg aria-hidden="true" viewBox={"0 0 "+w+" "+h}>{screen.map(q=>{const l=labels.get(q.n.id);return l?<line key={q.n.id} x1={q.x} y1={q.y} x2={l.x} y2={l.y} stroke={q.n.color} strokeOpacity={q.n.id===selectedId?1:.44}/>:null})}</svg>
       {screen.map(q=>{
-        const active=q.n.id===selectedId,l=labels.get(q.n.id),hot=active||linked.has(q.n.id);
+        const active=q.n.id===selectedId,hot=active||linked.has(q.n.id);
         const choose=(e:React.MouseEvent)=>{if(!e.detail||!moved.current){stop();onSelect(q.n.id)}};
-        return <div key={q.n.id} style={{"--tone":q.n.color} as CSSProperties}>
-          <button type="button" className="mp-eb-node" aria-label={"Inspect "+q.n.title} aria-pressed={active} onClick={choose} style={{left:q.x,top:q.y,zIndex:active?12:hot?9:5,opacity:hot?1:q.depth<0?.55:.9}}><i/></button>
-          {l&&<button type="button" tabIndex={-1} className="mp-eb-label" onClick={choose} aria-pressed={active} style={{left:l.x,top:l.y,zIndex:active?13:8}}><small>{q.n.category}</small>{shrink(q.n.title)}</button>}
-        </div>
+        return <button key={q.n.id} type="button" className="mp-eb-node mp-eb-numbered" aria-label={"Inspect "+q.n.title} aria-pressed={active} title={q.n.title} onClick={choose} style={{left:q.x,top:q.y,zIndex:active?12:hot?9:5,"--tone":q.n.color} as CSSProperties}>{recordNumbers.get(q.n.id)}</button>
       })}
-      {litZones.map(z=>{const q=projectEvidencePoint(z.p,pose,w,h);return q.x>8&&q.x<w-8&&q.y>8&&q.y<h-8?<span key={z.id} className="mp-eb-zone" style={{left:q.x,top:q.y,"--zone":z.info.color} as CSSProperties}><b>{z.info.area}</b>{z.info.label} · {z.why}</span>:null})}
-      <div className="mp-eb-hud"><b>{mode==="Sources"||density?"EVIDENCE DENSITY":"SOURCE-BACKED BRAIN"}</b><small>{visible.length} / {nodes.length} records · {paths.length} displayed paths</small><small>{selectedZone?selectedZone.category+" · "+linked.size+" connected records":"Select a node to light the zones its words come from"}</small>{litZones.length?<small className="mp-eb-lit">Lit: {litZones.map(z=>z.info.label).join(" · ")}</small>:null}<small>Illustrative information zones · not measured brain activity</small></div>
-      <div className="mp-eb-hint">Drag to orbit · Shift + drag to pan · Wheel / pinch to zoom · Select a node for evidence</div>
+      <div className="mp-eb-hud"><b>{mode==="Sources"||density?"EVIDENCE DENSITY":"SOURCE-BACKED BRAIN"}</b><small>{screen.length} / {nodes.length} record markers · {paths.length} displayed paths</small><small>{selectedZone?selectedZone.category+" · "+linked.size+" connected records":"Select a numbered marker or use the record directory"}</small><small>Illustrative information zones · not measured brain activity</small></div>
+      <div className="mp-eb-hint">Drag to orbit · Shift + drag to pan · Wheel / pinch to zoom</div>
     </div>
     <div className={"mp-eb-camera "+(trail?"lt-camera":"")}><button aria-label={trail?"Zoom trail out":"Zoom brain out"} onClick={()=>zoom(.85)}><Minus size={14}/></button><output aria-label="Brain zoom">{Math.round(pose.zoom*100)}%</output><button aria-label={trail?"Zoom trail in":"Zoom brain in"} onClick={()=>zoom(1.18)}><Plus size={14}/></button><button aria-label="Focus brain node" onClick={focus} disabled={!selectedId}><Focus size={14}/> Focus</button><button aria-label={trail?"Reset trail camera":"Reset brain camera"} onClick={()=>{stop();setPose(INITIAL_BRAIN_POSE);setSlice(100)}}><RotateCcw size={14}/></button><label>Slice <input aria-label="Brain slice" type="range" min="15" max="100" value={slice} onChange={e=>setSlice(Number(e.target.value))}/></label>{onFocusBranch&&selectedId&&<button onClick={()=>onFocusBranch(selectedId)}>Open full event</button>}</div>
+    <section className="mp-eb-directory" aria-label="Brain record directory">
+      {selectedZone&&<div className="mp-eb-selection" aria-live="polite">
+        <strong>{recordNumbers.get(selectedZone.id)} · {selectedZone.title}</strong><small>{selectedZone.category} · {linked.size} connected records</small>
+        {litZones.length>0&&<div className="mp-eb-zone-list" aria-label="Highlighted information zones">{litZones.map(z=><div key={z.id} style={{"--zone":z.info.color} as CSSProperties}><strong>{z.info.label}</strong><span>{z.why}</span><small>{z.info.question}</small></div>)}</div>}
+      </div>}
+      <div className="mp-eb-directory-head"><strong>Record directory ({directory.length})</strong><label>Search records <input aria-label="Search brain records" value={query} onChange={e=>{setQuery(e.target.value);setDirectoryPage(0)}} placeholder="Title, category or marker"/></label></div>
+      <div className="mp-eb-directory-list">
+        {directory.slice(safeDirectoryPage*12,(safeDirectoryPage+1)*12).map(n=><button key={n.id} type="button" aria-pressed={n.id===selectedId} onClick={()=>{stop();onSelect(n.id)}} style={{"--tone":n.color} as CSSProperties}><b>{recordNumbers.get(n.id)}</b><span>{n.title}<small>{n.category}{shown.has(n.id)?" · On brain":""}</small></span></button>)}
+        {!directory.length&&<p>No records match. Clear the search or change the selected-links filter.</p>}
+      </div>
+      {directoryPages>1&&<div className="mp-eb-directory-pages"><button type="button" disabled={safeDirectoryPage===0} onClick={()=>setDirectoryPage(safeDirectoryPage-1)}>Previous records</button><span>{safeDirectoryPage+1} / {directoryPages}</span><button type="button" disabled={safeDirectoryPage>=directoryPages-1} onClick={()=>setDirectoryPage(safeDirectoryPage+1)}>Next records</button></div>}
+    </section>
   </div>
 }
 // Use the same supplied signed-distance surface to draw the real cut plane.
