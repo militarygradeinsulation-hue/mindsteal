@@ -892,3 +892,11 @@
   font-size: 12px;
   line-height: 1.45;
 }
+
+.lt-date-evidence{display:grid;gap:6px;margin:10px 0;padding:10px;border:1px solid #7d643e;border-left:3px solid #ffc36b;border-radius:6px;background:#1b201f}
+.lt-date-evidence h4{font-size:12px;color:#ffce87;margin:0}
+.lt-date-evidence p{font-size:11px;line-height:1.55;color:#d8d5ce;margin:0;overflow-wrap:anywhere}
+.lt-date-evidence article{padding:8px;background:#0a1823;border:1px solid #355166;border-radius:4px}
+.lt-date-evidence article strong{display:block;font-size:11px;color:#bce8f7;margin-bottom:4px}
+.lt-date-evidence article a{font-size:11px;margin-top:4px}
+.lt-date-evidence>button{justify-self:start}
