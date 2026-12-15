@@ -347,7 +347,7 @@ function Profile() {
             </div>)}
           </div>}
         </section>
-        <CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} />
+        <CompetitiveLandscapePanel company={mp.subject.company} landscape={mp.competitiveLandscape} draftFor={{ name: mp.subject.name }} />
         <SellToThemPanel mp={mp} model={m} />
         <MessageIntelligencePanel mp={mp} model={m} />
         <LinkedInConversationPanel mp={mp} model={m} />
