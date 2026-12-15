@@ -15,6 +15,7 @@ import { PersonAssistant, type PersonConversationRequest } from "@/components/mp
 import { IntentWorkspace } from "@/components/mp/intent-workspace";
 import { InvestigationDesk } from "@/components/mp/investigation-desk";
 import { IntelligenceView } from "@/components/mp/intelligence-view";
+import { SavedResearchFlowPanel } from "@/components/mp/research-flow-panel";
 import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-reports";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
@@ -82,6 +83,9 @@ function Profile() {
   const { mp, model } = useMindprint(id);
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState(false);
+  const [intelligenceRequest,setIntelligenceRequest] = useState(0);
+  const [researchFlowOpen,setResearchFlowOpen] = useState(view==="brain");
+  useEffect(()=>{setIntelligenceRequest(0);setResearchFlowOpen(view==="brain")},[id,view]);
   const [activeTab, setActiveTab] = useState(view === "brain" ? "brain" : "model");
   const [conversationRequest, setConversationRequest] = useState<PersonConversationRequest | null>(null);
   useEffect(() => { setActiveTab(view === "brain" ? "brain" : "model"); setConversationRequest(null); }, [id, view]);
@@ -300,7 +304,7 @@ function Profile() {
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <ProfileTools key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} />
-              <IntelligenceView key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} onAction={executeIntentAction} />
+              <IntelligenceView key={mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp, companyWorkspaces ?? [])} onAction={executeIntentAction} openRequest={intelligenceRequest} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("intel")}><FileText className="h-4 w-4 shrink-0" />Intel Report</button>
@@ -396,6 +400,13 @@ function Profile() {
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></div>}
       <ResearchGraphPanel graph={mp.researchGraph} />
 
+      {!mp.demo&&<section className="mt-6 min-w-0" aria-label="Saved research flow">
+        <button type="button" className={cn(btnGhost,"mb-2")} aria-expanded={researchFlowOpen} onClick={()=>setResearchFlowOpen(v=>!v)}>{researchFlowOpen?"Hide":"Show"} research flow</button>
+        {researchFlowOpen&&<SavedResearchFlowPanel key={mp.id} mp={mp}
+          onBrain={()=>{setActiveTab("brain");focusSection("mindprint-analysis")}}
+          onEvidence={m.evidenceCount>0?()=>{setActiveTab("evidence");focusSection("mindprint-analysis")}:undefined}
+          onWorkspace={()=>setIntelligenceRequest(n=>n+1)}/>}
+      </section>}
       <div id="mindprint-analysis" className="scroll-mt-20" />
       {m.evidenceCount === 0 ? (
         <div className="mt-6 space-y-5">
