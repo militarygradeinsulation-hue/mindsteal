@@ -247,3 +247,32 @@
 .mp-iv-scene-toolbar button{flex-shrink:0}
 .mp-iv-scene-footer{min-height:32px}
 .mp-iv-selected,.mp-iv-layer-detail,.mp-point-preview{animation:none}
+
+/* One workspace entry; all visualization modes share the same filter and inspector. */
+.mp-iv-launch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;margin:18px 0 24px;padding:20px;border:1px solid #31576a;border-radius:11px;background:radial-gradient(ellipse at 83% 50%,#12374778,transparent 65%),linear-gradient(110deg,#0a1820,#0c141e);color:#e7f6ff}
+.mp-iv-launch h2{font-size:clamp(20px,3vw,27px);font-weight:650;margin:5px 0;color:#edfaff}
+.mp-iv-launch p{font-size:12px;color:#adc8d7;margin:4px 0 12px;line-height:1.6}
+.mp-iv-launch .mp-iv-kicker{color:#86e5f9}
+.mp-iv-launch-stats{display:flex;flex-wrap:wrap;gap:6px}
+.mp-iv-launch-stats span{display:flex;align-items:center;gap:7px;border:1px solid #284b5b;background:#0b1b25;border-radius:6px;padding:6px 9px;font-size:11px;color:#b8d9e6}
+.mp-iv-launch-stats strong{font:650 17px ui-monospace,monospace;color:#a6eaff}
+.mp-iv-launch-actions{display:grid;gap:6px;min-width:200px}
+.mp-iv-launch-actions button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #3d6879;background:#112634;border-radius:7px;min-height:36px;padding:8px 13px;font-size:12px;color:#cbecfa}
+.mp-iv-launch-actions button:first-child{background:linear-gradient(115deg,#b4f0ff,#77c7eb);border-color:#b4f0ff;color:#0e2835;font-weight:700}
+.mp-iv-launch-actions button:hover{filter:brightness(1.15)}
+.mp-iv-research-summary{padding:10px;border:1px solid #2c495c;border-radius:8px;background:#0c1d29;margin:10px 0}
+.mp-iv-research-summary>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #244153;color:#aec7d9;font-size:11px}
+.mp-iv-research-summary>div strong{font:600 14px ui-monospace,monospace;color:#b5ecff}
+.mp-iv-research-summary>button{width:100%;margin-top:8px}
+.mp-iv-dialog .mp-iv-unified-modes{flex-wrap:wrap;align-items:center}
+.mp-iv-unified-modes button{white-space:nowrap;font-size:11px;padding:5px 8px}
+.mp-iv-dialog .mp-iv-evidence-brain{flex:none;min-height:470px;height:clamp(470px,57vh,720px);border:1px solid #305366;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.mp-iv-evidence-brain .mp-eb{min-height:0;flex:1}.mp-iv-evidence-brain>.mp-iv-note{margin:0;padding:7px 10px;background:#11212e}
+.mp-iv-dialog .mp-eb .mp-eb-node{min-height:0;padding:0;border:0;background:transparent}
+.mp-iv-dialog .mp-eb .mp-eb-label{min-height:0;display:block;padding:4px 6px;background:#020a11ee;border-radius:3px;text-align:left}
+.mp-iv-dialog .mp-rf .mp-rf-source-anchor{min-height:26px;padding:0;background:#06151ce8;border-radius:50%;border:1px solid #36dcff80}
+.mp-iv-dialog .mp-rf-source-anchor[aria-pressed=true]{background:#3d2a0f;border-color:#ffb300}
+.mp-iv-origin>button{margin-top:8px;font-size:11px}
+@media(max-width:650px){.mp-iv-launch{grid-template-columns:1fr;gap:12px;padding:14px}.mp-iv-launch-actions{min-width:0;grid-template-columns:1fr 1fr}.mp-iv-launch-actions button:first-child{grid-column:1/-1}.mp-iv-dialog .mp-iv-evidence-brain{height:clamp(470px,65dvh,620px)}.mp-iv-dialog .mp-iv-unified-modes{gap:4px}.mp-iv-unified-modes button{font-size:10px;padding:5px 6px}}
+
+.mp-iv-capture{margin:12px 0;padding:10px;border:1px solid #31566d;border-radius:7px;background:#081923}.mp-iv-capture summary{cursor:pointer;color:#a5e9fc;font-size:12px;font-weight:600}.mp-iv-capture pre{max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 system-ui,sans-serif;color:#e1edf6;margin:8px 0 0;padding:9px;background:#06101b;border:1px solid #284457}

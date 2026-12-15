@@ -4,7 +4,7 @@ import { withRecoveredEvidence } from "./extract";
 
 export type ResearchPhase = "searching" | "review" | "limited" | "extracting" | "saving" | "saved";
 export type FlowMetric = {label:string; value:number};
-export type FlowSource = {label:string; url?:string};
+export type FlowSource = {label:string; url?:string; sourceKey?:string};
 type Stats = {discovered:number; attributed:number; forReview:number; queries:number; autoAdded?:number; excluded?:number; retrieved?:number};
 export type ResearchFlow = {
   phase:ResearchPhase; name:string; role?:string; company?:string; metrics:FlowMetric[];
@@ -47,5 +47,5 @@ export function savedResearchFlow(mp:Mindprint):ResearchFlow{
   return {...identity(mp.subject.name,mp.subject.role,mp.subject.company),phase:"saved",completed:4,
     status:records.length?"Saved source material and traceable passages feed the existing evidence network.":"Saved profile. Add attributable professional text to populate its evidence network.",
     metrics:[...metric("Saved text sources",sources.length),...metric("Source types",types.size),...metric("Traceable passages",records.length)],
-    sources:sources.map(s=>({label:s.name,url:s.url})),mapped:records.length>0};
+    sources:sources.map(s=>({label:s.name,url:s.url,sourceKey:"saved:"+s.id})),mapped:records.length>0};
 }

@@ -145,12 +145,13 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
       detail:bounded(r.executiveSummary,1000)||((r.findings?.length??0)+" recorded business findings. Open the linked report to inspect."),
       provenance:"linked business record",sourceName:r.fileName,year,dateLabel:year===null?undefined:"Report upload date: "+r.uploadedAt.slice(0,10),terms:[r.companyName??"",r.title]});
   }
-  // A source node only exists when a visible professional record cites it.
+  // Preserve each eligible saved capture, including ones that yielded no professional record.
+  // A source-only node represents stored material, not a verified finding.
   const referenced=new Map<string,SceneRecord[]>();
   for(const r of records)if(r.sourceKey)referenced.set(r.sourceKey,[...(referenced.get(r.sourceKey)??[]),r]);
-  for(const [key,linked] of referenced){
-    const s=docsByKey.get(key);if(!s)continue;
-    add({id:"source:"+s.id,layer:"sources",title:s.name,detail:linked.length+" linked professional record(s). Open an associated record to inspect its captured passage or documented field.",...fromSource(s),...dateInfo(s),terms:[s.name]});
+  for(const [key,s] of docsByKey){
+    const linked=referenced.get(key)??[];
+    add({id:"source:"+s.id,layer:"sources",title:s.name,detail:linked.length?linked.length+" linked professional record(s). Open an associated record to inspect its captured passage or documented field.":"Saved source material. No extracted professional record is currently linked to this capture.",...fromSource(s),...dateInfo(s),terms:[s.name]});
   }
   const review=buildReasoningReview(ctx,"evidence","",linkedReports.filter(x=>!x.report.deletedAt&&(reportIds.has(x.report.id)||x.report.matchedMindprintIds?.includes(mp.id))).length);
   for(const g of review.gaps)add({id:"gap:"+g.id,layer:"review",title:g.title,detail:g.detail+"\n\nReview question: "+g.question,provenance:"review prompt",sourceName:"Saved-record review",year:null,terms:[g.title]});

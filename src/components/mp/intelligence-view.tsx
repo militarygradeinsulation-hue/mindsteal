@@ -8,9 +8,14 @@ import type { WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { LAYERS, SCENE_PAGE_SIZE, buildIntelligenceScene, defaultSceneFilter, filterScene, layerRecords, layoutScene, parseSceneCommand, relatedSceneRecords, validateSavedView, type LayerId, type SceneFilter, type SceneRecord, type SceneNode } from "@/lib/mindprint/intelligence-view";
 import { SpatialIntelligenceCanvas } from "./spatial-intelligence-canvas";
 import { traceSourcePath } from "@/lib/mindprint/spatial-investigation";
+import { ResearchFlowPanel } from "./research-flow-panel";
+import { savedResearchFlow, type FlowSource } from "@/lib/mindprint/research-flow";
+import { sourceForFlow, sourceRecordCount, intelligenceBrain, captureDocument } from "@/lib/mindprint/research-intelligence";
+import { EvidenceBrain } from "./evidence-brain";
 import "./intelligence-view.css";
 
-type Props = {mp:Mindprint;linkedReports:readonly {report:CompanyGoldenReport;workspaceName?:string}[];onAction:(action:WorkspaceAction,draft?:string)=>boolean;openRequest?:number};
+type ViewMode = "research"|"spatial"|"map"|"brain";
+type Props = {mp:Mindprint;profileEntry?:boolean;onTrail?:()=>void;initialMode?:ViewMode;linkedReports:readonly {report:CompanyGoldenReport;workspaceName?:string}[];onAction:(action:WorkspaceAction,draft?:string)=>boolean;openRequest?:number};
 const provenanceLabel:Record<SceneRecord["provenance"],string> = {"source-traceable":"Source-traceable record","user-supplied":"User-supplied record","linked business record":"Company record, not personal evidence","review prompt":"Investigation prompt, not a finding","synthetic demo":"Synthetic demonstration"};
 const storageKey=(id:string)=>"mindprint:intelligence-view:v1:"+id;
 
@@ -96,10 +101,12 @@ function SceneCanvas({records,filter,page,selectedId,fitToken,onLayer,onRecord,o
   </div>;
 }
 
-function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void}){
+function Workbench({mp,linkedReports,onAction,onClose,onTrail,initialMode="spatial"}:Props&{onClose:()=>void}){
   const scene=useMemo(()=>buildIntelligenceScene(mp,linkedReports),[mp,linkedReports]);
   const [filter,setFilter]=useState<SceneFilter>(defaultSceneFilter);
-  const [viewMode,setViewMode]=useState<"map"|"spatial">("spatial");
+  const [viewMode,setViewMode]=useState<ViewMode>(initialMode);
+  const researchFlow=useMemo(()=>savedResearchFlow(mp),[mp]);
+  const sourceCounts=useMemo(()=>new Map(researchFlow.sources.flatMap(s=>s.sourceKey?[[s.sourceKey,sourceRecordCount(scene,s.sourceKey)] as const]:[])),[scene,researchFlow]);
   const [trailStart,setTrailStart]=useState<string|null>(null);
   const [trailEnd,setTrailEnd]=useState<string|null>(null);
   const [selectedId,setSelectedId]=useState<string|null>(null),[page,setPage]=useState(0),[fitToken,setFitToken]=useState(0);
@@ -110,7 +117,9 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
   const pageCount=Math.max(1,Math.ceil(focused.length/SCENE_PAGE_SIZE)),safePage=Math.min(page,pageCount-1);
   const currentRecords=focused.slice(safePage*SCENE_PAGE_SIZE,(safePage+1)*SCENE_PAGE_SIZE);
   const selected=filter.focus?focused.find(r=>r.id===selectedId):undefined;
+  const brain=useMemo(()=>viewMode==="brain"?intelligenceBrain(visible,selected?.id??null):null,[visible,selected?.id,viewMode]);
   const related=selected?relatedSceneRecords(scene,selected):[];
+  const capture=useMemo(()=>captureDocument(mp,selected?.sourceKey),[mp,selected?.sourceKey]);
   const trace=useMemo(()=>trailStart?traceSourcePath(scene.records,trailStart,trailEnd??undefined):null,[scene,trailStart,trailEnd]);
   const trailIds=trace?.kind==="traceable"?trace.ids:[];
   const visibleIds=useMemo(()=>new Set(visible.map(r=>r.id)),[visible]);
@@ -141,6 +150,12 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     const index=layerRecords(filterScene(scene,next),record.layer).findIndex(r=>r.id===record.id);
     setPlaying(false);setFilter(next);setPage(Math.max(0,Math.floor(index/SCENE_PAGE_SIZE)));setSelectedId(record.id);
   };
+  const inspectCapture=(source:FlowSource)=>{
+    const record=sourceForFlow(scene,source);
+    if(!record){setStatus("This capture is not eligible for the professional record graph. No finding was created.");return;}
+    openRecord(record);
+  };
+  const inspectRecordById=(id:string)=>{const record=scene.records.find(r=>r.id===id);if(record)openRecord(record);};
   const startTrace=()=>{
     if(!selected)return;
     const next=traceSourcePath(scene.records,selected.id);
@@ -185,6 +200,9 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     setStatus(preset.title+" layers selected. Your search and date filters remain active.");
   };
   const runCommand=(raw:string)=>{
+    const commandName=raw.trim().toLowerCase();
+    if(/^(?:open |show )?(?:research flow|research sequence|research)$/.test(commandName)){setPlaying(false);setViewMode("research");setStatus("Research and evidence share this inspector. Select a saved capture.");setCommand("");return;}
+    if(/^(?:open |show )?(?:brain|evidence brain|brain view)$/.test(commandName)){setPlaying(false);setViewMode("brain");setStatus("Evidence Brain: select any visible record.");setCommand("");return;}
     const parsed=parseSceneCommand(raw);
     switch(parsed.kind){
       case "spatial":setViewMode("spatial");setStatus("Spatial evidence view. Drag to rotate. Scroll or pinch to zoom.");break;
@@ -221,13 +239,13 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
     catch{setStatus("Browser session storage is unavailable.");}
   };
   const restoreView=()=>{
-    try{const raw=JSON.parse(sessionStorage.getItem(storageKey(mp.id))??"null");const saved=validateSavedView(raw);if(!saved){setStatus("No saved view for this profile in this tab.");return;}setPlaying(false);if(raw.viewMode==="map"||raw.viewMode==="spatial")setViewMode(raw.viewMode);setFilter({...saved,query:""});clearSelection();fit();setStatus("Saved view restored.");}
+    try{const raw=JSON.parse(sessionStorage.getItem(storageKey(mp.id))??"null");const saved=validateSavedView(raw);if(!saved){setStatus("No saved view for this profile in this tab.");return;}setPlaying(false);if(["map","spatial","research","brain"].includes(raw.viewMode))setViewMode(raw.viewMode);setFilter({...saved,query:""});clearSelection();fit();setStatus("Saved view restored.");}
     catch{setStatus("Saved view could not be restored.");}
   };
   const layer=filter.focus?LAYERS.find(l=>l.id===filter.focus):undefined;
   return <>
     <header className="mp-iv-header">
-      <div className="mp-iv-brand"><Radar size={25}/><div><div className="mp-iv-kicker">MINDPRINT / AETHERIS</div><Dialog.Title className="mp-iv-title">Intelligence View</Dialog.Title></div></div>
+      <div className="mp-iv-brand"><Radar size={25}/><div><div className="mp-iv-kicker">MINDPRINT / RESEARCH INTELLIGENCE</div><Dialog.Title className="mp-iv-title">Intelligence View</Dialog.Title></div></div>
       <div className="mp-iv-subject"><strong>{scene.name}</strong><span>{scene.demo?"Synthetic demo • not real evidence":"Private workspace • saved professional records"}</span></div>
       <Dialog.Close asChild><button type="button" className="mp-iv-close" aria-label="Close Intelligence View" title="Close Intelligence View"><X size={21}/></button></Dialog.Close>
     </header>
@@ -246,6 +264,7 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
           <input type="checkbox" aria-label={"Show "+l.label+" layer"} checked={filter.layers.includes(l.id)} onChange={()=>toggleLayer(l.id)}/>
           <button type="button" aria-pressed={filter.focus===l.id} onClick={()=>showLayer(l.id)} title={l.description}><span className="mp-iv-layer-color" style={{background:l.color}}/><span>{l.label}</span><b title={(counts.get(l.id)??0)+" saved"}>{filter.layers.includes(l.id)?available.get(l.id)??0:"Off"}</b></button>
         </div>)}</div>
+        <div className="mp-iv-research-summary" aria-label="Saved research overview"><span className="mp-iv-kicker">RESEARCH / SAVED CAPTURES</span>{researchFlow.metrics.map(m=><div key={m.label}><span>{m.label}</span><strong>{m.value}</strong></div>)}<button type="button" onClick={()=>{setPlaying(false);setViewMode("research")}}>Explore research flow <ArrowRight size={14}/></button></div>
         <div className="mp-iv-side-actions"><button type="button" onClick={reset}><RotateCcw size={14}/> Reset view</button><button type="button" onClick={saveView}><Save size={14}/> Save view</button><button type="button" onClick={restoreView}>Restore saved view</button></div>
         <p className="mp-iv-note">Counts follow your filters. Views save in this tab. Pins clear on close.</p>
       </aside>
@@ -253,8 +272,8 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
         <div className="mp-iv-scene-toolbar"><div>{layer?<button type="button" onClick={overview}><ArrowLeft size={15}/> Overview</button>:<span className="mp-iv-kicker">PROFESSIONAL RECORD MAP</span>}<strong>{layer?.label??"All enabled layers"}</strong></div>
           <label className="mp-iv-filter"><Search size={14}/><input aria-label="Filter saved records" value={filter.query} onChange={e=>setQuery(e.target.value)} placeholder="Filter records"/>{filter.query&&<button type="button" aria-label="Clear record filter" onClick={()=>setQuery("")}><X size={14}/></button>}</label>
         </div>
-        <div className="mp-iv-mode-bar" role="group" aria-label="Intelligence visualization mode"><button type="button" aria-pressed={viewMode==="map"} onClick={()=>{setViewMode("map");}}>2D map</button><button type="button" aria-pressed={viewMode==="spatial"} onClick={()=>{setViewMode("spatial");}}>3D spatial</button><button type="button" onClick={()=>{inspectorRef.current?.scrollTo({top:0});inspectorRef.current?.scrollIntoView({block:"start",behavior:"instant"});}}>Details</button><span>{selected?.title??"Pick a node to inspect its source"}</span></div>
-        {viewMode==="spatial"?<SpatialIntelligenceCanvas allRecords={scene.records} records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} trailIds={trailIds} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}}/>:<SceneCanvas records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}} onOverview={overview}/>}
+        <div className="mp-iv-mode-bar mp-iv-unified-modes" role="group" aria-label="Intelligence visualization mode">{([["research","Research flow"],["spatial","3D spatial"],["brain","Evidence brain"],["map","2D map"]] as const).map(([mode,label])=><button key={mode} type="button" aria-pressed={viewMode===mode} onClick={()=>{setPlaying(false);setViewMode(mode);}}>{label}</button>)}{onTrail&&<button type="button" onClick={()=>{setPlaying(false);onClose();onTrail();}}>4D Life Trail</button>}<button type="button" onClick={()=>{inspectorRef.current?.scrollTo({top:0});inspectorRef.current?.scrollIntoView({block:"start",behavior:"instant"});}}>Details</button><span>{selected?.title??"Select a source or record"}</span></div>
+        {viewMode==="research"?<ResearchFlowPanel embedded flow={researchFlow} selectedSourceKey={selected?.sourceKey} sourceCounts={sourceCounts} onInspectSource={inspectCapture} onShowGraph={()=>setViewMode("spatial")}/>:viewMode==="brain"&&brain?<div className="mp-iv-evidence-brain"><EvidenceBrain nodes={brain.nodes} edges={brain.edges} selectedId={selected?.id} onSelect={inspectRecordById} reset={fitToken}/>{brain.availableCount>brain.nodes.length&&<p className="mp-iv-note">Showing {brain.nodes.length} of {brain.availableCount} records. Use layer or text filters to inspect more.</p>}</div>:viewMode==="spatial"?<SpatialIntelligenceCanvas allRecords={scene.records} records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} trailIds={trailIds} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}}/>:<SceneCanvas records={visible} filter={filter} page={safePage} selectedId={selected?.id??null} fitToken={fitToken} onLayer={showLayer} onRecord={id=>{const r=visible.find(r=>r.id===id);if(r)openRecord(r);}} onOverview={overview}/>}
         <div className="mp-iv-scene-footer"><span>{filter.focus?focused.length:visible.length} matching record(s){filter.focus? " in layer":""}</span>{filter.focus&&<div className="mp-iv-pagination"><button type="button" aria-label="Previous record page" disabled={safePage===0} onClick={()=>{setPage(safePage-1);setSelectedId(null);}}><ChevronLeft size={15}/></button><span>{safePage+1} / {pageCount}</span><button type="button" aria-label="Next record page" disabled={safePage>=pageCount-1} onClick={()=>{setPage(safePage+1);setSelectedId(null);}}><ChevronRight size={15}/></button></div>}<span>{filter.through===null?"All years":"Through "+filter.through}</span></div>
         <section className="mp-iv-timeline" aria-label="Professional record timeline">
           <div className="mp-iv-timeline-heading"><div><CalendarDays size={16}/><strong>Record timeline</strong></div><div><button type="button" onClick={togglePlayback} disabled={scene.minYear===null||scene.minYear===scene.maxYear} aria-label={playing?"Pause timeline":"Play timeline"}>{playing?<Pause size={14}/>:<Play size={14}/>} {playing?"Pause":"Play"}</button><button type="button" onClick={()=>changeYear(null)}>All years</button></div></div>
@@ -281,7 +300,8 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
           {sceneQuestion([selected])&&!pinned.includes(selected.id)&&<button type="button" disabled={pinned.length>=3} onClick={()=>setPinned(ids=>[...ids,selected.id])}>Pin for comparison</button>}
           <p className="mp-iv-record-detail">{selected.detail}</p>
           {selected.dateLabel&&<p className="mp-iv-date">{selected.dateLabel}</p>}
-          <div className="mp-iv-origin"><span className="mp-iv-kicker">ORIGIN</span><strong>{selected.sourceName}</strong>{selected.url&&<a href={selected.url} target="_blank" rel="noopener noreferrer">Open original source <ExternalLink size={13}/></a>}</div>
+          <div className="mp-iv-origin"><span className="mp-iv-kicker">ORIGIN</span><strong>{selected.sourceName}</strong>{selected.url&&<a href={selected.url} target="_blank" rel="noopener noreferrer">Open original source <ExternalLink size={13}/></a>}{selected.sourceKey&&<button type="button" onClick={()=>{setPlaying(false);setViewMode("research");}}>Highlight capture in Research Flow</button>}</div>
+          {capture&&<details className="mp-iv-capture" key={capture.id}><summary>Full saved professional source</summary><p className="mp-iv-note">Saved capture: {capture.date||"Date not recorded"}. This is not necessarily the event date.</p><pre>{capture.text}</pre></details>}
           {selected.comparison?.map((r,i)=><div key={i} className="mp-iv-comparison"><strong>{r.value}</strong><p>{r.record}</p>{r.url?<a href={r.url} target="_blank" rel="noopener noreferrer">{r.sourceName} <ExternalLink size={12}/></a>:<small>{r.sourceName}</small>}</div>)}
           {selected.sourceKey&&<div className="mp-iv-trace-actions"><button type="button" onClick={startTrace}>Trace exact source</button>{trailStart&&trailStart!==selected.id&&<button type="button" onClick={compareTrace}>Compare with trace origin</button>}</div>}
           {related.length>0&&<section><h4>Same saved document · {related.length}</h4><p className="mp-iv-note">Document links are not independent corroboration.</p><div className="mp-iv-record-list">{related.slice(0,12).map(r=><button type="button" key={r.id} onClick={()=>openRecord(r)}><span>{r.title}</span><small>{LAYERS.find(l=>l.id===r.layer)?.label}</small><ChevronRight size={14}/></button>)}</div>{related.length>12&&<p className="mp-iv-note">Showing 12 related records. Open their layers for the full list.</p>}</section>}
@@ -293,11 +313,13 @@ function Workbench({mp,linkedReports,onAction,onClose}:Props&{onClose:()=>void})
   </>;
 }
 export function IntelligenceView(props:Props){
-  const [open,setOpen]=useState(false);
+  const [open,setOpen]=useState(!!props.openRequest);
+  const [entryMode,setEntryMode]=useState<ViewMode>(props.initialMode??(props.profileEntry?"research":"spatial"));
+  const entryFlow=useMemo(()=>savedResearchFlow(props.mp),[props.mp]);
   const seenRequest=useRef(props.openRequest??0);
-  useEffect(()=>{const request=props.openRequest??0;if(request>seenRequest.current)setOpen(true);seenRequest.current=request},[props.openRequest]);
+  useEffect(()=>{const request=props.openRequest??0;if(request>seenRequest.current){setEntryMode(props.initialMode??(props.profileEntry?"research":"spatial"));setOpen(true);}seenRequest.current=request},[props.openRequest]);
   return <Dialog.Root open={open} onOpenChange={setOpen}>
-    <Dialog.Trigger asChild><button type="button" className="mp-iv-trigger"><Radar className="h-4 w-4 shrink-0"/> Intelligence View</button></Dialog.Trigger>
-    <Dialog.Portal><Dialog.Overlay className="mp-iv-overlay"/><Dialog.Content className="mp-iv-dialog">{open&&<Workbench key={props.mp.id} {...props} onClose={()=>setOpen(false)}/>}</Dialog.Content></Dialog.Portal>
+    {props.profileEntry?<section className="mp-iv-launch" aria-label="Research and Intelligence workspace"><div><span className="mp-iv-kicker">CONNECTED RESEARCH / INTELLIGENCE</span><h2>Research &amp; Intelligence View</h2><p>Follow the saved research into evidence, source paths and spatial records in one workspace.</p><div className="mp-iv-launch-stats">{entryFlow.metrics.map(m=><span key={m.label}><strong>{m.value}</strong> {m.label}</span>)}</div></div><div className="mp-iv-launch-actions"><Dialog.Trigger asChild><button className="mp-iv-trigger" type="button" onClick={()=>setEntryMode("research")}><Radar size={16}/> Open research intelligence <ArrowRight size={15}/></button></Dialog.Trigger><button type="button" onClick={()=>{setEntryMode("spatial");setOpen(true);}}>3D intelligence</button><button type="button" onClick={()=>{setEntryMode("brain");setOpen(true);}}>Evidence brain</button></div></section>:<Dialog.Trigger asChild><button type="button" className="mp-iv-trigger"><Radar className="h-4 w-4 shrink-0"/> Intelligence View</button></Dialog.Trigger>}
+    <Dialog.Portal><Dialog.Overlay className="mp-iv-overlay"/><Dialog.Content className="mp-iv-dialog">{open&&<Workbench key={props.mp.id} {...props} initialMode={entryMode} onClose={()=>setOpen(false)}/>}</Dialog.Content></Dialog.Portal>
   </Dialog.Root>;
 }
