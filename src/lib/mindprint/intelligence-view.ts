@@ -155,10 +155,14 @@ export type SceneCommand =
   | {kind:"layer";layer:LayerId}
   | {kind:"year";year:number}
   | {kind:"query";query:string}
-  | {kind:"overview"|"fit"|"timeline"|"meeting"|"conversation"|"selected-source"|"unsupported"};
+  | {kind:"overview"|"fit"|"timeline"|"meeting"|"conversation"|"selected-source"|"spatial"|"map"|"trace"|"clear-trace"|"unsupported"};
 export function parseSceneCommand(raw:string):SceneCommand{
   const q=clean(raw).toLowerCase().slice(0,240);
   if(!q||resolveWorkspaceIntent(q).kind==="restricted"||personal.test(q))return {kind:"unsupported"};
+  if(/^(?:3d|3d view|spatial|spatial view|show 3d|open spatial view)$/.test(q))return {kind:"spatial"};
+  if(/^(?:2d|2d map|2d view|show 2d|open map)$/.test(q))return {kind:"map"};
+  if(/^(?:trace source|trace exact source|show source path|follow source)$/.test(q))return {kind:"trace"};
+  if(/^(?:clear trace|clear source trace)$/.test(q))return {kind:"clear-trace"};
   if(/^(?:reset|overview|show all|all layers|reset view)$/.test(q))return {kind:"overview"};
   if(/^(?:fit|fit view|center|centre|zoom to fit)$/.test(q))return {kind:"fit"};
   if(/\b(?:where did you find|source for this|show (?:the )?supporting source)\b/.test(q))return {kind:"selected-source"};
