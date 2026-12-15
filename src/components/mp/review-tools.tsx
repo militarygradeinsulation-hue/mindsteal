@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   introsCandidate,
-  reviewRows,
+  verifiedReviewRows,
   runReview,
   type Finding,
 } from "@/lib/mindprint/review-run";
@@ -28,7 +28,7 @@ export function InvestigationRun({ mp }: { mp: Mindprint }) {
     },
     [],
   );
-  const preview = busy ? rows : reviewRows(mp.evidence, objective);
+  const preview = busy ? rows : verifiedReviewRows(mp, objective);
   async function start() {
     if (current.current || !objective.trim() || !preview.length) return;
     const c = new AbortController();
@@ -45,14 +45,16 @@ export function InvestigationRun({ mp }: { mp: Mindprint }) {
           const response = await fetch("/api/mindprint-chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ stagedReview: input }),
+            body: JSON.stringify({ mindprintId: mp.id, stagedReview: input }),
             signal,
           });
           if (!response.ok)
             throw Error(
               response.status === 401
                 ? "Unlock the workspace and try again."
-                : "The AI service could not complete this stage. Previous findings remain below.",
+                : response.status === 409
+                  ? "Save and synchronize this Mindprint before running the investigation. The selected passages must match the saved sources."
+                  : "The AI service could not complete this stage. Previous findings remain below.",
             );
           return response.text();
         },

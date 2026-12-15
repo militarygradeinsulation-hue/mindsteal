@@ -1,6 +1,6 @@
 import type { EvidenceRecord, Mindprint } from "./types";
 import { linkedInProfileSlug } from "./public-source-discovery";
-import { hasReportValue } from "./facts-only";
+import { eligibleEvidence, hasReportValue } from "./facts-only";
 
 export function introsCandidate(m: Mindprint) {
   const p = m.subject,
@@ -45,6 +45,27 @@ export function reviewRows(rows: EvidenceRecord[], question: string) {
     0,
     18,
   );
+}
+
+/** Use exactly the same saved-document evidence gate as reports and chat. */
+export function verifiedReviewRows(mp: Mindprint, question: string): EvidenceRecord[] {
+  if (mp.demo) return [];
+  return reviewRows(eligibleEvidence(mp), question);
+}
+/** Validate the selected passages against the authorized saved profile, not client assertions.
+ * A verified capture establishes provenance, not the truth of an AI interpretation.
+ */
+export function reviewPassagesMatch(mp: Mindprint, sourceIds: string[], passages: string[]): boolean {
+  if (mp.demo || !passages.length || sourceIds.length !== passages.length) return false;
+  const allowed = eligibleEvidence(mp).filter(e => e.sourceId !== "src_owner_observations" && e.rawExcerpt.trim().length >= 24);
+  const keys = new Set(allowed.map(e => JSON.stringify([e.sourceId, e.rawExcerpt.slice(0, 650)])));
+  const seen = new Set<string>();
+  return passages.every((text, i) => {
+    const key = JSON.stringify([sourceIds[i], text]);
+    if (seen.has(key) || !keys.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export const stages = ["Analyst", "Skeptic", "Strategist"] as const;
@@ -105,6 +126,7 @@ export type ReviewInput = {
   stage: Stage;
   objective: string;
   passages: string[];
+  sourceIds: string[];
   prior: Finding[];
 };
 export async function runReview(
@@ -122,7 +144,7 @@ export async function runReview(
     signal.throwIfAborted();
     show(stage, prior);
     const raw = await request(
-      { stage, objective: objective.trim().slice(0, 480), passages, prior },
+      { stage, objective: objective.trim().slice(0, 480), passages, sourceIds: rows.map(e => e.sourceId), prior },
       signal,
     );
     signal.throwIfAborted();

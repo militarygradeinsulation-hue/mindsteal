@@ -3,6 +3,8 @@ import { sampleProfile } from "../../../tests/report-ui/intelligence-view-sample
 import {
   introsCandidate,
   reviewRows,
+  verifiedReviewRows,
+  reviewPassagesMatch,
   checkFindings,
   runReview,
   stages,
@@ -64,6 +66,19 @@ describe("staged professional review", () => {
       true,
     );
   });
+  it("matches only source-bound, nonduplicated passages from the saved profile", () => {
+    const verified = verifiedReviewRows(sampleProfile, "expansion");
+    expect(verified.length).toBeGreaterThan(0);
+    expect(verified.every(e => e.sourceUrl !== "https://incorrect.example/stale-citation")).toBe(true);
+    expect(verified.some(e => e.id === "fake")).toBe(false);
+    const sourceIds = verified.map(e => e.sourceId);
+    const passages = verified.map(e => e.rawExcerpt.slice(0, 650));
+    expect(reviewPassagesMatch(sampleProfile, sourceIds, passages)).toBe(true);
+    expect(reviewPassagesMatch(sampleProfile, ["missing-source"], [passages[0]])).toBe(false);
+    expect(reviewPassagesMatch(sampleProfile, [sourceIds[0]], ["This quote never appeared in the saved source."])).toBe(false);
+    expect(reviewPassagesMatch(sampleProfile, [sourceIds[0], sourceIds[0]], [passages[0], passages[0]])).toBe(false);
+    expect(reviewPassagesMatch({...sampleProfile, demo: true}, sourceIds, passages)).toBe(false);
+  });
   it("passes only checked findings to subsequent stages", async () => {
     const seen: string[] = [];
     const results = await runReview(
@@ -72,6 +87,7 @@ describe("staged professional review", () => {
       new AbortController().signal,
       async (input) => {
         seen.push(input.stage + input.prior.length);
+        expect(input.sourceIds).toEqual(rows.map(e => e.sourceId));
         return input.stage === "Skeptic" ? "[]" : answer;
       },
       () => {},

@@ -1401,79 +1401,71 @@ textarea { scrollbar-color: var(--gold) var(--panel-2); }
 /* Screen surfaces share the warm profile light and cool evidence light.
    Keep the paper rendering rules independent of the interactive workspace. */
 @media screen {
-  :root {
+  .mp-shell {
     --bg:#080c12; --panel:#101722; --panel-2:#151e2b; --panel-3:#223043;
     --fg:#f5f8fe; --fg-muted:#c9d4e1; --fg-dim:#9eafc4;
     --amber:#ffb079; --gold:#f7cd88; --gold-2:#a2d9ff;
-    --ok:#6ce2b7; --warn:#f8ca75; --danger:#ff8491;
     --accent-burnt:#ed8b51; --accent-burnt-bright:#ffc293;
     --line:#91b6e02d; --line-strong:#99bce55c; --accent-border:#d8a17747;
-    --chart-1:#ffab74; --chart-2:#74c9ff; --chart-3:#6ce2b7; --chart-4:#c2a3ff;
-    --chart-5:#f9ce79; --chart-6:#ff8491; --chart-7:#78dde8; --chart-8:#f2b7e5;
     --mp-light:radial-gradient(ellipse 71% 130% at -4% -20%,#cb633836,transparent 80%),radial-gradient(ellipse 58% 145% at 105% -20%,#458fe131,transparent 82%),linear-gradient(115deg,#161719,#0e141d 55%,#101b28);
     --mp-card:radial-gradient(ellipse 100% 210px at 100% 0,#558cc412,transparent),linear-gradient(150deg,#151c27,#0e141e 75%);
     --panel-glow:linear-gradient(147deg,#f8b3760d,transparent 40%,#65aff810);
-    --font-sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mp-ui-font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
     --radius-sm:5px; --radius-md:9px; --radius-lg:12px; --radius-xl:16px;
   }
-  body {background:var(--bg);font-family:var(--font-sans);letter-spacing:-.008em}
-  .mp-shell,.ms-report {background:radial-gradient(ellipse 72% 560px at 16% -4%,#ec844314,transparent),radial-gradient(ellipse 65% 740px at 100% 0%,#447ed51c,transparent),var(--bg)}
+  .mp-shell {background:radial-gradient(ellipse 72% 560px at 16% -4%,#ec844314,transparent),radial-gradient(ellipse 65% 740px at 100% 0%,#447ed51c,transparent),var(--bg)}
   .mp-shell>aside {background:linear-gradient(168deg,#211915 0,#0c1119 20%,#0c141f 90%,#111f2d);border-color:var(--line)}
   .mp-shell nav[aria-label="Main"] a {border-radius:9px;font-weight:510;letter-spacing:.006em}
   .mp-shell nav[aria-label="Main"] a svg {color:#90abc9}
   .mp-shell nav[aria-label="Main"] a:hover {background:#1a2634;border-color:#354458}
   .mp-shell nav[aria-label="Main"] a[aria-current="page"] {background:linear-gradient(100deg,#53301f,#251f1d);border-color:#cd804649;box-shadow:inset 3px 0 #ff9b60;color:#ffdec4}
   .mp-shell nav[aria-label="Main"] a[aria-current="page"] svg {color:var(--amber)}
-  .ms-app-header {background:#0b101be8;border-color:var(--line);box-shadow:0 10px 28px #01060d33}
-  .mp-heading,.ms-profile-header,.mp-council-link,.mp-desk[class] {
+  :where(.mp-shell) .ms-app-header:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:#0b101be8;border-color:var(--line);box-shadow:0 10px 28px #01060d33}
+  :where(.mp-shell) .mp-heading:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-profile-header:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-council-link:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-desk[class]:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {
     background:var(--mp-light);border:1px solid #b7bece30;border-radius:16px;
     box-shadow:inset 0 1px #ffe2c417,0 14px 38px #0002;
   }
-  .mp-heading,.ms-profile-header {padding:clamp(16px,2vw,29px)}
-  .mp-heading>* {min-width:0;overflow-wrap:anywhere}
-  .mp-heading h1,.ms-profile-header h1 {color:#fff6ed;letter-spacing:-.025em;text-wrap:balance}
-  .mp-heading .eyebrow,.ms-surface>header .eyebrow,.mp-desk small,.ms-report-heading>span {color:#ffb987}
-  .ms-profile-header a[href^="https"],.ms-app-main a.text-amber,.ms-report-body a[href^="http"] {color:#9ad6ff;text-underline-offset:3px}
-  .ms-surface,.ms-workspace-widget,.ms-option-panel,.ms-stencil-tile,.mp-person-card,.ms-report .ms-report-page,
-  .ms-app-main :is(section,article,div).border.bg-panel {background:var(--mp-card);border-radius:13px}
-  .ms-report :is(.ms-dither-chart,.ms-surface){background:var(--mp-card)!important}
-  .ms-surface>header,.ms-report-heading {background:linear-gradient(100deg,#ee944e10,transparent 62%,#75caff0a);border-radius:12px 12px 0 0}
-  .ms-surface>header h2 {font-weight:620;letter-spacing:-.015em}
-  .ms-recess,.ms-field {background:#090f18;border-color:#98bce443;border-radius:9px!important;color:#f4f8ff}
-  .ms-field:focus,.ms-field:focus-within {border-color:var(--chart-2);box-shadow:0 0 0 3px #62c0ff19}
-  .ms-action,.mp-iv-trigger[class] {clip-path:none;letter-spacing:.025em;text-transform:none;font:600 13px/1.35 var(--font-sans);border:1px solid var(--line-strong);background:linear-gradient(#1d2939,#141d29);color:var(--fg);border-radius:9px}
-  .ms-action-primary,.mp-iv-trigger[class] {background:linear-gradient(115deg,#ffc58c,#f9955b);border-color:#ffbb8c;color:#26150d;box-shadow:inset 0 1px #fff5,0 5px 19px #e7732921}
-  .ms-action-primary:hover,.mp-iv-trigger[class]:hover {background:linear-gradient(115deg,#ffdaa9,#ffaf7a);color:#20140c}
-  .mp-metric {--tone:var(--chart-1);position:relative;background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 11%,transparent),transparent 75%),var(--panel);border-color:color-mix(in srgb,var(--tone) 25%,transparent)}
-  .mp-metric:nth-child(4n+2){--tone:var(--chart-2)}
-  .mp-metric:nth-child(4n+3){--tone:var(--chart-3)}
-  .mp-metric:nth-child(4n+4){--tone:var(--chart-4)}
-  .mp-metric .eyebrow{letter-spacing:.09em;color:var(--tone)}
-  .mp-metric .font-display{font-family:var(--font-sans);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
-  .mp-meter{background:linear-gradient(90deg,#cb7246,#ffc48e);border-radius:9px}
-  .mp-shell :is(.ms-surface,.mp-person-card,.mp-council-link){transition:border-color .18s ease,box-shadow .18s ease}
-  .mp-person-card:has(input:checked){background:var(--mp-light);border-color:var(--amber)}
-  .mp-shell :is(.ms-surface,.mp-person-card,.mp-council-link):hover{border-color:#97c9ff61}
-  .mp-shell .company-ledger{--panel:#101722;--panel-2:#162232;--amber:#ffb37c;--line:#9bbadc38;background:transparent}
-  .mp-shell [role=tablist]{background:#0c121d;border-radius:11px}
-  .mp-shell [role=tab][aria-selected=true]{background:#273749;color:#cdf0ff;box-shadow:inset 0 -2px var(--chart-2);border-radius:7px}
+  :where(.mp-shell) .mp-heading:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-profile-header:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {padding:clamp(16px,2vw,29px)}
+  :where(.mp-shell) .mp-heading>*:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {min-width:0;overflow-wrap:anywhere}
+  :where(.mp-shell) .mp-heading h1:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-profile-header h1:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {color:#fff6ed;letter-spacing:-.025em;text-wrap:balance}
+  :where(.mp-shell) .mp-heading .eyebrow:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-surface>header .eyebrow:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-desk small:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {color:#ffb987}
+  :where(.mp-shell) .ms-profile-header a[href^="https"]:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-app-main a.text-amber:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {color:#9ad6ff;text-underline-offset:3px}
+  :where(.mp-shell) .ms-surface:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-workspace-widget:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-option-panel:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-stencil-tile:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-person-card:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-app-main :is(section,article,div).border.bg-panel:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:var(--mp-card);border-radius:13px}
+  :where(.mp-shell) .ms-surface>header:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:linear-gradient(100deg,#ee944e10,transparent 62%,#75caff0a);border-radius:12px 12px 0 0}
+  :where(.mp-shell) .ms-surface>header h2:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {font-weight:620;letter-spacing:-.015em}
+  :where(.mp-shell) .ms-recess:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-field:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:#090f18;border-color:#98bce443;border-radius:9px!important;color:#f4f8ff}
+  :where(.mp-shell) .ms-field:focus:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-field:focus-within:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {border-color:var(--chart-2);box-shadow:0 0 0 3px #62c0ff19}
+  :where(.mp-shell) .ms-action:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-iv-trigger[class]:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {clip-path:none;letter-spacing:.025em;text-transform:none;font:600 13px/1.35 var(--mp-ui-font);border:1px solid var(--line-strong);background:linear-gradient(#1d2939,#141d29);color:var(--fg);border-radius:9px}
+  :where(.mp-shell) .ms-action-primary:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-iv-trigger[class]:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:linear-gradient(115deg,#ffc58c,#f9955b);border-color:#ffbb8c;color:#26150d;box-shadow:inset 0 1px #fff5,0 5px 19px #e7732921}
+  :where(.mp-shell) .ms-action-primary:hover:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-iv-trigger[class]:hover:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:linear-gradient(115deg,#ffdaa9,#ffaf7a);color:#20140c}
+  :where(.mp-shell) .mp-metric:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {--tone:var(--chart-1);position:relative;background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 11%,transparent),transparent 75%),var(--panel);border-color:color-mix(in srgb,var(--tone) 25%,transparent)}
+  :where(.mp-shell) .mp-metric:nth-child(4n+2):not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {--tone:var(--chart-2)}
+  :where(.mp-shell) .mp-metric:nth-child(4n+3):not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {--tone:var(--chart-3)}
+  :where(.mp-shell) .mp-metric:nth-child(4n+4):not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {--tone:var(--chart-4)}
+  :where(.mp-shell) .mp-metric .eyebrow:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {letter-spacing:.09em;color:var(--tone)}
+  :where(.mp-shell) .mp-metric .font-display:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {font-family:var(--mp-ui-font);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+  :where(.mp-shell) .mp-meter:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:linear-gradient(90deg,#cb7246,#ffc48e);border-radius:9px}
+  .mp-shell :is(.ms-surface,.mp-person-card,.mp-council-link) {transition:border-color .18s ease,box-shadow .18s ease}
+  :where(.mp-shell) .mp-person-card:has(input:checked):not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:var(--mp-light);border-color:var(--amber)}
+  .mp-shell :is(.ms-surface,.mp-person-card,.mp-council-link):hover {border-color:#97c9ff61}
+  .mp-shell [role=tablist] {background:#0c121d;border-radius:11px}
+  .mp-shell [role=tab][aria-selected=true] {background:#273749;color:#cdf0ff;box-shadow:inset 0 -2px var(--chart-2);border-radius:7px}
   .mp-shell tbody tr:hover {background:#7fc6ff0b}
-  .mp-shell th{color:#adbed3}
-  .mp-shell :where(input,textarea,select){accent-color:var(--amber)}
-  .mp-relationships {background:radial-gradient(ellipse at center,#18253777,transparent 72%),radial-gradient(#8ec8ff2b .7px,transparent 1px) 0 0/22px 22px,#080d15}
+  .mp-shell th {color:#adbed3}
+  .mp-shell :where(input,textarea,select) {accent-color:var(--amber)}
+  :where(.mp-shell) .mp-relationships:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {background:radial-gradient(ellipse at center,#18253777,transparent 72%),radial-gradient(#8ec8ff2b .7px,transparent 1px) 0 0/22px 22px,#080d15}
   .mp-glass-site {--glass-surface:radial-gradient(ellipse at 0 0,#ad582320,transparent 55%),linear-gradient(150deg,#ffffff0e,#6eacff12 80%)}
-  .mp-glass-site .mp-glass-headline-accent{background-image:linear-gradient(109deg,#ffc89b,#fdf6ee 44%,#99d7ff)}
-  .mp-glass-site .mp-glass-primary{background:linear-gradient(117deg,#ffd4aa,#ffa96b)!important;color:#26170d!important}
-  [role=dialog]:not(.mp-iv-dialog):not([data-radix-popper-content-wrapper]) {border-color:var(--line-strong)}
+  .mp-glass-site .mp-glass-headline-accent {background-image:linear-gradient(109deg,#ffc89b,#fdf6ee 44%,#99d7ff)}
+  .mp-glass-site .mp-glass-primary {background:linear-gradient(117deg,#ffd4aa,#ffa96b)!important;color:#26170d!important}
   @media(max-width:640px){
-    .mp-metric{padding:14px}.mp-heading .ms-action{min-height:40px}
-    .ms-app-header .ms-action{min-height:36px}
-    .ms-app-main .ms-surface>.p-5{padding:15px}
+    :where(.mp-shell) .mp-metric:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {padding:14px}.mp-heading .ms-action{min-height:40px}
+    :where(.mp-shell) .ms-app-header .ms-action:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {min-height:36px}
+    :where(.mp-shell) .ms-app-main .ms-surface>.p-5:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {padding:15px}
   }
   @media(prefers-reduced-motion:no-preference){
-    .mp-heading,.ms-profile-header,.mp-desk article,.mp-desk details[open]>:not(summary){animation:mp-reveal .32s ease-out}
-    .mp-meter{transform-origin:left;animation:mp-length .55s cubic-bezier(.2,.8,.2,1)}
-    .mp-path-ink{stroke-dasharray:9 5;animation:mp-path 1.4s linear infinite}
+    :where(.mp-shell) .mp-heading:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .ms-profile-header:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-desk article:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)), :where(.mp-shell) .mp-desk details[open]>:not(summary):not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {animation:mp-reveal .32s ease-out}
+    :where(.mp-shell) .mp-meter:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {transform-origin:left;animation:mp-length .55s cubic-bezier(.2,.8,.2,1)}
+    :where(.mp-shell) .mp-path-ink:not(:where(.company-ledger, .company-ledger *, .ms-report, .ms-report *)) {stroke-dasharray:9 5;animation:mp-path 1.4s linear infinite}
   }
 }
 @keyframes mp-reveal{from{opacity:.35;transform:translateY(5px)}}
