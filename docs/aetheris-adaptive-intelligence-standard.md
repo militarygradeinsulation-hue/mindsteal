@@ -41,3 +41,12 @@ This phase is a deterministic adaptive interface, not an autonomous agent platfo
 - Execution is local, synchronous and bounded. No model requests, research calls, new provider configuration, background jobs, network transfers or database changes are introduced by this module.
 - The context adapter consumes Golden Reports already linked in Mindprint; this is not a new live cross-application connection. The application-independent contract can be reused for separately authorized connectors in later phases. The private draft is not persisted by this planner.
 - Execution receipts report actual step completion and elapsed milliseconds, not inferred task success. Existing user-confirmed task feedback remains the authority for success. Provider costs are not metered here.
+
+
+## Phase 3 — Adaptive reasoning reference
+- `src/lib/aetheris/reasoning-engine.ts` provides portable, deterministic comparison of literal recorded values within a matching scope, subject and field, and allowlisted next-action recommendations.
+- `src/lib/mindprint/adaptive-reasoning.ts` uses actual saved professional passages and source-linked career fields. Source metadata is resolved against the saved document, not an old citation. It flags topic coverage, source breadth, missing background, missing explicit reasons, unread previews and business-context gaps.
+- Comparisons require distinct recorded sources with different literal values for a matching statement/field. They are review candidates, not confirmed contradictions or independent corroboration. Distinct URLs may share authorship; differing career dates may describe separate periods. Generic topic overlap is not treated as causation.
+- The user can refine the topic and exclude or restore passages in the current workspace. The original profile, sources and report readiness remain unchanged. Exclusions and refined topic are ephemeral, not persisted in the task counters.
+- The local document workflow now has four actual stages: collect, qualify, reason, assemble. It includes objective-specific gaps, selected account comparisons and proposed verification questions. Changed review inputs invalidate the previous draft.
+- Recommendations use registered actions; no auto-execution or new provider usage. New research remains explicitly confirmed, and proposed questions require user sending. This version uses lexical routing and explicit comparison rules, not a general-purpose semantic reasoning model or cross-application agent network.

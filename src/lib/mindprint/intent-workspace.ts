@@ -1,8 +1,9 @@
 import { resolveIntent, type IntentDefinition, type IntentResolution } from "../aetheris/intent-engine";
 import type { Mindprint } from "./types";
-import { contextualFindings, rankContext, contextSourceCount, type Intent, type ContextFinding } from "./adaptive-context";
+import { contextualFindings, rankContext, contextSourceCount, contextTerms, type Intent, type ContextFinding } from "./adaptive-context";
 import { reportResearchReadiness } from "./report-research-readiness";
-import { factsOnlyMindprint, hasReportValue, canonicalSourceUrl } from "./facts-only";
+import { factsOnlyMindprint, hasReportValue, canonicalSourceUrl, normalizedText } from "./facts-only";
+import type { RecordedValue } from "../aetheris/reasoning-engine";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { withRecoveredEvidence } from "./extract";
 
@@ -56,27 +57,49 @@ export function resolveWorkspaceIntent(text: string): IntentResolution<Workspace
 export type WorkspaceBackground = { label: string; detail: string; url?: string };
 const safeLink = (value?: string) => {
   if (!value) return undefined;
-  try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined; }
+  try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : undefined; }
   catch { return undefined; }
 };
 
 export function workspaceContext(mp: Mindprint) {
   const verified = factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(mp)));
-  const findings = contextualFindings(verified);
+  const sourceById = new Map(verified.sources.map(source=>[source.id,source]));
+  const findings = contextualFindings(verified).flatMap(f=>{
+    const source = sourceById.get(f.evidence.sourceId);
+    return source ? [{...f,evidence:{...f.evidence,sourceUrl:safeLink(source.url),sourceName:source.name,sourceType:source.type,observationType:source.observationType}}] : [];
+  });
   const background: WorkspaceBackground[] = [
     ...(verified.dossier?.career ?? []).map(x => ({ label: "Career", detail: [x.title, x.organization, x.years].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
     ...(verified.dossier?.education ?? []).map(x => ({ label: "Education", detail: [x.school, x.detail, x.years].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
     ...(verified.dossier?.businesses ?? []).map(x => ({ label: "Professional affiliation", detail: [x.name, x.relationship].filter(hasReportValue).join(" · "), url: safeLink(x.sourceUrl) })),
   ].filter(x => !!x.detail && !!x.url).slice(0, 12);
-  return { findings, background, readiness: reportResearchReadiness(verified),
+  // A date discrepancy is only reviewable if the role, organization AND dates
+  // actually appear in the saved source. Different periods may both be correct.
+  const normalizeDates = (value:string) => normalizedText(value).replace(/[–—]/g,"-").replace(/\s*-\s*/g,"-");
+  const careerDateRecords: RecordedValue[] = (verified.dossier?.career ?? []).flatMap(row=>{
+    if (!hasReportValue(row.years) || !/\b(?:19|20)\d{2}\b/.test(row.years) || !safeLink(row.sourceUrl)) return [];
+    const source = verified.sources.find(x=>!!x.url && canonicalSourceUrl(x.url)===canonicalSourceUrl(row.sourceUrl) && [row.organization,row.title,row.years].every(v=>normalizeDates(x.text).includes(normalizeDates(v))));
+    if (!source) return [];
+    return [{scope:"profile-review",subject:row.title+" at "+row.organization,field:"recorded employment dates",value:normalizeDates(row.years),sourceKey:canonicalSourceUrl(row.sourceUrl),sourceName:source.name,quote:row.title+" · "+row.organization+" · "+row.years,url:safeLink(source.url)}];
+  });
+  return { findings, background, careerDateRecords, excludedCount:0, readiness: reportResearchReadiness(verified),
     sourceCount: contextSourceCount(findings) };
+}
+
+const objectiveGenericTerms = new Set("prepare prepping meeting appointment interview call agenda discuss discussion talking report summary summarize create generate build export download research scan rescan search find missing gap gaps update verify evidence source sources inspect mindmap mind map background career understand professional conversation talk chat rehearse question questions company business person someone information unique think thinking personality".split(" "));
+export function objectiveTopicTerms(query: string): string[] {
+  return contextTerms(query).filter(t=>!objectiveGenericTerms.has(t));
+}
+export function topicMatches(f: ContextFinding, terms: readonly string[]): boolean {
+  return terms.length > 0 && terms.some(t=>f.terms.includes(t));
 }
 
 export function intentPassages(findings: ContextFinding[], intent: WorkspaceIntent, query: string) {
   const definition = WORKSPACE_INTENTS.find(x => x.id === intent)!;
   // Prefer relevant exact topic matches when present. A general objective such
   // as "prepare for a meeting" must not erase all saved evidence.
-  const topical = query.trim() ? rankContext(findings, definition.contextIntent, query) : [];
+  const terms = objectiveTopicTerms(query);
+  const topical = terms.length ? rankContext(findings.filter(f=>topicMatches(f,terms)), definition.contextIntent, terms.join(" ")) : [];
   const ranked = topical.length ? topical : rankContext(findings, definition.contextIntent);
   const seen = new Set<string>();
   const diverse = ranked.filter(f => {

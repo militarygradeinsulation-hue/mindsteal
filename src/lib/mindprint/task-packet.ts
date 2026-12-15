@@ -1,6 +1,7 @@
 import { collectScopedContext, runLocalPlan, type ContextRecord, type LocalStep, type LocalExecution } from "../aetheris/context-execution";
 import { WORKSPACE_INTENTS, intentPassages, type WorkspaceIntent, type WorkspaceAction, type workspaceContext } from "./intent-workspace";
 import type { Mindprint, Note, PrepReminder, CompanyGoldenReport } from "./types";
+import { buildReasoningReview, comparisonNote, type ReasoningReview } from "./adaptive-reasoning";
 
 export type PacketKind = "evidence" | "background" | "business" | "notes" | "reminders";
 export type PacketOptions = { business: boolean; notes: boolean; reminders: boolean };
@@ -14,7 +15,7 @@ export type TaskPacket = {
   title: string; records: ContextRecord<PacketKind>[]; text: string;
   nextActions: WorkspaceAction[]; needsReview: boolean;
 };
-type State = { records: ContextRecord<PacketKind>[]; packet: TaskPacket | null };
+type State = { records: ContextRecord<PacketKind>[]; packet: TaskPacket | null; review: ReasoningReview | null };
 
 const TITLE: Record<WorkspaceIntent, string> = {
   meeting: "Meeting preparation brief", background: "Professional background brief",
@@ -30,7 +31,7 @@ const SECTION: Record<PacketKind, string> = {
 };
 const KINDS: PacketKind[] = ["background","evidence","business","notes","reminders"];
 const singleLine = (s: string) => s.replace(/\s+/g, " ").trim();
-function flattenPacket(input: PacketInput, records: ContextRecord<PacketKind>[]): TaskPacket {
+function flattenPacket(input: PacketInput, records: ContextRecord<PacketKind>[], review: ReasoningReview): TaskPacket {
   const definition = WORKSPACE_INTENTS.find(x => x.id === input.intent);
   if (!definition) throw new Error("Unsupported objective");
   const title = TITLE[input.intent];
@@ -54,7 +55,15 @@ function flattenPacket(input: PacketInput, records: ContextRecord<PacketKind>[])
   }
   if (!records.some(r => r.kind === "evidence" || r.kind === "background"))
     lines.push("", "No source-traceable professional record is available in this packet. Obtain source material before drawing conclusions.");
-  lines.push("", "QUESTIONS TO DISCUSS — PROPOSED, NOT CLAIMS", ...definition.questions.map((q,i)=>(i+1)+". "+q));
+  if (review.gaps.length) lines.push("", "OBJECTIVE-SPECIFIC EVIDENCE REVIEW", ...review.gaps.map(g=>"- "+g.title+": "+g.detail));
+  if (review.comparisons.length) {
+    lines.push("", "RECORDED ACCOUNTS TO COMPARE", comparisonNote);
+    for (const c of review.comparisons) {
+      lines.push("",c.subject+" · "+c.field);
+      for (const r of c.records) lines.push("- "+r.value+" | "+r.quote+" | "+r.sourceName+(r.url?" | "+r.url:""));
+    }
+  }
+  lines.push("", "QUESTIONS TO DISCUSS — PROPOSED, NOT CLAIMS", ...review.questions.map((q,i)=>(i+1)+". "+q));
   if (input.context.readiness.issues.length) {
     lines.push("", "RESEARCH LIMITATIONS", ...input.context.readiness.issues.slice(0,6).map(x=>"- "+x));
     if (input.intent === "research") lines.push("", "PROPOSED RESEARCH STEPS", ...input.context.readiness.nextSteps.slice(0,6).map(x=>"- "+x));
@@ -101,10 +110,15 @@ export function executeWorkspacePacket(input: PacketInput): LocalExecution<State
       const records = collectScopedContext(mp.id,state.records,allowed);
       return {state:{...state,records},detail:records.length+" bounded records retained; professional evidence, business records and owner context kept separate."};
     }},
+    { id:"reason",label:"Review evidence gaps and recorded accounts",run(state) {
+      const review = buildReasoningReview(input.context,input.intent,input.query,options.business ? state.records.filter(r=>r.kind==="business").length : 0);
+      return {state:{...state,review},detail:review.gaps.length+" review need(s) and "+review.comparisons.length+" recorded account comparison(s). No unsupported conclusion generated."};
+    }},
     { id:"assemble",label:"Assemble the task document",run(state) {
-      const packet = flattenPacket(input,state.records);
+      if (!state.review) throw new Error("Evidence review incomplete");
+      const packet = flattenPacket(input,state.records,state.review);
       return {state:{...state,packet},detail:packet.title+" assembled. Human review required before export."};
     }},
   ];
-  return runLocalPlan<State>({records:[],packet:null},steps);
+  return runLocalPlan<State>({records:[],packet:null,review:null},steps);
 }

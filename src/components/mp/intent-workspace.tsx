@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, Compass, Search } from "lucide-react";
 import { Panel, btnGhost, btnPrimary, inputCls } from "./kit";
 import { TaskPacketPanel } from "./task-packet-panel";
+import { ReasoningReviewPanel } from "./reasoning-review-panel";
+import { applyEvidenceReview, buildReasoningReview } from "@/lib/mindprint/adaptive-reasoning";
 import { WORKSPACE_INTENTS, ACTION_LABELS, resolveWorkspaceIntent, workspaceContext, intentPassages,
   type WorkspaceIntent, type WorkspaceAction } from "@/lib/mindprint/intent-workspace";
 import { emptyTaskSession, emptyMetrics, transitionTask, outcomeSummary, type TaskEvent, type TaskSession } from "@/lib/aetheris/intent-engine";
@@ -44,9 +46,15 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
   const sessionRef = useRef(session);
   const [loaded, setLoaded] = useState(false);
   const [notice, setNotice] = useState("");
-  const context = useMemo(() => workspaceContext(mp), [mp]);
+  const [refinedTopic, setRefinedTopic] = useState<string | null>(null);
+  const [excludedIds, setExcludedIds] = useState<string[]>([]);
+  const baseContext = useMemo(() => workspaceContext(mp), [mp]);
+  const excluded = useMemo(() => baseContext.findings.filter(f=>excludedIds.includes(f.evidence.id)), [baseContext,excludedIds]);
+  const context = useMemo(() => applyEvidenceReview(baseContext, excludedIds), [baseContext,excludedIds]);
+  const topic = refinedTopic ?? submitted;
   const definition = WORKSPACE_INTENTS.find(x => x.id === selected);
-  const passages = useMemo(() => selected ? intentPassages(context.findings, selected, submitted) : null, [context.findings, selected, submitted]);
+  const passages = useMemo(() => selected ? intentPassages(context.findings, selected, topic) : null, [context.findings, selected, topic]);
+  const review = useMemo(() => selected ? buildReasoningReview(context,selected,topic,linkedReports.length,excluded.length) : null,[context,selected,topic,linkedReports.length,excluded.length]);
   const metrics = outcomeSummary(session.metrics);
   const dispatch = (event: TaskEvent) => {
     const next = transitionTask(sessionRef.current, event);
@@ -71,6 +79,7 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
     if (!session.active) dispatch({ type: "start" });
     else if (selected && selected !== intent) dispatch({ type: "revise" });
     if (restricted) { setSubmitted(""); setObjective(""); }
+    if (selected !== intent) { setRefinedTopic(null); setExcludedIds([]); }
     setSelected(intent); setRestricted(false); setSuggestions([]); setNotice("");
   }
   function submit() {
@@ -79,7 +88,7 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
     const result = resolveWorkspaceIntent(text);
     if (!session.active) dispatch({ type: "start" });
     else if (text !== submitted) dispatch({ type: "revise" });
-    setSubmitted(text); setNotice("");
+    setSubmitted(text); setNotice(""); setRefinedTopic(null); setExcludedIds([]);
     if (result.kind === "restricted") {
       setSubmitted(""); setSelected(null); setSuggestions([]); setRestricted(true); return;
     }
@@ -89,12 +98,19 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
   }
   function reset() {
     if (session.active) dispatch({ type: "abandon" });
-    setSelected(null); setObjective(""); setSubmitted(""); setSuggestions([]); setRestricted(false); setNotice("");
+    setSelected(null); setObjective(""); setSubmitted(""); setSuggestions([]); setRestricted(false); setNotice(""); setRefinedTopic(null); setExcludedIds([]);
+  }
+  function reviseEvidence(nextTopic?: string) {
+    if (nextTopic !== undefined && resolveWorkspaceIntent(nextTopic).kind === "restricted") { setNotice("Use a documented professional topic rather than a private trait or consequential decision."); return; }
+    if (!sessionRef.current.active) dispatch({type:"start"});
+    dispatch({type:"revise"});
+    if (nextTopic !== undefined) setRefinedTopic(nextTopic);
+    setNotice("Context refined for this objective. Saved records are unchanged.");
   }
   function run(action: WorkspaceAction) {
-    if (!definition) return;
+    if (!definition || (!definition.actions.includes(action) && review?.recommendation?.action !== action)) return;
     const draft = action === "chat" ? (selected === "conversation" && /^(what|how|why|when|where|would|could|can|do|did|tell)\b/i.test(submitted)
-      ? submitted : definition.questions[0]) : undefined;
+      ? submitted : review?.questions[0] ?? definition.questions[0]) : undefined;
     // Navigation and research are explicit, user-initiated actions. Opening
     // the planner never invokes a model, creates a report or starts a scan.
     if (onAction(action, draft)) {
@@ -142,21 +158,24 @@ export function IntentWorkspace({ mp, linkedReports, researching, onAction }: Pr
           {definition.id === "research" && <ul className="mt-3 space-y-1 text-xs text-fg-muted">{context.readiness.nextSteps.slice(0, 3).map(step => <li key={step}>{step}</li>)}</ul>}
         </section>}
         <section className="rounded border border-line p-3">
-          <h4 className="text-sm font-medium">{passages?.matchedTopic ? "Topic-matched saved passages" : "Selected saved passages"}</h4>
-          {submitted && !passages?.matchedTopic && <p className="mt-1 text-xs text-fg-muted">No exact topic match. These are general professional records, not evidence that the requested topic was addressed.</p>}
+          <h4 className="text-sm font-medium">{passages?.matchedTopic ? "Topic-keyword matched saved passages" : "Selected saved passages"}</h4>
+          {topic && !passages?.matchedTopic && <p className="mt-1 text-xs text-fg-muted">General selection: no specific matching keyword was found. These records do not establish that the requested topic was addressed.</p>}
           {passages?.rows.length ? <div className="mt-3 space-y-3">{passages.rows.map(({ evidence, safeUrl }) => <blockquote key={evidence.id} className="border-l-2 border-line-strong pl-3">
             <p className="break-words text-sm leading-6">{evidence.rawExcerpt}</p>
             <cite className="mt-1 block text-xs not-italic text-fg-muted">{safeUrl ? <a className="text-amber underline" href={safeUrl} target="_blank" rel="noopener noreferrer">{evidence.sourceName}</a> : evidence.sourceName} · {evidence.observationType === "user_provided" ? "User-provided record" : "Saved source"}</cite>
           </blockquote>)}</div> : <p className="mt-2 text-sm text-fg-muted">No source-traceable passage is available yet. Review or add sources before drawing conclusions.</p>}
         </section>
-        <section className="rounded border border-line p-3"><h4 className="text-sm font-medium">Questions to explore</h4><ul className="mt-2 space-y-2">{definition.questions.map(q => <li className="border-l border-line-strong pl-3 text-sm" key={q}>{q}</li>)}</ul><p className="mt-3 text-xs text-fg-muted">These are suggested discussion questions, not claims about the person.</p></section>
+        <section className="rounded border border-line p-3"><h4 className="text-sm font-medium">Questions to explore</h4><ul className="mt-2 space-y-2">{(review?.questions ?? definition.questions).map(q => <li className="border-l border-line-strong pl-3 text-sm" key={q}>{q}</li>)}</ul><p className="mt-3 text-xs text-fg-muted">These are suggested discussion questions, not claims about the person.</p></section>
         {["meeting", "business"].includes(definition.id) && <section className="rounded border border-line p-3">
           <h4 className="text-sm font-medium">Linked business context</h4>
           <p className="mt-1 text-xs text-fg-muted">Linked Golden Reports are separate business context, not proof of an individual's actions or responsibility.</p>
           {linkedReports.length ? <ul className="mt-2 space-y-3">{linkedReports.slice(0, 3).map(({ report }) => <li key={report.id} className="border-l border-line-strong pl-3"><span className="block text-sm font-medium">{report.title || report.fileName}</span>{report.executiveSummary && <p className="mt-1 text-xs text-fg-muted">{report.executiveSummary.slice(0, 300)}</p>}<p className="text-xs text-fg-muted">{report.findings?.length ?? 0} recorded business findings</p></li>)}</ul> : <p className="mt-2 text-sm text-fg-muted">No linked business report.</p>}
         </section>}
       </div>
-      <TaskPacketPanel key={definition.id} mp={mp} context={context} intent={definition.id} query={submitted} linkedReports={linkedReports}
+      {review && <ReasoningReviewPanel key={definition.id+":"+submitted} review={review} topic={topic} selectedRows={passages?.rows ?? []} excluded={excluded} researching={researching}
+        onRefine={value=>reviseEvidence(value)} onExclude={id=>{setExcludedIds(ids=>ids.includes(id)?ids:[...ids,id]);reviseEvidence();}}
+        onRestore={id=>{setExcludedIds(ids=>id?ids.filter(x=>x!==id):[]);reviseEvidence();}} onAction={run} />}
+      <TaskPacketPanel key={definition.id} mp={mp} context={context} intent={definition.id} query={topic} linkedReports={linkedReports}
         onExecution={() => { if (!sessionRef.current.active) dispatch({ type: "start" }); dispatch({ type: "action" }); }} />
       <div className="rounded border border-line p-3">
         <h4 className="text-sm font-medium">Choose the next action</h4>
