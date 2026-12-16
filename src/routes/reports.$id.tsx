@@ -33,7 +33,6 @@ import { calibration } from "@/lib/mindprint/learning";
 import { SubjectAvatar, PhotoCredit } from "@/components/mp/avatar";
 import { reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
-import { saveVault } from "@/lib/mindprint/vault.functions";
 import { checkUnlocked } from "@/lib/gate.functions";
 import ChartRadarDither from "@/components/ui/chart-radar-dither";
 import DitherDonutChart, { type Plan } from "@/components/ui/dither-donut-chart";
@@ -45,7 +44,7 @@ import { withRecoveredProfessionalFacts } from "@/lib/mindprint/dossier-recovery
 import { VARIANTS, generateVariant, predictQuestions, whyEngine } from "@/lib/mindprint/generators";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { SCORING } from "@/lib/mindprint/scoring";
-import { getState, getSyncedVaultOwner, hydrateStore, useStore } from "@/lib/mindprint/store";
+import { flushCloudSave, getState, getSyncedVaultOwner, hydrateStore, useStore } from "@/lib/mindprint/store";
 import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { cn, printPage, autoPrint } from "@/lib/utils";
 import { isInstalledApp, reportPrintUrl, reportBlocksFromElement, saveReportPdf } from "@/lib/mindprint/report-mobile-export";
@@ -243,8 +242,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
     askOpening.current = true;
     setAskSyncing(true);
     try {
-      const result = await saveVault({ data: { state: getState() } });
-      if (!result.ok) throw new Error("Workspace access expired.");
+      await flushCloudSave();
       setAskOpen(true);
     } catch {
       toast.error("Could not sync this report for the assistant. Check your access code and try again.");
