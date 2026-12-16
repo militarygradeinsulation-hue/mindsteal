@@ -225,7 +225,7 @@ class Component extends DCLogic {
 constructor(props) {
 super(props);
 var self = this;
-this.state = { mode: null, sel: window.__MP_LIVE.nodes ? 'core' : 'dec', year: new Date().getFullYear(), asking: false, askStep: 0, hops: 1, off: {}, outcomes: {}, slice: 100, cluster: 70, ids: false, spin: true, replay: false };
+this.state = { mode: null, sel: window.__MP_LIVE.nodes ? 'core' : 'dec', year: new Date().getFullYear(), asking: false, askStep: 0, hops: 1, off: {}, outcomes: {}, slice: 100, cluster: 0, ids: false, spin: true, replay: false };
 this.v = { yaw: -0.42, pitch: 0.16, zoom: 1, vy: 0, vp: 0, tyaw: null, tpitch: null, px: 0, py: 0, tpx: 0, tpy: 0, drag: null, idle: 0, hover: null, lockT: 0, fps: 60 };
 this.setCanvas = function (el) { self.cv = el; };
 this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, r.height]; };
@@ -409,7 +409,7 @@ var screen = [], boxes = [];
 var GC = {"cortex": "#36dcff", "limbic": "#ffb300", "memory": "#b9a2ff", "autopilot": "#4be3a0", "senses": "#e8fbff"};
 var font = function (sz, w) { return (w || 500) + ' ' + sz + 'px "JetBrains Mono", ui-monospace, monospace'; };
 for (var ni = 0; ni < vis.length; ni++) {
- var nd = vis[ni]; var cl = st.cluster / 100; var cx = nd.p[0] * (1 + cl * 1.2), cy = nd.p[1] * (1 + cl * 1.2), cz = nd.p[2] * (1 + cl * 1.2); proj(cx, cy, cz, tmp);
+ var nd = vis[ni]; var cl = st.cluster / 100; var ex = gevSdf(nd.p[0] + 0.02, nd.p[1], nd.p[2]) - gevSdf(nd.p[0] - 0.02, nd.p[1], nd.p[2]); var ey = gevSdf(nd.p[0], nd.p[1] + 0.02, nd.p[2]) - gevSdf(nd.p[0], nd.p[1] - 0.02, nd.p[2]); var ez = gevSdf(nd.p[0], nd.p[1], nd.p[2] + 0.02) - gevSdf(nd.p[0], nd.p[1], nd.p[2] - 0.02); var nl = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1; var cx = nd.p[0] + ex / nl * cl * 0.6, cy = nd.p[1] + ey / nl * cl * 0.6, cz = nd.p[2] + ez / nl * cl * 0.6; proj(cx, cy, cz, tmp);
  var col2 = mode === 'flir' ? '#ffffff' : (mode === 'nvg' ? '#e9ffb0' : (mode === 'xray' || mode === 'noir' ? '#ffffff' : GC[nd.g]));
  var nn = nd.p, nlen = Math.sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]) || 1, nfz = (-nn[0] / nlen * sy + nn[2] / nlen * cy) * cp + nn[1] / nlen * sp;
  var hidden = nd.surf && nfz < -0.05 && nd.p[2] <= sliceZ + 0.05; var sliced = nd.p[2] > sliceZ + 0.03;
