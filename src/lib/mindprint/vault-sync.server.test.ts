@@ -1,0 +1,32 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const gate=vi.hoisted(()=>({getGateUser:vi.fn()}));
+const db=vi.hoisted(()=>({readOwnerVault:vi.fn(),writeOwnerVault:vi.fn()}));
+vi.mock("../gate.server",()=>gate);
+vi.mock("./vault-storage.server",()=>db);
+import { handleVaultRead,handleVaultWrite } from "./vault-sync.server";
+const endpoint="https://mindprint.example/api/vault-sync";
+const make=(owner="owner",origin="https://mindprint.example")=>new Request(endpoint,{method:"POST",headers:{origin,"sec-fetch-site":"same-origin","content-type":"application/json"},body:JSON.stringify({owner,version:"2026-12-15",mode:"delta",payload:{state:{fields:[],lists:[]}}})});
+describe("stable vault HTTP route",()=>{
+  beforeEach(()=>{vi.clearAllMocks();gate.getGateUser.mockResolvedValue("owner");db.readOwnerVault.mockResolvedValue({ok:true,user:"owner",json:"{}",version:"v1"});db.writeOwnerVault.mockResolvedValue({ok:true,version:"v2"});});
+  it("refuses anonymous reads and cross-origin or wrong-owner writes",async()=>{
+    gate.getGateUser.mockResolvedValueOnce(null);
+    expect((await handleVaultRead(new Request(endpoint))).status).toBe(401);
+    expect((await handleVaultWrite(make("owner","https://evil.example"))).status).toBe(403);
+    expect((await handleVaultWrite(make("another"))).status).toBe(403);
+    expect(db.readOwnerVault).not.toHaveBeenCalled();expect(db.writeOwnerVault).not.toHaveBeenCalled();
+  });
+  it("reads privately and returns a database-confirmed version after writing",async()=>{
+    const read=await handleVaultRead(new Request(endpoint));
+    expect(read.headers.get("cache-control")).toContain("no-store");
+    expect(await read.json()).toEqual({ok:true,user:"owner",json:"{}",version:"v1"});
+    const saved=await handleVaultWrite(make());expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ok:true,version:"v2"});
+    expect(db.writeOwnerVault).toHaveBeenCalledWith("owner",{state:{fields:[],lists:[]}},"delta","2026-12-15");
+  });
+  it("reports database failures and conflicts without false acknowledgements",async()=>{
+    db.writeOwnerVault.mockResolvedValueOnce({ok:false,reason:"database-write"});
+    const failure=await handleVaultWrite(make());expect(failure.status).toBe(503);expect(await failure.json()).toEqual({ok:false,reason:"database-write"});
+    db.writeOwnerVault.mockResolvedValueOnce({ok:false,reason:"conflict"});
+    expect((await handleVaultWrite(make())).status).toBe(409);
+  });
+});
