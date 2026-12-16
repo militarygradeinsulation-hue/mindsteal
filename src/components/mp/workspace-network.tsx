@@ -34,11 +34,17 @@ export function WorkspaceNetworkProvider({ children, isOwner }: { children: Reac
   return <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>;
 }
 
-export function WorkspaceNetworkLauncher({personId, onNavigate}: {personId?: string; onNavigate?: () => void} = {}) {
+type LauncherProps = {personId?: string; onNavigate?: () => void};
+export function WorkspaceNetworkLauncher(props: LauncherProps = {}) {
+  const { enabled } = useContext(NetworkContext);
+  // The existing visual components also render standalone and in public report
+  // test harnesses. Do not require a router or expose any vault tools there.
+  return enabled ? <ConnectedNetworkLauncher {...props}/> : null;
+}
+function ConnectedNetworkLauncher({personId, onNavigate}: LauncherProps) {
   const [open, setOpen] = useState(false);
-  const {enabled, setFocus} = useContext(NetworkContext);
+  const {setFocus} = useContext(NetworkContext);
   const location = useRouterState({ select: s => s.location });
-  if (!enabled) return null;
   return <Dialog.Root open={open} onOpenChange={next => { if (next && personId) setFocus(personId); setOpen(next); }}>
     <Dialog.Trigger asChild><button type="button" className="ms-action shrink-0 gap-1.5 px-2 py-1.5 sm:px-3" title="Explore connected Mindprint tools" aria-label="Open intelligence network"><Network className="size-4" /><span className="hidden sm:inline">Network</span></button></Dialog.Trigger>
     <Dialog.Portal>
