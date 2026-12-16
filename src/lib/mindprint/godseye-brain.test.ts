@@ -10,7 +10,7 @@ describe("Omni View brain live data", () => {
     const live = godsEyeBrain(mindprint, new Date("2026-12-15T12:00:00Z"));
     const scene = buildIntelligenceScene(mindprint, []);
     expect(live.nodes[0].id).toBe("core");
-    expect(live.nodes.length - 2).toBe(Math.min(46, scene.records.filter((r) => r.provenance !== "synthetic demo").length));
+    expect(live.nodes.length - 2).toBe(Math.min(32, scene.records.filter((r) => r.provenance !== "synthetic demo").length));
     expect(live.subject).toBe(mindprint.subject.name.toUpperCase());
     expect(live.nodes[1].id).toBe("intake");
     for (const n of live.nodes.slice(2)) {
@@ -28,12 +28,20 @@ it("lock and rehearsal use only real counts and cited hypotheses", () => {
   expect(lock.found).toBe(mindprint.sources.length);
   expect(lock.res[0]).toEqual(["Saved captures", String(mindprint.sources.length), 1]);
   expect(Number(lock.lock)).toBeLessThanOrEqual(1);
+  expect(lock.sources).toHaveLength(mindprint.sources.length);
+  expect(lock.sources.every((x) => ["LOCKED", "CUT", "BLOCKED"].includes(x.status) && x.why)).toBe(true);
   const reh = godsEyeRehearsal(mindprint);
   if (reh) {
     expect(reh.seg.map((s) => s.k)).toEqual(["OPEN", "PROBLEM", "OFFER", "PROOF", "ASK"]);
     for (const s of reh.seg) { expect(s.opts[0].r).toBe("a"); expect(reh.draft[s.k]).toBe(s.opts[0].id); }
   }
-  expect(godsEyeRehearsal({ ...mindprint, dossier: undefined } as Mindprint)).toBeNull();
+  // Without hypotheses the track is built from saved records, each quoted and sourced.
+  const rec = godsEyeRehearsal({ ...mindprint, dossier: undefined } as Mindprint)!;
+  expect(rec.hypotheses).toBe(0);
+  expect(rec.basis).toMatch(/SAVED RECORDS/);
+  const greens = rec.seg.flatMap((x) => x.opts).filter((o) => o.r === "g");
+  expect(greens.length).toBeGreaterThan(0);
+  expect(greens.every((o) => o.cite.startsWith("Record ·") && o.says.startsWith("“"))).toBe(true);
 });
 it("writes the sample's live payload for the browser check", async () => {
   const { writeFileSync } = await import("node:fs");

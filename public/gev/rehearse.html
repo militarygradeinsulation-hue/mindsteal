@@ -234,7 +234,7 @@ if (cam(ckX(z + 26), ckY(plan, z + 26), z + 26)) { var fcol = segCol(z + 26); ct
 // callsign
 txt('REHEARSAL 0412', LP + 16, 96, 22, hot, 'left', 600, 2);
 txt((window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.subjectLine) || 'SUBJECT', LP + 16, 116, 10, dim);
-txt(ov > 0.5 ? 'FLIGHT PLAN · PREDICTED FROM ' + (window.__MP_LIVE.rehearsal ? window.__MP_LIVE.rehearsal.hypotheses : 11) + ' CITED HYPOTHESES' : (curSeg >= 0 ? 'SEGMENT 0' + (curSeg + 1) + ' / 05 · ' + CK_SEG[curSeg].k : 'TAKEOFF'), LP + 16, 134, 10, ink);
+txt(ov > 0.5 ? 'FLIGHT PLAN · FROM ' + (window.__MP_LIVE.rehearsal ? window.__MP_LIVE.rehearsal.basis : '11 HYPOTHESES') : (curSeg >= 0 ? 'SEGMENT 0' + (curSeg + 1) + ' / 05 · ' + CK_SEG[curSeg].k : 'TAKEOFF'), LP + 16, 134, 10, ink);
 txt(st.speed + '× ' + (st.outcome ? 'DONE' : (st.running ? 'LIVE' : (this.s > 0 ? 'PAUSED' : 'PLAN'))), W - RP - 70, 96, 18, '#36dcff', 'right', 600, 2);
 // conviction altimeter tape
 var TX = W - RP - 54, TY0 = 160, TY1 = Hh - 190, tyOf = function (c) { return TY1 - (TY1 - TY0) * c / 100; };

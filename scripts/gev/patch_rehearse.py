@@ -19,7 +19,7 @@ pairs=[("3D rehearsal of your meeting with Dana Whitfield.","3D rehearsal of you
 ("'Lost her at '","'Lost them at '"),("'She stops listening at '","'They stop listening at '")]
 for a,b in pairs:
     assert a in s,(a); s=s.replace(a,b)
-rep("'FLIGHT PLAN · PREDICTED FROM 11 HYPOTHESES'","'FLIGHT PLAN · PREDICTED FROM ' + ("+RH+" ? "+RH+".hypotheses : 11) + ' CITED HYPOTHESES'")
+rep("'FLIGHT PLAN · PREDICTED FROM 11 HYPOTHESES'","'FLIGHT PLAN · FROM ' + ("+RH+" ? "+RH+".basis : '11 HYPOTHESES')")
 for a_,b_ in [("Boot.dc.html","lock.html?live=1"),("Main.dc.html","brain.html?live=1"),("Cockpit.dc.html","rehearse.html?live=1")]: s=s.replace('href="'+a_+'"','href="'+b_+'"')
 s=s.replace('dana-whitfield-ops','').replace('FICTIONAL SUBJECT · SAMPLE DATA','PUBLIC PROFESSIONAL SIGNALS ONLY')
 t=s[:s.index('<script type="text/x-dc"')]
