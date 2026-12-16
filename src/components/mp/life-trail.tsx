@@ -1,3 +1,4 @@
+import { WorkspaceNetworkLauncher } from "./workspace-network";
 import { useMemo, useState, useEffect, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -76,6 +77,7 @@ export function LifeTrail(props: Props) {
             <Workspace
               key={props.mp.id}
               {...props}
+              onNavigate={() => setOpen(false)}
               onAsk={
                 props.onAsk
                   ? (q) => {
@@ -92,7 +94,7 @@ export function LifeTrail(props: Props) {
   );
 }
 
-function Workspace({ mp, notes, onSave, onAsk }: Props) {
+function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate?: () => void}) {
   const all = useMemo(() => buildLifeTrail(mp, notes), [mp, notes]);
   const insight = useRef<HTMLElement>(null);
   const [id, choose] = useState("");
@@ -279,6 +281,7 @@ function Workspace({ mp, notes, onSave, onAsk }: Props) {
           ))}
         </div>
         <div className="lt-actions">
+          {!mp.demo && <WorkspaceNetworkLauncher personId={mp.id} onNavigate={onNavigate}/> }
           {!mp.demo && (
             <button
               type="button"

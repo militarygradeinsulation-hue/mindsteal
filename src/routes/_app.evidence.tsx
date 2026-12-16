@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_app/evidence")({
 function Ledger() {
   const { mp: mpFilter } = Route.useSearch();
   const all = useAllModels();
-  const [who, setWho] = useState(mpFilter ?? "all"); const [cat, setCat] = useState("all"); const [obs, setObs] = useState("all"); const [src, setSrc] = useState("all"); const [q, setQ] = useState("");
+  const navigate = Route.useNavigate(); const who = mpFilter ?? "all"; const setWho = (id: string) => { setOpen(null); void navigate({ search: { mp: id === "all" ? undefined : id } }); }; const [cat, setCat] = useState("all"); const [obs, setObs] = useState("all"); const [src, setSrc] = useState("all"); const [q, setQ] = useState("");
   const [open, setOpen] = useState<{ e: EvidenceRecord; mp: Mindprint } | null>(null);
   const rows = useMemo(() => all.flatMap(({ mp }) => mp.evidence.map((e) => ({ e, mp })))
     .filter(({ e, mp }) => (who === "all" || mp.id === who) && (cat === "all" || e.category === cat) && (obs === "all" || e.observationType === obs) && (src === "all" || e.sourceType === src) && (!q || e.rawExcerpt.toLowerCase().includes(q.toLowerCase()) || e.normalizedSignal.toLowerCase().includes(q.toLowerCase())))
