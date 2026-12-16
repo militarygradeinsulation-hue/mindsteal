@@ -43,7 +43,7 @@ function GodsEyePage() {
     if (!mp) return null;
     const model = buildModel(mp);
     return { ...godsEyeBrain(mp), lock: godsEyeLock(mp), rehearsal: godsEyeRehearsal(mp), arc: godsEyeArc(mp, notes ?? []), print: godsEyePrint(mp, model), lab: godsEyeLab(mp, all.filter(m => !m.demo)),
-      voice: godsEyeVoice(mp), tide: godsEyeTide(mp), mirror: godsEyeMirror(model), owner: !mp.demo,
+      voice: godsEyeVoice(mp), tide: godsEyeTide(mp), mirror: godsEyeMirror(model, mp), owner: !mp.demo,
       name: mp.subject.name || "this person", maxYear: new Date().getFullYear(), back: "/mindprints/" + id };
   }, [mp, all, notes, id]);
   // Screens write back to the shared learning loop. Same-origin, this frame only, bounded fields.

@@ -103,5 +103,13 @@ export function normalizeDossierResponse(payload: unknown, sourceCount: number) 
     mindset: { coreBeliefs: texts(mindset.coreBeliefs), mentalModels: texts(mindset.mentalModels), valuesHierarchy: texts(mindset.valuesHierarchy),
       vocabulary: texts(mindset.vocabulary), communicationRules: texts(mindset.communicationRules), decisionHeuristics: texts(mindset.decisionHeuristics),
       persuadedBy: texts(mindset.persuadedBy), turnedOffBy: texts(mindset.turnedOffBy) },
+    tones: rows(value.tones).filter(item => validSource(item.source) && text(item.text).trim()).map(item => ({
+      text: text(item.text), source: item.source as number,
+      tone: (["pride", "drive", "warmth", "caution", "frustration", "neutral"].includes(text(item.tone)) ? text(item.tone) : "neutral") as "neutral",
+      valence: number(item.valence), arousal: number(item.arousal), dominance: number(item.dominance, 50),
+      target: (["event", "person", "thing", "self", "none"].includes(text(item.target)) ? text(item.target) : "none") as "none",
+      stance: (["pleased", "displeased", "approve", "disapprove", "like", "dislike", "none"].includes(text(item.stance)) ? text(item.stance) : "none") as "none",
+      words: text(item.words),
+    })),
   };
 }

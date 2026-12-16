@@ -12,6 +12,8 @@ import { calibration, hypothesisKey, learnedView } from "./learning";
 import { learnedLines, lineOverlap, lineTerms } from "./interaction-log";
 import { buildLifeTrail, type Moment } from "./life-trail";
 import { chartDate } from "./date-reconstruction";
+import { publishedDate } from "./trail-dating";
+import { canonicalSourceUrl } from "./facts-only";
 import type { TrailNote } from "./trail-notes";
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
@@ -64,6 +66,13 @@ export function godsEyeVoice(mp: Mindprint): VoiceLive | null {
   for (const p of mind?.turnedOffBy ?? []) phraseRule(p, "fric", -1, "That turns me off: " + p.toLowerCase() + ".", -10, "Turned off by · cited mindset");
   for (const p of (mind?.vocabulary ?? []).slice(0, 12)) phraseRule(p, "lang", 1, "Those are my words.", 4, "Their own vocabulary");
   for (const f of inf) phraseRule(f.claim, regionFor(f.category), 1, "That fits how I work.", 6, clip(f.category, 30) + " · " + pct(f.probability) + "%", [hypothesisKey(f)]);
+  // Cited appraisals: what they approve of or reject, in their own words.
+  for (const t of factsOnlyMindprint(mp).dossier?.tones ?? []) {
+    if (!t.words || t.tone === "neutral") continue;
+    const neg = t.stance === "disapprove" || t.stance === "dislike" || t.stance === "displeased" || t.valence < -20;
+    phraseRule(t.words, neg ? "fric" : t.tone === "caution" ? "risk" : t.tone === "warmth" ? "trust" : "drive", neg ? -1 : 1,
+      neg ? "I have pushed back on that before: " + t.words.toLowerCase() + "." : "I have said that myself: " + t.words.toLowerCase() + ".", neg ? -9 : 7, "Cited tone · " + t.tone + " · " + hostOf(t.sourceUrl));
+  }
   const log = learnedLines(mp);
   for (const l of log.landed) phraseRule(l.text, "trust", 1, "That worked before.", 9, "Landed · logged " + l.at.slice(0, 10));
   for (const l of log.missed) phraseRule(l.text, "risk", -1, "That missed before.", -12, "Missed · logged " + l.at.slice(0, 10));
@@ -89,7 +98,9 @@ const DIM_TEXT: Record<string, { l: string; r: string; title: [string, string]; 
   voice: { l: "I", r: "WE", title: ["Speaks for themselves", "Credits the team"], wants: ["Their own role and view.", "Credit to the team."], fix: ["Speak to their own role and goals.", "Write the result as their team's win."] },
 };
 export type TraitLive = { l: string; r: string; v: number; known: boolean; title: string; say: string; avoid: string; ht: string; hears: string; fix: string; yt: string; q: [string, string][]; cite: string };
-function traits(model: Model): TraitLive[] {
+function traits(model: Model, mp?: Mindprint): TraitLive[] {
+  const tones = mp ? (factsOnlyMindprint(mp).dossier?.tones ?? []).filter(t => t.tone !== "neutral") : [];
+  const dom = tones.length >= 3 ? Math.round(tones.reduce((n, t) => n + t.dominance, 0) / tones.length) : null;
   return model.spectrum.map(d => {
     const t = DIM_TEXT[d.key] ?? { l: d.left.toUpperCase(), r: d.right.toUpperCase(), title: [d.left, d.right], wants: [d.left, d.right], fix: [d.left, d.right] };
     const ev = d.claim.evidence, known = ev.length + d.claim.contradicting.length > 0, side = d.position >= 50 ? 1 : 0;
@@ -97,7 +108,7 @@ function traits(model: Model): TraitLive[] {
     return {
       l: t.l, r: t.r, v: d.position, known, title: known ? t.title[side] : "Not enough cited language yet",
       say: t.fix[side], avoid: t.fix[1 - side], ht: t.wants[side], yt: t.wants[1 - side],
-      hears: known ? "A mismatch here reads as not listening to how they talk." : "No cited records for this trait yet.",
+      hears: (known ? "A mismatch here reads as not listening to how they talk." : "No cited records for this trait yet.") + (d.key === "stance" && dom !== null ? " Their public tone reads " + (dom >= 60 ? "in control" : dom <= 40 ? "deferring" : "balanced") + " (" + dom + " of 100 across " + tones.length + " cited quotes)." : ""),
       fix: t.fix[side], q: q.length ? q : [["No cited quote for this trait yet.", "ADD SOURCES OR RUN AUTO RESEARCH"]],
       cite: ev[0] ? quote(ev[0].rawExcerpt, 90) + " · " + ev[0].sourceName : "No citation yet",
     };
@@ -105,14 +116,14 @@ function traits(model: Model): TraitLive[] {
 }
 export type PrintLive = { dims: TraitLive[]; trust: [string, number][]; calib: { conf: number; total: number } };
 export function godsEyePrint(mp: Mindprint, model: Model): PrintLive | null {
-  const dims = traits(model);
+  const dims = traits(model, mp);
   if (!dims.some(d => d.known)) return null;
   const decided = (mp.predictionOutcomes ?? []).filter(o => o.result !== "unclear");
   return { dims, trust: model.trust.filter(t => t.strength > 0).slice(0, 5).map(t => [t.label.toUpperCase().slice(0, 18), Math.round(t.strength)]), calib: { conf: decided.filter(o => o.result === "confirmed").length, total: decided.length } };
 }
 export type MirrorLive = { dims: TraitLive[] };
-export function godsEyeMirror(model: Model): MirrorLive | null {
-  const dims = traits(model);
+export function godsEyeMirror(model: Model, mp?: Mindprint): MirrorLive | null {
+  const dims = traits(model, mp);
   return dims.some(d => d.known) ? { dims } : null;
 }
 
@@ -125,18 +136,51 @@ const TONES: { id: string; re: RegExp }[] = [
   { id: "frus", re: /\b(?:frustrat\w*|waste\w*|stopped|problem\w*|broken|fail\w*|annoy\w*|tired of|no one|nobody|backwards)\b/i },
 ];
 const TONE_NAME: Record<string, string> = { pride: "pride", drive: "drive", warm: "warmth", caution: "caution", frus: "frustration" };
-export type TideLive = { y0: number; y1: number; q: { y: number; c: number; i: number; t: string; s: string; why: string; use: string }[]; th: { label: string; w: Record<string, number>; p: string; verdict: string }[] };
+export type TideQuote = { y: number; c: number; i: number; t: string; s: string; why: string; use: string; v: number; a: number; d: number; ai: boolean };
+export type TideLive = { y0: number; y1: number; basis: "appraisal" | "keywords"; q: TideQuote[]; th: { label: string; w: Record<string, number>; p: string; verdict: string }[] };
+const TONE_INDEX: Record<string, number> = { pride: 0, drive: 1, warmth: 2, caution: 3, frustration: 4 };
+const TONE_USE: Record<string, string> = { pride: "Name a result with its number. Praise lands as a figure.", drive: "Show the next step and the number it moves.", warm: "Give credit to their people in your plan.", caution: "Show the way back before they ask for it.", frus: "Avoid this in your message. It is what wastes their time." };
+// Rough placement for keyword-only reads, labelled as estimates on the screen.
+const KEYWORD_VAD: Record<string, [number, number, number]> = { pride: [60, 60, 65], drive: [40, 75, 70], warm: [55, 35, 50], caution: [-20, 45, 60], frus: [-60, 75, 55] };
+const STANCE_TEXT: Record<string, string> = { pleased: "pleased about", displeased: "displeased about", approve: "approving of", disapprove: "disapproving of", like: "liking", dislike: "disliking", none: "about" };
+
+/** Published dates only: a date the page states about itself, never a capture date. */
+function publishedYears(mp: Mindprint, now: Date): (url?: string) => number {
+  const byUrl = new Map<string, number>();
+  for (const s of mp.sources ?? []) {
+    if (!s.url) continue;
+    const p = publishedDate(s), y = year(p?.date);
+    if (Number.isFinite(y) && y <= now.getFullYear() + 1) byUrl.set(canonicalSourceUrl(s.url), y);
+  }
+  return (url?: string) => (url ? byUrl.get(canonicalSourceUrl(url)) ?? NaN : NaN);
+}
+
 export function godsEyeTide(mp: Mindprint, now = new Date()): TideLive | null {
-  const ev = factsOnlyMindprint(mp).evidence;
-  const out: TideLive["q"] = [], seen = new Set<string>();
-  for (const e of ev) {
-    const y = year(e.date); if (!Number.isFinite(y) || y > now.getFullYear() + 1) continue;
-    const text = e.rawExcerpt.replace(/\s+/g, " ").trim(); if (text.length < 20 || seen.has(text)) continue;
-    const hits = TONES.map((t, c) => ({ c, n: (text.match(new RegExp(t.re.source, "gi")) ?? []).length })).filter(h => h.n > 0).sort((a, b) => b.n - a.n);
-    if (!hits.length) continue; seen.add(text);
-    const c = hits[0].c, id = TONES[c].id;
-    out.push({ y, c, i: Math.min(1, 0.45 + hits[0].n * 0.15 + (e.confidence ?? 0.5) * 0.2), t: quote(text, 180), s: (e.sourceName + " · " + Math.floor(y)).toUpperCase(),
-      why: "The words in this quote carry " + TONE_NAME[id] + ".", use: ({ pride: "Name a result with its number. Praise lands as a figure.", drive: "Show the next step and the number it moves.", warm: "Give credit to their people in your plan.", caution: "Show the way back before they ask for it.", frus: "Avoid this in your message. It is what wastes their time." } as Record<string, string>)[id] ?? "" });
+  const fm = factsOnlyMindprint(mp), when = publishedYears(fm, now);
+  const out: TideQuote[] = [], seen = new Set<string>();
+  // 1. Cited appraisals from Rebuild analysis: tone, valence, arousal, dominance, target, stance.
+  for (const t of fm.dossier?.tones ?? []) {
+    const y = when(t.sourceUrl), c = TONE_INDEX[t.tone];
+    if (!Number.isFinite(y) || c === undefined) continue;
+    const key = t.text.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
+    const id = TONES[c].id;
+    out.push({ y, c, i: Math.max(0.35, Math.min(1, t.arousal / 100)), t: quote(t.text, 180), s: (hostOf(t.sourceUrl) + " · " + Math.floor(y)).toUpperCase(),
+      why: "“" + t.words + "” carries " + TONE_NAME[id] + (t.target !== "none" ? ", " + STANCE_TEXT[t.stance] + " " + (t.target === "self" ? "their own work" : (t.target === "event" ? "an event" : "a " + t.target)) : "") + ". Valence " + (t.valence > 0 ? "+" : "") + t.valence + ", arousal " + t.arousal + ", in control " + t.dominance + " of 100.",
+      use: TONE_USE[id] ?? "", v: t.valence, a: t.arousal, d: t.dominance, ai: true });
+  }
+  const ai = out.length >= 3;
+  // 2. Without enough appraisals, fall back to tone words, clearly marked as estimates.
+  if (!ai) {
+    out.length = 0;
+    for (const e of fm.evidence) {
+      const y = when(e.sourceUrl); if (!Number.isFinite(y)) continue;
+      const text = e.rawExcerpt.replace(/\s+/g, " ").trim(); if (text.length < 20 || seen.has(text)) continue;
+      const hits = TONES.map((t, c) => ({ c, n: (text.match(new RegExp(t.re.source, "gi")) ?? []).length })).filter(h => h.n > 0).sort((a, b) => b.n - a.n);
+      if (!hits.length) continue; seen.add(text);
+      const c = hits[0].c, id = TONES[c].id, vad = KEYWORD_VAD[id];
+      out.push({ y, c, i: Math.min(1, 0.45 + hits[0].n * 0.15 + (e.confidence ?? 0.5) * 0.2), t: quote(text, 180), s: (e.sourceName + " · " + Math.floor(y)).toUpperCase(),
+        why: "Tone words in this quote suggest " + TONE_NAME[id] + ". Estimated from words only; run Rebuild analysis for a cited appraisal.", use: TONE_USE[id] ?? "", v: vad[0], a: vad[1], d: vad[2], ai: false });
+    }
   }
   if (out.length < 3) return null;
   out.sort((a, b) => a.y - b.y);
@@ -145,7 +189,7 @@ export function godsEyeTide(mp: Mindprint, now = new Date()): TideLive | null {
   const recent = q.filter(x => x.y >= y1 - 3);
   const share = (ids: string[]) => recent.filter(x => ids.includes(TONES[x.c].id)).length;
   const verdict = (ids: string[], good: boolean) => { const n = share(ids), names = ids.map(i => TONE_NAME[i]).join(" and "); return n ? (good ? "Rides " : "Hits ") + names + ": " + n + " of their " + recent.length + " recent dated quotes carry it." : "Few recent quotes carry " + names + ". No clear wave here."; };
-  return { y0, y1, q, th: [
+  return { y0, y1, basis: ai ? "appraisal" : "keywords", q, th: [
     { label: "A result with a number", w: { pride: 1, drive: 1 }, p: share(["pride", "drive"]) ? "LIKELY TO LAND" : "NO CLEAR WAVE", verdict: verdict(["pride", "drive"], true) },
     { label: "A big change all at once", w: { caution: -1, frus: -1 }, p: share(["caution", "frus"]) ? "LIKELY TO FAIL" : "NO CLEAR WAVE", verdict: verdict(["caution", "frus"], false) },
     { label: "An in-person start", w: { warm: 1, caution: 1 }, p: share(["warm"]) ? "LIKELY TO LAND" : "NO CLEAR WAVE", verdict: verdict(["warm", "caution"], true) },
