@@ -6,7 +6,7 @@
  */
 import type { Mindprint } from "./types";
 import { buildIntelligenceScene, type SceneRecord } from "./intelligence-view";
-import { zonesFor, zonePoint, zone } from "./brain-zones";
+import { zonesFor, zone } from "./brain-zones";
 import { factsOnlyMindprint } from "./facts-only";
 import { personDataBrokerUrl } from "./identity-resolution";
 
@@ -29,27 +29,41 @@ const GROUP: Record<string, GevNode["g"]> = {
   affiliations: "limbic", business: "limbic", sources: "senses", review: "autopilot",
 };
 const PREFIX: Record<GevNode["g"], string> = { cortex: "TH", limbic: "LM", memory: "MM", autopilot: "HYP", senses: "IN" };
+const hostOf = (u: string) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return "saved record"; } };
+/** Passage records carry keyword titles ("changed · regional"); show their words instead. */
+const label = (r: SceneRecord) => (r.id.startsWith("passage:") || / · /.test(r.title) ? r.detail.replace(/^[“"]|[”"]$/g, "") : r.title);
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
 export function godsEyeBrain(mp: Mindprint, now = new Date()): GevLive {
   const scene = buildIntelligenceScene(mp, []);
   const year = now.getFullYear();
-  const records = scene.records.filter((r) => r.provenance !== "synthetic demo").slice(0, 46);
+  // At most 32 synapses, taken round-robin across record types so one type
+  // cannot crowd the brain; the rest stay in the report views.
+  const pool = scene.records.filter((r) => r.provenance !== "synthetic demo");
+  const byLayer = new Map<string, SceneRecord[]>();
+  for (const r of pool) byLayer.set(r.layer, [...(byLayer.get(r.layer) ?? []), r]);
+  const records: SceneRecord[] = [];
+  for (let i = 0; records.length < Math.min(32, pool.length); i++) for (const list of byLayer.values()) if (list[i] && records.length < 32) records.push(list[i]);
   const perSource = new Map<string, number>();
   for (const r of records) if (r.sourceKey) perSource.set(r.sourceKey, (perSource.get(r.sourceKey) ?? 0) + 1);
   const counts: Record<string, number> = {};
+  const perZone: Record<string, number> = {};
   const nodes: GevNode[] = records.map((r: SceneRecord) => {
     const g = GROUP[r.layer] ?? "cortex";
     const hits = zonesFor(r.layer === "sources" ? "" : r.title + " " + r.detail, r.layer);
     const z = zone(hits[0].id);
-    const pt = zonePoint(hits[0].id, r.id);
+    // Spread each zone's synapses on a golden-angle spiral, alternating
+    // hemispheres, so neighbours never stack on one spot.
+    const k = (perZone[hits[0].id] = (perZone[hits[0].id] ?? -1) + 1);
+    const rad = .11 * Math.sqrt(k), ang = k * 2.39996;
+    const pt = { x: Math.max(-.84, Math.min(.8, z.x + rad * Math.cos(ang))), y: Math.max(-.36, Math.min(.52, z.y + rad * .8 * Math.sin(ang))), z: (k % 2 ? -1 : 1) * Math.sign(z.z || 1) };
     counts[g] = (counts[g] ?? 0) + 1;
     return {
       id: r.id, code: PREFIX[g] + "-" + String(counts[g]).padStart(2, "0"), g,
       p: [pt.x, pt.y, pt.z * .3], surf: true,
-      region: z.area.toUpperCase(), category: z.label.toUpperCase(), tag: clip(r.title, 26).toUpperCase(),
+      region: z.area.toUpperCase(), category: z.label.toUpperCase(), tag: clip(label(r), 26).toUpperCase(),
       cites: r.sourceKey ? perSource.get(r.sourceKey) ?? 1 : 1, year: r.year ?? year, conf: null,
-      title: clip(r.title, 90), quote: r.layer === "sources" ? r.sourceName : "“" + clip(r.detail, 260) + "”",
+      title: clip(label(r), 90), quote: r.layer === "sources" ? r.sourceName : "“" + clip(r.detail, 260) + "”",
       read: z.question + " (Lit by " + hits[0].why + ".)", url: r.url, source: r.sourceName,
     };
   });
@@ -94,7 +108,8 @@ export function godsEyeBrain(mp: Mindprint, now = new Date()): GevLive {
 
 // ---------------------------------------------------------------- Identity lock
 
-export type GevLock = { subjectLine: string; res: [string, string, number][]; found: number; cut: number; blocked: number; lock: string };
+export type GevLockSource = { name: string; host: string; url?: string; status: "LOCKED" | "CUT" | "BLOCKED"; why: string; color: string };
+export type GevLock = { subjectLine: string; res: [string, string, number][]; found: number; cut: number; blocked: number; kept: number; lock: string; sources: GevLockSource[] };
 /** Real counts for the identity-lock screen: saved captures, the pages the
  * identity check dropped as namesakes, broker pages blocked, and what locked. */
 export function godsEyeLock(mp: Mindprint): GevLock {
@@ -105,13 +120,31 @@ export function godsEyeLock(mp: Mindprint): GevLock {
   const ok = (v?: string) => !!v && !/not provided|unknown/i.test(v);
   const nodes = buildIntelligenceScene(mp, []).records.length;
   const subjectLine = [mp.subject.name, mp.subject.role, mp.subject.company].filter(ok).join(" · ").toUpperCase();
+  const keptIds = new Set(kept.map((s) => s.id));
+  const low = (v: string) => v.toLowerCase();
+  const name = mp.subject.name.trim(), last = name.split(/\s+/).pop() ?? "";
+  const sources: GevLockSource[] = all.map((s): GevLockSource => {
+    const text = low(s.text ?? "");
+    const host = s.url ? hostOf(s.url) : "pasted text";
+    if (s.url && personDataBrokerUrl(s.url)) return { name: s.name, host, url: s.url, status: "BLOCKED", why: "contact-data broker, never evidence", color: "#ff453a" };
+    if (!keptIds.has(s.id)) return { name: s.name, host, url: s.url, status: "CUT", why: text.includes(low(last)) ? "names someone with this name, not tied to this identity" : "does not name this person", color: "#ffb300" };
+    const anchors = [
+      /linkedin_manual|linkedin_connector|profile_export/.test(s.type) || /linkedin\.com\/in\//i.test(s.url ?? "") ? "exact profile" : "",
+      ok(mp.subject.company) && text.includes(low(mp.subject.company)) ? "names the employer" : "",
+      ok(mp.subject.role) && text.includes(low(mp.subject.role)) ? "names the title" : "",
+      s.observationType === "user_provided" ? "you added it" : "",
+    ].filter(Boolean);
+    return { name: s.name, host, url: s.url, status: "LOCKED", why: anchors.length ? anchors.join(" · ") : "identity-bound by attribution", color: "#4be3a0" };
+  }).sort((a, b) => ["LOCKED", "CUT", "BLOCKED"].indexOf(a.status) - ["LOCKED", "CUT", "BLOCKED"].indexOf(b.status));
+  const confirms = (v: string) => kept.filter((s) => ok(v) && low(s.text ?? "").includes(low(v))).length;
   return {
-    subjectLine, found: all.length, cut, blocked,
+    subjectLine, found: all.length, cut, blocked, kept: kept.length, sources,
     lock: all.length ? (kept.length / all.length).toFixed(3) : "0.000",
     res: [
       ["Saved captures", String(all.length), 1],
-      ["Employer", ok(mp.subject.company) ? mp.subject.company + " ✓" : "Not confirmed", 4],
-      ["Title", ok(mp.subject.role) ? mp.subject.role + " ✓" : "Not confirmed", 4],
+      ["Employer", ok(mp.subject.company) ? mp.subject.company + (confirms(mp.subject.company) ? " ✓ " + confirms(mp.subject.company) + " src" : " (unconfirmed)") : "Not confirmed", 4],
+      ["Title", ok(mp.subject.role) ? mp.subject.role + (confirms(mp.subject.role) ? " ✓ " + confirms(mp.subject.role) + " src" : " (unconfirmed)") : "Not confirmed", 4],
+      ["Exact profile", ok(mp.subject.linkedinUrl) ? (kept.some((s) => /linkedin_manual|linkedin_connector|profile_export/.test(s.type)) ? "saved ✓" : "URL only") : "none", 4],
       ["Namesakes / unbound", cut + " cut", 3],
       ["Broker pages", blocked + " blocked", 3],
       ["Synapses wired", String(nodes), 6],
@@ -120,9 +153,8 @@ export function godsEyeLock(mp: Mindprint): GevLock {
 }
 
 // ---------------------------------------------------------------- Rehearsal
-const hostOf = (u: string) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return "saved record"; } };
 type CkOpt = { id: string; short: string; full: string; d: [number, number]; r: "g" | "a" | "r"; says: string; cite: string; fix?: string; ask?: [string, string]; bring?: string };
-export type GevRehearsal = { seg: { k: string; opts: CkOpt[] }[]; draft: Record<string, string>; subjectLine: string; briefName: string; hypotheses: number };
+export type GevRehearsal = { seg: { k: string; opts: CkOpt[] }[]; draft: Record<string, string>; subjectLine: string; briefName: string; hypotheses: number; basis: string };
 const SEGMENTS: [string, RegExp][] = [
   ["OPEN", /communic|language|attention|style/i],
   ["PROBLEM", /priorit|motiv|drive|pressure|goal|value/i],
@@ -135,7 +167,7 @@ const SEGMENTS: [string, RegExp][] = [
  * generic version with no cited support (amber). Directional, not a forecast. */
 export function godsEyeRehearsal(mp: Mindprint): GevRehearsal | null {
   const inf = factsOnlyMindprint(mp).dossier?.inferences ?? [];
-  if (inf.length < 2) return null;
+  if (inf.length < 2) return recordRehearsal(mp);
   // Category matches first, then any unused hypothesis fills an empty segment.
   const used = new Set<number>();
   const take = (j: number) => { used.add(j); return { f: inf[j], n: j + 1 }; };
@@ -159,7 +191,39 @@ export function godsEyeRehearsal(mp: Mindprint): GevRehearsal | null {
   });
   const ok = (v?: string) => !!v && !/not provided|unknown/i.test(v);
   return {
-    seg, draft: Object.fromEntries(seg.map((s) => [s.k, s.opts[0].id])), hypotheses: inf.length,
+    seg, draft: Object.fromEntries(seg.map((s) => [s.k, s.opts[0].id])), hypotheses: inf.length, basis: inf.length + " CITED HYPOTHESES",
+    subjectLine: [mp.subject.name, mp.subject.role].filter(ok).join(" · ").toUpperCase(),
+    briefName: [mp.subject.name, mp.subject.role].filter(ok).join(", "),
+  };
+}
+
+/** Without cited hypotheses the rehearsal still works from the saved records:
+ * each part offers a point taken from their own record (smaller, record-backed
+ * lift) against a generic version. Run Rebuild analysis for hypotheses. */
+const RECORD_SEGMENTS: [string, string[]][] = [
+  ["OPEN", ["communication", "sources"]], ["PROBLEM", ["decisions", "business"]], ["OFFER", ["decisions", "work"]],
+  ["PROOF", ["work", "history"]], ["ASK", ["affiliations", "business", "history"]],
+];
+function recordRehearsal(mp: Mindprint): GevRehearsal | null {
+  const recs = buildIntelligenceScene(mp, []).records.filter((r) => r.provenance !== "synthetic demo" && r.layer !== "sources" && r.detail.length > 20);
+  if (!recs.length) return null;
+  const used = new Set<string>();
+  const ok = (v?: string) => !!v && !/not provided|unknown/i.test(v);
+  const seg = RECORD_SEGMENTS.map(([k, layers]) => {
+    const r = recs.find((x) => !used.has(x.id) && layers.includes(x.layer)) ?? recs.find((x) => !used.has(x.id));
+    const gen: CkOpt = { id: k[0].toLowerCase() + "0", short: "Generic version", full: "Standard " + k.toLowerCase() + " with no link to their record", d: [-1, -3], r: "a", says: "Nothing in their record supports this.", cite: "No citation", fix: r ? "Tie it to their record: " + clip(label(r), 60) : "Add a source first." };
+    if (!r) return { k, opts: [gen] };
+    used.add(r.id);
+    const opt: CkOpt = {
+      id: k[0].toLowerCase() + "1", short: clip(label(r), 24), full: "Reference their record: " + clip(r.detail, 110), d: [3, 4], r: "g",
+      says: "“" + clip(r.detail, 110) + "”", cite: "Record · " + clip(r.sourceName, 24),
+      ask: ["Where did you see that?", "Name the source: " + clip(r.sourceName, 60) + (r.dateLabel?.startsWith("Recorded period: ") ? " (" + r.dateLabel.slice(17) + ")" : "")],
+      ...(r.url ? { bring: "The source: " + hostOf(r.url) } : {}),
+    };
+    return { k, opts: [gen, opt] };
+  });
+  return {
+    seg, draft: Object.fromEntries(seg.map((x) => [x.k, x.opts[0].id])), hypotheses: 0, basis: used.size + " SAVED RECORDS (NO HYPOTHESES YET)",
     subjectLine: [mp.subject.name, mp.subject.role].filter(ok).join(" · ").toUpperCase(),
     briefName: [mp.subject.name, mp.subject.role].filter(ok).join(", "),
   };

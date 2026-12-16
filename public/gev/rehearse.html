@@ -32,7 +32,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 
 <aside style="position:absolute;left:16px;top:70px;bottom:16px;width:372px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.88);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
 <div>
-<sc-if value="!HAS_REHEARSAL" hint-placeholder-val="true">
+<sc-if value="{{!live.rehearsal}}" hint-placeholder-val="{{ false }}">
 <div style="position:absolute;left:16px;top:70px;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;background:rgba(2,4,7,.9);border:1px solid #36dcff">
 <div style="font-size:10px;letter-spacing:.2em;color:#ffb300;margin-bottom:12px">NO REHEARSAL DATA</div>
 <div style="font-family:Inter,sans-serif;font-size:13px;color:#d6f0ee;line-height:1.6;text-align:center;max-width:500px">Run Auto Research first to build cited hypotheses. The rehearsal reads your saved sources and shows how each talk-track option is predicted to land.</div>
@@ -242,7 +242,7 @@ if (cam(ckX(z + 26), ckY(plan, z + 26), z + 26)) { var fcol = segCol(z + 26); ct
 // callsign
 txt('REHEARSAL 0412', LP + 16, 96, 22, hot, 'left', 600, 2);
 txt((window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.subjectLine) || 'SUBJECT', LP + 16, 116, 10, dim);
-txt(ov > 0.5 ? 'FLIGHT PLAN · PREDICTED FROM ' + (window.__MP_LIVE.rehearsal ? window.__MP_LIVE.rehearsal.hypotheses : 11) + ' CITED HYPOTHESES' : (curSeg >= 0 ? 'SEGMENT 0' + (curSeg + 1) + ' / 05 · ' + CK_SEG[curSeg].k : 'TAKEOFF'), LP + 16, 134, 10, ink);
+txt(ov > 0.5 ? 'FLIGHT PLAN · FROM ' + (window.__MP_LIVE.rehearsal ? window.__MP_LIVE.rehearsal.basis : '11 HYPOTHESES') : (curSeg >= 0 ? 'SEGMENT 0' + (curSeg + 1) + ' / 05 · ' + CK_SEG[curSeg].k : 'TAKEOFF'), LP + 16, 134, 10, ink);
 txt(st.speed + '× ' + (st.outcome ? 'DONE' : (st.running ? 'LIVE' : (this.s > 0 ? 'PAUSED' : 'PLAN'))), W - RP - 70, 96, 18, '#36dcff', 'right', 600, 2);
 // conviction altimeter tape
 var TX = W - RP - 54, TY0 = 160, TY1 = Hh - 190, tyOf = function (c) { return TY1 - (TY1 - TY0) * c / 100; };
