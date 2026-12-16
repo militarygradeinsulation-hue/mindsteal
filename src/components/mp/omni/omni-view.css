@@ -117,9 +117,12 @@
 .omni-grid > .ov-tile { min-height: 340px; container-type: inline-size; }
 .omni-grid > .omni-brain { min-height: 440px; }
 .ov-tile-num { font-size: 22px; margin-top: 2px; }
+/* Tablet (640-1023px): 2 columns, Brain full width on top, then the eight tiles in pairs. No empty cells. */
 @media (min-width: 640px) {
-  .omni-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .omni-grid > .omni-brain { grid-column: 1 / -1; }
+  .omni-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "brain brain" "lock lab" "print voice" "arc tide" "rehearse mirror"; }
+  .omni-lock { grid-area: lock; } .omni-brain { grid-area: brain; } .omni-lab { grid-area: lab; }
+  .omni-print { grid-area: print; } .omni-voice { grid-area: voice; } .omni-arc { grid-area: arc; }
+  .omni-tide { grid-area: tide; } .omni-rehearse { grid-area: rehearse; } .omni-mirror { grid-area: mirror; }
 }
 @media (min-width: 1024px) {
   .omni-grid {
@@ -128,10 +131,7 @@
     grid-auto-rows: auto;
     grid-template-areas: "lock brain brain lab" "print brain brain voice" "arc tide rehearse mirror";
   }
-  .omni-grid > .ov-tile, .omni-grid > .omni-brain { min-height: 0; grid-column: auto; }
-  .omni-lock { grid-area: lock; } .omni-brain { grid-area: brain; } .omni-lab { grid-area: lab; }
-  .omni-print { grid-area: print; } .omni-voice { grid-area: voice; } .omni-arc { grid-area: arc; }
-  .omni-tide { grid-area: tide; } .omni-rehearse { grid-area: rehearse; } .omni-mirror { grid-area: mirror; }
+  .omni-grid > .ov-tile, .omni-grid > .omni-brain { min-height: 0; }
   .ov-tile-num { font-size: clamp(18px, 1.55vw, 26px); }
   .omni-brain .ov-tile-num { font-size: clamp(22px, 2.1vw, 34px); }
 }
