@@ -46,7 +46,7 @@ const cloudListeners=new Set<()=>void>();
 const subscribeCloud=(fn:()=>void)=>{cloudListeners.add(fn);return()=>{cloudListeners.delete(fn);};};
 function setCloudStatus(phase:CloudSyncStatus["phase"],reason?:VaultFailure,version?:string|null){cloudStatus={phase,reason,lastConfirmedAt:version??cloudStatus.lastConfirmedAt};cloudListeners.forEach(fn=>fn());}
 export function useCloudSyncStatus(){return useSyncExternalStore(subscribeCloud,()=>cloudStatus,()=>initialCloudStatus);}
-export function retryCloudSave(){hydrateStore();retryCount=0;retryScheduled=false;if(synced&&cloudStatus.reason!=="conflict"&&cloudStatus.reason!=="session")scheduleSave(0);else void syncFromCloud();}
+export function retryCloudSave(){hydrateStore();retryCount=0;retryScheduled=false;retryScheduled=false;if(synced&&cloudStatus.reason!=="conflict"&&cloudStatus.reason!=="session")scheduleSave(0);else void syncFromCloud();}
 export function cloudFailureLabel(reason?:VaultFailure){switch(reason){case "session":return "Access-code session not confirmed";case "conflict":return "Another device changed the same record";case "size":return "Vault exceeds the save limit";case "invalid":return "Cloud rejected the data format";case "configuration":return "Cloud server configuration unavailable";case "database-read":return "Cloud database read failed";case "database-write":return "Cloud database write failed";case "transport":return "Connection to the cloud server interrupted";default:return "Cloud connection unavailable";}}
 const saveWarning = (message: string, retry = false) => toast.error(message, {
   id: "mindprint-save-warning",
@@ -119,6 +119,7 @@ function scheduleSave(delay = 1200) {
   }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
+    retryScheduled = false;
     if (saving) { pendingSave = true; return; }
     saving = true;
     const owner = activeOwner;
@@ -150,8 +151,9 @@ function scheduleSave(delay = 1200) {
       saving = false;
       if (pendingSave) { pendingSave = false; scheduleSave(); }
       else if (retryDelay !== undefined && owner === activeOwner) {
-        retryScheduled = true;
+        // Schedule first: scheduleSave ignores calls while a retry is pending.
         scheduleSave(retryDelay);
+        retryScheduled = true;
       }
     }
   }, delay);

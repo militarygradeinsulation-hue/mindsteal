@@ -28,12 +28,35 @@ export async function readOwnerVault(user:string):Promise<VaultReadResult>{
 /** Existing single-row vault remains canonical. The authenticated caller, not
  * payload identity, selects the row. The conditional write preserves server-side
  * report view events and prevents racing app/server writes. */
+/** Deltas the database can apply on its own: list edits outside the two lists the
+ * server rewrites (report-view counts on shares, private trail notes) and plain
+ * value fields. Anything else takes the full in-app merge below. */
+const SERVER_MERGED=new Set(["shares","trailNotes"]),LIST_FIELDS=new Set(["mindprints","reports","notes","comments","audit","queue","lenses","playbooks","integrations","reminders","memories","councilMemories","relationships","companyWorkspaces","linkedinDrafts","shares","trailNotes"]);
+export function dbAppliesDelta(delta:{fields:{key:string}[];lists:{key:string}[]}){
+  return delta.lists.every(l=>!SERVER_MERGED.has(l.key))&&delta.fields.every(f=>!LIST_FIELDS.has(f.key));
+}
 export async function writeOwnerVault(user:string,payload:VaultPayload,mode:"snapshot"|"delta",expectedVersion?:string|null):Promise<VaultWriteResult>{
   if(payload.owner!==undefined&&payload.owner!==user)return fail("session");
   let decoded:object;
   try{decoded=await decodeVault(payload);}catch{return fail("invalid");}
   try{
     const db=await admin();
+    // Record-level edits are applied inside Postgres: the app server never loads
+    // and re-uploads the whole vault, which ran it out of memory on large vaults.
+    if(mode==="delta"){
+      let delta;
+      try{delta=validateVaultDelta(decoded);}catch{return fail("invalid");}
+      if(dbAppliesDelta(delta)){
+        const {data,error}=await db.rpc("mindprint_apply_vault_delta" as never,{p_id:user,p_delta:delta,p_max:MAX_VAULT_BYTES} as never);
+        const code=(error as {code?:string}|null)?.code;
+        // Function not installed yet (migration pending): use the in-app merge below.
+        if(error&&code!=="PGRST202"&&code!=="42883")return fail("database-write",code);
+        const r=error?null:data as unknown as {ok?:boolean;reason?:string;version?:string}|null;
+        if(r?.ok)return {ok:true,version:r.version??null};
+        if(r?.reason==="conflict"||r?.reason==="size")return fail(r.reason);
+        if(r&&r.reason!=="missing")return fail("database-write");
+      }
+    }
     for(let attempt=0;attempt<2;attempt++){
       const {data:remote,error:readError}=await db.from("mindprint_vault").select("state,updated_at").eq("id",user).maybeSingle();
       if(readError)return fail("database-read",readError.code);
