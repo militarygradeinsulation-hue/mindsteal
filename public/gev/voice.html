@@ -78,7 +78,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4">THEIR INTEREST AT THE END</span><span style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea">{{endLine}}</span></div>
 </div>
 </aside>
-<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOTHING TO TEST AGAINST YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">Voice needs cited hypotheses or logged results. Use Rebuild analysis on the Omni View bar, or log what happened in Meeting Prep.</div></div></div></sc-if>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOTHING TO TEST AGAINST YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">Voice needs cited hypotheses or logged results. Use Rebuild analysis on the Omni View bar, or log what happened in Meeting Prep.</div><button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button></div></div></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
@@ -263,6 +263,8 @@ var sharp = st.ch.filter(function (x) { return x === 1; }).length, end = curve[c
 var seen = {}, regions = []; (o.r || []).forEach(function (r) { if (seen[r[0]]) return; seen[r[0]] = 1; regions.push({ name: VC_REG[r[0]].n, sign: r[1] > 0 ? '+' : '−', col: r[1] > 0 ? '#4be3a0' : '#ff8a80' }); });
 return {
  noData: noData,
+ rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  sharpCount: sharp + ' OF ' + VC_L.length + ' SHARPENED',
  lines: VC_L.map(function (x, i) { var on = !custom && i === st.step, oo = x.o[st.ch[i]]; return { n: '0' + (i + 1), k: x.k, say: oo.say, delta: fmt(oo.d), dcol: oo.d > 0 ? '#4be3a0' : '#ff8a80', pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.15)', bg: on ? 'rgba(255,179,0,.06)' : 'transparent', go: function () { self.setState({ step: i, playing: false, custom: null }); } }; }),
  playText: st.playing ? 'PAUSE' : 'PLAY THE PITCH',

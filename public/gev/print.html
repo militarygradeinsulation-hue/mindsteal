@@ -58,7 +58,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4">PREDICTIONS THAT HELD</span><span style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea">{{calibLine}}</span></div>
 </div>
 </aside>
-<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH CITED LANGUAGE YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The fingerprint needs cited records of how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Print again.</div></div></div></sc-if>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH CITED LANGUAGE YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The fingerprint needs cited records of how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Print again.</div><button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button></div></div></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
@@ -213,6 +213,8 @@ if (st.mn >= 0 && this.mins[st.mn] && this.mins[st.mn].d === st.dim) { var j = t
 var conf = PR_LIVE ? PR_LIVE.calib.conf : 4, total = PR_LIVE ? PR_LIVE.calib.total : 5;
 return {
  noData: noData,
+ rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  dims: PR_DIMS.map(function (d, i) { var on = i === st.dim, left = d.v < 50; return { l: d.l, r: d.r, word: word(d), pos: d.v + '%', col: on ? '#ffb300' : '#36dcff', lc: left ? '#e8fbff' : '#7fc9db', rc: left ? '#7fc9db' : '#e8fbff', wc: on ? '#ffb300' : '#9cc4d4', pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.15)', bg: on ? 'rgba(255,179,0,.07)' : 'transparent', pick: function () { self.setState({ dim: i, mn: -1 }); } }; }),
  f: { kicker: (st.mn >= 0 ? 'MINUTIA M-' + (st.mn < 9 ? '0' : '') + (st.mn + 1) + ' · ' : '') + D.l + ' / ' + D.r, count: D.q.length + ' QUOTES', title: D.title, quotes: qs, say: D.say, avoid: D.avoid },
  trust: PR_TRUST.map(function (t) { return { k: t[0], v: t[1], w: t[1] + '%', col: t[1] >= 70 ? '#4be3a0' : (t[1] >= 40 ? '#36dcff' : '#ff8a80') }; }),

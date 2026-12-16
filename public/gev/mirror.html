@@ -58,7 +58,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <div style="font-family:Inter,sans-serif;font-size:11.5px;color:#cfe3ea;line-height:1.4;margin-top:4px">Each draft you reshape is saved to this person's learning loop. Test single lines in Voice, and log how the sent message went in Message Lab.</div>
 </div>
 </aside>
-<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH CITED LANGUAGE YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">Mirror compares your draft to how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Mirror again.</div></div></div></sc-if>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH CITED LANGUAGE YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">Mirror compares your draft to how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Mirror again.</div><button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button></div></div></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
@@ -191,6 +191,8 @@ var nClash = gaps.filter(function (g) { return g >= 18; }).length;
 var lean = function (v, d) { return v < 40 ? d.l.toLowerCase() : (v > 60 ? d.r.toLowerCase() : 'in between'); };
 return {
  noData: noData,
+ rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  read: function () { var t = (self.draft || '').trim(); if (t) self.setState({ base: mrRead(t), coach: false, custom: t !== MR_DRAFT }); },
  match: match, matchCol: match >= 75 ? '#4be3a0' : (match >= 55 ? '#ffb300' : '#ff6b5e'), matchWord: match >= 75 ? 'IN SYNC' : (match >= 55 ? 'PARTLY IN SYNC' : 'OUT OF SYNC'), clashes: nClash + ' CLASHES',
  coach: function () { if (!st.coach && MR_LIVE && window.__mpLog && (self.draft || '').trim()) window.__mpLog({ action: 'tried', tool: 'mirror', text: self.draft.trim() }); self.setState({ coach: !st.coach }); }, coachOn: st.coach, coachPressed: st.coach ? 'true' : 'false', coachBg: st.coach ? 'rgba(75,227,160,.16)' : 'transparent', coachText: st.coach ? 'SHOW MY DRAFT AGAIN' : 'RESHAPE IT TO THEIR PRINT',

@@ -39,6 +39,17 @@ function GodsEyePage() {
   const frame = useRef<HTMLIFrameElement>(null);
   const rebuild = useRebuildAnalysis();
   const [rebuilding, setRebuilding] = useState(false);
+  const rebuildingRef = useRef(false);
+  const runRebuild = async () => {
+    if (rebuildingRef.current) return;
+    rebuildingRef.current = true; setRebuilding(true);
+    const ok = await rebuild(id);
+    rebuildingRef.current = false; setRebuilding(false);
+    if (ok) setRev(r => r + 1);
+    toast[ok ? "success" : "error"](ok ? "Analysis rebuilt. Omni View now uses the new cited hypotheses and tone reads." : "Rebuild did not finish. Try again from the Mindprint page.");
+  };
+  const runRebuildRef = useRef(runRebuild);
+  runRebuildRef.current = runRebuild;
   const live = useMemo(() => {
     if (!mp) return null;
     const model = buildModel(mp);
@@ -54,6 +65,7 @@ function GodsEyePage() {
       const d = e.data as Record<string, unknown> | null;
       if (!d || d.type !== "mp-gev-log") return;
       const keys = Array.isArray(d.keys) ? d.keys.filter((k): k is string => typeof k === "string" && k.length < 40).slice(0, 6) : [];
+      if (d.action === "rebuild") { void runRebuildRef.current(); return; }
       if (d.action === "outcome" && typeof d.key === "string") {
         const key = d.key, f = inferenceByKey(mp, key);
         if (!f) return;
@@ -90,10 +102,11 @@ function GodsEyePage() {
       </nav>
       <span className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber">{records} records · {live.sources} sources · {live.rehearsal?.hypotheses ?? 0} cited hypotheses · {(mp.interactions ?? []).length} in learning loop
         {(live.rehearsal?.hypotheses ?? 0) < 2 && <button type="button" disabled={rebuilding} className="min-h-8 rounded-sm border border-amber/60 px-2 text-amber disabled:opacity-50"
-          onClick={async () => { setRebuilding(true); const ok = await rebuild(id); setRebuilding(false); if (ok) setRev(r => r + 1); toast[ok ? "success" : "error"](ok ? "Analysis rebuilt. Omni View now uses the new cited hypotheses." : "Rebuild did not finish. Try again from the Mindprint page."); }}>
+          onClick={() => void runRebuild()}>
           {rebuilding ? "Rebuilding…" : "Rebuild analysis for hypotheses"}</button>}
       </span>
     </div>
+    {screen !== "brain" && <p className="px-4 py-1.5 text-[11px] text-fg-muted sm:hidden">Turn your phone sideways for a bigger view. Each screen shrinks to fit.</p>}
     {records > 0
       ? <iframe ref={frame} key={id + screen + rev} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 6.5rem)" }} />
       : <p className="p-8 text-sm text-fg-muted">No source-traceable records yet. Run Auto Research or add a source, then open Omni View again.</p>}
