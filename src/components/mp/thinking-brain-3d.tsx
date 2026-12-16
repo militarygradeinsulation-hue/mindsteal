@@ -19,9 +19,9 @@ import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
 import { buildThinkingGraph } from "@/lib/mindprint/thinking-graph";
 import { brainShell, snapToBrain } from "@/lib/mindprint/mockup-spatial-geometry";
-import { zonesFor, zone, type ZoneId } from "@/lib/mindprint/brain-zones";
+import { zonesFor, zone } from "@/lib/mindprint/brain-zones";
 import { Panel } from "@/components/mp/kit";
-import { Copy, Play, Pause, RefreshCw, Brain, X, Plus } from "lucide-react";
+import { Copy, Play, Pause, RefreshCw, Brain, X, Plus, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const CATS: Record<string, string> = {
@@ -33,14 +33,6 @@ const CATS: Record<string, string> = {
   hypotheses: "Deeper hypotheses",
   situations: "Work events",
   professional: "Professional facts",
-};
-
-const ZONE_COLORS: Record<ZoneId, string> = {
-  cortex: "#36dcff",
-  limbic: "#ffb300",
-  memory: "#b9a2ff",
-  autopilot: "#4be3a0",
-  senses: "#e8fbff",
 };
 
 type EvidenceCard = { quote: string; source: string; url?: string };
@@ -135,6 +127,7 @@ export function ThinkingBrain3D({ mp, model }: ThinkingBrain3DProps) {
     r: "g" as "g" | "a" | "r",
     says: "",
     cite: "",
+    d: "",
   });
   const [copied, setCopied] = useState(false);
   const [running, setRunning] = useState(false);
@@ -175,7 +168,7 @@ export function ThinkingBrain3D({ mp, model }: ThinkingBrain3DProps) {
 
   const handleCancelAdd = () => {
     setEditMode(false);
-    setNewOpt({ label: "", full: "", category: "thinking", region: "cortex", r: "g", says: "", cite: "" });
+    setNewOpt({ label: "", full: "", category: "thinking", region: "cortex", r: "g", says: "", cite: "", d: "" });
   };
 
   const handleNewOptChange = (field: string, value: string) => {
@@ -183,13 +176,12 @@ export function ThinkingBrain3D({ mp, model }: ThinkingBrain3DProps) {
   };
 
   const handleSaveAdd = () => {
-    const { newOpt } = { newOpt };
     if (!newOpt.label.trim()) return;
     const id = "custom:" + Date.now();
     setChoice((prev) => ({ ...prev, [id]: newOpt.r }));
     setFocusId(id);
     setEditMode(false);
-    setNewOpt({ label: "", full: "", category: "thinking", region: "cortex", r: "g", says: "", cite: "" });
+    setNewOpt({ label: "", full: "", category: "thinking", region: "cortex", r: "g", says: "", cite: "", d: "" });
   };
 
   const handleRemoveOption = (id: string) => {

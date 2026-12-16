@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: learning loop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="loop" tabindex="0" role="img" aria-label="How every MindPrint tool and every Omni View screen share one learning memory per profile. App tools on the left, Omni View screens on the right, the profile's memory in the middle with four layers: evidence, hypotheses, outcomes and the interaction log. Amber pulses are writes into memory, blue pulses are reads out of it. Click any node to see what it reads and writes, or play one interaction to watch a single logged outcome update every screen." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff;white-space:nowrap">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span></div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">LEARNING LOOP · ONE MEMORY PER PROFILE, SHARED BY EVERY TOOL AND SCREEN</div>
+<button onClick="{{play}}" style="min-height:40px;padding:0 16px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">{{playText}}</button>
+</header>
+
+<section style="position:absolute;left:16px;right:16px;bottom:16px;height:150px;box-sizing:border-box;padding:14px 18px;background:rgba(2,4,7,.9);border:1px solid rgba(0,255,255,.15);display:grid;grid-template-columns:260px 1fr 1fr 1fr;gap:20px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="font-size:10px;letter-spacing:.2em;color:{{n.col}}">{{n.kind}}</div>
+<div style="font-size:20px;font-weight:600;color:#e8fbff">{{n.name}}</div>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#9cc4d4;line-height:1.4">{{n.job}}</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:10px;letter-spacing:.2em;color:#36dcff">READS FROM MEMORY</div><div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.45">{{n.reads}}</div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:10px;letter-spacing:.2em;color:#ffb300">WRITES TO MEMORY</div><div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.45">{{n.writes}}</div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:10px;letter-spacing:.2em;color:#4be3a0">{{n.stepHead}}</div><div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.45">{{n.learn}}</div></div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var LP_LAYERS = [
+ { id: 'ev', n: 'EVIDENCE', d: 'Sources and quotes, each cited', col: '#b9a2ff' },
+ { id: 'hy', n: 'HYPOTHESES', d: 'Cited guesses with a live score', col: '#36dcff' },
+ { id: 'out', n: 'OUTCOMES', d: 'What really happened', col: '#4be3a0' },
+ { id: 'log', n: 'INTERACTION LOG', d: 'What you tried, where', col: '#ffb300' }
+];
+var LP_TOOLS = [
+ { n: 'New Scan', r: [], w: ['ev'], job: 'Finds public sources about the person.', reads: 'Nothing. It starts the profile.', writes: 'Sources and quotes that pass the identity lock.', learn: 'More evidence raises or lowers every hypothesis that cites it.' },
+ { n: 'Evidence', r: ['ev'], w: ['ev'], job: 'Review and add sources by hand.', reads: 'Every saved source.', writes: 'Sources you keep, cut or add.', learn: 'A cut source drops out of every screen at once.' },
+ { n: 'Intelligence Council', r: ['ev', 'hy', 'log'], w: ['log'], job: 'Ask the brain questions about the person.', reads: 'Evidence, live hypothesis scores, and what was already tried.', writes: 'Questions asked and answers you adopted.', learn: 'Stops suggesting moves the log shows failed.' },
+ { n: 'Meeting Prep', r: ['hy', 'out'], w: ['out', 'log'], job: 'Brief before a meeting, log after it.', reads: 'Top hypotheses and tests to run.', writes: 'What she said and which guesses held.', learn: 'Each logged result re-scores the hypothesis it tested.' },
+ { n: 'Message Lab', r: ['hy', 'log'], w: ['log'], job: 'Draft messages to the person.', reads: 'Hypotheses on her language and your print.', writes: 'Drafts and the lines you sent.', learn: 'Sent lines get linked to her reply in the log.' },
+ { n: 'Reply in My Voice', r: ['log', 'hy'], w: ['out', 'log'], job: 'Answer her replies in your voice.', reads: 'The thread so far and her hypotheses.', writes: 'Her reply and your answer as an outcome.', learn: 'A fast yes or a no on a line scores that line.' },
+ { n: 'Simulator', r: ['hy'], w: ['log'], job: 'Run what-if scenarios.', reads: 'Hypotheses and their scores.', writes: 'Scenarios you ran and picked.', learn: 'Picked scenarios become tests in Meeting Prep.' },
+ { n: 'Campaign Studio', r: ['hy', 'ev'], w: ['log'], job: 'Plan outreach over time.', reads: 'Tone forecast from Tide and her drivers.', writes: 'What was sent and when.', learn: 'Opens and replies by timing tune the forecast window.' },
+ { n: 'Relationship Map', r: ['ev'], w: ['ev'], job: 'Who she is connected to in public.', reads: 'Sources that name people and companies.', writes: 'Links you confirm.', learn: 'Confirmed links add warm paths.' },
+ { n: 'Reports', r: ['ev', 'hy', 'out'], w: [], job: 'Share the findings.', reads: 'Everything, with citations.', writes: 'Nothing. Reports only read.', learn: 'Always shows the latest scores.' }
+];
+var LP_SCREENS = [
+ { n: 'Lock', r: ['ev'], w: ['ev'], job: 'Prove the profile is the right person.', reads: 'Saved sources and identity checks.', writes: 'Kept and cut sources.', learn: 'Only locked sources feed the rest.' },
+ { n: 'Brain', r: ['ev', 'hy'], w: [], job: 'See how the evidence wires together.', reads: 'Evidence and hypotheses.', writes: 'Nothing.', learn: 'Synapses brighten as their hypothesis scores rise.' },
+ { n: 'Rehearse', r: ['hy', 'log'], w: ['log'], job: 'Test the talk track before the meeting.', reads: 'Hypotheses and lines already tried.', writes: 'The talk track you pick.', learn: 'The picked track becomes the Meeting Prep brief.' },
+ { n: 'Arc', r: ['ev'], w: [], job: 'See how her thinking formed over time.', reads: 'Dated evidence.', writes: 'Nothing.', learn: 'New dated quotes extend the spiral.' },
+ { n: 'Print', r: ['ev', 'out'], w: [], job: 'Her communication traits in one view.', reads: 'Evidence and outcome history.', writes: 'Nothing.', learn: 'Outcomes sharpen which traits really matter.' },
+ { n: 'Lab', r: ['hy', 'out'], w: ['out'], job: 'Test and score each hypothesis.', reads: 'Hypotheses and their tests.', writes: 'Held or missed for each guess.', learn: 'Feeds the calibration across all profiles.' },
+ { n: 'Voice', r: ['hy', 'log'], w: ['log'], job: 'Hear any line from inside her head.', reads: 'Hypotheses mapped to brain regions.', writes: 'Lines you tested.', learn: 'Regions re-score when Meeting Prep logs her real reaction.' },
+ { n: 'Tide', r: ['ev', 'log'], w: [], job: 'Time your message to her tone.', reads: 'Dated quotes and past send timing.', writes: 'Nothing.', learn: 'Reply timing from Campaign Studio tunes the forecast.' },
+ { n: 'Mirror', r: ['hy', 'log'], w: ['log'], job: 'Reshape your message to her print.', reads: 'Her traits and your sent messages.', writes: 'Rewrites you kept.', learn: 'Kept rewrites that got replies teach which fixes work.' }
+];
+var LP_STORY = [
+ { a: ['T3'], t: 'You log in Meeting Prep: she asked for a rollback plan before she asked about price.' },
+ { a: ['L2'], t: 'The outcome is saved against H-03, "asks for a rollback plan".' },
+ { a: ['L1'], t: 'H-03 re-scores from 74% to 79% with one more confirmed result.' },
+ { a: ['S6', 'S2', 'S5'], t: 'Voice lights the risk region harder. Rehearse moves the rollback line earlier. Lab turns H-03 green.' },
+ { a: ['T2', 'T4', 'T5'], t: 'Council, Message Lab and Reply in My Voice all lead with the way back from now on.' }
+];
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { sel: 'T3', story: -1 };
+this.v = { hover: null, st0: 0 };
+this.hits = [];
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e), h = self.hit(p[0], p[1]); if (h) self.setState({ sel: h, story: -1 }); };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e); self.v.hover = self.hit(p[0], p[1]); self.cv.style.cursor = self.v.hover ? 'pointer' : 'crosshair'; };
+this.onLeave = function () { self.v.hover = null; };
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="loop"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+hit(x, y) { for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i]; if (x > h.x0 && x < h.x1 && y > h.y0 && y < h.y1) return h.id; } return null; }
+node(id) { var k = id[0], i = parseInt(id.slice(1), 10); return k === 'T' ? LP_TOOLS[i] : (k === 'S' ? LP_SCREENS[i] : LP_LAYERS[i]); }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state, self = this;
+if (st.story >= 0 && (now - v.st0) / 1000 > 2.8) { var nx = st.story + 1; v.st0 = now; this.setState({ story: nx >= LP_STORY.length ? -1 : nx, sel: nx >= LP_STORY.length ? st.sel : LP_STORY[nx].a[0] }); }
+var active = st.story >= 0 ? LP_STORY[st.story].a : [st.sel];
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+var CX = 720, CY = 400;
+var bg = g.createRadialGradient(CX, CY, 10, CX, CY, 360); bg.addColorStop(0, 'rgba(54,220,255,.12)'); bg.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+// core rings
+var ringR = [150, 118, 86, 54];
+var layerPos = {};
+LP_LAYERS.forEach(function (L, i) {
+ var r = ringR[i], on = active.indexOf('L' + i) >= 0;
+ g.strokeStyle = L.col; g.globalAlpha = on ? 0.95 : 0.4; g.lineWidth = on ? 2.4 : 1.2; g.beginPath(); g.arc(CX, CY, r + (on ? Math.sin(T * 5) * 2 : 0), 0, 6.283); g.stroke();
+ for (var d = 0; d < 36; d++) { var a = d / 36 * 6.283 + T * (0.1 + i * 0.05) * (i % 2 ? -1 : 1); g.fillStyle = L.col; g.globalAlpha = 0.5; g.fillRect(CX + Math.cos(a) * r - 1, CY + Math.sin(a) * r - 1, 2, 2); }
+ g.globalAlpha = 1; g.font = '600 10px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillStyle = L.col; g.fillText(L.n, CX, CY - r + 14);
+ layerPos[L.id] = r;
+ self.hits.push && null;
+});
+g.textAlign = 'center'; g.font = '700 12px "JetBrains Mono", monospace'; g.fillStyle = '#e8fbff'; g.fillText('DANA', CX, CY + 4); g.font = '500 9px "JetBrains Mono", monospace'; g.fillStyle = '#9cc4d4'; g.fillText('PROFILE MEMORY', CX, CY + 18);
+g.textAlign = 'left';
+this.hits = [];
+LP_LAYERS.forEach(function (L, i) { self.hits.push({ id: 'L' + i, x0: CX - 70, x1: CX + 70, y0: CY - ringR[i] + 2, y1: CY - ringR[i] + 20 }); });
+// columns
+var colNodes = function (list, x, pre, align) {
+ var top = 96, gap = Math.min(64, 640 / list.length);
+ return list.map(function (n, i) { return { id: pre + i, n: n, x: x, y: top + i * gap + gap / 2, align: align }; });
+};
+var tools = colNodes(LP_TOOLS, 250, 'T', 'right'), screens = colNodes(LP_SCREENS, 1190, 'S', 'left');
+var all = tools.concat(screens);
+// edges
+all.forEach(function (o) {
+ var hot = active.indexOf(o.id) >= 0 || v.hover === o.id, anyHot = active.length > 0;
+ var edge = function (layer, write, k) {
+  var r = layerPos[layer], ang = Math.atan2(o.y - CY, o.x - CX), tx = CX + Math.cos(ang) * r, ty = CY + Math.sin(ang) * r;
+  var mx = (o.x + tx) / 2, my = (o.y + ty) / 2 + (write ? -18 : 18);
+  g.strokeStyle = write ? 'rgba(255,179,0,' + (hot ? 0.8 : 0.1) + ')' : 'rgba(54,220,255,' + (hot ? 0.8 : 0.1) + ')'; g.lineWidth = hot ? 1.6 : 1;
+  g.beginPath(); g.moveTo(o.x, o.y); g.quadraticCurveTo(mx, my, tx, ty); g.stroke();
+  var sp = hot ? 0.7 : 0.25, u = (T * sp + k * 0.27 + o.y * 0.003) % 1; if (!write) u = 1 - u;
+  var px = (1 - u) * (1 - u) * o.x + 2 * (1 - u) * u * mx + u * u * tx, py = (1 - u) * (1 - u) * o.y + 2 * (1 - u) * u * my + u * u * ty;
+  g.fillStyle = write ? '#ffd27a' : '#bff4ff'; g.globalAlpha = hot ? 1 : 0.35; g.beginPath(); g.arc(px, py, hot ? 3 : 1.6, 0, 6.283); g.fill(); g.globalAlpha = 1;
+ };
+ o.n.w.forEach(function (l, k) { edge(l, true, k); });
+ o.n.r.forEach(function (l, k) { edge(l, false, k + 2); });
+});
+// nodes
+all.forEach(function (o) {
+ var hot = active.indexOf(o.id) >= 0, hov = v.hover === o.id, screen = o.id[0] === 'S';
+ var w = 170, h = 34, x0 = o.align === 'right' ? o.x - w : o.x, y0 = o.y - h / 2;
+ g.fillStyle = hot ? 'rgba(255,179,0,.14)' : 'rgba(4,14,20,.9)'; g.fillRect(x0, y0, w, h);
+ g.strokeStyle = hot ? '#ffb300' : (hov ? '#e8fbff' : (screen ? 'rgba(54,220,255,.4)' : 'rgba(185,162,255,.45)')); g.lineWidth = hot ? 1.6 : 1; g.strokeRect(x0, y0, w, h);
+ g.font = '600 11px "JetBrains Mono", monospace'; g.fillStyle = hot ? '#ffb300' : '#e8fbff'; g.textAlign = o.align === 'right' ? 'right' : 'left';
+ g.fillText(o.n.n.toUpperCase(), o.align === 'right' ? o.x - 12 : o.x + 12, o.y + 4);
+ g.fillStyle = screen ? '#36dcff' : '#b9a2ff'; g.beginPath(); g.arc(o.x, o.y, 4, 0, 6.283); g.fill();
+ self.hits.push({ id: o.id, x0: x0, x1: x0 + w, y0: y0, y1: y0 + h });
+});
+g.textAlign = 'left';
+g.font = '600 10px "JetBrains Mono", monospace'; g.fillStyle = '#b9a2ff'; g.fillText('APP TOOLS', 80, 84);
+g.fillStyle = '#36dcff'; g.fillText('OMNI VIEW SCREENS', 1190, 84);
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(255,210,122,.85)'; g.fillText('● WRITES', 560, 84); g.fillStyle = 'rgba(191,244,255,.85)'; g.fillText('● READS', 650, 84); g.fillStyle = 'rgba(127,201,219,.85)'; g.fillText('CLICK ANY NODE', 730, 84);
+if (st.story >= 0) { var s = LP_STORY[st.story]; g.fillStyle = 'rgba(2,6,10,.92)'; g.fillRect(CX - 360, CY + 178, 720, 52); g.strokeStyle = '#ffb300'; g.strokeRect(CX - 360, CY + 178, 720, 52); g.font = '600 10px "JetBrains Mono", monospace'; g.fillStyle = '#ffb300'; g.fillText('STEP ' + (st.story + 1) + ' OF ' + LP_STORY.length, CX - 348, CY + 196); g.font = '500 13px Inter, sans-serif'; g.fillStyle = '#e8fbff'; g.fillText(s.t, CX - 348, CY + 217); }
+}
+renderVals() {
+var self = this, st = this.state, id = st.sel, n = this.node(id), k = id[0];
+var names = function (ids) { return ids.length ? ids.map(function (x) { return LP_LAYERS.filter(function (l) { return l.id === x; })[0].n.toLowerCase(); }).join(', ') : 'nothing'; };
+var kind = k === 'T' ? 'APP TOOL' : (k === 'S' ? 'OMNI VIEW SCREEN' : 'MEMORY LAYER');
+var col = k === 'T' ? '#b9a2ff' : (k === 'S' ? '#36dcff' : n.col);
+var info = k === 'L' ? { job: n.d + '.', reads: 'Read by ' + LP_TOOLS.concat(LP_SCREENS).filter(function (x) { return x.r.indexOf(n.id) >= 0; }).map(function (x) { return x.n; }).join(', ') + '.', writes: 'Written by ' + (LP_TOOLS.concat(LP_SCREENS).filter(function (x) { return x.w.indexOf(n.id) >= 0; }).map(function (x) { return x.n; }).join(', ') || 'none') + '.', learn: { ev: 'Every hypothesis must cite it. No citation, no claim.', hy: 'Scores update from outcomes with a Beta posterior, then calibrate across all profiles.', out: 'The only layer that changes a score. Owner-logged, never inferred.', log: 'Links each line you tried to what happened, so every tool stops repeating what failed.' }[n.id] } : { job: n.job, reads: n.reads + ' (' + names(n.r) + ')', writes: n.writes + (n.w.length ? ' (' + names(n.w) + ')' : ''), learn: n.learn };
+return {
+ playText: st.story >= 0 ? 'STOP' : 'PLAY ONE INTERACTION',
+ play: function () { if (st.story >= 0) self.setState({ story: -1 }); else { self.v.st0 = performance.now(); self.setState({ story: 0, sel: LP_STORY[0].a[0] }); } },
+ n: { kind: kind, col: col, name: k === 'L' ? n.n : n.n.toUpperCase(), job: info.job, reads: info.reads, writes: info.writes, learn: info.learn, stepHead: 'HOW IT LEARNS' }
+};
+}
+}
+</script>
+</body>
+</html>

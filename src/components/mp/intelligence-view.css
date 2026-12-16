@@ -38,6 +38,8 @@
 .mp-iv-layer button{display:grid;grid-template-columns:6px 1fr auto;gap:7px;text-align:left;flex:1;min-height:38px;padding:6px;border:0;background:transparent;font-size:12px}
 .mp-iv-layer-color{width:6px;height:22px;border-radius:2px}
 .mp-iv-layer b{font-family:ui-monospace,monospace;font-size:11px;color:#dfaa82;font-weight:500}
+.mp-iv-layer b.mp-iv-inferred{color:#ffb300;border:1px dashed rgba(255,179,0,.7);padding:1px 4px;display:inline-flex;gap:4px;align-items:baseline;cursor:help}
+.mp-iv-layer b.mp-iv-inferred small{font-size:9px;opacity:.8}
 .mp-iv-side-actions{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--iv-line);padding-top:13px}
 .mp-iv-side-actions button{justify-content:flex-start}
 .mp-iv-center{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:12px;gap:7px}

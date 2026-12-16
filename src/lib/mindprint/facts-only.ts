@@ -170,6 +170,7 @@ export function factsOnlyMindprint(mp: Mindprint): Mindprint {
     location: hasReportValue(d.location) && anyText(d.location) ? d.location : "",
     topics: (d.topics ?? []).filter(t => hasReportValue(t) && anyText(t)),
     mbti: null,
+    tones: (d.tones ?? []).filter(t => verified({ text: t.text, sourceUrl: t.sourceUrl })),
     mindset: !contaminated && mindset && Object.values(mindset).some(v => (v as string[]).length) ? mindset : undefined,
     education: (d.education ?? []).filter(x => hasReportValue(x.school) && contains(x.sourceUrl, x.school)),
     career: (d.career ?? []).filter(x => hasReportValue(x.organization) && hasReportValue(x.title) && contains(x.sourceUrl, x.organization, x.title)),

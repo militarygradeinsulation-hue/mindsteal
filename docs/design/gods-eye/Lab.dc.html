@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: hypothesis lab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="lab" tabindex="0" role="img" aria-label="Hypothesis lab for Dana Whitfield. Each crystal is a hypothesis about how she decides. Height is confidence. Beams rise from the sources on the floor that back it. Green crystals came true in a meeting, red ones did not, blue ones are still open. Click a crystal to read it and log what happened." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff;white-space:nowrap">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">HYPOTHESIS LAB · EVERY GUESS CITED, TESTED AND SCORED</div>
+<nav style="display:flex;gap:6px;font-size:10px;letter-spacing:.16em" aria-label="Screens">
+<a href="Boot.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">01 LOCK</a>
+<a href="Main.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">02 BRAIN</a>
+<a href="Cockpit.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">03 REHEARSE</a>
+<a href="Arc.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">04 ARC</a>
+<a href="Print.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">05 PRINT</a>
+<a href="Orbit.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">06 ORBIT</a>
+<span style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid #36dcff;color:#02161c;background:#36dcff">07 LAB</span>
+</nav>
+</header>
+
+<aside style="position:absolute;left:16px;top:70px;bottom:16px;width:320px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:8px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:#36dcff">HYPOTHESES</span><span style="font-size:10px;letter-spacing:.12em;color:#9cc4d4">{{tally}}</span></div>
+<sc-for list="{{list}}" as="h" hint-placeholder-count="8">
+<button onClick="{{h.pick}}" aria-pressed="{{h.pressed}}" style="display:flex;gap:10px;align-items:center;text-align:left;min-height:52px;padding:6px 10px;border:1px solid {{h.edge}};background:{{h.bg}};color:#d6f0ee;font:inherit;cursor:pointer">
+<span style="font-size:10px;letter-spacing:.08em;color:{{h.col}};width:48px;flex:none">{{h.code}}</span>
+<span style="flex:1;font-family:Inter,sans-serif;font-size:12px;color:#e8fbff;line-height:1.3">{{h.short}}</span>
+<span style="font-size:12px;color:{{h.col}};flex:none">{{h.p}}</span>
+</button>
+</sc-for>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:16px;width:360px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:{{h.col}}">{{h.code}} · {{h.status}}</span><span style="font-size:10px;letter-spacing:.14em;color:#9cc4d4">{{h.cat}}</span></div>
+<div style="font-family:Inter,sans-serif;font-size:19px;font-weight:500;color:#e8fbff;line-height:1.3">{{h.claim}}</div>
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:40px;font-weight:600;color:{{h.col}}">{{h.p}}</span><span style="font-size:10px;letter-spacing:.14em;color:#9cc4d4">CONFIDENCE · {{h.tier}}</span></div>
+<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid rgba(0,255,255,.12);padding-top:10px">
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">BACKED BY {{h.nc}} SOURCES</div>
+<sc-for list="{{h.cites}}" as="c" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:3px;padding:6px 0;border-bottom:1px solid rgba(0,255,255,.08)"><span style="font-family:Inter,sans-serif;font-size:12.5px;color:#e8fbff;line-height:1.4">{{c.t}}</span><span style="font-size:10px;letter-spacing:.1em;color:#7fc9db">{{c.s}}</span></div>
+</sc-for>
+</div>
+<div style="border:1px solid rgba(255,179,0,.45);padding:10px">
+<div style="font-size:10px;letter-spacing:.16em;color:#ffb300">TEST IT IN THE MEETING</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.45;margin-top:6px">{{h.test}}</div>
+</div>
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#9cc4d4">DID IT HAPPEN?</div>
+<div style="display:flex;gap:6px;margin-top:6px" role="group" aria-label="Log the outcome">
+<button onClick="{{h.yes}}" aria-pressed="{{h.isYes}}" style="flex:1;min-height:44px;border:1px solid #4be3a0;background:{{h.yesBg}};color:#4be3a0;font:inherit;font-size:10px;letter-spacing:.14em;cursor:pointer">YES, IT HELD</button>
+<button onClick="{{h.no}}" aria-pressed="{{h.isNo}}" style="flex:1;min-height:44px;border:1px solid #ff6b5e;background:{{h.noBg}};color:#ff8a80;font:inherit;font-size:10px;letter-spacing:.14em;cursor:pointer">NO, IT DID NOT</button>
+<button onClick="{{h.reset}}" aria-label="Clear the outcome" style="min-height:44px;min-width:52px;border:1px solid rgba(0,255,255,.22);background:transparent;color:#9cc4d4;font:inherit;font-size:10px;cursor:pointer">CLEAR</button>
+</div>
+</div>
+<div style="margin-top:auto;border-top:1px solid rgba(0,255,255,.12);padding-top:10px;display:flex;align-items:center;gap:14px">
+<div style="font-size:34px;font-weight:600;color:#4be3a0">{{calib}}</div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4">CALIBRATION</span><span style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea">{{calibLine}}</span></div>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+function lbRand(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var LB_SRC = ['Supply Lines ep. 3', 'Freight Floor ep. 88', 'Ops forum talk', 'Ops summit talk', 'LinkedIn posts', 'Trade article', 'Company filing', 'Exact profile', 'Freight Floor ep. 12'];
+var LB_H = [
+ { code: 'H-01', cat: 'DECISIONS', short: 'Wants a one-lane pilot first', claim: 'She will not approve anything network-wide until one lane proves it in 30 days.', p: 86, out: 'yes', cites: [[1, '"We pilot in one lane first. If cost per load does not move in 30 days, it does not scale."'], [2, '"I never fix the network. I fix a lane and copy it."'], [5, '"Fixing one door, not the whole yard."']], test: 'Offer a network rollout first. Watch for her to cut it down to one lane.' },
+ { code: 'H-02', cat: 'COMMUNICATION', short: 'Needs her own metric on slide one', claim: 'A pitch without cost per load in the first minute loses her.', p: 82, out: 'yes', cites: [[0, '"Show me the number I already report on."'], [4, '"Twenty slides and no cost per load. I stopped reading."']], test: 'Open with cost per load. Note if she leans in or asks a follow-up on the number.' },
+ { code: 'H-03', cat: 'RISK', short: 'Asks for a rollback plan', claim: 'She asks how to undo it before she asks what it costs.', p: 74, out: null, cites: [[0, '"Big-bang rollouts are how you lose a quarter."'], [5, 'Keystone network rollout slipped two quarters.']], test: 'Do not mention rollback. Count the minutes until she asks for it.' },
+ { code: 'H-04', cat: 'TRUST', short: 'Trusts site leads over dashboards', claim: 'A quote from a site lead moves her more than any chart.', p: 79, out: 'yes', cites: [[3, '"When the dashboard and the site lead disagree, I go stand on the dock."'], [4, 'Tags her site lead in 6 of 11 win posts.']], test: 'Show one chart and one site-lead quote. Note which one she asks about.' },
+ { code: 'H-05', cat: 'DECISIONS', short: 'Turns timelines into weekly cost', claim: 'She converts any timeline into dollars per week.', p: 71, out: null, cites: [[1, 'Restates a 6-month plan as "$40K a week we are not saving."'], [4, 'Win posts give weekly savings, not totals.']], test: 'Give a timeline in months. Listen for her to restate it as a weekly number.' },
+ { code: 'H-06', cat: 'DRIVERS', short: 'Wants a win she can post in 90 days', claim: 'Her yes depends on a public win inside one quarter.', p: 68, out: 'yes', cites: [[4, 'Posts every quarterly win with the number in the first line.']], test: 'Ask what she would want to report next quarter. See if she names a number.' },
+ { code: 'H-07', cat: 'LEADERSHIP', short: 'Will want a site visit', claim: 'She will ask to see it running on a dock before a contract.', p: 64, out: 'no', cites: [[3, '"I go stand on the dock."'], [8, '"I learned more on the dock at 2 a.m. than in any class."']], test: 'Offer a demo only. Note if she asks for a site visit instead.' },
+ { code: 'H-08', cat: 'FRICTION', short: 'Drops vendors who skip the start', claim: 'A vendor who is not on site for the first truck loses her trust.', p: 58, out: null, cites: [[4, 'Credits a vendor who "showed up at 5 a.m. for the first truck."']], test: 'Offer to be on site at pilot start. Watch whether she sets the date on the spot.' }
+];
+function lbCol(o) { return o === 'yes' ? '#4be3a0' : (o === 'no' ? '#ff6b5e' : '#36dcff'); }
+function lbTier(p) { return p >= 80 ? 'VERY STRONG' : (p >= 70 ? 'STRONG' : (p >= 60 ? 'MODERATE' : 'EMERGING')); }
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+var out = {}; LB_H.forEach(function (h, i) { out[i] = h.out; });
+this.state = { sel: 0, out: out };
+this.v = { yaw: 0.3, pitch: 0.38, tyaw: 0.3, tpitch: 0.38, drag: null, hover: -1, auto: true, flash: {} };
+this.hits = [];
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); try { self.cv.setPointerCapture(e.pointerId); } catch (x) {} self.v.drag = { x: p[0], y: p[1], yaw: self.v.tyaw, pitch: self.v.tpitch, moved: 0 }; };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e), v = self.v; if (v.drag) { var dx = p[0] - v.drag.x, dy = p[1] - v.drag.y; v.drag.moved = Math.max(v.drag.moved, Math.abs(dx) + Math.abs(dy)); if (v.drag.moved > 5) v.auto = false; v.tyaw = v.drag.yaw + dx * 0.006; v.tpitch = Math.max(0.05, Math.min(1.1, v.drag.pitch + dy * 0.004)); } else { v.hover = self.hit(p[0], p[1]); self.cv.style.cursor = v.hover >= 0 ? 'pointer' : 'grab'; } };
+this.onUp = function (e) { var v = self.v; if (v.drag && v.drag.moved < 5) { var p = self.local(e), h = self.hit(p[0], p[1]); if (h >= 0) self.setState({ sel: h }); } v.drag = null; };
+this.onLeave = function () { self.v.hover = -1; };
+// layout: hypotheses on a ring, sources on the floor
+LB_H.forEach(function (h, i) { var a = i / LB_H.length * 6.283; h.x = Math.cos(a) * 3.1; h.z = Math.sin(a) * 3.1; });
+this.src = LB_SRC.map(function (s, i) { var a = i / LB_SRC.length * 6.283 + 0.35; return [Math.cos(a) * 4.0, -2.6, Math.sin(a) * 4.0]; });
+var R = lbRand(19); this.flow = []; for (var i = 0; i < 160; i++) this.flow.push([R(), R()]);
+this.dust = []; for (var j = 0; j < 400; j++) this.dust.push([(R() - 0.5) * 14, (R() - 0.5) * 8, (R() - 0.5) * 14, R()]);
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="lab"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+hit(x, y) { var best = -1, bd = 1e9; for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i], d = (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y); if (d < (h.r + 10) * (h.r + 10) && d < bd) { bd = d; best = h.i; } } return best; }
+setOut(i, o) { var out = Object.assign({}, this.state.out); out[i] = o; this.v.flash[i] = performance.now(); this.setState({ out: out }); }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state, self = this;
+if (v.auto && !v.drag) v.tyaw += dt * 0.09;
+v.yaw += (v.tyaw - v.yaw) * Math.min(1, dt * 5); v.pitch += (v.tpitch - v.pitch) * Math.min(1, dt * 5);
+var cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
+var CX = 712, CY = 440, F = 860, D = 13;
+var P = function (x, y, z) { var x1 = x * cy - z * sy, z1 = x * sy + z * cy; var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp; var s = F / (D + z2); return [CX + x1 * s, CY - y2 * s, z2, s]; };
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+var bg = g.createRadialGradient(CX, CY + 120, 20, CX, CY, 560); bg.addColorStop(0, 'rgba(30,80,100,.32)'); bg.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+for (var d = 0; d < this.dust.length; d++) { var d0 = this.dust[d], q0 = P(d0[0], d0[1] + Math.sin(T * 0.3 + d0[3] * 9) * 0.2, d0[2]); g.globalAlpha = 0.12 + 0.3 * d0[3]; g.fillStyle = '#cdf4ff'; g.fillRect(q0[0], q0[1], 1.1, 1.1); }
+g.globalAlpha = 1;
+// floor rings and grid
+var FY = -2.6;
+g.strokeStyle = 'rgba(54,220,255,.12)'; g.lineWidth = 1;
+for (var rr = 1; rr <= 5; rr++) { g.beginPath(); for (var k = 0; k <= 72; k++) { var a = k / 72 * 6.283, q = P(Math.cos(a) * rr, FY, Math.sin(a) * rr); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); } g.stroke(); }
+// confidence scale (vertical rings at 50/75/100)
+[50, 75, 100].forEach(function (pc) { var yy = FY + (pc - 40) / 60 * 4.6; g.strokeStyle = 'rgba(255,179,0,' + (pc === 75 ? 0.22 : 0.12) + ')'; g.setLineDash([3, 7]); g.beginPath(); for (var k3 = 0; k3 <= 72; k3++) { var a3 = k3 / 72 * 6.283, q3 = P(Math.cos(a3) * 3.1, yy, Math.sin(a3) * 3.1); if (k3) g.lineTo(q3[0], q3[1]); else g.moveTo(q3[0], q3[1]); } g.stroke(); g.setLineDash([]); var ql = P(3.4, yy, 0); g.font = '500 9px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(255,179,0,.55)'; g.fillText(pc + '%', ql[0], ql[1]); });
+// sources on floor
+var sq = this.src.map(function (s) { return P(s[0], s[1], s[2]); });
+// beams source -> hypothesis
+var hp = LB_H.map(function (h, i) { var y = FY + (h.p - 40) / 60 * 4.6 + Math.sin(T * 0.9 + i) * 0.06; return [h.x, y, h.z]; });
+var hq = hp.map(function (p) { return P(p[0], p[1], p[2]); });
+LB_H.forEach(function (h, i) {
+ var hot = i === st.sel, col = lbCol(st.out[i]);
+ h.cites.forEach(function (c) { var a = sq[c[0]], b = hq[i]; g.strokeStyle = hot ? col : 'rgba(54,220,255,.12)'; g.globalAlpha = hot ? 0.75 : 1; g.lineWidth = hot ? 1.6 : 1; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 30, b[0], b[1]); g.stroke(); });
+ g.globalAlpha = 1;
+ // stem down to floor
+ var fq = P(h.x, FY, h.z); g.strokeStyle = 'rgba(200,245,255,.14)'; g.beginPath(); g.moveTo(fq[0], fq[1]); g.lineTo(hq[i][0], hq[i][1]); g.stroke();
+});
+// particles along beams of selected
+var hs = LB_H[st.sel];
+this.flow.forEach(function (f, k) { var c = hs.cites[k % hs.cites.length], a = sq[c[0]], b = hq[st.sel]; var u = (f[0] + T * (0.25 + f[1] * 0.2)) % 1; var mx = (a[0] + b[0]) / 2, my = Math.min(a[1], b[1]) - 30; var x = (1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * mx + u * u * b[0], y = (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * my + u * u * b[1]; g.fillStyle = '#fff2c4'; g.globalAlpha = Math.sin(u * 3.14) * 0.9; g.fillRect(x - 1, y - 1, 2, 2); });
+g.globalAlpha = 1;
+// source pads
+LB_SRC.forEach(function (s, i) { var q = sq[i], used = hs.cites.some(function (c) { return c[0] === i; }); g.fillStyle = used ? '#ffb300' : 'rgba(255,179,0,.35)'; g.beginPath(); g.ellipse(q[0], q[1], 7 * q[3] / 49 + 3, (7 * q[3] / 49 + 3) * 0.45, 0, 0, 6.283); g.fill(); g.font = '500 9px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillStyle = used ? '#ffd27a' : 'rgba(255,210,122,.45)'; g.fillText(s.toUpperCase(), q[0], q[1] + 16); });
+g.textAlign = 'left';
+// crystals, depth sorted
+var order = LB_H.map(function (h, i) { return i; }).sort(function (a, b) { return hq[b][2] - hq[a][2]; });
+this.hits = [];
+order.forEach(function (i) {
+ var h = LB_H[i], p = hp[i], q = hq[i], col = lbCol(st.out[i]), sel = i === st.sel, hov = i === v.hover;
+ var sz = 0.22 + h.p / 100 * 0.22, spin = T * 0.6 + i;
+ var fl = v.flash[i] ? Math.max(0, 1 - (now - v.flash[i]) / 900) : 0;
+ // glow
+ var gl = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], (60 + fl * 80) * q[3] / 49); gl.addColorStop(0, col); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = sel ? 0.55 : 0.3 + fl * 0.5; g.fillStyle = gl; g.beginPath(); g.arc(q[0], q[1], (60 + fl * 80) * q[3] / 49, 0, 6.283); g.fill(); g.globalAlpha = 1;
+ // octahedron
+ var V = [[0, sz * 1.5, 0], [0, -sz * 1.5, 0]]; for (var k = 0; k < 4; k++) { var a = spin + k * 1.5708; V.push([Math.cos(a) * sz, 0, Math.sin(a) * sz]); }
+ var Q = V.map(function (w) { return P(p[0] + w[0], p[1] + w[1], p[2] + w[2]); });
+ var faces = []; for (var k2 = 0; k2 < 4; k2++) { var a1 = 2 + k2, b1 = 2 + (k2 + 1) % 4; faces.push([0, a1, b1]); faces.push([1, a1, b1]); }
+ faces.sort(function (f1, f2) { return (Q[f2[0]][2] + Q[f2[1]][2] + Q[f2[2]][2]) - (Q[f1[0]][2] + Q[f1[1]][2] + Q[f1[2]][2]); });
+ faces.forEach(function (f, fi) { g.beginPath(); g.moveTo(Q[f[0]][0], Q[f[0]][1]); g.lineTo(Q[f[1]][0], Q[f[1]][1]); g.lineTo(Q[f[2]][0], Q[f[2]][1]); g.closePath(); g.fillStyle = col; g.globalAlpha = 0.1 + (fi / 8) * 0.35; g.fill(); g.globalAlpha = 0.9; g.strokeStyle = col; g.lineWidth = sel ? 1.5 : 1; g.stroke(); });
+ g.globalAlpha = 1;
+ if (sel) { g.strokeStyle = '#ffb300'; g.lineWidth = 1.2; var rad = 30 * q[3] / 49; g.beginPath(); g.arc(q[0], q[1], rad + 4 * Math.sin(T * 4), 0, 6.283); g.stroke(); }
+ g.font = (sel ? '600 ' : '500 ') + '10px "JetBrains Mono", monospace'; g.fillStyle = sel ? '#ffb300' : (hov ? '#e8fbff' : 'rgba(200,240,255,.75)');
+ g.fillText(h.code + ' · ' + h.p + '%', q[0] + 26 * q[3] / 49, q[1] - 14 * q[3] / 49);
+ self.hits.push({ x: q[0], y: q[1], r: 22 * q[3] / 49, i: i });
+});
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.85)';
+g.fillText('LAB // 0412 · ' + LB_H.length + ' HYPOTHESES · ' + LB_SRC.length + ' SOURCES ON THE FLOOR · HEIGHT = CONFIDENCE', 356, 92);
+g.fillText('DRAG TO TURN · CLICK A CRYSTAL · LOG WHAT HAPPENED TO RE-SCORE THE BRAIN', 356, 878);
+g.strokeStyle = 'rgba(54,220,255,.35)'; g.lineWidth = 1;
+[[350, 70, 1, 1], [1062, 70, -1, 1], [350, 884, 1, -1], [1062, 884, -1, -1]].forEach(function (c) { g.beginPath(); g.moveTo(c[0], c[1] + 18 * c[3]); g.lineTo(c[0], c[1]); g.lineTo(c[0] + 18 * c[2], c[1]); g.stroke(); });
+}
+renderVals() {
+var self = this, st = this.state, h = LB_H[st.sel], o = st.out[st.sel];
+var yes = 0, no = 0; LB_H.forEach(function (x, i) { if (st.out[i] === 'yes') yes++; else if (st.out[i] === 'no') no++; });
+var logged = yes + no;
+var stat = function (x) { return x === 'yes' ? 'HELD' : (x === 'no' ? 'MISSED' : 'OPEN'); };
+return {
+ tally: yes + ' HELD · ' + no + ' MISSED · ' + (LB_H.length - logged) + ' OPEN',
+ list: LB_H.map(function (x, i) { var on = i === st.sel, c = lbCol(st.out[i]); return { code: x.code, short: x.short, p: x.p + '%', col: c, pressed: on ? 'true' : 'false', edge: on ? c : 'rgba(0,255,255,.12)', bg: on ? 'rgba(54,220,255,.06)' : 'transparent', pick: function () { self.setState({ sel: i }); } }; }),
+ h: { code: h.code, cat: h.cat, claim: h.claim, p: h.p + '%', tier: lbTier(h.p), col: lbCol(o), status: stat(o), nc: h.cites.length, test: h.test,
+  cites: h.cites.map(function (c) { return { t: c[1], s: LB_SRC[c[0]].toUpperCase() }; }),
+  isYes: o === 'yes' ? 'true' : 'false', isNo: o === 'no' ? 'true' : 'false', yesBg: o === 'yes' ? 'rgba(75,227,160,.16)' : 'transparent', noBg: o === 'no' ? 'rgba(255,107,94,.14)' : 'transparent',
+  yes: function () { self.setOut(st.sel, 'yes'); }, no: function () { self.setOut(st.sel, 'no'); }, reset: function () { self.setOut(st.sel, null); } },
+ calib: logged ? Math.round(yes / logged * 100) + '%' : '—',
+ calibLine: logged ? yes + ' of ' + logged + ' logged guesses came true.' : 'Log an outcome to start scoring.'
+};
+}
+}
+</script>
+</body>
+</html>

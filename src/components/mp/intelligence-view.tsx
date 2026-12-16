@@ -16,6 +16,8 @@ import { EvidenceBrain,INITIAL_BRAIN_POSE } from "./evidence-brain";
 import { PatternReflectionPanel } from "./pattern-reflection-panel";
 import type { TrailNote } from "@/lib/mindprint/trail-notes";
 import { languageMarkers,PATTERNS } from "@/lib/mindprint/reasoning-patterns";
+import { inferLabel, inferLayers, unitFromBank, type InferLayer, type InferUnit } from "@/lib/mindprint/omni-infer";
+import { quoteBank } from "@/lib/mindprint/omni-coverage";
 import "./intelligence-view.css";
 
 type ViewMode = "research"|"spatial"|"map"|"brain"|"patterns";
@@ -150,6 +152,14 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,notes,onSelfConver
   const counts=useMemo(()=>new Map(LAYERS.map(l=>[l.id,scene.records.filter(r=>r.layer===l.id).length])),[scene]);
   const years=useMemo(()=>yearBands(filterScene(scene,{...filter,through:null,includeUndated:false})),[scene,filter]);
   const available=useMemo(()=>new Map(LAYERS.map(l=>[l.id,visible.filter(r=>r.layer===l.id).length])),[visible]);
+  // Inferred layer membership (omni-infer): every saved record and quote into each layer its wording fits.
+  // Shown only where the confirmed count is zero, labelled with probability and the verbatim quote; never saved as a record.
+  const inferredLayers=useMemo(()=>{
+    const recLayer=new Map<string,LayerId>(), seen=new Set<string>(), units:InferUnit[]=[];
+    for(const r of scene.records){if(r.layer==="sources"||r.layer==="review"||!r.detail)continue;recLayer.set(r.id,r.layer);seen.add(r.detail.trim());units.push({id:r.id,text:r.detail,host:r.sourceName,url:r.url,name:r.title});}
+    for(const q of quoteBank(mp))if(!seen.has(q.text.trim()))units.push(unitFromBank(q));
+    return inferLayers(units,(u,layer)=>recLayer.get(u.id)===layer);
+  },[scene,mp]);
   const draft=useMemo(()=>sceneQuestion(selected?visible:filter.focus?focused:visible,selected),[visible,selected,filter.focus,focused]);
   const [pinned,setPinned]=useState<string[]>([]);
   const pins=pinned.flatMap(id=>scene.records.find(r=>r.id===id)??[]);
@@ -286,11 +296,13 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,notes,onSelfConver
         <div className="mp-layer-presets">{presets.map(p=><button key={p.title} type="button" aria-pressed={filter.layers.length===p.layers.length&&p.layers.every(id=>filter.layers.includes(id))} onClick={()=>applyPreset(p)}>{p.title}</button>)}</div>
         <div className="mp-iv-layer-list">{LAYERS.map(l=><div key={l.id} style={{"--layer":l.color,"--portion":(100*(available.get(l.id)??0)/Math.max(1,...counts.values()))+"%"} as React.CSSProperties} className={"mp-iv-layer"+(filter.focus===l.id?" is-focused":"")}>
           <input type="checkbox" aria-label={"Show "+l.label+" layer"} checked={filter.layers.includes(l.id)} onChange={()=>toggleLayer(l.id)}/>
-          <button type="button" aria-pressed={filter.focus===l.id} onClick={e=>{preserveLayerAnchor(e.currentTarget);showLayer(l.id)}} title={l.description}><span className="mp-iv-layer-color" style={{background:l.color}}/><span>{l.label}</span><b title={(counts.get(l.id)??0)+" saved"}>{filter.layers.includes(l.id)?available.get(l.id)??0:"Off"}</b></button>
+          <button type="button" aria-pressed={filter.focus===l.id} onClick={e=>{preserveLayerAnchor(e.currentTarget);showLayer(l.id)}} title={l.description}><span className="mp-iv-layer-color" style={{background:l.color}}/><span>{l.label}</span>{(()=>{const on=filter.layers.includes(l.id),n=available.get(l.id)??0,x=on&&n===0&&(counts.get(l.id)??0)===0?inferredLayers[l.id as InferLayer]:undefined;
+            return x?<b className="mp-iv-inferred" aria-label={l.label+": "+x.value+" inferred, "+x.p+" percent"} title={inferLabel(x.p)+" · not confirmed records · "+x.basis+(x.cites[0]?" · “"+x.cites[0].text.slice(0,160)+"” ("+x.cites[0].host+")":"")}>~{x.value}<small>{x.p}%</small></b>
+              :<b title={(counts.get(l.id)??0)+" saved"}>{on?n:"Off"}</b>;})()}</button>
         </div>)}</div>
         <div className="mp-iv-research-summary" aria-label="Saved research overview"><span className="mp-iv-kicker">RESEARCH / SAVED CAPTURES</span>{researchFlow.metrics.map(m=><div key={m.label}><span>{m.label}</span><strong>{m.value}</strong></div>)}<button type="button" onClick={()=>{setPlaying(false);setViewMode("research")}}>Explore research flow <ArrowRight size={14}/></button></div>
         <div className="mp-iv-side-actions"><button type="button" onClick={reset}><RotateCcw size={14}/> Reset view</button><button type="button" onClick={saveView}><Save size={14}/> Save view</button><button type="button" onClick={restoreView}>Restore saved view</button></div>
-        <p className="mp-iv-note">Counts follow your filters. Views save in this tab. Pins clear on close.</p>
+        <p className="mp-iv-note">Counts follow your filters. ~N in dashed amber = inferred from wording, not confirmed; hover for the quote. Views save in this tab. Pins clear on close.</p>
       </aside>
       <main className="mp-iv-center" ref={centerRef}>
         <div className="mp-iv-scene-toolbar"><div>{layer?<button type="button" onClick={overview}><ArrowLeft size={15}/> Overview</button>:<span className="mp-iv-kicker">PROFESSIONAL RECORD MAP</span>}<strong>{layer?.label??"All enabled layers"}</strong></div>

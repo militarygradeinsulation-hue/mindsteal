@@ -6,6 +6,7 @@ import { MeetingBrief } from "@/components/mp/brief";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
 import { printPage, autoPrint } from "@/lib/utils";
 import { useEffect } from "react";
+import { InteractionLedger } from "@/components/mp/interaction-ledger";
 
 export const Route = createFileRoute("/_app/prep")({
   validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
@@ -55,7 +56,7 @@ function Prep() {
         <button className={btnGhost} onClick={remind}><CalendarPlus className="h-4 w-4" />Reminder</button>
         <button className={btnPrimary} onClick={printPage}><Printer className="h-4 w-4" />Print</button>
       </>} />
-      {mp && model ? <MeetingBrief mp={mp} m={model} /> : <Empty title="No Mindprint selected"><Link to="/scan" className="text-amber underline">Create one</Link></Empty>}
+      {mp && model ? <><MeetingBrief mp={mp} m={model} /><div className="print:hidden"><InteractionLedger mp={mp} tool="prep" className="mt-6" title="After the meeting: what happened" placeholder="What they said or did, e.g. asked for a rollback plan before price" /></div></> : <Empty title="No Mindprint selected"><Link to="/scan" className="text-amber underline">Create one</Link></Empty>}
     </div>
   );
 }

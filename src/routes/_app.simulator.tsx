@@ -9,6 +9,8 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useWorkspaceHandoff } from "@/components/mp/workspace-network";
+import { InteractionLedger, logInteraction } from "@/components/mp/interaction-ledger";
+import { triedForPrompt } from "@/lib/mindprint/interaction-log";
 
 
 export const Route = createFileRoute("/_app/simulator")({
@@ -55,6 +57,7 @@ function Sim() {
   const send = async () => {
     if (!input.trim() || !mp || !model || busy) return;
     const userTurn: SimTurn = { role: "user", text: input };
+    logInteraction(mp, { tool: "simulator", kind: "tried", text: input });
     const history = [...turns, userTurn];
     setTurns([...history, { role: "sim", text: "…" }]); setInput(""); setBusy(true);
     if (!live) {
@@ -64,7 +67,7 @@ function Sim() {
     const profile = JSON.stringify({ decisionTraits: model.decisionTraits, friction: model.friction.map((f) => f.label), language: model.language, thinking: model.thinking.map((t) => t.key) }).slice(0, 6000);
     try {
       const res = await fetch("/api/simulate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        subject: mp.subject.name, scenario, goal, controls: c, profile,
+        subject: mp.subject.name, scenario, goal, controls: c, profile, tried: triedForPrompt(mp),
         evidence: mp.evidence.slice(0, 40).map((e) => ({ quote: e.rawExcerpt.slice(0, 500), source: e.sourceName })),
         turns: history.map((t) => ({ role: t.role, text: t.text })),
       }) });
@@ -190,6 +193,7 @@ function Sim() {
         )}
         </div>
       </div>
+      {mp && <InteractionLedger mp={mp} tool="simulator" className="mt-6" placeholder="A line you plan to use for real, or how the real meeting went" />}
     </div>
   );
 }

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: influence orbit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="orbit" tabindex="0" role="img" aria-label="Dana Whitfield's influence orbit. She sits at the center. Rings around her hold her site teams, her companies, the people and stages she learns from, and the sources that record her. Node size is how often they show up in her record. Bright beams are strong influence. Drag to turn, click a node to read the link." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff;white-space:nowrap">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">INFLUENCE ORBIT · WHO SHAPES HOW SHE THINKS</div>
+<nav style="display:flex;gap:6px;font-size:10px;letter-spacing:.16em" aria-label="Screens">
+<a href="Boot.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">01 LOCK</a>
+<a href="Main.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">02 BRAIN</a>
+<a href="Cockpit.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">03 REHEARSE</a>
+<a href="Arc.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">04 ARC</a>
+<a href="Print.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">05 PRINT</a>
+<span style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid #36dcff;color:#02161c;background:#36dcff">06 ORBIT</span>
+<a href="Lab.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">07 LAB</a>
+</nav>
+</header>
+
+<aside style="position:absolute;left:16px;top:70px;bottom:16px;width:320px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:10px;overflow:auto">
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">RINGS</div>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#9cc4d4;line-height:1.4">Turn a ring off to see what is left. Only links found in her public record are drawn.</div>
+<sc-for list="{{rings}}" as="r" hint-placeholder-count="4">
+<button onClick="{{r.toggle}}" aria-pressed="{{r.pressed}}" style="display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;text-align:left;border:1px solid {{r.edge}};background:{{r.bg}};color:#d6f0ee;font:inherit;cursor:pointer">
+<span style="width:12px;height:12px;border-radius:50%;flex:none;background:{{r.dot}};border:2px solid {{r.col}}"></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.12em;color:{{r.col}}">{{r.name}}</span><span style="font-family:Inter,sans-serif;font-size:11.5px;color:#9cc4d4">{{r.line}}</span></span>
+<span style="font-size:14px;color:#e8fbff">{{r.n}}</span>
+</button>
+</sc-for>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px;margin-top:4px">
+<div style="font-size:10px;letter-spacing:.2em;color:#4be3a0">WARM PATHS TO HER</div>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#9cc4d4;line-height:1.4;margin-top:6px">Routes through people she already credits in public. Click one to trace it.</div>
+</div>
+<sc-for list="{{paths}}" as="p" hint-placeholder-count="3">
+<button onClick="{{p.pick}}" aria-pressed="{{p.pressed}}" style="display:flex;flex-direction:column;gap:4px;text-align:left;min-height:52px;padding:8px 10px;border:1px solid {{p.edge}};background:{{p.bg}};color:#d6f0ee;font:inherit;cursor:pointer">
+<span style="font-size:10px;letter-spacing:.1em;color:{{p.col}}">{{p.score}} · {{p.hops}}</span>
+<span style="font-family:Inter,sans-serif;font-size:12.5px;color:#e8fbff">{{p.route}}</span>
+</button>
+</sc-for>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:16px;width:350px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:{{n.col}}">{{n.ring}}</span><span style="font-size:10px;letter-spacing:.14em;color:#9cc4d4">{{n.count}}</span></div>
+<div style="font-size:24px;font-weight:600;color:#e8fbff;line-height:1.15">{{n.name}}</div>
+<div style="font-size:10px;letter-spacing:.14em;color:#9cc4d4">{{n.role}}</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.14em;color:#7fc9db"><span>INFLUENCE ON HER</span><span style="color:#e8fbff">{{n.pull}}</span></div>
+<div style="height:6px;background:rgba(0,255,255,.08);position:relative"><div style="position:absolute;left:0;top:0;bottom:0;background:{{n.col}};width:{{n.pullW}}"></div></div>
+</div>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">THE LINK, IN HER RECORD</div>
+<div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.4">{{n.quote}}</div>
+<div style="font-size:10px;letter-spacing:.1em;color:#7fc9db">{{n.src}}</div>
+</div>
+<div style="border:1px solid rgba(75,227,160,.45);padding:10px">
+<div style="font-size:10px;letter-spacing:.16em;color:#4be3a0">HOW TO USE IT</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.45;margin-top:6px">{{n.use}}</div>
+</div>
+<div style="font-family:Inter,sans-serif;font-size:11.5px;color:#7fc9db;line-height:1.4;margin-top:auto">Links come from what she said or wrote in public. No contact details, no private data.</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+function obRand(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var OB_RINGS = [
+ { id: 'team', name: 'SITE TEAMS', line: 'The leads she credits by name', col: '#4be3a0', r: 1.5, tilt: 0.18, speed: 0.11 },
+ { id: 'co', name: 'COMPANIES', line: 'Where her rules were formed', col: '#b9a2ff', r: 2.5, tilt: -0.32, speed: 0.07 },
+ { id: 'peer', name: 'PEERS AND STAGES', line: 'Who she learns from in public', col: '#36dcff', r: 3.5, tilt: 0.42, speed: 0.05 },
+ { id: 'src', name: 'SOURCES', line: 'Where her words are recorded', col: '#ffb300', r: 4.5, tilt: -0.12, speed: 0.035 }
+];
+var OB_NODES = [
+ { ring: 0, name: 'Columbus site lead', role: 'NORTHLINE · COLUMBUS DC', n: 9, pull: 84, q: 'Tags the Columbus site lead in 6 of her 11 win posts.', s: 'POSTS · 2023 – 2026', use: 'Ask for a 15-minute walk of the Columbus dock. She trusts what her site lead shows her.' },
+ { ring: 0, name: 'Lane 4 dock crew', role: 'NORTHLINE · INBOUND', n: 5, pull: 71, q: '"The lane 4 crew found it before the dashboard did."', s: 'POST · 2025', use: 'Frame your pilot around lane 4. Her team already owns the win there.' },
+ { ring: 0, name: 'Night-shift supervisors', role: 'NORTHLINE · 3 SITES', n: 4, pull: 58, q: 'Opens a talk by thanking "the 2 a.m. crew."', s: 'TALK · 2021', use: 'Show how your plan makes the night shift easier, not busier.' },
+ { ring: 1, name: 'Keystone 3PL', role: '2008 – 2018 · DOCK TO REGION', n: 7, pull: 77, q: 'The failed network rollout at Keystone is the scar behind her pilot-first rule.', s: 'ARTICLE · 2017 · PROFILE', use: 'Never pitch a network-wide change. Say "one lane, then copy it" in your first minute.' },
+ { ring: 1, name: 'Northline', role: '2019 – NOW · DIRECTOR TO VP', n: 12, pull: 90, q: 'Owns the network. Reports cost per load to the board every quarter.', s: 'PROFILE · FILING', use: 'Tie your number to the cost-per-load line in her quarterly report.' },
+ { ring: 2, name: 'Supply Lines podcast', role: 'GUEST · 3 EPISODES', n: 6, pull: 66, q: '"Show me the number I already report on."', s: 'PODCAST · 2020 – 2023', use: 'Quote her own episode back to her in one line. It shows you did the work.' },
+ { ring: 2, name: 'Freight Floor podcast', role: 'GUEST · 2 EPISODES', n: 4, pull: 61, q: '"We pilot in one lane first."', s: 'PODCAST · 2010, 2025', use: 'This is where she says her rules out loud. Listen to episode 88 before you meet.' },
+ { ring: 2, name: 'Regional ops summit', role: 'SPEAKER · 2021', n: 3, pull: 48, q: '"When the dashboard and the site lead disagree, I go stand on the dock."', s: 'TALK · 2021', use: 'Offer a site visit, not a demo.' },
+ { ring: 2, name: 'Ops leadership forum', role: 'SPEAKER · 2024', n: 3, pull: 52, q: '"I never fix the network. I fix a lane and copy it."', s: 'TALK · 2024', use: 'Use her phrase "fix a lane" in your opening.' },
+ { ring: 3, name: 'LinkedIn posts', role: '11 POSTS SAMPLED', n: 11, pull: 40, q: 'Every win post puts the number in the first line.', s: 'POSTS · 2023 – 2026', use: 'Write your follow-up email the same way: the number first.' },
+ { ring: 3, name: 'Trade press', role: '3 ARTICLES', n: 3, pull: 34, q: '"We cut dwell time 22% by fixing one door, not the whole yard."', s: 'ARTICLE · 2013', use: 'Her oldest recorded rule. It still holds 13 years later.' },
+ { ring: 3, name: 'Company filing', role: '1 FILING', n: 1, pull: 20, q: 'Names her as VP Operations with network cost targets.', s: 'FILING · 2022', use: 'Her targets are public. Use them, do not guess them.' },
+ { ring: 3, name: 'Exact profile', role: 'IDENTITY ANCHOR', n: 1, pull: 25, q: 'Confirms employer, title and career path.', s: 'PROFILE', use: 'Every other link is checked against this profile.' }
+];
+var OB_PATHS = [
+ { route: 'You → a Keystone 3PL alum → Dana', hops: '2 HOPS', score: 'STRONG', col: '#4be3a0', nodes: [3] },
+ { route: 'You → Supply Lines host → Dana', hops: '2 HOPS', score: 'GOOD', col: '#36dcff', nodes: [5] },
+ { route: 'You → ops forum speaker → Columbus site lead → Dana', hops: '3 HOPS', score: 'WARM', col: '#ffb300', nodes: [8, 0] }
+];
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { sel: 4, off: {}, path: -1 };
+this.v = { yaw: 0, pitch: 0.42, tyaw: 0, tpitch: 0.42, drag: null, hover: -1, auto: true };
+this.hits = [];
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); try { self.cv.setPointerCapture(e.pointerId); } catch (x) {} self.v.drag = { x: p[0], y: p[1], yaw: self.v.tyaw, pitch: self.v.tpitch, moved: 0 }; };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e), v = self.v; if (v.drag) { var dx = p[0] - v.drag.x, dy = p[1] - v.drag.y; v.drag.moved = Math.max(v.drag.moved, Math.abs(dx) + Math.abs(dy)); if (v.drag.moved > 5) v.auto = false; v.tyaw = v.drag.yaw + dx * 0.006; v.tpitch = Math.max(0.05, Math.min(1.3, v.drag.pitch + dy * 0.004)); } else { v.hover = self.hit(p[0], p[1]); self.cv.style.cursor = v.hover >= 0 ? 'pointer' : 'grab'; } };
+this.onUp = function (e) { var v = self.v; if (v.drag && v.drag.moved < 5) { var p = self.local(e), h = self.hit(p[0], p[1]); if (h >= 0) self.setState({ sel: h, path: -1 }); } v.drag = null; };
+this.onLeave = function () { self.v.hover = -1; };
+var R = obRand(31);
+OB_NODES.forEach(function (n, i) { n.ph = R() * 6.283; n.y = (R() - 0.5) * 0.5; });
+this.stars = []; for (var i = 0; i < 520; i++) { var a = R() * 6.283, b = Math.acos(R() * 2 - 1); this.stars.push([Math.sin(b) * Math.cos(a) * 14, Math.cos(b) * 14, Math.sin(b) * Math.sin(a) * 14, R()]); }
+this.sparks = []; for (var j = 0; j < 60; j++) this.sparks.push([Math.floor(R() * OB_NODES.length), R()]);
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="orbit"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+hit(x, y) { var best = -1, bd = 1e9; for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i], d = (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y); if (d < (h.r + 10) * (h.r + 10) && d < bd) { bd = d; best = h.i; } } return best; }
+pos(n, T) { var rg = OB_RINGS[n.ring], a = n.ph + T * rg.speed; var x = Math.cos(a) * rg.r, z = Math.sin(a) * rg.r, y = n.y * 0.4; var ct = Math.cos(rg.tilt), stt = Math.sin(rg.tilt); return [x, y * ct - z * stt + x * 0, y * stt + z * ct]; }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state, self = this;
+if (v.auto && !v.drag) v.tyaw += dt * 0.08;
+v.yaw += (v.tyaw - v.yaw) * Math.min(1, dt * 5); v.pitch += (v.tpitch - v.pitch) * Math.min(1, dt * 5);
+var cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
+var CX = 712, CY = 480, F = 920, D = 13;
+var P = function (x, y, z) { var x1 = x * cy - z * sy, z1 = x * sy + z * cy; var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp; var s = F / (D + z2); return [CX + x1 * s, CY - y2 * s, z2, s]; };
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+for (var i = 0; i < this.stars.length; i++) { var s0 = this.stars[i], q0 = P(s0[0], s0[1], s0[2]); if (q0[2] < -12) continue; g.globalAlpha = 0.2 + 0.5 * s0[3]; g.fillStyle = '#cdf4ff'; g.fillRect(q0[0], q0[1], 1.2, 1.2); }
+g.globalAlpha = 1;
+var bg = g.createRadialGradient(CX, CY, 10, CX, CY, 420); bg.addColorStop(0, 'rgba(54,220,255,.14)'); bg.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+// rings
+OB_RINGS.forEach(function (rg, ri) {
+ if (st.off[rg.id]) return;
+ var ct = Math.cos(rg.tilt), stt = Math.sin(rg.tilt);
+ g.strokeStyle = rg.col; g.lineWidth = 1; g.globalAlpha = 0.28; g.beginPath();
+ for (var k = 0; k <= 120; k++) { var a = k / 120 * 6.283, x = Math.cos(a) * rg.r, z = Math.sin(a) * rg.r, q = P(x, -z * stt, z * ct); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+ g.stroke(); g.globalAlpha = 1;
+ for (var k2 = 0; k2 < 48; k2++) { var a2 = k2 / 48 * 6.283 + T * rg.speed * 0.5, q2 = P(Math.cos(a2) * rg.r, -Math.sin(a2) * rg.r * stt, Math.sin(a2) * rg.r * ct); g.fillStyle = rg.col; g.globalAlpha = 0.25; g.fillRect(q2[0] - 0.8, q2[1] - 0.8, 1.6, 1.6); }
+ g.globalAlpha = 1;
+});
+// nodes
+var pts = OB_NODES.map(function (n, i) { var p = self.pos(n, T); return { i: i, p: p, q: P(p[0], p[1], p[2]) }; });
+var core = P(0, 0, 0);
+var pathNodes = st.path >= 0 ? OB_PATHS[st.path].nodes : [];
+// beams
+pts.forEach(function (o) {
+ var n = OB_NODES[o.i], rg = OB_RINGS[n.ring]; if (st.off[rg.id]) return;
+ var hot = o.i === st.sel || pathNodes.indexOf(o.i) >= 0;
+ var gr = g.createLinearGradient(core[0], core[1], o.q[0], o.q[1]); gr.addColorStop(0, 'rgba(255,230,180,' + (hot ? 0.8 : 0.05 + n.pull / 400) + ')'); gr.addColorStop(1, hot ? rg.col : 'rgba(54,220,255,0.05)');
+ g.strokeStyle = gr; g.lineWidth = hot ? 2.2 : 0.6 + n.pull / 60; g.beginPath(); g.moveTo(core[0], core[1]); g.lineTo(o.q[0], o.q[1]); g.stroke();
+});
+// path chain lines
+if (pathNodes.length > 1) { g.strokeStyle = '#ffb300'; g.lineWidth = 2; g.setLineDash([5, 5]); g.beginPath(); pathNodes.forEach(function (pi, k) { var q = pts[pi].q; if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.stroke(); g.setLineDash([]); }
+// sparks traveling inward
+this.sparks.forEach(function (sp0) { var n = OB_NODES[sp0[0]]; if (st.off[OB_RINGS[n.ring].id]) return; var u = (sp0[1] + T * (0.12 + n.pull / 500)) % 1, o = pts[sp0[0]]; var x = o.q[0] + (core[0] - o.q[0]) * u, y = o.q[1] + (core[1] - o.q[1]) * u; g.fillStyle = OB_RINGS[n.ring].col; g.globalAlpha = 0.9 * (1 - u); g.beginPath(); g.arc(x, y, 1.8, 0, 6.283); g.fill(); });
+g.globalAlpha = 1;
+// core
+var pulse = 1 + 0.08 * Math.sin(T * 2.4);
+var cg = g.createRadialGradient(core[0], core[1], 0, core[0], core[1], 70 * pulse); cg.addColorStop(0, 'rgba(255,240,210,.95)'); cg.addColorStop(0.25, 'rgba(255,179,0,.5)'); cg.addColorStop(1, 'rgba(255,179,0,0)'); g.fillStyle = cg; g.beginPath(); g.arc(core[0], core[1], 70 * pulse, 0, 6.283); g.fill();
+g.strokeStyle = 'rgba(255,220,150,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(core[0], core[1], 22, 0, 6.283); g.stroke();
+g.font = '700 11px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillStyle = '#020407'; g.fillText('DANA', core[0], core[1] + 4);
+// nodes sorted
+pts.sort(function (a, b) { return b.q[2] - a.q[2]; });
+this.hits = [];
+pts.forEach(function (o) {
+ var n = OB_NODES[o.i], rg = OB_RINGS[n.ring]; if (st.off[rg.id]) return;
+ var rad = (4 + Math.sqrt(n.n) * 2.6) * o.q[3] / 49, sel = o.i === st.sel, hov = o.i === v.hover, onPath = pathNodes.indexOf(o.i) >= 0;
+ var depthA = Math.max(0.35, Math.min(1, 0.8 - o.q[2] * 0.08));
+ var gl = g.createRadialGradient(o.q[0], o.q[1], 0, o.q[0], o.q[1], rad * 3.2); gl.addColorStop(0, rg.col); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.45 * depthA; g.fillStyle = gl; g.beginPath(); g.arc(o.q[0], o.q[1], rad * 3.2, 0, 6.283); g.fill();
+ g.globalAlpha = depthA; g.fillStyle = '#04141a'; g.strokeStyle = rg.col; g.lineWidth = 1.6; g.beginPath(); g.arc(o.q[0], o.q[1], rad, 0, 6.283); g.fill(); g.stroke();
+ g.fillStyle = rg.col; g.beginPath(); g.arc(o.q[0], o.q[1], rad * (n.pull / 100) * 0.75, 0, 6.283); g.fill();
+ if (sel || onPath) { g.strokeStyle = '#ffb300'; g.lineWidth = 1.2; g.beginPath(); g.arc(o.q[0], o.q[1], rad + 6 + 2 * Math.sin(T * 4), 0, 6.283); g.stroke(); }
+ g.globalAlpha = 1;
+ if (sel || hov || onPath || n.pull >= 60) { g.font = (sel ? '600 ' : '500 ') + '10px "JetBrains Mono", monospace'; g.textAlign = 'left'; g.fillStyle = sel ? '#ffb300' : 'rgba(220,245,255,' + depthA + ')'; g.fillText(n.name.toUpperCase(), o.q[0] + rad + 8, o.q[1] + 3); }
+ self.hits.push({ x: o.q[0], y: o.q[1], r: rad, i: o.i });
+});
+g.textAlign = 'left';
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.85)';
+g.fillText('ORBIT // 0412 · ' + OB_NODES.length + ' LINKS · 4 RINGS · BEAM WIDTH = INFLUENCE', 356, 92);
+g.fillText('DRAG TO TURN · CLICK A NODE TO READ THE LINK', 356, 878);
+g.strokeStyle = 'rgba(54,220,255,.35)'; g.lineWidth = 1;
+[[350, 70, 1, 1], [1072, 70, -1, 1], [350, 884, 1, -1], [1072, 884, -1, -1]].forEach(function (c) { g.beginPath(); g.moveTo(c[0], c[1] + 18 * c[3]); g.lineTo(c[0], c[1]); g.lineTo(c[0] + 18 * c[2], c[1]); g.stroke(); });
+}
+renderVals() {
+var self = this, st = this.state, n = OB_NODES[st.sel], rg = OB_RINGS[n.ring];
+return {
+ rings: OB_RINGS.map(function (r) { var off = !!st.off[r.id]; return { name: r.name, line: r.line, col: r.col, dot: off ? 'transparent' : r.col, n: OB_NODES.filter(function (x) { return OB_RINGS[x.ring].id === r.id; }).length, pressed: off ? 'false' : 'true', edge: off ? 'rgba(0,255,255,.12)' : r.col, bg: off ? 'transparent' : 'rgba(54,220,255,.05)', toggle: function () { var o = Object.assign({}, st.off); o[r.id] = !o[r.id]; self.setState({ off: o }); } }; }),
+ paths: OB_PATHS.map(function (p, i) { var on = st.path === i; return { route: p.route, hops: p.hops, score: p.score, col: p.col, pressed: on ? 'true' : 'false', edge: on ? p.col : 'rgba(0,255,255,.15)', bg: on ? 'rgba(255,179,0,.06)' : 'transparent', pick: function () { self.setState({ path: on ? -1 : i, sel: on ? st.sel : p.nodes[p.nodes.length - 1] }); } }; }),
+ n: { ring: rg.name, col: rg.col, name: n.name, role: n.role, count: n.n + ' MENTIONS', pull: n.pull + ' / 100', pullW: n.pull + '%', quote: n.q, src: n.s, use: n.use }
+};
+}
+}
+</script>
+</body>
+</html>

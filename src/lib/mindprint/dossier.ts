@@ -11,6 +11,19 @@ export type Inference = {
   /** 0-100: specific to this person (high) vs. true of most people in the same role (low). */
   individuation?: number;
 };
+export const TONES = ["pride", "drive", "warmth", "caution", "frustration", "neutral"] as const;
+export const TONE_TARGETS = ["event", "person", "thing", "self", "none"] as const;
+export const TONE_STANCES = ["pleased", "displeased", "approve", "disapprove", "like", "dislike", "none"] as const;
+/** Appraisal of one verbatim public quote: the tone it shows and what it reacts to.
+ * The tone of public words, never a reading of private feelings. `words` is the exact
+ * phrase inside `text` that carries the tone, so every label stays cited. */
+export type ToneRead = {
+  text: string; sourceUrl: string; tone: typeof TONES[number];
+  /** -100 (negative) .. 100 (positive) */ valence: number;
+  /** 0 (calm) .. 100 (charged) */ arousal: number;
+  /** 0 (yielding) .. 100 (in control) */ dominance: number;
+  target: typeof TONE_TARGETS[number]; stance: typeof TONE_STANCES[number]; words: string;
+};
 export type MindsetProfile = {
   coreBeliefs: string[]; mentalModels: string[]; valuesHierarchy: string[]; vocabulary: string[];
   communicationRules: string[]; decisionHeuristics: string[]; persuadedBy: string[]; turnedOffBy: string[];
@@ -21,6 +34,8 @@ export interface Dossier {
   synthesisStatus?: "facts_only";
   inferences?: Inference[];
   mindset?: MindsetProfile;
+  /** Cited tone appraisals of the subject's own public words (Rebuild analysis and scans). */
+  tones?: ToneRead[];
   generatedAt: string;
   summary: string;
   location: string;

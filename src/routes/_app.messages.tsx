@@ -8,6 +8,8 @@ import { VARIANTS, generateVariant, mimicryCheck } from "@/lib/mindprint/generat
 import { useStore } from "@/lib/mindprint/store";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { InteractionLedger, logInteraction } from "@/components/mp/interaction-ledger";
+import { priorResult } from "@/lib/mindprint/interaction-log";
 
 export const Route = createFileRoute("/_app/messages")({
   validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
@@ -58,8 +60,10 @@ function Lab() {
           {!out && <div className="col-span-full rounded-md border border-dashed border-line-strong p-10 text-center text-sm text-fg-muted">Generate to see six adapted variants for {mp?.subject.name}.</div>}
           {out?.map((o, i) => {
             const mc = mp ? mimicryCheck(o.text, mp) : { hits: [], excessive: false };
+            const before = mp ? priorResult(mp, o.text) : undefined;
             return (
-              <Panel key={VARIANTS[i]} title={VARIANTS[i]} action={<button aria-label="Copy" className="text-fg-dim hover:text-amber" onClick={() => { navigator.clipboard?.writeText(o.text); toast.success("Copied"); }}><Copy className="h-4 w-4" /></button>}>
+              <Panel key={VARIANTS[i]} title={VARIANTS[i]} action={<button aria-label="Copy" className="text-fg-dim hover:text-amber" onClick={() => { navigator.clipboard?.writeText(o.text); if (mp) logInteraction(mp, { tool: "messages", kind: "sent", text: o.text }); toast.success("Copied and logged. Mark how it went in the log below."); }}><Copy className="h-4 w-4" /></button>}>
+                {before && <div className={cn("mb-2 rounded-sm border px-2 py-1 text-xs", before.result === "missed" ? "border-danger/40 text-danger" : "border-signal-ok/40 text-signal-ok")}>A similar line {before.result} on {before.at.slice(0, 10)} (logged in the learning loop).</div>}
                 <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">{o.text}</pre>
                 <button type="button" className={cn(btnGhost, "mt-2")} disabled={!mp || mp.demo || mc.excessive} onClick={() => { if (!mp || mp.demo || mc.excessive) return; setDraft({personId:mp.id,text:o.text}); void navigate({to:"/simulator",search:{mp:mp.id}}); }}>Rehearse this draft in Simulator</button>
                 {mc.excessive && <div className="mt-2 text-xs text-danger">Mimicry guardrail: reuses their phrasing ({mc.hits.slice(0, 2).join("; ")}). Edit before sending.</div>}
@@ -70,6 +74,7 @@ function Lab() {
           {out && <button className={cn(btnGhost, "col-span-full")} onClick={() => toast.success(gmailOn ? "Draft saved to Gmail (demo)." : "Gmail isn't connected. Connect it in Integrations to save drafts.")}>Send best variant to Gmail drafts</button>}
         </div>
       </div>
+      {mp && <InteractionLedger mp={mp} tool="messages" className="mt-6" placeholder="A line you sent, or how they replied" />}
     </div>
   );
 }

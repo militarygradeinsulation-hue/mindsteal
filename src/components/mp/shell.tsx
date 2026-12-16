@@ -3,9 +3,10 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutGrid, ScanLine, Users, Building2, ChartNoAxesCombined, CalendarCheck, MessageSquareText, Theater, Database,
   FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon, Inbox, BookOpen, FilePenLine, Mail,
+  PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { useStore, hydrateStore } from "@/lib/mindprint/store";
+import { useStore, hydrateStore, useCloudSyncStatus } from "@/lib/mindprint/store";
 import { WorkspaceNetworkProvider, WorkspaceNetworkLauncher } from "./workspace-network";
 import { ExplainProvider } from "./kit";
 import { cn } from "@/lib/utils";
@@ -53,9 +54,14 @@ export function Logo({ small }: { small?: boolean }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
+  // Desktop side panel can be hidden for more room; the choice stays on this device.
+  const [navHidden, setNavHidden] = useState(false);
+  useEffect(() => { try { setNavHidden(localStorage.getItem("mp-nav-hidden") === "1"); } catch { /* storage blocked */ } }, []);
+  const toggleNav = (v: boolean) => { setNavHidden(v); try { localStorage.setItem("mp-nav-hidden", v ? "1" : "0"); } catch { /* storage blocked */ } };
   const [isOwner, setIsOwner] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const settings = useStore((s) => s.settings);
+  const cloud = useCloudSyncStatus();
   const profileId = /^\/mindprints\/([^/]+)\/?$/.exec(path)?.[1];
 
   useEffect(() => { hydrateStore(); }, []);
@@ -82,8 +88,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <WorkspaceNetworkProvider isOwner={isOwner}><ExplainProvider>
       <div className="mp-shell min-h-screen bg-background">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/70 bg-black lg:flex no-print">
-          <div className="px-6 py-5"><Logo /></div>
+        <aside className={cn("fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/70 bg-black no-print", !navHidden && "lg:flex")}>
+          <div className="flex items-center justify-between py-5 pl-6 pr-3"><Logo /><button type="button" onClick={() => toggleNav(true)} aria-label="Hide side panel" title="Hide side panel" className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-panel-2 hover:text-white"><PanelLeftClose className="h-4 w-4" /></button></div>
           <div className="ms-stencil-rule mx-6 mb-4" />
           <div className="flex-1 overflow-y-auto">{nav}</div>
           <div className="border-t border-line p-4 text-xs text-fg-dim">
@@ -100,15 +106,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <div className="lg:pl-60">
+        <div className={cn(!navHidden && "lg:pl-60")}>
           <header className="ms-app-header sticky top-0 z-20 flex min-w-0 items-center gap-3 border-b border-white/70 bg-black/95 px-4 py-3 backdrop-blur-md md:px-8 no-print">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
-            <div className="lg:hidden"><Logo small /></div>
+            {navHidden && <button type="button" className="hidden size-8 shrink-0 place-items-center rounded-md text-fg-muted hover:bg-panel-2 hover:text-white lg:grid" aria-label="Show side panel" title="Show side panel" onClick={() => toggleNav(false)}><PanelLeftOpen className="h-5 w-5" /></button>}
+            <div className={cn(!navHidden && "lg:hidden")}><Logo small /></div>
             <button onClick={() => setOpen(true)} className="ms-app-search ms-field ml-auto flex min-w-0 w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm text-fg-muted hover:border-amber/50 md:ml-0">
               <Search className="h-4 w-4 shrink-0" /><span className="truncate">Search people, companies, signals…</span>
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
             <WorkspaceNetworkLauncher />
+            <Link to="/settings" className={cn("shrink-0 flex items-center gap-1 text-[11px] font-mono",cloud.phase==="saved"?"text-emerald-400":cloud.phase==="error"?"text-red-400":"text-amber")} title="Open cloud sync status" aria-label={"Cloud sync: "+cloud.phase}><span className="size-2 rounded-full bg-current"/><span className="hidden xl:inline">{cloud.phase==="saved"?"Cloud saved":cloud.phase==="error"?"Cloud issue":cloud.phase==="saving"?"Saving":cloud.phase==="connecting"?"Cloud check":"Cloud pending"}</span></Link>
             <ReportViewBell />
             <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 hidden sm:inline sm:ml-2">Council</span></Link>
             {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}

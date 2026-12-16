@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: inner monologue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="voice" tabindex="0" role="img" aria-label="Inner monologue. A head made of light with a brain inside hears your line. The brain regions behind the predicted reaction light up, green when the line fits their cited patterns and red when it does not. Their predicted thought rises out of the head." style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff;white-space:nowrap">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span></div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">INNER MONOLOGUE · TEST ANY LINE AGAINST THEIR BRAIN BEFORE YOU SAY IT</div>
+</header>
+
+
+<aside style="position:absolute;left:16px;top:70px;bottom:16px;width:340px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:7px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:#36dcff">YOUR TALK TRACK · CITED vs GENERIC</span><span style="font-size:10px;letter-spacing:.12em;color:#9cc4d4">{{sharpCount}}</span></div>
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="6">
+<button onClick="{{l.go}}" aria-pressed="{{l.pressed}}" style="display:flex;gap:10px;text-align:left;min-height:50px;padding:6px 10px;border:1px solid {{l.edge}};background:{{l.bg}};color:#d6f0ee;font:inherit;cursor:pointer">
+<span style="display:flex;flex-direction:column;gap:3px;width:62px;flex:none"><span style="font-size:10px;letter-spacing:.1em;color:#36dcff">{{l.n}} {{l.k}}</span><span style="font-size:11px;color:{{l.dcol}}">{{l.delta}}</span></span>
+<span style="flex:1;font-family:Inter,sans-serif;font-size:12px;color:#e8fbff;line-height:1.3">{{l.say}}</span>
+</button>
+</sc-for>
+<div style="display:flex;gap:6px">
+<button onClick="{{play}}" style="flex:1;min-height:44px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-size:10px;letter-spacing:.14em;cursor:pointer">{{playText}}</button>
+<button onClick="{{allSharp}}" style="flex:1;min-height:44px;border:1px solid #4be3a0;background:transparent;color:#4be3a0;font:inherit;font-size:10px;letter-spacing:.12em;cursor:pointer">{{allText}}</button>
+</div>
+<label style="display:flex;flex-direction:column;gap:6px;border-top:1px solid rgba(0,255,255,.12);padding-top:10px;margin-top:2px">
+<span style="font-size:10px;letter-spacing:.2em;color:#ffb300">TRY YOUR OWN LINE</span>
+<textarea onInput="{{onType}}" rows="3" placeholder="Type what you plan to say, then run it through their brain" style="resize:none;background:rgba(4,16,22,.8);border:1px solid rgba(0,255,255,.22);color:#e8fbff;font-family:Inter,sans-serif;font-size:13px;line-height:1.4;padding:8px"></textarea>
+</label>
+<button onClick="{{hear}}" style="min-height:44px;border:1px solid #ffb300;background:transparent;color:#ffb300;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">RUN IT THROUGH THEIR BRAIN</button>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:16px;width:350px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:11px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:#36dcff">{{c.label}}</span><span style="font-size:10px;letter-spacing:.14em;color:{{c.dcol}}">{{c.delta}} INTEREST</span></div>
+<div>
+<div style="font-size:10px;letter-spacing:.16em;color:#9cc4d4">YOU SAY</div>
+<div style="font-family:Inter,sans-serif;font-size:14px;color:#e8fbff;line-height:1.4;margin-top:5px">{{c.say}}</div>
+</div>
+<div style="border:1px solid {{c.dcol}};padding:11px;background:rgba(255,255,255,.02)">
+<div style="font-size:10px;letter-spacing:.16em;color:{{c.dcol}}">THEY THINK · PREDICTED</div>
+<div style="font-family:Inter,sans-serif;font-style:italic;font-size:18px;color:#e8fbff;line-height:1.35;margin-top:7px">{{c.think}}</div>
+<div style="font-size:10px;letter-spacing:.1em;color:#7fc9db;margin-top:7px">{{c.cite}}</div>
+</div>
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">THINKING WITH</div>
+<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
+<sc-for list="{{c.regions}}" as="r" hint-placeholder-count="3">
+<span style="font-size:10px;letter-spacing:.1em;padding:5px 8px;border:1px solid {{r.col}};color:{{r.col}}">{{r.name}} {{r.sign}}</span>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{c.canSwap}}" hint-placeholder-val="{{ true }}">
+<div style="border:1px solid rgba(75,227,160,.45);padding:10px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:10px;letter-spacing:.16em;color:#4be3a0">{{c.altLabel}} · {{c.altDelta}}</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.45">{{c.alt}}</div>
+<button onClick="{{c.swap}}" style="align-self:flex-start;min-height:44px;padding:0 14px;border:1px solid #4be3a0;background:rgba(75,227,160,.12);color:#4be3a0;font:inherit;font-size:10px;letter-spacing:.14em;cursor:pointer">{{c.swapText}}</button>
+</div>
+</sc-if>
+<div style="margin-top:auto;border:1px solid rgba(185,162,255,.35);padding:9px;display:flex;flex-direction:column;gap:4px">
+<div style="font-size:10px;letter-spacing:.16em;color:#b9a2ff">CONNECTED</div>
+<div style="font-family:Inter,sans-serif;font-size:11.5px;color:#cfe3ea;line-height:1.4">Every line you test is saved to this person's learning loop. Results logged in Meeting Prep or Message Lab teach these regions what lands.</div>
+</div>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px;display:flex;align-items:center;gap:14px">
+<div style="font-size:36px;font-weight:600;color:{{endCol}}">{{end}}</div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4">THEIR INTEREST AT THE END</span><span style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea">{{endLine}}</span></div>
+</div>
+</aside>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOTHING TO TEST AGAINST YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">Voice needs cited hypotheses or logged results. Use Rebuild analysis on the Omni View bar, or log what happened in Meeting Prep.</div><button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var VC_REG = {
+ hear: { n: 'HEARING', p: [-0.06, -0.24] },
+ lang: { n: 'LANGUAGE', p: [0.3, -0.34] },
+ dec: { n: 'DECISIONS', p: [0.3, -0.64] },
+ fric: { n: 'FRICTION', p: [0.06, -0.7] },
+ trust: { n: 'TRUST', p: [-0.2, -0.66] },
+ risk: { n: 'RISK', p: [0.1, -0.36] },
+ drive: { n: 'DRIVE', p: [-0.1, -0.48] },
+ mem: { n: 'MEMORY', p: [-0.34, -0.42] }
+};
+var VC_L = [
+ { k: 'OPEN', o: [
+  { say: 'Thanks for your time. Let me tell you a bit about who we are.', think: 'Here we go. Where is the number?', d: -12, cite: 'FR-01 · "Twenty slides and no cost per load."', r: [['fric', -1], ['lang', -1]] },
+  { say: 'Lane 4 is losing about $41K a week in dwell. I want to show you how to get it back in 30 days.', think: 'That is my lane. Keep going.', d: 18, cite: 'CM-02 · "Show me the number I already report on."', r: [['lang', 1], ['drive', 1], ['dec', 1]] } ] },
+ { k: 'PROBLEM', o: [
+  { say: 'Across your whole network there is a lot of waste.', think: 'The whole network? Nobody fixes the whole network.', d: -10, cite: 'TH-01 · "I fix a lane and copy it."', r: [['risk', -1], ['mem', -1]] },
+  { say: 'Doors 7 and 8 on lane 4 hold trucks 38 minutes longer than your other doors.', think: 'I know those doors. How did they find that?', d: 14, cite: 'TH-00 · "Fixing one door, not the whole yard."', r: [['mem', 1], ['dec', 1]] } ] },
+ { k: 'OFFER', o: [
+  { say: 'Our platform transforms your operations end to end.', think: 'Platform. I can feel the twenty slides coming.', d: -14, cite: 'FR-01 · vendor decks with no data', r: [['fric', -1], ['risk', -1]] },
+  { say: 'One lane, 30 days, measured in your cost per load.', think: 'Pilot first. Good. And if it does not move?', d: 12, cite: 'HYP-06 · "We pilot in one lane first."', r: [['dec', 1], ['risk', 1]] } ] },
+ { k: 'PROOF', o: [
+  { say: 'Here is a dashboard from a customer like you.', think: 'Dashboards say what you want. What did their site lead say?', d: -6, cite: 'H-04 · trusts site leads over dashboards', r: [['trust', -1]] },
+  { say: 'A site lead at a DC like Columbus said it cut her 2 a.m. backlog in half.', think: 'A site lead said that. That I believe.', d: 12, cite: 'H-04 · "I go stand on the dock."', r: [['trust', 1], ['mem', 1]] } ] },
+ { k: 'RISK', o: [
+  { say: 'Rollout across all sites takes about six months.', think: 'Six months. That is a million we are not saving. And no way back.', d: -16, cite: 'RK-02 · "Big-bang rollouts are how you lose a quarter."', r: [['risk', -1], ['mem', -1], ['drive', -1]] },
+  { say: 'If the number does not move by day 30, we switch it off and you keep the data.', think: 'They thought about the way back. That is rare.', d: 14, cite: 'RK-02 · the 2017 rollout scar', r: [['risk', 1], ['trust', 1]] } ] },
+ { k: 'ASK', o: [
+  { say: 'Can we set up a follow-up to explore further?', think: 'Explore what? What are you asking me for?', d: -8, cite: 'HYP-06 · decides on a 30-day test', r: [['dec', -1], ['fric', -1]] },
+  { say: 'Can we start lane 4 on the 3rd? I will be on the dock for the first truck.', think: 'First truck, in person. That is how it is done.', d: 16, cite: 'TR-01 · "showed up at 5 a.m. for the first truck"', r: [['trust', 1], ['dec', 1]] } ] }
+];
+// rules for a line you type: pattern, region, sign, thought, weight, cite
+var VC_RULES = [
+ [/cost per load|\$\s?\d|\d+\s?(k|%|minutes|min|hours)|per week|a week/i, 'drive', 1, 'There is a number. Good.', 8, 'CM-02 · her own metric'],
+ [/\blane\b|\bdoor\b|\bdock\b/i, 'mem', 1, 'That is my floor. She pictures it.', 6, 'TH-01 · thinks in lanes'],
+ [/pilot|30 days|one lane|30-day/i, 'dec', 1, 'Pilot first. That is how I decide.', 8, 'HYP-06 · one-lane pilot'],
+ [/switch it off|roll ?back|undo|keep the data|exit/i, 'risk', 1, 'There is a way back.', 7, 'RK-02 · rollback first'],
+ [/site lead|crew|night shift|team/i, 'trust', 1, 'My people are in it.', 6, 'H-04 · trusts site leads'],
+ [/on site|in person|first truck|on the dock/i, 'trust', 1, 'They will show up.', 6, 'TR-01 · shows up at 5 a.m.'],
+ [/platform|transform|end to end|end-to-end|synergy|solution|leverage/i, 'fric', -1, 'Vendor words. Slides are coming.', -10, 'FR-01 · vendor decks'],
+ [/whole network|all sites|network-wide|every site|rollout/i, 'risk', -1, 'All at once? Not again.', -10, 'RK-02 · big-bang rollouts'],
+ [/explore|touch base|circle back|sync up|follow-up|follow up/i, 'dec', -1, 'What are you asking me for?', -6, 'HYP-06 · wants one clear ask'],
+ [/dashboard|chart|report shows/i, 'trust', -1, 'Dashboards say what you want.', -4, 'H-04 · site lead over dashboard'],
+ [/who we are|about us|our company|our story|founded/i, 'fric', -1, 'This is about them, not me.', -8, 'FR-01 · no data, stopped reading']
+];
+var VC_LIVE = window.__MP_LIVE && window.__MP_LIVE.voice;
+if (VC_LIVE) {
+ VC_L = VC_LIVE.lines.length ? VC_LIVE.lines : [{ k: 'YOUR LINE', o: [{ say: 'Type a line on the left and run it through their brain.', think: 'Waiting for your line.', d: 0, cite: 'No hypotheses yet', r: [] }, { say: 'Type a line on the left and run it through their brain.', think: 'Waiting for your line.', d: 0, cite: 'No hypotheses yet', r: [] }] }];
+ VC_RULES = VC_LIVE.rules.map(function (r) { return [{ test: function (t) { var low = ' ' + t.toLowerCase().replace(/[^a-z0-9$% ]+/g, ' ') + ' '; var n = 0; r.terms.forEach(function (w) { if (low.indexOf(w) >= 0) n++; }); return n >= r.need; } }, r.region, r.sign, r.think, r.w, r.cite, r.keys || []]; });
+}
+function vcRead(text) {
+ var hits = VC_RULES.filter(function (r) { return r[0].test(text); });
+ if (!hits.length) return { say: text, think: VC_LIVE ? 'Nothing here sounds like what I care about.' : 'Where is the number? What do you want from me?', d: -4, cite: VC_LIVE ? 'No match to their cited patterns or logged results.' : 'No match to her cited patterns. She waits for a number.', r: [['lang', -1]] };
+ var d = hits.reduce(function (a, r) { return a + r[4]; }, 0);
+ var neg = hits.filter(function (r) { return r[2] < 0; }), pos = hits.filter(function (r) { return r[2] > 0; });
+ var lead = (d < 0 ? neg : pos).concat(d < 0 ? pos : neg).slice(0, 2).map(function (r) { return r[3]; });
+ return { keys: [].concat.apply([], hits.map(function (r) { return r[6] || []; })), say: text, think: lead.join(' '), d: Math.max(-20, Math.min(20, d)), cite: hits.map(function (r) { return r[5]; }).slice(0, 3).join(' · '), r: [['lang', d >= 0 ? 1 : -1]].concat(hits.map(function (r) { return [r[1], r[2]]; })) };
+}
+var VC_HEAD = [[-0.55, 0.1], [-0.62, -0.25], [-0.56, -0.6], [-0.35, -0.86], [-0.02, -0.97], [0.3, -0.9], [0.52, -0.7], [0.6, -0.45], [0.62, -0.25], [0.76, -0.04], [0.64, 0.02], [0.68, 0.13], [0.62, 0.2], [0.65, 0.28], [0.56, 0.38], [0.52, 0.5], [0.34, 0.56], [0.24, 0.58], [0.2, 0.95], [-0.24, 0.95], [-0.28, 0.6], [-0.46, 0.42]];
+function vcIn(x, y) { var c = false, n = VC_HEAD.length; for (var i = 0, j = n - 1; i < n; j = i++) { var a = VC_HEAD[i], b = VC_HEAD[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function vcRand(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+// brain shape: cerebrum around (0.0,-0.55)
+function vcBrainR(th) { return 1 + 0.035 * Math.sin(th * 13) + 0.02 * Math.sin(th * 29); }
+function vcInBrain(x, y) { var dx = (x - 0.02) / 0.5, dy = (y + 0.56) / 0.36; var th = Math.atan2(dy, dx); return dx * dx + dy * dy < vcBrainR(th) * vcBrainR(th) && y < -0.22; }
+var VC_I0 = 40;
+function vcCurve(ch) { var c = VC_I0, out = [c]; VC_L.forEach(function (l, i) { c = Math.max(0, Math.min(100, c + l.o[ch[i]].d)); out.push(c); }); return out; }
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { ch: VC_L.map(function () { return 0; }), step: 0, playing: false, custom: null };
+this.v = { prog: 0, words: [], key: '', flash: 0 };
+this.draft = VC_LIVE ? '' : 'Our platform can cut cost per load on one lane in 30 days.';
+this.setCanvas = function (el) { self.cv = el; };
+this.onType = function (e) { self.draft = e.target.value; };
+var R = vcRand(41); this.pts = [];
+while (this.pts.length < 2200) { var x = R() * 1.5 - 0.7, y = R() * 2 - 1; if (!vcIn(x, y) || vcInBrain(x, y)) continue; var w = Math.sqrt(Math.max(0, 1 - (y + 0.3) * (y + 0.3) / 1.6)) * 0.55; this.pts.push([x, y, (R() - 0.5) * 2 * w, R()]); }
+this.bpts = []; while (this.bpts.length < 1500) { var bx = R() * 1.1 - 0.53, by = R() * 0.8 - 0.95; if (!vcInBrain(bx, by)) continue; this.bpts.push([bx, by, (R() - 0.5) * 0.5, R()]); }
+this.edge = [];
+for (var k = 0; k < VC_HEAD.length; k++) { var a = VC_HEAD[k], b = VC_HEAD[(k + 1) % VC_HEAD.length]; for (var s = 0; s < 14; s++) { var t = s / 14; this.edge.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
+this.gyri = []; for (var gi = 0; gi < 9; gi++) { var line = []; var y0 = -0.86 + gi * 0.075; for (var xi = 0; xi <= 40; xi++) { var gx = -0.5 + xi / 40 * 1.02, gy = y0 + 0.02 * Math.sin(gx * 22 + gi * 1.7) + 0.012 * Math.sin(gx * 47 + gi); line.push([gx, gy, vcInBrain(gx, gy)]); } this.gyri.push(line); }
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="voice"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+cur() { var st = this.state; return st.custom ? st.custom : VC_L[st.step].o[st.ch[st.step]]; }
+onCommand(c) { if (c.kind === 'voice-test' && c.text) { var t = String(c.text).slice(0, 600); var res = vcRead(t); this.draft = t; this.setState({ custom: res, playing: false }); if (window.__mpLog) window.__mpLog({ action: 'tried', tool: 'voice', text: t, score: res.d, keys: res.keys || [] }); if (window.__mpEvent) window.__mpEvent({ tool: 'voice', tone: res.d > 0 ? 'good' : (res.d < 0 ? 'bad' : ''), text: (res.d > 0 ? '+' : '') + res.d + ' interest · ' + res.think }); } }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state, self = this;
+if (st.playing) { v.prog += dt / 3.6; var s = Math.floor(v.prog); if (s >= VC_L.length) { v.prog = VC_L.length - 1; this.setState({ playing: false, step: VC_L.length - 1 }); } else if (s !== st.step) this.setState({ step: s }); }
+else v.prog += (st.step - v.prog) * Math.min(1, dt * 5);
+var o = this.cur(), key = (st.custom ? 'c:' + o.say : st.step + ':' + st.ch.join(''));
+if (key !== v.key) { v.key = key; v.flash = now; v.words = o.think.split(' ').map(function (w, i) { return { w: w, t0: now + 900 + i * 110 }; }); }
+var good = o.d > 0, mood = good ? [75, 227, 160] : [255, 107, 94];
+var age = (now - v.flash) / 1000;
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+var CX = 690, CY = 430, S = 310;
+var bg = g.createRadialGradient(CX, CY - 120, 20, CX, CY, 520); bg.addColorStop(0, 'rgba(' + mood.join(',') + ',.10)'); bg.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+var yaw = Math.sin(T * 0.3) * 0.22, cy = Math.cos(yaw), sy = Math.sin(yaw);
+var P = function (x, y, z) { var x1 = x * cy - z * sy, z1 = x * sy + z * cy; var s = 4 / (4 + z1); return [CX + x1 * S * s, CY + y * S * s, z1]; };
+// head volume
+for (var i = 0; i < this.pts.length; i++) { var p = this.pts[i], q = P(p[0], p[1] + Math.sin(T * 1.2 + p[3] * 9) * 0.004, p[2]); g.fillStyle = 'rgba(150,225,245,' + ((0.12 + 0.28 * p[3]) * (0.7 - q[2] * 0.4)) + ')'; g.fillRect(q[0], q[1], 1.2, 1.2); }
+g.fillStyle = 'rgba(190,240,255,.5)'; for (var e = 0; e < this.edge.length; e++) { var ed = this.edge[e], qe = P(ed[0], ed[1], 0); g.fillRect(qe[0], qe[1], 1.6, 1.6); }
+// active regions this line
+var act = {}; (o.r || []).forEach(function (r) { act[r[0]] = r[1]; });
+// brain tissue lit by nearest active region
+var RK = Object.keys(VC_REG);
+for (var b = 0; b < this.bpts.length; b++) {
+ var bp = this.bpts[b], q2 = P(bp[0], bp[1], bp[2]), heat = 0, sign = 0;
+ for (var ri = 0; ri < RK.length; ri++) { var k2 = RK[ri]; if (act[k2] === undefined) continue; var rp = VC_REG[k2].p, dd = Math.hypot(bp[0] - rp[0], bp[1] - rp[1]); var hh = Math.max(0, 1 - dd / 0.2); if (hh > heat) { heat = hh; sign = act[k2]; } }
+ var wave = heat * Math.min(1, age * 1.2) * (0.65 + 0.35 * Math.sin(T * 5 - bp[3] * 8));
+ var col = sign > 0 ? [75, 227, 160] : [255, 107, 94];
+ if (wave > 0.05) { g.fillStyle = 'rgba(' + col.join(',') + ',' + Math.min(1, 0.25 + wave) + ')'; g.fillRect(q2[0] - 1, q2[1] - 1, 2 + wave * 2, 2 + wave * 2); }
+ else { g.fillStyle = 'rgba(185,162,255,' + (0.18 + 0.3 * bp[3]) + ')'; g.fillRect(q2[0], q2[1], 1.3, 1.3); }
+}
+// gyri folds
+g.lineWidth = 1;
+for (var gi = 0; gi < this.gyri.length; gi++) { var gl = this.gyri[gi]; g.strokeStyle = 'rgba(200,180,255,.22)'; g.beginPath(); var on = false; for (var xi = 0; xi < gl.length; xi++) { var gp = gl[xi]; if (!gp[2]) { on = false; continue; } var qg = P(gp[0], gp[1], 0.05); if (on) g.lineTo(qg[0], qg[1]); else { g.moveTo(qg[0], qg[1]); on = true; } } g.stroke(); }
+// brain outline + cerebellum + stem
+g.strokeStyle = 'rgba(200,180,255,.55)'; g.lineWidth = 1.3; g.beginPath();
+for (var a2 = 0; a2 <= 200; a2++) { var th = a2 / 200 * 6.283, rr = vcBrainR(th), bx = 0.02 + Math.cos(th) * 0.5 * rr, by = -0.56 + Math.sin(th) * 0.36 * rr; if (by > -0.22) by = -0.22 + (by + 0.22) * 0.15; var qb = P(bx, by, 0.06); if (a2) g.lineTo(qb[0], qb[1]); else g.moveTo(qb[0], qb[1]); }
+g.stroke();
+g.beginPath(); for (var a3 = 0; a3 <= 60; a3++) { var t3 = a3 / 60 * 6.283, qc = P(-0.3 + Math.cos(t3) * 0.14, -0.15 + Math.sin(t3) * 0.07, 0.04); if (a3) g.lineTo(qc[0], qc[1]); else g.moveTo(qc[0], qc[1]); } g.stroke();
+for (var cs = 0; cs < 4; cs++) { g.beginPath(); var qa = P(-0.42, -0.17 + cs * 0.025, 0.04), qd = P(-0.18, -0.17 + cs * 0.025, 0.04); g.moveTo(qa[0], qa[1]); g.lineTo(qd[0], qd[1]); g.strokeStyle = 'rgba(200,180,255,.2)'; g.stroke(); }
+var s0 = P(-0.12, -0.22, 0.04), s1 = P(-0.08, 0.12, 0.04); g.strokeStyle = 'rgba(200,180,255,.22)'; g.lineWidth = 3; g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke(); g.lineWidth = 1;
+// signal path: hearing -> language -> each active region -> decisions
+var path = ['hear', 'lang']; RK.forEach(function (k) { if (act[k] !== undefined && k !== 'lang' && k !== 'dec' && k !== 'hear') path.push(k); }); path.push('dec');
+for (var pi = 0; pi < path.length - 1; pi++) {
+ var A = VC_REG[path[pi]].p, B = VC_REG[path[pi + 1]].p, qa2 = P(A[0], A[1], 0.1), qb2 = P(B[0], B[1], 0.1), mx = (qa2[0] + qb2[0]) / 2, my = (qa2[1] + qb2[1]) / 2 - 24;
+ var seg = Math.max(0, Math.min(1, age * 2.2 - pi * 0.6));
+ g.strokeStyle = 'rgba(255,230,180,' + (0.15 + 0.35 * seg) + ')'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(qa2[0], qa2[1]); g.quadraticCurveTo(mx, my, qb2[0], qb2[1]); g.stroke();
+ if (seg > 0 && seg < 1 || (seg >= 1 && ((T * 0.8 + pi * 0.3) % 1) < 0.5)) { var u = seg < 1 ? seg : (T * 0.8 + pi * 0.3) % 1 * 2; u = Math.min(1, u); var sx = (1 - u) * (1 - u) * qa2[0] + 2 * (1 - u) * u * mx + u * u * qb2[0], syy = (1 - u) * (1 - u) * qa2[1] + 2 * (1 - u) * u * my + u * u * qb2[1]; var sg = g.createRadialGradient(sx, syy, 0, sx, syy, 9); sg.addColorStop(0, 'rgba(255,240,200,1)'); sg.addColorStop(1, 'rgba(255,200,100,0)'); g.fillStyle = sg; g.beginPath(); g.arc(sx, syy, 9, 0, 6.283); g.fill(); }
+}
+// region nodes + labels
+g.font = '600 9px "JetBrains Mono", monospace';
+RK.forEach(function (k) {
+ var rg = VC_REG[k], q3 = P(rg.p[0], rg.p[1], 0.12), a = act[k], lit = a !== undefined, col = lit ? (a > 0 ? '#4be3a0' : '#ff6b5e') : 'rgba(200,180,255,.6)';
+ if (lit) { var rad = 16 + 6 * Math.sin(T * 4); var hg = g.createRadialGradient(q3[0], q3[1], 0, q3[0], q3[1], rad * 2); hg.addColorStop(0, a > 0 ? 'rgba(75,227,160,.6)' : 'rgba(255,107,94,.6)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hg; g.beginPath(); g.arc(q3[0], q3[1], rad * 2, 0, 6.283); g.fill(); }
+ g.fillStyle = col; g.beginPath(); g.arc(q3[0], q3[1], lit ? 4.5 : 2.5, 0, 6.283); g.fill();
+ g.fillStyle = lit ? col : 'rgba(200,180,255,.55)'; g.fillText(rg.n, q3[0] + 8, q3[1] - 6);
+});
+// sound waves into the ear
+for (var w = 0; w < 5; w++) { var r0 = ((T * 60 + w * 40) % 200); g.strokeStyle = 'rgba(232,251,255,' + (0.22 * (1 - r0 / 200)) + ')'; g.lineWidth = 1; g.beginPath(); g.arc(CX - S * 0.98, CY - S * 0.2, r0, -0.6, 0.6); g.stroke(); }
+// rising words
+g.font = 'italic 500 22px Inter, sans-serif';
+var x0 = CX + S * 0.56, y0 = CY - S * 0.8, lineW = 0, row = 0, lay = [];
+v.words.forEach(function (wd) { var ww = g.measureText(wd.w + ' ').width; if (lineW + ww > 190) { row++; lineW = 0; } lay.push([lineW, row]); lineW += ww; });
+v.words.forEach(function (wd, k) { var ag = (now - wd.t0) / 1000; if (ag < 0) return; var al = Math.min(1, ag * 3), rise = Math.min(1, ag * 1.5); g.fillStyle = 'rgba(' + (good ? '200,255,230' : '255,210,205') + ',' + al + ')'; g.fillText(wd.w, x0 + lay[k][0], y0 + lay[k][1] * 30 - rise * 22); });
+var qd2 = P(VC_REG.dec.p[0], VC_REG.dec.p[1], 0.12); g.strokeStyle = 'rgba(' + mood.join(',') + ',.4)'; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(qd2[0], qd2[1]); g.lineTo(x0 - 8, y0 - 18); g.stroke(); g.setLineDash([]);
+// interest strip
+var curve = vcCurve(st.ch), L = 380, R2 = 1060, TOP = 752, BOT = 846;
+g.fillStyle = 'rgba(2,4,7,.8)'; g.fillRect(L - 14, TOP - 30, R2 - L + 28, BOT - TOP + 46); g.strokeStyle = 'rgba(54,220,255,.15)'; g.strokeRect(L - 14, TOP - 30, R2 - L + 28, BOT - TOP + 46);
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.9)'; g.fillText(st.custom ? 'YOUR OWN LINE · ' + (o.d > 0 ? '+' : '') + o.d + ' INTEREST' : 'THEIR INTEREST · LINE BY LINE', L, TOP - 12);
+var X = function (i) { return L + i / VC_L.length * (R2 - L); }, Y = function (c) { return BOT - c / 100 * (BOT - TOP); };
+g.strokeStyle = 'rgba(255,179,0,.25)'; g.setLineDash([2, 6]); g.beginPath(); g.moveTo(L, Y(60)); g.lineTo(R2, Y(60)); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(255,179,0,.6)'; g.fillText('YES ZONE', R2 - 60, Y(60) - 5);
+g.lineWidth = 2;
+for (var j0 = 0; j0 < curve.length - 1; j0++) { g.strokeStyle = 'rgba(200,245,255,.14)'; g.beginPath(); g.moveTo(X(j0), Y(curve[j0])); g.lineTo(X(j0 + 1), Y(curve[j0 + 1])); g.stroke(); }
+var head = v.prog + 1;
+for (var j = 0; j < curve.length - 1; j++) { var uu = Math.max(0, Math.min(1, head - j)); if (uu <= 0) break; var xa = X(j), ya = Y(curve[j]), xb = X(j + 1), yb = Y(curve[j + 1]); g.strokeStyle = curve[j + 1] >= curve[j] ? '#4be3a0' : '#ff6b5e'; g.beginPath(); g.moveTo(xa, ya); g.lineTo(xa + (xb - xa) * uu, ya + (yb - ya) * uu); g.stroke(); }
+for (var m = 0; m < VC_L.length; m++) { g.fillStyle = !st.custom && m === st.step ? '#ffb300' : 'rgba(200,245,255,.5)'; g.fillText(VC_L[m].k, X(m + 1) - 26, BOT + 12); }
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.85)';
+g.fillText('VOICE // ' + (VC_LIVE ? VC_LIVE.rules.length + ' PATTERNS · ' + VC_LIVE.learned + ' LOGGED RESULTS' : '0412') + ' · THOUGHTS ARE PREDICTIONS, NOT QUOTES', 372, 92);
+}
+renderVals() {
+var noData = !!(window.__MP_LIVE && window.__MP_LIVE.name) && !window.__MP_LIVE.voice;
+var self = this, st = this.state, curve = vcCurve(st.ch);
+var o = this.cur(), custom = !!st.custom;
+var l = VC_L[st.step], ci = st.ch[st.step], alt = l.o[1 - ci];
+var fmt = function (d) { return (d > 0 ? '+' : '') + d; };
+var sharp = st.ch.filter(function (x) { return x === 1; }).length, end = curve[curve.length - 1];
+var seen = {}, regions = []; (o.r || []).forEach(function (r) { if (seen[r[0]]) return; seen[r[0]] = 1; regions.push({ name: VC_REG[r[0]].n, sign: r[1] > 0 ? '+' : '−', col: r[1] > 0 ? '#4be3a0' : '#ff8a80' }); });
+return {
+ noData: noData,
+ rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ goNow: function () { if (window.__mpLog) window.__mpLog({ action: 'open', view: '' }); },
+ rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
+ sharpCount: sharp + ' OF ' + VC_L.length + ' SHARPENED',
+ lines: VC_L.map(function (x, i) { var on = !custom && i === st.step, oo = x.o[st.ch[i]]; return { n: '0' + (i + 1), k: x.k, say: oo.say, delta: fmt(oo.d), dcol: oo.d > 0 ? '#4be3a0' : '#ff8a80', pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.15)', bg: on ? 'rgba(255,179,0,.06)' : 'transparent', go: function () { self.setState({ step: i, playing: false, custom: null }); } }; }),
+ playText: st.playing ? 'PAUSE' : 'PLAY THE PITCH',
+ play: function () { if (st.playing) self.setState({ playing: false }); else { self.v.prog = 0; self.setState({ playing: true, step: 0, custom: null }); } },
+ allText: sharp === VC_L.length ? 'BACK TO MY DRAFT' : 'SHARPEN ALL',
+ allSharp: function () { var x = sharp === VC_L.length ? 0 : 1; self.setState({ ch: VC_L.map(function () { return x; }), custom: null }); },
+ hear: function () { var t = (self.draft || '').trim(); if (!t) return; var res = vcRead(t); self.setState({ custom: res, playing: false }); if (window.__mpLog) window.__mpLog({ action: 'tried', tool: 'voice', text: t, score: res.d, keys: res.keys || [] }); },
+ c: { label: custom ? 'YOUR OWN LINE' : 'LINE 0' + (st.step + 1) + ' · ' + l.k, say: o.say, think: '"' + o.think + '"', cite: o.cite, delta: fmt(o.d), dcol: o.d > 0 ? '#4be3a0' : '#ff8a80', regions: regions,
+  canSwap: !custom, altLabel: ci === 0 ? 'SAY THIS INSTEAD' : 'YOUR DRAFT WAS', alt: alt.say, altDelta: fmt(alt.d) + ' INTEREST', swapText: ci === 0 ? 'SWAP IT IN' : 'GO BACK TO MY DRAFT',
+  swap: function () { var c = st.ch.slice(); c[st.step] = 1 - c[st.step]; self.setState({ ch: c }); } },
+ end: end, endCol: end >= 60 ? '#4be3a0' : (end >= 35 ? '#ffb300' : '#ff6b5e'),
+ endLine: end >= 60 ? 'Inside the yes zone. The track fits their cited patterns.' : (end >= 35 ? 'Still listening, not yet convinced.' : 'Checked out before your ask.')
+};
+}
+}
+</script>
+</body>
+</html>

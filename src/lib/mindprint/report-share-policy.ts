@@ -83,6 +83,7 @@ export function publicSharePerson(person: Mindprint): Mindprint {
     stakeholderRoleSource: undefined,
     decisionCases: [],
     predictionOutcomes: [],
+    interactions: [],
     resumeDraft: undefined,
     requestedResearch: undefined,
     competitiveLandscape: undefined,

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: mirror mode</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="mirror" tabindex="0" role="img" aria-label="Mirror mode. Your message's communication fingerprint on the left, this person's on the right, built from their cited language. Green threads join traits where you match, red arcs mark traits where you clash. Paste a draft to read your print." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff;white-space:nowrap">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span></div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">MIRROR MODE · REWRITE YOUR MESSAGE UNTIL IT MATCHES HOW THEY THINK</div>
+</header>
+
+<aside style="position:absolute;left:16px;top:70px;bottom:16px;width:310px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:10px;overflow:auto">
+<label style="display:flex;flex-direction:column;gap:6px">
+<span style="font-size:10px;letter-spacing:.2em;color:#36dcff">1 · PASTE YOUR DRAFT</span>
+<textarea onInput="{{onType}}" rows="8" style="resize:none;background:rgba(4,16,22,.8);border:1px solid rgba(0,255,255,.22);color:#e8fbff;font-family:Inter,sans-serif;font-size:12.5px;line-height:1.45;padding:8px" placeholder="Paste the message you plan to send"></textarea>
+</label>
+<button onClick="{{read}}" style="min-height:44px;border:1px solid #36dcff;background:rgba(54,220,255,.1);color:#36dcff;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">2 · READ MY PRINT</button>
+<div style="display:flex;align-items:baseline;justify-content:space-between;border-top:1px solid rgba(0,255,255,.12);padding-top:10px"><span style="font-size:10px;letter-spacing:.2em;color:#9cc4d4">MATCH WITH THEM</span><span style="font-size:10px;letter-spacing:.14em;color:{{matchCol}}">{{matchWord}}</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:52px;font-weight:600;color:{{matchCol}};line-height:1">{{match}}</span><span style="font-size:10px;letter-spacing:.12em;color:#9cc4d4">OF 100 · {{clashes}}</span></div>
+<button onClick="{{coach}}" aria-pressed="{{coachPressed}}" style="min-height:44px;border:1px solid #4be3a0;background:{{coachBg}};color:#4be3a0;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">{{coachText}}</button>
+<sc-if value="{{coachOn}}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid rgba(75,227,160,.45);padding:10px">
+<div style="font-size:10px;letter-spacing:.16em;color:#4be3a0">YOUR MESSAGE, IN THEIR SHAPE</div>
+<div style="font-family:Inter,sans-serif;font-size:12.5px;color:#e8fbff;line-height:1.45;margin-top:6px">{{rewrite}}</div>
+</div>
+</sc-if>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:16px;width:340px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:10px;overflow:auto">
+<div style="font-size:10px;letter-spacing:.2em;color:#ff8a80">3 · FIX THE BIGGEST GAPS FIRST</div>
+<sc-for list="{{top}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="display:flex;align-items:center;gap:10px;min-height:46px;padding:0 10px;text-align:left;border:1px solid {{t.edge}};background:{{t.bg}};color:#e8fbff;font:inherit;cursor:pointer"><span style="font-size:10px;letter-spacing:.1em;color:{{t.gc}};width:58px">GAP {{t.gap}}</span><span style="flex:1;font-family:Inter,sans-serif;font-size:12.5px">{{t.title}}</span></button>
+</sc-for>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:#36dcff">{{f.pair}}</span><span style="font-size:10px;letter-spacing:.14em;color:{{f.gc}}">{{f.state}}</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<div style="border:1px solid rgba(232,251,255,.3);padding:9px"><div style="font-size:10px;letter-spacing:.14em;color:#e8fbff">YOU SOUND</div><div style="font-family:Inter,sans-serif;font-size:12.5px;color:#cfe3ea;margin-top:5px;line-height:1.35">{{f.you}}</div></div>
+<div style="border:1px solid rgba(255,179,0,.45);padding:9px"><div style="font-size:10px;letter-spacing:.14em;color:#ffb300">THEY WANT</div><div style="font-family:Inter,sans-serif;font-size:12.5px;color:#cfe3ea;margin-top:5px;line-height:1.35">{{f.her}}</div></div>
+</div>
+<div style="font-family:Inter,sans-serif;font-style:italic;font-size:14px;color:#ffd0cb;line-height:1.4">{{f.hears}}</div>
+<div style="border:1px solid rgba(75,227,160,.45);padding:9px"><div style="font-size:10px;letter-spacing:.14em;color:#4be3a0">DO THIS</div><div style="font-family:Inter,sans-serif;font-size:12.5px;color:#e8fbff;line-height:1.4;margin-top:5px">{{f.fix}}</div></div>
+<div style="font-size:10px;letter-spacing:.08em;color:#7fc9db;line-height:1.5">{{f.cite}}</div>
+<div style="margin-top:auto;border:1px solid rgba(185,162,255,.35);padding:9px">
+<div style="font-size:10px;letter-spacing:.16em;color:#b9a2ff">CONNECTED</div>
+<div style="font-family:Inter,sans-serif;font-size:11.5px;color:#cfe3ea;line-height:1.4;margin-top:4px">Each draft you reshape is saved to this person's learning loop. Test single lines in Voice, and log how the sent message went in Message Lab.</div>
+</div>
+</aside>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH CITED LANGUAGE YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">Mirror compares your draft to how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Mirror again.</div><button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var MR_DRAFT = 'Hi Dana, hope you are well! I wanted to reach out because our platform helps logistics leaders transform operations end to end. Our customers love the visibility. Would you be open to exploring some options together? Happy to share a deck.';
+var MR_REWRITE = 'Dana, lane 4 is losing about $41K a week in dwell at doors 7 and 8. We can cut that on one lane in 30 days, measured in your cost per load. If it does not move, we switch it off and you keep the data. Can we start on the 3rd? I will be on the dock for the first truck.';
+var MR_LIVE = window.__MP_LIVE && window.__MP_LIVE.mirror;
+function mrClamp(x) { return Math.max(5, Math.min(95, Math.round(x))); }
+function mrCount(t, re) { var m = t.match(re); return m ? m.length : 0; }
+function mrRead(t) {
+ var sents = t.split(/[.!?]+/).filter(function (x) { return x.trim().length > 2; }), words = t.split(/\s+/).filter(Boolean).length, avg = words / Math.max(1, sents.length);
+ var nums = mrCount(t, /\$?\d[\d,.]*\s?(k|%|min|minutes|days|weeks)?/gi);
+ var first = (sents[0] || '').toLowerCase();
+ var soft = mrCount(t, /\b(hope|just|wanted to|happy to|would you be open|no worries|if you have time)\b/gi);
+ var direct = /\d|\$|lane|door|losing|cost/.test(first) ? 25 : 60 + soft * 8;
+ var concise = 15 + (avg - 8) * 3.5 + words / 12;
+ var formal = 30 + mrCount(t, /\b(regarding|pleased|leverage|utilize|solution|kindly|furthermore)\b/gi) * 12 - mrCount(t, /\b\w+'(s|re|ll|t|ve|d)\b/gi) * 4;
+ var data = 30 + nums * 14 - mrCount(t, /\b(customers love|story|imagine|journey|visibility|vision)\b/gi) * 8;
+ var concrete = 40 + mrCount(t, /\b(lane|door|dock|truck|site|shift|load)\b/gi) * 10 - mrCount(t, /\b(platform|transform|end to end|ecosystem|synergy|operations|leaders)\b/gi) * 8;
+ var decisive = 50 + mrCount(t, /\b(can we start|start on|by the \d|on the \d|30 days|this week)\b/gi) * 14 - mrCount(t, /\b(explore|exploring|options|discuss|thoughts|open to)\b/gi) * 10;
+ var we = 45 + mrCount(t, /\b(your team|site lead|crew|your people|your site)\b/gi) * 12 - mrCount(t, /\b(our|we|us)\b/gi) * 3;
+ return [direct, concise, formal, data, concrete, decisive, we].map(mrClamp);
+}
+var MR_DIMS = [
+ { l: 'DIRECT', r: 'DIPLOMATIC', you: 70, her: 22, title: 'You soften, she cuts', yt: 'Warm, careful, a lead-in before the point.', ht: 'The hard thing in the first sentence.', hears: '"Get to it." She stops reading before your point.', fix: 'Move your last sentence to the top. Cut the warm-up.', cite: 'FR-01 · "Twenty slides and no cost per load. I stopped reading."' },
+ { l: 'CONCISE', r: 'DETAILED', you: 74, her: 26, title: 'You explain, she skims', yt: 'Long emails with context and caveats.', ht: 'Short. One number per line.', hears: '"Two problems in one email." She answers neither.', fix: 'Five lines at most. Put the detail in an attachment she can skip.', cite: 'PODCAST · 2023 · "If it takes a page, it is two problems."' },
+ { l: 'CHATTY', r: 'FORMAL', you: 40, her: 31, title: 'Close enough', yt: 'Friendly and plain.', ht: 'Floor talk: lane, dock, truck.', hears: 'Fine. You sound like someone she can work with.', fix: 'Swap "solution" and "platform" for her words.', cite: 'PODCAST · 2010 · "I learned more on the dock at 2 a.m."' },
+ { l: 'STORY', r: 'DATA', you: 35, her: 86, title: 'Your biggest gap', yt: 'Customer stories and big pictures.', ht: 'Cost per load, in her units.', hears: '"Nice story. What does it do to my cost per load?"', fix: 'Open with one number she already reports. Keep the story as proof, after.', cite: 'CM-02 · "Show me the number I already report on."' },
+ { l: 'ABSTRACT', r: 'CONCRETE', you: 45, her: 90, title: 'You go wide, she goes narrow', yt: 'Network vision and platform reach.', ht: 'One lane and one dock door.', hears: '"Which lane?" She waits for you to name it.', fix: 'Name the lane and the door in your first minute.', cite: 'TH-01 · "I never fix the network. I fix a lane and copy it."' },
+ { l: 'EXPLORING', r: 'DECISIVE', you: 55, her: 78, title: 'You open, she closes', yt: 'Let us explore some options.', ht: 'A yes or no on a 30-day test.', hears: '"So what are you asking for?"', fix: 'End with one ask: a 30-day pilot on one lane, start date included.', cite: 'HYP-06 · "If cost per load does not move in 30 days, it does not scale."' },
+ { l: 'I', r: 'WE', you: 40, her: 62, title: 'Give the win away', yt: 'What our product did.', ht: 'What her site team did.', hears: 'Vendor talk. She credits people, not tools.', fix: 'Write the result as her site lead\'s win.', cite: 'TR-01 · credits the vendor who "showed up at 5 a.m."' }
+];
+function mrRand(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function mrWarp(th, k, vals) { var s = 0; for (var i = 0; i < vals.length; i++) { var amp = (vals[i] - 50) / 50 * 0.05 + 0.012; s += amp * Math.sin((i + 2) * th + i * 1.7 + k * 0.035 * (i + 1)); } return s; }
+function mrRidge(k, th, vals) { var base = k / 36, rr = base * (1 + mrWarp(th, k, vals)) + 0.012 * Math.sin(th * 9 + k), core = Math.exp(-k / 7) * 0.08; return [rr * Math.cos(th) * 0.8 + core * Math.cos(th * 2), rr * Math.sin(th) - base * base * 0.08 + core * Math.sin(th * 2)]; }
+if (MR_LIVE) { MR_DIMS = MR_LIVE.dims.map(function (d) { return { l: d.l, r: d.r, you: 50, her: d.v, known: d.known, title: d.title, yt: d.yt, ht: d.ht, hears: d.hears, fix: d.fix, cite: d.cite }; }); MR_DRAFT = ''; MR_REWRITE = null; }
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { dim: 3, coach: false, base: MR_LIVE ? MR_DIMS.map(function () { return 50; }) : mrRead(MR_DRAFT), custom: !!MR_LIVE };
+this.draft = MR_DRAFT;
+this.onType = function (e) { self.draft = e.target.value; };
+this.v = { k: 0, mx: 0, my: 0, hover: -1 };
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); var h = self.hitDim(p[0], p[1]); if (h >= 0) self.setState({ dim: h }); };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e); self.v.mx = (p[0] - 720) / 720; self.v.my = (p[1] - 470) / 470; self.v.hover = self.hitDim(p[0], p[1]); self.cv.style.cursor = self.v.hover >= 0 ? 'pointer' : 'crosshair'; };
+this.onLeave = function () { self.v.mx = 0; self.v.my = 0; self.v.hover = -1; };
+this.arcHits = [];
+var R = mrRand(3); this.motes = []; for (var i = 0; i < 240; i++) this.motes.push([R() * 1440, R() * 900, R()]);
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="mirror"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+hitDim(x, y) { for (var i = 0; i < this.arcHits.length; i++) { var h = this.arcHits[i]; if (Math.abs(h.x - x) < 26 && Math.abs(h.y - y) < 26) return h.i; } return -1; }
+youVals(k) { var b = this.state.base; return MR_DIMS.map(function (d, i) { return b[i] + (d.her - b[i]) * k * 0.9; }); }
+onCommand(c) { var self = this; if (c.kind === 'mirror-read' && c.text) { var t = String(c.text).slice(0, 4000); this.draft = t; this.setState({ base: mrRead(t), coach: false, custom: true }); if (MR_LIVE && window.__mpLog) window.__mpLog({ action: 'tried', tool: 'mirror', text: t }); setTimeout(function () { var r = self.renderVals(); var top = r.top && r.top[0]; if (window.__mpEvent) window.__mpEvent({ tool: 'mirror', tone: r.match >= 75 ? 'good' : (r.match < 55 ? 'bad' : ''), text: 'Match ' + r.match + ' · ' + r.clashes + (top ? ' · fix first: ' + top.title : '') }); }, 0); } }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state, self = this;
+v.k += ((st.coach ? 1 : 0) - v.k) * Math.min(1, dt * 1.6);
+var yv = this.youVals(v.k), hv = MR_DIMS.map(function (d) { return d.her; });
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+for (var i = 0; i < this.motes.length; i++) { var m = this.motes[i]; g.globalAlpha = 0.12 + 0.3 * m[2]; g.fillStyle = '#cdf4ff'; g.fillRect(m[0], m[1], 1.1, 1.1); }
+g.globalAlpha = 1;
+var LX = 480, RX = 960, CY = 470, S = 165;
+[[LX, 'rgba(232,251,255,', yv, 'YOU', 1], [RX, 'rgba(255,179,0,', hv, (window.__MP_LIVE && window.__MP_LIVE.name ? String(window.__MP_LIVE.name).split(' ')[0] : 'DANA').toUpperCase(), -1]].forEach(function (pr) {
+ var cx = pr[0], col = pr[1], vals = pr[2], tilt = pr[4] * (0.28 + v.mx * 0.15);
+ var gl = g.createRadialGradient(cx, CY, 10, cx, CY, 240); gl.addColorStop(0, col + '0.12)'); gl.addColorStop(1, col + '0)'); g.fillStyle = gl; g.fillRect(cx - 260, CY - 260, 520, 520);
+ var ct = Math.cos(tilt);
+ for (var k = 1; k <= 36; k++) {
+  g.beginPath(); var started = false;
+  for (var a = 0; a <= 180; a++) {
+   var th = a / 180 * 6.283, p = mrRidge(k, th, vals);
+   if (p[0] * p[0] / 0.64 + p[1] * p[1] > 1.02) { started = false; continue; }
+   var sc = 1 + p[0] * Math.sin(tilt) * 0.25, x = cx + p[0] * S * ct * sc, y = CY + p[1] * S * 1.15 * sc;
+   if (started) g.lineTo(x, y); else { g.moveTo(x, y); started = true; }
+  }
+  var wave = 0.5 + 0.5 * Math.sin(T * 1.6 - k * 0.25);
+  g.strokeStyle = col + (0.25 + 0.45 * wave * (1 - k / 50)) + ')'; g.lineWidth = 1.1; g.stroke();
+ }
+ g.font = '600 12px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillStyle = col + '0.95)'; g.fillText(pr[3], cx, CY - S * 1.3);
+});
+g.textAlign = 'left';
+// connectors per trait: threads (match) or arcs (clash)
+this.arcHits = [];
+var N = MR_DIMS.length;
+for (var d = 0; d < N; d++) {
+ var y = 200 + d * (540 / (N - 1)), gap = MR_DIMS[d].known === false ? 0 : Math.abs(yv[d] - hv[d]), sel = d === st.dim, hov = d === v.hover;
+ var ax = LX + S * 0.9, bx = RX - S * 0.9, mx = (ax + bx) / 2;
+ if (gap < 18) {
+  g.strokeStyle = sel ? '#4be3a0' : 'rgba(75,227,160,.55)'; g.lineWidth = sel ? 2.2 : 1.4; g.beginPath(); g.moveTo(ax, y); g.bezierCurveTo(mx, y - 10, mx, y + 10, bx, y); g.stroke();
+  var u = (T * 0.5 + d * 0.13) % 1; g.fillStyle = '#c8ffe6'; g.beginPath(); g.arc(ax + (bx - ax) * u, y + Math.sin(u * 6.283) * 3, 2.4, 0, 6.283); g.fill();
+ } else {
+  var amp = 6 + gap * 0.35, segs = 18;
+  g.strokeStyle = sel ? '#ff6b5e' : 'rgba(255,107,94,' + (0.35 + gap / 140) + ')'; g.lineWidth = sel ? 2.4 : 1 + gap / 40;
+  g.beginPath(); g.moveTo(ax, y);
+  for (var s = 1; s < segs; s++) { var t = s / segs; g.lineTo(ax + (bx - ax) * t, y + (Math.sin(T * 9 + s * 2.1 + d) * 0.6 + Math.sin(s * 1.3 + T * 3) * 0.4) * amp * Math.sin(t * 3.1416)); }
+  g.lineTo(bx, y); g.stroke();
+  var fl = g.createRadialGradient(mx, y, 0, mx, y, 16 + gap * 0.3); fl.addColorStop(0, 'rgba(255,107,94,' + (sel ? 0.5 : 0.25) + ')'); fl.addColorStop(1, 'rgba(255,107,94,0)'); g.fillStyle = fl; g.beginPath(); g.arc(mx, y, 16 + gap * 0.3, 0, 6.283); g.fill();
+ }
+ g.fillStyle = sel ? '#020407' : 'rgba(2,4,7,.85)'; g.strokeStyle = sel ? '#ffb300' : (hov ? '#e8fbff' : 'rgba(0,255,255,.3)'); g.lineWidth = 1;
+ g.fillRect(mx - 46, y - 11, 92, 22); g.strokeRect(mx - 46, y - 11, 92, 22);
+ g.font = '500 9px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillStyle = sel ? '#ffb300' : '#cfe3ea'; g.fillText(MR_DIMS[d].l + ' ' + Math.round(gap), mx, y + 3);
+ this.arcHits.push({ x: mx, y: y, i: d });
+}
+g.textAlign = 'left';
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.85)';
+g.fillText('MIRROR // 0412 · GREEN THREAD = YOU MATCH · RED ARC = YOU CLASH · NUMBER = GAP', 336, 92);
+g.fillText('CLICK A TRAIT LABEL BETWEEN THE PRINTS', 336, 878);
+}
+renderVals() {
+var noData = !!(window.__MP_LIVE && window.__MP_LIVE.name) && !window.__MP_LIVE.mirror;
+var self = this, st = this.state, k = st.coach ? 1 : 0, yv = this.youVals(k);
+var gaps = MR_DIMS.map(function (d, i) { return d.known === false ? 0 : Math.abs(yv[i] - d.her); });
+var nKnown = Math.max(1, MR_DIMS.filter(function (d) { return d.known !== false; }).length);
+var match = Math.max(0, Math.round(100 - gaps.reduce(function (a, b) { return a + b; }, 0) / nKnown * 1.4));
+var D = MR_DIMS[st.dim], gp = Math.round(gaps[st.dim]);
+var gcol = function (g) { return g < 18 ? '#4be3a0' : (g < 35 ? '#ffb300' : '#ff6b5e'); };
+var order = MR_DIMS.map(function (d, i) { return i; }).sort(function (a, b) { return gaps[b] - gaps[a]; });
+var nClash = gaps.filter(function (g) { return g >= 18; }).length;
+var lean = function (v, d) { return v < 40 ? d.l.toLowerCase() : (v > 60 ? d.r.toLowerCase() : 'in between'); };
+return {
+ noData: noData,
+ rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ goNow: function () { if (window.__mpLog) window.__mpLog({ action: 'open', view: '' }); },
+ rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
+ read: function () { var t = (self.draft || '').trim(); if (t) self.setState({ base: mrRead(t), coach: false, custom: t !== MR_DRAFT }); },
+ match: match, matchCol: match >= 75 ? '#4be3a0' : (match >= 55 ? '#ffb300' : '#ff6b5e'), matchWord: match >= 75 ? 'IN SYNC' : (match >= 55 ? 'PARTLY IN SYNC' : 'OUT OF SYNC'), clashes: nClash + ' CLASHES',
+ coach: function () { if (!st.coach && MR_LIVE && window.__mpLog && (self.draft || '').trim()) window.__mpLog({ action: 'tried', tool: 'mirror', text: self.draft.trim() }); self.setState({ coach: !st.coach }); }, coachOn: st.coach, coachPressed: st.coach ? 'true' : 'false', coachBg: st.coach ? 'rgba(75,227,160,.16)' : 'transparent', coachText: st.coach ? 'SHOW MY DRAFT AGAIN' : 'RESHAPE IT TO THEIR PRINT',
+ rewrite: st.custom || !MR_REWRITE ? order.slice(0, 3).map(function (i) { return MR_DIMS[i].fix; }).join(' ') : MR_REWRITE,
+ top: order.slice(0, 3).map(function (i) { var on = i === st.dim; return { gap: Math.round(gaps[i]), gc: gcol(gaps[i]), title: MR_DIMS[i].title, pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.15)', bg: on ? 'rgba(255,179,0,.06)' : 'transparent', pick: function () { self.setState({ dim: i }); } }; }),
+ f: { pair: D.l + ' / ' + D.r, state: gp < 18 ? 'MATCH · GAP ' + gp : 'CLASH · GAP ' + gp, gc: gcol(gp), you: 'Reads as ' + lean(yv[st.dim], D) + '. ' + (gp < 18 ? 'Close to how they talk.' : D.yt), her: D.ht, hears: gp < 18 ? 'This reads like someone who talks the way they do.' : D.hears, fix: D.fix, cite: D.cite }
+};
+}
+}
+</script>
+</body>
+</html>

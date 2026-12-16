@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Download, Trash2, RotateCcw } from "lucide-react";
+import { Download, Trash2, RotateCcw, Cloud, CloudOff } from "lucide-react";
 import { PageHeader, Panel, btnGhost, btnPrimary, inputCls } from "@/components/mp/kit";
-import { audit, getState, resetStore, setState, uid, useStore } from "@/lib/mindprint/store";
+import { audit, getState, resetStore, setState, uid, useStore, useCloudSyncStatus, retryCloudSave, cloudFailureLabel } from "@/lib/mindprint/store";
 import { GOALS, type Goal, type Settings } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import { AssistantConnection } from "@/components/mp/assistant-connection";
@@ -27,21 +27,35 @@ const SIGNALS = ["proof.roi", "proof.case", "proof.demo", "proof.pilot", "proof.
 
 function SettingsPage() {
   const s = useStore((x) => x.settings);
+  const cloud=useCloudSyncStatus();
+  const cloudLabel=cloud.phase==="saved"?"Cloud confirmed":cloud.phase==="saving"?"Saving changes":cloud.phase==="pending"?"Local changes pending":cloud.phase==="connecting"?"Checking cloud connection":cloudFailureLabel(cloud.reason);
   const lenses = useStore((x) => x.lenses); const playbooks = useStore((x) => x.playbooks); const folders = useStore((x) => x.folders); const auditLog = useStore((x) => x.audit);
   const setS = (p: Partial<Settings>) => setState((st) => ({ ...st, settings: { ...st.settings, ...p } }));
   const [lensName, setLensName] = useState(""); const [weights, setWeights] = useState<Record<string, number>>({});
   const [pb, setPb] = useState({ name: "", goal: "Sell" as Goal, body: "" }); const [folder, setFolder] = useState("");
 
-  const exportAll = () => {
+  const exportAll = (recordAudit=true) => {
     const blob = new Blob([JSON.stringify(getState(), null, 2)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `mindprint-export-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-    audit("Exported workspace data");
+    if(recordAudit)audit("Exported workspace data");
   };
 
   return (
     <div>
       <PageHeader eyebrow="Settings" title="Workspace & controls" />
       <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Cloud sync" className="xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2">
+              {cloud.phase==="error"?<CloudOff className="mt-0.5 h-5 w-5 shrink-0 text-danger"/>:<Cloud className="mt-0.5 h-5 w-5 shrink-0 text-amber"/>}
+              <div aria-live="polite"><div className="text-sm font-semibold">{cloudLabel}</div>
+                <p className="mt-1 text-xs text-fg-muted">{cloud.lastConfirmedAt?"Last cloud confirmation: "+new Date(cloud.lastConfirmedAt).toLocaleString():"No save confirmation for this session yet."}</p>
+                {cloud.phase==="error"&&<p className="mt-1 text-xs text-fg-muted">Your local copy is retained. Export a backup before closing or switching devices.</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2"><button className={btnPrimary} disabled={cloud.phase==="saving"||cloud.phase==="connecting"} onClick={retryCloudSave}>Retry cloud sync</button><button className={btnGhost} onClick={()=>exportAll(false)}><Download className="h-4 w-4"/>Export local backup</button></div>
+          </div>
+        </Panel>
         <Panel title="Profile & two-sided context">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs text-fg-dim">Your name<input className={cn(inputCls, "mt-1")} value={s.userName} onChange={(e) => setS({ userName: e.target.value })} /></label>
@@ -84,7 +98,7 @@ function SettingsPage() {
 
         <Panel title="Data export & deletion">
           <div className="flex flex-wrap gap-2">
-            <button className={btnGhost} onClick={exportAll}><Download className="h-4 w-4" />Export all data (JSON)</button>
+            <button className={btnGhost} onClick={()=>exportAll()}><Download className="h-4 w-4" />Export all data (JSON)</button>
             <button className={cn(btnGhost, "text-danger")} onClick={() => { if (!confirm("Delete ALL Mindprints, sources, notes and reports?")) return; setState((st) => ({ ...st, mindprints: [], notes: [], comments: [], reports: [], shares: [], reminders: [] })); audit("Deleted all Mindprint data"); toast.success("All Mindprint and source data deleted."); }}><Trash2 className="h-4 w-4" />Delete all data</button>
             <button className={btnGhost} onClick={() => { resetStore(); toast.success("Demo data restored."); }}><RotateCcw className="h-4 w-4" />Restore demo data</button>
           </div>
