@@ -68,6 +68,52 @@ describe("one-click résumé", () => {
     expect(draft).toMatchObject({ origin: "generated", updatedAt: "2026-12-15T12:00:00Z" });
     expect(draft.refs.map((x) => x.sourceName)).toEqual(["Pasted profile"]);
   });
+  it("keeps more than fourteen identity-bound source documents within the character budget", () => {
+    const many = {
+      ...mp,
+      sources: Array.from({ length: 16 }, (_, i) => ({
+        id: "source_" + i,
+        type: "linkedin_manual" as const,
+        observationType: "user_provided" as const,
+        name: "Profile capture " + i,
+        url: "https://www.linkedin.com/in/rileystone",
+        date: "2026-01-01",
+        reliability: 0.9,
+        text: ("Riley Stone documented professional work and operational responsibilities, source number " + i + ". ").repeat(8),
+      })),
+    } as unknown as Mindprint;
+    expect(resumeInput(many).sources.length).toBe(16);
+  });
+  it("attaches verified dossier roles and education to their original source refs", () => {
+    const profile = {
+      ...mp,
+      sources: [{
+        id: "professional_profile",
+        type: "linkedin_manual",
+        observationType: "user_provided",
+        name: "Riley profile",
+        url: "https://www.linkedin.com/in/rileystone",
+        date: "2026-01-01",
+        reliability: 0.9,
+        text: "Riley Stone, Senior Operations Director at Harbor Logistics. Education: MBA, Purdue University.",
+      }],
+      dossier: {
+        generatedAt: "2026-01-02",
+        summary: "Professional operations leader.",
+        location: "",
+        career: [{ title: "Senior Operations Director", organization: "Harbor Logistics", years: "2020-2026", sourceUrl: "https://www.linkedin.com/in/rileystone" }],
+        education: [{ school: "Purdue University", detail: "MBA", years: "2014", sourceUrl: "https://www.linkedin.com/in/rileystone" }],
+        businesses: [], links: [], topics: [], sources: [], searchedPages: 1,
+        psychology: { overview: "", motivators: [], workingStyle: [], decisionStyle: [], pressurePoints: [], howToEngage: [] },
+        mbti: null,
+      },
+    } as unknown as Mindprint;
+    const input = resumeInput(profile);
+    expect(input.knownRoles).toHaveLength(1);
+    expect(input.knownEducation).toHaveLength(1);
+    expect(input.knownRoles[0].ref).toBe(input.sources[0].ref);
+    expect(input.knownEducation[0].ref).toBe(input.sources[0].ref);
+  });
   it("normalizes figures for comparison", () => {
     expect(numbersIn("$5.3M, 1,200 loads, 300+ systems, 18%")).toEqual(["5.3", "1200", "300", "18"]);
   });
