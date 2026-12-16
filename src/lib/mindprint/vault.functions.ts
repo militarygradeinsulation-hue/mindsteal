@@ -22,7 +22,7 @@ export const saveVault = createServerFn({ method: "POST" })
   .inputValidator(validateVaultPayload)
   .handler(async ({ data }) => {
     const user = await getGateUser();
-    if (!user || (data.owner !== undefined && data.owner !== user)) return { ok: false };
+    if (!user || (data.owner !== undefined && data.owner !== user)) return { ok: false as const, reason: "session" as const };
     const decoded = await decodeVault(data);
     const incoming = asState(decoded);
     if (!incoming || !Array.isArray(incoming.mindprints) || !Array.isArray(incoming.reports)) throw new Error("Invalid vault state.");
@@ -31,7 +31,7 @@ export const saveVault = createServerFn({ method: "POST" })
     // Client-side vault snapshots may be older; never erase their view history.
     const { data: remote, error: readError } = await supabaseAdmin.from("mindprint_vault")
       .select("state,updated_at").eq("id", user).maybeSingle();
-    if (readError) throw new Error("Could not check existing saved work.");
+    if (readError) { console.warn("Vault read failed", readError.code); return { ok: false as const, reason: "unavailable" as const }; }
     const current = asState(remote?.state);
     const safeState = {
       ...incoming,
@@ -41,12 +41,16 @@ export const saveVault = createServerFn({ method: "POST" })
     const row = { state: safeState as never, updated_at: new Date().toISOString() };
     if (remote) {
       const { data: saved, error } = await supabaseAdmin.from("mindprint_vault").update(row).eq("id", user).eq("updated_at", remote.updated_at).select("id").maybeSingle();
-      if (error || !saved) throw new Error("Cloud vault changed while saving; retry after synchronization.");
+      if (error) { console.warn("Vault update failed", error.code); return { ok: false as const, reason: "unavailable" as const }; }
+      if (!saved) return { ok: false as const, reason: "conflict" as const };
     } else {
       const { error } = await supabaseAdmin.from("mindprint_vault").insert({ id: user, ...row });
-      if (error) throw new Error("Could not save work.");
+      if (error) {
+        console.warn("Vault insert failed", error.code);
+        return { ok: false as const, reason: error.code === "23505" ? "conflict" as const : "unavailable" as const };
+      }
     }
-    return { ok: true };
+    return { ok: true as const };
   });
 
 /** Save one scan independently of the full workspace upload. Never take an owner
