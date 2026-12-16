@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: mind fingerprint</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="print" tabindex="0" role="img" aria-label="Mind fingerprint. Ridges are shaped by seven communication traits from cited language. Marked points on the ridges are the quotes behind each trait. Click a marked point or a trait to read the evidence." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">MIND FINGERPRINT · HOW THEY TALK, THINK AND TRUST, IN ONE PRINT</div>
+</header>
+
+<aside style="position:absolute;left:16px;top:70px;bottom:16px;width:330px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:10px;overflow:auto">
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">COMMUNICATION DNA · 7 TRAITS</div>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#9cc4d4;line-height:1.4">Each trait bends the ridges. Pick one to light its ridges and read the quotes behind it.</div>
+<sc-for list="{{dims}}" as="d" hint-placeholder-count="7">
+<button onClick="{{d.pick}}" aria-pressed="{{d.pressed}}" style="display:flex;flex-direction:column;gap:6px;text-align:left;min-height:58px;padding:8px 10px;border:1px solid {{d.edge}};background:{{d.bg}};color:#d6f0ee;font:inherit;cursor:pointer">
+<span style="display:flex;justify-content:space-between;width:100%;font-size:10px;letter-spacing:.12em"><span style="color:{{d.lc}}">{{d.l}}</span><span style="color:{{d.wc}}">{{d.word}}</span><span style="color:{{d.rc}}">{{d.r}}</span></span>
+<span style="position:relative;display:block;width:100%;height:6px;background:rgba(0,255,255,.08)"><span style="position:absolute;left:50%;top:-2px;width:1px;height:10px;background:rgba(200,245,255,.3)"></span><span style="position:absolute;top:-3px;width:4px;height:12px;margin-left:-2px;background:{{d.col}};left:{{d.pos}}"></span></span>
+</button>
+</sc-for>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:16px;width:360px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:#36dcff">{{f.kicker}}</span><span style="font-size:10px;letter-spacing:.14em;color:#ffb300">{{f.count}}</span></div>
+<div style="font-size:24px;font-weight:600;color:#e8fbff;line-height:1.15">{{f.title}}</div>
+<sc-for list="{{f.quotes}}" as="q" hint-placeholder-count="2">
+<div style="border-left:0;border-top:1px solid rgba(0,255,255,.12);padding-top:8px;display:flex;flex-direction:column;gap:4px">
+<div style="font-family:Inter,sans-serif;font-size:14px;color:#e8fbff;line-height:1.4">{{q.t}}</div>
+<div style="font-size:10px;letter-spacing:.1em;color:#7fc9db">{{q.s}}</div>
+</div>
+</sc-for>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<div style="border:1px solid rgba(75,227,160,.45);padding:10px"><div style="font-size:10px;letter-spacing:.16em;color:#4be3a0">SAY IT LIKE THIS</div><div style="font-family:Inter,sans-serif;font-size:12.5px;color:#e8fbff;line-height:1.4;margin-top:6px">{{f.say}}</div></div>
+<div style="border:1px solid rgba(255,107,94,.45);padding:10px"><div style="font-size:10px;letter-spacing:.16em;color:#ff8a80">NOT LIKE THIS</div><div style="font-family:Inter,sans-serif;font-size:12.5px;color:#e8fbff;line-height:1.4;margin-top:6px">{{f.avoid}}</div></div>
+</div>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px">
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">WHAT EARNS THEIR TRUST</div>
+<sc-for list="{{trust}}" as="t" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:8px;margin-top:7px"><span style="width:118px;font-size:10px;letter-spacing:.06em;color:#cfe3ea">{{t.k}}</span><span style="flex:1;height:6px;background:rgba(0,255,255,.08);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;background:{{t.col}};width:{{t.w}}"></span></span><span style="width:32px;text-align:right;color:#e8fbff">{{t.v}}</span></div>
+</sc-for>
+</div>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px;display:flex;align-items:center;gap:14px">
+<div style="font-size:34px;font-weight:600;color:#4be3a0">{{calib}}</div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4">PREDICTIONS THAT HELD</span><span style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea">{{calibLine}}</span></div>
+</div>
+</aside>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH CITED LANGUAGE YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The fingerprint needs cited records of how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Print again.</div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+function prRand(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var PR_DIMS = [
+ { l: 'DIRECT', r: 'DIPLOMATIC', v: 22, title: 'Says the hard thing first', say: 'Lead with the problem in one sentence: "Lane 4 loses $41K a week."', avoid: 'A soft warm-up, then the point on slide six.', q: [['"Twenty slides and no cost per load. I stopped reading."', 'POST · 2025'], ['Cuts a panel question short: "What is the number?"', 'TALK · 2021']] },
+ { l: 'CONCISE', r: 'DETAILED', v: 26, title: 'Short is respect', say: 'Five slides. One number per slide.', avoid: 'An appendix she has to read to find your point.', q: [['Her posts average 41 words.', 'POSTS · 12 SAMPLED'], ['"If it takes a page, it is two problems."', 'PODCAST · 2023']] },
+ { l: 'CHATTY', r: 'FORMAL', v: 31, title: 'Talks like the floor', say: 'Plain words: lane, dock, door, truck.', avoid: 'Platform, synergy, transformation.', q: [['"I learned more on the dock at 2 a.m. than in any class."', 'PODCAST · 2010']] },
+ { l: 'STORY', r: 'DATA', v: 86, title: 'Wants the number she already reports', say: 'Open with cost per load, in her units.', avoid: 'A customer story with no figure in it.', q: [['"Show me the number I already report on."', 'PODCAST · 2020'], ['Posts every quarterly win with the number in the first line.', 'POSTS · 2024 – 2026']] },
+ { l: 'ABSTRACT', r: 'CONCRETE', v: 90, title: 'Thinks in one lane, not the network', say: 'Name the lane and the dock door.', avoid: 'A network-wide vision slide.', q: [['"I never fix the network. I fix a lane and copy it."', 'TALK · 2024'], ['"We cut dwell time 22% by fixing one door, not the whole yard."', 'ARTICLE · 2013']] },
+ { l: 'EXPLORING', r: 'DECISIVE', v: 78, title: 'Decides fast, on a 30-day test', say: 'Ask for a yes on a 30-day pilot, today.', avoid: '"Let us explore some options together."', q: [['"If cost per load does not move in 30 days, it does not scale."', 'PODCAST · 2025']] },
+ { l: 'I', r: 'WE', v: 62, title: 'Credits the site team', say: 'Give the win to her site leads in your plan.', avoid: 'Making her the hero of the story.', q: [['Credits a vendor who "showed up at 5 a.m. for the first truck."', 'POST · 2023'], ['Tags the site lead in every win post.', 'POSTS · 9 OF 11']] }
+];
+var PR_TRUST = [['EVIDENCE', 92], ['SHOWING UP', 88], ['CONSISTENCY', 74], ['EXPERTISE', 69], ['AUTHORITY', 22]];
+var PR_RIDGES = 44;
+var PR_LIVE = window.__MP_LIVE && window.__MP_LIVE.print;
+if (PR_LIVE) { PR_DIMS = PR_LIVE.dims; PR_TRUST = PR_LIVE.trust; }
+function prWarp(th, k, vals) { var s = 0; for (var i = 0; i < vals.length; i++) { var amp = (vals[i] - 50) / 50 * 0.045 + 0.012; s += amp * Math.sin((i + 2) * th + i * 1.7 + k * 0.035 * (i + 1)); } return s; }
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { dim: 3, mn: -1 };
+this.v = { tx: 0, ty: 0, x: 0, y: 0, hover: -1, down: null };
+this.hits = [];
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); self.v.down = p; };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e); self.v.tx = (p[0] - 724) / 700; self.v.ty = (p[1] - 470) / 500; self.v.hover = self.hit(p[0], p[1]); self.cv.style.cursor = self.v.hover >= 0 ? 'pointer' : 'crosshair'; };
+this.onUp = function (e) { var p = self.local(e), d = self.v.down; self.v.down = null; if (d && Math.abs(d[0] - p[0]) + Math.abs(d[1] - p[1]) < 6) { var h = self.hit(p[0], p[1]); if (h >= 0) self.setState({ dim: self.mins[h].d, mn: h }); } };
+this.onLeave = function () { self.v.tx = 0; self.v.ty = 0; self.v.hover = -1; };
+var vals = PR_DIMS.map(function (d) { return d.v; });
+// ridges: polar curves with a loop core, broken where minutiae sit
+var R = prRand(23);
+this.mins = [];
+PR_DIMS.forEach(function (d, di) { var n = d.q.length + 1; for (var j = 0; j < n; j++) self.mins.push({ d: di, k: 6 + Math.floor(R() * 34), th: R() * 6.283, q: j % d.q.length }); });
+this.ridges = [];
+for (var k = 1; k <= PR_RIDGES; k++) {
+ var pts = [], base = k / PR_RIDGES;
+ for (var a = 0; a <= 360; a++) {
+  var th = a / 360 * 6.283;
+  var gap = false; for (var m = 0; m < self.mins.length; m++) { var mm = self.mins[m]; if (mm.k === k) { var dth = Math.atan2(Math.sin(th - mm.th), Math.cos(th - mm.th)); if (dth > 0 && dth < 0.09) gap = true; } }
+  var rr = base * (1 + prWarp(th, k, vals)) + 0.012 * Math.sin(th * 9 + k);
+  var core = Math.exp(-k / 7) * 0.08;
+  var x = rr * Math.cos(th) * 0.8 + core * Math.cos(th * 2), y = rr * Math.sin(th) * 1.0 - base * base * 0.08 + core * Math.sin(th * 2);
+  var dom = 0; for (var i2 = 0; i2 < vals.length; i2++) dom = Math.max(dom, 0);
+  pts.push([x, y, gap, th]);
+ }
+ this.ridges.push(pts);
+}
+this.mins.forEach(function (mm) { var rr = mm.k / PR_RIDGES * (1 + prWarp(mm.th, mm.k, vals)) + 0.012 * Math.sin(mm.th * 9 + mm.k); var core = Math.exp(-mm.k / 7) * 0.08; mm.x = rr * Math.cos(mm.th) * 0.8 + core * Math.cos(mm.th * 2); mm.y = rr * Math.sin(mm.th) - Math.pow(mm.k / PR_RIDGES, 2) * 0.08 + core * Math.sin(mm.th * 2); });
+var R2 = prRand(7); this.motes = []; for (var s = 0; s < 260; s++) this.motes.push([R2() * 1440, R2() * 900, R2() * 6.28, R2()]);
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="print"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+hit(x, y) { var best = -1, bd = 1e9; for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i], d = (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y); if (d < 196 && d < bd) { bd = d; best = h.i; } } return best; }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state;
+v.x += (v.tx - v.x) * Math.min(1, dt * 3); v.y += (v.ty - v.y) * Math.min(1, dt * 3);
+var CX = 712, CY = 478, S = 286;
+var ry = v.x * 0.5 + Math.sin(T * 0.25) * 0.08, rx = -v.y * 0.4 + 0.18;
+var cY = Math.cos(ry), sY = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx);
+var P = function (x, y, z) { var x1 = x * cY + z * sY, z1 = -x * sY + z * cY; var y1 = y * cX - z1 * sX, z2 = y * sX + z1 * cX; var s = 3.2 / (3.2 + z2); return [CX + x1 * S * s, CY + y1 * S * s, z2]; };
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+var bg = g.createRadialGradient(CX, CY, 20, CX, CY, 520); bg.addColorStop(0, 'rgba(18,64,84,.45)'); bg.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+for (var i = 0; i < this.motes.length; i++) { var m0 = this.motes[i]; g.globalAlpha = 0.15 + 0.3 * m0[3] * (0.5 + 0.5 * Math.sin(T + m0[2])); g.fillStyle = '#bfefff'; g.fillRect(m0[0], (m0[1] - T * 6 * m0[3]) % 900 < 0 ? (m0[1] - T * 6 * m0[3]) % 900 + 900 : (m0[1] - T * 6 * m0[3]) % 900, 1.2, 1.2); }
+g.globalAlpha = 1;
+// outer trait ring
+var DN = PR_DIMS.length, ringR = 1.16;
+for (var d = 0; d < DN; d++) {
+ var a0 = -1.5708 + d / DN * 6.283 + 0.06, a1 = -1.5708 + (d + 1) / DN * 6.283 - 0.06, on = d === st.dim;
+ g.lineWidth = on ? 3 : 1.5; g.strokeStyle = on ? '#ffb300' : 'rgba(54,220,255,.35)'; g.beginPath();
+ for (var s = 0; s <= 40; s++) { var aa = a0 + (a1 - a0) * s / 40, q = P(Math.cos(aa) * ringR * 0.8, Math.sin(aa) * ringR, 0); if (s) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+ g.stroke();
+ var am = a0 + (a1 - a0) * (PR_DIMS[d].v / 100), qm = P(Math.cos(am) * ringR * 0.8, Math.sin(am) * ringR, 0), qo = P(Math.cos(am) * (ringR + 0.06) * 0.8, Math.sin(am) * (ringR + 0.06), 0);
+ g.strokeStyle = on ? '#ffb300' : '#e8fbff'; g.lineWidth = 2; g.beginPath(); g.moveTo(qm[0], qm[1]); g.lineTo(qo[0], qo[1]); g.stroke();
+ g.fillStyle = on ? '#ffb300' : '#36dcff'; g.beginPath(); g.arc(qm[0], qm[1], on ? 4 : 2.5, 0, 6.283); g.fill();
+ var ac = (a0 + a1) / 2, ql = P(Math.cos(ac) * (ringR + 0.1) * 0.8, Math.sin(ac) * (ringR + 0.1), 0);
+ g.font = '500 10px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillStyle = on ? '#ffb300' : 'rgba(156,196,212,.85)';
+ g.fillText(PR_DIMS[d].l + ' / ' + PR_DIMS[d].r, ql[0], ql[1] + 3);
+}
+g.textAlign = 'left';
+// radar polygon inside ring
+g.beginPath();
+for (var d2 = 0; d2 <= DN; d2++) { var dd = d2 % DN, ac2 = -1.5708 + (dd + 0.5) / DN * 6.283, rv = 0.55 + Math.abs(PR_DIMS[dd].v - 50) / 50 * 0.6, qr = P(Math.cos(ac2) * rv * 0.8, Math.sin(ac2) * rv, -0.02); if (d2) g.lineTo(qr[0], qr[1]); else g.moveTo(qr[0], qr[1]); }
+g.fillStyle = 'rgba(255,179,0,.05)'; g.fill(); g.strokeStyle = 'rgba(255,179,0,.35)'; g.lineWidth = 1; g.stroke();
+// ridges
+var scan = ((T * 0.22) % 1.4) * 2.2 - 1.2;
+var dimSel = st.dim, aSel0 = -1.5708 + dimSel / DN * 6.283, aSel1 = aSel0 + 6.283 / DN;
+for (var k = 0; k < this.ridges.length; k++) {
+ var rid = this.ridges[k], depth = 0.03 * Math.sin(k * 0.7 + T * 1.2);
+ var prev = null;
+ for (var p = 0; p < rid.length; p++) {
+  var pt = rid[p];
+  if (pt[0] * pt[0] / 0.64 + pt[1] * pt[1] > 1.02) { prev = null; continue; }
+  var q2 = P(pt[0], pt[1], depth);
+  if (prev && !pt[2]) {
+   var th = pt[3] - 1.5708; th = Math.atan2(Math.sin(pt[3]), Math.cos(pt[3]));
+   var aN = Math.atan2(pt[1], pt[0] / 0.8), inSel = false; var rel = aN - aSel0; rel = ((rel % 6.283) + 6.283) % 6.283; inSel = rel < 6.283 / DN;
+   var near = Math.max(0, 1 - Math.abs(pt[1] - scan) * 6);
+   g.strokeStyle = inSel ? 'rgba(255,190,60,' + (0.55 + near * 0.45) + ')' : 'rgba(' + Math.round(54 + near * 180) + ',' + Math.round(220 + near * 35) + ',255,' + (0.32 + near * 0.6 + (1 - k / PR_RIDGES) * 0.15) + ')';
+   g.lineWidth = inSel ? 1.6 : 1.2;
+   g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(q2[0], q2[1]); g.stroke();
+  }
+  prev = pt[2] ? null : q2;
+ }
+}
+// scan beam
+var sl = P(-0.9, scan, 0.05), sr = P(0.9, scan, 0.05);
+var sgr = g.createLinearGradient(0, sl[1] - 22, 0, sl[1] + 22); sgr.addColorStop(0, 'rgba(54,220,255,0)'); sgr.addColorStop(0.5, 'rgba(54,220,255,.16)'); sgr.addColorStop(1, 'rgba(54,220,255,0)');
+g.fillStyle = sgr; g.fillRect(sl[0], sl[1] - 22, sr[0] - sl[0], 44);
+g.strokeStyle = 'rgba(190,245,255,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(sl[0], sl[1]); g.lineTo(sr[0], sr[1]); g.stroke();
+// minutiae
+this.hits = [];
+for (var mi = 0; mi < this.mins.length; mi++) {
+ var mn = this.mins[mi]; if (mn.x * mn.x / 0.64 + mn.y * mn.y > 1) continue;
+ var qm2 = P(mn.x, mn.y, 0.03), isD = mn.d === st.dim, isM = mi === st.mn, isH = mi === v.hover;
+ var col = isD ? '#ffb300' : '#e8fbff';
+ g.strokeStyle = col; g.lineWidth = isM ? 2 : 1.2; g.globalAlpha = isD || isH ? 1 : 0.55;
+ g.beginPath(); g.arc(qm2[0], qm2[1], isM ? 7 + Math.sin(T * 5) : 5, 0, 6.283); g.stroke();
+ g.beginPath(); g.moveTo(qm2[0] + 5, qm2[1] - 5); g.lineTo(qm2[0] + 12, qm2[1] - 12); g.stroke();
+ if (isD || isH) { g.font = '600 9px "JetBrains Mono", monospace'; g.fillStyle = col; g.fillText('M-' + (mi < 9 ? '0' : '') + (mi + 1), qm2[0] + 14, qm2[1] - 13); }
+ g.globalAlpha = 1;
+ this.hits.push({ x: qm2[0], y: qm2[1], i: mi });
+}
+// core glow
+var cc = P(0, -0.02, 0.05); var cg = g.createRadialGradient(cc[0], cc[1], 0, cc[0], cc[1], 46); cg.addColorStop(0, 'rgba(255,220,150,.5)'); cg.addColorStop(1, 'rgba(255,179,0,0)'); g.fillStyle = cg; g.beginPath(); g.arc(cc[0], cc[1], 46, 0, 6.283); g.fill();
+// readout
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.85)';
+g.fillText('PRINT // 0412 · ' + PR_RIDGES + ' RIDGES · ' + this.mins.length + ' MINUTIAE · EACH ONE A QUOTE', 366, 92);
+g.fillText('HOVER TO TILT · CLICK A MARKED POINT TO READ IT', 366, 878);
+g.strokeStyle = 'rgba(54,220,255,.35)'; g.lineWidth = 1;
+[[360, 70, 1, 1], [1064, 70, -1, 1], [360, 884, 1, -1], [1064, 884, -1, -1]].forEach(function (c) { g.beginPath(); g.moveTo(c[0], c[1] + 18 * c[3]); g.lineTo(c[0], c[1]); g.lineTo(c[0] + 18 * c[2], c[1]); g.stroke(); });
+}
+renderVals() {
+var noData = !!(window.__MP_LIVE && window.__MP_LIVE.name) && !window.__MP_LIVE.print;
+var self = this, st = this.state, D = PR_DIMS[st.dim];
+var word = function (d) { var x = d.v; if (x <= 20 || x >= 80) return 'STRONG'; if (x <= 35 || x >= 65) return 'LEANS'; return 'BALANCED'; };
+var qs = D.q.map(function (q) { return { t: q[0], s: q[1] }; });
+if (st.mn >= 0 && this.mins[st.mn] && this.mins[st.mn].d === st.dim) { var j = this.mins[st.mn].q; qs = [qs[j]].concat(qs.filter(function (_, i) { return i !== j; })); }
+var conf = PR_LIVE ? PR_LIVE.calib.conf : 4, total = PR_LIVE ? PR_LIVE.calib.total : 5;
+return {
+ noData: noData,
+ dims: PR_DIMS.map(function (d, i) { var on = i === st.dim, left = d.v < 50; return { l: d.l, r: d.r, word: word(d), pos: d.v + '%', col: on ? '#ffb300' : '#36dcff', lc: left ? '#e8fbff' : '#7fc9db', rc: left ? '#7fc9db' : '#e8fbff', wc: on ? '#ffb300' : '#9cc4d4', pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.15)', bg: on ? 'rgba(255,179,0,.07)' : 'transparent', pick: function () { self.setState({ dim: i, mn: -1 }); } }; }),
+ f: { kicker: (st.mn >= 0 ? 'MINUTIA M-' + (st.mn < 9 ? '0' : '') + (st.mn + 1) + ' · ' : '') + D.l + ' / ' + D.r, count: D.q.length + ' QUOTES', title: D.title, quotes: qs, say: D.say, avoid: D.avoid },
+ trust: PR_TRUST.map(function (t) { return { k: t[0], v: t[1], w: t[1] + '%', col: t[1] >= 70 ? '#4be3a0' : (t[1] >= 40 ? '#36dcff' : '#ff8a80') }; }),
+ calib: total ? Math.round(conf / total * 100) + '%' : '—',
+ calibLine: total ? conf + ' of ' + total + ' logged predictions came true.' : 'No predictions logged yet. Score them in the Lab.'
+};
+}
+}
+</script>
+</body>
+</html>

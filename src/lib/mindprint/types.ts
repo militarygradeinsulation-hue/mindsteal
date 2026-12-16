@@ -184,8 +184,22 @@ export interface Mindprint {
   /** Owner-logged outcomes of hypothesis predictions. Drives per-person updates and cross-profile calibration. */
   predictionOutcomes?: PredictionOutcome[];
   forecastTrials?: ForecastTrial[];
+  /** Owner-logged learning loop: what was tried with this person, where, and how it went. Never evidence about them. */
+  interactions?: Interaction[];
 }
 
+export type InteractionTool = "messages" | "prep" | "simulator" | "council" | "reply" | "voice" | "mirror" | "lab" | "rehearse" | "tide" | "campaign";
+export type InteractionResult = "landed" | "missed" | "unclear";
+export interface Interaction {
+  id: string; at: string; tool: InteractionTool;
+  /** tried: tested, not sent. sent: used with the person. outcome: what happened. */
+  kind: "tried" | "sent" | "outcome";
+  text: string; result?: InteractionResult;
+  /** Hypotheses this line relied on, so a logged result can re-score them. */
+  hypothesisKeys?: string[];
+  /** Predicted interest change when it was tested (-20..20). */
+  score?: number;
+}
 export interface ForecastTrial { key:string; test:string; stated:number; opened:string; closed?:string; result?:"confirmed"|"refuted"|"unclear" }
 export interface PredictionOutcome {
   key: string; category: string; claim: string;

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: emotional tide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+.gev-range{width:100%;accent-color:#ffb300;margin:0}
+button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="tide" tabindex="0" role="img" aria-label="Emotional tide. Five bands of waves, one per tone found in dated public quotes: pride, drive, warmth, caution and frustration. A wave rises in the years their words carry that tone. Drag to turn, hover for any year, click a pin to read the quote." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff;white-space:nowrap">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span></div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">EMOTIONAL TIDE · PICK THE WAVE YOUR MESSAGE SHOULD RIDE</div>
+</header>
+
+<aside style="position:absolute;left:16px;top:70px;bottom:96px;width:300px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:9px;overflow:auto">
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">TONES THEY SHOW IN PUBLIC</div>
+<sc-for list="{{chans}}" as="c" hint-placeholder-count="5">
+<button onClick="{{c.toggle}}" aria-pressed="{{c.pressed}}" style="display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;text-align:left;border:1px solid {{c.edge}};background:{{c.bg}};color:#d6f0ee;font:inherit;cursor:pointer">
+<span style="width:12px;height:12px;flex:none;background:{{c.dot}};border:2px solid {{c.col}}"></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.12em;color:{{c.col}}">{{c.name}}</span><span style="font-family:Inter,sans-serif;font-size:11.5px;color:#9cc4d4">{{c.line}}</span></span>
+<span style="font-size:13px;color:#e8fbff">{{c.n}}</span>
+</button>
+</sc-for>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:10px;letter-spacing:.2em;color:#ffb300">WHICH WAVE WILL YOUR MESSAGE RIDE?</div>
+<sc-for list="{{themes}}" as="m" hint-placeholder-count="4">
+<button onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="min-height:44px;padding:0 10px;text-align:left;border:1px solid {{m.edge}};background:{{m.bg}};color:#e8fbff;font-family:Inter,sans-serif;font-size:12.5px;cursor:pointer">{{m.label}}</button>
+</sc-for>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#9cc4d4;line-height:1.4;margin-top:2px"><span style="color:#36dcff;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em">IN {{year}} · </span>{{mood}}</div>
+</div>
+<div style="font-family:Inter,sans-serif;font-size:11.5px;color:#7fc9db;line-height:1.4;margin-top:auto">Only the tone of words they chose to say in public, each one cited. It is not a reading of their private feelings.</div>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:96px;width:340px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
+<sc-if value="{{th.on}}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid {{th.col}};padding:10px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.02)">
+<div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.14em"><span style="color:#9cc4d4">{{th.label}}</span><span style="color:{{th.col}}">{{th.p}}</span></div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.4">{{th.verdict}}</div>
+</div>
+</sc-if>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:{{q.col}}">{{q.ch}} · CREST</span><span style="font-size:10px;letter-spacing:.14em;color:#9cc4d4">INTENSITY {{q.i}}</span></div>
+<div style="font-size:38px;font-weight:600;color:#e8fbff;line-height:1">{{q.year}}</div>
+<div style="font-family:Inter,sans-serif;font-size:17px;color:#e8fbff;line-height:1.4">{{q.t}}</div>
+<div style="font-size:10px;letter-spacing:.1em;color:#7fc9db">{{q.s}}</div>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px">
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">WHY THE WAVE RISES HERE</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#cfe3ea;line-height:1.45;margin-top:6px">{{q.why}}</div>
+</div>
+<div style="border:1px solid rgba(75,227,160,.45);padding:10px">
+<div style="font-size:10px;letter-spacing:.16em;color:#4be3a0">MEET THEIR ON THIS WAVE</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.45;margin-top:6px">{{q.use}}</div>
+</div>
+<div style="margin-top:auto;border:1px solid rgba(185,162,255,.35);padding:9px">
+<div style="font-size:10px;letter-spacing:.16em;color:#b9a2ff">CONNECTED</div>
+<div style="font-family:Inter,sans-serif;font-size:11.5px;color:#cfe3ea;line-height:1.4;margin-top:4px">New dated posts and talks found by Auto Research add crests here. Use the waves to choose the tone of your next message.</div>
+</div>
+</aside>
+
+<footer style="position:absolute;left:16px;right:16px;bottom:16px;height:64px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:18px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15)">
+<button onClick="{{sweep}}" style="min-height:44px;min-width:140px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">{{sweepText}}</button>
+<div style="font-size:30px;font-weight:600;color:#e8fbff;width:84px">{{year}}</div>
+<label style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="font-size:10px;letter-spacing:.16em;color:#7fc9db">TIDE LINE · DRAG ACROSS THE YEARS</span><input class="gev-range" type="range" min="{{ty0}}" max="{{ty1}}" step="1" value="{{year}}" onChange="{{scrub}}"></label>
+</footer>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH DATED QUOTES YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The tide needs at least three dated quotes with a clear tone. Run Auto Research for posts, talks and interviews with dates, then open Tide again.</div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var TD_CH = [
+ { id: 'pride', name: 'PRIDE', line: 'Wins named out loud', col: '#4be3a0' },
+ { id: 'drive', name: 'DRIVE', line: 'Push for the next number', col: '#36dcff' },
+ { id: 'warm', name: 'WARMTH', line: 'Credit given to people', col: '#b9a2ff' },
+ { id: 'caution', name: 'CAUTION', line: 'Warnings about change', col: '#ffb300' },
+ { id: 'frus', name: 'FRUSTRATION', line: 'What wastes their time', col: '#ff6b5e' }
+];
+var TD_Q = [
+ { y: 2010.4, c: 2, i: 0.55, t: '"I learned more on the dock at 2 a.m. than in any class."', s: 'PODCAST · FREIGHT FLOOR EP. 12', why: 'Her first recorded words are warm and about the night crew, not about herself.', use: 'Ask about her dock years. It is the warmest thread in her record.' },
+ { y: 2013.6, c: 0, i: 0.7, t: '"We cut dwell time 22% by fixing one door, not the whole yard."', s: 'ARTICLE · TRADE INTERVIEW', why: 'First public win, told with a number. Pride for her is always a figure.', use: 'Praise a result with its number. General praise does not land.' },
+ { y: 2016.5, c: 1, i: 0.5, t: '"A pilot is a promise you can keep."', s: 'POST · LINKEDIN', why: 'Drive shows up as a rule, not a slogan.', use: 'Frame your offer as a promise with a date.' },
+ { y: 2017.7, c: 3, i: 0.95, t: 'Speaks of the Keystone network rollout that slipped two quarters: "Never again all at once."', s: 'ARTICLE · COMPANY NEWS', why: 'The highest caution crest in 18 years. Every later warning traces back here.', use: 'Show her the rollback plan before she has to feel this again.' },
+ { y: 2018.3, c: 4, i: 0.6, t: '"We spent a year on the system and a week on the dock. Backwards."', s: 'TALK · KEYSTONE ALL-HANDS NOTES', why: 'Frustration right after the failed rollout: tools before people.', use: 'Spend your time on her dock, not your software.' },
+ { y: 2020.4, c: 1, i: 0.75, t: '"Show me the number I already report on."', s: 'PODCAST · SUPPLY LINES', why: 'New job, new drive: everything gets measured in her own metric.', use: 'Lead with cost per load.' },
+ { y: 2021.5, c: 2, i: 0.6, t: 'Thanks "the 2 a.m. crew" before her own slides.', s: 'TALK · REGIONAL OPS SUMMIT', why: 'Warmth comes back each time she is on a stage.', use: 'Name her team in your plan.' },
+ { y: 2022.1, c: 0, i: 0.8, t: 'Promoted to VP Operations. Her post credits three site leads by name.', s: 'POST · LINKEDIN', why: 'Pride and warmth rise together: her wins are always shared.', use: 'Make the pilot a win she can share with her leads.' },
+ { y: 2023.2, c: 3, i: 0.8, t: '"Big-bang rollouts are how you lose a quarter."', s: 'PODCAST · SUPPLY LINES', why: 'The 2017 scar, said again six years later. Caution has not faded.', use: 'One lane first. Say it before she does.' },
+ { y: 2023.7, c: 2, i: 0.85, t: 'Credits a vendor who "showed up at 5 a.m. for the first truck."', s: 'POST · LINKEDIN', why: 'The warmest public words she has given a vendor.', use: 'Be there at pilot start, in person.' },
+ { y: 2024.3, c: 1, i: 0.7, t: '"I never fix the network. I fix a lane and copy it."', s: 'TALK · OPS LEADERSHIP FORUM', why: 'Drive and caution meet in one rule.', use: 'Size your ask to one lane.' },
+ { y: 2025.1, c: 1, i: 0.8, t: '"We pilot in one lane first. If cost per load does not move in 30 days, it does not scale."', s: 'PODCAST · FREIGHT FLOOR EP. 88', why: 'Her clearest decision rule, stated with a deadline.', use: 'Bring the 30-day number.' },
+ { y: 2025.6, c: 4, i: 0.9, t: '"Twenty slides and no cost per load. I stopped reading."', s: 'POST · LINKEDIN', why: 'Her sharpest frustration crest is about vendor decks. That is you.', use: 'Five slides. Number on slide one.' },
+ { y: 2026.1, c: 0, i: 0.9, t: 'Posts the Q4 cost-per-load win with the number in the first line.', s: 'POST · LINKEDIN', why: 'Pride at its highest so far, and it is public.', use: 'Give her the next number to post.' }
+];
+var TD_ROWS = 4;
+var TD_LIVE = window.__MP_LIVE && window.__MP_LIVE.tide;
+var TD_TH = [
+ { label: 'A cost win with a number', w: { pride: 1, drive: 1 }, p: 'LIKELY TO LAND', verdict: 'Rides her two highest waves. Pride and drive have climbed every year since 2020.' },
+ { label: 'A network-wide rollout', w: { caution: -1, frus: -1 }, p: 'LIKELY TO FAIL', verdict: 'Hits her highest caution crest, the 2017 rollout scar she raised again in 2023.' },
+ { label: 'An on-site pilot start', w: { warm: 1, caution: 1 }, p: 'LIKELY TO LAND', verdict: 'Rides her warmth for people who show up and eases her caution: one lane, a way back.' },
+ { label: 'A long vendor deck', w: { frus: -1 }, p: 'LIKELY TO FAIL', verdict: 'Lands on her sharpest frustration crest from 2025: "I stopped reading."' }
+];
+var TD_FC = { y: 2027.15, c: 0, i: 0.55 };
+var TY0 = 2008, TY1 = 2026;
+if (TD_LIVE) { TD_Q = TD_LIVE.q; TD_TH = TD_LIVE.th; TD_FC = null; TY0 = TD_LIVE.y0; TY1 = TD_LIVE.y1; }
+var TSPAN = Math.max(4, TY1 - TY0);
+function tdH(t, c, ph) { var h = 0.03 + 0.02 * Math.sin(t * 2.3 + c * 1.7 + ph); if (TD_FC && c === TD_FC.c) { var df = (t - TD_FC.y) / 0.85; h += TD_FC.i * Math.exp(-df * df) * (t > 2026.99 ? 1 : 0.0); } for (var i = 0; i < TD_Q.length; i++) { var q = TD_Q[i]; if (q.c !== c) continue; var d = (t - q.y) / 0.85; h += q.i * Math.exp(-d * d); } return h; }
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { sel: Math.min(3, TD_Q.length - 1), year: TY1, off: {}, sweeping: false, theme: -1 };
+this.v = { tx: 0, ty: 0, x: 0, y: 0, cur: TY1 + 0.99, hover: -1, yawOff: 0, tyawOff: 0, drag: null, hy: null, hpx: 0, hpy: 0 };
+this.pins = [];
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); try { self.cv.setPointerCapture(e.pointerId); } catch (x) {} self.v.drag = { x: p[0], o: self.v.tyawOff, moved: 0 }; };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e), v = self.v; if (v.drag) { v.drag.moved = Math.max(v.drag.moved, Math.abs(p[0] - v.drag.x)); v.tyawOff = Math.max(-0.9, Math.min(0.9, v.drag.o + (p[0] - v.drag.x) * 0.004)); v.hy = null; return; } v.ty = (p[1] - 450) / 450; v.hover = self.hit(p[0], p[1]); v.hy = self.yearAt(p[0], p[1]); v.hpx = p[0]; v.hpy = p[1]; self.cv.style.cursor = v.hover >= 0 ? 'pointer' : 'grab'; };
+this.onUp = function (e) { var v = self.v; if (v.drag && v.drag.moved < 5) { var p = self.local(e), h = self.hit(p[0], p[1]); if (h >= 0) self.setState({ sel: h }); } v.drag = null; };
+this.onLeave = function () { self.v.ty = 0; self.v.hover = -1; self.v.hy = null; };
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="tide"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+yearAt(x, y) { if (!this.xmap || y < 120 || y > 700) return null; var best = null, bd = 1e9; for (var i = 0; i < this.xmap.length; i++) { var d = Math.abs(this.xmap[i][1] - x); if (d < bd) { bd = d; best = this.xmap[i][0]; } } return bd < 40 ? best : null; }
+hit(x, y) { for (var i = 0; i < this.pins.length; i++) { var p = this.pins[i]; if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 196) return p.i; } return -1; }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state, self = this;
+v.y += (v.ty - v.y) * Math.min(1, dt * 3); v.yawOff += (v.tyawOff - v.yawOff) * Math.min(1, dt * 5);
+if (st.sweeping) { v.cur += dt * 2.2 * TSPAN / 18; if (v.cur >= TY1 + 0.99) { v.cur = TY1 + 0.99; this.setState({ sweeping: false, year: TY1 }); } else if (Math.floor(v.cur) !== st.year) this.setState({ year: Math.floor(v.cur) }); }
+else v.cur += (st.year + 0.99 - v.cur) * Math.min(1, dt * 4);
+var yaw = -0.32 + v.yawOff, pitch = 0.42 + v.y * 0.12;
+var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+var CX = 712, CY = 520, F = 820, D = 11;
+var P = function (x, y, z) { var x1 = x * cy - z * sy, z1 = x * sy + z * cy; var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp; var s = F / (D + z2); return [CX + x1 * s, CY - y2 * s, z2]; };
+var TX = function (t) { return (t - (TY0 + TY1 + 1) / 2) * 8.1 / TSPAN; };
+this.xmap = []; for (var xm = TY0; xm <= TY1 + 1.4; xm += TSPAN / 72) this.xmap.push([xm, P(TX(xm), 0, 0)[0]]);
+var TH = st.theme >= 0 ? TD_TH[st.theme] : null;
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+var sky = g.createLinearGradient(0, 60, 0, 820); sky.addColorStop(0, 'rgba(10,30,45,.0)'); sky.addColorStop(0.6, 'rgba(14,48,64,.35)'); sky.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+// year grid on floor
+g.font = '500 10px "JetBrains Mono", monospace'; g.textAlign = 'center';
+for (var yr = TY0; yr <= TY1; yr += Math.max(1, Math.round(TSPAN / 9))) { var a = P(TX(yr), 0, -2.6), b = P(TX(yr), 0, 2.4); g.strokeStyle = 'rgba(54,220,255,.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.fillStyle = yr <= v.cur ? 'rgba(200,245,255,.6)' : 'rgba(200,245,255,.2)'; g.fillText(String(yr), b[0], b[1] + 18); }
+g.textAlign = 'left';
+// ridgelines back to front: channel rows at z, sub-strands
+var NS = 150, ch = TD_CH.length;
+for (var c = 0; c < ch; c++) {
+ if (st.off[TD_CH[c].id]) continue;
+ for (var r = TD_ROWS - 1; r >= 0; r--) {
+  var z = -2.2 + c * 1.0 + r * 0.17, ph = r * 0.9 + T * 0.6, amp = (r === 0 ? 1 : 1 - r * 0.18) * 1.7;
+  var pts = [];
+  for (var n = 0; n <= NS; n++) { var t = TY0 - 0.4 + n / NS * (TSPAN + 1.8); var h = tdH(t, c, ph) * amp * (0.92 + 0.08 * Math.sin(T * 1.3 + n * 0.12 + r)); pts.push([t, P(TX(t), h, z)]); }
+  var base0 = P(TX(TY0 - 0.4), 0, z), base1 = P(TX(TY1 + 1.4), 0, z);
+  g.beginPath(); g.moveTo(base0[0], base0[1]); pts.forEach(function (p) { g.lineTo(p[1][0], p[1][1]); }); g.lineTo(base1[0], base1[1]); g.closePath();
+  g.fillStyle = 'rgba(2,6,10,.94)'; g.fill();
+  var col = TD_CH[c].col, tw = TH ? (TH.w[TD_CH[c].id] || 0) : 0, dimT = TH && !tw;
+  if (tw < 0) col = (Math.sin(T * 14 + c) > 0) ? '#ff6b5e' : '#ff9a8f';
+  for (var n2 = 1; n2 < pts.length; n2++) {
+   var tt = pts[n2][0], fc = !!TD_FC && tt > TY1 + 0.99, lit = tt <= v.cur || (fc && v.cur >= TY1 + 0.9);
+   g.strokeStyle = col; g.globalAlpha = (lit ? (r === 0 ? 0.95 : 0.35 - r * 0.06) : 0.1) * (dimT ? 0.25 : 1) * (fc ? 0.6 : 1);
+   g.lineWidth = (r === 0 ? 1.8 : 1) * (tw ? 1.6 : 1);
+   if (fc) g.setLineDash([4, 4]);
+   g.beginPath(); g.moveTo(pts[n2 - 1][1][0], pts[n2 - 1][1][1]); g.lineTo(pts[n2][1][0], pts[n2][1][1]); g.stroke();
+   if (fc) g.setLineDash([]);
+  }
+  if (tw && r === 0) { var rip = (T * 0.35) % 1, ri0 = Math.floor(rip * pts.length); for (var rq = Math.max(0, ri0 - 10); rq < Math.min(pts.length, ri0 + 10); rq++) { var pq = pts[rq][1]; g.fillStyle = tw > 0 ? 'rgba(220,255,240,' + (1 - Math.abs(rq - ri0) / 10) + ')' : 'rgba(255,190,180,' + (1 - Math.abs(rq - ri0) / 10) + ')'; g.fillRect(pq[0] - 1.5, pq[1] - 1.5, 3, 3); } }
+  if (r === 0) { g.globalAlpha = 0.18; g.lineWidth = 6; g.beginPath(); var started = false; pts.forEach(function (p) { if (p[0] > v.cur) return; if (started) g.lineTo(p[1][0], p[1][1]); else { g.moveTo(p[1][0], p[1][1]); started = true; } }); g.stroke(); }
+  g.globalAlpha = 1;
+ }
+ var lab = P(TX(TY0 + 0.3), 0.32, -2.2 + c * 1.0); g.font = '600 10px "JetBrains Mono", monospace'; g.textAlign = 'left'; g.fillStyle = TD_CH[c].col; g.fillText(TD_CH[c].name, lab[0], lab[1]);
+}
+// tide line (current year plane)
+var tA = P(TX(v.cur), 0, -2.6), tB = P(TX(v.cur), 0, 2.4), tC = P(TX(v.cur), 2.2, 2.4), tD = P(TX(v.cur), 2.2, -2.6);
+g.fillStyle = 'rgba(255,179,0,.05)'; g.beginPath(); g.moveTo(tA[0], tA[1]); g.lineTo(tB[0], tB[1]); g.lineTo(tC[0], tC[1]); g.lineTo(tD[0], tD[1]); g.closePath(); g.fill();
+g.strokeStyle = 'rgba(255,179,0,.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(tA[0], tA[1]); g.lineTo(tB[0], tB[1]); g.stroke();
+// forecast window
+if (TD_FC && v.cur >= TY1 + 0.9) { var fz = -2.2 + TD_FC.c, fh = tdH(TD_FC.y, TD_FC.c, T * 0.6) * 1.7, ft = P(TX(TD_FC.y), fh + 0.75, fz), fb = P(TX(TD_FC.y), fh, fz); g.strokeStyle = 'rgba(255,179,0,.8)'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(fb[0], fb[1]); g.lineTo(ft[0], ft[1]); g.stroke(); g.setLineDash([]); g.font = '600 10px "JetBrains Mono", monospace'; g.fillStyle = '#ffb300'; g.fillText('FORECAST · BEST WINDOW', ft[0] - 190, ft[1] - 18); g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(255,210,140,.85)'; g.fillText('RIGHT AFTER HER Q1 COST POST', ft[0] - 190, ft[1] - 5); }
+// hover scanner
+if (v.hy !== null && v.hover < 0) { var hb = P(TX(v.hy), 0, -2.6), ht = P(TX(v.hy), 2.4, -2.6); g.strokeStyle = 'rgba(232,251,255,.45)'; g.beginPath(); g.moveTo(hb[0], hb[1]); g.lineTo(ht[0], ht[1]); g.stroke();
+ var bx = Math.min(v.hpx + 16, 1050 - 170), byy = Math.max(110, v.hpy - 120); g.fillStyle = 'rgba(2,6,10,.92)'; g.fillRect(bx, byy, 170, 104); g.strokeStyle = 'rgba(0,255,255,.3)'; g.strokeRect(bx, byy, 170, 104);
+ g.font = '600 11px "JetBrains Mono", monospace'; g.fillStyle = '#e8fbff'; g.fillText(Math.floor(v.hy) + (TD_FC && v.hy > TY1 + 0.99 ? ' · FORECAST' : ''), bx + 10, byy + 18);
+ TD_CH.forEach(function (chn, ci) { var val = Math.min(1, tdH(v.hy, ci, 0)); g.fillStyle = chn.col; g.fillRect(bx + 76, byy + 30 + ci * 14, 84 * val, 6); g.font = '500 9px "JetBrains Mono", monospace'; g.fillText(chn.name, bx + 10, byy + 36 + ci * 14); }); }
+// pins
+this.pins = [];
+TD_Q.forEach(function (q, i) {
+ if (st.off[TD_CH[q.c].id] || q.y > v.cur) return;
+ var z = -2.2 + q.c * 1.0, h = tdH(q.y, q.c, T * 0.6) * 1.7, top = P(TX(q.y), h + 0.55, z), crest = P(TX(q.y), h, z);
+ var sel = i === st.sel, hov = i === v.hover, col = TD_CH[q.c].col;
+ g.strokeStyle = sel ? '#ffb300' : col; g.lineWidth = 1; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(crest[0], crest[1]); g.lineTo(top[0], top[1]); g.stroke(); g.globalAlpha = 1;
+ var gl = g.createRadialGradient(top[0], top[1], 0, top[0], top[1], sel ? 22 : 14); gl.addColorStop(0, sel ? 'rgba(255,200,90,.9)' : col); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.beginPath(); g.arc(top[0], top[1], sel ? 22 : 14, 0, 6.283); g.fill();
+ g.fillStyle = sel ? '#ffb300' : '#e8fbff'; g.beginPath(); g.arc(top[0], top[1], sel ? 5 + Math.sin(T * 5) : 3.5, 0, 6.283); g.fill();
+ if (sel || hov) { var lbl = TD_CH[q.c].name + ' · ' + Math.floor(q.y); g.font = '600 10px "JetBrains Mono", monospace'; var w = g.measureText(lbl).width + 12; g.fillStyle = sel ? '#ffb300' : 'rgba(2,4,7,.9)'; g.fillRect(top[0] + 10, top[1] - 9, w, 18); g.fillStyle = sel ? '#020407' : '#e8fbff'; g.fillText(lbl, top[0] + 16, top[1] + 4); }
+ self.pins.push({ x: top[0], y: top[1], i: i });
+});
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.85)';
+g.fillText('TIDE // ' + TY0 + '–' + TY1 + ' · ' + TD_Q.length + ' CITED CRESTS · WAVE HEIGHT = HOW STRONGLY THE TONE SHOWS', 336, 92);
+g.fillText('DRAG TO TURN · HOVER FOR ANY YEAR · CLICK A PIN · ' + (TD_FC ? 'DASHED = FORECAST' : 'TONE FROM WORDS IN EACH QUOTE'), 336, 796);
+}
+renderVals() {
+var noData = !!(window.__MP_LIVE && window.__MP_LIVE.name) && !window.__MP_LIVE.tide;
+var self = this, st = this.state, q = TD_Q[st.sel], c = TD_CH[q.c];
+var t = st.year + 0.5, best = -1, bv = 0;
+TD_CH.forEach(function (ch, i) { var h = tdH(t, i, 0); if (h > bv) { bv = h; best = i; } });
+var moods = { pride: 'Pride leads: wins named out loud.', drive: 'Drive leads: pushing for the next result.', warm: 'Warmth leads: credit given to people.', caution: 'Caution leads: warnings about change.', frus: 'Frustration leads: calling out wasted time.' };
+var mood = bv > 0.25 ? moods[TD_CH[best].id] : 'Quiet year in the public record. Few dated quotes to read.';
+return {
+ noData: noData,
+ year: st.year, ty0: TY0, ty1: TY1, mood: mood,
+ themes: TD_TH.map(function (m, i) { var on = st.theme === i; return { label: m.label, pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.18)', bg: on ? 'rgba(255,179,0,.08)' : 'transparent', pick: function () { self.setState({ theme: on ? -1 : i, year: TY1, sweeping: false }); } }; }),
+ th: st.theme >= 0 ? { on: true, label: TD_TH[st.theme].label.toUpperCase(), p: TD_TH[st.theme].p, verdict: TD_TH[st.theme].verdict, col: TD_TH[st.theme].p.indexOf('LAND') >= 0 ? '#4be3a0' : '#ff6b5e' } : { on: false, label: '', p: '', verdict: '', col: '#36dcff' },
+ sweepText: st.sweeping ? 'PAUSE' : 'RUN THE TIDE',
+ sweep: function () { if (st.sweeping) self.setState({ sweeping: false }); else { self.v.cur = TY0; self.setState({ sweeping: true, year: TY0 }); } },
+ scrub: function (ev) { self.setState({ year: parseInt(ev.target.value, 10), sweeping: false }); },
+ chans: TD_CH.map(function (ch, i) { var off = !!st.off[ch.id]; return { name: ch.name, line: ch.line, col: ch.col, dot: off ? 'transparent' : ch.col, n: TD_Q.filter(function (x) { return x.c === i; }).length, pressed: off ? 'false' : 'true', edge: off ? 'rgba(0,255,255,.12)' : ch.col, bg: off ? 'transparent' : 'rgba(54,220,255,.04)', toggle: function () { var o = Object.assign({}, st.off); o[ch.id] = !o[ch.id]; self.setState({ off: o }); } }; }),
+ q: { ch: c.name, col: c.col, i: Math.round(q.i * 100) + '%', year: Math.floor(q.y), t: q.t, s: q.s, why: q.why, use: q.use }
+};
+}
+}
+</script>
+</body>
+</html>

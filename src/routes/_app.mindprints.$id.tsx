@@ -1,4 +1,5 @@
 import { LifeTrail } from "@/components/mp/life-trail";
+import { InteractionLedger } from "@/components/mp/interaction-ledger";
 import { mergeTrailNotes } from "@/lib/mindprint/trail-notes";
 import { ProfileTools } from "@/components/mp/profile-tools";
 import { BrainCodePanel } from "@/components/mp/brain-code-panel";
@@ -412,6 +413,7 @@ function Profile() {
       </Panel>
 
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></div>}
+      {!mp.demo && <InteractionLedger mp={mp} tool="prep" className="mt-6" title="Learning loop" placeholder="Something you said or sent, or how they responded" />}
       <ResearchGraphPanel graph={mp.researchGraph} />
 
       <div id="mindprint-analysis" className="scroll-mt-20" />

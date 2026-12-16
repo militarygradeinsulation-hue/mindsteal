@@ -16,6 +16,8 @@
   "use strict";
   // Live data from the MINDPRINT app (same origin only), sent by the parent page.
   window.__MP_LIVE = window.__MP_LIVE || {};
+  // Screens write to the profile's shared learning loop through the gated parent app only.
+  window.__mpLog = function (msg) { if (window.parent !== window && /[?&]live=1\b/.test(location.search)) window.parent.postMessage(Object.assign({}, msg, { type: "mp-gev-log" }), location.origin); };
   var hide = document.createElement("style");
   hide.textContent = "x-dc{display:none!important}";
   document.head.appendChild(hide);
