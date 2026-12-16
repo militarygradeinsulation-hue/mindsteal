@@ -173,6 +173,10 @@ g.fillText('MOOD MAP · EACH DOT IS ONE DATED QUOTE · SIZE = HOW IN CONTROL IT 
 g.fillText(TD_Q.length && TD_Q[0].ai === false ? 'PLACED FROM TONE WORDS ONLY · RUN REBUILD ANALYSIS FOR CITED APPRAISALS' : 'PLACED FROM CITED TONE APPRAISALS · TONE OF PUBLIC WORDS, NOT PRIVATE FEELINGS', 336, 796);
 }
 hit(x, y) { for (var i = 0; i < this.pins.length; i++) { var p = this.pins[i]; if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 196) return p.i; } return -1; }
+onCommand(c) { var ev = null; if (c.kind === 'tide-year' && isFinite(c.year)) { var y = Math.max(TY0, Math.min(TY1, Math.round(c.year))); this.setState({ year: y, sweeping: false }); ev = 'Year ' + y; }
+ else if (c.kind === 'tide-theme' && TD_TH[c.i]) { this.setState({ theme: c.i, year: TY1, sweeping: false }); ev = TD_TH[c.i].p + ' · ' + TD_TH[c.i].verdict; }
+ else if (c.kind === 'tide-map') { this.setState({ view: 'map' }); ev = 'Mood map'; }
+ if (ev && window.__mpEvent) window.__mpEvent({ tool: 'tide', text: ev, tone: /LAND/.test(ev) ? 'good' : (/FAIL/.test(ev) ? 'bad' : '') }); }
 frame(now) {
 var cv = this.cv; if (!cv) return;
 var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;

@@ -162,6 +162,7 @@ this.raf = requestAnimationFrame(loop);
 componentWillUnmount() { cancelAnimationFrame(this.raf); }
 hit(x, y) { var best = -1, bd = 1e9; for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i], d = (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y); if (d < (h.r + 8) * (h.r + 8) && d < bd) { bd = d; best = h.i; } } return best; }
 pick(i) { var y = Math.ceil(ARC_REC[i].y); this.setState({ sel: i, year: Math.max(this.state.year, Math.min(ARC_Y1, y)) }); }
+onCommand(c) { var self = this; if (c.kind === 'arc-year' && isFinite(c.year)) { var y = Math.max(ARC_Y0, Math.min(ARC_Y1, Math.round(c.year))); this.v.auto = false; this.setState({ year: y, playing: false }); var er = ARC_ERAS[arcEra(y)]; if (window.__mpEvent) window.__mpEvent({ tool: 'arc', text: y + (er ? ' · ' + er.name : '') }); } else if (c.kind === 'arc-play') { this.v.cur = ARC_Y0; this.setState({ playing: true, year: ARC_Y0 }); } }
 frame(now) {
 var cv = this.cv; if (!cv) return;
 var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;

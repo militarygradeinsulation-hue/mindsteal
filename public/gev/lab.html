@@ -111,6 +111,7 @@ this.raf = requestAnimationFrame(loop);
 componentWillUnmount() { cancelAnimationFrame(this.raf); }
 hit(x, y) { var best = -1, bd = 1e9; for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i], d = (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y); if (d < (h.r + 10) * (h.r + 10) && d < bd) { bd = d; best = h.i; } } return best; }
 setOut(i, o) { if (LB_H[i].key && window.__mpLog) window.__mpLog({ action: 'outcome', key: LB_H[i].key, result: o === 'yes' ? 'confirmed' : (o === 'no' ? 'refuted' : 'clear') }); var out = Object.assign({}, this.state.out); out[i] = o; this.v.flash[i] = performance.now(); this.setState({ out: out }); }
+onCommand(c) { if (c.kind === 'lab-select') { var i = -1; LB_H.forEach(function (h, k) { if (h.key === c.key) i = k; }); if (i < 0) return; this.setState({ sel: i }); var h = LB_H[i]; if (window.__mpEvent) window.__mpEvent({ tool: 'lab', text: h.code + ' · ' + h.p + '% · ' + h.short }); } }
 frame(now) {
 var cv = this.cv; if (!cv) return;
 var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;

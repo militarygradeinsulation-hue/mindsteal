@@ -13,17 +13,19 @@ import type { InteractionTool } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
+import { OmniDashboard } from "@/components/mp/omni-dashboard";
 
 export type Screen = "lock" | "brain" | "rehearse" | "arc" | "print" | "lab" | "voice" | "tide" | "mirror";
-const ALL: Screen[] = ["lock", "brain", "rehearse", "arc", "print", "lab", "voice", "tide", "mirror"];
+type View = Screen | "all";
+const ALL: View[] = ["all", "lock", "brain", "rehearse", "arc", "print", "lab", "voice", "tide", "mirror"];
 export const Route = createFileRoute("/_app/godseye/$id")({
-  validateSearch: (s: Record<string, unknown>): { screen?: Screen } =>
-    typeof s.screen === "string" && (ALL as string[]).includes(s.screen) ? { screen: s.screen as Screen } : {},
+  validateSearch: (s: Record<string, unknown>): { screen?: View } =>
+    typeof s.screen === "string" && (ALL as string[]).includes(s.screen) ? { screen: s.screen as View } : {},
   head: () => ({ meta: [{ title: "Omni View — MINDPRINT" }, { name: "robots", content: "noindex" }] }),
   component: GodsEyePage,
 });
 
-const SCREENS: [Screen, string][] = [["lock", "Lock"], ["brain", "Brain"], ["rehearse", "Rehearse"], ["arc", "Arc"], ["print", "Print"], ["lab", "Lab"], ["voice", "Voice"], ["tide", "Tide"], ["mirror", "Mirror"]];
+const SCREENS: [View, string][] = [["all", "One View"], ["lock", "Lock"], ["brain", "Brain"], ["rehearse", "Rehearse"], ["arc", "Arc"], ["print", "Print"], ["lab", "Lab"], ["voice", "Voice"], ["tide", "Tide"], ["mirror", "Mirror"]];
 const LOG_TOOLS: InteractionTool[] = ["voice", "mirror", "lab", "rehearse", "tide"];
 
 /** Omni View screens with this Mindprint's own records. The screen pages in
@@ -32,12 +34,17 @@ const LOG_TOOLS: InteractionTool[] = ["voice", "mirror", "lab", "rehearse", "tid
 function GodsEyePage() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
-  const [screen, setScreen] = useState<Screen>(search.screen ?? "brain");
+  const [screen, setScreen] = useState<View>(search.screen ?? "all");
   const mp = useStore((s) => s.mindprints.find((m) => m.id === id));
   const all = useStore((s) => s.mindprints);
   const notes = useStore((s) => s.trailNotes);
   const [rev, setRev] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
+  // Every screen frame on the page (one in single view, nine in One View).
+  const tiles = useRef(new Map<Screen, HTMLIFrameElement>());
+  const ours = (src: MessageEventSource | null) => !!src && (src === frame.current?.contentWindow || [...tiles.current.values()].some(f => f.contentWindow === src));
+  const oursRef = useRef(ours); oursRef.current = ours;
+  const register = (el: HTMLIFrameElement | null, s: Screen) => { if (el) tiles.current.set(s, el); else tiles.current.delete(s); };
   const rebuild = useRebuildAnalysis();
   const navigate = useNavigate();
   const [rebuilding, setRebuilding] = useState(false);
@@ -67,7 +74,7 @@ function GodsEyePage() {
   useEffect(() => {
     if (!mp || mp.demo) return;
     const onLog = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
+      if (e.origin !== window.location.origin || !oursRef.current(e.source)) return;
       const d = e.data as Record<string, unknown> | null;
       if (!d || d.type !== "mp-gev-log") return;
       const keys = Array.isArray(d.keys) ? d.keys.filter((k): k is string => typeof k === "string" && k.length < 40).slice(0, 6) : [];
@@ -96,18 +103,19 @@ function GodsEyePage() {
   useEffect(() => {
     if (!live) return;
     const send = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow || e.data?.type !== "mp-gev-ready") return;
-      frame.current?.contentWindow?.postMessage({ type: "mp-gev", live }, window.location.origin);
+      if (e.origin !== window.location.origin || !oursRef.current(e.source) || e.data?.type !== "mp-gev-ready") return;
+      (e.source as Window).postMessage({ type: "mp-gev", live }, window.location.origin);
     };
     window.addEventListener("message", send);
     return () => window.removeEventListener("message", send);
   }, [live]);
   if (!mp || !live) return <div className="p-8 text-sm text-fg-muted">This Mindprint is not in your library. <Link className="underline" to="/mindprints">Back to Mindprints</Link></div>;
   const records = live.nodes.length - 2;
-  return <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-black">
+  const ctx = { lab: live.lab, tide: live.tide, arc: live.arc, print: live.print };
+  return <div className={cn("flex flex-col bg-black", screen === "all" ? "h-[calc(100dvh-4rem)]" : "min-h-[calc(100dvh-4rem)]")}>
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs">
       <Link to="/mindprints/$id" params={{ id }} className="inline-flex items-center gap-2 text-fg-muted hover:text-white"><ArrowLeft size={14} /> {mp.subject.name}</Link>
-      <nav className="flex gap-1" aria-label="Omni View screens">
+      <nav className="flex flex-wrap gap-1" aria-label="Omni View screens">
         {SCREENS.map(([k, label]) => <button key={k} type="button" aria-pressed={screen === k} onClick={() => setScreen(k)}
           className={cn("min-h-9 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-wider", screen === k ? "border-cyan-300 bg-cyan-300 text-black" : "border-line text-fg-muted hover:text-white")}>{label}</button>)}
       </nav>
@@ -117,8 +125,9 @@ function GodsEyePage() {
           {rebuilding ? "Rebuilding…" : "Rebuild analysis for hypotheses"}</button>}
       </span>
     </div>
-    {screen !== "brain" && <p className="px-4 py-1.5 text-[11px] text-fg-muted sm:hidden">Turn your phone sideways for a bigger view. Each screen shrinks to fit.</p>}
-    {records > 0
+    {screen !== "brain" && screen !== "all" && <p className="px-4 py-1.5 text-[11px] text-fg-muted sm:hidden">Turn your phone sideways for a bigger view. Each screen shrinks to fit.</p>}
+    {records > 0 && screen === "all" ? <OmniDashboard key={id + rev} mp={mp} ctx={ctx} register={register} />
+      : records > 0
       ? <iframe ref={frame} key={id + screen + rev} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 6.5rem)" }} />
       : <p className="p-8 text-sm text-fg-muted">No source-traceable records yet. Run Auto Research or add a source, then open Omni View again.</p>}
   </div>;
