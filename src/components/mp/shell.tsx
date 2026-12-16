@@ -5,7 +5,7 @@ import {
   FileText, Plug, Settings, Search, Menu, X, Network, ShieldCheck, Command as CmdIcon, Inbox, BookOpen, FilePenLine, Mail,
 } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { useStore, hydrateStore } from "@/lib/mindprint/store";
+import { useStore, hydrateStore, useCloudSyncStatus } from "@/lib/mindprint/store";
 import { WorkspaceNetworkProvider, WorkspaceNetworkLauncher } from "./workspace-network";
 import { ExplainProvider } from "./kit";
 import { cn } from "@/lib/utils";
@@ -56,6 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isOwner, setIsOwner] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const settings = useStore((s) => s.settings);
+  const cloud = useCloudSyncStatus();
   const profileId = /^\/mindprints\/([^/]+)\/?$/.exec(path)?.[1];
 
   useEffect(() => { hydrateStore(); }, []);
@@ -109,6 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
             <WorkspaceNetworkLauncher />
+            <Link to="/settings" className={cn("shrink-0 flex items-center gap-1 text-[11px] font-mono",cloud.phase==="saved"?"text-emerald-400":cloud.phase==="error"?"text-red-400":"text-amber")} title="Open cloud sync status" aria-label={"Cloud sync: "+cloud.phase}><span className="size-2 rounded-full bg-current"/><span className="hidden xl:inline">{cloud.phase==="saved"?"Cloud saved":cloud.phase==="error"?"Cloud issue":cloud.phase==="saving"?"Saving":cloud.phase==="connecting"?"Cloud check":"Cloud pending"}</span></Link>
             <ReportViewBell />
             <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 hidden sm:inline sm:ml-2">Council</span></Link>
             {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}

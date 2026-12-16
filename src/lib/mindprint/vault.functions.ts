@@ -1,56 +1,28 @@
 import { z } from "zod";
 import type { Mindprint } from "./types";
 import { SEED_STATE } from "./seed";
-import { decodeVault, validateVaultPayload } from "./vault-transport";
-import { preserveServerViews } from "./report-view-events";
-import { asState, shares } from "./report-share-policy";
-import { notesForVaultSave } from "./trail-notes";
+import { validateVaultPayload } from "./vault-transport";
+import { asState } from "./report-share-policy";
 import { createServerFn } from "@tanstack/react-start";
 import { getGateUser } from "../gate.server";
 
-// One private vault per access code; the vault id is the session's user, never client-supplied.
+// A private vault is selected only by the authenticated access-code session.
 export const loadVault = createServerFn({ method: "GET" }).handler(async () => {
   const user = await getGateUser();
   if (!user) return { json: null as string | null, user: null as string | null };
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("mindprint_vault").select("state").eq("id", user).maybeSingle();
-  if (error) throw new Error("Could not load saved work.");
-  return { json: data?.state ? JSON.stringify(data.state) : null, user };
+  const { readOwnerVault } = await import("./vault-storage.server");
+  const result = await readOwnerVault(user);
+  if (!result.ok) throw new Error("Could not load saved work.");
+  return {json:result.json,user:result.user,version:result.version};
 });
 
 export const saveVault = createServerFn({ method: "POST" })
   .inputValidator(validateVaultPayload)
-  .handler(async ({ data }) => {
-    const user = await getGateUser();
-    if (!user || (data.owner !== undefined && data.owner !== user)) return { ok: false as const, reason: "session" as const };
-    const decoded = await decodeVault(data);
-    const incoming = asState(decoded);
-    if (!incoming || !Array.isArray(incoming.mindprints) || !Array.isArray(incoming.reports)) throw new Error("Invalid vault state.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // View notifications are written by public recipients on the server.
-    // Client-side vault snapshots may be older; never erase their view history.
-    const { data: remote, error: readError } = await supabaseAdmin.from("mindprint_vault")
-      .select("state,updated_at").eq("id", user).maybeSingle();
-    if (readError) { console.warn("Vault read failed", readError.code); return { ok: false as const, reason: "unavailable" as const }; }
-    const current = asState(remote?.state);
-    const safeState = {
-      ...incoming,
-      ...(current ? { shares: preserveServerViews(shares(incoming), shares(current)) } : {}),
-      trailNotes: notesForVaultSave(incoming.mindprints, current?.trailNotes, incoming.trailNotes),
-    };
-    const row = { state: safeState as never, updated_at: new Date().toISOString() };
-    if (remote) {
-      const { data: saved, error } = await supabaseAdmin.from("mindprint_vault").update(row).eq("id", user).eq("updated_at", remote.updated_at).select("id").maybeSingle();
-      if (error) { console.warn("Vault update failed", error.code); return { ok: false as const, reason: "unavailable" as const }; }
-      if (!saved) return { ok: false as const, reason: "conflict" as const };
-    } else {
-      const { error } = await supabaseAdmin.from("mindprint_vault").insert({ id: user, ...row });
-      if (error) {
-        console.warn("Vault insert failed", error.code);
-        return { ok: false as const, reason: error.code === "23505" ? "conflict" as const : "unavailable" as const };
-      }
-    }
-    return { ok: true as const };
+  .handler(async ({data}) => {
+    const user=await getGateUser();
+    if(!user||(data.owner!==undefined&&data.owner!==user))return {ok:false as const,reason:"session" as const};
+    const {writeOwnerVault}=await import("./vault-storage.server");
+    return await writeOwnerVault(user,data,"snapshot");
   });
 
 /** Save one scan independently of the full workspace upload. Never take an owner

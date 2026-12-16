@@ -4,6 +4,12 @@ import type { CompanyWorkspace } from "./types";
 
 const vault = vi.hoisted(() => ({ loadVault: vi.fn(), saveVault: vi.fn().mockResolvedValue({ok:true}), saveIndividualMindprint: vi.fn() }));
 vi.mock("./vault.functions", () => vault);
+vi.mock("./vault-sync-client", async () => {
+  const {encodeVault}=await import("./vault-transport");
+  class VaultConnectionError extends Error {constructor(readonly reason:string){super(reason);}}
+  return {readCloudVault:vault.loadVault, VaultConnectionError,
+    writeCloudVault:async (input:{owner:string;snapshot:object;baseline?:object;version?:string|null})=>vault.saveVault({data:{...await encodeVault(input.snapshot),owner:input.owner}})};
+});
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), dismiss: vi.fn(), warning: vi.fn(), success: vi.fn() } }));
 const at = "2026-10-29T10:00:00Z";
 const workspace = (id: string, deletedAt?: string): CompanyWorkspace => ({ id, name: id, members: [], actions: [], createdAt: at, updatedAt: deletedAt ?? at, deletedAt });
@@ -93,6 +99,20 @@ describe("browser store persistence wiring", () => {
     store.setState(s => ({ ...s, folders: [...s.folders, "Report update"] }));
     await store.flushCloudSave();
     expect(vault.saveVault).toHaveBeenLastCalledWith({ data: { state: store.getState(), owner: "owner" } });
+  });
+
+  it("does not upload an already-confirmed unchanged cloud vault on page load", async () => {
+    const {hydrateSavedState}=await import("./state-persistence");
+    const saved=hydrateSavedState(SEED_STATE);
+    storage.set("mindprint.user","owner");
+    storage.set("mindprint.state.v1",JSON.stringify(saved));
+    vault.loadVault.mockResolvedValue({user:"owner",json:JSON.stringify(saved),version:"2026-12-15T21:00:00Z"});
+    const store=await import("./store");store.hydrateStore();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(vault.saveVault).not.toHaveBeenCalled();
+    store.setState(s=>({...s,folders:[...s.folders,"New edit"]}));
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(vault.saveVault).toHaveBeenCalledTimes(1);
   });
 
   it("a different vault owner never receives the previous owner's local workspace", async () => {
