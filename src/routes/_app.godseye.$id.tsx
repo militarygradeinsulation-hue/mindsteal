@@ -39,6 +39,8 @@ function GodsEyePage() {
   const all = useStore((s) => s.mindprints);
   const notes = useStore((s) => s.trailNotes);
   const [rev, setRev] = useState(0);
+  // One View covers the app chrome by default so all nine instruments get the whole screen.
+  const [immersive, setImmersive] = useState(true);
   const frame = useRef<HTMLIFrameElement>(null);
   // Every screen frame on the page (one in single view, nine in One View).
   const tiles = useRef(new Map<Screen, HTMLIFrameElement>());
@@ -111,14 +113,14 @@ function GodsEyePage() {
   }, [live]);
   if (!mp || !live) return <div className="p-8 text-sm text-fg-muted">This Mindprint is not in your library. <Link className="underline" to="/mindprints">Back to Mindprints</Link></div>;
   const records = live.nodes.length - 2;
-  const ctx = { lab: live.lab, tide: live.tide, arc: live.arc, print: live.print };
-  return <div className={cn("flex flex-col bg-black", screen === "all" ? "h-[calc(100dvh-4rem)]" : "min-h-[calc(100dvh-4rem)]")}>
+  return <div className={cn("flex flex-col bg-black", screen === "all" ? (immersive ? "fixed inset-0 z-40 h-dvh" : "h-[calc(100dvh-4rem)]") : "min-h-[calc(100dvh-4rem)]")}>
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs">
       <Link to="/mindprints/$id" params={{ id }} className="inline-flex items-center gap-2 text-fg-muted hover:text-white"><ArrowLeft size={14} /> {mp.subject.name}</Link>
       <nav className="flex flex-wrap gap-1" aria-label="Omni View screens">
         {SCREENS.map(([k, label]) => <button key={k} type="button" aria-pressed={screen === k} onClick={() => setScreen(k)}
           className={cn("min-h-9 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-wider", screen === k ? "border-cyan-300 bg-cyan-300 text-black" : "border-line text-fg-muted hover:text-white")}>{label}</button>)}
       </nav>
+      {screen === "all" && <button type="button" onClick={() => setImmersive(v => !v)} className="min-h-9 rounded-sm border border-line px-3 font-mono text-[10px] uppercase tracking-wider text-fg-muted hover:text-white">{immersive ? "Exit full screen" : "Full screen"}</button>}
       <span className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber">{records} records · {live.sources} sources · {live.rehearsal?.hypotheses ?? 0} cited hypotheses · {(mp.interactions ?? []).length} in learning loop
         {(live.rehearsal?.hypotheses ?? 0) < 2 && <button type="button" disabled={rebuilding} className="min-h-8 rounded-sm border border-amber/60 px-2 text-amber disabled:opacity-50"
           onClick={() => void runRebuild()}>
@@ -126,7 +128,9 @@ function GodsEyePage() {
       </span>
     </div>
     {screen !== "brain" && screen !== "all" && <p className="px-4 py-1.5 text-[11px] text-fg-muted sm:hidden">Turn your phone sideways for a bigger view. Each screen shrinks to fit.</p>}
-    {records > 0 && screen === "all" ? <OmniDashboard key={id + rev} mp={mp} ctx={ctx} register={register} />
+    {records > 0 && screen === "all" ? <OmniDashboard key={id + rev} mp={mp} live={live} register={register} rebuilding={rebuilding} onRebuild={() => void runRebuild()}
+        onOpen={v => void (v === "trail" ? navigate({ to: "/mindprints/$id", params: { id }, search: { view: "trail" } }) : navigate({ to: "/scan", search: { existing: id } }))}
+        onOutcome={(key, result) => { const f = inferenceByKey(mp, key); if (f) { updateProfile(id, m => withInteraction(withOutcome(m, f, result, "Logged in One View Lab"), { tool: "lab", kind: "outcome", text: f.claim, result: result === "confirmed" ? "landed" : "missed" })); toast.success(result === "confirmed" ? "Logged: it held. Scores updated." : "Logged: it did not hold. Scores updated."); } }} />
       : records > 0
       ? <iframe ref={frame} key={id + screen + rev} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 6.5rem)" }} />
       : <p className="p-8 text-sm text-fg-muted">No source-traceable records yet. Run Auto Research or add a source, then open Omni View again.</p>}
