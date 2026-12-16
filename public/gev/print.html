@@ -121,6 +121,7 @@ this.raf = requestAnimationFrame(loop);
 }
 componentWillUnmount() { cancelAnimationFrame(this.raf); }
 hit(x, y) { var best = -1, bd = 1e9; for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i], d = (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y); if (d < 196 && d < bd) { bd = d; best = h.i; } } return best; }
+onCommand(c) { if (c.kind === 'print-dim' && PR_DIMS[c.i]) { this.setState({ dim: c.i, mn: -1 }); var d = PR_DIMS[c.i]; if (window.__mpEvent) window.__mpEvent({ tool: 'print', text: d.l + ' / ' + d.r + ' · ' + d.title }); } }
 frame(now) {
 var cv = this.cv; if (!cv) return;
 var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;

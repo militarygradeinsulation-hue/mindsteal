@@ -120,6 +120,7 @@ this.raf = requestAnimationFrame(loop);
 componentWillUnmount() { cancelAnimationFrame(this.raf); }
 hitDim(x, y) { for (var i = 0; i < this.arcHits.length; i++) { var h = this.arcHits[i]; if (Math.abs(h.x - x) < 26 && Math.abs(h.y - y) < 26) return h.i; } return -1; }
 youVals(k) { var b = this.state.base; return MR_DIMS.map(function (d, i) { return b[i] + (d.her - b[i]) * k * 0.9; }); }
+onCommand(c) { var self = this; if (c.kind === 'mirror-read' && c.text) { var t = String(c.text).slice(0, 4000); this.draft = t; this.setState({ base: mrRead(t), coach: false, custom: true }); if (MR_LIVE && window.__mpLog) window.__mpLog({ action: 'tried', tool: 'mirror', text: t }); setTimeout(function () { var r = self.renderVals(); var top = r.top && r.top[0]; if (window.__mpEvent) window.__mpEvent({ tool: 'mirror', tone: r.match >= 75 ? 'good' : (r.match < 55 ? 'bad' : ''), text: 'Match ' + r.match + ' · ' + r.clashes + (top ? ' · fix first: ' + top.title : '') }); }, 0); } }
 frame(now) {
 var cv = this.cv; if (!cv) return;
 var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;

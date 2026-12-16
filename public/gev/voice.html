@@ -172,6 +172,7 @@ this.raf = requestAnimationFrame(loop);
 }
 componentWillUnmount() { cancelAnimationFrame(this.raf); }
 cur() { var st = this.state; return st.custom ? st.custom : VC_L[st.step].o[st.ch[st.step]]; }
+onCommand(c) { if (c.kind === 'voice-test' && c.text) { var t = String(c.text).slice(0, 600); var res = vcRead(t); this.draft = t; this.setState({ custom: res, playing: false }); if (window.__mpLog) window.__mpLog({ action: 'tried', tool: 'voice', text: t, score: res.d, keys: res.keys || [] }); if (window.__mpEvent) window.__mpEvent({ tool: 'voice', tone: res.d > 0 ? 'good' : (res.d < 0 ? 'bad' : ''), text: (res.d > 0 ? '+' : '') + res.d + ' interest · ' + res.think }); } }
 frame(now) {
 var cv = this.cv; if (!cv) return;
 var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;

@@ -17,6 +17,14 @@
   // Live data from the MINDPRINT app (same origin only), sent by the parent page.
   window.__MP_LIVE = window.__MP_LIVE || {};
   // Screens write to the profile's shared learning loop through the gated parent app only.
+  var inFrame = window.parent !== window && /[?&]live=1\b/.test(location.search);
+  // Results a screen wants the dashboard's live feed to show (no profile data is written).
+  window.__mpEvent = function (ev) { if (inFrame) window.parent.postMessage(Object.assign({}, ev, { type: "mp-gev-event" }), location.origin); };
+  // Tile mode (the One View dashboard): draw at about 11 frames a second so nine screens can run at once.
+  window.__mpTile = /[?&]tile=1\b/.test(location.search);
+  var rafNative = window.requestAnimationFrame.bind(window), cafNative = window.cancelAnimationFrame.bind(window), OFF = 1e9;
+  window.requestAnimationFrame = function (cb) { if (window.__mpTile) return OFF + setTimeout(function () { cb(performance.now()); }, 90); return rafNative(cb); };
+  window.cancelAnimationFrame = function (id) { if (id >= OFF) clearTimeout(id - OFF); else cafNative(id); };
   window.__mpLog = function (msg) { if (window.parent !== window && /[?&]live=1\b/.test(location.search)) window.parent.postMessage(Object.assign({}, msg, { type: "mp-gev-log" }), location.origin); };
   var hide = document.createElement("style");
   hide.textContent = "x-dc{display:none!important}";
@@ -174,12 +182,25 @@
     // Fixed-size screens (1440×900) shrink to fit a phone or a narrow frame instead of cropping.
     var fit = function () {
       var el = view.nodes.filter(function (n) { return n.nodeType === 1 && /px/.test(n.style && n.style.width || ""); })[0];
+      // A responsive screen (Brain) gets the design size in a dashboard tile, so the whole screen shows.
+      if (!el && /[?&]tile=1\b/.test(location.search)) {
+        el = view.nodes.filter(function (n) { return n.nodeType === 1 && n.style; })[0];
+        if (el) { el.style.width = "1440px"; el.style.height = (parseFloat(el.style.minHeight) || 900) + "px"; el.style.overflow = "hidden"; }
+      }
       if (!el) return;
       var w = parseFloat(el.style.width), h = parseFloat(el.style.height) || 0;
       var z = Math.min(1, window.innerWidth / w, h ? Math.max(window.innerHeight, 1) / h : 1);
       document.documentElement.style.zoom = z < 0.999 ? String(z) : "";
     };
     fit(); window.addEventListener("resize", fit);
+    // Commands from the gated dashboard: tile on/off, or a screen action from the conversation.
+    if (inFrame) window.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.type !== "mp-gev-cmd" || !e.data.cmd) return;
+      var c = e.data.cmd;
+      if (c.kind === "tile") { window.__mpTile = !!c.on; return; }
+      try { if (instance.onCommand) instance.onCommand(c); } catch (err) { console.error(err); }
+      view.update(scopeOf());
+    });
     window.addEventListener("pagehide", function () { if (instance.componentWillUnmount) instance.componentWillUnmount(); });
   }
   function start() {
