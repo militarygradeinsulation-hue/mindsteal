@@ -8,14 +8,15 @@ import { updateProfile } from "@/components/mp/interaction-ledger";
 import type { InteractionResult, Mindprint } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import { ovButton } from "./instrument";
+import { displayText } from "@/lib/mindprint/omni-tiles";
 
 export const SCREEN_NAME: Record<OmniScreenId, string> = { proof: "Proof", lock: "Lock", brain: "Brain", rehearse: "Rehearse", arc: "Arc", print: "Print", lab: "Lab", voice: "Voice", tide: "Tide", mirror: "Mirror" };
 
 /** have / need meter from real counts. */
-export function Meter({ label, have, need, tone }: { label: string; have: number; need: number; tone?: "amber" | "cyan" }) {
+export function Meter({ label, have, need, tone, size }: { label: string; have: number; need: number; tone?: "amber" | "cyan"; size?: "lg" }) {
   const ok = have >= need, w = need > 0 ? Math.min(100, Math.round((have / need) * 100)) : 100;
   return <div className="min-w-0">
-    <div className="ov-mono flex items-baseline justify-between gap-2 text-[9px] uppercase tracking-[.16em]">
+    <div className={cn("ov-mono flex items-baseline justify-between gap-2 uppercase tracking-[.16em]", size === "lg" ? "text-[11px]" : "text-[9px]")}>
       <span className="truncate text-[var(--ov-dim)]">{label}</span>
       <span className={cn("tabular-nums", ok ? "text-[var(--ov-cyan)]" : "text-[var(--ov-amber)]")}>{have}<span className="text-[var(--ov-dim)]"> / {need}</span></span>
     </div>
@@ -55,12 +56,13 @@ function Panel({ title, children, id }: { title: string; children: ReactNode; id
 }
 function QuoteCard({ q, shared }: { q: BankQuote; shared?: string[] }) {
   const S = new Set(shared ?? []);
-  const words = q.text.split(/(\s+)/);
+  const text = displayText(q.text); // display only; matching keeps the stored text
+  const words = text.split(/(\s+)/);
   return <figure className="border-l border-[var(--ov-line-strong)] pl-2.5">
-    <blockquote className="text-[13px] leading-snug text-[var(--ov-text)]">“{S.size ? words.map((w, i) => S.has(w.toLowerCase().replace(/[^a-z0-9$%]/g, "")) ? <mark key={i} className="bg-[var(--ov-cyan)]/20 text-white">{w}</mark> : w) : q.text}”</blockquote>
+    <blockquote className="text-[13px] leading-snug text-[var(--ov-text)]">“{S.size ? words.map((w, i) => S.has(w.toLowerCase().replace(/[^a-z0-9$%]/g, "")) ? <mark key={i} className="bg-[var(--ov-cyan)]/20 text-white">{w}</mark> : w) : text}”</blockquote>
     <figcaption className="ov-mono mt-1 flex items-center gap-2 text-[9px] uppercase tracking-wider text-[var(--ov-dim)]">
-      {q.url ? <a href={q.url} target="_blank" rel="noreferrer noopener" className="flex w-0 min-w-0 flex-1 items-center gap-1 text-[var(--ov-cyan)] hover:underline"><span className="truncate">{q.host} · {q.name}</span><ExternalLink size={9} className="shrink-0" /></a>
-        : <span className="w-0 min-w-0 flex-1 truncate">{q.name}</span>}
+      {q.url ? <a href={q.url} target="_blank" rel="noreferrer noopener" className="flex w-0 min-w-0 flex-1 items-center gap-1 text-[var(--ov-cyan)] hover:underline"><span className="truncate">{q.host} · {displayText(q.name)}</span><ExternalLink size={9} className="shrink-0" /></a>
+        : <span className="w-0 min-w-0 flex-1 truncate">{displayText(q.name)}</span>}
       {q.voice && <span className="text-[var(--ov-amber)]">own voice</span>}{q.year && <span>{q.year}</span>}
     </figcaption>
   </figure>;
@@ -73,7 +75,7 @@ export function QuoteExplorer({ bank }: { bank: BankQuote[] }) {
   const [q, setQ] = useState("");
   const [pick, setPick] = useState<string[]>([]);
   const sources = useMemo(() => [...new Map(bank.map(b => [b.sourceId, b.host + " · " + b.name])).entries()], [bank]);
-  const shown = bank.filter(b => (src === "all" || b.sourceId === src) && (!voice || b.voice) && (!q.trim() || b.text.toLowerCase().includes(q.trim().toLowerCase())));
+  const shown = bank.filter(b => (src === "all" || b.sourceId === src) && (!voice || b.voice) && (!q.trim() || displayText(b.text).toLowerCase().includes(q.trim().toLowerCase())));
   const pair = pick.map(id => bank.find(b => b.id === id)).filter((b): b is BankQuote => !!b);
   const shared = pair.length === 2 ? lineTerms(pair[0].text).filter(w => new Set(lineTerms(pair[1].text)).has(w)) : [];
   if (!bank.length) return <p className="text-sm text-[var(--ov-dim)]">No verbatim quotes are saved from sources tied to this person yet.</p>;
