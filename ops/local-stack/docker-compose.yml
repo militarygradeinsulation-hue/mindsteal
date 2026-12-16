@@ -1,0 +1,30 @@
+# Aetheris local stack: the adapter MindPrint calls, plus the Cloudflare Tunnel
+# that gives it a private public address. Firecrawl itself runs from its own
+# pinned release checkout (see setup.ps1) and is reached on port 3002.
+services:
+  adapter:
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "adapter.mjs"]
+    volumes: ["./adapter.mjs:/app/adapter.mjs:ro"]
+    environment:
+      AC_API_KEY: ${AC_API_KEY}
+      FIRECRAWL_URL: http://host.docker.internal:3002
+      PORT: "8080"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8080:8080"]
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on: [adapter]
+  changedetection:
+    image: ghcr.io/dgtlmoon/changedetection.io:latest
+    restart: unless-stopped
+    volumes: ["changedetection-data:/datastore"]
+    ports: ["127.0.0.1:5000:5000"]
+volumes:
+  changedetection-data:
