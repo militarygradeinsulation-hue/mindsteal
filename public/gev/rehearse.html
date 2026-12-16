@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: meeting rehearsal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+@keyframes gev-blink{0%,100%{opacity:1}50%{opacity:.25}}
+.gev-blink{animation:gev-blink 1.4s steps(2) infinite}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="cockpit" tabindex="0" role="img" aria-label="3D rehearsal of your meeting with {{live.name}}. Each gate is a part of your talk track. Altitude is their conviction, gate color is their predicted reaction. Hold and drag to look around." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="flex:1;font-size:10px;letter-spacing:.16em;color:#7fc9db">MEETING REHEARSAL · TEST YOUR TALK TRACK AGAINST THEIR BRAIN BEFORE YOU WALK IN</div>
+<nav style="display:flex;gap:6px;font-size:10px;letter-spacing:.16em" aria-label="Screens">
+<a href="lock.html?live=1" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">01 LOCK</a>
+<a href="brain.html?live=1" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">02 BRAIN</a>
+<span style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid #36dcff;color:#02161c;background:#36dcff">03 REHEARSE</span>
+</nav>
+</header>
+
+<aside style="position:absolute;left:16px;top:70px;bottom:16px;width:372px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.88);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">YOUR TALK TRACK</div>
+<div style="font-family:Inter,sans-serif;font-size:12.5px;color:#d6f0ee;margin-top:6px;line-height:1.45">Pick what you plan to say in each part. The brain predicts how they react, using their cited hypotheses. Directional, not a forecast.</div>
+</div>
+<div style="display:flex;gap:6px">
+<button onClick="{{useDraft}}" aria-pressed="{{draftT.pressed}}" style="flex:1;min-height:44px;border:1px solid {{draftT.edge}};background:{{draftT.bg}};color:#e8fbff;font:inherit;font-size:10px;letter-spacing:.12em;cursor:pointer">MY DRAFT</button>
+<button onClick="{{useBest}}" aria-pressed="{{bestT.pressed}}" style="flex:1.5;min-height:44px;border:1px solid {{bestT.edge}};background:{{bestT.bg}};color:#4be3a0;font:inherit;font-size:10px;letter-spacing:.12em;cursor:pointer">LET THE BRAIN BUILD IT</button>
+</div>
+<sc-for list="{{segs}}" as="s" hint-placeholder-count="5">
+<div style="display:flex;flex-direction:column;gap:5px;border-top:1px solid rgba(0,255,255,.1);padding-top:9px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.18em;color:#9cc4d4"><span style="color:#36dcff">{{s.n}}</span> {{s.k}}</span><span style="font-size:11px;font-weight:700;color:{{s.dcol}}">{{s.delta}} CONVICTION</span></div>
+<div style="display:flex;gap:4px" role="radiogroup" aria-label="{{s.k}} options">
+<sc-for list="{{s.opts}}" as="o" hint-placeholder-count="3">
+<button onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="flex:1;min-height:44px;padding:0 6px;border:1px solid {{o.edge}};background:{{o.bg}};color:{{o.color}};font:inherit;font-size:10px;letter-spacing:.04em;cursor:pointer">{{o.label}}</button>
+</sc-for>
+</div>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea;line-height:1.4">{{s.full}}</div>
+<sc-if value="{{s.dead}}" hint-placeholder-val="{{ false }}"><div style="font-size:10px;letter-spacing:.1em;color:#ff8a80">THEY HAVE STOPPED LISTENING BEFORE THIS</div></sc-if>
+</div>
+</sc-for>
+<div style="display:flex;gap:6px;margin-top:auto">
+<button onClick="{{run}}" style="flex:1;min-height:44px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">{{runLabel}}</button>
+<div style="display:flex;border:1px solid rgba(0,255,255,.22)" role="group" aria-label="Speed">
+<sc-for list="{{speeds}}" as="p" hint-placeholder-count="2">
+<button onClick="{{p.pick}}" aria-pressed="{{p.pressed}}" style="min-height:44px;min-width:46px;border:0;background:{{p.bg}};color:{{p.color}};font:inherit;font-size:10px;cursor:pointer">{{p.label}}</button>
+</sc-for>
+</div>
+</div>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:16px;width:340px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.88);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:14px;overflow:auto">
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">PREDICTION</div>
+<div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span style="font-size:40px;font-weight:600;color:{{pCol}}">{{pPct}}</span><span style="font-size:10px;letter-spacing:.14em;color:#9cc4d4">CHANCE OF A YES</span></div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;margin-top:2px">{{verdict}}</div>
+<div style="display:flex;gap:14px;margin-top:6px;color:#9cc4d4;font-size:10px;letter-spacing:.12em"><span>END TRUST <span style="color:#e8fbff">{{endTrust}}</span></span><span>END CONVICTION <span style="color:#e8fbff">{{endConv}}</span></span></div>
+</div>
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#ff8a80;margin-bottom:8px">OBJECTIONS YOU WILL TRIGGER</div>
+<sc-if value="{{noObj}}" hint-placeholder-val="{{ false }}"><div style="font-family:Inter,sans-serif;font-size:12px;color:#7ee8b0">None. Every segment lands.</div></sc-if>
+<div style="display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{objections}}" as="o" hint-placeholder-count="2">
+<div style="border-left:2px solid {{o.color}};padding:2px 0 2px 10px">
+<div style="font-size:9px;letter-spacing:.14em;color:{{o.color}}">{{o.seg}} · {{o.cite}}</div>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#e8fbff;margin-top:2px">{{o.says}}</div>
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#7ee8b0;margin-top:2px">Fix: {{o.fix}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{hasAsks}}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff;margin-bottom:8px">QUESTIONS THEY WILL ASK</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{asks}}" as="a" hint-placeholder-count="2">
+<div><div style="font-family:Inter,sans-serif;font-size:12px;color:#e8fbff">"{{a.q}}"</div><div style="font-family:Inter,sans-serif;font-size:12px;color:#9cc4d4;margin-top:2px">→ {{a.a}}</div></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{hasBring}}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff;margin-bottom:8px">BRING</div>
+<sc-for list="{{bring}}" as="b" hint-placeholder-count="2">
+<div style="font-family:Inter,sans-serif;font-size:12px;color:#e8fbff;line-height:1.6">☐ {{b.t}}</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="display:flex;gap:6px;margin-top:auto">
+<button onClick="{{copy}}" style="flex:1;min-height:44px;border:0;background:#36dcff;color:#02161c;font:inherit;font-size:10px;font-weight:700;letter-spacing:.14em;cursor:pointer">{{copyLabel}}</button>
+<a href="brain.html?live=1" style="min-height:44px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.3);color:#36dcff;text-decoration:none;font-size:10px;letter-spacing:.14em">SEE WHY</a>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+function gevRandC(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var CK_SEG = (window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.seg) || (window.__MP_LIVE.nodes ? [{"k": "OPEN", "opts": [{"id": "x0", "short": "Not enough evidence", "full": "Fewer than two cited hypotheses. Run Rebuild analysis first.", "d": [0, 0], "r": "a", "says": "No cited hypotheses to rehearse against yet.", "cite": "None"}]}] : null) || [{"k": "OPEN", "opts": [{"id": "o1", "short": "Company intro", "full": "Company intro and client logos", "d": [-2, -6], "r": "a", "says": "\"What does this do to my cost per load?\"", "cite": "FR-01 · CM-02", "fix": "Skip the intro. Open with her number."}, {"id": "o2", "short": "Cost of delay", "full": "Cost of delay: $41K a week on one lane", "d": [4, 12], "r": "g", "says": "\"Show me how you got $41K.\"", "cite": "HYP-07 · 77%", "ask": ["How did you get $41K a week?", "Dwell hours × loads × cost per hour, on one slide."], "bring": "The $/week math on one slide"}, {"id": "o3", "short": "Ask her goals", "full": "Ask about her cost goals for next quarter", "d": [6, 4], "r": "g", "says": "\"Cost per load down 6% by Q3.\"", "cite": "CM-02 · 0.86"}]}, {"k": "PROBLEM", "opts": [{"id": "p1", "short": "Network gaps", "full": "Visibility gaps across the whole network", "d": [-3, -8], "r": "r", "says": "\"Big-bang fixes are how you lose a quarter.\"", "cite": "RK-02 · 0.76", "fix": "Name one lane, not the network."}, {"id": "p2", "short": "Worst lane", "full": "The one lane with the worst dwell time", "d": [3, 10], "r": "g", "says": "\"That is lane 7. I know it.\"", "cite": "TH-01 · 0.88", "ask": ["Why that lane first?", "Highest dwell hours and a site lead who will run it."]}]}, {"k": "OFFER", "opts": [{"id": "f1", "short": "90-day rollout", "full": "90-day rollout across all 14 lanes", "d": [-4, -14], "r": "r", "says": "\"We pilot in one lane first.\"", "cite": "HYP-06 · 82%", "fix": "Cut it to a 30-day pilot in one lane."}, {"id": "f2", "short": "30-day pilot", "full": "30-day pilot in one lane, with a rollback plan", "d": [5, 14], "r": "g", "says": "\"What if cost per load does not move?\"", "cite": "HYP-06 · RK-02", "ask": ["What if cost per load does not move?", "Rollback in one day, and no fee if the number does not move."], "bring": "A one-page rollback plan"}]}, {"k": "PROOF", "opts": [{"id": "r1", "short": "Dashboard demo", "full": "Live dashboard demo", "d": [-2, -6], "r": "a", "says": "\"Who on a dock says this works?\"", "cite": "PR-03 · 0.84", "fix": "Swap the demo for a site lead quote."}, {"id": "r2", "short": "Site lead quote", "full": "Quote from a site lead at a similar 3PL", "d": [6, 10], "r": "g", "says": "\"Can I call that site lead?\"", "cite": "PR-03 · LD-01", "ask": ["Can I talk to that site lead?", "Yes. Set the call up before the meeting."], "bring": "A site lead who will take her call"}, {"id": "r3", "short": "Case study PDF", "full": "Case study PDF with charts", "d": [0, 2], "r": "a", "says": "\"Send it over.\" She will not read it.", "cite": "FR-01 · 0.72", "fix": "One number on one slide beats a PDF."}]}, {"k": "ASK", "opts": [{"id": "a1", "short": "Annual contract", "full": "Sign the annual contract today", "d": [-6, -10], "r": "r", "says": "\"Not before a pilot.\"", "cite": "CORE · RK-02", "fix": "Ask for the pilot, not the contract."}, {"id": "a2", "short": "Approve pilot", "full": "Approve the 30-day pilot, judged on cost per load", "d": [4, 12], "r": "g", "says": "\"Which lane, and who runs it on site?\"", "cite": "CORE · 0.90", "ask": ["Who runs it on site?", "Her site lead, with your team on the dock day one."]}, {"id": "a3", "short": "Dock visit", "full": "Walk lane 7 with her site lead next week", "d": [8, 8], "r": "g", "says": "\"I will be there at 5 a.m.\"", "cite": "TR-01 · LD-01", "bring": "Your team at the first truck, in person"}]}];
+var CK_DRAFT = (window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.draft) || (window.__MP_LIVE.nodes ? {"OPEN": "x0"} : null) || {"OPEN": "o1", "PROBLEM": "p1", "OFFER": "f1", "PROOF": "r1", "ASK": "a1"};
+var CK_G = [40, 80, 120, 160, 200], CK_END = 228, CK_T0 = 55, CK_C0 = 40;
+function ckX(z) { return 3 * Math.sin(z / 30); }
+function ckH(x, z) { var d = x - ckX(z); return 9 * (1 - Math.exp(-d * d / 260)) + 0.8 * Math.sin(0.33 * x) * Math.cos(0.19 * z) + 0.45 * Math.sin(0.8 * x + 0.37 * z) - 0.9; }
+function ckSm(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+function ckAlt(c) { return 0.7 + Math.max(0, c) / 100 * 7.5; }
+function ckPlan(choice) {
+ var opts = CK_SEG.map(function (s) { return s.opts.find(function (o) { return o.id === choice[s.k]; }) || s.opts[0]; });
+ var tr = CK_T0, cv = CK_C0, cum = [], lost = -1;
+ opts.forEach(function (o, i) { tr += o.d[0]; cv += o.d[1]; cum.push([tr, cv]); if (lost < 0 && cv <= 10) lost = i; });
+ var fc = Math.max(0, Math.min(100, cv)), p = lost >= 0 ? 0.04 : 0.06 + 0.77 / (1 + Math.exp(-(fc - 60) / 9));
+ return { opts: opts, cum: cum, lost: lost, trust: Math.max(0, Math.min(100, tr)), conv: lost >= 0 ? Math.max(0, cum[lost][1]) : fc, p: p };
+}
+function ckConvAt(plan, z) { var c = CK_C0; for (var i = 0; i < 5; i++) { if (plan.lost >= 0 && i > plan.lost) break; c += plan.opts[i].d[1] * ckSm((z - (CK_G[i] - 7)) / 14); } return c; }
+function ckTrustAt(plan, z) { var c = CK_T0; for (var i = 0; i < 5; i++) { if (plan.lost >= 0 && i > plan.lost) break; c += plan.opts[i].d[0] * ckSm((z - (CK_G[i] - 7)) / 14); } return c; }
+function ckY(plan, z) { var y = ckAlt(ckConvAt(plan, z)); if (plan.lost >= 0) { var g = CK_G[plan.lost]; y = y * (1 - ckSm((z - g) / 22)) + (ckH(ckX(z), z) - 0.2) * ckSm((z - g) / 22); } return y; }
+function ckEndZ(plan) { return plan.lost >= 0 ? CK_G[plan.lost] + 22 : CK_END; }
+var CK_RC = { g: '#4be3a0', a: '#ffb300', r: '#ff453a' };
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { choice: Object.assign({}, CK_DRAFT), running: false, speed: 1, outcome: null, copied: false, focus: -1 };
+this.s = 0; this.ov = 1; this.sub = null; this.passed = {};
+this.v = { lx: 0, ly: 0, tlx: 0, tly: 0, drag: null, hx: 0, hy: 0 };
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, r.height]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); try { self.cv.setPointerCapture(e.pointerId); } catch (x) {} self.v.drag = { x: p[0], y: p[1], lx: self.v.tlx, ly: self.v.tly }; };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e), v = self.v; if (v.drag) { v.tlx = Math.max(-1.2, Math.min(1.2, v.drag.lx + (p[0] - v.drag.x) * 0.004)); v.tly = Math.max(-0.4, Math.min(0.4, v.drag.ly - (p[1] - v.drag.y) * 0.003)); } else { v.hx = (p[0] / p[2] - 0.5) * 2; v.hy = (p[1] / p[3] - 0.5) * 2; } };
+this.onUp = function () { self.v.drag = null; self.v.tlx = 0; self.v.tly = 0; };
+this.onLeave = function () { self.v.hx = 0; self.v.hy = 0; };
+var R = gevRandC(5); this.stars = []; for (var i = 0; i < 260; i++) this.stars.push([R() * 6.283, R() * 0.5, R()]);
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="cockpit"]');
+this.last = performance.now();
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+replan(choice) { this.s = 0; this.passed = {}; this.sub = null; this.setState({ choice: choice, running: false, outcome: null, copied: false }); }
+frame(t) {
+var cv = this.cv; if (!cv) return;
+var dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
+var W = cv.clientWidth, Hh = cv.clientHeight; if (!W || !Hh) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1);
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+var st = this.state, v = this.v, self = this, plan = ckPlan(st.choice), endZ = ckEndZ(plan);
+if (st.running && !st.outcome) this.s = Math.min(1, this.s + dt * st.speed / 16);
+var z = this.s * endZ;
+// events
+for (var gi = 0; gi < 5; gi++) { if (plan.lost >= 0 && gi > plan.lost) break; if (z >= CK_G[gi] && !this.passed[gi]) { this.passed[gi] = 1; this.sub = { i: gi, t: t }; } }
+if (this.s >= 1 && !st.outcome) { var oc = plan.lost >= 0 ? 'no' : (plan.conv >= 75 ? 'yes' : (plan.conv >= 35 ? 'maybe' : 'no')); this.setState({ outcome: oc, running: false }); }
+var ovT = (!st.running && this.s === 0) ? 1 : 0; this.ov += (ovT - this.ov) * 0.05;
+var ov = this.ov;
+// camera
+var px = ckX(z), py = ckY(plan, z), dx = ckX(z + 2) - ckX(z - 2), hd = Math.atan2(dx, 4) * (1 - ov), dd2 = ckX(z + 6) - 2 * ckX(z) + ckX(z - 6), roll = Math.max(-0.4, Math.min(0.4, -dd2 * 0.9)) * (1 - ov);
+var dy = ckY(plan, z + 3) - ckY(plan, z - 3), climb = Math.atan2(dy, 6) * (1 - ov);
+v.lx += (v.tlx + v.hx * 0.2 - v.lx) * 0.08; v.ly += (v.tly - v.hy * 0.08 - v.ly) * 0.08;
+var ex = 1 + 1.6 * ov, endZ0 = ckEndZ(plan), zm = endZ0 * 0.42, xm = ckX(zm), oxp = xm + 78, oyp = 44, ozp = zm - 80;
+var x = px + (oxp - px) * ov, y = py * ex + (oyp - py * ex) * ov, zc = z + (ozp - z) * ov;
+var oyaw = Math.atan2(xm - oxp, zm - ozp), opit = Math.atan2(4 * ex - oyp, Math.sqrt((xm - oxp) * (xm - oxp) + (zm - ozp) * (zm - ozp)));
+var yaw = hd + (oyaw - hd) * ov + v.lx, pit = (-0.04 + climb * 0.6) * (1 - ov) + opit * ov + v.ly, cyw = Math.cos(yaw), syw = Math.sin(yaw), cpt = Math.cos(pit), spt = Math.sin(pit), cr = Math.cos(roll), sr = Math.sin(roll);
+var LP = 404, RP = 372, CX = LP + (W - LP - RP) / 2, CY = Hh * 0.45, F = Hh * 0.95 * (1 - 0.5 * ov);
+var P = [0, 0, 0];
+var cam = function (wx, wy, wz) { var ddx = wx - x, ddy = wy * ex - y, ddz = wz - zc; var x1 = ddx * cyw - ddz * syw, z1 = ddx * syw + ddz * cyw; var y2 = ddy * cpt - z1 * spt, z2 = ddy * spt + z1 * cpt; var x3 = x1 * cr - y2 * sr, y3 = x1 * sr + y2 * cr; P[0] = CX + x3 / z2 * F; P[1] = CY - y3 / z2 * F; P[2] = z2; return z2 > 0.4; };
+var ctx = cv.getContext('2d');
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.setLineDash([]);
+var sky = ctx.createLinearGradient(0, 0, 0, Hh); sky.addColorStop(0, '#01060b'); sky.addColorStop(0.45, '#062230'); sky.addColorStop(0.6, '#04131b'); sky.addColorStop(1, '#010407'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Hh);
+cam(x + Math.sin(yaw) * 4000, 0, zc + Math.cos(yaw) * 4000); var hzY = P[1];
+var hg = ctx.createLinearGradient(0, hzY - 60, 0, hzY + 40); hg.addColorStop(0, 'rgba(54,220,255,0)'); hg.addColorStop(0.7, 'rgba(54,220,255,0.14)'); hg.addColorStop(1, 'rgba(54,220,255,0)'); ctx.fillStyle = hg; ctx.fillRect(0, hzY - 60, W, 100);
+ctx.fillStyle = '#cfefff'; for (var si = 0; si < this.stars.length; si++) { var sv = this.stars[si], sxp = ((sv[0] - yaw) % 6.283 + 6.283) % 6.283; if (sxp > 3.1) continue; ctx.globalAlpha = 0.25 + sv[2] * 0.5; ctx.fillRect(sxp / 3.1 * W * 1.6 - W * 0.3, hzY - 40 - sv[1] * Hh * 0.8, 1.2, 1.2); }
+// terrain (hidden-line rows)
+var z0 = Math.floor((zc + ov * 70) / 3) * 3, xc = Math.round((x - ov * 70) / 3) * 3, ROWS = 50 + Math.round(ov * 30), COLS = 24, prev = null;
+for (var r = ROWS; r >= 1; r--) {
+ var zz = z0 + r * 3, pts = [], fade = Math.pow(1 - r / (ROWS + 2), 1.3);
+ for (var c = -COLS; c <= COLS; c++) { var wx = xc + c * 3; pts.push(cam(wx, ckH(wx, zz), zz) ? [P[0], P[1]] : null); }
+ if (prev) { ctx.strokeStyle = '#36dcff'; ctx.globalAlpha = 0.26 * fade; ctx.beginPath(); for (var c1 = 0; c1 < pts.length; c1++) if (pts[c1] && prev[c1]) { ctx.moveTo(prev[c1][0], prev[c1][1]); ctx.lineTo(pts[c1][0], pts[c1][1]); } ctx.stroke(); }
+ var first = -1, last = -1; for (var c3 = 0; c3 < pts.length; c3++) if (pts[c3]) { if (first < 0) first = c3; last = c3; }
+ if (first >= 0) { ctx.globalAlpha = 1 - ov; ctx.fillStyle = r > 34 ? '#020b11' : '#03111a'; ctx.beginPath(); ctx.moveTo(pts[first][0], Hh + 10); for (var c4 = first; c4 <= last; c4++) if (pts[c4]) ctx.lineTo(pts[c4][0], pts[c4][1]); ctx.lineTo(pts[last][0], Hh + 10); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#36dcff'; ctx.globalAlpha = 0.6 * fade * (1 - 0.6 * ov); ctx.beginPath(); var s1 = false; for (var c5 = first; c5 <= last; c5++) { if (!pts[c5]) { s1 = false; continue; } if (!s1) { ctx.moveTo(pts[c5][0], pts[c5][1]); s1 = true; } else ctx.lineTo(pts[c5][0], pts[c5][1]); } ctx.stroke(); }
+ prev = pts;
+}
+// decision floor (conviction 20) and yes altitude (75): transverse lines ahead
+var levels = [[20, '#ff453a', 'NO ZONE · CONVICTION < 20'], [75, '#4be3a0', 'YES ALTITUDE · CONVICTION 75']];
+levels.forEach(function (lv) { var ly = ckAlt(lv[0]); ctx.strokeStyle = lv[1]; ctx.setLineDash([4, 6]); ctx.lineWidth = 1; var lab = null; for (var k = 1; k <= (ov > 0.5 ? 20 : 10); k++) { var lz = (ov > 0.5 ? 0 : Math.ceil(zc / 12) * 12) + k * 12, lx0 = ckX(lz); if (!cam(lx0 - 5, ly, lz)) continue; var ax = P[0], ay = P[1]; cam(lx0 + 5, ly, lz); ctx.globalAlpha = ov > 0.5 ? 0.45 : 0.5 * (1 - k / 11); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(P[0], P[1]); ctx.stroke(); if (k === 2) lab = [ax, ay]; } ctx.setLineDash([]); if (lab) { ctx.globalAlpha = 0.85; ctx.font = '700 9px "JetBrains Mono", monospace'; ctx.fillStyle = lv[1]; try { ctx.letterSpacing = '1.4px'; } catch (x1) {} ctx.textAlign = 'right'; ctx.fillText(lv[2], Math.max(LP + 200, lab[0] - 8), lab[1] + 3); ctx.textAlign = 'left'; try { ctx.letterSpacing = '0px'; } catch (x2) {} } });
+// predicted flight path ribbon, coloured by her reaction per segment
+ctx.lineWidth = 3; ctx.lineCap = 'round';
+var segCol = function (zz) { var col = '#36dcff'; for (var i = 0; i < 5; i++) if (zz >= CK_G[i] && !(plan.lost >= 0 && i > plan.lost)) col = CK_RC[plan.opts[i].r]; if (plan.lost >= 0 && zz > CK_G[plan.lost]) col = '#ff453a'; return col; };
+var prevP = null, prevC = null;
+for (var rz = Math.max(0, ov > 0.5 ? 0 : zc + 1); rz <= endZ; rz += 1.5) { var ok = cam(ckX(rz), ckY(plan, rz), rz); var col = segCol(rz); if (ok && prevP) { ctx.strokeStyle = col; ctx.globalAlpha = rz < z ? 0.25 : 0.9; ctx.beginPath(); ctx.moveTo(prevP[0], prevP[1]); ctx.lineTo(P[0], P[1]); ctx.stroke(); } prevP = ok ? [P[0], P[1]] : null; }
+// drop lines from path to ground every 8 units (altitude reads as conviction)
+ctx.lineWidth = 1; for (var dz = ov > 0.5 ? 0 : Math.ceil(zc / 8) * 8; dz <= endZ; dz += 8) { var dxp = ckX(dz), dyp = ckY(plan, dz); if (!cam(dxp, dyp, dz)) continue; var ax2 = P[0], ay2 = P[1]; if (!cam(dxp, ckH(dxp, dz), dz)) continue; ctx.strokeStyle = segCol(dz); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.moveTo(ax2, ay2); ctx.lineTo(P[0], P[1]); ctx.stroke(); }
+ctx.lineCap = 'butt';
+// gates = your talk track
+for (var g = 4; g >= 0; g--) {
+ var gz = CK_G[g]; if (ov < 0.5 && (gz < z + 1 || gz - z > 190)) continue; if (plan.lost >= 0 && g > plan.lost) continue;
+ var o = plan.opts[g], gc = CK_RC[o.r], gx = ckX(gz), gy = ckY(plan, gz), C = [[-2.2, -1.4], [2.2, -1.4], [2.2, 1.4], [-2.2, 1.4]], pts2 = [], okg = true;
+ C.forEach(function (cc) { if (!cam(gx + cc[0], gy + cc[1], gz)) okg = false; pts2.push([P[0], P[1]]); }); if (!okg) continue;
+ var foc = st.focus === g, fade2 = ov > 0.5 ? 1 : Math.min(1, (190 - (gz - z)) / 50), nextG = -1; for (var q = 0; q < 5; q++) if (nextG < 0 && CK_G[q] > z) nextG = q;
+ ctx.globalAlpha = fade2; ctx.strokeStyle = gc; ctx.lineWidth = foc ? 3 : 2; ctx.shadowColor = gc; ctx.shadowBlur = foc ? 18 : 10; ctx.beginPath(); pts2.forEach(function (p, k) { if (k === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }); ctx.closePath(); ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = fade2 * 0.1; ctx.fillStyle = gc; ctx.fill(); ctx.lineWidth = 1;
+ var gw = pts2[1][0] - pts2[0][0], fs = Math.max(9, Math.min(13, gw / 10));
+ if (ov < 0.5 && g !== nextG && !foc) continue; ctx.globalAlpha = fade2; ctx.fillStyle = gc; ctx.textAlign = 'center'; ctx.font = '700 ' + fs + 'px "JetBrains Mono", monospace'; try { ctx.letterSpacing = '1.2px'; } catch (x3) {} ctx.fillText('0' + (g + 1) + ' ' + CK_SEG[g].k + ' · ' + o.short.toUpperCase(), (pts2[2][0] + pts2[3][0]) / 2, pts2[3][1] - 8); try { ctx.letterSpacing = '0px'; } catch (x4) {} ctx.textAlign = 'left';
+ if (o.r === 'r') { var plx = gx + 3.4; if (cam(plx, ckH(plx, gz), gz)) { var b0 = [P[0], P[1]]; cam(plx, gy + 3.5, gz); var grd = ctx.createLinearGradient(b0[0], b0[1], P[0], P[1]); grd.addColorStop(0, 'rgba(255,69,58,0.9)'); grd.addColorStop(1, 'rgba(255,69,58,0)'); ctx.globalAlpha = fade2; ctx.strokeStyle = grd; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(P[0], P[1]); ctx.stroke(); ctx.lineWidth = 1; ctx.fillStyle = '#ff453a'; ctx.font = '700 10px "JetBrains Mono", monospace'; ctx.fillText('OBJECTION · ' + o.cite.split(' · ')[0], P[0] + 8, P[1] + 12); } }
+}
+// decision gate
+if (plan.lost < 0 && (ov > 0.5 || CK_END - z < 190)) { var tx = ckX(CK_END), ty = ckY(plan, CK_END), okt = true; ctx.strokeStyle = plan.conv >= 75 ? '#4be3a0' : '#ffb300'; ctx.lineWidth = 2; ctx.beginPath(); for (var a = 0; a <= 48; a++) { var an = a / 48 * 6.283; if (!cam(tx + Math.cos(an) * 3, ty + Math.sin(an) * 3, CK_END)) okt = false; if (a === 0) ctx.moveTo(P[0], P[1]); else ctx.lineTo(P[0], P[1]); } if (okt) { ctx.globalAlpha = 0.9; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0; cam(tx, ty + 3.8, CK_END); ctx.fillStyle = ctx.strokeStyle; ctx.font = '700 11px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('DECISION', P[0], P[1]); ctx.textAlign = 'left'; } ctx.lineWidth = 1; }
+// ===== HUD =====
+var ink = 'rgba(0,255,255,0.66)', hot = 'rgba(240,252,250,0.95)', dim = 'rgba(178,214,212,0.62)';
+var font = function (sz, w) { return (w || 500) + ' ' + sz + 'px "JetBrains Mono", ui-monospace, monospace'; };
+var txt = function (s, x0, y0, sz, c, al, w, ls) { ctx.font = font(sz, w); ctx.textAlign = al || 'left'; ctx.fillStyle = c; try { ctx.letterSpacing = (ls == null ? 1.6 : ls) + 'px'; } catch (x5) {} ctx.shadowColor = c; ctx.shadowBlur = 5; ctx.fillText(s, x0, y0); ctx.shadowBlur = 0; try { ctx.letterSpacing = '0px'; } catch (x6) {} ctx.textAlign = 'left'; };
+ctx.globalAlpha = 1;
+var curSeg = -1; for (var i2 = 0; i2 < 5; i2++) if (z >= CK_G[i2] - 20) curSeg = i2;
+var cNow = ckConvAt(plan, z), tNow = ckTrustAt(plan, z);
+var hudA = 1 - ov * 0.75;
+// reticle
+var RR = Math.min(Hh * 0.25, (W - LP - RP) * 0.3);
+ctx.globalAlpha = 0.5 * hudA; ctx.strokeStyle = ink; ctx.beginPath(); ctx.arc(CX, CY, RR, 0, 6.283); ctx.stroke();
+ctx.beginPath(); for (var tk = 0; tk < 72; tk++) { var ta = tk / 72 * 6.283, l = tk % 6 === 0 ? 9 : 4; ctx.moveTo(CX + Math.cos(ta) * RR, CY + Math.sin(ta) * RR); ctx.lineTo(CX + Math.cos(ta) * (RR - l), CY + Math.sin(ta) * (RR - l)); } ctx.stroke();
+ctx.save(); ctx.translate(CX, CY); ctx.rotate(-roll); ctx.globalAlpha = 0.7 * hudA; var hy0 = pit * 57.3 * RR / 32; ctx.beginPath(); ctx.moveTo(-RR * 0.95, hy0); ctx.lineTo(-RR * 0.14, hy0); ctx.moveTo(RR * 0.14, hy0); ctx.lineTo(RR * 0.95, hy0); for (var k2 = -2; k2 <= 2; k2++) { if (!k2) continue; var yy = hy0 - k2 * RR / 3.4; ctx.moveTo(-RR * 0.36, yy); ctx.lineTo(-RR * 0.16, yy); ctx.moveTo(RR * 0.16, yy); ctx.lineTo(RR * 0.36, yy); } ctx.stroke(); ctx.restore();
+// flight path marker
+if (cam(ckX(z + 26), ckY(plan, z + 26), z + 26)) { var fcol = segCol(z + 26); ctx.globalAlpha = hudA; ctx.strokeStyle = fcol; ctx.lineWidth = 2; ctx.shadowColor = fcol; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(P[0], P[1], 8, 0, 6.283); ctx.moveTo(P[0] - 22, P[1]); ctx.lineTo(P[0] - 8, P[1]); ctx.moveTo(P[0] + 8, P[1]); ctx.lineTo(P[0] + 22, P[1]); ctx.moveTo(P[0], P[1] - 8); ctx.lineTo(P[0], P[1] - 16); ctx.stroke(); ctx.shadowBlur = 0; ctx.lineWidth = 1; }
+// callsign
+txt('REHEARSAL 0412', LP + 16, 96, 22, hot, 'left', 600, 2);
+txt((window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.subjectLine) || 'SUBJECT', LP + 16, 116, 10, dim);
+txt(ov > 0.5 ? 'FLIGHT PLAN · PREDICTED FROM ' + (window.__MP_LIVE.rehearsal ? window.__MP_LIVE.rehearsal.hypotheses : 11) + ' CITED HYPOTHESES' : (curSeg >= 0 ? 'SEGMENT 0' + (curSeg + 1) + ' / 05 · ' + CK_SEG[curSeg].k : 'TAKEOFF'), LP + 16, 134, 10, ink);
+txt(st.speed + '× ' + (st.outcome ? 'DONE' : (st.running ? 'LIVE' : (this.s > 0 ? 'PAUSED' : 'PLAN'))), W - RP - 70, 96, 18, '#36dcff', 'right', 600, 2);
+// conviction altimeter tape
+var TX = W - RP - 54, TY0 = 160, TY1 = Hh - 190, tyOf = function (c) { return TY1 - (TY1 - TY0) * c / 100; };
+ctx.globalAlpha = 0.85; ctx.fillStyle = 'rgba(2,10,14,0.7)'; ctx.fillRect(TX - 2, TY0, 26, TY1 - TY0);
+ctx.fillStyle = 'rgba(75,227,160,0.22)'; ctx.fillRect(TX - 2, TY0, 26, tyOf(75) - TY0); ctx.fillStyle = 'rgba(255,69,58,0.22)'; ctx.fillRect(TX - 2, tyOf(20), 26, TY1 - tyOf(20));
+ctx.strokeStyle = ink; ctx.globalAlpha = 0.6; ctx.strokeRect(TX - 2, TY0, 26, TY1 - TY0); ctx.beginPath(); for (var c6 = 0; c6 <= 100; c6 += 10) { ctx.moveTo(TX - 2, tyOf(c6)); ctx.lineTo(TX + (c6 % 50 === 0 ? 10 : 5), tyOf(c6)); } ctx.stroke();
+txt('CONVICTION', TX + 11, TY0 - 10, 9, dim, 'center');
+txt('YES', TX + 32, tyOf(88) + 3, 9, '#4be3a0', 'left'); txt('NO', TX + 32, tyOf(10) + 3, 9, '#ff453a', 'left');
+var fcv = plan.conv; ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffb300'; ctx.beginPath(); ctx.moveTo(TX - 4, tyOf(fcv)); ctx.lineTo(TX - 12, tyOf(fcv) - 5); ctx.lineTo(TX - 12, tyOf(fcv) + 5); ctx.fill(); txt('END ' + Math.round(fcv), TX - 16, tyOf(fcv) + 3, 9, '#ffb300', 'right');
+var cy0 = tyOf(Math.max(0, Math.min(100, cNow))); ctx.fillStyle = '#020407'; ctx.strokeStyle = hot; ctx.globalAlpha = 1; ctx.fillRect(TX - 10, cy0 - 12, 44, 24); ctx.strokeRect(TX - 10, cy0 - 12, 44, 24); txt(String(Math.round(Math.max(0, cNow))), TX + 12, cy0 + 5, 13, hot, 'center', 600, 0);
+// subtitle: what she will likely say at the gate just passed
+if (this.sub && t - this.sub.t < 3200 / st.speed) { var so = plan.opts[this.sub.i], sc = CK_RC[so.r], sa = Math.min(1, (3200 / st.speed - (t - this.sub.t)) / 500); var bw = Math.min(560, W - LP - RP - 60), bx = CX - bw / 2, byy = Hh - 238; ctx.globalAlpha = 0.9 * sa; ctx.fillStyle = 'rgba(2,6,9,0.88)'; ctx.fillRect(bx, byy, bw, 70); ctx.strokeStyle = sc; ctx.lineWidth = 1.5; ctx.strokeRect(bx, byy, bw, 70); ctx.globalAlpha = sa; txt('0' + (this.sub.i + 1) + ' ' + CK_SEG[this.sub.i].k + ' · ' + so.short.toUpperCase() + '  ' + (so.d[1] >= 0 ? '+' : '') + so.d[1], bx + 14, byy + 20, 10, sc, 'left', 700); ctx.font = '500 14px Inter, system-ui, sans-serif'; ctx.fillStyle = hot; ctx.fillText('Likely reply: ' + so.says, bx + 14, byy + 42); txt('FROM ' + so.cite, bx + 14, byy + 60, 9, dim); ctx.lineWidth = 1; }
+// readouts
+var rby = Hh - 118; ctx.globalAlpha = 1;
+txt('TRUST', CX - 140, rby - 22, 10, dim, 'center'); txt(String(Math.round(Math.max(0, tNow))), CX - 140, rby + 6, 28, hot, 'center', 500, 1);
+var pNow = plan.p; txt('P(YES) IF YOU RUN THIS', CX, rby - 22, 10, dim, 'center'); txt(Math.round(pNow * 100) + '%', CX, rby + 8, 34, pNow >= 0.6 ? '#4be3a0' : (pNow >= 0.3 ? '#ffb300' : '#ff453a'), 'center', 600, 1);
+txt('CONVICTION', CX + 140, rby - 22, 10, dim, 'center'); txt(String(Math.round(Math.max(0, cNow))), CX + 140, rby + 6, 28, cNow < 20 ? '#ff453a' : hot, 'center', 500, 1);
+// segment timeline
+var tl0 = CX - 230, tl1 = CX + 230, tly = Hh - 62; for (var sgi = 0; sgi < 5; sgi++) { var a0 = tl0 + (tl1 - tl0) * (sgi / 5), a1 = tl0 + (tl1 - tl0) * ((sgi + 1) / 5) - 4, so2 = plan.opts[sgi], dead = plan.lost >= 0 && sgi > plan.lost; ctx.globalAlpha = dead ? 0.2 : 0.85; ctx.fillStyle = CK_RC[so2.r]; ctx.fillRect(a0, tly - 3, a1 - a0, 6); txt(CK_SEG[sgi].k, (a0 + a1) / 2, tly + 18, 9, dead ? 'rgba(178,214,212,0.3)' : dim, 'center'); }
+var cur = tl0 + (tl1 - tl0) * Math.min(1, z / CK_END); ctx.globalAlpha = 1; ctx.fillStyle = hot; ctx.beginPath(); ctx.moveTo(cur, tly - 6); ctx.lineTo(cur - 5, tly - 13); ctx.lineTo(cur + 5, tly - 13); ctx.fill();
+// outcome
+if (st.outcome) { var oc2 = st.outcome, col2 = oc2 === 'yes' ? '#4be3a0' : (oc2 === 'maybe' ? '#ffb300' : '#ff453a'); var ow = Math.min(480, W - LP - RP - 40); ctx.globalAlpha = 0.9; ctx.fillStyle = '#020407'; ctx.fillRect(CX - ow / 2, CY - 70, ow, 140); ctx.globalAlpha = 1; ctx.strokeStyle = col2; ctx.lineWidth = 2; ctx.strokeRect(CX - ow / 2, CY - 70, ow, 140); ctx.lineWidth = 1;
+ txt(oc2 === 'yes' ? 'PREDICTED: THEY SAY YES' : (oc2 === 'maybe' ? 'PREDICTED: NO DECISION YET' : 'PREDICTED: THEY SAY NO'), CX, CY - 36, 11, col2, 'center', 700, 2);
+ txt(Math.round(plan.p * 100) + '%', CX, CY + 6, 36, col2, 'center', 600, 1);
+ txt(plan.lost >= 0 ? 'Lost them at ' + CK_SEG[plan.lost].k + ': ' + plan.opts[plan.lost].short + '.' : (oc2 === 'yes' ? 'Every segment lands. Run this one.' : 'Fix the amber and red segments on the left.'), CX, CY + 36, 11, hot, 'center', 500, 0.5);
+ txt(oc2 === 'yes' ? 'Copy the brief on the right.' : 'Or press LET THE BRAIN BUILD IT.', CX, CY + 54, 10, dim, 'center'); }
+// overview hint
+if (ov > 0.5 && !st.outcome) txt('PREDICTED FLIGHT · GREEN LANDS · AMBER COSTS YOU · RED IS AN OBJECTION', CX, Hh - 248, 9, 'rgba(178,214,212,0.75)', 'center');
+}
+renderVals() {
+var self = this, st = this.state, plan = ckPlan(st.choice);
+var best = {}; CK_SEG.forEach(function (s) { var b = s.opts.slice().sort(function (a, c) { return c.d[1] - a.d[1]; })[0]; best[s.k] = b.id; });
+var isBest = CK_SEG.every(function (s) { return st.choice[s.k] === best[s.k]; }), isDraft = CK_SEG.every(function (s) { return st.choice[s.k] === CK_DRAFT[s.k]; });
+var objections = [], asks = [], bring = [];
+plan.opts.forEach(function (o, i) { if (plan.lost >= 0 && i > plan.lost) return; if (o.r !== 'g') objections.push({ seg: CK_SEG[i].k, cite: o.cite, says: o.says, fix: o.fix || '', color: CK_RC[o.r] }); if (o.ask) asks.push({ q: o.ask[0], a: o.ask[1] }); if (o.bring) bring.push({ t: o.bring }); });
+var pPct = Math.round(plan.p * 100);
+var brief = 'Meeting brief · ' + ((window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.briefName) || 'Subject') + '\n' + plan.opts.map(function (o, i) { return (i + 1) + '. ' + CK_SEG[i].k + ': ' + o.full; }).join('\n') + '\nPredicted yes: ' + pPct + '%' + (asks.length ? '\nShe will ask: ' + asks.map(function (a) { return a.q + ' → ' + a.a; }).join(' | ') : '') + (bring.length ? '\nBring: ' + bring.map(function (b) { return b.t; }).join('; ') : '');
+return {
+setCanvas: this.setCanvas, onDown: this.onDown, onMove: this.onMove, onUp: this.onUp, onLeave: this.onLeave,
+segs: CK_SEG.map(function (s, i) { var sel = st.choice[s.k], so = s.opts.find(function (o) { return o.id === sel; }); var dead = plan.lost >= 0 && i > plan.lost;
+ return { n: '0' + (i + 1), k: s.k, full: so.full, delta: (so.d[1] >= 0 ? '+' : '') + so.d[1], dcol: CK_RC[so.r], dead: dead, alive: !dead, focus: function () { self.setState({ focus: i }); },
+  opts: s.opts.map(function (o) { var on = o.id === sel; return { label: o.short, pressed: on ? 'true' : 'false', bg: on ? (o.r === 'g' ? 'rgba(75,227,160,.16)' : (o.r === 'a' ? 'rgba(255,179,0,.14)' : 'rgba(255,69,58,.14)')) : 'transparent', edge: on ? CK_RC[o.r] : 'rgba(0,255,255,.2)', color: on ? '#e8fbff' : '#9cc4d4', pick: function () { var c = Object.assign({}, st.choice); c[s.k] = o.id; self.replan(c); self.setState({ focus: i }); } }; }) }; }),
+draftT: { bg: isDraft ? 'rgba(255,179,0,.14)' : 'transparent', edge: isDraft ? '#ffb300' : 'rgba(0,255,255,.22)', pressed: isDraft ? 'true' : 'false' },
+bestT: { bg: isBest ? 'rgba(75,227,160,.16)' : 'transparent', edge: isBest ? '#4be3a0' : 'rgba(0,255,255,.22)', pressed: isBest ? 'true' : 'false' },
+useDraft: function () { self.replan(Object.assign({}, CK_DRAFT)); },
+useBest: function () { self.replan(best); },
+runLabel: st.outcome ? 'FLY AGAIN' : (st.running ? 'PAUSE' : (this.s > 0 ? 'RESUME' : 'RUN REHEARSAL')),
+run: function () { if (st.outcome) { self.s = 0; self.passed = {}; self.sub = null; self.setState({ running: true, outcome: null }); } else self.setState({ running: !st.running }); },
+speeds: [1, 2].map(function (s) { var on = st.speed === s; return { label: s + '×', pressed: on ? 'true' : 'false', bg: on ? '#36dcff' : 'transparent', color: on ? '#02161c' : '#9cc4d4', pick: function () { self.setState({ speed: s }); } }; }),
+pPct: pPct + '%', pCol: plan.p >= 0.6 ? '#4be3a0' : (plan.p >= 0.3 ? '#ffb300' : '#ff453a'),
+verdict: plan.lost >= 0 ? 'They stop listening at ' + CK_SEG[plan.lost].k + '.' : (plan.conv >= 75 ? 'Likely yes. Every segment lands.' : (plan.conv >= 35 ? 'Coin flip. Expect a follow-up, not a decision.' : 'Likely no.')),
+endTrust: Math.round(plan.trust), endConv: Math.round(plan.conv),
+objections: objections, hasObj: objections.length > 0, noObj: objections.length === 0,
+asks: asks, hasAsks: asks.length > 0,
+bring: bring, hasBring: bring.length > 0,
+copyLabel: st.copied ? 'COPIED' : 'COPY MEETING BRIEF',
+copy: function () { try { navigator.clipboard.writeText(brief).then(function () { self.setState({ copied: true }); }, function () { self.setState({ copied: true }); }); } catch (e) { self.setState({ copied: true }); } }
+};
+}
+}
+
+</script>
+</body>
+</html>

@@ -7,6 +7,9 @@
 import type { Mindprint } from "./types";
 import { buildIntelligenceScene, type SceneRecord } from "./intelligence-view";
 import { zonesFor, zonePoint, zone } from "./brain-zones";
+import { factsOnlyMindprint } from "./facts-only";
+import { personDataBrokerUrl } from "./identity-resolution";
+
 
 export type GevNode = {
   id: string; code: string; g: "cortex" | "limbic" | "memory" | "autopilot" | "senses";
@@ -86,5 +89,78 @@ export function godsEyeBrain(mp: Mindprint, now = new Date()): GevLive {
     sources: perSource.size, outcomes: (mp.predictionOutcomes ?? []).length,
     minYear: Math.min(year - 1, scene.minYear ?? year - 12),
     footer: "PUBLIC PROFESSIONAL SIGNALS ONLY · REGIONS ARE A MAP, NOT MEASURED BRAIN ACTIVITY",
+  };
+}
+
+// ---------------------------------------------------------------- Identity lock
+
+export type GevLock = { subjectLine: string; res: [string, string, number][]; found: number; cut: number; blocked: number; lock: string };
+/** Real counts for the identity-lock screen: saved captures, the pages the
+ * identity check dropped as namesakes, broker pages blocked, and what locked. */
+export function godsEyeLock(mp: Mindprint): GevLock {
+  const all = mp.sources ?? [];
+  const kept = factsOnlyMindprint(mp).sources ?? [];
+  const blocked = all.filter((s) => s.url && personDataBrokerUrl(s.url)).length;
+  const cut = Math.max(0, all.length - kept.length - blocked);
+  const ok = (v?: string) => !!v && !/not provided|unknown/i.test(v);
+  const nodes = buildIntelligenceScene(mp, []).records.length;
+  const subjectLine = [mp.subject.name, mp.subject.role, mp.subject.company].filter(ok).join(" · ").toUpperCase();
+  return {
+    subjectLine, found: all.length, cut, blocked,
+    lock: all.length ? (kept.length / all.length).toFixed(3) : "0.000",
+    res: [
+      ["Saved captures", String(all.length), 1],
+      ["Employer", ok(mp.subject.company) ? mp.subject.company + " ✓" : "Not confirmed", 4],
+      ["Title", ok(mp.subject.role) ? mp.subject.role + " ✓" : "Not confirmed", 4],
+      ["Namesakes / unbound", cut + " cut", 3],
+      ["Broker pages", blocked + " blocked", 3],
+      ["Synapses wired", String(nodes), 6],
+    ],
+  };
+}
+
+// ---------------------------------------------------------------- Rehearsal
+const hostOf = (u: string) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return "saved record"; } };
+type CkOpt = { id: string; short: string; full: string; d: [number, number]; r: "g" | "a" | "r"; says: string; cite: string; fix?: string; ask?: [string, string]; bring?: string };
+export type GevRehearsal = { seg: { k: string; opts: CkOpt[] }[]; draft: Record<string, string>; subjectLine: string; briefName: string; hypotheses: number };
+const SEGMENTS: [string, RegExp][] = [
+  ["OPEN", /communic|language|attention|style/i],
+  ["PROBLEM", /priorit|motiv|drive|pressure|goal|value/i],
+  ["OFFER", /decision|strateg|change|planning/i],
+  ["PROOF", /proof|evidence|learning|execution|data/i],
+  ["ASK", /trust|relationship|risk|buying|leader/i],
+];
+/** Talk-track options built only from cited hypotheses. Each segment offers the
+ * cited approach (green, lift scaled by the hypothesis' probability) or a
+ * generic version with no cited support (amber). Directional, not a forecast. */
+export function godsEyeRehearsal(mp: Mindprint): GevRehearsal | null {
+  const inf = factsOnlyMindprint(mp).dossier?.inferences ?? [];
+  if (inf.length < 2) return null;
+  // Category matches first, then any unused hypothesis fills an empty segment.
+  const used = new Set<number>();
+  const take = (j: number) => { used.add(j); return { f: inf[j], n: j + 1 }; };
+  const first = SEGMENTS.map(([, re]) => { const j = inf.findIndex((f, k) => !used.has(k) && re.test(f.category)); return j >= 0 ? take(j) : undefined; });
+  const hits = first.map((h) => h ?? (() => { const j = inf.findIndex((_, k) => !used.has(k)); return j >= 0 ? take(j) : undefined; })());
+  const seg = SEGMENTS.map(([k], si) => {
+    const hit = hits[si];
+    const gen: CkOpt = { id: k[0].toLowerCase() + "0", short: "Generic version", full: "Standard " + k.toLowerCase() + " with no cited angle", d: [-1, -3], r: "a", says: "No cited reason this lands with them.", cite: "No citation", fix: hit ? "Use the cited point: " + clip(hit.f.claim, 70) : "Add a cited source first." };
+    if (!hit) return { k, opts: [gen] };
+    const p = Math.max(.3, Math.min(.95, hit.f.probability > 1 ? hit.f.probability / 100 : hit.f.probability));
+    const q = hit.f.supporting[0];
+    const cited: CkOpt = {
+      id: k[0].toLowerCase() + "1", short: clip(hit.f.claim, 22), full: clip(hit.f.claim, 120),
+      d: [Math.round(2 + p * 6), Math.round(3 + p * 9)], r: "g",
+      says: hit.f.prediction ? "Watch for: " + clip(hit.f.prediction, 110) : q ? "“" + clip(q.text, 110) + "”" : "Consistent with the record.",
+      cite: "H-" + String(hit.n).padStart(2, "0") + " · " + Math.round(p * 100) + "%",
+      ...(hit.f.wouldChangeIf ? { ask: ["What would change your mind?", clip(hit.f.wouldChangeIf, 110)] as [string, string] } : {}),
+      ...(q ? { bring: "The source: " + clip(hostOf(q.sourceUrl), 60) } : {}),
+    };
+    return { k, opts: [gen, cited] };
+  });
+  const ok = (v?: string) => !!v && !/not provided|unknown/i.test(v);
+  return {
+    seg, draft: Object.fromEntries(seg.map((s) => [s.k, s.opts[0].id])), hypotheses: inf.length,
+    subjectLine: [mp.subject.name, mp.subject.role].filter(ok).join(" · ").toUpperCase(),
+    briefName: [mp.subject.name, mp.subject.role].filter(ok).join(", "),
   };
 }
