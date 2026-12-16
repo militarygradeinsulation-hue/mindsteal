@@ -1,8 +1,8 @@
 import { reportPdfBytes, supportsResumePdf, type ReportBlock } from "./report-mobile-export";
 
 const headings = new Set([
-  "PROFESSIONAL SUMMARY", "SKILLS", "PROFESSIONAL EXPERIENCE",
-  "SELECTED ACCOMPLISHMENTS", "EDUCATION", "CERTIFICATIONS", "PROFESSIONAL AFFILIATIONS",
+  "SUMMARY", "PROFESSIONAL SUMMARY", "SKILLS", "CORE SKILLS", "KEY QUALIFICATIONS", "EXPERIENCE", "PROFESSIONAL EXPERIENCE",
+  "SELECTED ACCOMPLISHMENTS", "SELECTED ACHIEVEMENTS", "ACHIEVEMENTS", "PROJECTS", "EDUCATION", "CERTIFICATIONS", "PROFESSIONAL AFFILIATIONS", "AFFILIATIONS", "TRAINING", "LANGUAGES", "CONTACT", "INTERESTS", "LEADERSHIP", "VOLUNTEER EXPERIENCE", "PUBLICATIONS", "REFERENCES",
 ]);
 
 /** The same generated/edited text is used for preview and export. */
@@ -14,7 +14,7 @@ export function resumeBlocks(text: string): ReportBlock[] {
       section=line;
       return {kind:"heading",text:line};
     }
-    return {kind:line.startsWith("• ")||line.startsWith("- ")?"bullet":section==="PROFESSIONAL EXPERIENCE"?"subheading":"body",text:line};
+    return {kind:line.startsWith("• ")||line.startsWith("- ")?"bullet":(section==="PROFESSIONAL EXPERIENCE"||section==="EXPERIENCE")?"subheading":"body",text:line};
   });
 }
 

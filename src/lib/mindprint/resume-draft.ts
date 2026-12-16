@@ -1,4 +1,5 @@
 import type { ResumeDraft } from "./types";
+import { sanitizeResumeAppearance } from "./resume-layouts";
 
 const str = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
 const arr = (v: unknown, n: number): unknown[] => (Array.isArray(v) ? v.slice(0, n) : []);
@@ -12,6 +13,7 @@ export function sanitizeResumeDraft(v: unknown): ResumeDraft | undefined {
   if (!text.trim() || !at(x.updatedAt)) return undefined;
   return {
     text,
+    ...(x.appearance ? { appearance: sanitizeResumeAppearance(x.appearance) } : {}),
     origin: x.origin === "generated" ? "generated" : "records",
     generatedAt: at(x.generatedAt),
     updatedAt: at(x.updatedAt)!,
