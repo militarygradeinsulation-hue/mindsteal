@@ -65,6 +65,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{ou
 <div style="font-size:38px;font-weight:600;color:#e8fbff;line-height:1">{{q.year}}</div>
 <div style="font-family:Inter,sans-serif;font-size:17px;color:#e8fbff;line-height:1.4">{{q.t}}</div>
 <div style="font-size:10px;letter-spacing:.1em;color:#7fc9db">{{q.s}}</div>
+<div style="font-size:10px;letter-spacing:.1em;color:#cfe3ea">{{q.vad}}</div>
 <div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px">
 <div style="font-size:10px;letter-spacing:.2em;color:#36dcff">WHY THE WAVE RISES HERE</div>
 <div style="font-family:Inter,sans-serif;font-size:13px;color:#cfe3ea;line-height:1.45;margin-top:6px">{{q.why}}</div>
@@ -81,6 +82,11 @@ button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{ou
 
 <footer style="position:absolute;left:16px;right:16px;bottom:16px;height:64px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:18px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15)">
 <button onClick="{{sweep}}" style="min-height:44px;min-width:140px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">{{sweepText}}</button>
+<div style="display:flex;border:1px solid rgba(0,255,255,.22)" role="group" aria-label="View">
+<sc-for list="{{views}}" as="w" hint-placeholder-count="2">
+<button onClick="{{w.pick}}" aria-pressed="{{w.pressed}}" style="min-height:44px;padding:0 12px;border:0;background:{{w.bg}};color:{{w.color}};font:inherit;font-size:10px;letter-spacing:.12em;cursor:pointer">{{w.label}}</button>
+</sc-for>
+</div>
 <div style="font-size:30px;font-weight:600;color:#e8fbff;width:84px">{{year}}</div>
 <label style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="font-size:10px;letter-spacing:.16em;color:#7fc9db">TIDE LINE · DRAG ACROSS THE YEARS</span><input class="gev-range" type="range" min="2008" max="2026" step="1" value="{{year}}" onChange="{{scrub}}"></label>
 </footer>
@@ -111,6 +117,8 @@ var TD_Q = [
  { y: 2026.1, c: 0, i: 0.9, t: 'Posts the Q4 cost-per-load win with the number in the first line.', s: 'POST · LINKEDIN', why: 'Pride at its highest so far, and it is public.', use: 'Give her the next number to post.' }
 ];
 var TD_ROWS = 4;
+var TD_VAD = [[60, 60, 65], [40, 75, 70], [55, 35, 50], [-20, 45, 60], [-60, 75, 55]];
+function tdVad(q) { return q.v !== undefined ? [q.v, q.a, q.d] : TD_VAD[q.c]; }
 var TD_TH = [
  { label: 'A cost win with a number', w: { pride: 1, drive: 1 }, p: 'LIKELY TO LAND', verdict: 'Rides her two highest waves. Pride and drive have climbed every year since 2020.' },
  { label: 'A network-wide rollout', w: { caution: -1, frus: -1 }, p: 'LIKELY TO FAIL', verdict: 'Hits her highest caution crest, the 2017 rollout scar she raised again in 2023.' },
@@ -123,7 +131,7 @@ class Component extends DCLogic {
 constructor(props) {
 super(props);
 var self = this;
-this.state = { sel: 3, year: 2026, off: {}, sweeping: false, theme: -1 };
+this.state = { sel: 3, year: 2026, off: {}, sweeping: false, theme: -1, view: 'waves' };
 this.v = { tx: 0, ty: 0, x: 0, y: 0, cur: 2026.99, hover: -1, yawOff: 0, tyawOff: 0, drag: null, hy: null, hpx: 0, hpy: 0 };
 this.pins = [];
 this.setCanvas = function (el) { self.cv = el; };
@@ -142,6 +150,34 @@ this.raf = requestAnimationFrame(loop);
 }
 componentWillUnmount() { cancelAnimationFrame(this.raf); }
 yearAt(x, y) { if (!this.xmap || y < 120 || y > 700) return null; var best = null, bd = 1e9; for (var i = 0; i < this.xmap.length; i++) { var d = Math.abs(this.xmap[i][1] - x); if (d < bd) { bd = d; best = this.xmap[i][0]; } } return bd < 40 ? best : null; }
+drawMap(g, T, now) {
+var st = this.state, v = this.v, self = this;
+var L = 380, R = 1060, TOP = 120, BOT = 770, cx = (L + R) / 2, cy = (TOP + BOT) / 2;
+var X = function (val) { return cx + val / 100 * (R - L) / 2; }, Y = function (ar) { return BOT - ar / 100 * (BOT - TOP); };
+g.strokeStyle = 'rgba(54,220,255,.18)'; g.lineWidth = 1; g.strokeRect(L, TOP, R - L, BOT - TOP);
+g.beginPath(); g.moveTo(cx, TOP); g.lineTo(cx, BOT); g.moveTo(L, cy); g.lineTo(R, cy); g.stroke();
+g.font = '600 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(156,196,212,.8)'; g.textAlign = 'center';
+g.fillText('NEGATIVE ← VALENCE → POSITIVE', cx, BOT - 12);
+g.save(); g.translate(L - 18, cy); g.rotate(-Math.PI / 2); g.fillText('CALM ← AROUSAL → CHARGED', 0, 0); g.restore();
+[['CHARGED · NEGATIVE', L + 90, TOP + 22], ['CHARGED · POSITIVE', R - 90, TOP + 22], ['CALM · NEGATIVE', L + 90, BOT - 12], ['CALM · POSITIVE', R - 90, BOT - 12]].forEach(function (t) { g.fillStyle = 'rgba(127,201,219,.45)'; g.fillText(t[0], t[1], t[2]); });
+g.textAlign = 'left';
+var pts = TD_Q.map(function (q, i) { return { q: q, i: i, vad: tdVad(q) }; }).filter(function (o) { return o.q.y <= v.cur && !st.off[TD_CH[o.q.c].id]; });
+// time path through the quotes, oldest to newest
+g.lineWidth = 1;
+for (var k = 1; k < pts.length; k++) { var a = pts[k - 1], b = pts[k]; g.strokeStyle = 'rgba(255,179,0,' + (0.08 + 0.4 * k / pts.length) + ')'; g.beginPath(); g.moveTo(X(a.vad[0]), Y(a.vad[1])); g.lineTo(X(b.vad[0]), Y(b.vad[1])); g.stroke(); }
+this.pins = [];
+pts.forEach(function (o, k) {
+ var x = X(o.vad[0]), y = Y(o.vad[1]), col = TD_CH[o.q.c].col, sel = o.i === st.sel, hov = o.i === v.hover, r = 4 + o.vad[2] / 14;
+ var gl = g.createRadialGradient(x, y, 0, x, y, r * 3); gl.addColorStop(0, col); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = sel ? 0.7 : 0.35; g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 6.283); g.fill(); g.globalAlpha = 1;
+ g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+ if (sel) { g.strokeStyle = '#ffb300'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r + 6 + Math.sin(T * 4) * 2, 0, 6.283); g.stroke(); }
+ if (sel || hov || k === pts.length - 1) { g.font = '600 10px "JetBrains Mono", monospace'; g.fillStyle = sel ? '#ffb300' : '#e8fbff'; g.fillText(Math.floor(o.q.y) + (k === pts.length - 1 && !sel ? ' · LATEST' : ''), x + r + 6, y + 3); }
+ self.pins.push({ x: x, y: y, i: o.i });
+});
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.85)';
+g.fillText('MOOD MAP · EACH DOT IS ONE DATED QUOTE · SIZE = HOW IN CONTROL IT SOUNDS · LINE = ORDER IN TIME', 336, 92);
+g.fillText(TD_Q.length && TD_Q[0].ai === false ? 'PLACED FROM TONE WORDS ONLY · RUN REBUILD ANALYSIS FOR CITED APPRAISALS' : 'PLACED FROM CITED TONE APPRAISALS · TONE OF PUBLIC WORDS, NOT PRIVATE FEELINGS', 336, 796);
+}
 hit(x, y) { for (var i = 0; i < this.pins.length; i++) { var p = this.pins[i]; if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 196) return p.i; } return -1; }
 frame(now) {
 var cv = this.cv; if (!cv) return;
@@ -162,6 +198,7 @@ this.xmap = []; for (var xm = 2008; xm <= 2027.4; xm += 0.25) this.xmap.push([xm
 var TH = st.theme >= 0 ? TD_TH[st.theme] : null;
 g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
 var sky = g.createLinearGradient(0, 60, 0, 820); sky.addColorStop(0, 'rgba(10,30,45,.0)'); sky.addColorStop(0.6, 'rgba(14,48,64,.35)'); sky.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+if (st.view === 'map') { this.drawMap(g, T, now); return; }
 // year grid on floor
 g.font = '500 10px "JetBrains Mono", monospace'; g.textAlign = 'center';
 for (var yr = 2008; yr <= 2026; yr += 2) { var a = P(TX(yr), 0, -2.6), b = P(TX(yr), 0, 2.4); g.strokeStyle = 'rgba(54,220,255,.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.fillStyle = yr <= v.cur ? 'rgba(200,245,255,.6)' : 'rgba(200,245,255,.2)'; g.fillText(String(yr), b[0], b[1] + 18); }
@@ -230,11 +267,12 @@ return {
  year: st.year, mood: mood,
  themes: TD_TH.map(function (m, i) { var on = st.theme === i; return { label: m.label, pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.18)', bg: on ? 'rgba(255,179,0,.08)' : 'transparent', pick: function () { self.setState({ theme: on ? -1 : i, year: 2026, sweeping: false }); } }; }),
  th: st.theme >= 0 ? { on: true, label: TD_TH[st.theme].label.toUpperCase(), p: TD_TH[st.theme].p, verdict: TD_TH[st.theme].verdict, col: TD_TH[st.theme].p.indexOf('LAND') >= 0 ? '#4be3a0' : '#ff6b5e' } : { on: false, label: '', p: '', verdict: '', col: '#36dcff' },
+ views: [['waves', 'WAVES'], ['map', 'MOOD MAP']].map(function (w) { var on = st.view === w[0]; return { label: w[1], pressed: on ? 'true' : 'false', bg: on ? '#36dcff' : 'transparent', color: on ? '#02161c' : '#9cc4d4', pick: function () { self.setState({ view: w[0] }); } }; }),
  sweepText: st.sweeping ? 'PAUSE' : 'RUN THE TIDE',
  sweep: function () { if (st.sweeping) self.setState({ sweeping: false }); else { self.v.cur = 2008; self.setState({ sweeping: true, year: 2008 }); } },
  scrub: function (ev) { self.setState({ year: parseInt(ev.target.value, 10), sweeping: false }); },
  chans: TD_CH.map(function (ch, i) { var off = !!st.off[ch.id]; return { name: ch.name, line: ch.line, col: ch.col, dot: off ? 'transparent' : ch.col, n: TD_Q.filter(function (x) { return x.c === i; }).length, pressed: off ? 'false' : 'true', edge: off ? 'rgba(0,255,255,.12)' : ch.col, bg: off ? 'transparent' : 'rgba(54,220,255,.04)', toggle: function () { var o = Object.assign({}, st.off); o[ch.id] = !o[ch.id]; self.setState({ off: o }); } }; }),
- q: { ch: c.name, col: c.col, i: Math.round(q.i * 100) + '%', year: Math.floor(q.y), t: q.t, s: q.s, why: q.why, use: q.use }
+ q: { vad: (function () { var x = tdVad(q); return 'VALENCE ' + (x[0] > 0 ? '+' : '') + x[0] + ' · AROUSAL ' + x[1] + ' · IN CONTROL ' + x[2] + (q.ai === false ? ' · ESTIMATED' : ''); })(), ch: c.name, col: c.col, i: Math.round(q.i * 100) + '%', year: Math.floor(q.y), t: q.t, s: q.s, why: q.why, use: q.use }
 };
 }
 }

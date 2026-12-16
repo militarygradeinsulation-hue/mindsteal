@@ -103,6 +103,7 @@ const SCHEMA = obj({
   }),
   inferences: arr(obj({ category: str, claim: str, probability: { type: "integer" }, basis: { type: "string", enum: ["direct", "triangulated", "extrapolated"] }, reasoning: str, chain: arr(str), supporting: cited, contradicting: cited, wouldChangeIf: str, prediction: str, individuation: { type: "integer" } })),
   mindset: obj({ coreBeliefs: arr(str), mentalModels: arr(str), valuesHierarchy: arr(str), vocabulary: arr(str), communicationRules: arr(str), decisionHeuristics: arr(str), persuadedBy: arr(str), turnedOffBy: arr(str) }),
+  tones: arr(obj({ text: str, source: { type: "integer" }, tone: { type: "string", enum: ["pride", "drive", "warmth", "caution", "frustration", "neutral"] }, valence: { type: "integer" }, arousal: { type: "integer" }, dominance: { type: "integer" }, target: { type: "string", enum: ["event", "person", "thing", "self", "none"] }, stance: { type: "string", enum: ["pleased", "displeased", "approve", "disapprove", "like", "dislike", "none"] }, words: str })),
   sources: arr(obj({ index: { type: "integer" }, kind: { type: "string", enum: ["linkedin", "company_bio", "article", "website", "podcast_transcript", "video_transcript", "x_post", "irrelevant"] }, excerpts: arr(str) })),
 });
 
@@ -117,6 +118,7 @@ type Raw = {
   sources: { index: number; kind: AutofillSource["kind"] | "irrelevant"; excerpts: string[] }[];
   inferences: { category: string; claim: string; probability: number; basis: "direct" | "triangulated" | "extrapolated"; reasoning: string; chain: string[]; supporting: { text: string; source: number }[]; contradicting: { text: string; source: number }[]; wouldChangeIf: string; prediction: string; individuation: number }[];
   mindset: import("./dossier").MindsetProfile;
+  tones: { text: string; source: number; tone: import("./dossier").ToneRead["tone"]; valence: number; arousal: number; dominance: number; target: import("./dossier").ToneRead["target"]; stance: import("./dossier").ToneRead["stance"]; words: string }[];
 };
 
 async function extract(docs: { url: string; title: string; text: string; attribution?: string }[], url: string, apiKey: string): Promise<Raw> {
@@ -136,6 +138,7 @@ Fill EVERY field you can support from the sources:
 - mbti: leave letters empty and type blank; no forced personality typing.
 - inferences: report only specific professional observations or explicitly labeled interpretations supported by the retrieved material. No target count; return [] if unsupported. For a direct finding, cite a verbatim passage that actually states the claim. For a triangulated interpretation, require different substantive passages from at least two distinct documents that agree; include contradictory passages if present. Do not extrapolate private preferences, vulnerabilities, future behavior, or interests. Use categories tied to observed work, communication, expressed priorities and documented decisions. The legacy probability field is required by the schema but is NOT a behavioral probability; set it to 0. Each claim must be followed by its exact supporting text and the reasoning that connects that text to the claim. Omit any inference with missing, unrelated or conflicting support rather than inventing certainty. Use an empty prediction field.
 - mindset: a portable model of how they think: coreBeliefs, mentalModels, valuesHierarchy, vocabulary (their actual recurring words and phrases), communicationRules, decisionHeuristics, persuadedBy, turnedOffBy. Base each item on the cited sources; leave an array empty if nothing supports it.
+- tones: up to 24 quotes that are the subject's OWN words (first person, or explicitly attributed to them), copied VERBATIM, each with the source index. Label the tone of the public words only: pride (a win or achievement named), drive (pushing for a next result), warmth (credit or thanks to people), caution (warning against risk or change), frustration (calling out waste or failure), or neutral when no tone is clear. Most professional quotes are neutral; say so. Appraisal: target = what the reaction is about (event, person, thing, self, none) and stance (pleased/displeased about an event, approve/disapprove of a person's action, like/dislike a thing, none). Scores: valence -100..100, arousal 0..100 (calm to charged), dominance 0..100 (yielding to in control). words = the shortest exact phrase inside the quote that carries the tone. Never infer private feelings, mood, mental state or health; never label sarcasm you cannot see in the words.
 - posts: verbatim things they wrote or said. about: verbatim bio text.
 - sources: for each source index, kind and up to 5 verbatim excerpts showing how they communicate or decide.
 
@@ -163,6 +166,23 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
   }
   return normalizeDossierResponse(await readDossierResponse(r), docs.length) as Raw;
   } finally { clearTimeout(timer); }
+}
+
+/** Keep a tone read only when its quote is verbatim in the cited saved source and its
+ * carrying words are inside that quote. Scores are clamped. Uncited reads are dropped. */
+function citedTones(rows: Raw["tones"] | undefined, docs: { url: string; text: string }[]): import("./dossier").ToneRead[] {
+  const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number.isFinite(n) ? n : 0)));
+  const docNorm = docs.map(d => norm(d.text)), seen = new Set<string>();
+  return (rows ?? []).flatMap(t => {
+    const q = norm(t.text);
+    if (!isSubstantivePassage(t.text) || q.length < 20 || seen.has(q)) return [];
+    const j = docNorm[t.source]?.includes(q) ? t.source : docNorm.findIndex(d => d.includes(q));
+    if (j < 0 || !docs[j]) return [];
+    const words = t.words && norm(t.text).includes(norm(t.words)) ? t.words.slice(0, 160) : "";
+    if (t.tone !== "neutral" && !words) return [];
+    seen.add(q);
+    return [{ text: t.text.slice(0, 600), sourceUrl: docs[j]!.url, tone: t.tone, valence: clamp(t.valence, -100, 100), arousal: clamp(t.arousal, 0, 100), dominance: clamp(t.dominance, 0, 100), target: t.target, stance: t.stance, words }];
+  }).slice(0, 24);
 }
 
 /**
@@ -211,6 +231,7 @@ export const rebuildDossierFromSources = createServerFn({ method: "POST" })
           return qualified ? [{ ...qualified, probability: scoreInference(f, qualified.supporting.length, qualified.contradicting.length) }] : [];
         }).sort((a, b) => b.supporting.length - a.supporting.length),
         mindset: x.mindset,
+        tones: citedTones(x.tones, docs),
       };
       return { ok: true, dossier };
     } catch (e) {
@@ -724,6 +745,7 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
           return qualified ? [{ ...qualified, probability: scoreInference(f, qualified.supporting.length, qualified.contradicting.length) }] : [];
         }).sort((a, b) => b.supporting.length - a.supporting.length),
         mindset: x.mindset,
+        tones: citedTones(x.tones, docs),
       };
       const subject = { name: searchName, linkedinUrl: data.url };
       const supportedRecovery = factualDossier(exactFactDocs.filter(doc => !irrelevant.has(docs.indexOf(doc))));
