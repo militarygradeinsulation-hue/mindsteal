@@ -4,9 +4,12 @@ import { toast } from "sonner";
 import type { AppState } from "./types";
 import { SEED_STATE } from "./seed";
 import { hydrateSavedState, mergeSavedState } from "./state-persistence";
-import { encodeVault, MAX_VAULT_BYTES } from "./vault-transport";
+import { MAX_VAULT_BYTES } from "./vault-transport";
+import { readCloudVault, writeCloudVault, VaultConnectionError } from "./vault-sync-client";
+import { applyVaultDelta, buildVaultDelta, vaultDeltaEmpty } from "./vault-delta";
+import type { VaultFailure } from "./vault-storage.server";
 import { readVaultBackup, writeVaultBackup } from "./vault-backup";
-import { loadVault, saveVault, saveIndividualMindprint } from "./vault.functions";
+import { saveIndividualMindprint } from "./vault.functions";
 
 const KEY = "mindprint.state.v1";
 let state: AppState = SEED_STATE;
@@ -18,6 +21,9 @@ let pendingSave = false;
 let retryCount = 0;
 let confirmedSnapshot: AppState | undefined;
 let confirmedOwner: string | null = null;
+let cloudBaseline: object | undefined;
+let cloudVersion: string|null|undefined;
+let syncInFlight: Promise<boolean>|null = null;
 const RETRY_DELAYS = [2500, 7500, 20000];
 let activeOwner: string | null = null;
 let revision = 0;
@@ -29,13 +35,23 @@ function serializeSave<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 const LOCAL_TIME = "mindprint.local-saved-at";
+const storageGet=(key:string)=>{try{return localStorage.getItem(key);}catch{return null;}};
+const storageSet=(key:string,value:string)=>{try{localStorage.setItem(key,value);}catch{/* IndexedDB remains available */}};
+const storageRemove=(key:string)=>{try{localStorage.removeItem(key);}catch{/* storage blocked */}};
+export type CloudSyncStatus={phase:"connecting"|"saved"|"pending"|"saving"|"error";reason?:VaultFailure;lastConfirmedAt?:string};
+const initialCloudStatus:CloudSyncStatus={phase:"connecting"};
+let cloudStatus=initialCloudStatus;
+const cloudListeners=new Set<()=>void>();
+const subscribeCloud=(fn:()=>void)=>{cloudListeners.add(fn);return()=>{cloudListeners.delete(fn);};};
+function setCloudStatus(phase:CloudSyncStatus["phase"],reason?:VaultFailure,version?:string|null){cloudStatus={phase,reason,lastConfirmedAt:version??cloudStatus.lastConfirmedAt};cloudListeners.forEach(fn=>fn());}
+export function useCloudSyncStatus(){return useSyncExternalStore(subscribeCloud,()=>cloudStatus,()=>initialCloudStatus);}
+export function retryCloudSave(){hydrateStore();retryCount=0;if(synced&&cloudStatus.reason!=="conflict"&&cloudStatus.reason!=="session")scheduleSave(0);else void syncFromCloud();}
+export function cloudFailureLabel(reason?:VaultFailure){switch(reason){case "session":return "Access-code session not confirmed";case "conflict":return "Another device changed the same record";case "size":return "Vault exceeds the save limit";case "invalid":return "Cloud rejected the data format";case "configuration":return "Cloud server configuration unavailable";case "database-read":return "Cloud database read failed";case "database-write":return "Cloud database write failed";case "transport":return "Connection to the cloud server interrupted";default:return "Cloud connection unavailable";}}
 const saveWarning = (message: string, retry = false) => toast.error(message, {
   id: "mindprint-save-warning",
   duration: retry ? Infinity : 10000,
   ...(retry ? { action: { label: "Retry cloud save", onClick: () => {
-    retryCount = 0;
-    if (synced) scheduleSave(0);
-    else void syncFromCloud();
+    retryCloudSave();
   } } } : {}),
 });
 function persistLocal() {
@@ -57,7 +73,7 @@ function persistLocal() {
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-type CloudSaveFailure = "session" | "conflict" | "unavailable" | "size";
+type CloudSaveFailure = VaultFailure;
 class CloudSaveError extends Error {
   constructor(readonly reason: CloudSaveFailure) { super(reason); }
 }
@@ -66,7 +82,7 @@ class CloudSaveError extends Error {
 export async function flushCloudSave(): Promise<void> {
   const owner = activeOwner;
   if (!synced || !owner) throw new CloudSaveError("session");
-  await serializeSave(async () => {
+  try { await serializeSave(async () => {
     if (owner !== activeOwner) throw new CloudSaveError("session");
     const snapshot = state;
     if (confirmedOwner === owner && confirmedSnapshot === snapshot) {
@@ -75,18 +91,21 @@ export async function flushCloudSave(): Promise<void> {
     }
     const size = new TextEncoder().encode(JSON.stringify(snapshot)).length;
     if (size > MAX_VAULT_BYTES) throw new CloudSaveError("size");
-    const payload = await encodeVault(snapshot);
+    setCloudStatus("saving");
     if (owner !== activeOwner) throw new CloudSaveError("session");
-    const result = await saveVault({ data: { ...payload, owner } });
+    const result = await writeCloudVault({owner,snapshot,baseline:cloudBaseline,version:cloudVersion});
     if (!result.ok) throw new CloudSaveError(result.reason ?? "unavailable");
     if (owner !== activeOwner) throw new CloudSaveError("session");
     confirmedOwner = owner;
     confirmedSnapshot = snapshot;
+    cloudBaseline = snapshot;
+    if(result.version!==undefined)cloudVersion=result.version;
+    setCloudStatus(snapshot===state?"saved":"pending",undefined,result.version??new Date().toISOString());
     if (snapshot === state) {
       retryCount = 0;
       toast.dismiss("mindprint-save-warning");
     }
-  });
+  }); } catch(error) { if(owner===activeOwner)setCloudStatus("error",error instanceof VaultConnectionError||error instanceof CloudSaveError?error.reason:"unavailable");throw error; }
 }
 
 function scheduleSave(delay = 1200) {
@@ -103,20 +122,21 @@ function scheduleSave(delay = 1200) {
     } catch (error) {
       // A stale request cannot display a warning or queue work for another owner.
       if (owner !== activeOwner) return;
-      const reason = error instanceof CloudSaveError ? error.reason : "unavailable";
+      const reason = error instanceof CloudSaveError || error instanceof VaultConnectionError ? error.reason : "unavailable";
+      setCloudStatus("error",reason);
       if (reason === "session") {
         saveWarning("Cloud session expired or changed. Keep this page open. Reconnect with the same access code, then retry.", true);
       } else if (reason === "size") {
         saveWarning("Cloud vault exceeds its save limit. Your local changes are not confirmed in the cloud.", true);
       } else if (reason === "conflict") {
-        // Do not silently overwrite a concurrent cloud write. A manual retry
-        // uses the current local snapshot; the server checks the row again.
-        saveWarning("Another cloud update arrived while saving. Your changes are not yet confirmed. Retry cloud save.", true);
+        saveWarning("Another device changed the same record. Local changes are retained. Retry cloud save to check for safe reconciliation.", true);
+      } else if(reason==="invalid") {
+        saveWarning("Cloud rejected the data format. Keep this page open and export a backup from Settings.", true);
       } else {
         retryDelay = RETRY_DELAYS[retryCount++];
         saveWarning(retryDelay !== undefined
           ? "Cloud save interrupted. Mindprint will retry automatically. Keep this page open."
-          : "Cloud save is still unavailable. Your changes are not yet confirmed in the cloud.", true);
+          : cloudFailureLabel(reason)+". Your changes are not yet confirmed in the cloud.", true);
       }
     } finally {
       saving = false;
@@ -129,38 +149,56 @@ function scheduleSave(delay = 1200) {
 const USER_KEY = "mindprint.user";
 
 async function syncFromCloud(): Promise<boolean> {
+  if (syncInFlight) return syncInFlight;
+  const work=serializeSave(syncFromCloudImpl);
+  syncInFlight=work;
+  try{return await work;}finally{if(syncInFlight===work)syncInFlight=null;}
+}
+async function syncFromCloudImpl(): Promise<boolean> {
   try {
-    const { json, user } = await loadVault();
+    setCloudStatus("connecting");
+    const { json, user, version } = await readCloudVault();
     if (!user) {
-      saveWarning("Cloud access is not confirmed. Reconnect with your access code, then retry.", true);
+      setCloudStatus("error","session");
+      if(activeOwner||storageGet(USER_KEY))saveWarning("Cloud access is not confirmed. Reconnect with your access code, then retry.", true);
       return false;
     }
     let remote: unknown = null;
-    try { remote = json ? JSON.parse(json) : null; } catch { /* corrupt vault: preserve this owner's valid local copy */ }
+    try { remote = json ? JSON.parse(json) : null; } catch { throw new VaultConnectionError("invalid"); }
+    if(json&&(!remote||typeof remote!=="object"||Array.isArray(remote)))throw new VaultConnectionError("invalid");
     // A different code on this browser: never merge another person's local data into this vault.
-    const prev = localStorage.getItem(USER_KEY);
+    const prev = storageGet(USER_KEY) ?? activeOwner;
     const sameOwner = prev === user || (prev === null && user === "owner");
     const startRevision = revision;
     const backup = await readVaultBackup(user).catch(() => null);
-    const localTime = Number(localStorage.getItem(LOCAL_TIME) || 0);
+    const localTime = Number(storageGet(LOCAL_TIME) || 0);
     let base = sameOwner ? state : hydrateSavedState(null);
     if (backup && activeOwner !== user && (!sameOwner || backup.savedAt >= localTime)) {
       base = revision !== startRevision && sameOwner ? mergeSavedState(backup.state, state) : hydrateSavedState(backup.state);
       lastBackupTime = Math.max(lastBackupTime, backup.savedAt);
     }
-    state = remote !== null ? mergeSavedState(remote, base) : base;
+    if(activeOwner===user&&cloudBaseline&&state!==confirmedSnapshot&&remote&&typeof remote==="object"){
+      const rebased=applyVaultDelta(remote,buildVaultDelta(cloudBaseline,state));
+      if(!rebased){setCloudStatus("error","conflict");saveWarning("Cloud contains a different edit to this record. Your local work is retained; export a backup from Settings.",true);return false;}
+      state=hydrateSavedState(rebased);
+    }else state = remote !== null ? mergeSavedState(remote, base) : base;
+    if(activeOwner!==user)cloudStatus={phase:"connecting"};
     activeOwner = user;
+    cloudVersion=version;
+    cloudBaseline=remote&&typeof remote==="object"?remote as object:undefined;
     // A refresh may have reconciled new cloud data; don't reuse an old acknowledgement.
     confirmedSnapshot = undefined;
     confirmedOwner = null;
-    if (!sameOwner) { localStorage.removeItem(KEY); localStorage.removeItem(LOCAL_TIME); }
-    localStorage.setItem(USER_KEY, user);
+    if (!sameOwner) { storageRemove(KEY); storageRemove(LOCAL_TIME); }
+    storageSet(USER_KEY, user);
     persistLocal();
     notify();
     synced = true;
-    scheduleSave();
+    // A read-confirmed unchanged vault never causes a write just by opening a page.
+    if(version!==undefined&&cloudBaseline&&vaultDeltaEmpty(buildVaultDelta(cloudBaseline,state))){confirmedOwner=user;confirmedSnapshot=state;setCloudStatus("saved",undefined,version);toast.dismiss("mindprint-save-warning");}
+    else {setCloudStatus("pending");scheduleSave();}
     return true;
-  } catch { saveWarning("Cloud sync unavailable. Working with the local copy.", true); return false; }
+  } catch(error) { const reason=error instanceof VaultConnectionError?error.reason:"unavailable";setCloudStatus("error",reason);if(reason!=="session"||activeOwner||storageGet(USER_KEY))saveWarning(cloudFailureLabel(reason)+". Working with the local copy.",true);return false; }
 }
 
 /** Explicit refresh for tools that must re-read the current vault on every run. */
@@ -181,7 +219,7 @@ export function hydrateStore() {
     }
   } catch { /* ignore corrupt state */ }
   notify();
-  window.addEventListener?.("online", () => { if (synced) scheduleSave(); else void syncFromCloud(); });
+  window.addEventListener?.("online", () => retryCloudSave());
   void syncFromCloud();
 }
 
@@ -203,13 +241,14 @@ export async function confirmMindprintSave(id: string): Promise<void> {
 
 /** Only offer a local report for sharing after the current vault has synced. */
 export function getSyncedVaultOwner(): string | null {
-  if (!synced || typeof window === "undefined") return null;
-  try { return localStorage.getItem(USER_KEY); } catch { return null; }
+  if (!synced || cloudStatus.reason==="session" || typeof window === "undefined") return null;
+  return activeOwner;
 }
 
 export function setState(fn: (s: AppState) => AppState) {
   revision++;
   state = fn(state);
+  setCloudStatus("pending");
   persistLocal();
   notify();
   scheduleSave();
@@ -218,6 +257,7 @@ export function setState(fn: (s: AppState) => AppState) {
 export function resetStore() {
   revision++;
   state = SEED_STATE;
+  setCloudStatus("pending");
   persistLocal();
   notify();
   scheduleSave();
