@@ -91,7 +91,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{ou
 </sc-for>
 </div>
 </footer>
-<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH DATED RECORDS YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The life arc needs at least three records with a date from the saved sources. Open the Life Trail on the profile to date records, or run Auto Research.</div></div></div></sc-if>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NOT ENOUGH DATED RECORDS YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The life arc needs at least three records with a date. None of the saved sources state dates for these records, and the arc never guesses one. Add dates in the Life Trail, or run Auto Research to find dated posts, talks and interviews.</div><button onClick="{{goNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #36dcff;background:rgba(54,220,255,.1);color:#36dcff;font:inherit;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">ADD DATES IN THE LIFE TRAIL</button></div></div></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
@@ -270,6 +270,7 @@ var held = {}; ARC_THR.forEach(function (p) { if (ARC_REC[p[1]].y - ARC_REC[p[0]
 return {
  noData: noData,
  rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ goNow: function () { if (window.__mpLog) window.__mpLog({ action: 'open', view: 'trail' }); },
  rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  nRec: ARC_REC.length, nThr: ARC_THR.length, nHeld: Object.keys(held).length,
  year: st.year, y0: ARC_Y0, y1: ARC_Y1, hasDrift: ARC_DRIFT.length > 0,

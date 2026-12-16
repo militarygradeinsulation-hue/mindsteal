@@ -192,6 +192,7 @@ var lean = function (v, d) { return v < 40 ? d.l.toLowerCase() : (v > 60 ? d.r.t
 return {
  noData: noData,
  rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ goNow: function () { if (window.__mpLog) window.__mpLog({ action: 'open', view: '' }); },
  rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  read: function () { var t = (self.draft || '').trim(); if (t) self.setState({ base: mrRead(t), coach: false, custom: t !== MR_DRAFT }); },
  match: match, matchCol: match >= 75 ? '#4be3a0' : (match >= 55 ? '#ffb300' : '#ff6b5e'), matchWord: match >= 75 ? 'IN SYNC' : (match >= 55 ? 'PARTLY IN SYNC' : 'OUT OF SYNC'), clashes: nClash + ' CLASHES',
