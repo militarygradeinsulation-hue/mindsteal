@@ -15,10 +15,11 @@ let synced = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saving = false;
 let pendingSave = false;
+let retryScheduled = false;
 let retryCount = 0;
 let confirmedSnapshot: AppState | undefined;
 let confirmedOwner: string | null = null;
-const RETRY_DELAYS = [2500, 7500, 20000];
+const RETRY_DELAYS = [1000, 3000, 8000, 20000, 45000, 90000];
 let activeOwner: string | null = null;
 let revision = 0;
 let lastBackupTime = 0;
@@ -34,6 +35,7 @@ const saveWarning = (message: string, retry = false) => toast.error(message, {
   duration: retry ? Infinity : 10000,
   ...(retry ? { action: { label: "Retry cloud save", onClick: () => {
     retryCount = 0;
+    retryScheduled = false;
     if (synced) scheduleSave(0);
     else void syncFromCloud();
   } } } : {}),
@@ -91,6 +93,12 @@ export async function flushCloudSave(): Promise<void> {
 
 function scheduleSave(delay = 1200) {
   if (!synced || typeof window === "undefined") return;
+  // If a retry is already scheduled, don't clear it — just mark that new
+  // work is pending so the retry picks up the latest state.
+  if (retryScheduled) {
+    pendingSave = true;
+    return;
+  }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     if (saving) { pendingSave = true; return; }
@@ -100,6 +108,7 @@ function scheduleSave(delay = 1200) {
     try {
       await flushCloudSave();
       retryCount = 0;
+      retryScheduled = false;
     } catch (error) {
       // A stale request cannot display a warning or queue work for another owner.
       if (owner !== activeOwner) return;
@@ -121,7 +130,10 @@ function scheduleSave(delay = 1200) {
     } finally {
       saving = false;
       if (pendingSave) { pendingSave = false; scheduleSave(); }
-      else if (retryDelay !== undefined && owner === activeOwner) scheduleSave(retryDelay);
+      else if (retryDelay !== undefined && owner === activeOwner) {
+        retryScheduled = true;
+        scheduleSave(retryDelay);
+      }
     }
   }, delay);
 }
@@ -181,7 +193,12 @@ export function hydrateStore() {
     }
   } catch { /* ignore corrupt state */ }
   notify();
-  window.addEventListener?.("online", () => { if (synced) scheduleSave(); else void syncFromCloud(); });
+  window.addEventListener?.("online", () => {
+    if (synced) {
+      retryCount = 0;
+      scheduleSave(0);
+    } else void syncFromCloud();
+  });
   void syncFromCloud();
 }
 
