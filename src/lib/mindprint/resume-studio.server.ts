@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { getGateUser } from "../gate.server";
 import { EDITORIAL_BASELINE, RESUME_STUDIO_LIMITS, addedNumberWarnings } from "./resume-studio";
+import { RESUME_WRITING_RULES, RESUME_FORMATS, sanitizeResumeAppearance } from "./resume-layouts";
 import { RESUME_SYSTEM, draftFromGenerated, resumeInput, validateResume } from "./resume-generate";
 
 type ImageContent = { type: "image"; image: string };
@@ -32,6 +33,8 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
   } catch { return new Response("Invalid request.", { status: 400 }); }
 
   const action = body.action;
+  const appearance=sanitizeResumeAppearance(body.appearance);
+  const structure=RESUME_FORMATS.find(x=>x.id===appearance.format)!;
   if (action !== "extract" && action !== "rewrite" && action !== "generate") return new Response("Unsupported action.", { status: 400 });
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) return new Response("AI is not configured.", { status: 503 });
@@ -40,7 +43,7 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
     apiKey: key,
     headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
   });
-  if (action === "generate") return generateFromMindprint(body.mindprintId, provider, request.signal);
+  if (action === "generate") return generateFromMindprint(body.mindprintId, provider, request.signal, appearance, clean(body.targetRole,1000));
   const images = Array.isArray(body.images) ? body.images : [];
   if (images.length > 12 || images.some(x => !goodImage(x))) return new Response("Use at most 12 readable JPEG pages.", { status: 400 });
   const source = clean(body.original);
@@ -69,6 +72,8 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
       "Do not invent employment, outcomes, certifications, client contracts, revenue, industries or portfolio links.",
       "If an impressive claim requires assumptions, omit it from the resume and add a check asking for confirmation.",
       "Do not let examples about unrelated people contaminate candidate facts.",
+      ...RESUME_WRITING_RULES,
+      "Use the selected writing structure and standard section headings. Retain employer and date information even for skills-first formats.",
       "The editorial baseline is observation-derived, not certain knowledge of anyone's psychology:",
       ...EDITORIAL_BASELINE.map((rule, i) => (i + 1) + ". " + rule),
       'Return only JSON: {"resume":"complete polished resume in plain text with line breaks and clear headings","changes":["brief specific editing choices"],"checks":["questions about evidence or ambiguities"]}.',
@@ -84,6 +89,7 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
       candidateResume: source,
       editorExamples: examples,
       editorialNote: instructions,
+      writingStructure: structure.name + ": " + structure.description,
       priority: "Accurate rewriting with transparent changes and verification checks.",
     }) }];
   try {
@@ -117,6 +123,8 @@ async function generateFromMindprint(
   mindprintId: unknown,
   provider: ReturnType<typeof createOpenAI>,
   signal: AbortSignal,
+  appearance: ReturnType<typeof sanitizeResumeAppearance>,
+  targetRole: string,
 ): Promise<Response> {
   if (typeof mindprintId !== "string" || !mindprintId || mindprintId.length > 120)
     return new Response("Select a saved Mindprint.", { status: 400 });
@@ -129,8 +137,8 @@ async function generateFromMindprint(
   try {
     const result = await generateText({
       model: provider.responses(MINDPRINT_TEXT_AI_MODEL),
-      system: RESUME_SYSTEM,
-      prompt: JSON.stringify(input),
+      system: RESUME_SYSTEM + "\nSelected format: " + (RESUME_FORMATS.find(f=>f.id===appearance.format)?.description??"") + "\nTreat the target job only as context for emphasis; never imply the candidate has held the target role or possesses an undocumented qualification.",
+      prompt: JSON.stringify({...input, targetRole, writingStructure: RESUME_FORMATS.find(f=>f.id===appearance.format)?.description}),
       maxRetries: 1,
       maxOutputTokens: 4000,
       abortSignal: signal,
@@ -139,7 +147,7 @@ async function generateFromMindprint(
     const resume = validateResume(unwrapJson(result.text), input);
     if (!resume.experience.length && !resume.summary && !resume.skills.length)
       return new Response("The sources did not contain enough professional detail for a résumé.", { status: 422 });
-    return Response.json({ draft: draftFromGenerated(mp.subject.name, input, resume) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ draft: {...draftFromGenerated(mp.subject.name, input, resume),appearance} }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Résumé generation failed:", error instanceof Error ? error.name : "unknown");
     return new Response("Could not write the résumé right now. Try again in a minute.", { status: 502 });

@@ -137,6 +137,7 @@ export interface RequestedResearch { question: string; searchedAt: string; findi
 
 /** Owner-edited résumé saved with the profile. Never part of a public share. */
 export interface ResumeDraft {
+  appearance?: import("./resume-layouts").ResumeAppearance;
   text: string;
   origin: "generated" | "records";
   generatedAt?: string;

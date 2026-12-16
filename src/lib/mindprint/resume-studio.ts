@@ -2,6 +2,7 @@
  * Resume Style Studio. Extracted resume text is private, account-scoped vault data.
  * These are observed editing preferences, NOT assertions about a person's inner thoughts.
  */
+import { sanitizeResumeAppearance, type ResumeAppearance } from "./resume-layouts";
 export interface ResumeStylePair {
   id: string;
   beforeName: string;
@@ -14,6 +15,7 @@ export interface ResumeStylePair {
   deletedAt?: string;
 }
 export interface ResumeStyleDraft {
+  appearance?: ResumeAppearance;
   id: string;
   sourceName: string;
   original: string;
@@ -67,7 +69,7 @@ function safeDraft(v: unknown): ResumeStyleDraft | null {
   const x = v as Record<string, unknown>;
   if (typeof x.id !== "string" || !/^rd_[0-9a-z-]{8,55}$/i.test(x.id)) return null;
   if (!clip(x.original, 24000).trim() || !clip(x.rewritten, 24000).trim()) return null;
-  return { id: x.id, sourceName: clip(x.sourceName, 120), original: clip(x.original, 24000),
+  return { id: x.id, ...(x.appearance ? {appearance:sanitizeResumeAppearance(x.appearance)} : {}), sourceName: clip(x.sourceName, 120), original: clip(x.original, 24000),
     rewritten: clip(x.rewritten, 24000), changes: Array.isArray(x.changes) ? x.changes.slice(0, 12).map(y => clip(y, 250)) : [],
     checks: Array.isArray(x.checks) ? x.checks.slice(0, 20).map(y => clip(y, 350)) : [],
     createdAt: date(x.createdAt), updatedAt: date(x.updatedAt),
