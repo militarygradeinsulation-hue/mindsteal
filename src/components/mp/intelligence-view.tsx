@@ -1,4 +1,5 @@
 import { presets,sceneQuestion,yearBands } from "@/lib/mindprint/scene-layout";
+import { WorkspaceNetworkLauncher } from "./workspace-network";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { select, zoom, zoomIdentity, type ZoomBehavior } from "d3";
@@ -268,6 +269,7 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,notes,onSelfConver
   return <>
     <header className="mp-iv-header">
       <div className="mp-iv-brand"><Radar size={25}/><div><div className="mp-iv-kicker">MINDPRINT / RESEARCH INTELLIGENCE</div><Dialog.Title className="mp-iv-title">Intelligence View</Dialog.Title></div></div>
+      {!mp.demo && <WorkspaceNetworkLauncher personId={mp.id} onNavigate={onClose}/>}
       <div className="mp-iv-subject"><strong>{scene.name}</strong><span>{scene.demo?"Synthetic demo • not real evidence":"Private workspace • saved professional records"}</span></div>
       <Dialog.Close asChild><button type="button" className="mp-iv-close" aria-label="Close Intelligence View" title="Close Intelligence View"><X size={21}/></button></Dialog.Close>
     </header>

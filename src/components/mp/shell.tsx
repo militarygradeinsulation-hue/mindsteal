@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useStore, hydrateStore } from "@/lib/mindprint/store";
+import { WorkspaceNetworkProvider, WorkspaceNetworkLauncher } from "./workspace-network";
 import { ExplainProvider } from "./kit";
 import { cn } from "@/lib/utils";
 import { ReportViewBell } from "./report-view-bell";
@@ -79,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ExplainProvider>
+    <WorkspaceNetworkProvider isOwner={isOwner}><ExplainProvider>
       <div className="mp-shell min-h-screen bg-background">
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/70 bg-black lg:flex no-print">
           <div className="px-6 py-5"><Logo /></div>
@@ -107,6 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Search className="h-4 w-4 shrink-0" /><span className="truncate">Search people, companies, signals…</span>
               <kbd className="ml-auto hidden items-center gap-0.5 rounded-sm border border-line px-1.5 font-mono text-[10px] md:flex"><CmdIcon className="h-3 w-3" />K</kbd>
             </button>
+            <WorkspaceNetworkLauncher />
             <ReportViewBell />
             <Link to="/council" className="ms-action shrink-0 px-2 py-1.5 text-xs sm:px-3" aria-label="Open Intelligence Council"><Users className="size-4" /><span className="ml-1 hidden sm:inline sm:ml-2">Council</span></Link>
             {profileId && <Link to="/compare" search={{ ids: profileId }} className="ms-action shrink-0 px-3 py-1.5" aria-label="Visualize this Mindprint" title="Visualize this Mindprint"><ChartNoAxesCombined className="size-4" /><span className="ml-2 hidden sm:inline">Visualize</span></Link>}
@@ -116,7 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <Palette open={open} setOpen={setOpen} isOwner={isOwner} />
       </div>
-    </ExplainProvider>
+    </ExplainProvider></WorkspaceNetworkProvider>
   );
 }
 
