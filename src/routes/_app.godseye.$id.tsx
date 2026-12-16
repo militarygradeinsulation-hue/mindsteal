@@ -52,7 +52,7 @@ function GodsEyePage() {
       </nav>
       <span className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber">{records} records · {live.sources} sources · {live.rehearsal?.hypotheses ?? 0} cited hypotheses
         {(live.rehearsal?.hypotheses ?? 0) < 2 && <button type="button" disabled={rebuilding} className="min-h-8 rounded-sm border border-amber/60 px-2 text-amber disabled:opacity-50"
-          onClick={async () => { setRebuilding(true); const ok = await rebuild(id); setRebuilding(false); toast[ok ? "success" : "error"](ok ? "Analysis rebuilt. God's Eye now uses the new cited hypotheses." : "Rebuild did not finish. Try again from the Mindprint page."); }}>
+          onClick={async () => { setRebuilding(true); const ok = await rebuild(id); setRebuilding(false); toast[ok ? "success" : "error"](ok ? "Analysis rebuilt. Omni View now uses the new cited hypotheses." : "Rebuild did not finish. Try again from the Mindprint page."); }}>
           {rebuilding ? "Rebuilding…" : "Rebuild analysis for hypotheses"}</button>}
       </span>
     </div>

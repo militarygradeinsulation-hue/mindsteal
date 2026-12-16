@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MindPrint God's Eye: meeting rehearsal</title>
+<title>MindPrint Omni View: meeting rehearsal</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -21,7 +21,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <canvas ref="{{setCanvas}}" data-gev="cockpit" tabindex="0" role="img" aria-label="3D rehearsal of your meeting with {{live.name}}. Each gate is a part of your talk track. Altitude is their conviction, gate color is their predicted reaction. Hold and drag to look around." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair"></canvas>
 
 <header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
-<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">OMNI VIEW</span></div>
 <div style="flex:1;font-size:10px;letter-spacing:.16em;color:#7fc9db">MEETING REHEARSAL · TEST YOUR TALK TRACK AGAINST THEIR BRAIN BEFORE YOU WALK IN</div>
 <nav style="display:flex;gap:6px;font-size:10px;letter-spacing:.16em" aria-label="Screens">
 <a href="lock.html?live=1" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">01 LOCK</a>
@@ -32,6 +32,13 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 
 <aside style="position:absolute;left:16px;top:70px;bottom:16px;width:372px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.88);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
 <div>
+<sc-if value="{{!live.rehearsal}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:16px;top:70px;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;background:rgba(2,4,7,.9);border:1px solid #36dcff">
+<div style="font-size:10px;letter-spacing:.2em;color:#ffb300;margin-bottom:12px">NO REHEARSAL DATA</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#d6f0ee;line-height:1.6;text-align:center;max-width:500px">Run Auto Research first to build cited hypotheses. The rehearsal reads your saved sources and shows how each talk-track option is predicted to land.</div>
+<div style="margin-top:20px"><a href="brain.html?live=1" style="color:#36dcff;text-decoration:none;font-size:10px">Go to Brain View →</a></div>
+</div>
+</sc-if>
 <div style="font-size:10px;letter-spacing:.2em;color:#36dcff">YOUR TALK TRACK</div>
 <div style="font-family:Inter,sans-serif;font-size:12.5px;color:#d6f0ee;margin-top:6px;line-height:1.45">Pick what you plan to say in each part. The brain predicts how they react, using their cited hypotheses. Directional, not a forecast.</div>
 </div>
@@ -109,6 +116,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 function gevRandC(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 var CK_SEG = (window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.seg) || (window.__MP_LIVE.nodes ? [{"k": "OPEN", "opts": [{"id": "x0", "short": "Not enough evidence", "full": "Fewer than two cited hypotheses. Run Rebuild analysis first.", "d": [0, 0], "r": "a", "says": "No cited hypotheses to rehearse against yet.", "cite": "None"}]}] : null) || [{"k": "OPEN", "opts": [{"id": "o1", "short": "Company intro", "full": "Company intro and client logos", "d": [-2, -6], "r": "a", "says": "\"What does this do to my cost per load?\"", "cite": "FR-01 · CM-02", "fix": "Skip the intro. Open with her number."}, {"id": "o2", "short": "Cost of delay", "full": "Cost of delay: $41K a week on one lane", "d": [4, 12], "r": "g", "says": "\"Show me how you got $41K.\"", "cite": "HYP-07 · 77%", "ask": ["How did you get $41K a week?", "Dwell hours × loads × cost per hour, on one slide."], "bring": "The $/week math on one slide"}, {"id": "o3", "short": "Ask her goals", "full": "Ask about her cost goals for next quarter", "d": [6, 4], "r": "g", "says": "\"Cost per load down 6% by Q3.\"", "cite": "CM-02 · 0.86"}]}, {"k": "PROBLEM", "opts": [{"id": "p1", "short": "Network gaps", "full": "Visibility gaps across the whole network", "d": [-3, -8], "r": "r", "says": "\"Big-bang fixes are how you lose a quarter.\"", "cite": "RK-02 · 0.76", "fix": "Name one lane, not the network."}, {"id": "p2", "short": "Worst lane", "full": "The one lane with the worst dwell time", "d": [3, 10], "r": "g", "says": "\"That is lane 7. I know it.\"", "cite": "TH-01 · 0.88", "ask": ["Why that lane first?", "Highest dwell hours and a site lead who will run it."]}]}, {"k": "OFFER", "opts": [{"id": "f1", "short": "90-day rollout", "full": "90-day rollout across all 14 lanes", "d": [-4, -14], "r": "r", "says": "\"We pilot in one lane first.\"", "cite": "HYP-06 · 82%", "fix": "Cut it to a 30-day pilot in one lane."}, {"id": "f2", "short": "30-day pilot", "full": "30-day pilot in one lane, with a rollback plan", "d": [5, 14], "r": "g", "says": "\"What if cost per load does not move?\"", "cite": "HYP-06 · RK-02", "ask": ["What if cost per load does not move?", "Rollback in one day, and no fee if the number does not move."], "bring": "A one-page rollback plan"}]}, {"k": "PROOF", "opts": [{"id": "r1", "short": "Dashboard demo", "full": "Live dashboard demo", "d": [-2, -6], "r": "a", "says": "\"Who on a dock says this works?\"", "cite": "PR-03 · 0.84", "fix": "Swap the demo for a site lead quote."}, {"id": "r2", "short": "Site lead quote", "full": "Quote from a site lead at a similar 3PL", "d": [6, 10], "r": "g", "says": "\"Can I call that site lead?\"", "cite": "PR-03 · LD-01", "ask": ["Can I talk to that site lead?", "Yes. Set the call up before the meeting."], "bring": "A site lead who will take her call"}, {"id": "r3", "short": "Case study PDF", "full": "Case study PDF with charts", "d": [0, 2], "r": "a", "says": "\"Send it over.\" She will not read it.", "cite": "FR-01 · 0.72", "fix": "One number on one slide beats a PDF."}]}, {"k": "ASK", "opts": [{"id": "a1", "short": "Annual contract", "full": "Sign the annual contract today", "d": [-6, -10], "r": "r", "says": "\"Not before a pilot.\"", "cite": "CORE · RK-02", "fix": "Ask for the pilot, not the contract."}, {"id": "a2", "short": "Approve pilot", "full": "Approve the 30-day pilot, judged on cost per load", "d": [4, 12], "r": "g", "says": "\"Which lane, and who runs it on site?\"", "cite": "CORE · 0.90", "ask": ["Who runs it on site?", "Her site lead, with your team on the dock day one."]}, {"id": "a3", "short": "Dock visit", "full": "Walk lane 7 with her site lead next week", "d": [8, 8], "r": "g", "says": "\"I will be there at 5 a.m.\"", "cite": "TR-01 · LD-01", "bring": "Your team at the first truck, in person"}]}];
+var HAS_REHEARSAL = !!(window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.seg && window.__MP_LIVE.rehearsal.seg.length > 0);
 var CK_DRAFT = (window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.draft) || (window.__MP_LIVE.nodes ? {"OPEN": "x0"} : null) || {"OPEN": "o1", "PROBLEM": "p1", "OFFER": "f1", "PROOF": "r1", "ASK": "a1"};
 var CK_G = [40, 80, 120, 160, 200], CK_END = 228, CK_T0 = 55, CK_C0 = 40;
 function ckX(z) { return 3 * Math.sin(z / 30); }
