@@ -79,6 +79,21 @@
 .ov-meter { height: 2px; background: rgba(54, 220, 255, .12); }
 .ov-meter > i { display: block; height: 100%; background: var(--ov-cyan); transform-origin: left; animation: ov-grow .9s cubic-bezier(.4, 0, .2, 1) both; }
 
+/* Screen switch: one cyan line sweeps down the new screen, then is gone. */
+.ov-screen-scan { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 5; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--ov-cyan) 20%, var(--ov-cyan) 80%, transparent);
+  box-shadow: 0 0 14px var(--ov-cyan), 0 0 40px rgba(54, 220, 255, .35);
+  animation: ov-screen-scan .55s cubic-bezier(.4, 0, .2, 1) forwards; }
+
+/* Tab bar: a single line that scrolls; fades show there is more on either side. */
+.ov-tabs-track { scrollbar-width: none; scroll-behavior: smooth; }
+.ov-tabs-track::-webkit-scrollbar { display: none; }
+.ov-tabs::before, .ov-tabs::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40px; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .2s; }
+.ov-tabs::before { left: 24px; background: linear-gradient(90deg, var(--ov-bg), transparent); }
+.ov-tabs::after { right: 24px; background: linear-gradient(270deg, var(--ov-bg), transparent); }
+.ov-tabs.is-l::before, .ov-tabs.is-r::after { opacity: 1; }
+
+@keyframes ov-screen-scan { 0% { top: 0; opacity: 1; } 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
 @keyframes ov-scan { to { top: 100%; } }
 @keyframes ov-tick { 0%, 100% { opacity: .15 } 50% { opacity: 1 } }
 @keyframes ov-sweep { to { left: 100%; } }
@@ -92,5 +107,7 @@
   .ov-ticks i { opacity: .6; }
   .ov-edge.is-draw { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
   .ov-meter > i { animation: none; }
-  .ov-boot, .ov-edge, .ov-node { transition: none; }
+  .ov-boot, .ov-edge, .ov-node, .ov-tabs::before, .ov-tabs::after { transition: none; }
+  .ov-screen-scan { display: none; animation: none; }
+  .ov-tabs-track { scroll-behavior: auto; }
 }
