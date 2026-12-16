@@ -32,15 +32,8 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 
 <aside style="position:absolute;left:16px;top:70px;bottom:16px;width:372px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.88);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
 <div>
-<sc-if value="!HAS_REHEARSAL" hint-placeholder-val="true">
-<div style="position:absolute;left:16px;top:70px;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;background:rgba(2,4,7,.9);border:1px solid #36dcff">
-<div style="font-size:10px;letter-spacing:.2em;color:#ffb300;margin-bottom:12px">NO REHEARSAL DATA</div>
-<div style="font-family:Inter,sans-serif;font-size:13px;color:#d6f0ee;line-height:1.6;text-align:center;max-width:500px">Run Auto Research first to build cited hypotheses. The rehearsal reads your saved sources and shows how each talk-track option is predicted to land.</div>
-<div style="margin-top:20px"><a href="brain.html?live=1" style="color:#36dcff;text-decoration:none;font-size:10px">Go to Brain View →</a></div>
-</div>
-</sc-if>
 <div style="font-size:10px;letter-spacing:.2em;color:#36dcff">YOUR TALK TRACK</div>
-<div style="font-family:Inter,sans-serif;font-size:12.5px;color:#d6f0ee;margin-top:6px;line-height:1.45">Pick what you plan to say in each part. The brain predicts how they react, using their cited hypotheses. Directional, not a forecast.</div>
+<div style="font-family:Inter,sans-serif;font-size:12.5px;color:#d6f0ee;margin-top:6px;line-height:1.45">Pick what you plan to say in each part. Add or remove options to see how each changes her predicted reaction. Directional, not a forecast.</div>
 </div>
 <div style="display:flex;gap:6px">
 <button onClick="{{useDraft}}" aria-pressed="{{draftT.pressed}}" style="flex:1;min-height:44px;border:1px solid {{draftT.edge}};background:{{draftT.bg}};color:#e8fbff;font:inherit;font-size:10px;letter-spacing:.12em;cursor:pointer">MY DRAFT</button>
@@ -51,9 +44,41 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.18em;color:#9cc4d4"><span style="color:#36dcff">{{s.n}}</span> {{s.k}}</span><span style="font-size:11px;font-weight:700;color:{{s.dcol}}">{{s.delta}} CONVICTION</span></div>
 <div style="display:flex;gap:4px" role="radiogroup" aria-label="{{s.k}} options">
 <sc-for list="{{s.opts}}" as="o" hint-placeholder-count="3">
-<button onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="flex:1;min-height:44px;padding:0 6px;border:1px solid {{o.edge}};background:{{o.bg}};color:{{o.color}};font:inherit;font-size:10px;letter-spacing:.04em;cursor:pointer">{{o.label}}</button>
-</sc-for>
+<div style="display:flex;gap:3px;align-items:center">
+<button onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="flex:1;min-height:34px;padding:0 6px;border:1px solid {{o.edge}};background:{{o.bg}};color:{{o.color}};font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer">{{o.label}}</button>
+<button onClick="function(){ self.removeOpt('{{s.k}}', '{{o.id}}'); }" aria-label="Remove {{o.short}}" style="min-height:20px;min-width:20px;padding:0;border:1px solid rgba(0,255,255,.25);background:transparent;color:#ff453a;font:inherit;font-size:9px;font-weight:700;cursor:pointer">{{s.opts.length > 1 ? '×' : ''}}</button>
 </div>
+</sc-for>
+<div style="display:flex;gap:3px">
+<button onClick="function(){ self.startAdd('{{s.k}}'); }" style="flex:1;min-height:22px;padding:0 4px;border:1px dashed #36dcff;background:transparent;color:#36dcff;font:inherit;font-size:8px;letter-spacing:.04em;cursor:pointer">+ add</button>
+</div>
+<sc-if value="{{st.editSeg === s.k}}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid rgba(0,255,255,.25);background:rgba(2,6,9,.6);padding:6px;margin-top:4px;display:flex;flex-direction:column;gap:4px">
+<div style="font-size:8px;letter-spacing:.1em;color:#36dcff;margin-bottom:2px">NEW OPTION</div>
+<div style="display:flex;gap:4px">
+<input style="flex:1;padding:2px 4px;border:1px solid rgba(0,255,255,.3);background:transparent;color:#e8fbff;font:inherit;font-size:9px" value="{{newOpt.short}}" onChange="function(e){ self.newOptShort('{{s.k}}', e.target.value); }" placeholder="short label"/>
+<input style="flex:1.5;padding:2px 4px;border:1px solid rgba(0,255,255,.3);background:transparent;color:#e8fbff;font:inherit;font-size:9px" value="{{newOpt.full}}" onChange="function(e){ self.newOptFull('{{s.k}}', e.target.value); }" placeholder="full text"/>
+</div>
+<div style="display:flex;gap:4px">
+<input style="flex:1;padding:2px 4px;border:1px solid rgba(0,255,255,.3);background:transparent;color:#e8fbff;font:inherit;font-size:9px" value="{{newOpt.says}}" onChange="function(e){ self.newOptSays('{{s.k}}', e.target.value); }" placeholder="she will say…"/>
+<input style="flex:1;padding:2px 4px;border:1px solid rgba(0,255,255,.3);background:transparent;color:#e8fbff;font:inherit;font-size:9px" value="{{newOpt.cite}}" onChange="function(e){ self.newOptCite('{{s.k}}', e.target.value); }" placeholder="cite"/>
+</div>
+<div style="display:flex;gap:4px;align-items:center">
+<span style="font-size:8px;color:#9cc4d4">reaction</span>
+<button onClick="function(){ self.newOptR('{{s.k}}', 'g'); }" style="flex:1;padding:2px;border:1px solid {{newOpt.r === 'g' ? '#4be3a0' : 'rgba(0,255,255,.2)'}};background:{{newOpt.r === 'g' ? 'rgba(75,227,160,.2)' : 'transparent'}};color:{{newOpt.r === 'g' ? '#02161c' : '#9cc4d4'}};font:inherit;font-size:8px;cursor:pointer">green</button>
+<button onClick="function(){ self.newOptR('{{s.k}}', 'a'); }" style="flex:1;padding:2px;border:1px solid {{newOpt.r === 'a' ? '#ffb300' : 'rgba(0,255,255,.2)'}};background:{{newOpt.r === 'a' ? 'rgba(255,179,0,.2)' : 'transparent'}};color:{{newOpt.r === 'a' ? '#02161c' : '#9cc4d4'}};font:inherit;font-size:8px;cursor:pointer">amber</button>
+<button onClick="function(){ self.newOptR('{{s.k}}', 'r'); }" style="flex:1;padding:2px;border:1px solid {{newOpt.r === 'r' ? '#ff453a' : 'rgba(0,255,255,.2)'}};background:{{newOpt.r === 'r' ? 'rgba(255,69,58,.2)' : 'transparent'}};color:{{newOpt.r === 'r' ? '#02161c' : '#9cc4d4'}};font:inherit;font-size:8px;cursor:pointer">red</button>
+</div>
+<div style="display:flex;gap:4px;align-items:center">
+<span style="font-size:8px;color:#9cc4d4">Δ conviction</span>
+<input style="flex:1;padding:2px 4px;border:1px solid rgba(0,255,255,.3);background:transparent;color:#e8fbff;font:inherit;font-size:9px" value="{{newOpt.d}}" onChange="function(e){ self.newOptD('{{s.k}}', e.target.value); }" placeholder="e.g. +6"/>
+</div>
+<div style="display:flex;gap:4px">
+<button onClick="function(){ self.saveAdd('{{s.k}}'); }" style="flex:1;min-height:24px;border:1px solid #36dcff;background:rgba(54,220,255,.15);color:#36dcff;font:inherit;font-size:9px;font-weight:700;cursor:pointer">SAVE</button>
+<button onClick="function(){ self.cancelAdd(); }" style="flex:1;min-height:24px;border:1px solid rgba(0,255,255,.25);background:transparent;color:#9cc4d4;font:inherit;font-size:9px;cursor:pointer">CANCEL</button>
+</div>
+</div>
+</sc-if>
 <div style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea;line-height:1.4">{{s.full}}</div>
 <sc-if value="{{s.dead}}" hint-placeholder-val="{{ false }}"><div style="font-size:10px;letter-spacing:.1em;color:#ff8a80">THEY HAVE STOPPED LISTENING BEFORE THIS</div></sc-if>
 </div>
@@ -101,9 +126,11 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <sc-if value="{{hasBring}}" hint-placeholder-val="{{ true }}">
 <div>
 <div style="font-size:10px;letter-spacing:.2em;color:#36dcff;margin-bottom:8px">BRING</div>
+<div style="display:flex;flex-direction:column;gap:8px">
 <sc-for list="{{bring}}" as="b" hint-placeholder-count="2">
 <div style="font-family:Inter,sans-serif;font-size:12px;color:#e8fbff;line-height:1.6">☐ {{b.t}}</div>
 </sc-for>
+</div>
 </div>
 </sc-if>
 <div style="display:flex;gap:6px;margin-top:auto">
@@ -115,8 +142,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 function gevRandC(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-var CK_SEG = (window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.seg) || (window.__MP_LIVE.nodes ? [{"k": "OPEN", "opts": [{"id": "x0", "short": "Not enough evidence", "full": "Fewer than two cited hypotheses. Run Rebuild analysis first.", "d": [0, 0], "r": "a", "says": "No cited hypotheses to rehearse against yet.", "cite": "None"}]}] : null) || [{"k": "OPEN", "opts": [{"id": "o1", "short": "Company intro", "full": "Company intro and client logos", "d": [-2, -6], "r": "a", "says": "\"What does this do to my cost per load?\"", "cite": "FR-01 · CM-02", "fix": "Skip the intro. Open with her number."}, {"id": "o2", "short": "Cost of delay", "full": "Cost of delay: $41K a week on one lane", "d": [4, 12], "r": "g", "says": "\"Show me how you got $41K.\"", "cite": "HYP-07 · 77%", "ask": ["How did you get $41K a week?", "Dwell hours × loads × cost per hour, on one slide."], "bring": "The $/week math on one slide"}, {"id": "o3", "short": "Ask her goals", "full": "Ask about her cost goals for next quarter", "d": [6, 4], "r": "g", "says": "\"Cost per load down 6% by Q3.\"", "cite": "CM-02 · 0.86"}]}, {"k": "PROBLEM", "opts": [{"id": "p1", "short": "Network gaps", "full": "Visibility gaps across the whole network", "d": [-3, -8], "r": "r", "says": "\"Big-bang fixes are how you lose a quarter.\"", "cite": "RK-02 · 0.76", "fix": "Name one lane, not the network."}, {"id": "p2", "short": "Worst lane", "full": "The one lane with the worst dwell time", "d": [3, 10], "r": "g", "says": "\"That is lane 7. I know it.\"", "cite": "TH-01 · 0.88", "ask": ["Why that lane first?", "Highest dwell hours and a site lead who will run it."]}]}, {"k": "OFFER", "opts": [{"id": "f1", "short": "90-day rollout", "full": "90-day rollout across all 14 lanes", "d": [-4, -14], "r": "r", "says": "\"We pilot in one lane first.\"", "cite": "HYP-06 · 82%", "fix": "Cut it to a 30-day pilot in one lane."}, {"id": "f2", "short": "30-day pilot", "full": "30-day pilot in one lane, with a rollback plan", "d": [5, 14], "r": "g", "says": "\"What if cost per load does not move?\"", "cite": "HYP-06 · RK-02", "ask": ["What if cost per load does not move?", "Rollback in one day, and no fee if the number does not move."], "bring": "A one-page rollback plan"}]}, {"k": "PROOF", "opts": [{"id": "r1", "short": "Dashboard demo", "full": "Live dashboard demo", "d": [-2, -6], "r": "a", "says": "\"Who on a dock says this works?\"", "cite": "PR-03 · 0.84", "fix": "Swap the demo for a site lead quote."}, {"id": "r2", "short": "Site lead quote", "full": "Quote from a site lead at a similar 3PL", "d": [6, 10], "r": "g", "says": "\"Can I call that site lead?\"", "cite": "PR-03 · LD-01", "ask": ["Can I talk to that site lead?", "Yes. Set the call up before the meeting."], "bring": "A site lead who will take her call"}, {"id": "r3", "short": "Case study PDF", "full": "Case study PDF with charts", "d": [0, 2], "r": "a", "says": "\"Send it over.\" She will not read it.", "cite": "FR-01 · 0.72", "fix": "One number on one slide beats a PDF."}]}, {"k": "ASK", "opts": [{"id": "a1", "short": "Annual contract", "full": "Sign the annual contract today", "d": [-6, -10], "r": "r", "says": "\"Not before a pilot.\"", "cite": "CORE · RK-02", "fix": "Ask for the pilot, not the contract."}, {"id": "a2", "short": "Approve pilot", "full": "Approve the 30-day pilot, judged on cost per load", "d": [4, 12], "r": "g", "says": "\"Which lane, and who runs it on site?\"", "cite": "CORE · 0.90", "ask": ["Who runs it on site?", "Her site lead, with your team on the dock day one."]}, {"id": "a3", "short": "Dock visit", "full": "Walk lane 7 with her site lead next week", "d": [8, 8], "r": "g", "says": "\"I will be there at 5 a.m.\"", "cite": "TR-01 · LD-01", "bring": "Your team at the first truck, in person"}]}];
-var HAS_REHEARSAL = !!(window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.seg && window.__MP_LIVE.rehearsal.seg.length > 0);
+var CK_SEG = (window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.seg) || (window.__MP_LIVE.nodes ? [{"k": "OPEN", "opts": [{"id": "x0", "short": "Not enough evidence", "full": "Fewer than two cited hypotheses. Run Rebuild analysis first.", "d": [0, 0], "r": "a", "says": "No cited hypotheses to rehearse against yet.", "cite": "None"}]}] : null) || [{"k": "OPEN", "opts": [{"id": "o1", "short": "Company intro", "full": "Company intro and client logos", "d": [-2, -6], "r": "a", "says": "\"What does this do to my cost per load?\"", "cite": "FR-01 · CM-02", "fix": "Skip the intro. Open with her number."}, {"id": "o2", "short": "Cost of delay", "full": "Cost of delay: $41K a week on one lane", "d": [4, 12], "r": "g", "says": "\"Show me how you got $41K.\"", "cite": "HYP-07 · 77%", "ask": ["How did you get $41K a week?", "Dwell hours × loads × cost per hour, on one slide."], "bring": "The $/week math on one slide"}, {"id": "o3", "short": "Ask her goals", "full": "Ask about her cost goals for next quarter", "d": [6, 4], "r": "g", "says": "\"Cost per load down 6% by Q3.\"", "cite": "CM-02 · 0.86"}]}, {"k": "PROBLEM", "opts": [{"id": "p1", "short": "Network gaps", "full": "Visibility gaps across the whole network", "d": [-3, -8], "r": "r", "says": "\"Big-bang fixes are how you lose a quarter.\"", "cite": "RK-02 · 0.76", "fix": "Name one lane, not the network."}, {"id": "p2", "short": "Worst lane", "full": "The one lane with the worst dwell time", "d": [3, 10], "r": "g", "says": "\"That is lane 7. I know it.\"", "cite": "TH-01 · 0.88", "ask": ["Why that lane first?", "Highest dwell hours and a site lead who will run it."]}]}, {"k": "OFFER", "opts": [{"id": "f1", "short": "90-day rollout", "full": "90-day rollout across all 14 lanes", "d": [-4, -14], "r": "r", "says": "\"We pilot in one lane first.\"", "cite": "HYP-06 · 82%", "fix": "Cut it to a 30-day pilot in one lane."}, {"id": "f2", "short": "30-day pilot", "full": "30-day pilot in one lane, with a rollback plan", "d": [5, 14], "r": "g", "says": "\"What if cost per load does not move?\"", "cite": "HYP-06 · RK-02", "ask": ["What if cost per load does not move?", "Rollback in one day, no fee if the number does not move."], "bring": "The $/week math on one slide"}, {"id": "f3", "short": "Custom pilot", "full": "Add your own pilot proposal", "d": [0, 0], "r": "a", "says": "No cited hypothesis for this option yet.", "cite": "None", "fix": "Add evidence first."}], {"k": "PROOF", "opts": [{"id": "r1", "short": "Dashboard demo", "full": "Live dashboard demo", "d": [2, 6], "r": "g", "says": "\"I want to see it with my own data.\"", "cite": "HYP-07 · 77%"}, {"id": "r2", "short": "Case study", "full": "Customer case study with ROI", "d": [1, 4], "r": "a", "says": "\"How did they measure it?\"", "cite": "CM-02 · 0.86"}, {"id": "r3", "short": "Custom proof", "full": "Add your own proof point", "d": [0, 0], "r": "a", "says": "No cited hypothesis for this option yet.", "cite": "None", "fix": "Add evidence first."}], {"k": "ASK", "opts": [{"id": "a1", "short": "Working session", "full": "Propose a working session with their operators", "d": [3, 8], "r": "g", "says": "\"Who else needs to be in that room?\"", "cite": "FR-01 · CM-02"}, {"id": "a2", "short": "Send a proposal", "full": "Send a proposal and follow up next week", "d": [-1, -2], "r": "a", "says": "\"We'll review it and get back to you.\"", "cite": "RK-02 · 0.76"}, {"id": "a3", "short": "Custom ask", "full": "Add your own next step", "d": [0, 0], "r": "a", "says": "No cited hypothesis for this option yet.", "cite": "None", "fix": "Add evidence first."}]}];
 var CK_DRAFT = (window.__MP_LIVE.rehearsal && window.__MP_LIVE.rehearsal.draft) || (window.__MP_LIVE.nodes ? {"OPEN": "x0"} : null) || {"OPEN": "o1", "PROBLEM": "p1", "OFFER": "f1", "PROOF": "r1", "ASK": "a1"};
 var CK_G = [40, 80, 120, 160, 200], CK_END = 228, CK_T0 = 55, CK_C0 = 40;
 function ckX(z) { return 3 * Math.sin(z / 30); }
@@ -124,11 +150,11 @@ function ckH(x, z) { var d = x - ckX(z); return 9 * (1 - Math.exp(-d * d / 260))
 function ckSm(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
 function ckAlt(c) { return 0.7 + Math.max(0, c) / 100 * 7.5; }
 function ckPlan(choice) {
- var opts = CK_SEG.map(function (s) { return s.opts.find(function (o) { return o.id === choice[s.k]; }) || s.opts[0]; });
- var tr = CK_T0, cv = CK_C0, cum = [], lost = -1;
- opts.forEach(function (o, i) { tr += o.d[0]; cv += o.d[1]; cum.push([tr, cv]); if (lost < 0 && cv <= 10) lost = i; });
- var fc = Math.max(0, Math.min(100, cv)), p = lost >= 0 ? 0.04 : 0.06 + 0.77 / (1 + Math.exp(-(fc - 60) / 9));
- return { opts: opts, cum: cum, lost: lost, trust: Math.max(0, Math.min(100, tr)), conv: lost >= 0 ? Math.max(0, cum[lost][1]) : fc, p: p };
+var opts = CK_SEG.map(function (s) { return s.opts.find(function (o) { return o.id === choice[s.k]; }) || s.opts[0]; });
+var tr = CK_T0, cv = CK_C0, cum = [], lost = -1;
+opts.forEach(function (o, i) { tr += o.d[0]; cv += o.d[1]; cum.push([tr, cv]); if (lost < 0 && cv <= 10) lost = i; });
+var fc = Math.max(0, Math.min(100, cv)), p = lost >= 0 ? 0.04 : 0.06 + 0.77 / (1 + Math.exp(-(fc - 60) / 9));
+return { opts: opts, cum: cum, lost: lost, trust: Math.max(0, Math.min(100, tr)), conv: lost >= 0 ? Math.max(0, cum[lost][1]) : fc, p: p };
 }
 function ckConvAt(plan, z) { var c = CK_C0; for (var i = 0; i < 5; i++) { if (plan.lost >= 0 && i > plan.lost) break; c += plan.opts[i].d[1] * ckSm((z - (CK_G[i] - 7)) / 14); } return c; }
 function ckTrustAt(plan, z) { var c = CK_T0; for (var i = 0; i < 5; i++) { if (plan.lost >= 0 && i > plan.lost) break; c += plan.opts[i].d[0] * ckSm((z - (CK_G[i] - 7)) / 14); } return c; }
@@ -139,7 +165,7 @@ class Component extends DCLogic {
 constructor(props) {
 super(props);
 var self = this;
-this.state = { choice: Object.assign({}, CK_DRAFT), running: false, speed: 1, outcome: null, copied: false, focus: -1 };
+this.state = { choice: Object.assign({}, CK_DRAFT), running: false, speed: 1, outcome: null, copied: false, focus: -1, editSeg: -1, newOpt: { short: '', full: '', says: '', cite: '', d: '0', r: 'g' } };
 this.s = 0; this.ov = 1; this.sub = null; this.passed = {};
 this.v = { lx: 0, ly: 0, tlx: 0, tly: 0, drag: null, hx: 0, hy: 0 };
 this.setCanvas = function (el) { self.cv = el; };
@@ -159,12 +185,50 @@ this.raf = requestAnimationFrame(loop);
 }
 componentWillUnmount() { cancelAnimationFrame(this.raf); }
 replan(choice) { this.s = 0; this.passed = {}; this.sub = null; this.setState({ choice: choice, running: false, outcome: null, copied: false }); }
+startAdd(k) { this.setState({ editSeg: k, newOpt: { short: '', full: '', says: '', cite: '', d: '0', r: 'g' } }); }
+cancelAdd() { this.setState({ editSeg: -1, newOpt: { short: '', full: '', says: '', cite: '', d: '0', r: 'g' } }); }
+newOptShort(k, v) { var n = Object.assign({}, this.state.newOpt); n.short = v; this.setState({ newOpt: n }); }
+newOptFull(k, v) { var n = Object.assign({}, this.state.newOpt); n.full = v; this.setState({ newOpt: n }); }
+newOptSays(k, v) { var n = Object.assign({}, this.state.newOpt); n.says = v; this.setState({ newOpt: n }); }
+newOptCite(k, v) { var n = Object.assign({}, this.state.newOpt); n.cite = v; this.setState({ newOpt: n }); }
+newOptD(k, v) { var n = Object.assign({}, this.state.newOpt); n.d = v; this.setState({ newOpt: n }); }
+newOptR(k, r) { var n = Object.assign({}, this.state.newOpt); n.r = r; this.setState({ newOpt: n }); }
+saveAdd(k) {
+var st = this.state, n = st.newOpt;
+if (!n.short && !n.full) { this.cancelAdd(); return; }
+var seg = CK_SEG.find(function (s) { return s.k === k; });
+if (!seg) { this.cancelAdd(); return; }
+var id = k.toLowerCase() + 'c' + Date.now();
+var d = parseFloat(n.d) || 0;
+var opt = { id: id, short: n.short || 'Custom option', full: n.full || n.short || 'Custom option', d: [0, d], r: n.r, says: n.says || 'No cited reason this lands with them.', cite: n.cite || 'Custom entry', fix: n.cite ? 'Add evidence first.' : '' };
+seg.opts.push(opt);
+var c = Object.assign({}, st.choice); c[k] = id;
+this.replan(c);
+this.setState({ choice: c, focus: k, editSeg: -1, newOpt: { short: '', full: '', says: '', cite: '', d: '0', r: 'g' } });
+}
+removeOpt(k, optId) {
+var seg = CK_SEG.find(function (s) { return s.k === k; });
+if (!seg) return;
+seg.opts = seg.opts.filter(function (o) { return o.id !== optId; });
+var st = this.state;
+if (st.choice[k] === optId) {
+var first = seg.opts[0];
+var c = Object.assign({}, st.choice); c[k] = first ? first.id : '';
+this.replan(c);
+this.setState({ choice: c, focus: k });
+} else {
+this.setState({ focus: k });
+}
+}
 frame(t) {
 var cv = this.cv; if (!cv) return;
 var dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
 var W = cv.clientWidth, Hh = cv.clientHeight; if (!W || !Hh) return;
 var dpr = Math.min(2, window.devicePixelRatio || 1);
 if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+var ctx = cv.getContext('2d'); if (!ctx) return;
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.setLineDash([]);
+ctx.fillStyle = '#020407'; ctx.fillRect(0, 0, W, Hh);
 var st = this.state, v = this.v, self = this, plan = ckPlan(st.choice), endZ = ckEndZ(plan);
 if (st.running && !st.outcome) this.s = Math.min(1, this.s + dt * st.speed / 16);
 var z = this.s * endZ;
@@ -184,21 +248,19 @@ var yaw = hd + (oyaw - hd) * ov + v.lx, pit = (-0.04 + climb * 0.6) * (1 - ov) +
 var LP = 404, RP = 372, CX = LP + (W - LP - RP) / 2, CY = Hh * 0.45, F = Hh * 0.95 * (1 - 0.5 * ov);
 var P = [0, 0, 0];
 var cam = function (wx, wy, wz) { var ddx = wx - x, ddy = wy * ex - y, ddz = wz - zc; var x1 = ddx * cyw - ddz * syw, z1 = ddx * syw + ddz * cyw; var y2 = ddy * cpt - z1 * spt, z2 = ddy * spt + z1 * cpt; var x3 = x1 * cr - y2 * sr, y3 = x1 * sr + y2 * cr; P[0] = CX + x3 / z2 * F; P[1] = CY - y3 / z2 * F; P[2] = z2; return z2 > 0.4; };
-var ctx = cv.getContext('2d');
-ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.setLineDash([]);
-var sky = ctx.createLinearGradient(0, 0, 0, Hh); sky.addColorStop(0, '#01060b'); sky.addColorStop(0.45, '#062230'); sky.addColorStop(0.6, '#04131b'); sky.addColorStop(1, '#010407'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Hh);
+ctx.fillStyle = '#020407'; ctx.fillRect(0, 0, W, Hh);
 cam(x + Math.sin(yaw) * 4000, 0, zc + Math.cos(yaw) * 4000); var hzY = P[1];
 var hg = ctx.createLinearGradient(0, hzY - 60, 0, hzY + 40); hg.addColorStop(0, 'rgba(54,220,255,0)'); hg.addColorStop(0.7, 'rgba(54,220,255,0.14)'); hg.addColorStop(1, 'rgba(54,220,255,0)'); ctx.fillStyle = hg; ctx.fillRect(0, hzY - 60, W, 100);
 ctx.fillStyle = '#cfefff'; for (var si = 0; si < this.stars.length; si++) { var sv = this.stars[si], sxp = ((sv[0] - yaw) % 6.283 + 6.283) % 6.283; if (sxp > 3.1) continue; ctx.globalAlpha = 0.25 + sv[2] * 0.5; ctx.fillRect(sxp / 3.1 * W * 1.6 - W * 0.3, hzY - 40 - sv[1] * Hh * 0.8, 1.2, 1.2); }
 // terrain (hidden-line rows)
 var z0 = Math.floor((zc + ov * 70) / 3) * 3, xc = Math.round((x - ov * 70) / 3) * 3, ROWS = 50 + Math.round(ov * 30), COLS = 24, prev = null;
 for (var r = ROWS; r >= 1; r--) {
- var zz = z0 + r * 3, pts = [], fade = Math.pow(1 - r / (ROWS + 2), 1.3);
- for (var c = -COLS; c <= COLS; c++) { var wx = xc + c * 3; pts.push(cam(wx, ckH(wx, zz), zz) ? [P[0], P[1]] : null); }
- if (prev) { ctx.strokeStyle = '#36dcff'; ctx.globalAlpha = 0.26 * fade; ctx.beginPath(); for (var c1 = 0; c1 < pts.length; c1++) if (pts[c1] && prev[c1]) { ctx.moveTo(prev[c1][0], prev[c1][1]); ctx.lineTo(pts[c1][0], pts[c1][1]); } ctx.stroke(); }
- var first = -1, last = -1; for (var c3 = 0; c3 < pts.length; c3++) if (pts[c3]) { if (first < 0) first = c3; last = c3; }
- if (first >= 0) { ctx.globalAlpha = 1 - ov; ctx.fillStyle = r > 34 ? '#020b11' : '#03111a'; ctx.beginPath(); ctx.moveTo(pts[first][0], Hh + 10); for (var c4 = first; c4 <= last; c4++) if (pts[c4]) ctx.lineTo(pts[c4][0], pts[c4][1]); ctx.lineTo(pts[last][0], Hh + 10); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#36dcff'; ctx.globalAlpha = 0.6 * fade * (1 - 0.6 * ov); ctx.beginPath(); var s1 = false; for (var c5 = first; c5 <= last; c5++) { if (!pts[c5]) { s1 = false; continue; } if (!s1) { ctx.moveTo(pts[c5][0], pts[c5][1]); s1 = true; } else ctx.lineTo(pts[c5][0], pts[c5][1]); } ctx.stroke(); }
- prev = pts;
+var zz = z0 + r * 3, pts = [], fade = Math.pow(1 - r / (ROWS + 2), 1.3);
+for (var c = -COLS; c <= COLS; c++) { var wx = xc + c * 3; pts.push(cam(wx, ckH(wx, zz), zz) ? [P[0], P[1]] : null); }
+if (prev) { ctx.strokeStyle = '#36dcff'; ctx.globalAlpha = 0.26 * fade; ctx.beginPath(); for (var c1 = 0; c1 < pts.length; c1++) if (pts[c1] && prev[c1]) { ctx.moveTo(prev[c1][0], prev[c1][1]); ctx.lineTo(pts[c1][0], prev[c1][1]); } ctx.stroke(); }
+var first = -1, last = -1; for (var c3 = 0; c3 < pts.length; c3++) if (pts[c3]) { if (first < 0) first = c3; last = c3; }
+if (first >= 0) { ctx.globalAlpha = 1 - ov; ctx.fillStyle = r > 34 ? '#020b11' : '#03111a'; ctx.beginPath(); ctx.moveTo(pts[first][0], Hh + 10); for (var c4 = first; c4 <= last; c4++) if (pts[c4]) ctx.lineTo(pts[c4][0], pts[c4][1]); ctx.lineTo(pts[last][0], Hh + 10); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#36dcff'; ctx.globalAlpha = 0.6 * fade * (1 - 0.6 * ov); ctx.beginPath(); var s1 = false; for (var c5 = first; c5 <= last; c5++) { if (!pts[c5]) { s1 = false; continue; } if (!s1) { ctx.moveTo(pts[c5][0], pts[c5][1]); s1 = true; } else ctx.lineTo(pts[c5][0], pts[c5][1]); } ctx.stroke(); }
+prev = pts;
 }
 // decision floor (conviction 20) and yes altitude (75): transverse lines ahead
 var levels = [[20, '#ff453a', 'NO ZONE · CONVICTION < 20'], [75, '#4be3a0', 'YES ALTITUDE · CONVICTION 75']];
@@ -213,14 +275,14 @@ ctx.lineWidth = 1; for (var dz = ov > 0.5 ? 0 : Math.ceil(zc / 8) * 8; dz <= end
 ctx.lineCap = 'butt';
 // gates = your talk track
 for (var g = 4; g >= 0; g--) {
- var gz = CK_G[g]; if (ov < 0.5 && (gz < z + 1 || gz - z > 190)) continue; if (plan.lost >= 0 && g > plan.lost) continue;
- var o = plan.opts[g], gc = CK_RC[o.r], gx = ckX(gz), gy = ckY(plan, gz), C = [[-2.2, -1.4], [2.2, -1.4], [2.2, 1.4], [-2.2, 1.4]], pts2 = [], okg = true;
- C.forEach(function (cc) { if (!cam(gx + cc[0], gy + cc[1], gz)) okg = false; pts2.push([P[0], P[1]]); }); if (!okg) continue;
- var foc = st.focus === g, fade2 = ov > 0.5 ? 1 : Math.min(1, (190 - (gz - z)) / 50), nextG = -1; for (var q = 0; q < 5; q++) if (nextG < 0 && CK_G[q] > z) nextG = q;
- ctx.globalAlpha = fade2; ctx.strokeStyle = gc; ctx.lineWidth = foc ? 3 : 2; ctx.shadowColor = gc; ctx.shadowBlur = foc ? 18 : 10; ctx.beginPath(); pts2.forEach(function (p, k) { if (k === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }); ctx.closePath(); ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = fade2 * 0.1; ctx.fillStyle = gc; ctx.fill(); ctx.lineWidth = 1;
- var gw = pts2[1][0] - pts2[0][0], fs = Math.max(9, Math.min(13, gw / 10));
- if (ov < 0.5 && g !== nextG && !foc) continue; ctx.globalAlpha = fade2; ctx.fillStyle = gc; ctx.textAlign = 'center'; ctx.font = '700 ' + fs + 'px "JetBrains Mono", monospace'; try { ctx.letterSpacing = '1.2px'; } catch (x3) {} ctx.fillText('0' + (g + 1) + ' ' + CK_SEG[g].k + ' · ' + o.short.toUpperCase(), (pts2[2][0] + pts2[3][0]) / 2, pts2[3][1] - 8); try { ctx.letterSpacing = '0px'; } catch (x4) {} ctx.textAlign = 'left';
- if (o.r === 'r') { var plx = gx + 3.4; if (cam(plx, ckH(plx, gz), gz)) { var b0 = [P[0], P[1]]; cam(plx, gy + 3.5, gz); var grd = ctx.createLinearGradient(b0[0], b0[1], P[0], P[1]); grd.addColorStop(0, 'rgba(255,69,58,0.9)'); grd.addColorStop(1, 'rgba(255,69,58,0)'); ctx.globalAlpha = fade2; ctx.strokeStyle = grd; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(P[0], P[1]); ctx.stroke(); ctx.lineWidth = 1; ctx.fillStyle = '#ff453a'; ctx.font = '700 10px "JetBrains Mono", monospace'; ctx.fillText('OBJECTION · ' + o.cite.split(' · ')[0], P[0] + 8, P[1] + 12); } }
+var gz = CK_G[g]; if (ov < 0.5 && (gz < z + 1 || gz - z > 190)) continue; if (plan.lost >= 0 && g > plan.lost) continue;
+var o = plan.opts[g], gc = CK_RC[o.r], gx = ckX(gz), gy = ckY(plan, gz), C = [[-2.2, -1.4], [2.2, -1.4], [2.2, 1.4], [-2.2, 1.4]], pts2 = [], okg = true;
+C.forEach(function (cc) { if (!cam(gx + cc[0], gy + cc[1], gz)) okg = false; pts2.push([P[0], P[1]]); }); if (!okg) continue;
+var foc = st.focus === g, fade2 = ov > 0.5 ? 1 : Math.min(1, (190 - (gz - z)) / 50), nextG = -1; for (var q = 0; q < 5; q++) if (nextG < 0 && CK_G[q] > z) nextG = q;
+ctx.globalAlpha = fade2; ctx.strokeStyle = gc; ctx.lineWidth = foc ? 3 : 2; ctx.shadowColor = gc; ctx.shadowBlur = foc ? 18 : 10; ctx.beginPath(); pts2.forEach(function (p, k) { if (k === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }); ctx.closePath(); ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = fade2 * 0.1; ctx.fillStyle = gc; ctx.fill(); ctx.lineWidth = 1;
+var gw = pts2[1][0] - pts2[0][0], fs = Math.max(9, Math.min(13, gw / 10));
+if (ov < 0.5 && g !== nextG && !foc) continue; ctx.globalAlpha = fade2; ctx.fillStyle = gc; ctx.textAlign = 'center'; ctx.font = '700 ' + fs + 'px "JetBrains Mono", monospace'; try { ctx.letterSpacing = '1.2px'; } catch (x3) {} ctx.fillText('0' + (g + 1) + ' ' + CK_SEG[g].k + ' · ' + o.short.toUpperCase(), (pts2[2][0] + pts2[3][0]) / 2, pts2[3][1] - 8); try { ctx.letterSpacing = '0px'; } catch (x4) {} ctx.textAlign = 'left';
+if (o.r === 'r') { var plx = gx + 3.4; if (cam(plx, ckH(plx, gz), gz)) { var b0 = [P[0], P[1]]; cam(plx, gy + 3.5, gz); var grd = ctx.createLinearGradient(b0[0], b0[1], P[0], P[1]); grd.addColorStop(0, 'rgba(255,69,58,0.9)'); grd.addColorStop(1, 'rgba(255,69,58,0)'); ctx.globalAlpha = fade2; ctx.strokeStyle = grd; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(P[0], P[1]); ctx.stroke(); ctx.lineWidth = 1; ctx.fillStyle = '#ff453a'; ctx.font = '700 10px "JetBrains Mono", monospace'; ctx.fillText('OBJECTION · ' + o.cite.split(' · ')[0], P[0] + 8, P[1] + 12); } }
 }
 // decision gate
 if (plan.lost < 0 && (ov > 0.5 || CK_END - z < 190)) { var tx = ckX(CK_END), ty = ckY(plan, CK_END), okt = true; ctx.strokeStyle = plan.conv >= 75 ? '#4be3a0' : '#ffb300'; ctx.lineWidth = 2; ctx.beginPath(); for (var a = 0; a <= 48; a++) { var an = a / 48 * 6.283; if (!cam(tx + Math.cos(an) * 3, ty + Math.sin(an) * 3, CK_END)) okt = false; if (a === 0) ctx.moveTo(P[0], P[1]); else ctx.lineTo(P[0], P[1]); } if (okt) { ctx.globalAlpha = 0.9; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0; cam(tx, ty + 3.8, CK_END); ctx.fillStyle = ctx.strokeStyle; ctx.font = '700 11px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('DECISION', P[0], P[1]); ctx.textAlign = 'left'; } ctx.lineWidth = 1; }
@@ -265,10 +327,10 @@ var tl0 = CX - 230, tl1 = CX + 230, tly = Hh - 62; for (var sgi = 0; sgi < 5; sg
 var cur = tl0 + (tl1 - tl0) * Math.min(1, z / CK_END); ctx.globalAlpha = 1; ctx.fillStyle = hot; ctx.beginPath(); ctx.moveTo(cur, tly - 6); ctx.lineTo(cur - 5, tly - 13); ctx.lineTo(cur + 5, tly - 13); ctx.fill();
 // outcome
 if (st.outcome) { var oc2 = st.outcome, col2 = oc2 === 'yes' ? '#4be3a0' : (oc2 === 'maybe' ? '#ffb300' : '#ff453a'); var ow = Math.min(480, W - LP - RP - 40); ctx.globalAlpha = 0.9; ctx.fillStyle = '#020407'; ctx.fillRect(CX - ow / 2, CY - 70, ow, 140); ctx.globalAlpha = 1; ctx.strokeStyle = col2; ctx.lineWidth = 2; ctx.strokeRect(CX - ow / 2, CY - 70, ow, 140); ctx.lineWidth = 1;
- txt(oc2 === 'yes' ? 'PREDICTED: THEY SAY YES' : (oc2 === 'maybe' ? 'PREDICTED: NO DECISION YET' : 'PREDICTED: THEY SAY NO'), CX, CY - 36, 11, col2, 'center', 700, 2);
- txt(Math.round(plan.p * 100) + '%', CX, CY + 6, 36, col2, 'center', 600, 1);
- txt(plan.lost >= 0 ? 'Lost them at ' + CK_SEG[plan.lost].k + ': ' + plan.opts[plan.lost].short + '.' : (oc2 === 'yes' ? 'Every segment lands. Run this one.' : 'Fix the amber and red segments on the left.'), CX, CY + 36, 11, hot, 'center', 500, 0.5);
- txt(oc2 === 'yes' ? 'Copy the brief on the right.' : 'Or press LET THE BRAIN BUILD IT.', CX, CY + 54, 10, dim, 'center'); }
+txt(oc2 === 'yes' ? 'PREDICTED: THEY SAY YES' : (oc2 === 'maybe' ? 'PREDICTED: NO DECISION YET' : 'PREDICTED: THEY SAY NO'), CX, CY - 36, 11, col2, 'center', 700, 2);
+txt(Math.round(plan.p * 100) + '%', CX, CY + 6, 36, col2, 'center', 600, 1);
+txt(plan.lost >= 0 ? 'Lost them at ' + CK_SEG[plan.lost].k + ': ' + plan.opts[plan.lost].short + '.' : (oc2 === 'yes' ? 'Every segment lands. Run this one.' : 'Fix the amber and red segments on the left.'), CX, CY + 36, 11, hot, 'center', 500, 0.5);
+txt(oc2 === 'yes' ? 'Copy the brief on the right.' : 'Or press LET THE BRAIN BUILD IT.', CX, CY + 54, 10, dim, 'center'); }
 // overview hint
 if (ov > 0.5 && !st.outcome) txt('PREDICTED FLIGHT · GREEN LANDS · AMBER COSTS YOU · RED IS AN OBJECTION', CX, Hh - 248, 9, 'rgba(178,214,212,0.75)', 'center');
 }
@@ -283,8 +345,8 @@ var brief = 'Meeting brief · ' + ((window.__MP_LIVE.rehearsal && window.__MP_LI
 return {
 setCanvas: this.setCanvas, onDown: this.onDown, onMove: this.onMove, onUp: this.onUp, onLeave: this.onLeave,
 segs: CK_SEG.map(function (s, i) { var sel = st.choice[s.k], so = s.opts.find(function (o) { return o.id === sel; }); var dead = plan.lost >= 0 && i > plan.lost;
- return { n: '0' + (i + 1), k: s.k, full: so.full, delta: (so.d[1] >= 0 ? '+' : '') + so.d[1], dcol: CK_RC[so.r], dead: dead, alive: !dead, focus: function () { self.setState({ focus: i }); },
-  opts: s.opts.map(function (o) { var on = o.id === sel; return { label: o.short, pressed: on ? 'true' : 'false', bg: on ? (o.r === 'g' ? 'rgba(75,227,160,.16)' : (o.r === 'a' ? 'rgba(255,179,0,.14)' : 'rgba(255,69,58,.14)')) : 'transparent', edge: on ? CK_RC[o.r] : 'rgba(0,255,255,.2)', color: on ? '#e8fbff' : '#9cc4d4', pick: function () { var c = Object.assign({}, st.choice); c[s.k] = o.id; self.replan(c); self.setState({ focus: i }); } }; }) }; }),
+return { n: '0' + (i + 1), k: s.k, full: so.full, delta: (so.d[1] >= 0 ? '+' : '') + so.d[1], dcol: CK_RC[so.r], dead: dead, alive: !dead, focus: function () { self.setState({ focus: i }); },
+opts: s.opts.map(function (o, oi) { var on = o.id === sel; return { label: o.short, idx: oi, pressed: on ? 'true' : 'false', bg: on ? (o.r === 'g' ? 'rgba(75,227,160,.16)' : (o.r === 'a' ? 'rgba(255,179,0,.14)' : 'rgba(255,69,58,.14)')) : 'transparent', edge: on ? CK_RC[o.r] : 'rgba(0,255,255,.2)', color: on ? '#e8fbff' : '#9cc4d4', pick: function () { var c = Object.assign({}, st.choice); c[s.k] = o.id; self.replan(c); self.setState({ focus: i, editSeg: -1 }); } }; }) }; }),
 draftT: { bg: isDraft ? 'rgba(255,179,0,.14)' : 'transparent', edge: isDraft ? '#ffb300' : 'rgba(0,255,255,.22)', pressed: isDraft ? 'true' : 'false' },
 bestT: { bg: isBest ? 'rgba(75,227,160,.16)' : 'transparent', edge: isBest ? '#4be3a0' : 'rgba(0,255,255,.22)', pressed: isBest ? 'true' : 'false' },
 useDraft: function () { self.replan(Object.assign({}, CK_DRAFT)); },

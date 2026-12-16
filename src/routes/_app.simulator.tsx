@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Send, RotateCcw, Flag, MessageSquare, Target } from "lucide-react";
+import { Send, RotateCcw, Flag, MessageSquare, Target, Play, Shield } from "lucide-react";
 import { PageHeader, Panel, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import { scorecard, simulateReply, type SimControls, type SimTurn } from "@/lib/mindprint/generators";
 import { useStore, audit } from "@/lib/mindprint/store";
@@ -8,7 +8,7 @@ import { GOALS, type Goal } from "@/lib/mindprint/types";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { GodsEyeSimulator } from "@/components/mp/gods-eye-simulator";
+
 
 export const Route = createFileRoute("/_app/simulator")({
   validateSearch: (s: Record<string, unknown>): { mp?: string; q?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined, q: typeof s.q === "string" ? s.q : undefined }),
@@ -46,7 +46,7 @@ function Sim() {
 
   const [live,setLive]=useState(false);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<"conversation" | "godseye">("conversation");
+  const [view, setView] = useState<"conversation" | "brain" | "rehearse" | "lock">("conversation");
   const send = async () => {
     if (!input.trim() || !mp || !model || busy) return;
     const userTurn: SimTurn = { role: "user", text: input };
@@ -107,10 +107,22 @@ function Sim() {
               <MessageSquare className="w-3 h-3 mr-1" /> Conversation
             </button>
             <button
-              className={cn("flex-1 rounded border border-line px-3 py-2 text-xs font-mono", view === "godseye" ? "border-cyan-400 bg-cyan-400/10 text-cyan-400" : "border-transparent text-[#9cc4d4]")}
-              onClick={() => setView("godseye")}
+              className={cn("flex-1 rounded border border-line px-3 py-2 text-xs font-mono", view === "brain" ? "border-cyan-400 bg-cyan-400/10 text-cyan-400" : "border-transparent text-[#9cc4d4]")}
+              onClick={() => setView("brain")}
             >
-              <Target className="w-3 h-3 mr-1" /> Omni View
+              <Target className="w-3 h-3 mr-1" /> Brain
+            </button>
+            <button
+              className={cn("flex-1 rounded border border-line px-3 py-2 text-xs font-mono", view === "rehearse" ? "border-cyan-400 bg-cyan-400/10 text-cyan-400" : "border-transparent text-[#9cc4d4]")}
+              onClick={() => setView("rehearse")}
+            >
+              <Play className="w-3 h-3 mr-1" /> Rehearse
+            </button>
+            <button
+              className={cn("flex-1 rounded border border-line px-3 py-2 text-xs font-mono", view === "lock" ? "border-cyan-400 bg-cyan-400/10 text-cyan-400" : "border-transparent text-[#9cc4d4]")}
+              onClick={() => setView("lock")}
+            >
+              <Shield className="w-3 h-3 mr-1" /> Lock
             </button>
           </div>
           {view === "conversation" ? (
@@ -135,8 +147,21 @@ function Sim() {
               <button className={btnPrimary} disabled={ended || busy} aria-label="Send"><Send className="h-4 w-4" /></button>
             </form>
           </div>
-          ) : mp && model ? (
-            <GodsEyeSimulator mp={mp} model={model} />
+          ) : mp ? (
+            <div className="rounded-md border border-line bg-panel h-full flex flex-col">
+              <div className="flex items-center justify-between border-b border-line px-5 py-3">
+                <div className="text-sm">{mp?.subject.name} · Omni View</div>
+                <span className="rounded-sm border border-amber/50 bg-amber/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber">Live data · not the real person</span>
+              </div>
+              <iframe
+                ref={endRef}
+                title={`Omni View ${view} for ${mp.subject.name}`}
+                src={`/godseye/${id}?screen=${view}&live=1`}
+                className="w-full h-full border-0"
+                style={{ minHeight: "calc(100dvh - 14rem)" }}
+                loading="eager"
+              />
+            </div>
           ) : null}
         {view === "conversation" && (
           <>
