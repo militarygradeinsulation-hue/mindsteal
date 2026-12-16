@@ -110,7 +110,7 @@ function Sim() {
               className={cn("flex-1 rounded border border-line px-3 py-2 text-xs font-mono", view === "godseye" ? "border-cyan-400 bg-cyan-400/10 text-cyan-400" : "border-transparent text-[#9cc4d4]")}
               onClick={() => setView("godseye")}
             >
-              <Target className="w-3 h-3 mr-1" /> God's Eye
+              <Target className="w-3 h-3 mr-1" /> Omni View
             </button>
           </div>
           {view === "conversation" ? (

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MindPrint God's Eye: 3D brain</title>
+<title>MindPrint Omni View: 3D brain</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -23,7 +23,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{ou
 <header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid rgba(0,255,255,.15)">
 <div style="display:flex;align-items:center;gap:10px">
 <svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="#36dcff" stroke-width="1.3" aria-hidden="true"><path d="M14 3c-3-2-8-1-9 3-3 0-4 4-2 6-2 3 1 7 4 6 1 3 5 4 7 2 2 2 6 1 7-2 3 1 6-3 4-6 2-2 1-6-2-6-1-4-6-5-9-3z"></path><path d="M14 3v18M9 8c2 1 3 3 2 5M19 8c-2 1-3 3-2 5"></path></svg>
-<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">OMNI VIEW</span></div>
 </div>
 <label style="flex:1 1 300px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border:1px solid rgba(0,255,255,.22);border-radius:2px;background:rgba(4,16,22,.8)">
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#36dcff" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
@@ -32,8 +32,9 @@ button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{ou
 </label>
 <nav style="display:flex;gap:6px;font-size:10px;letter-spacing:.16em" aria-label="Screens">
 <a href="{{live.back}}" target="_top" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">← REPORT</a>
+<a href="boot.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">01 LOCK</a>
 <span style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid #36dcff;color:#02161c;background:#36dcff">02 BRAIN</span>
-
+<a href="cockpit.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">03 REHEARSE</a>
 </nav>
 <span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4"><span class="gev-blink" style="color:#ff453a">●</span> LIVE 22:41:07Z</span>
 </header>
@@ -104,6 +105,11 @@ ASK THE MIND
 <input class="gev-range" type="range" min="0" max="100" step="1" value="{{slice}}" onChange="{{onSlice}}" style="flex:1">
 <span style="color:#ffb300;min-width:36px">{{slice}}%</span></label>
 <div style="flex:1 1 260px;color:#9cc4d4;font-size:10px;line-height:1.5">{{modeHint}} Slice cuts the near half away to show deep synapses.</div>
+</div>
+<label style="flex:1 1 260px;display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:.16em;color:#7fc9db">CLUSTER
+<input class="gev-range" type="range" min="0" max="100" step="1" value="{{cluster}}" onChange="{{onCluster}}" style="flex:1">
+<span style="color:#ffb300;min-width:36px">{{cluster}}%</span></label>
+<div style="flex:1 1 260px;color:#9cc4d4;font-size:10px;line-height:1.5">Cluster pulls synapses closer together so labels are easier to read.</div>
 </div>
 
 <sc-if value="{{asking}}" hint-placeholder-val="{{ false }}">
@@ -213,7 +219,7 @@ class Component extends DCLogic {
 constructor(props) {
 super(props);
 var self = this;
-this.state = { mode: null, sel: window.__MP_LIVE.nodes ? 'core' : 'dec', year: new Date().getFullYear(), asking: false, askStep: 0, hops: 1, off: {}, outcomes: {}, slice: 100, ids: false, spin: true, replay: false };
+this.state = { mode: null, sel: window.__MP_LIVE.nodes ? 'core' : 'dec', year: new Date().getFullYear(), asking: false, askStep: 0, hops: 1, off: {}, outcomes: {}, slice: 100, cluster: 0, ids: false, spin: true, replay: false };
 this.v = { yaw: -0.42, pitch: 0.16, zoom: 1, vy: 0, vp: 0, tyaw: null, tpitch: null, px: 0, py: 0, tpx: 0, tpy: 0, drag: null, idle: 0, hover: null, lockT: 0, fps: 60 };
 this.setCanvas = function (el) { self.cv = el; };
 this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, r.height]; };
@@ -397,7 +403,7 @@ var screen = [], boxes = [];
 var GC = {"cortex": "#36dcff", "limbic": "#ffb300", "memory": "#b9a2ff", "autopilot": "#4be3a0", "senses": "#e8fbff"};
 var font = function (sz, w) { return (w || 500) + ' ' + sz + 'px "JetBrains Mono", ui-monospace, monospace'; };
 for (var ni = 0; ni < vis.length; ni++) {
- var nd = vis[ni]; proj(nd.p[0], nd.p[1], nd.p[2], tmp);
+ var nd = vis[ni]; var cl = st.cluster / 100; var cx = nd.p[0] * (1 - cl * 0.85), cy = nd.p[1] * (1 - cl * 0.85), cz = nd.p[2] * (1 - cl * 0.85); proj(cx, cy, cz, tmp);
  var col2 = mode === 'flir' ? '#ffffff' : (mode === 'nvg' ? '#e9ffb0' : (mode === 'xray' || mode === 'noir' ? '#ffffff' : GC[nd.g]));
  var nn = nd.p, nlen = Math.sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]) || 1, nfz = (-nn[0] / nlen * sy + nn[2] / nlen * cy) * cp + nn[1] / nlen * sp;
  var hidden = nd.surf && nfz < -0.05 && nd.p[2] <= sliceZ + 0.05; var sliced = nd.p[2] > sliceZ + 0.03;
@@ -413,7 +419,7 @@ for (var ni = 0; ni < vis.length; ni++) {
  screen.push({ id: nd.id, x: tmp[0], y: tmp[1], r: Math.max(12, r0 + 6), z: tmp[2] });
  // label with callout
  if (!hidden || nd.id === st.sel || nd.id === v.hover) {
-  ctx.font = font(10, 600); var label = nd.tag, tw = ctx.measureText(label).width + label.length * 1.2;
+  ctx.font = font(12, 700); var label = nd.tag, tw = ctx.measureText(label).width + label.length * 1.2;
   var cands = [[18, -20], [18, 12], [-18 - tw, -20], [-18 - tw, 12]], ch = null;
   for (var cc = 0; cc < 4 && !ch; cc++) { var bxx = tmp[0] + cands[cc][0], byy = tmp[1] + cands[cc][1] - 9, ok = true; for (var bb = 0; bb < boxes.length; bb++) { var Bx = boxes[bb]; if (bxx < Bx[0] + Bx[2] && bxx + tw > Bx[0] && byy < Bx[1] + Bx[3] && byy + 13 > Bx[1]) { ok = false; break; } } if (ok) ch = cands[cc]; }
   if (!ch) ch = cands[0];
@@ -487,9 +493,10 @@ var tog = function (on) { return { edge: on ? '#ffb300' : 'rgba(54,220,255,.25)'
 return {
 setCanvas: this.setCanvas, onDown: this.onDown, onMove: this.onMove, onUp: this.onUp, onLeave: this.onLeave, onDbl: this.onDbl,
 vl: this.vb.l, vr: this.vb.r, vi: this.vb.i, vo: this.vb.o, vh: this.vb.h,
-modeHint: MH[mode], year: st.year, yearPct: ((st.year - 2014) / 12 * 100) + '%', slice: st.slice,
+modeHint: MH[mode], year: st.year, yearPct: ((st.year - 2014) / 12 * 100) + '%', slice: st.slice, cluster: st.cluster,
 scrub: function (e) { self.setState({ year: Number(e.target.value), replay: false }); },
 onSlice: function (e) { self.setState({ slice: Number(e.target.value) }); },
+  onCluster: function (e) { self.setState({ cluster: Number(e.target.value) }); },
 ask: function () { var on = !st.asking; self.askT0 = performance.now(); self.setState({ asking: on, askStep: 0 }); if (on) { self.v.tyaw = -0.15; self.v.tpitch = 0.2; self.v.idle = performance.now(); } },
 askT: tog(st.asking), idsT: tog(st.ids), spinT: tog(st.spin), repT: tog(st.replay),
 toggleIds: function () { self.setState({ ids: !st.ids }); },

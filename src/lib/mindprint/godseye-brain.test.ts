@@ -5,7 +5,7 @@ import { sampleProfile } from "../../../tests/report-ui/intelligence-view-sample
 import type { Mindprint } from "./types";
 const mindprint = sampleProfile as unknown as Mindprint;
 
-describe("God's Eye brain live data", () => {
+describe("Omni View brain live data", () => {
   it("uses only the Mindprint's own source-traceable records, placed in zones", () => {
     const live = godsEyeBrain(mindprint, new Date("2026-12-15T12:00:00Z"));
     const scene = buildIntelligenceScene(mindprint, []);

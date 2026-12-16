@@ -1,5 +1,5 @@
 /**
- * Live data for the God's Eye brain screen (public/gev/brain.html).
+ * Live data for the Omni View brain screen (public/gev/brain.html).
  * Every node is a facts-only scene record: a verbatim excerpt from an
  * identity-bound saved source. Nodes sit in the functional zone their own
  * words name (brain-zones.ts). Nothing here is sample data.

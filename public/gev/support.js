@@ -1,5 +1,5 @@
 /*
- * Standalone runtime for the MindPrint God's Eye mockups (*.dc.html).
+ * Standalone runtime for the MindPrint Omni View mockups (*.dc.html).
  * The mockups were authored for Claude's design canvas, whose pages load
  * "./support.js". This file plays that role outside the canvas so the exact
  * mockup source runs in any browser from a static server.
