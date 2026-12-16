@@ -132,7 +132,7 @@ async function generateFromMindprint(
       system: RESUME_SYSTEM,
       prompt: JSON.stringify(input),
       maxRetries: 1,
-      maxOutputTokens: 4000,
+      maxOutputTokens: 7000,
       abortSignal: signal,
       providerOptions: { openai: { store: false } },
     });
