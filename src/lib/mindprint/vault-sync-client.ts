@@ -26,7 +26,7 @@ export type CloudRead = {json:string|null;user:string|null;version?:string|null}
 export async function readCloudVault():Promise<CloudRead>{
   const response=await request({method:"GET"});
   // Rolling-deploy compatibility only. Never mask a 401/403 or a database error.
-  if(response.status===404||response.status===405)return await loadVault();
+  if(response.status===404||response.status===405){const legacy=await loadVault();return {json:legacy.json,user:legacy.user};}
   const data=await body(response) as {ok?:boolean;user?:string;json?:string|null;version?:string|null};
   if(!response.ok||!data?.ok)throw new VaultConnectionError(reasonOf(data,response.status));
   if(typeof data.user!=="string"||!(data.json===null||typeof data.json==="string")||!(data.version===null||typeof data.version==="string"))throw new VaultConnectionError("transport");
