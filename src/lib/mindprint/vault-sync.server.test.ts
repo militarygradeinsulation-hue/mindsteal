@@ -3,7 +3,7 @@ const gate=vi.hoisted(()=>({getGateUser:vi.fn()}));
 const db=vi.hoisted(()=>({readOwnerVault:vi.fn(),writeOwnerVault:vi.fn()}));
 vi.mock("../gate.server",()=>gate);
 vi.mock("./vault-storage.server",()=>db);
-import { handleVaultRead,handleVaultWrite } from "./vault-sync.server";
+import { handleVaultRead,handleVaultWrite,sameOrigin } from "./vault-sync.server";
 const endpoint="https://mindprint.example/api/vault-sync";
 const make=(owner="owner",origin="https://mindprint.example")=>new Request(endpoint,{method:"POST",headers:{origin,"sec-fetch-site":"same-origin","content-type":"application/json"},body:JSON.stringify({owner,version:"2026-12-15",mode:"delta",payload:{state:{fields:[],lists:[]}}})});
 describe("stable vault HTTP route",()=>{
@@ -28,5 +28,16 @@ describe("stable vault HTTP route",()=>{
     const failure=await handleVaultWrite(make());expect(failure.status).toBe(503);expect(await failure.json()).toEqual({ok:false,reason:"database-write"});
     db.writeOwnerVault.mockResolvedValueOnce({ok:false,reason:"conflict"});
     expect((await handleVaultWrite(make())).status).toBe(409);
+  });
+  it("accepts the addressed host behind the preview proxy and still blocks other sites",()=>{
+    const preview="https://id-preview--abc.lovable.app";
+    const req=(origin:string|null,h:Record<string,string>={},site="same-origin")=>new Request("http://localhost:8080/api/vault-sync",{method:"POST",headers:{...(origin?{origin}:{}),"sec-fetch-site":site,...h}});
+    expect(sameOrigin(req(preview,{"x-forwarded-host":"id-preview--abc.lovable.app"}))).toBe(true);
+    expect(sameOrigin(req(preview,{host:"id-preview--abc.lovable.app"}))).toBe(true);
+    expect(sameOrigin(req("https://evil.example",{"x-forwarded-host":"id-preview--abc.lovable.app"}))).toBe(false);
+    expect(sameOrigin(req("https://other.lovable.app",{"x-forwarded-host":"id-preview--abc.lovable.app"},"same-site"))).toBe(false);
+    expect(sameOrigin(req(preview,{"x-forwarded-host":"id-preview--abc.lovable.app"},"cross-site"))).toBe(false);
+    expect(sameOrigin(req(null,{"x-forwarded-host":"id-preview--abc.lovable.app"}))).toBe(false);
+    expect(sameOrigin(req("not a url"))).toBe(false);
   });
 });
