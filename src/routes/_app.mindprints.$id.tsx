@@ -311,7 +311,7 @@ function Profile() {
               <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest}
                 onAsk={prompt=>executeIntentAction("chat",prompt)}
                 onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
-              <Link to="/godseye/$id" params={{ id: mp.id }} className={cn(btnGhost, "justify-center")}><Brain className="h-4 w-4 shrink-0" />God's Eye Brain</Link>
+              <Link to="/godseye/$id" params={{ id: mp.id }} className={cn(btnGhost, "justify-center")}><Brain className="h-4 w-4 shrink-0" />God's Eye</Link>
               <ProfileTools readContext={getState} key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} saveResume={saveResumeDraft} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
