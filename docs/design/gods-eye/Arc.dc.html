@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MindPrint God's Eye: life arc</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020407}
+a{color:#36dcff}a:hover{color:#bff4ff}
+@keyframes gev-blink{0%,100%{opacity:1}50%{opacity:.25}}
+.gev-blink{animation:gev-blink 1.4s steps(2) infinite}
+.gev-range{width:100%;accent-color:#ffb300;margin:0}
+button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb300;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;overflow:hidden;background:#020407;color:#d6f0ee;font-family:'JetBrains Mono',monospace;font-size:11px">
+<canvas ref="{{setCanvas}}" data-gev="arc" tabindex="0" role="img" aria-label="Dana Whitfield's life arc as a 3D spiral. Each turn is a year from 2008 to 2026. Beads are quotes and records placed in the year they were said. Threads join records that say the same thing years apart. The amber inner ribbon is how data-driven she sounded each year. Drag to turn the spiral, click a bead to read it." onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerLeave="{{onLeave}}" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas>
+
+<header style="position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid rgba(0,255,255,.15);background:rgba(2,4,7,.8)">
+<div style="font-weight:700;font-size:15px;letter-spacing:.22em;color:#e8fbff">MINDPRINT <span style="color:#36dcff">GOD'S EYE</span> VIEW</div>
+<div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.16em;color:#7fc9db">LIFE ARC · 18 YEARS OF ONE MIND, WOUND INTO A SPIRAL</div>
+<nav style="display:flex;gap:6px;font-size:10px;letter-spacing:.16em" aria-label="Screens">
+<a href="Boot.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">01 LOCK</a>
+<a href="Main.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">02 BRAIN</a>
+<a href="Cockpit.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">03 REHEARSE</a>
+<span style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid #36dcff;color:#02161c;background:#36dcff">04 ARC</span>
+<a href="Print.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">05 PRINT</a>
+<a href="Orbit.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">06 ORBIT</a>
+<a href="Lab.dc.html" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid rgba(0,255,255,.22);color:#9cc4d4;text-decoration:none">07 LAB</a>
+</nav>
+</header>
+
+<aside style="position:absolute;left:16px;top:70px;bottom:96px;width:330px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">SUBJECT</div>
+<div style="font-size:18px;font-weight:600;color:#e8fbff;margin-top:6px">DANA WHITFIELD</div>
+<div style="font-size:10px;letter-spacing:.14em;color:#9cc4d4;margin-top:3px">VP OPERATIONS · NORTHLINE</div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+<div style="border:1px solid rgba(0,255,255,.15);padding:8px"><div style="font-size:9px;letter-spacing:.14em;color:#7fc9db">RECORDS</div><div style="font-size:20px;color:#e8fbff;margin-top:2px">{{nRec}}</div></div>
+<div style="border:1px solid rgba(0,255,255,.15);padding:8px"><div style="font-size:9px;letter-spacing:.14em;color:#7fc9db">THREADS</div><div style="font-size:20px;color:#e8fbff;margin-top:2px">{{nThr}}</div></div>
+<div style="border:1px solid rgba(0,255,255,.15);padding:8px"><div style="font-size:9px;letter-spacing:.14em;color:#7fc9db">HELD 10Y+</div><div style="font-size:20px;color:#ffb300;margin-top:2px">{{nHeld}}</div></div>
+</div>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff">CHAPTERS</div>
+<sc-for list="{{eras}}" as="e" hint-placeholder-count="4">
+<button onClick="{{e.go}}" aria-pressed="{{e.pressed}}" style="display:flex;gap:10px;align-items:stretch;text-align:left;min-height:56px;padding:8px 10px;border:1px solid {{e.edge}};background:{{e.bg}};color:#d6f0ee;font:inherit;cursor:pointer">
+<span style="width:3px;background:{{e.col}};flex:none"></span>
+<span style="display:flex;flex-direction:column;gap:3px">
+<span style="font-size:10px;letter-spacing:.14em;color:{{e.col}}">{{e.span}}</span>
+<span style="font-size:12px;color:#e8fbff">{{e.name}}</span>
+<span style="font-family:Inter,sans-serif;font-size:11.5px;color:#9cc4d4;line-height:1.35">{{e.line}}</span>
+</span>
+</button>
+</sc-for>
+<div style="font-size:10px;letter-spacing:.2em;color:#36dcff;margin-top:4px">BELIEF DRIFT · {{year}}</div>
+<sc-for list="{{drift}}" as="d" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.1em;color:#9cc4d4"><span>{{d.l}}</span><span>{{d.r}}</span></div>
+<div style="position:relative;height:8px;background:rgba(0,255,255,.08)"><div style="position:absolute;top:-3px;width:2px;height:14px;background:#7fc9db;opacity:.6;left:{{d.from}}"></div><div style="position:absolute;top:-3px;width:3px;height:14px;background:#ffb300;left:{{d.now}}"></div></div>
+</div>
+</sc-for>
+<div style="font-family:Inter,sans-serif;font-size:11.5px;color:#7fc9db;line-height:1.4">Grey tick: how she sounded in 2008. Amber tick: the year on the dial.</div>
+</aside>
+
+<aside style="position:absolute;right:16px;top:70px;bottom:96px;width:350px;box-sizing:border-box;padding:14px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15);display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;letter-spacing:.2em;color:#36dcff">LOCKED RECORD</span><span style="font-size:10px;letter-spacing:.14em;color:{{sel.col}}">{{sel.code}}</span></div>
+<div style="font-size:44px;font-weight:600;color:#e8fbff;line-height:1">{{sel.year}}</div>
+<div style="font-size:10px;letter-spacing:.16em;color:{{sel.col}}">{{sel.cat}}</div>
+<div style="font-family:Inter,sans-serif;font-size:17px;color:#e8fbff;line-height:1.4">{{sel.text}}</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:10px;letter-spacing:.1em">
+<span style="border:1px solid rgba(0,255,255,.22);padding:5px 8px;color:#9cc4d4">{{sel.src}}</span>
+<span style="border:1px solid rgba(0,255,255,.22);padding:5px 8px;color:#9cc4d4">CONF {{sel.conf}}</span>
+</div>
+<sc-if value="{{sel.hasEcho}}" hint-placeholder-val="{{ true }}">
+<div style="border:1px solid rgba(255,179,0,.4);background:rgba(255,179,0,.06);padding:10px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:10px;letter-spacing:.16em;color:#ffb300">THREAD · SAID AGAIN {{sel.gap}} YEARS LATER</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#e8fbff;line-height:1.4">{{sel.echo}}</div>
+<div style="font-size:10px;letter-spacing:.1em;color:#9cc4d4">{{sel.echoSrc}}</div>
+<button onClick="{{sel.jump}}" style="align-self:flex-start;min-height:44px;padding:0 12px;border:1px solid #ffb300;background:transparent;color:#ffb300;font:inherit;font-size:10px;letter-spacing:.14em;cursor:pointer">FOLLOW THE THREAD</button>
+</div>
+</sc-if>
+<div style="border-top:1px solid rgba(0,255,255,.12);padding-top:10px">
+<div style="font-size:10px;letter-spacing:.2em;color:#4be3a0">WHAT IT MEANS FOR YOU</div>
+<div style="font-family:Inter,sans-serif;font-size:13px;color:#cfe3ea;line-height:1.45;margin-top:6px">{{sel.read}}</div>
+</div>
+</aside>
+
+<footer style="position:absolute;left:16px;right:16px;bottom:16px;height:64px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:18px;background:rgba(2,4,7,.86);border:1px solid rgba(0,255,255,.15)">
+<button onClick="{{play}}" aria-label="{{playLabel}}" style="min-height:44px;min-width:120px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-size:10px;letter-spacing:.16em;cursor:pointer">{{playText}}</button>
+<div style="font-size:30px;font-weight:600;color:#e8fbff;width:84px">{{year}}</div>
+<label style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="font-size:10px;letter-spacing:.16em;color:#7fc9db">TIME DIAL · DRAG TO GROW THE MIND YEAR BY YEAR</span><input class="gev-range" type="range" min="2008" max="2026" step="1" value="{{year}}" onChange="{{scrub}}"></label>
+<div style="display:flex;border:1px solid rgba(0,255,255,.22)" role="group" aria-label="View">
+<sc-for list="{{views}}" as="w" hint-placeholder-count="3">
+<button onClick="{{w.pick}}" aria-pressed="{{w.pressed}}" style="min-height:44px;padding:0 12px;border:0;background:{{w.bg}};color:{{w.color}};font:inherit;font-size:10px;letter-spacing:.12em;cursor:pointer">{{w.label}}</button>
+</sc-for>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+function arcRand(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var ARC_Y0 = 2008, ARC_Y1 = 2026;
+var ARC_CAT = { mem: ['CAREER RECORD', '#b9a2ff'], think: ['HOW SHE THINKS', '#36dcff'], dec: ['DECISIONS', '#36dcff'], comm: ['COMMUNICATION', '#36dcff'], lead: ['LEADERSHIP', '#36dcff'], risk: ['RISK', '#ffb300'], trust: ['TRUST', '#ffb300'], fric: ['FRICTION', '#ff6b5e'], drive: ['DRIVERS', '#4be3a0'] };
+var ARC_ERAS = [
+ { a: 2008, b: 2011, name: 'The dock years', span: '2008 – 2011 · KEYSTONE 3PL', col: '#b9a2ff', line: 'Night-shift dock supervisor. Learned the job on the floor at 2 a.m.' },
+ { a: 2012, b: 2018, name: 'Site and region', span: '2012 – 2018 · KEYSTONE 3PL', col: '#36dcff', line: 'Ran one site, then three. First rule formed: fix one door, then copy it.' },
+ { a: 2019, b: 2021, name: 'Director', span: '2019 – 2021 · NORTHLINE', col: '#4be3a0', line: 'Moved to Northline. Started to speak in cost per load.' },
+ { a: 2022, b: 2026, name: 'VP Operations', span: '2022 – NOW · NORTHLINE', col: '#ffb300', line: 'Owns the network. Pilots in one lane, posts every win with a number.' }
+];
+var ARC_REC = [
+ { y: 2008.3, c: 'mem', code: 'MEM-01', t: 'Starts as night-shift dock supervisor at Keystone 3PL, Columbus.', s: 'Exact profile', conf: 99, r: 'She came up on the floor. She will ask dock-level questions, so know your door counts.' },
+ { y: 2010.4, c: 'lead', code: 'LD-00', t: '"I learned more on the dock at 2 a.m. than in any class."', s: 'Podcast · Freight Floor ep. 12', conf: 86, r: 'Her credibility test is time on the floor. Say where you have stood, not what you have read.' },
+ { y: 2012.2, c: 'mem', code: 'MEM-02', t: 'Promoted to site manager, Keystone Columbus.', s: 'Exact profile', conf: 99, r: 'Four years from dock to site lead. She respects fast, earned promotions.' },
+ { y: 2013.6, c: 'think', code: 'TH-00', t: '"We cut dwell time 22% by fixing one door, not the whole yard."', s: 'Article · trade interview', conf: 84, r: 'The lane rule is 11 years old. It will not change for your pitch.' },
+ { y: 2015.1, c: 'mem', code: 'MEM-03', t: 'Regional operations manager, three Keystone sites.', s: 'Exact profile', conf: 99, r: 'She has run a rollout across sites. She knows where they break.' },
+ { y: 2016.5, c: 'dec', code: 'DC-00', t: '"A pilot is a promise you can keep."', s: 'Post · LinkedIn', conf: 80, r: 'Offer a pilot as a promise with a date and a number, not as a trial.' },
+ { y: 2017.7, c: 'risk', code: 'RK-01', t: 'Network-wide WMS rollout at Keystone slips two quarters.', s: 'Article · company news', conf: 78, r: 'This is the scar. Every later caution about big rollouts traces back here.' },
+ { y: 2019.2, c: 'mem', code: 'MEM-04', t: 'Joins Northline as Director of Operations.', s: 'Exact profile · filing', conf: 99, r: 'A new company let her set her own rules. She set the pilot-first rule here.' },
+ { y: 2020.4, c: 'comm', code: 'CM-02', t: '"Show me the number I already report on."', s: 'Podcast · Supply Lines', conf: 86, r: 'Use her metric, cost per load. A new metric makes her do work to trust you.' },
+ { y: 2021.5, c: 'lead', code: 'LD-01', t: '"When the dashboard and the site lead disagree, I go stand on the dock."', s: 'Talk · regional ops summit', conf: 81, r: 'Offer a site visit, not a demo.' },
+ { y: 2022.1, c: 'mem', code: 'MEM-05', t: 'Promoted to VP Operations, Northline.', s: 'Exact profile', conf: 99, r: 'She now signs for the network. Her risk is your risk.' },
+ { y: 2023.2, c: 'risk', code: 'RK-02', t: '"Big-bang rollouts are how you lose a quarter."', s: 'Podcast · Supply Lines', conf: 76, r: 'Name the rollback plan before she asks for it.' },
+ { y: 2023.7, c: 'trust', code: 'TR-01', t: 'Credits a vendor who "showed up at 5 a.m. for the first truck."', s: 'Post · LinkedIn', conf: 79, r: 'Be at the pilot start in person. She remembers who came.' },
+ { y: 2024.3, c: 'think', code: 'TH-01', t: '"I never fix the network. I fix a lane and copy it."', s: 'Talk · ops leadership forum', conf: 88, r: 'Shrink your proposal to one lane she can picture.' },
+ { y: 2025.1, c: 'dec', code: 'HYP-06', t: '"We pilot in one lane first. If cost per load does not move in 30 days, it does not scale."', s: 'Podcast · Freight Floor ep. 88', conf: 82, r: 'Name the lane and the 30-day number before she asks.' },
+ { y: 2025.6, c: 'fric', code: 'FR-01', t: '"Twenty slides and no cost per load. I stopped reading."', s: 'Post · LinkedIn', conf: 72, r: 'Number on slide one. Five slides at most.' },
+ { y: 2026.1, c: 'drive', code: 'DR-04', t: 'Posts the Q4 cost-per-load win with the number in the first line.', s: 'Post · LinkedIn', conf: 83, r: 'Give her a number she can post about in 90 days.' }
+];
+var ARC_THR = [[3, 13], [5, 14], [1, 9], [6, 11], [8, 16], [8, 15]];
+var ARC_DRIFT = [
+ { l: 'STORY', r: 'DATA', a: 34, b: 86 },
+ { l: 'EXPLORATORY', r: 'DECISIVE', a: 41, b: 79 },
+ { l: 'ABSTRACT', r: 'CONCRETE', a: 66, b: 90 }
+];
+function arcEra(y) { for (var i = 0; i < ARC_ERAS.length; i++) if (y <= ARC_ERAS[i].b + 0.99) return i; return ARC_ERAS.length - 1; }
+function arcAng(t) { return (t - ARC_Y0) * 1.05; }
+function arcH(t) { return (t - 2017) * 0.6; }
+function arcData(t) { var k = Math.max(0, Math.min(1, (t - ARC_Y0) / (ARC_Y1 - ARC_Y0))); return ARC_DRIFT[0].a + (ARC_DRIFT[0].b - ARC_DRIFT[0].a) * (k * k * (3 - 2 * k)); }
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+var self = this;
+this.state = { year: 2026, sel: 14, playing: false, view: 'orbit' };
+this.v = { yaw: 0.6, pitch: 0.32, tyaw: 0.6, tpitch: 0.32, drag: null, cur: 2026, hover: -1, auto: true };
+this.hits = [];
+this.setCanvas = function (el) { self.cv = el; };
+this.local = function (e) { var r = self.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+this.onDown = function (e) { if (!self.cv) return; var p = self.local(e); try { self.cv.setPointerCapture(e.pointerId); } catch (x) {} self.v.drag = { x: p[0], y: p[1], yaw: self.v.tyaw, pitch: self.v.tpitch, moved: 0 }; self.v.auto = false; };
+this.onMove = function (e) { if (!self.cv) return; var p = self.local(e), v = self.v; if (v.drag) { var dx = p[0] - v.drag.x, dy = p[1] - v.drag.y; v.drag.moved = Math.max(v.drag.moved, Math.abs(dx) + Math.abs(dy)); v.tyaw = v.drag.yaw + dx * 0.006; v.tpitch = Math.max(-0.2, Math.min(1.1, v.drag.pitch + dy * 0.004)); } else { v.hover = self.hit(p[0], p[1]); self.cv.style.cursor = v.hover >= 0 ? 'pointer' : 'grab'; } };
+this.onUp = function (e) { var v = self.v; if (v.drag && v.drag.moved < 5) { var p = self.local(e), h = self.hit(p[0], p[1]); if (h >= 0) self.pick(h); } v.drag = null; };
+this.onLeave = function () { self.v.hover = -1; };
+var R = arcRand(11); this.stars = []; for (var i = 0; i < 420; i++) this.stars.push([R() * 1440, R() * 900, R() * 1.4 + 0.2, R() * 6.28]);
+this.dust = []; for (var j = 0; j < 900; j++) { var t = ARC_Y0 + R() * (ARC_Y1 - ARC_Y0 + 0.6); this.dust.push([t, (R() - 0.5) * 0.9, (R() - 0.5) * 0.5, R()]); }
+}
+componentDidMount() {
+var self = this;
+if (!this.cv) this.cv = document.querySelector('canvas[data-gev="arc"]');
+this.t0 = performance.now(); this.last = this.t0;
+var loop = function (t) { self.raf = requestAnimationFrame(loop); try { self.frame(t); } catch (err) { if (!self.errLogged) { self.errLogged = 1; console.error(err); } } };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+hit(x, y) { var best = -1, bd = 1e9; for (var i = 0; i < this.hits.length; i++) { var h = this.hits[i], d = (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y); if (d < (h.r + 8) * (h.r + 8) && d < bd) { bd = d; best = h.i; } } return best; }
+pick(i) { var y = Math.ceil(ARC_REC[i].y); this.setState({ sel: i, year: Math.max(this.state.year, Math.min(ARC_Y1, y)) }); }
+frame(now) {
+var cv = this.cv; if (!cv) return;
+var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+var dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; var T = Math.max(0, (now - this.t0) / 1000);
+var v = this.v, st = this.state;
+if (st.playing) { v.cur += dt * 1.6; if (v.cur >= ARC_Y1) { v.cur = ARC_Y1; this.setState({ playing: false, year: ARC_Y1 }); } else if (Math.floor(v.cur) !== st.year) this.setState({ year: Math.floor(v.cur) }); }
+else v.cur += (st.year + 0.99 - v.cur) * Math.min(1, dt * 4);
+if (v.auto && !v.drag) v.tyaw += dt * 0.12;
+var vw = st.view;
+var tp = vw === 'top' ? 1.35 : (vw === 'side' ? 0.02 : v.tpitch);
+v.yaw += (v.tyaw - v.yaw) * Math.min(1, dt * 5); v.pitch += (tp - v.pitch) * Math.min(1, dt * 4);
+var cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
+var CX = 724, CY = 430, F = 640, D = 15;
+var P = function (x, y, z) { var x1 = x * cy - z * sy, z1 = x * sy + z * cy; var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp; var s = F / (D + z2); return [CX + x1 * s, CY - y2 * s, z2, s]; };
+var helix = function (t, r) { var a = arcAng(t); return [r * Math.cos(a), arcH(t), r * Math.sin(a)]; };
+g.fillStyle = '#020407'; g.fillRect(0, 0, W, H);
+var bg = g.createRadialGradient(CX, CY, 40, CX, CY, 620); bg.addColorStop(0, 'rgba(20,70,90,.35)'); bg.addColorStop(1, 'rgba(2,4,7,0)'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+for (var i = 0; i < this.stars.length; i++) { var s0 = this.stars[i]; g.globalAlpha = 0.25 + 0.35 * Math.sin(T * 0.8 + s0[3]) * Math.sin(T * 0.8 + s0[3]); g.fillStyle = '#bfefff'; g.fillRect((s0[0] - v.yaw * 30) % 1440 < 0 ? (s0[0] - v.yaw * 30) % 1440 + 1440 : (s0[0] - v.yaw * 30) % 1440, s0[1], s0[2], s0[2]); }
+g.globalAlpha = 1;
+// floor grid
+g.strokeStyle = 'rgba(54,220,255,.07)'; g.lineWidth = 1;
+var fy = arcH(ARC_Y0) - 0.8;
+for (var gr = 1; gr <= 6; gr++) { g.beginPath(); for (var k = 0; k <= 64; k++) { var a0 = k / 64 * 6.283, q = P(Math.cos(a0) * gr, fy, Math.sin(a0) * gr); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); } g.stroke(); }
+for (var sp2 = 0; sp2 < 12; sp2++) { var a1 = sp2 / 12 * 6.283, q0 = P(0, fy, 0), q1 = P(Math.cos(a1) * 6, fy, Math.sin(a1) * 6); g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.stroke(); }
+// spine
+var sb = P(0, arcH(ARC_Y0) - 0.8, 0), st2 = P(0, arcH(v.cur) + 0.3, 0);
+var spg = g.createLinearGradient(sb[0], sb[1], st2[0], st2[1]); spg.addColorStop(0, 'rgba(54,220,255,0)'); spg.addColorStop(1, 'rgba(54,220,255,.5)');
+g.strokeStyle = spg; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sb[0], sb[1]); g.lineTo(st2[0], st2[1]); g.stroke();
+// drift ribbon (inner)
+var N = 380, pts = [];
+for (var n = 0; n <= N; n++) { var tt = ARC_Y0 + n / N * (ARC_Y1 + 0.99 - ARC_Y0); var rr = 0.4 + arcData(tt) / 100 * 1.5; var h0 = helix(tt, rr); pts.push([tt, P(h0[0], h0[1] - 0.12, h0[2]), P(h0[0], h0[1] + 0.12, h0[2])]); }
+for (var n2 = 0; n2 < N; n2++) { var A = pts[n2], B = pts[n2 + 1]; var on = A[0] <= v.cur; g.fillStyle = on ? 'rgba(255,179,0,' + (0.12 + 0.3 * (arcData(A[0]) / 100)) + ')' : 'rgba(255,179,0,.03)'; g.beginPath(); g.moveTo(A[1][0], A[1][1]); g.lineTo(B[1][0], B[1][1]); g.lineTo(B[2][0], B[2][1]); g.lineTo(A[2][0], A[2][1]); g.closePath(); g.fill(); }
+// main helix in segments, colored by era
+var M = 760, prev = null;
+g.lineCap = 'round';
+for (var m = 0; m <= M; m++) {
+ var t2 = ARC_Y0 + m / M * (ARC_Y1 + 0.99 - ARC_Y0), e = ARC_ERAS[arcEra(t2)], h1 = helix(t2, 3), q2 = P(h1[0], h1[1], h1[2]);
+ if (prev) { var lit = t2 <= v.cur; var depth = Math.max(0.25, Math.min(1, 0.75 - q2[2] * 0.09)); g.strokeStyle = e.col; g.globalAlpha = lit ? depth : 0.08; g.lineWidth = lit ? 2.4 * q2[3] / 42 : 1; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(q2[0], q2[1]); g.stroke(); if (lit) { g.globalAlpha = depth * 0.18; g.lineWidth = 9 * q2[3] / 42; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(q2[0], q2[1]); g.stroke(); } }
+ prev = q2;
+}
+g.globalAlpha = 1;
+// dust around lit helix
+for (var di = 0; di < this.dust.length; di++) { var d0 = this.dust[di]; if (d0[0] > v.cur) continue; var a2 = arcAng(d0[0]) + Math.sin(T * 0.3 + d0[3] * 6) * 0.04, r2 = 3 + d0[1]; var q3 = P(r2 * Math.cos(a2), arcH(d0[0]) + d0[2], r2 * Math.sin(a2)); g.fillStyle = ARC_ERAS[arcEra(d0[0])].col; g.globalAlpha = 0.18 + 0.4 * d0[3] * Math.max(0, 0.6 - q3[2] * 0.08); g.fillRect(q3[0], q3[1], 1.4, 1.4); }
+g.globalAlpha = 1;
+// year ticks
+g.font = '500 10px "JetBrains Mono", monospace'; g.textAlign = 'left';
+for (var yr = ARC_Y0; yr <= ARC_Y1; yr++) { var h2 = helix(yr, 3), qa = P(h2[0], h2[1], h2[2]), hb = helix(yr, 3.45), qb = P(hb[0], hb[1], hb[2]); var lit2 = yr <= v.cur; g.strokeStyle = lit2 ? 'rgba(200,245,255,.55)' : 'rgba(200,245,255,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(qa[0], qa[1]); g.lineTo(qb[0], qb[1]); g.stroke(); if (yr % 2 === 0 || yr === ARC_Y1) { g.fillStyle = lit2 ? 'rgba(200,245,255,' + Math.max(0.3, Math.min(0.9, 0.8 - qb[2] * 0.08)) + ')' : 'rgba(200,245,255,.15)'; g.fillText(String(yr), qb[0] + 4, qb[1] + 3); } }
+// cursor ring
+var hc = arcH(v.cur);
+g.strokeStyle = 'rgba(255,179,0,.75)'; g.lineWidth = 1.4; g.setLineDash([4, 6]); g.beginPath();
+for (var k2 = 0; k2 <= 96; k2++) { var a3 = k2 / 96 * 6.283, q4 = P(Math.cos(a3) * 4, hc, Math.sin(a3) * 4); if (k2) g.lineTo(q4[0], q4[1]); else g.moveTo(q4[0], q4[1]); }
+g.stroke(); g.setLineDash([]);
+var tipH = helix(v.cur, 3), tip = P(tipH[0], tipH[1], tipH[2]);
+var tg = g.createRadialGradient(tip[0], tip[1], 0, tip[0], tip[1], 34); tg.addColorStop(0, 'rgba(255,220,140,.9)'); tg.addColorStop(1, 'rgba(255,179,0,0)'); g.fillStyle = tg; g.beginPath(); g.arc(tip[0], tip[1], 34, 0, 6.283); g.fill();
+// threads
+var sel = st.sel;
+for (var th = 0; th < ARC_THR.length; th++) {
+ var ia = ARC_THR[th][0], ib = ARC_THR[th][1], ra = ARC_REC[ia], rb = ARC_REC[ib];
+ if (rb.y > v.cur) continue;
+ var ha = helix(ra.y, 3.3), hb2 = helix(rb.y, 3.3), pa = P(ha[0], ha[1], ha[2]), pb = P(hb2[0], hb2[1], hb2[2]), pm = P(0, (ha[1] + hb2[1]) / 2, 0);
+ var hot = sel === ia || sel === ib;
+ g.strokeStyle = hot ? 'rgba(255,179,0,.95)' : 'rgba(255,179,0,.28)'; g.lineWidth = hot ? 2 : 1;
+ g.beginPath(); g.moveTo(pa[0], pa[1]); g.quadraticCurveTo(pm[0], pm[1], pb[0], pb[1]); g.stroke();
+ if (hot) { var u = (T * 0.45) % 1, mx = (1 - u) * (1 - u) * pa[0] + 2 * (1 - u) * u * pm[0] + u * u * pb[0], my = (1 - u) * (1 - u) * pa[1] + 2 * (1 - u) * u * pm[1] + u * u * pb[1]; g.fillStyle = '#fff2c4'; g.beginPath(); g.arc(mx, my, 3, 0, 6.283); g.fill(); }
+}
+// beads, depth sorted
+var beads = [];
+for (var bi = 0; bi < ARC_REC.length; bi++) { var rc = ARC_REC[bi], hh = helix(rc.y, 3.3), qq = P(hh[0], hh[1], hh[2]); beads.push([qq, bi]); }
+beads.sort(function (x, y) { return y[0][2] - x[0][2]; });
+this.hits = [];
+for (var bj = 0; bj < beads.length; bj++) {
+ var q5 = beads[bj][0], idx = beads[bj][1], rec = ARC_REC[idx], col = ARC_CAT[rec.c][1];
+ var lit3 = rec.y <= v.cur, isSel = idx === sel, isHov = idx === v.hover;
+ var rad = (rec.c === 'mem' ? 5 : 4 + rec.conf / 30) * q5[3] / 42;
+ if (!lit3) { g.strokeStyle = 'rgba(200,245,255,.15)'; g.lineWidth = 1; g.beginPath(); g.arc(q5[0], q5[1], rad, 0, 6.283); g.stroke(); continue; }
+ var pulse = isSel ? 1 + 0.25 * Math.sin(T * 4) : 1;
+ var gg = g.createRadialGradient(q5[0], q5[1], 0, q5[0], q5[1], rad * 4 * pulse); gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.55; g.fillStyle = gg; g.beginPath(); g.arc(q5[0], q5[1], rad * 4 * pulse, 0, 6.283); g.fill(); g.globalAlpha = 1;
+ g.fillStyle = rec.c === 'mem' ? '#020407' : col; g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.arc(q5[0], q5[1], rad, 0, 6.283); g.fill(); g.stroke();
+ if (rec.c === 'mem') { g.fillStyle = col; g.beginPath(); g.arc(q5[0], q5[1], rad * 0.4, 0, 6.283); g.fill(); }
+ if (isSel || isHov) { g.strokeStyle = isSel ? '#ffb300' : '#e8fbff'; g.lineWidth = 1.2; var bx = rad + 7; g.beginPath(); g.moveTo(q5[0] - bx, q5[1] - bx + 5); g.lineTo(q5[0] - bx, q5[1] - bx); g.lineTo(q5[0] - bx + 5, q5[1] - bx); g.moveTo(q5[0] + bx - 5, q5[1] + bx); g.lineTo(q5[0] + bx, q5[1] + bx); g.lineTo(q5[0] + bx, q5[1] + bx - 5); g.stroke();
+  var lbl = rec.code + ' · ' + Math.floor(rec.y); g.font = '600 10px "JetBrains Mono", monospace'; var lw = g.measureText(lbl).width + 12; g.fillStyle = isSel ? '#ffb300' : 'rgba(2,4,7,.9)'; g.fillRect(q5[0] + bx + 6, q5[1] - 9, lw, 18); g.fillStyle = isSel ? '#020407' : '#e8fbff'; g.fillText(lbl, q5[0] + bx + 12, q5[1] + 4); }
+ this.hits.push({ x: q5[0], y: q5[1], r: rad, i: idx });
+}
+// era label at the tip
+var era = ARC_ERAS[arcEra(v.cur)];
+g.textAlign = 'center'; g.font = '600 11px "JetBrains Mono", monospace'; g.fillStyle = era.col; g.fillText(era.name.toUpperCase(), tip[0], tip[1] - 26);
+g.textAlign = 'left';
+// HUD corners
+g.strokeStyle = 'rgba(54,220,255,.35)'; g.lineWidth = 1;
+var L = 366, Rr = 1072, Tt = 70, Bb = 800; [[L, Tt, 1, 1], [Rr, Tt, -1, 1], [L, Bb, 1, -1], [Rr, Bb, -1, -1]].forEach(function (c) { g.beginPath(); g.moveTo(c[0], c[1] + 18 * c[3]); g.lineTo(c[0], c[1]); g.lineTo(c[0] + 18 * c[2], c[1]); g.stroke(); });
+g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(127,201,219,.8)';
+g.fillText('ARC // 0412 · ' + ARC_REC.filter(function (r) { return r.y <= v.cur; }).length + ' RECORDS WIRED · YAW ' + (v.yaw * 57.3 % 360).toFixed(0) + '°', L + 10, Tt + 20);
+g.fillText('INNER RIBBON = STORY → DATA, WIDER IS MORE DATA-DRIVEN', L + 10, Bb - 10);
+}
+renderVals() {
+var self = this, st = this.state, r = ARC_REC[st.sel], cat = ARC_CAT[r.c];
+var echo = null;
+for (var i = 0; i < ARC_THR.length; i++) { var a = ARC_THR[i][0], b = ARC_THR[i][1]; if (a === st.sel) { echo = b; break; } if (b === st.sel) { echo = a; break; } }
+var e = echo != null ? ARC_REC[echo] : null;
+var k = (st.year - ARC_Y0) / (ARC_Y1 - ARC_Y0); k = k * k * (3 - 2 * k);
+var held = {}; ARC_THR.forEach(function (p) { if (ARC_REC[p[1]].y - ARC_REC[p[0]].y >= 10) held[p[0]] = 1; });
+return {
+ nRec: ARC_REC.length, nThr: ARC_THR.length, nHeld: Object.keys(held).length,
+ year: st.year,
+ playText: st.playing ? 'PAUSE' : 'PLAY LIFE', playLabel: st.playing ? 'Pause the life arc' : 'Play the life arc from 2008',
+ play: function () { if (st.playing) self.setState({ playing: false }); else { self.v.cur = ARC_Y0; self.setState({ playing: true, year: ARC_Y0 }); } },
+ scrub: function (ev) { var y = parseInt(ev.target.value, 10); self.setState({ year: y, playing: false }); },
+ eras: ARC_ERAS.map(function (er) { var on = st.year >= er.a && st.year <= er.b; return { name: er.name, span: er.span, line: er.line, col: er.col, pressed: on ? 'true' : 'false', edge: on ? er.col : 'rgba(0,255,255,.15)', bg: on ? 'rgba(54,220,255,.07)' : 'transparent', go: function () { self.v.auto = false; self.setState({ year: er.b, playing: false }); } }; }),
+ drift: ARC_DRIFT.map(function (d) { var now = d.a + (d.b - d.a) * k; return { l: d.l, r: d.r, from: d.a + '%', now: Math.round(now) + '%' }; }),
+ views: [['orbit', 'ORBIT'], ['side', 'SIDE'], ['top', 'TOP']].map(function (w) { var on = st.view === w[0]; return { label: w[1], pressed: on ? 'true' : 'false', bg: on ? '#36dcff' : 'transparent', color: on ? '#02161c' : '#9cc4d4', pick: function () { self.setState({ view: w[0] }); } }; }),
+ sel: { code: r.code, year: Math.floor(r.y), cat: cat[0], col: cat[1], text: r.t, src: r.s.toUpperCase(), conf: r.conf + '%', read: r.r, hasEcho: !!e,
+  gap: e ? Math.abs(Math.floor(e.y) - Math.floor(r.y)) : 0, echo: e ? e.t : '', echoSrc: e ? (Math.floor(e.y) + ' · ' + e.s).toUpperCase() : '',
+  jump: function () { if (echo != null) self.pick(echo); } }
+};
+}
+}
+</script>
+</body>
+</html>

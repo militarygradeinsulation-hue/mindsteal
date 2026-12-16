@@ -3,19 +3,27 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useStore } from "@/lib/mindprint/store";
 import { godsEyeBrain, godsEyeLock, godsEyeRehearsal } from "@/lib/mindprint/godseye-brain";
+import { godsEyeArc, godsEyeLab, godsEyeMirror, godsEyePrint, godsEyeTide, godsEyeVoice } from "@/lib/mindprint/godseye-mind";
+import { buildModel } from "@/lib/mindprint/model";
+import { inferenceByKey, withInteraction } from "@/lib/mindprint/interaction-log";
+import { withOutcome, withoutLastOutcome } from "@/lib/mindprint/learning";
+import { updateProfile } from "@/components/mp/interaction-ledger";
+import type { InteractionTool } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
 
-type Screen = "lock" | "brain" | "rehearse";
+export type Screen = "lock" | "brain" | "rehearse" | "arc" | "print" | "lab" | "voice" | "tide" | "mirror";
+const ALL: Screen[] = ["lock", "brain", "rehearse", "arc", "print", "lab", "voice", "tide", "mirror"];
 export const Route = createFileRoute("/_app/godseye/$id")({
   validateSearch: (s: Record<string, unknown>): { screen?: Screen } =>
-    s.screen === "lock" || s.screen === "rehearse" || s.screen === "brain" ? { screen: s.screen } : {},
+    typeof s.screen === "string" && (ALL as string[]).includes(s.screen) ? { screen: s.screen as Screen } : {},
   head: () => ({ meta: [{ title: "Omni View — MINDPRINT" }, { name: "robots", content: "noindex" }] }),
   component: GodsEyePage,
 });
 
-const SCREENS: [Screen, string][] = [["lock", "01 Identity lock"], ["brain", "02 Brain"], ["rehearse", "03 Rehearse"]];
+const SCREENS: [Screen, string][] = [["lock", "Lock"], ["brain", "Brain"], ["rehearse", "Rehearse"], ["arc", "Arc"], ["print", "Print"], ["lab", "Lab"], ["voice", "Voice"], ["tide", "Tide"], ["mirror", "Mirror"]];
+const LOG_TOOLS: InteractionTool[] = ["voice", "mirror", "lab", "rehearse", "tide"];
 
 /** Omni View screens with this Mindprint's own records. The screen pages in
  * /gev hold no personal data; the gated app posts the records by same-origin
@@ -25,12 +33,42 @@ function GodsEyePage() {
   const search = Route.useSearch();
   const [screen, setScreen] = useState<Screen>(search.screen ?? "brain");
   const mp = useStore((s) => s.mindprints.find((m) => m.id === id));
+  const all = useStore((s) => s.mindprints);
+  const notes = useStore((s) => s.trailNotes);
+  const [rev, setRev] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const rebuild = useRebuildAnalysis();
   const [rebuilding, setRebuilding] = useState(false);
   const live = useMemo(() => {
     if (!mp) return null;
-    return { ...godsEyeBrain(mp), lock: godsEyeLock(mp), rehearsal: godsEyeRehearsal(mp), name: mp.subject.name || "this person", maxYear: new Date().getFullYear(), back: "/mindprints/" + id };
+    const model = buildModel(mp);
+    return { ...godsEyeBrain(mp), lock: godsEyeLock(mp), rehearsal: godsEyeRehearsal(mp), arc: godsEyeArc(mp, notes ?? []), print: godsEyePrint(mp, model), lab: godsEyeLab(mp, all.filter(m => !m.demo)),
+      voice: godsEyeVoice(mp), tide: godsEyeTide(mp), mirror: godsEyeMirror(model), owner: !mp.demo,
+      name: mp.subject.name || "this person", maxYear: new Date().getFullYear(), back: "/mindprints/" + id };
+  }, [mp, all, notes, id]);
+  // Screens write back to the shared learning loop. Same-origin, this frame only, bounded fields.
+  useEffect(() => {
+    if (!mp || mp.demo) return;
+    const onLog = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
+      const d = e.data as Record<string, unknown> | null;
+      if (!d || d.type !== "mp-gev-log") return;
+      const keys = Array.isArray(d.keys) ? d.keys.filter((k): k is string => typeof k === "string" && k.length < 40).slice(0, 6) : [];
+      if (d.action === "outcome" && typeof d.key === "string") {
+        const key = d.key, f = inferenceByKey(mp, key);
+        if (!f) return;
+        if (d.result === "confirmed" || d.result === "refuted") {
+          const result = d.result;
+          updateProfile(id, m => withInteraction(withOutcome(m, f, result, "Logged in Omni View Lab"), { tool: "lab", kind: "outcome", text: f.claim, result: result === "confirmed" ? "landed" : "missed" }));
+        } else if (d.result === "clear") updateProfile(id, m => withoutLastOutcome(m, key));
+        return;
+      }
+      if (d.action === "tried" && typeof d.text === "string" && LOG_TOOLS.includes(d.tool as InteractionTool)) {
+        updateProfile(id, m => withInteraction(m, { tool: d.tool as InteractionTool, kind: "tried", text: d.text as string, hypothesisKeys: keys, score: typeof d.score === "number" ? d.score : undefined }));
+      }
+    };
+    window.addEventListener("message", onLog);
+    return () => window.removeEventListener("message", onLog);
   }, [mp, id]);
   useEffect(() => {
     if (!live) return;
@@ -50,14 +88,14 @@ function GodsEyePage() {
         {SCREENS.map(([k, label]) => <button key={k} type="button" aria-pressed={screen === k} onClick={() => setScreen(k)}
           className={cn("min-h-9 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-wider", screen === k ? "border-cyan-300 bg-cyan-300 text-black" : "border-line text-fg-muted hover:text-white")}>{label}</button>)}
       </nav>
-      <span className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber">{records} records · {live.sources} sources · {live.rehearsal?.hypotheses ?? 0} cited hypotheses
+      <span className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber">{records} records · {live.sources} sources · {live.rehearsal?.hypotheses ?? 0} cited hypotheses · {(mp.interactions ?? []).length} in learning loop
         {(live.rehearsal?.hypotheses ?? 0) < 2 && <button type="button" disabled={rebuilding} className="min-h-8 rounded-sm border border-amber/60 px-2 text-amber disabled:opacity-50"
-          onClick={async () => { setRebuilding(true); const ok = await rebuild(id); setRebuilding(false); toast[ok ? "success" : "error"](ok ? "Analysis rebuilt. Omni View now uses the new cited hypotheses." : "Rebuild did not finish. Try again from the Mindprint page."); }}>
+          onClick={async () => { setRebuilding(true); const ok = await rebuild(id); setRebuilding(false); if (ok) setRev(r => r + 1); toast[ok ? "success" : "error"](ok ? "Analysis rebuilt. Omni View now uses the new cited hypotheses." : "Rebuild did not finish. Try again from the Mindprint page."); }}>
           {rebuilding ? "Rebuilding…" : "Rebuild analysis for hypotheses"}</button>}
       </span>
     </div>
     {records > 0
-      ? <iframe ref={frame} key={id + screen + (mp.updatedAt ?? "")} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 6.5rem)" }} />
+      ? <iframe ref={frame} key={id + screen + rev} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 6.5rem)" }} />
       : <p className="p-8 text-sm text-fg-muted">No source-traceable records yet. Run Auto Research or add a source, then open Omni View again.</p>}
   </div>;
 }

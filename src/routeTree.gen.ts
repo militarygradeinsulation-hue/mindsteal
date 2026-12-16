@@ -52,6 +52,7 @@ import { Route as ApiReplyDraftRouteImport } from './routes/api/reply-draft'
 import { Route as ApiReportChatRouteImport } from './routes/api/report-chat'
 import { Route as ApiResumeStudioRouteImport } from './routes/api/resume-studio'
 import { Route as ApiSimulateRouteImport } from './routes/api/simulate'
+import { Route as ApiVaultSyncRouteImport } from './routes/api/vault-sync'
 import { Route as BriefTokenRouteImport } from './routes/brief.$token'
 import { Route as EmbedMindprintRouteImport } from './routes/embed.mindprint'
 import { Route as ExamplesSlugRouteImport } from './routes/examples.$slug'
@@ -287,6 +288,11 @@ const ApiSimulateRoute = ApiSimulateRouteImport.update({
   path: '/api/simulate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVaultSyncRoute = ApiVaultSyncRouteImport.update({
+  id: '/api/vault-sync',
+  path: '/api/vault-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BriefTokenRoute = BriefTokenRouteImport.update({
   id: '/brief/$token',
   path: '/brief/$token',
@@ -427,6 +433,7 @@ export interface FileRoutesByFullPath {
   '/api/report-chat': typeof ApiReportChatRoute
   '/api/resume-studio': typeof ApiResumeStudioRoute
   '/api/simulate': typeof ApiSimulateRoute
+  '/api/vault-sync': typeof ApiVaultSyncRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
@@ -490,6 +497,7 @@ export interface FileRoutesByTo {
   '/api/report-chat': typeof ApiReportChatRoute
   '/api/resume-studio': typeof ApiResumeStudioRoute
   '/api/simulate': typeof ApiSimulateRoute
+  '/api/vault-sync': typeof ApiVaultSyncRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
@@ -555,6 +563,7 @@ export interface FileRoutesById {
   '/api/report-chat': typeof ApiReportChatRoute
   '/api/resume-studio': typeof ApiResumeStudioRoute
   '/api/simulate': typeof ApiSimulateRoute
+  '/api/vault-sync': typeof ApiVaultSyncRoute
   '/brief/$token': typeof BriefTokenRoute
   '/embed/mindprint': typeof EmbedMindprintRoute
   '/examples/$slug': typeof ExamplesSlugRoute
@@ -620,6 +629,7 @@ export interface FileRouteTypes {
     | '/api/report-chat'
     | '/api/resume-studio'
     | '/api/simulate'
+    | '/api/vault-sync'
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
@@ -683,6 +693,7 @@ export interface FileRouteTypes {
     | '/api/report-chat'
     | '/api/resume-studio'
     | '/api/simulate'
+    | '/api/vault-sync'
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
@@ -747,6 +758,7 @@ export interface FileRouteTypes {
     | '/api/report-chat'
     | '/api/resume-studio'
     | '/api/simulate'
+    | '/api/vault-sync'
     | '/brief/$token'
     | '/embed/mindprint'
     | '/examples/$slug'
@@ -791,6 +803,7 @@ export interface RootRouteChildren {
   ApiReportChatRoute: typeof ApiReportChatRoute
   ApiResumeStudioRoute: typeof ApiResumeStudioRoute
   ApiSimulateRoute: typeof ApiSimulateRoute
+  ApiVaultSyncRoute: typeof ApiVaultSyncRoute
   BriefTokenRoute: typeof BriefTokenRoute
   EmbedMindprintRoute: typeof EmbedMindprintRoute
   ExamplesSlugRoute: typeof ExamplesSlugRoute
@@ -1110,6 +1123,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSimulateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/vault-sync': {
+      id: '/api/vault-sync'
+      path: '/api/vault-sync'
+      fullPath: '/api/vault-sync'
+      preLoaderRoute: typeof ApiVaultSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/brief/$token': {
       id: '/brief/$token'
       path: '/brief/$token'
@@ -1330,6 +1350,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReportChatRoute: ApiReportChatRoute,
   ApiResumeStudioRoute: ApiResumeStudioRoute,
   ApiSimulateRoute: ApiSimulateRoute,
+  ApiVaultSyncRoute: ApiVaultSyncRoute,
   BriefTokenRoute: BriefTokenRoute,
   EmbedMindprintRoute: EmbedMindprintRoute,
   ExamplesSlugRoute: ExamplesSlugRoute,
