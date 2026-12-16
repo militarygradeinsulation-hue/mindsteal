@@ -40,14 +40,16 @@ class P:
         assert k == 1, "nav"
         self.m = re.sub(r'aria-label="[^"]*" (onPointerDown|style="position:absolute;inset:0)', lambda mm: 'aria-label="' + aria + '" ' + mm.group(1), self.m, count=1)
 
-    def notice(self, key, title, body):
+    def notice(self, key, title, body, rebuild=False):
         # Opaque, so no sample data shows behind it.
         block = ('<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px">'
                  '<div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">' + title + '</div>'
-                 '<div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">' + body + '</div></div></div></sc-if>\n</div>\n</x-dc>')
+                 '<div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">' + body + '</div>'
+                 + ('<button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:\'JetBrains Mono\',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button>' if rebuild else '')
+                 + '</div></div></sc-if>\n</div>\n</x-dc>')
         self.rm("</div>\n</x-dc>", block)
         self.rs("renderVals() {\nvar self = this", "renderVals() {\nvar noData = !!(window.__MP_LIVE && window.__MP_LIVE.name) && !window.__MP_LIVE." + key + ";\nvar self = this")
-        self.s = re.sub(r"\nreturn \{\n", "\nreturn {\n noData: noData,\n", self.s, count=1)
+        self.s = re.sub(r"\nreturn \{\n", "\nreturn {\n noData: noData,\n rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',\n rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },\n", self.s, count=1)
 
     def pronouns(self):
         t = self.m
@@ -105,7 +107,7 @@ p.pronouns()
 p.rs("var PR_RIDGES = 44;", "var PR_RIDGES = 44;\nvar PR_LIVE = window.__MP_LIVE && window.__MP_LIVE.print;\nif (PR_LIVE) { PR_DIMS = PR_LIVE.dims; PR_TRUST = PR_LIVE.trust; }")
 p.rs("var conf = 4, total = 5;", "var conf = PR_LIVE ? PR_LIVE.calib.conf : 4, total = PR_LIVE ? PR_LIVE.calib.total : 5;")
 p.rs(" calib: Math.round(conf / total * 100) + '%',\n calibLine: conf + ' of ' + total + ' logged predictions came true.'", " calib: total ? Math.round(conf / total * 100) + '%' : '—',\n calibLine: total ? conf + ' of ' + total + ' logged predictions came true.' : 'No predictions logged yet. Score them in the Lab.'")
-p.notice("print", "NOT ENOUGH CITED LANGUAGE YET", "The fingerprint needs cited records of how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Print again.")
+p.notice("print", "NOT ENOUGH CITED LANGUAGE YET", "The fingerprint needs cited records of how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Print again.", rebuild=True)
 p.save("print.html")
 
 # ---------------- LAB ----------------
@@ -114,7 +116,7 @@ p.chrome("Hypothesis lab. Each crystal is a cited hypothesis about how this pers
 p.pronouns()
 p.rs("function lbCol(o)", "var LB_LIVE = window.__MP_LIVE && window.__MP_LIVE.lab;\nif (LB_LIVE) { LB_SRC = LB_LIVE.src; LB_H = LB_LIVE.h; }\nfunction lbCol(o)")
 p.rs("setOut(i, o) {", "setOut(i, o) { if (LB_H[i].key && window.__mpLog) window.__mpLog({ action: 'outcome', key: LB_H[i].key, result: o === 'yes' ? 'confirmed' : (o === 'no' ? 'refuted' : 'clear') });")
-p.notice("lab", "NO CITED HYPOTHESES YET", "The lab tests cited hypotheses. Use Rebuild analysis on the Omni View bar to create them from the saved sources.")
+p.notice("lab", "NO CITED HYPOTHESES YET", "The lab tests cited hypotheses. Use Rebuild analysis on the Omni View bar to create them from the saved sources.", rebuild=True)
 p.save("lab.html")
 
 # ---------------- VOICE ----------------
@@ -145,7 +147,7 @@ p.rs("endLine: end >= 60 ? 'Inside the yes zone. She is likely to agree to the p
      "endLine: end >= 60 ? 'Inside the yes zone. The track fits their cited patterns.' : (end >= 35 ? 'Still listening, not yet convinced.' : 'Checked out before your ask.')")
 p.rs("'VOICE // 0412 · REGIONS LIGHT FROM HER CITED HYPOTHESES · THOUGHTS ARE PREDICTIONS'", "'VOICE // ' + (VC_LIVE ? VC_LIVE.rules.length + ' PATTERNS · ' + VC_LIVE.learned + ' LOGGED RESULTS' : '0412') + ' · THOUGHTS ARE PREDICTIONS, NOT QUOTES'")
 p.rs("'HER INTEREST · LINE BY LINE'", "'THEIR INTEREST · LINE BY LINE'")
-p.notice("voice", "NOTHING TO TEST AGAINST YET", "Voice needs cited hypotheses or logged results. Use Rebuild analysis on the Omni View bar, or log what happened in Meeting Prep.")
+p.notice("voice", "NOTHING TO TEST AGAINST YET", "Voice needs cited hypotheses or logged results. Use Rebuild analysis on the Omni View bar, or log what happened in Meeting Prep.", rebuild=True)
 p.save("voice.html")
 
 # ---------------- TIDE ----------------
@@ -181,7 +183,7 @@ p.rs("var mood = bv > 0.25 ? moods[TD_CH[best].id] : 'Quiet year in her public r
 p.rs("g.fillText('TIDE // 0412 · ' + TD_Q.length + ' CITED CRESTS", "g.fillText('TIDE // ' + TY0 + '–' + TY1 + ' · ' + TD_Q.length + ' CITED CRESTS")
 p.rs("DASHED = FORECAST'", "' + (TD_FC ? 'DASHED = FORECAST' : 'TONE FROM WORDS IN EACH QUOTE')")
 p.rm("New posts and talks found by Auto Research add crests here. Campaign Studio and Meeting Prep use the forecast window to time outreach.", "New dated posts and talks found by Auto Research add crests here. Use the waves to choose the tone of your next message.")
-p.notice("tide", "NOT ENOUGH DATED QUOTES YET", "The tide needs at least three dated quotes with a clear tone. Run Auto Research for posts, talks and interviews with dates, then open Tide again.")
+p.notice("tide", "NOT ENOUGH DATED QUOTES YET", "The tide needs at least three dated quotes with a clear tone. Run Auto Research for posts, talks and interviews with dates, then open Tide again.", rebuild=True)
 p.save("tide.html")
 
 # ---------------- MIRROR ----------------
@@ -206,5 +208,5 @@ p.rs("[RX, 'rgba(255,179,0,', hv, 'DANA', -1]", "[RX, 'rgba(255,179,0,', hv, (wi
 p.rs("hears: gp < 18 ? 'She hears someone who talks like her.' : D.hears", "hears: gp < 18 ? 'This reads like someone who talks the way they do.' : D.hears")
 p.rs("(gp < 18 ? 'Close to how she talks.' : D.yt)", "(gp < 18 ? 'Close to how they talk.' : D.yt)")
 p.rs("'RESHAPE IT TO HER PRINT'", "'RESHAPE IT TO THEIR PRINT'")
-p.notice("mirror", "NOT ENOUGH CITED LANGUAGE YET", "Mirror compares your draft to how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Mirror again.")
+p.notice("mirror", "NOT ENOUGH CITED LANGUAGE YET", "Mirror compares your draft to how this person talks. Add sources in their own voice, such as posts, talks or interviews, then open Mirror again.", rebuild=True)
 p.save("mirror.html")

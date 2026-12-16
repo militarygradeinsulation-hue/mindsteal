@@ -61,7 +61,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #ffb
 <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4">CALIBRATION</span><span style="font-family:Inter,sans-serif;font-size:12px;color:#cfe3ea">{{calibLine}}</span></div>
 </div>
 </aside>
-<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NO CITED HYPOTHESES YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The lab tests cited hypotheses. Use Rebuild analysis on the Omni View bar to create them from the saved sources.</div></div></div></sc-if>
+<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px"><div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">NO CITED HYPOTHESES YET</div><div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">The lab tests cited hypotheses. Use Rebuild analysis on the Omni View bar to create them from the saved sources.</div><button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button></div></div></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
@@ -187,6 +187,8 @@ var logged = yes + no;
 var stat = function (x) { return x === 'yes' ? 'HELD' : (x === 'no' ? 'MISSED' : 'OPEN'); };
 return {
  noData: noData,
+ rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  tally: yes + ' HELD · ' + no + ' MISSED · ' + (LB_H.length - logged) + ' OPEN',
  list: LB_H.map(function (x, i) { var on = i === st.sel, c = lbCol(st.out[i]); return { code: x.code, short: x.short, p: x.p + '%', col: c, pressed: on ? 'true' : 'false', edge: on ? c : 'rgba(0,255,255,.12)', bg: on ? 'rgba(54,220,255,.06)' : 'transparent', pick: function () { self.setState({ sel: i }); } }; }),
  h: { code: h.code, cat: h.cat, claim: h.claim, p: h.p + '%', tier: lbTier(h.p), col: lbCol(o), status: stat(o), nc: h.cites.length, test: h.test,

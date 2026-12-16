@@ -171,6 +171,15 @@
       requestAnimationFrame(function () { queued = false; view.update(scopeOf()); });
     };
     setTimeout(function () { if (instance.componentDidMount) instance.componentDidMount(); view.update(scopeOf()); });
+    // Fixed-size screens (1440×900) shrink to fit a phone or a narrow frame instead of cropping.
+    var fit = function () {
+      var el = view.nodes.filter(function (n) { return n.nodeType === 1 && /px/.test(n.style && n.style.width || ""); })[0];
+      if (!el) return;
+      var w = parseFloat(el.style.width), h = parseFloat(el.style.height) || 0;
+      var z = Math.min(1, window.innerWidth / w, h ? Math.max(window.innerHeight, 1) / h : 1);
+      document.documentElement.style.zoom = z < 0.999 ? String(z) : "";
+    };
+    fit(); window.addEventListener("resize", fit);
     window.addEventListener("pagehide", function () { if (instance.componentWillUnmount) instance.componentWillUnmount(); });
   }
   function start() {

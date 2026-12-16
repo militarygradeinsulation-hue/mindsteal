@@ -269,6 +269,8 @@ var k = (st.year - ARC_Y0) / (ARC_Y1 - ARC_Y0); k = k * k * (3 - 2 * k);
 var held = {}; ARC_THR.forEach(function (p) { if (ARC_REC[p[1]].y - ARC_REC[p[0]].y >= 3) held[p[0]] = 1; });
 return {
  noData: noData,
+ rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  nRec: ARC_REC.length, nThr: ARC_THR.length, nHeld: Object.keys(held).length,
  year: st.year, y0: ARC_Y0, y1: ARC_Y1, hasDrift: ARC_DRIFT.length > 0,
  subj: (window.__MP_LIVE.name || 'DANA WHITFIELD').toUpperCase(), role: window.__MP_LIVE.name ? ((window.__MP_LIVE.lock && window.__MP_LIVE.lock.subjectLine) || '').split(' · ').slice(1).join(' · ') : 'VP OPERATIONS · NORTHLINE',
