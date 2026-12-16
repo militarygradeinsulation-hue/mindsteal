@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ArrowLeft, Keyboard, RefreshCw, Search } from "lucide-react";
 import { getState, useStore } from "@/lib/mindprint/store";
 import { factsOnlyMindprint } from "@/lib/mindprint/facts-only";
 import { godsEyeBrain, godsEyeLock, godsEyeRehearsal } from "@/lib/mindprint/godseye-brain";
@@ -14,10 +15,13 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRebuildAnalysis } from "@/components/mp/rebuild-analysis";
 import { OmniDashboard } from "@/components/mp/omni-dashboard";
+import { provenanceGraph } from "@/lib/mindprint/provenance";
+import { ProofGraph } from "@/components/mp/omni/proof-graph";
+import { BootOverlay, EvidenceMissing, Readout, ovButton } from "@/components/mp/omni/instrument";
 
 export type Screen = "lock" | "brain" | "rehearse" | "arc" | "print" | "lab" | "voice" | "tide" | "mirror";
-type View = Screen | "all";
-const ALL: View[] = ["all", "lock", "brain", "rehearse", "arc", "print", "lab", "voice", "tide", "mirror"];
+type View = Screen | "all" | "proof";
+const ALL: View[] = ["all", "proof", "lock", "brain", "rehearse", "arc", "print", "lab", "voice", "tide", "mirror"];
 export const Route = createFileRoute("/_app/godseye/$id")({
   validateSearch: (s: Record<string, unknown>): { screen?: View } =>
     typeof s.screen === "string" && (ALL as string[]).includes(s.screen) ? { screen: s.screen as View } : {},
@@ -25,7 +29,7 @@ export const Route = createFileRoute("/_app/godseye/$id")({
   component: GodsEyePage,
 });
 
-const SCREENS: [View, string][] = [["all", "One View"], ["lock", "Lock"], ["brain", "Brain"], ["rehearse", "Rehearse"], ["arc", "Arc"], ["print", "Print"], ["lab", "Lab"], ["voice", "Voice"], ["tide", "Tide"], ["mirror", "Mirror"]];
+const SCREENS: [View, string][] = [["all", "One View"], ["proof", "Proof"], ["lock", "Lock"], ["brain", "Brain"], ["rehearse", "Rehearse"], ["arc", "Arc"], ["print", "Print"], ["lab", "Lab"], ["voice", "Voice"], ["tide", "Tide"], ["mirror", "Mirror"]];
 const LOG_TOOLS: InteractionTool[] = ["voice", "mirror", "lab", "rehearse", "tide"];
 
 /** Omni View screens with this Mindprint's own records. The screen pages in
@@ -109,26 +113,91 @@ function GodsEyePage() {
     window.addEventListener("message", send);
     return () => window.removeEventListener("message", send);
   }, [live]);
-  if (!mp || !live) return <div className="p-8 text-sm text-fg-muted">This Mindprint is not in your library. <Link className="underline" to="/mindprints">Back to Mindprints</Link></div>;
+  const reduce = useReducedMotion();
+  const proof = useMemo(() => (mp ? provenanceGraph(mp, all.filter(m => !m.demo)) : null), [mp, all]);
+  const [loaded, setLoaded] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const go = (v: View) => {
+    setScreen(v); setLoaded(false);
+    void navigate({ to: "/godseye/$id", params: { id }, search: v === "all" ? {} : { screen: v }, replace: true });
+  };
+  const goRef = useRef(go); goRef.current = go;
+  const screenRef = useRef(screen); screenRef.current = screen;
+  // Keyboard: 0 One View, P Proof, 1-9 the nine screens, [ and ] step through.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+      const order = SCREENS.map(([v]) => v), i = order.indexOf(screenRef.current);
+      let next: View | undefined;
+      if (e.key === "0") next = "all";
+      else if (e.key === "p" || e.key === "P") next = "proof";
+      else if (/^[1-9]$/.test(e.key)) next = order[Number(e.key) + 1];
+      else if (e.key === "]") next = order[(i + 1) % order.length];
+      else if (e.key === "[") next = order[(i - 1 + order.length) % order.length];
+      else if (e.key === "?") { setKeysOpen(o => !o); return; }
+      if (next && next !== screenRef.current) { e.preventDefault(); goRef.current(next); }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+  if (!mp || !live) return <div className="ov flex min-h-[calc(100dvh-4rem)]"><EvidenceMissing title="This Mindprint is not in your library."
+    actions={<Link className={ovButton} to="/mindprints">Back to Mindprints</Link>}>Omni View only opens profiles saved under your access code.</EvidenceMissing></div>;
   const records = live.nodes.length - 2;
+  const hyps = live.rehearsal?.hypotheses ?? 0;
   const ctx = { lab: live.lab, tide: live.tide, arc: live.arc, print: live.print };
-  return <div className={cn("flex flex-col bg-black", screen === "all" ? "h-[calc(100dvh-4rem)]" : "min-h-[calc(100dvh-4rem)]")}>
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs">
-      <Link to="/mindprints/$id" params={{ id }} className="inline-flex items-center gap-2 text-fg-muted hover:text-white"><ArrowLeft size={14} /> {mp.subject.name}</Link>
-      <nav className="flex flex-wrap gap-1" aria-label="Omni View screens">
-        {SCREENS.map(([k, label]) => <button key={k} type="button" aria-pressed={screen === k} onClick={() => setScreen(k)}
-          className={cn("min-h-9 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-wider", screen === k ? "border-cyan-300 bg-cyan-300 text-black" : "border-line text-fg-muted hover:text-white")}>{label}</button>)}
-      </nav>
-      <span className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-amber">{records} records · {live.sources} sources · {live.rehearsal?.hypotheses ?? 0} cited hypotheses · {(mp.interactions ?? []).length} in learning loop
-        {(live.rehearsal?.hypotheses ?? 0) < 2 && <button type="button" disabled={rebuilding} className="min-h-8 rounded-sm border border-amber/60 px-2 text-amber disabled:opacity-50"
-          onClick={() => void runRebuild()}>
-          {rebuilding ? "Rebuilding…" : "Rebuild analysis for hypotheses"}</button>}
-      </span>
-    </div>
-    {screen !== "brain" && screen !== "all" && <p className="px-4 py-1.5 text-[11px] text-fg-muted sm:hidden">Turn your phone sideways for a bigger view. Each screen shrinks to fit.</p>}
-    {records > 0 && screen === "all" ? <OmniDashboard key={id + rev} mp={mp} ctx={ctx} register={register} />
-      : records > 0
-      ? <iframe ref={frame} key={id + screen + rev} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 6.5rem)" }} />
-      : <p className="p-8 text-sm text-fg-muted">No source-traceable records yet. Run Auto Research or add a source, then open Omni View again.</p>}
+  const label = SCREENS.find(([k]) => k === screen)?.[1] ?? screen;
+  const research = <Link className={ovButton} to="/scan" search={{ existing: id }}><Search size={12} /> Run Auto Research</Link>;
+  const rebuildBtn = <button type="button" disabled={rebuilding} className={cn(ovButton, "border-[var(--ov-amber)]/60 text-[var(--ov-amber)]")} onClick={() => void runRebuild()}>
+    <RefreshCw size={12} className={cn(rebuilding && !reduce && "animate-spin")} /> {rebuilding ? "Rebuilding…" : "Rebuild analysis"}</button>;
+  const body = records <= 0
+    ? <EvidenceMissing title="No source-traceable records yet." actions={research}>Omni View draws only from saved, identity-bound sources. Run Auto Research or add a source with their own words, then open Omni View again.</EvidenceMissing>
+    : screen === "all" ? <OmniDashboard key={id + rev} mp={mp} ctx={ctx} register={register} />
+    : screen === "proof" ? (proof ? <ProofGraph graph={proof} name={mp.subject.name || "this person"} onOpenLab={() => go("lab")} />
+      : <EvidenceMissing title="No claim has a verbatim citation yet." actions={<>{rebuildBtn}{research}</>}>
+        Proof only shows a claim when a quote supporting it is found word for word in a saved source tied to {mp.subject.name || "this person"}. Rebuild analysis re-reads the saved text; Auto Research adds their own posts, talks and interviews.</EvidenceMissing>)
+    : <div className="relative flex flex-1 flex-col">
+      <BootOverlay done={loaded} label={label} />
+      <iframe ref={frame} key={id + screen + rev} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"}
+        onLoad={() => setTimeout(() => setLoaded(true), reduce ? 0 : 350)} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 8rem)" }} />
+    </div>;
+  return <div className={cn("ov flex flex-col", screen === "all" ? "h-[calc(100dvh-4rem)]" : "min-h-[calc(100dvh-4rem)]")}>
+    <header className="border-b border-[var(--ov-line)]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-2">
+        <Link to="/mindprints/$id" params={{ id }} className="ov-mono inline-flex min-w-0 items-center gap-2 text-[11px] uppercase tracking-wider text-[var(--ov-dim)] hover:text-white">
+          <ArrowLeft size={14} /> <span className="truncate">{mp.subject.name}</span></Link>
+        <span className="ov-mono flex items-center gap-2 text-[10px] uppercase tracking-[.22em] text-[var(--ov-cyan)]"><span className="ov-live-dot" aria-hidden /> Omni View · live</span>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Readout label="Records" value={records} />
+          <Readout label="Sources" value={live.sources} />
+          <Readout label="Cited hypotheses" value={hyps} tone={hyps < 2 ? "amber" : "cyan"} />
+          <Readout label="Learning loop" value={(mp.interactions ?? []).length} tone="amber" hint="Lines tried with this person and their outcomes" />
+          {hyps < 2 && records > 0 && rebuildBtn}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 px-4">
+        <nav className="-mb-px flex flex-1 gap-0.5 overflow-x-auto" aria-label="Omni View screens">
+          {SCREENS.map(([k, name], i) => <button key={k} type="button" aria-pressed={screen === k} onClick={() => go(k)}
+            title={(k === "all" ? "0" : k === "proof" ? "P" : String(i - 1)) + " · " + name}
+            className={cn("ov-mono relative min-h-10 shrink-0 px-3 text-[10px] uppercase tracking-[.16em] transition-colors", screen === k ? "text-white" : "text-[var(--ov-dim)] hover:text-white", k === "proof" && screen !== k && "text-[var(--ov-amber)]/80")}>
+            <span className="mr-1.5 text-[8px] text-[var(--ov-dim)]">{k === "all" ? "00" : k === "proof" ? "PR" : String(i - 1).padStart(2, "0")}</span>{name}
+            {screen === k && <motion.span layoutId="ov-tab" className="absolute inset-x-1 bottom-0 h-px bg-[var(--ov-cyan)] shadow-[0_0_8px_#36dcff]" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }} />}
+          </button>)}
+        </nav>
+        <button type="button" onClick={() => setKeysOpen(o => !o)} aria-expanded={keysOpen} aria-label="Keyboard shortcuts" className="hidden min-h-8 px-1.5 text-[var(--ov-dim)] hover:text-white sm:block"><Keyboard size={14} /></button>
+      </div>
+      {keysOpen && <p className="ov-mono border-t border-[var(--ov-line)] px-4 py-1.5 text-[10px] uppercase tracking-wider text-[var(--ov-dim)]">
+        <kbd className="text-[var(--ov-cyan)]">0</kbd> One View · <kbd className="text-[var(--ov-cyan)]">P</kbd> Proof · <kbd className="text-[var(--ov-cyan)]">1–9</kbd> screens · <kbd className="text-[var(--ov-cyan)]">[ ]</kbd> previous / next · <kbd className="text-[var(--ov-cyan)]">Esc</kbd> close · <kbd className="text-[var(--ov-cyan)]">?</kbd> this help</p>}
+    </header>
+    {screen !== "brain" && screen !== "all" && screen !== "proof" && <p className="px-4 py-1.5 text-[11px] text-[var(--ov-dim)] sm:hidden">Turn your phone sideways for a bigger view. Each screen shrinks to fit.</p>}
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div key={screen} className="flex min-h-0 flex-1 flex-col"
+        initial={reduce ? { opacity: 0 } : { opacity: 0, clipPath: "inset(0 0 100% 0)" }}
+        animate={reduce ? { opacity: 1 } : { opacity: 1, clipPath: "inset(0 0 0% 0)", transitionEnd: { clipPath: "none" } }}
+        exit={reduce ? { opacity: 0 } : { opacity: 0, filter: "blur(2px)" }}
+        transition={{ duration: reduce ? 0.1 : 0.32, ease: [0.4, 0, 0.2, 1] }}>
+        {body}
+      </motion.div>
+    </AnimatePresence>
   </div>;
 }
