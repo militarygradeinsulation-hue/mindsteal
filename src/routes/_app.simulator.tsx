@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Send, RotateCcw, Flag } from "lucide-react";
+import { Send, RotateCcw, Flag, MessageSquare, Target } from "lucide-react";
 import { PageHeader, Panel, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
 import { scorecard, simulateReply, type SimControls, type SimTurn } from "@/lib/mindprint/generators";
 import { useStore, audit } from "@/lib/mindprint/store";
@@ -8,6 +8,7 @@ import { GOALS, type Goal } from "@/lib/mindprint/types";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { GodsEyeSimulator } from "@/components/mp/gods-eye-simulator";
 
 export const Route = createFileRoute("/_app/simulator")({
   validateSearch: (s: Record<string, unknown>): { mp?: string; q?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined, q: typeof s.q === "string" ? s.q : undefined }),
@@ -45,6 +46,7 @@ function Sim() {
 
   const [live,setLive]=useState(false);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"conversation" | "godseye">("conversation");
   const send = async () => {
     if (!input.trim() || !mp || !model || busy) return;
     const userTurn: SimTurn = { role: "user", text: input };
@@ -97,7 +99,22 @@ function Sim() {
         </Panel>
 
         <div className="xl:col-span-2">
-          <div className="rounded-md border border-line bg-panel">
+          <div className="flex items-center gap-2 mb-3">
+            <button
+              className={cn("flex-1 rounded border border-line px-3 py-2 text-xs font-mono", view === "conversation" ? "border-cyan-400 bg-cyan-400/10 text-cyan-400" : "border-transparent text-[#9cc4d4]")}
+              onClick={() => setView("conversation")}
+            >
+              <MessageSquare className="w-3 h-3 mr-1" /> Conversation
+            </button>
+            <button
+              className={cn("flex-1 rounded border border-line px-3 py-2 text-xs font-mono", view === "godseye" ? "border-cyan-400 bg-cyan-400/10 text-cyan-400" : "border-transparent text-[#9cc4d4]")}
+              onClick={() => setView("godseye")}
+            >
+              <Target className="w-3 h-3 mr-1" /> God's Eye
+            </button>
+          </div>
+          {view === "conversation" ? (
+            <div className="rounded-md border border-line bg-panel">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div className="text-sm">{mp?.subject.name} · {scenario}</div>
               <span className="rounded-sm border border-amber/50 bg-amber/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber">Simulation — not the real person</span>
@@ -118,23 +135,31 @@ function Sim() {
               <button className={btnPrimary} disabled={ended || busy} aria-label="Send"><Send className="h-4 w-4" /></button>
             </form>
           </div>
-          <div className="mt-3 flex gap-2">
-            <button className={btnGhost} onClick={() => { setEnded(true); audit("Completed simulation", mp?.subject.name); }} disabled={turns.length < 3}><Flag className="h-4 w-4" />End & score</button>
-            <button className={btnGhost} onClick={() => { setEnded(false); setTurns(turns.slice(0, 1)); }}><RotateCcw className="h-4 w-4" />Restart</button>
-          </div>
-          {card && (
-            <Panel title="Scorecard" className="mt-4" eyebrow="Rehearsal feedback — not a prediction">
-              <div className="grid gap-3 sm:grid-cols-4">
-                {([["Clarity", card.clarity], ["Evidence fit", card.evidenceFit], ["Question quality", card.questionQuality], ["Friction created", card.friction]] as [string, number][]).map(([l, v]) => (
-                  <div key={l} className="rounded-sm border border-line p-3"><div className="eyebrow">{l}</div><div className="mt-1 font-display text-2xl">{v}</div></div>
-                ))}
-              </div>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <div><div className="eyebrow mb-1">Missed cues</div><ul className="text-sm text-fg-muted">{card.missedCues.length ? card.missedCues.map((m, i) => <li key={i}>· {m}</li>) : <li>None flagged.</li>}</ul></div>
-                <div><div className="eyebrow mb-1">Recommended next move</div><p className="text-sm">{card.nextMove}</p></div>
-              </div>
-            </Panel>
+          : (
+            <GodsEyeSimulator mp={mp!} model={model!} />
           )}
+        )}
+        {view === "conversation" && (
+          <>
+            <div className="mt-3 flex gap-2">
+              <button className={btnGhost} onClick={() => { setEnded(true); audit("Completed simulation", mp?.subject.name); }} disabled={turns.length < 3}><Flag className="h-4 w-4" />End & score</button>
+              <button className={btnGhost} onClick={() => { setEnded(false); setTurns(turns.slice(0, 1)); }}><RotateCcw className="h-4 w-4" />Restart</button>
+            </div>
+            {card && (
+              <Panel title="Scorecard" className="mt-4" eyebrow="Rehearsal feedback — not a prediction">
+                <div className="grid gap-3 sm:grid-cols-4">
+                  {([["Clarity", card.clarity], ["Evidence fit", card.evidenceFit], ["Question quality", card.questionQuality], ["Friction created", card.friction]] as [string, number][]).map(([l, v]) => (
+                    <div key={l} className="rounded-sm border border-line p-3"><div className="eyebrow">{l}</div><div className="mt-1 font-display text-2xl">{v}</div></div>
+                  ))}
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <div><div className="eyebrow mb-1">Missed cues</div><ul className="text-sm text-fg-muted">{card.missedCues.length ? card.missedCues.map((m, i) => <li key={i}>· {m}</li>) : <li>None flagged.</li>}</ul></div>
+                  <div><div className="eyebrow mb-1">Recommended next move</div><p className="text-sm">{card.nextMove}</p></div>
+                </div>
+              </Panel>
+            )}
+          </>
+        )}
         </div>
       </div>
     </div>
