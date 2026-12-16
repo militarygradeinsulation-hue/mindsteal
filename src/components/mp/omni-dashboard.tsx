@@ -18,6 +18,8 @@ import type { ArcLive, LabLive, MirrorLive, PrintLive, TideLive, VoiceLive } fro
 import { updateProfile } from "@/components/mp/interaction-ledger";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
+import { Meter } from "@/components/mp/omni/screen-workbench";
+import type { ScreenCoverage } from "@/lib/mindprint/omni-coverage";
 
 export type OmniLive = GevLive & { lock: GevLock; rehearsal: GevRehearsal | null; arc: ArcLive | null; print: PrintLive | null; lab: LabLive | null; voice: VoiceLive | null; tide: TideLive | null; mirror: MirrorLive | null };
 type Props = {
@@ -26,6 +28,9 @@ type Props = {
   onOutcome: (key: string, result: "confirmed" | "refuted") => void;
   onRebuild: () => void; rebuilding: boolean;
   onOpen: (view: "trail" | "research") => void;
+  /** Screens with too little evidence, from omniCoverage: their panel shows what is missing. */
+  missing?: Partial<Record<OmniScreen, ScreenCoverage>>;
+  onWorkbench?: (s: OmniScreen) => void;
 };
 type Turn = { id: string; sent: boolean; after: number; actions: OmniAction[] };
 
@@ -43,7 +48,7 @@ const textOf = (m: UIMessage) => m.parts.map(p => (p.type === "text" ? p.text : 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
 /** One View: nine instruments of one system, each built for this layout and driven live by the conversation. */
-export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuilding, onOpen }: Props) {
+export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuilding, onOpen, missing = {}, onWorkbench }: Props) {
   const [lit, setLit] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<Record<string, { text: string; tone?: "good" | "bad" }>>({});
   const [focus, setFocus] = useState<OmniScreen | null>(null);
@@ -156,8 +161,15 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
 
   const now = Date.now();
   const hot = (s: OmniScreen) => now - (lit[s] ?? 0) < 4500;
-  const panel = (s: OmniScreen, n: string, title: string, sub: string, body: ReactNode) =>
-    <Panel key={s} n={n} title={title} sub={sub} area={s} hot={hot(s)} status={status[s]} onExpand={() => setFocus(s)}>{body}</Panel>;
+  const gapBody = (s: OmniScreen, title: string, g: ScreenCoverage) => <div className="flex h-full flex-col gap-2 overflow-y-auto px-3 pb-2 pt-1 text-[11px]">
+    <p className="leading-snug text-[#d6f0ee]">{g.missing}</p>
+    <div className="grid gap-1.5">{g.reqs.map(r => <Meter key={r.label} label={r.label} have={r.have} need={r.need} />)}</div>
+    {onWorkbench && <button type="button" onClick={() => onWorkbench(s)} className="mt-auto min-h-8 self-start border border-amber/60 px-3 text-[10px] uppercase tracking-wider text-amber">Open {title} workbench</button>}
+  </div>;
+  const panel = (s: OmniScreen, n: string, title: string, sub: string, body: ReactNode) => {
+    const g = missing[s];
+    return <Panel key={s} n={n} title={title} sub={g ? "Evidence missing" : sub} area={s} hot={hot(s)} status={status[s]} onExpand={() => setFocus(s)}>{g ? gapBody(s, title, g) : body}</Panel>;
+  };
   const empty = (text: string, action?: [string, () => void]) => <div className="grid h-full place-items-center p-4 text-center text-[11px] leading-relaxed text-[#9cc4d4]">
     <div><p className="mx-auto max-w-[34ch]">{text}</p>{action && <button type="button" disabled={rebuilding && action[0].startsWith("Rebuild")} onClick={action[1]} className="mt-2 min-h-8 border border-amber/60 px-3 text-[10px] uppercase tracking-wider text-amber disabled:opacity-50">{rebuilding && action[0].startsWith("Rebuild") ? "Rebuilding…" : action[0]}</button>}</div></div>;
   const rebuildAct: [string, () => void] = ["Rebuild analysis", onRebuild];

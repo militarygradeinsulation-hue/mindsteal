@@ -1,0 +1,113 @@
+/* Omni View shell: forensic instrument panel. Thin lines, square corners, no app chrome. */
+.ov {
+  --ov-bg: #020407;
+  --ov-panel: #060a10;
+  --ov-cyan: #36dcff;
+  --ov-amber: #ffb300;
+  --ov-line: rgba(54, 220, 255, 0.16);
+  --ov-line-strong: rgba(54, 220, 255, 0.42);
+  --ov-dim: #7d8a99;
+  --ov-text: #d9e3ee;
+  --ov-good: #4be3a0;
+  --ov-bad: #ff7a7a;
+  background: var(--ov-bg);
+  color: var(--ov-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.ov .ov-mono { font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace; }
+.ov *:focus-visible { outline: 1px solid var(--ov-cyan); outline-offset: 2px; }
+
+/* Faint measurement grid behind the panels. */
+.ov-grid {
+  background-image:
+    linear-gradient(rgba(54, 220, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(54, 220, 255, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+}
+
+/* Corner brackets drawn with gradients: four corners, no extra elements. */
+.ov-frame {
+  --c: var(--ov-line-strong);
+  --s: 9px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--s) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / 1px var(--s) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--s) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 1px var(--s) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--s) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 1px var(--s) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--s) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 1px var(--s) no-repeat;
+}
+.ov-frame.is-hot { --c: var(--ov-cyan); }
+.ov-frame.is-amber { --c: var(--ov-amber); }
+
+/* Boot / acquiring-signal overlay while a screen loads. */
+.ov-boot { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ov-bg); overflow: hidden; z-index: 2; transition: opacity .45s ease; }
+.ov-boot.is-done { opacity: 0; pointer-events: none; }
+.ov-boot::before {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(54, 220, 255, 0.05) 0 1px, transparent 1px 3px);
+}
+.ov-boot::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 30%; top: -30%;
+  background: linear-gradient(180deg, transparent, rgba(54, 220, 255, 0.14), transparent);
+  animation: ov-scan 1.6s linear infinite;
+}
+.ov-ticks { display: flex; gap: 3px; }
+.ov-ticks i { width: 3px; height: 10px; background: var(--ov-cyan); opacity: .15; animation: ov-tick 1.2s ease-in-out infinite; }
+.ov-ticks i:nth-child(2) { animation-delay: .1s } .ov-ticks i:nth-child(3) { animation-delay: .2s } .ov-ticks i:nth-child(4) { animation-delay: .3s }
+.ov-ticks i:nth-child(5) { animation-delay: .4s } .ov-ticks i:nth-child(6) { animation-delay: .5s } .ov-ticks i:nth-child(7) { animation-delay: .6s }
+.ov-ticks i:nth-child(8) { animation-delay: .7s }
+
+/* A sweep along the top edge of a tile the conversation just touched. */
+.ov-sweep { position: absolute; left: 0; right: 0; top: 0; height: 1px; overflow: hidden; pointer-events: none; }
+.ov-sweep::after { content: ""; position: absolute; top: 0; width: 40%; height: 1px; left: -40%; background: linear-gradient(90deg, transparent, var(--ov-cyan), transparent); animation: ov-sweep 1.4s ease-out 2; }
+
+.ov-live-dot { width: 6px; height: 6px; background: var(--ov-cyan); box-shadow: 0 0 8px var(--ov-cyan); animation: ov-blink 1.6s steps(2, start) infinite; }
+
+/* Proof graph edges. */
+.ov-edge { fill: none; stroke: var(--ov-line-strong); stroke-width: 1; transition: stroke .25s, opacity .25s, stroke-width .25s; }
+.ov-edge.is-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ov-draw 1.1s cubic-bezier(.4, 0, .2, 1) forwards; }
+.ov-edge.is-on { stroke: var(--ov-cyan); stroke-width: 1.4; }
+.ov-edge.is-off { opacity: .08; }
+.ov-flow { fill: none; stroke: var(--ov-cyan); stroke-width: 1.6; stroke-dasharray: 3 14; animation: ov-flow 0.9s linear infinite; filter: drop-shadow(0 0 3px rgba(54, 220, 255, .8)); }
+.ov-node { transition: opacity .25s, border-color .25s, background-color .25s, box-shadow .25s; }
+.ov-node.is-off { opacity: .28; }
+.ov-node.is-on { border-color: var(--ov-cyan) !important; background-color: rgba(54, 220, 255, 0.07); box-shadow: inset 2px 0 0 var(--ov-cyan); }
+.ov-meter { height: 2px; background: rgba(54, 220, 255, .12); }
+.ov-meter > i { display: block; height: 100%; background: var(--ov-cyan); transform-origin: left; animation: ov-grow .9s cubic-bezier(.4, 0, .2, 1) both; }
+
+/* Screen switch: one cyan line sweeps down the new screen, then is gone. */
+.ov-screen-scan { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 5; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--ov-cyan) 20%, var(--ov-cyan) 80%, transparent);
+  box-shadow: 0 0 14px var(--ov-cyan), 0 0 40px rgba(54, 220, 255, .35);
+  animation: ov-screen-scan .55s cubic-bezier(.4, 0, .2, 1) forwards; }
+
+/* Tab bar: a single line that scrolls; fades show there is more on either side. */
+.ov-tabs-track { scrollbar-width: none; scroll-behavior: smooth; }
+.ov-tabs-track::-webkit-scrollbar { display: none; }
+.ov-tabs::before, .ov-tabs::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40px; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .2s; }
+.ov-tabs::before { left: 24px; background: linear-gradient(90deg, var(--ov-bg), transparent); }
+.ov-tabs::after { right: 24px; background: linear-gradient(270deg, var(--ov-bg), transparent); }
+.ov-tabs.is-l::before, .ov-tabs.is-r::after { opacity: 1; }
+
+@keyframes ov-screen-scan { 0% { top: 0; opacity: 1; } 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+@keyframes ov-scan { to { top: 100%; } }
+@keyframes ov-tick { 0%, 100% { opacity: .15 } 50% { opacity: 1 } }
+@keyframes ov-sweep { to { left: 100%; } }
+@keyframes ov-blink { to { opacity: .25; } }
+@keyframes ov-draw { to { stroke-dashoffset: 0; } }
+@keyframes ov-flow { to { stroke-dashoffset: -17; } }
+@keyframes ov-grow { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-boot::after, .ov-ticks i, .ov-sweep::after, .ov-live-dot, .ov-flow { animation: none; }
+  .ov-ticks i { opacity: .6; }
+  .ov-edge.is-draw { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
+  .ov-meter > i { animation: none; }
+  .ov-boot, .ov-edge, .ov-node, .ov-tabs::before, .ov-tabs::after { transition: none; }
+  .ov-screen-scan { display: none; animation: none; }
+  .ov-tabs-track { scroll-behavior: auto; }
+}
