@@ -11,6 +11,7 @@ import { personContext, comparePeople, type PersonContext } from "@/lib/mindprin
 import { RelationshipContextPanel, PairDetails } from "@/components/mp/relationship-context-panel";
 
 export const Route = createFileRoute("/_app/map")({
+  validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
   head: () => ({
     meta: [
       { title: "Relationship Map — MINDPRINT" },
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/_app/map")({
 type Kinds = { person: boolean; company: boolean; theme: boolean };
 
 function MapPage() {
+  const { mp: mpFilter } = Route.useSearch();
   const all = useAllModels();
   const reminders = useStore((s) => s.reminders);
   const rels = useStore((s) => s.relationships ?? []);
@@ -50,6 +52,8 @@ function MapPage() {
   const [account, setAccount] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [focus, setFocus] = useState<{ id: string; hops: 1 | 2 } | null>(null);
+  const routePerson = mpFilter && graph.byId.has("p:" + mpFilter) ? "p:" + mpFilter : null;
+  useEffect(() => { if (routePerson) { setSelected(routePerson); setFocus({id: routePerson, hops: 1}); } else { setSelected(null); setFocus(null); } }, [routePerson]);
   const [pathFrom, setPathFrom] = useState("");
   const [pathTo, setPathTo] = useState("");
   const canvas = useRef<CanvasHandle>(null);

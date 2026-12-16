@@ -48,8 +48,8 @@ class AssistantErrorBoundary extends Component<{ children: ReactNode; close: () 
 }
 
 export type PersonConversationRequest = { id: string; prompt: string; selfReflection?: boolean };
-export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true, request, onRequestHandled,onReviewReflection }: {
-  mp: Mindprint; embedded?: boolean; defaultCouncil?: boolean; allowSubjectLens?: boolean;
+export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, allowSubjectLens = true, initialCouncilPersonId, request, onRequestHandled,onReviewReflection }: {
+  mp: Mindprint; embedded?: boolean; defaultCouncil?: boolean; allowSubjectLens?: boolean; initialCouncilPersonId?: string;
   request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const [open, setOpen] = useState(embedded);
@@ -174,15 +174,15 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
         {!embedded && <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="Close assistant"><X className="size-4" /></Button>}
       </header>
       <AssistantErrorBoundary key={`${userId ?? "local"}:${mp.id}`} close={() => embedded ? window.location.reload() : close()}>
-        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} readingExpanded={readingExpanded} request={request} onRequestHandled={onRequestHandled} onReviewReflection={onReviewReflection?()=>{close();onReviewReflection()}:undefined} />}
+        {!loaded ? <div className="p-5 text-sm text-fg-muted">Loading conversation…</div> : <Chat key={`${userId ?? "local"}:${mp.id}`} mp={mp} initial={initial} defaultCouncil={defaultCouncil} allowSubjectLens={allowSubjectLens} initialCouncilPersonId={initialCouncilPersonId} readingExpanded={readingExpanded} request={request} onRequestHandled={onRequestHandled} onReviewReflection={onReviewReflection?()=>{close();onReviewReflection()}:undefined} />}
       </AssistantErrorBoundary>
     </section>}
     {!embedded && !readingExpanded && <Button className="ml-auto flex h-12 items-center gap-2 rounded-sm border border-amber bg-amber px-4 text-primary-foreground shadow-lg hover:bg-gold-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Close person assistant" : `Ask about ${mp.subject.name}`}><Fingerprint className="size-5" /><span className="font-mono text-xs uppercase">Ask MINDPRINT</span></Button>}
   </div>;
 }
 
-function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false, request, onRequestHandled,onReviewReflection }: {
-  mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean;
+function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, readingExpanded = false, initialCouncilPersonId, request, onRequestHandled,onReviewReflection }: {
+  mp: Mindprint; initial: UIMessage[]; defaultCouncil?: boolean; allowSubjectLens?: boolean; readingExpanded?: boolean; initialCouncilPersonId?: string;
   request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -193,7 +193,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
   const [autoCouncil, setAutoCouncil] = useState(defaultCouncil);
   const autoCouncilRef = useRef(autoCouncil); autoCouncilRef.current = autoCouncil;
   const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
-  const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
+  const [selectedPeople, setSelectedPeople] = useState<string[]>(() => initialCouncilPersonId ? [initialCouncilPersonId] : []);
   const [showMem, setShowMem] = useState(false);
   const [captureSelf,setCaptureSelf]=useState(false);
   const [lastReflection,setLastReflection]=useState<string[]>([]);

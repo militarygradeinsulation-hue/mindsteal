@@ -65,7 +65,7 @@ import { ExecutiveDecisionIntelligencePanel } from "@/components/mp/executive-de
 import { IntelligenceDashboard } from "@/components/mp/intelligence-dashboard";
 
 export const Route = createFileRoute("/_app/mindprints/$id")({
-  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" | "intelligence" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : input.view === "intelligence" ? "intelligence" : undefined }),
+  validateSearch: (input: Record<string, unknown>): { view?: "brain" | "resume" | "intelligence" | "trail" } => ({ view: input.view === "resume" ? "resume" : input.view === "brain" ? "brain" : input.view === "intelligence" ? "intelligence" : input.view === "trail" ? "trail" : undefined }),
   head: () => ({
     meta: [
       { title: "Mindprint Profile — MINDPRINT" },
@@ -308,7 +308,7 @@ function Profile() {
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest}
+              <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest+(view==="trail"?1:0)}
                 onAsk={prompt=>executeIntentAction("chat",prompt)}
                 onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
               <Link to="/godseye/$id" params={{ id: mp.id }} className={cn(btnGhost, "justify-center")}><Brain className="h-4 w-4 shrink-0" />Omni View Brain</Link>

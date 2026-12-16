@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FileText, FileQuestion } from "lucide-react";
 import { ConfidenceBadge, PageHeader, Panel, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { audit, setState, uid, useStore } from "@/lib/mindprint/store";
-import { useState } from "react";
 import { toast } from "sonner";
 import { addReportVersion, reportFormat, type ReportFormat } from "@/lib/mindprint/reports";
 import { reportReadinessWarning } from "@/lib/mindprint/report-research-readiness";
@@ -11,6 +10,7 @@ import { useReportRegeneration } from "@/lib/mindprint/use-report-regeneration";
 import { vaultAskReportUrl } from "@/lib/mindprint/report-chat-context";
 
 export const Route = createFileRoute("/_app/reports")({
+  validateSearch: (s: Record<string, unknown>): { mp?: string } => ({ mp: typeof s.mp === "string" ? s.mp : undefined }),
   head: () => ({
     meta: [
       { title: "Reports — MINDPRINT" },
@@ -29,7 +29,9 @@ function Reports() {
   const reports = useStore((s) => s.reports);
   const navigate = useNavigate();
   const { regenerating, regenerate } = useReportRegeneration();
-  const [sel, setSel] = useState(all[0]?.mp.id ?? "");
+  const { mp: mpFilter } = Route.useSearch();
+  const sel = mpFilter ?? all[0]?.mp.id ?? "";
+  const setSel = (id: string) => void navigate({ to: "/reports", search: { mp: id } });
   const gen = (mpId: string, format: ReportFormat) => {
     const x = all.find((a) => a.mp.id === mpId); if (!x) { toast.error("Select a Mindprint before generating a report."); return; }
     const warning = reportReadinessWarning(x.mp, format);
@@ -44,7 +46,8 @@ function Reports() {
       {all.find(x => x.mp.id === (sel || all[0]?.mp.id)) && <ResearchReadinessPanel mp={all.find(x => x.mp.id === (sel || all[0]?.mp.id))!.mp} compact />}
       <Panel title="Version history" eyebrow="MINDPRINT / INTELLIGENCE ARCHIVE">
         <div className="space-y-2">
-          {reports.map((r) => {
+          {mpFilter && <Link to="/reports" search={{}} className="inline-block text-xs text-amber underline">Show all report versions</Link>}
+          {reports.filter(r => !mpFilter || r.mindprintId === mpFilter).map((r) => {
             const x = all.find((a) => a.mp.id === r.mindprintId);
             if (!x) return null;
             return (

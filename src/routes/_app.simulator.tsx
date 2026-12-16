@@ -8,6 +8,7 @@ import { GOALS, type Goal } from "@/lib/mindprint/types";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { useWorkspaceHandoff } from "@/components/mp/workspace-network";
 import { GodsEyeSimulator } from "@/components/mp/gods-eye-simulator";
 
 export const Route = createFileRoute("/_app/simulator")({
@@ -22,13 +23,15 @@ export const Route = createFileRoute("/_app/simulator")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Sim,
+  component: SimPage,
 });
 
 const SCENARIOS = ["Evidence review", "Interview", "Negotiation", "First discovery call", "Executive readout", "Pricing conversation", "Technical deep-dive", "Partnership kickoff"];
 
+function SimPage() { const {mp} = Route.useSearch(); return <Sim key={mp ?? "default"}/>; }
 function Sim() {
   const { mp: mpId, q } = Route.useSearch();
+  const { draft, setDraft } = useWorkspaceHandoff();
   const mps = useStore((s) => s.mindprints);
   const navigate = useNavigate();
   const id = mpId ?? mps[0]?.id ?? "";
@@ -37,6 +40,8 @@ function Sim() {
   const [c, setC] = useState<SimControls>({ difficulty: 50, skepticism: 50, timePressure: 40, brevity: 50, technicalDepth: 40 });
   const [turns, setTurns] = useState<SimTurn[]>([]); const [input, setInput] = useState(""); const [coach, setCoach] = useState(true); const [ended, setEnded] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setInput(""); }, [id]);
+  useEffect(() => { if (draft && mp && draft.personId === mp.id) {setInput(draft.text); setDraft(null);} }, [draft, mp?.id, setDraft]);
 
   useEffect(() => {
     setEnded(false);
