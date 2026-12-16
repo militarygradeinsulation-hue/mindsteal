@@ -159,7 +159,6 @@ function Sim() {
                 <span className="rounded-sm border border-amber/50 bg-amber/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber">Live data · not the real person</span>
               </div>
               <iframe
-                ref={endRef}
                 title={`Omni View ${view} for ${mp.subject.name}`}
                 src={`/godseye/${id}?screen=${view}&live=1`}
                 className="w-full h-full border-0"
