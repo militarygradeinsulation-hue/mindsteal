@@ -5,14 +5,23 @@ import { MAX_VAULT_BYTES, validateVaultPayload } from "./vault-transport";
 const headers={"content-type":"application/json; charset=utf-8","cache-control":"private, no-store, max-age=0","vary":"Cookie, x-mp-gate"};
 const reply=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers});
 const error=(reason:VaultFailure,status:number)=>reply({ok:false,reason},status);
-const sameOrigin=(request:Request)=> {
+/** Same-origin check for writes. Behind the preview proxy the handler sees an
+ * internal request.url (http://localhost:8080), so the browser Origin is also
+ * compared with the host the browser addressed (x-forwarded-host / host).
+ * A cross-site page still fails: its Origin host never equals our host. */
+export const sameOrigin=(request:Request)=> {
   const origin=request.headers.get("origin"), site=request.headers.get("sec-fetch-site");
-  return origin===new URL(request.url).origin && (!site || site==="same-origin");
+  if(!origin||site==="cross-site"||site==="same-site")return false;
+  let originHost:string;try{originHost=new URL(origin).host;}catch{return false;}
+  const url=new URL(request.url);
+  if(origin===url.origin)return true;
+  const addressed=[request.headers.get("x-forwarded-host")?.split(",")[0]?.trim(),request.headers.get("host")].filter(Boolean);
+  return addressed.includes(originHost);
 };
 const statusFor=(reason:VaultFailure)=>reason==="session"?401:reason==="conflict"?409:reason==="size"?413:reason==="invalid"?400:503;
 export async function handleVaultRead(request:Request){
   const origin=request.headers.get("origin");
-  if((origin&&origin!==new URL(request.url).origin)||request.headers.get("sec-fetch-site")==="cross-site")return error("session",403);
+  if((origin&&!sameOrigin(request))||request.headers.get("sec-fetch-site")==="cross-site")return error("session",403);
   let user:string|null;try{user=await getGateUser();}catch{return error("configuration",503);}
   if(!user)return error("session",401);
   const result=await readOwnerVault(user);
