@@ -165,7 +165,7 @@ function GodsEyePage() {
     <RefreshCw size={12} className={cn(rebuilding && !reduce && "animate-spin")} /> {rebuilding ? "Rebuilding…" : "Rebuild analysis"}</button>;
   const body = records <= 0
     ? <EvidenceMissing title="No source-traceable records yet." actions={research}>Omni View draws only from saved, identity-bound sources. Run Auto Research or add a source with their own words, then open Omni View again.</EvidenceMissing>
-    : screen === "all" ? <OmniDashboard key={id + rev} mp={mp} live={live} register={register} missing={missing} onWorkbench={s => go(s)} rebuilding={rebuilding} onRebuild={() => void runRebuild()}
+    : screen === "all" ? <OmniDashboard key={id + rev} mp={mp} live={live} register={register} coverage={coverage} proof={proof} bank={bank} missing={missing} onWorkbench={s => go(s)} rebuilding={rebuilding} onRebuild={() => void runRebuild()}
         onOpen={v => void (v === "trail" ? navigate({ to: "/mindprints/$id", params: { id }, search: { view: "trail" } }) : navigate({ to: "/scan", search: { existing: id } }))}
         onOutcome={(key, result) => { const f = inferenceByKey(mp, key); if (f) { updateProfile(id, m => withInteraction(withOutcome(m, f, result, "Logged in One View Lab"), { tool: "lab", kind: "outcome", text: f.claim, result: result === "confirmed" ? "landed" : "missed" })); toast.success(result === "confirmed" ? "Logged: it held. Scores updated." : "Logged: it did not hold. Scores updated."); } }} />
     : screen === "proof" ? (proof ? <ProofGraph graph={proof} name={mp.subject.name || "this person"} onOpenLab={() => go("lab")} />

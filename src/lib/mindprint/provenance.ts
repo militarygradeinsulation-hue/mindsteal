@@ -25,6 +25,17 @@ const norm = (s: string) => s.toLowerCase().replace(/[“”"']/g, "").replace(/
 const hostOf = (u: string) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return "saved record"; } };
 const pct = (p: number) => Math.max(0, Math.min(100, Math.round(p > 1 ? p : p * 100)));
 
+export type CitedQuote = { text: string; host: string; url?: string; name: string; code?: string; claim?: string };
+/** The claim's first bound quote with the source it was found in, verbatim. Null when the graph has none. */
+export function citedQuote(graph: ProofGraph | null, claim: ProofClaim | undefined): CitedQuote | null {
+  if (!graph || !claim) return null;
+  for (const id of claim.quoteIds) {
+    const q = graph.quotes.find(x => x.id === id), s = q && graph.sources.find(x => x.id === q.sourceId);
+    if (q && s) return { text: q.text, host: s.host, url: s.url, name: s.name, code: claim.code, claim: claim.claim };
+  }
+  return null;
+}
+
 export function provenanceGraph(mp: Mindprint, all: Mindprint[] = [mp], maxClaims = 14): ProofGraph | null {
   const fm = factsOnlyMindprint(mp);
   const byUrl = new Map<string, SourceDocument[]>();
