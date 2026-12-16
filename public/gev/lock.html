@@ -32,7 +32,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{ou
 <span style="font-size:10px;letter-spacing:.16em;color:#9cc4d4"><span class="gev-blink" style="color:#ff453a">●</span> REC 22:41:02Z</span>
 </header>
 
-<sc-if value="!HAS_LOCK_DATA" hint-placeholder-val="true">
+<sc-if value="{{!live.lock}}" hint-placeholder-val="{{ false }}">
 <div style="position:absolute;left:16px;top:70px;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;background:rgba(2,4,7,.9);border:1px solid #36dcff">
 <div style="font-size:10px;letter-spacing:.2em;color:#ffb300;margin-bottom:12px">NO IDENTITY DATA</div>
 <div style="font-family:Inter,sans-serif;font-size:13px;color:#d6f0ee;line-height:1.6;text-align:center;max-width:500px">Run Auto Research first. The identity lock shows how many saved captures were found, how many namesakes were cut, how many broker pages were blocked, and the final lock score.</div>
@@ -62,9 +62,12 @@ button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{ou
 </div>
 </aside>
 
-<aside style="position:absolute;right:20px;top:84px;width:262px;text-align:right;padding:12px;background:rgba(2,4,7,.82);border:1px solid rgba(0,255,255,.12)">
-<div style="font-size:10px;letter-spacing:.22em;color:#7fc9db;border-bottom:1px solid rgba(0,255,255,.25);padding-bottom:6px">SIGNAL POLICY</div>
-<div style="margin-top:10px;line-height:1.9;color:#9cc4d4">PUBLIC PROFESSIONAL SOURCES<br>A QUOTE BEHIND EVERY TRAIT<br>NO CONTACT · ADDRESS · BREACH DATA<br><span style="color:#ff8a80">BROKER SITES BLOCKED AT THE SHELL</span></div>
+<aside aria-label="Identity evidence" style="position:absolute;right:20px;top:84px;bottom:92px;width:310px;display:flex;flex-direction:column;padding:12px;background:rgba(2,4,7,.88);border:1px solid rgba(0,255,255,.18);z-index:3">
+<div style="font-size:10px;letter-spacing:.2em;color:#7fc9db;border-bottom:1px solid rgba(0,255,255,.25);padding-bottom:6px">IDENTITY EVIDENCE · {{live.lock.kept}} LOCKED · {{live.lock.cut}} CUT · {{live.lock.blocked}} BLOCKED</div>
+<div style="flex:1;min-height:0;overflow:auto;margin-top:8px;display:flex;flex-direction:column;gap:6px">
+<sc-for list="{{live.lock.sources}}" as="s"><a href="{{s.url}}" target="_blank" rel="noopener noreferrer" style="display:block;padding:7px 9px;border:1px solid rgba(0,255,255,.12);border-left:3px solid {{s.color}};color:#d9f1f5;text-decoration:none;font-family:Inter,sans-serif;font-size:12px;line-height:1.35"><span style="font-family:ui-monospace,monospace;font-size:9px;letter-spacing:.14em;color:{{s.color}}">{{s.status}}</span> {{s.name}}<br><span style="font-size:11px;color:#8fb3c0">{{s.host}} · {{s.why}}</span></a></sc-for>
+</div>
+<div style="margin-top:8px;font-size:9px;letter-spacing:.14em;line-height:1.7;color:#7f9fab">PUBLIC PROFESSIONAL SOURCES ONLY · NO CONTACT, ADDRESS OR BREACH DATA</div>
 </aside>
 
 <div style="position:absolute;left:28px;right:28px;bottom:20px;display:flex;align-items:center;gap:12px">

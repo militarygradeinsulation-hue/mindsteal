@@ -11,7 +11,7 @@ const workspace = (id: string, deletedAt?: string): CompanyWorkspace => ({ id, n
 describe("browser store persistence wiring", () => {
   const storage = new Map<string, string>();
   beforeEach(() => {
-    vi.resetModules(); vi.useFakeTimers(); storage.clear(); vault.loadVault.mockReset(); vault.saveVault.mockClear(); vault.saveIndividualMindprint.mockReset();
+    vi.resetModules(); vi.useFakeTimers(); storage.clear(); vault.loadVault.mockReset(); vault.saveVault.mockReset().mockResolvedValue({ok:true}); vault.saveIndividualMindprint.mockReset();
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -54,6 +54,45 @@ describe("browser store persistence wiring", () => {
     vault.saveIndividualMindprint.mockResolvedValueOnce({ok:true,id:profile.id});
     await expect(store.confirmMindprintSave(profile.id)).resolves.toBeUndefined();
     expect(vault.saveIndividualMindprint).toHaveBeenLastCalledWith({ data: { owner:"owner",profile } });
+  });
+
+  it("retries an interrupted cloud save and uploads the retained edits", async () => {
+    vault.loadVault.mockResolvedValue({ user: "owner", json: JSON.stringify(SEED_STATE) });
+    const store = await import("./store");
+    store.hydrateStore();
+    await vi.advanceTimersByTimeAsync(1300);
+    vault.saveVault.mockClear().mockRejectedValueOnce(new Error("network interrupted"));
+    store.setState(s => ({ ...s, folders: [...s.folders, "Retained edit"] }));
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(vault.saveVault).toHaveBeenCalledTimes(1);
+    expect(store.getState().folders).toContain("Retained edit");
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(vault.saveVault).toHaveBeenCalledTimes(2);
+    expect(vault.saveVault).toHaveBeenLastCalledWith({ data: { state: store.getState(), owner: "owner" } });
+  });
+
+  it("does not repeatedly upload with an expired access-code session", async () => {
+    vault.loadVault.mockResolvedValue({ user: "owner", json: JSON.stringify(SEED_STATE) });
+    const store = await import("./store");
+    store.hydrateStore();
+    await vi.advanceTimersByTimeAsync(1300);
+    vault.saveVault.mockClear().mockResolvedValueOnce({ok:false, reason:"session"});
+    store.setState(s => ({ ...s, folders: [...s.folders, "Pending"] }));
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(vault.saveVault).toHaveBeenCalledTimes(1);
+    expect(store.getState().folders).toContain("Pending");
+  });
+
+  it("explicit report flush requires the confirmed owner and uses the same upload path", async () => {
+    vault.loadVault.mockResolvedValue({ user: "owner", json: JSON.stringify(SEED_STATE) });
+    const store = await import("./store");
+    await expect(store.flushCloudSave()).rejects.toThrow("session");
+    expect(vault.saveVault).not.toHaveBeenCalled();
+    store.hydrateStore();
+    await vi.advanceTimersByTimeAsync(1300);
+    store.setState(s => ({ ...s, folders: [...s.folders, "Report update"] }));
+    await store.flushCloudSave();
+    expect(vault.saveVault).toHaveBeenLastCalledWith({ data: { state: store.getState(), owner: "owner" } });
   });
 
   it("a different vault owner never receives the previous owner's local workspace", async () => {
