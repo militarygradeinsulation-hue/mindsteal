@@ -15,7 +15,9 @@ import { routeAnswer, routeOmni, type OmniAction, type OmniContext, type OmniMod
 import { updateProfile } from "@/components/mp/interaction-ledger";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
-import { BootOverlay } from "@/components/mp/omni/instrument";
+import { BootOverlay, ovButton } from "@/components/mp/omni/instrument";
+import { Meter } from "@/components/mp/omni/screen-workbench";
+import type { ScreenCoverage } from "@/lib/mindprint/omni-coverage";
 
 const TILES: [OmniScreen, string, string][] = [
   ["lock", "Lock", "Identity and evidence"], ["brain", "Brain", "How they think"], ["rehearse", "Rehearse", "Talk track"],
@@ -32,7 +34,11 @@ type Turn = { id: string; sent: boolean; after: number; actions: OmniAction[]; r
 const textOf = (m: UIMessage) => m.parts.map(p => (p.type === "text" ? p.text : "")).join("").trim();
 
 /** One View: all nine Omni View screens at once, driven live by a conversation. */
-export function OmniDashboard({ mp, ctx, register }: { mp: Mindprint; ctx: OmniContext; register: (el: HTMLIFrameElement | null, screen: OmniScreen) => void }) {
+export function OmniDashboard({ mp, ctx, register, missing = {}, onOpen }: {
+  mp: Mindprint; ctx: OmniContext; register: (el: HTMLIFrameElement | null, screen: OmniScreen) => void;
+  /** Screens with too little evidence: their tile shows what is missing instead of an empty page. */
+  missing?: Partial<Record<OmniScreen, ScreenCoverage>>; onOpen?: (s: OmniScreen) => void;
+}) {
   const frames = useRef(new Map<OmniScreen, HTMLIFrameElement>());
   const ready = useRef(new Set<OmniScreen>());
   const queue = useRef(new Map<OmniScreen, Record<string, unknown>[]>());
@@ -164,6 +170,19 @@ export function OmniDashboard({ mp, ctx, register }: { mp: Mindprint; ctx: OmniC
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="ov-grid grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-1.5 overflow-auto p-1.5 lg:grid-cols-3">
       {TILES.map(([s, label, sub]) => {
+        const gap = missing[s];
+        if (gap) return <section key={s} aria-label={label + " screen, evidence missing"} className="ov-frame is-amber relative flex min-h-[150px] flex-col overflow-hidden border border-[var(--ov-amber)]/30 bg-[var(--ov-bg)]">
+          <header className="ov-mono flex items-center gap-2 border-b border-[var(--ov-line)] px-2 py-1 text-[10px] uppercase tracking-wider">
+            <span className="size-1.5 bg-[var(--ov-amber)]" aria-hidden />
+            <span className="text-[8px] text-[var(--ov-dim)]">{String(TILES.findIndex(t => t[0] === s) + 1).padStart(2, "0")}</span>
+            <span className="text-white">{label}</span><span className="truncate text-[var(--ov-amber)] normal-case tracking-normal">Evidence missing</span>
+          </header>
+          <div className="flex flex-1 flex-col gap-2 overflow-auto p-2">
+            <p className="text-[11px] leading-snug text-[var(--ov-text)]">{gap.missing}</p>
+            <div className="grid gap-1.5">{gap.reqs.map(r => <Meter key={r.label} label={r.label} have={r.have} need={r.need} />)}</div>
+            {onOpen && <button type="button" onClick={() => onOpen(s)} className={cn(ovButton, "mt-auto self-start border-[var(--ov-amber)]/60 text-[var(--ov-amber)]")}>Open {label} workbench</button>}
+          </div>
+        </section>;
         const hot = now - (lit[s] ?? 0) < 4000, f = feed[s], big = focus === s;
         return <section key={s} aria-label={label + " screen"}
           className={cn("ov-frame relative flex min-h-[150px] flex-col overflow-hidden border bg-[var(--ov-bg)] transition-[box-shadow,border-color] duration-500",
