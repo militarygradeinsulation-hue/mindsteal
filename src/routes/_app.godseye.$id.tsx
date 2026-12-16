@@ -21,6 +21,7 @@ import { BootOverlay, EvidenceMissing, Readout, ovButton } from "@/components/mp
 import { ScreenWorkbench } from "@/components/mp/omni/screen-workbench";
 import { OmniTabs } from "@/components/mp/omni/omni-tabs";
 import { omniCoverage, quoteBank } from "@/lib/mindprint/omni-coverage";
+import { inferMindprint, unitFromBank } from "@/lib/mindprint/omni-infer";
 
 export type Screen = "lock" | "brain" | "rehearse" | "arc" | "print" | "lab" | "voice" | "tide" | "mirror";
 type View = Screen | "all" | "proof";
@@ -122,6 +123,8 @@ function GodsEyePage() {
   const proof = useMemo(() => (mp ? provenanceGraph(mp, all.filter(m => !m.demo)) : null), [mp, all]);
   const coverage = useMemo(() => (mp ? omniCoverage(mp, buildModel(mp), notes ?? []) : null), [mp, notes]);
   const bank = useMemo(() => (mp ? quoteBank(mp) : []), [mp]);
+  // Deterministic, labelled inferences from saved quotes. Display only: never written to the profile.
+  const inference = useMemo(() => inferMindprint(bank.map(unitFromBank)), [bank]);
   const [loaded, setLoaded] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   // The boot overlay stays up for a short minimum so the switch is perceptible, never longer than the load.
@@ -154,6 +157,8 @@ function GodsEyePage() {
     actions={<Link className={ovButton} to="/mindprints">Back to Mindprints</Link>}>Omni View only opens profiles saved under your access code.</EvidenceMissing></div>;
   const records = live.nodes.length - 2;
   const hyps = live.rehearsal?.hypotheses ?? 0;
+  const infH = inference.hypotheses, infHp = infH.length ? Math.round(infH.reduce((a, h) => a + h.p, 0) / infH.length) : undefined;
+  const loop = (mp.interactions ?? []).length, rules = live.voice?.rules.length ?? 0;
   const label = SCREENS.find(([k]) => k === screen)?.[1] ?? screen;
   // A screen whose page would only show its own empty notice gets the workbench instead.
   const payload: Partial<Record<Screen, unknown>> = { lab: live.lab, voice: live.voice, print: live.print, mirror: live.mirror, tide: live.tide, arc: live.arc };
@@ -165,7 +170,7 @@ function GodsEyePage() {
     <RefreshCw size={12} className={cn(rebuilding && !reduce && "animate-spin")} /> {rebuilding ? "Rebuilding…" : "Rebuild analysis"}</button>;
   const body = records <= 0
     ? <EvidenceMissing title="No source-traceable records yet." actions={research}>Omni View draws only from saved, identity-bound sources. Run Auto Research or add a source with their own words, then open Omni View again.</EvidenceMissing>
-    : screen === "all" ? <OmniDashboard key={id + rev} mp={mp} live={live} register={register} coverage={coverage} proof={proof} bank={bank} missing={missing} onWorkbench={s => go(s)} rebuilding={rebuilding} onRebuild={() => void runRebuild()}
+    : screen === "all" ? <OmniDashboard key={id + rev} mp={mp} live={live} register={register} coverage={coverage} proof={proof} bank={bank} inference={inference} missing={missing} onWorkbench={s => go(s)} rebuilding={rebuilding} onRebuild={() => void runRebuild()}
         onOpen={v => void (v === "trail" ? navigate({ to: "/mindprints/$id", params: { id }, search: { view: "trail" } }) : navigate({ to: "/scan", search: { existing: id } }))}
         onOutcome={(key, result) => { const f = inferenceByKey(mp, key); if (f) { updateProfile(id, m => withInteraction(withOutcome(m, f, result, "Logged in One View Lab"), { tool: "lab", kind: "outcome", text: f.claim, result: result === "confirmed" ? "landed" : "missed" })); toast.success(result === "confirmed" ? "Logged: it held. Scores updated." : "Logged: it did not hold. Scores updated."); } }} />
     : screen === "proof" ? (proof ? <ProofGraph graph={proof} name={mp.subject.name || "this person"} onOpenLab={() => go("lab")} />
@@ -187,8 +192,10 @@ function GodsEyePage() {
           <Readout label="Records" value={records} />
           <Readout label="Sources" value={live.sources} />
           <Readout label="Verbatim quotes" value={coverage.quotes.total} />
-          <Readout label="Cited hypotheses" value={hyps} tone={hyps < 2 ? "amber" : "cyan"} />
-          <Readout label="Learning loop" value={(mp.interactions ?? []).length} tone="amber" hint="Lines tried with this person and their outcomes" />
+          {hyps > 0 || !infH.length ? <Readout label="Cited hypotheses" value={hyps} tone={hyps < 2 ? "amber" : "cyan"} text={hyps ? undefined : "Rebuild"} hint={hyps ? undefined : "No cited hypotheses yet: Rebuild analysis reads the saved sources again"} />
+            : <Readout label="Hypotheses" value={infH.length} tone="amber" inferredP={infHp} hint={"Inferred from saved quotes, not confirmed: " + infH.map(h => h.code + " " + h.short + " " + h.p + "%").join(" · ") + ". Open Lab in One View for the verbatim quotes."} />}
+          <Readout label="Learning loop" value={loop} tone={loop ? "amber" : "dim"} text={loop ? undefined : rules || infH.length ? "Ready · " + (rules || infH.length) + (rules ? " rules" : " drafts") : "Test a line"}
+            hint={loop ? "Lines tried with this person and their outcomes" : "Nothing tried yet. Test a line in Voice or the chat, then say whether it landed, to start the learning loop"} />
           {hyps < 2 && records > 0 && rebuildBtn}
         </div>
       </div>

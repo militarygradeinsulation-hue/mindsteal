@@ -25,7 +25,8 @@ const norm = (s: string) => s.toLowerCase().replace(/[“”"']/g, "").replace(/
 const hostOf = (u: string) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return "saved record"; } };
 const pct = (p: number) => Math.max(0, Math.min(100, Math.round(p > 1 ? p : p * 100)));
 
-export type CitedQuote = { text: string; host: string; url?: string; name: string; code?: string; claim?: string };
+/** `inferred` marks a quote shown as the basis of an inferred value (see omni-infer.ts), not a confirmed claim. */
+export type CitedQuote = { text: string; host: string; url?: string; name: string; code?: string; claim?: string; inferred?: boolean };
 /** The claim's first bound quote with the source it was found in, verbatim. Null when the graph has none. */
 export function citedQuote(graph: ProofGraph | null, claim: ProofClaim | undefined): CitedQuote | null {
   if (!graph || !claim) return null;

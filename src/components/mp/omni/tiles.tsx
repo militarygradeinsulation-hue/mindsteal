@@ -13,7 +13,8 @@ import type { ArcLive, LabLive, MirrorLive, PrintLive, TideLive } from "@/lib/mi
 import type { MirrorRead, VoiceRead } from "@/lib/mindprint/omni-engines";
 import type { ScreenCoverage } from "@/lib/mindprint/omni-coverage";
 import type { CitedQuote } from "@/lib/mindprint/provenance";
-import { displayText, type TileFacts, type TileTone } from "@/lib/mindprint/omni-tiles";
+import { displayText, type TileFacts, type TileStat, type TileTone } from "@/lib/mindprint/omni-tiles";
+import { inferLabel, type InferCite, type InferDate, type InferHypothesis } from "@/lib/mindprint/omni-infer";
 import { cn } from "@/lib/utils";
 import { Meter } from "./screen-workbench";
 
@@ -45,42 +46,100 @@ function useBox<T extends HTMLElement>() {
 }
 
 export type TileStatus = { text: string; tone?: "good" | "bad" };
-/** The one tile shell every instrument uses. */
-export function Tile({ area, n, title, sub, facts, hot, litAt, status, gap, onExpand, children }: {
+type StatInfer = NonNullable<TileStat["inferred"]>;
+const whyTitle = (x: StatInfer) => inferLabel(x.p) + " · " + x.basis + (x.cites[0] ? " · “" + displayText(x.cites[0].text).slice(0, 160) + "” (" + x.cites[0].host + ")" : "");
+/** The one tile shell every instrument uses. `inferredP` marks a body drawn from inferred values only. */
+export function Tile({ area, n, title, sub, facts, hot, litAt, status, gap, inferredP, citesInline, onExpand, children }: {
   area: string; n: string; title: string; sub: string; facts: TileFacts; hot: boolean; litAt?: number; status?: TileStatus;
-  gap?: ReactNode; onExpand: () => void; children: ReactNode;
+  /** `citesInline`: the body already shows each item's verbatim quote, so the quote strip is left out to give the list room. */
+  gap?: ReactNode; inferredP?: number; citesInline?: boolean; onExpand: () => void; children: ReactNode;
 }) {
-  return <section aria-label={title + (gap ? ", evidence missing" : "")} className={cn("ov-tile omni-" + area, "relative flex flex-col overflow-hidden bg-[var(--ov-bg)] motion-safe:transition-[box-shadow] motion-safe:duration-700",
+  const [why, setWhy] = useState<number | null>(null);
+  const open = why !== null ? facts.stats[why]?.inferred : undefined;
+  return <section aria-label={title + (gap ? ", evidence missing" : inferredP ? ", inferred" : "")} className={cn("ov-tile omni-" + area, "relative flex flex-col overflow-hidden bg-[var(--ov-bg)] motion-safe:transition-[box-shadow] motion-safe:duration-700",
+    inferredP && !gap && "ov-tile-inferred",
     hot && "z-10 shadow-[inset_0_0_0_1px_#36dcff,0_0_28px_rgba(54,220,255,.3)]", gap && !hot && "shadow-[inset_0_0_0_1px_rgba(255,179,0,.28)]")}>
     {hot && <span key={litAt} className="ov-sweep" aria-hidden />}
-    <header className="ov-mono flex h-8 shrink-0 items-center gap-2 border-b border-[var(--ov-line)] px-3 text-[11px] uppercase tracking-[.16em]">
+    <header className="ov-tile-head ov-mono flex h-8 shrink-0 items-center gap-2 border-b border-[var(--ov-line)] px-3 text-[11px] uppercase tracking-[.16em]">
       <span className="text-[10px] text-[var(--ov-dim)]">{n}</span>
-      <span className={cn("size-1.5", hot ? "ov-live-dot" : gap ? "bg-[var(--ov-amber)]" : "bg-[var(--ov-cyan)]/40")} aria-hidden />
+      <span className={cn("size-1.5", hot ? "ov-live-dot" : gap || inferredP ? "bg-[var(--ov-amber)]" : "bg-[var(--ov-cyan)]/40")} aria-hidden />
       <span className="font-semibold text-white">{title}</span>
-      <span className={cn("ov-tile-sub truncate text-[10px] tracking-[.12em]", gap ? "text-[var(--ov-amber)]" : "text-[var(--ov-dim)]")}>{gap ? "Evidence missing" : sub}</span>
-      <button type="button" onClick={onExpand} aria-label={"Open " + title + " full screen"} className="-mr-1.5 ml-auto grid size-8 place-items-center text-[var(--ov-dim)] hover:text-white"><Maximize2 size={13} /></button>
+      {gap ? <span className="ov-tile-sub truncate text-[10px] tracking-[.12em] text-[var(--ov-amber)]">Evidence missing</span>
+        : inferredP ? <span className="ov-inf-tag truncate">{inferLabel(inferredP)}</span>
+        : <span className="ov-tile-sub truncate text-[10px] tracking-[.12em] text-[var(--ov-dim)]">{sub}</span>}
+      <button type="button" onClick={onExpand} aria-label={"Open " + title + " full screen"} className="-mr-1.5 ml-auto grid size-8 shrink-0 place-items-center text-[var(--ov-dim)] hover:text-white"><Maximize2 size={13} /></button>
     </header>
-    <dl className="grid shrink-0 grid-cols-3 border-b border-[var(--ov-line)]">
-      {facts.stats.map((s, i) => <div key={s.label} className={cn("min-w-0 px-3 py-1.5", i > 0 && "border-l border-[var(--ov-line)]")}>
+    <dl className="ov-tile-stats grid shrink-0 grid-cols-3 border-b border-[var(--ov-line)]">
+      {facts.stats.map((s, i) => <div key={s.label} title={s.inferred ? whyTitle(s.inferred) : s.hint} className={cn("relative min-w-0 px-3 py-1.5", i > 0 && "border-l border-[var(--ov-line)]", s.inferred && "ov-inferred")}>
         <dt className="ov-mono truncate text-[9.5px] uppercase tracking-[.14em] text-[var(--ov-dim)]">{s.label}</dt>
-        <dd className="ov-mono ov-tile-num truncate font-semibold leading-none tabular-nums" style={{ color: TONE_COL[s.tone] }}>{s.value}</dd>
+        <dd className="ov-mono flex min-w-0 items-baseline gap-1.5 leading-none">
+          {s.inferred ? <button type="button" onClick={() => setWhy(w => (w === i ? null : i))} aria-expanded={why === i} aria-label={s.label + " " + s.value + ", " + inferLabel(s.inferred.p) + ". Show basis and sources"}
+            className="flex min-w-0 items-baseline gap-1.5 text-left">
+            <span className="ov-tile-num shrink-0 whitespace-nowrap font-semibold tabular-nums" style={{ color: TONE_COL[s.tone] }}>{s.value}</span>
+            <span className="ov-inf-tag ov-tile-wide min-w-0 truncate">{s.inferred.p}%</span></button>
+            : <span className={cn("ov-tile-num truncate font-semibold tabular-nums", s.hint && "ov-ready")} style={{ color: TONE_COL[s.tone] }}>{s.value}</span>}
+        </dd>
       </div>)}
     </dl>
-    <div className="relative min-h-0 flex-1">{gap ?? children}</div>
-    {!gap && facts.quote && <QuoteStrip q={facts.quote} />}
-    <footer aria-live="polite" className={cn("ov-mono h-6 shrink-0 truncate border-t border-[var(--ov-line)] px-3 text-[10.5px] leading-6",
+    <div className="relative min-h-0 flex-1">{gap ?? children}
+      {open && <InferWhy x={open} label={facts.stats[why!].label} onClose={() => setWhy(null)} />}</div>
+    {!gap && !citesInline && facts.quote && <QuoteStrip q={facts.quote} inferred={!!inferredP || !!facts.quote.inferred} />}
+    <footer aria-live="polite" className={cn("ov-tile-foot ov-mono h-6 shrink-0 truncate border-t border-[var(--ov-line)] px-3 text-[10.5px] leading-6",
       status?.tone === "good" ? "text-[var(--ov-good)]" : status?.tone === "bad" ? "text-[var(--ov-bad)]" : hot ? "text-[var(--ov-cyan)]" : "text-[var(--ov-dim)]")}>
-      {status ? "▸ " + status.text : gap ? "▸ waiting for evidence" : "▸ ready · the chat drives this tile"}</footer>
+      {status ? "▸ " + status.text : gap ? "▸ waiting for evidence" : inferredP ? "▸ inferred from saved quotes · never saved as confirmed" : "▸ ready · the chat drives this tile"}</footer>
   </section>;
 }
 
+/** Verbatim citations behind an inferred value: the text exactly as saved, with its source. */
+export function InferCites({ cites, max = 3 }: { cites: InferCite[]; max?: number }) {
+  return <ul className="space-y-1.5">{cites.slice(0, max).map((c, i) => <li key={i}>
+    <blockquote className="border-l border-dashed border-[var(--ov-amber)]/70 pl-2 text-[12px] leading-snug text-[var(--ov-text)]">“{displayText(c.text)}”</blockquote>
+    <p className="ov-mono mt-0.5 truncate pl-2 text-[9.5px] uppercase tracking-[.12em] text-[var(--ov-dim)]">Source · {c.url ? <a href={c.url} target="_blank" rel="noreferrer noopener" className="text-[var(--ov-cyan)] hover:underline">{c.host} · {displayText(c.name)}</a> : <>{c.host} · {displayText(c.name)}</>}</p>
+  </li>)}</ul>;
+}
+/** Basis panel for one inferred readout: rule, probability and every cited quote. */
+function InferWhy({ x, label, onClose }: { x: StatInfer; label: string; onClose: () => void }) {
+  return <div role="dialog" aria-label={label + " inference basis"} className="ov-inferred absolute inset-0 z-20 flex flex-col gap-2 overflow-y-auto bg-[var(--ov-bg)]/[.97] px-3 py-2">
+    <div className="flex items-center gap-2"><span className="ov-inf-tag">{inferLabel(x.p)}</span><span className={cn(LABEL, "truncate")}>{label}</span>
+      <button type="button" onClick={onClose} className={cn(BTN, "ml-auto min-h-6 border-[var(--ov-line-strong)] px-1.5 text-[var(--ov-text)]")}>Close</button></div>
+    <p className="text-[12px] leading-snug text-[var(--ov-text)]"><b className="ov-mono text-[10px] uppercase tracking-wider text-[var(--ov-amber)]">Basis · </b>{x.basis}</p>
+    <InferCites cites={x.cites} />
+    <p className={cn(LABEL, "text-[9px]")}>Inferred, not confirmed · never saved to the profile</p>
+  </div>;
+}
+
+/** Scrollable list that says how many items sit below the fold, so nothing is cut off silently. */
+function useMore(dep: unknown) {
+  const ref = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const f = () => { const bottom = el.scrollTop + el.clientHeight; let n = 0;
+      for (const c of Array.from(el.children) as HTMLElement[]) if (c.offsetTop + c.offsetHeight / 2 > bottom + 1) n++;
+      setMore(m => (m === n ? m : n)); };
+    f(); el.addEventListener("scroll", f, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(f); ro?.observe(el);
+    return () => { el.removeEventListener("scroll", f); ro?.disconnect(); };
+  }, [dep]);
+  return [ref, more] as const;
+}
+export function MoreList({ children, ordered, dep, className, label }: { children: ReactNode; ordered?: boolean; dep: unknown; className?: string; label?: string }) {
+  const [ref, more] = useMore(dep);
+  const reduce = !!useReducedMotion();
+  const Tag = ordered ? "ol" : "ul";
+  return <div className="relative min-h-0 flex-1">
+    <Tag ref={ref as never} aria-label={label} className={cn("ov-scroll relative h-full overflow-y-auto pr-1", className)}>{children}</Tag>
+    {more > 0 && <button type="button" className="ov-more" onClick={() => ref.current?.scrollBy({ top: Math.max(40, (ref.current.clientHeight ?? 80) * 0.8), behavior: reduce ? "auto" : "smooth" })}>▾ {more} more</button>}
+  </div>;
+}
+
 /** Verbatim quote with its source. Text is decoded for display only. */
-export function QuoteStrip({ q }: { q: CitedQuote }) {
+export function QuoteStrip({ q, inferred }: { q: CitedQuote; inferred?: boolean }) {
   return <figure className="ov-tile-quote shrink-0 border-t border-[var(--ov-line)] px-3 py-1.5">
-    <blockquote className="line-clamp-2 border-l border-[var(--ov-cyan)]/60 pl-2 text-[12.5px] leading-snug text-[var(--ov-text)]">
-      {q.code && <span className="ov-mono mr-1.5 text-[10px] text-[var(--ov-cyan)]">{q.code}</span>}“{displayText(q.text)}”</blockquote>
+    <blockquote className={cn("line-clamp-2 border-l pl-2", inferred ? "border-dashed border-[var(--ov-amber)]/70" : "border-[var(--ov-cyan)]/60", "text-[12.5px] leading-snug text-[var(--ov-text)]")} >
+      {q.code && <span className={cn("ov-mono mr-1.5 text-[10px]", inferred ? "text-[var(--ov-amber)]" : "text-[var(--ov-cyan)]")}>{q.code}</span>}“{displayText(q.text)}”</blockquote>
     <figcaption className="ov-mono mt-0.5 flex min-w-0 items-center gap-1 pl-2 text-[9.5px] uppercase tracking-[.12em] text-[var(--ov-dim)]">
-      <span className="shrink-0">Source</span>
+      <span className="shrink-0">{inferred ? "Inferred from" : "Source"}</span>
       {q.url ? <a href={q.url} target="_blank" rel="noreferrer noopener" className="flex min-w-0 items-center gap-1 text-[var(--ov-cyan)] hover:underline"><span className="truncate">{q.host} · {displayText(q.name)}</span><ExternalLink size={9} className="shrink-0" /></a>
         : <span className="truncate">{q.host} · {displayText(q.name)}</span>}
     </figcaption>
@@ -118,12 +177,12 @@ export function LockTile({ lock }: { lock: GevLock }) {
       {seg.map(([k, v, col]) => v > 0 && <span key={k} style={{ width: (v / total) * 100 + "%", background: col }} />)}</div>
     <div className={cn(LABEL, "flex flex-wrap gap-x-3")}>{seg.map(([k, v, col]) => <span key={k}><span style={{ color: col }}>■</span> {v} {k}</span>)}</div>
     <p className="ov-mono truncate text-[10.5px] text-[var(--ov-text)]">{lock.subjectLine || "No subject line saved"}</p>
-    <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
-      {lock.sources.slice(0, 30).map((s, i) => <li key={i} className="flex items-center gap-2 text-[12px]">
+    <MoreList dep={lock.sources.length} className="space-y-0.5" label="Source verdicts">
+      {lock.sources.map((s, i) => <li key={i} className="flex items-center gap-2 text-[12px]">
         <span className="ov-mono w-16 shrink-0 text-[9.5px] font-semibold tracking-wider" style={{ color: s.color }}>{s.status}</span>
         <span className="w-0 min-w-0 flex-1 truncate text-white">{s.host}</span>
         <span className="ov-tile-wide w-0 min-w-0 flex-[1.3] truncate text-[11px] text-[var(--ov-dim)]">{displayText(s.why)}</span></li>)}
-    </ul>
+    </MoreList>
   </Body>;
 }
 
@@ -224,7 +283,7 @@ export function BrainTile({ live, hits }: { live: GevLive; hits: string[] }) {
 export function LabTile({ lab, sel, onSel, onOutcome }: { lab: LabLive; sel: string | null; onSel: (k: string) => void; onOutcome?: (k: string, r: "confirmed" | "refuted") => void }) {
   const cur = lab.h.find(h => h.key === sel);
   return <Body>
-    <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
+    <MoreList dep={lab.h.length} className="space-y-1" label="Cited hypotheses">
       {lab.h.map(h => { const col = h.out === "yes" ? C.green : h.out === "no" ? C.red : C.amber;
         return <li key={h.key}><button type="button" onClick={() => onSel(h.key)} aria-pressed={sel === h.key}
           className={cn("w-full border px-2 py-1 text-left", sel === h.key ? "border-[var(--ov-cyan)] bg-[var(--ov-cyan)]/10" : "border-[var(--ov-line)] hover:border-[var(--ov-line-strong)]")}>
@@ -233,7 +292,7 @@ export function LabTile({ lab, sel, onSel, onOutcome }: { lab: LabLive; sel: str
             <b className="ov-mono shrink-0 text-[13px] tabular-nums" style={{ color: col }}>{h.p}%</b></span>
           <span className="mt-1 block pl-12"><Bar v={h.p} col={col} /></span>
         </button></li>; })}
-    </ul>
+    </MoreList>
     {cur && onOutcome && <div className="flex shrink-0 items-center gap-1.5">
       <span className={cn(LABEL, "mr-auto truncate")}>{cur.code} · log what happened</span>
       <button type="button" onClick={() => onOutcome(cur.key, "confirmed")} className={cn(BTN, "border-[var(--ov-good)]/50 text-[var(--ov-good)]")}>It held</button>
@@ -250,10 +309,10 @@ export function PrintTile({ print, sel, onSel }: { print: PrintLive; sel: number
       {d ? <><b className="text-white">{displayText(d.title)}.</b> {displayText(d.say || d.ht)}</> : <span className="text-[var(--ov-dim)]">Click a trait for what to say and what to avoid. Faded rows have no cited language yet.</span>}</p>
   </Body>;
 }
-function TraitRows({ dims, sel, onSel, you }: { dims: PrintLive["dims"]; sel?: number | null; onSel?: (i: number) => void; you?: number[] }) {
-  return <div className="flex min-h-0 flex-1 flex-col justify-around gap-0.5 overflow-hidden">
-    {dims.map((x, i) => <button key={x.l} type="button" disabled={!onSel} onClick={() => onSel?.(i)} aria-pressed={sel === i}
-      className={cn("ov-mono grid grid-cols-[minmax(0,5.5rem)_1fr_minmax(0,5.5rem)] items-center gap-2 text-left text-[10.5px] uppercase tracking-wider", sel === i ? "text-white" : "text-[var(--ov-dim)] enabled:hover:text-[var(--ov-text)]", !x.known && "opacity-40")}>
+export function TraitRows({ dims, sel, onSel, you }: { dims: PrintLive["dims"]; sel?: number | null; onSel?: (i: number) => void; you?: number[] }) {
+  return <div className="ov-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+    {dims.map((x, i) => <button key={x.l} type="button" disabled={!onSel} onClick={() => onSel?.(i)} aria-pressed={sel === i} title={x.known ? displayText(x.cite) : undefined}
+      className={cn("ov-mono grid min-h-[20px] flex-[1_0_20px] grid-cols-[minmax(0,5.5rem)_1fr_minmax(0,5.5rem)] items-center gap-2 text-left text-[10.5px] uppercase tracking-wider", sel === i ? "text-white" : "text-[var(--ov-dim)] enabled:hover:text-[var(--ov-text)]", !x.known && "opacity-40")}>
       <span className="truncate">{x.l}</span>
       <span className="relative h-3"><span className="absolute inset-x-0 top-1/2 h-px bg-[var(--ov-line-strong)]" /><span className="absolute left-1/2 top-0 h-full w-px bg-[var(--ov-line-strong)]" />
         {x.known && <span className="absolute top-0.5 size-2 -translate-x-1/2 motion-safe:transition-[left] motion-safe:duration-700" style={{ left: x.v + "%", background: sel === i ? C.cyan : C.amber, boxShadow: sel === i ? "0 0 8px #36dcff" : "none" }} />}
@@ -356,14 +415,14 @@ export function RehearseTile({ r }: { r: GevRehearsal }) {
   return <Body>
     <div className="flex shrink-0 items-baseline justify-between gap-2"><span className={cn(LABEL, "truncate")}>Directional lift · {displayText(r.basis)}</span>
       <b className="ov-mono text-[15px] tabular-nums" style={{ color: total >= 0 ? C.green : C.red }}>{total >= 0 ? "+" : ""}{total}</b></div>
-    <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
+    <MoreList ordered dep={r.seg.length} className="space-y-1" label="Talk track steps">
       {r.seg.map(s => { const i = pick[s.k] ?? 0, o = s.opts[i]; if (!o) return null;
         const col = o.r === "g" ? C.green : o.r === "a" ? C.amber : C.red;
         return <li key={s.k} className="grid grid-cols-[4rem_1fr] items-start gap-2">
           <span className="ov-mono pt-0.5 text-[10px] uppercase tracking-wider text-[var(--ov-dim)]">{s.k}</span>
           <button type="button" onClick={() => setPick(p => ({ ...p, [s.k]: (i + 1) % s.opts.length }))} className="border-l-2 pl-2 text-left" style={{ borderColor: col }} title={s.opts.length > 1 ? "Tap for the next option" : o.cite}>
             <span className="line-clamp-1 text-[12.5px] text-white">{displayText(o.short)}</span><span className="line-clamp-1 text-[11.5px] text-[var(--ov-dim)]">{displayText(o.says)}</span></button></li>; })}
-    </ol>
+    </MoreList>
     <p className={cn(LABEL, "shrink-0 text-[9px]")}>Tap a step to switch option · green = cited · amber = no citation</p>
   </Body>;
 }
@@ -382,5 +441,64 @@ export function MirrorTile({ m, read, onRead }: { m: MirrorLive; read: (MirrorRe
     <form className="flex shrink-0 gap-1.5" onSubmit={e => { e.preventDefault(); if (t.trim().length > 20) { onRead(t.trim()); setT(""); } }}>
       <input value={t} onChange={e => setT(e.target.value)} aria-label="Draft to compare" placeholder="Paste a draft (20+ characters)…" className={INPUT} />
       <button type="submit" className={cn(BTN, "border-[var(--ov-cyan)]/50 text-[var(--ov-cyan)]")}>Read</button></form>
+  </Body>;
+}
+
+// ---------- Inferred bodies: drawn only from inferred values, each with its verbatim quotes ----------
+/** LAB / REHEARSE without confirmed hypotheses: drafts from saved quotes, labelled with probability. */
+export function InferLabTile({ hyps, onWorkbench }: { hyps: InferHypothesis[]; onWorkbench?: () => void }) {
+  const [sel, setSel] = useState<string | null>(null);
+  return <Body>
+    <MoreList dep={hyps.length + (sel ?? "")} className="space-y-1" label="Inferred hypotheses">
+      {hyps.map(h => <li key={h.key}><button type="button" onClick={() => setSel(k => (k === h.key ? null : h.key))} aria-expanded={sel === h.key}
+        className={cn("ov-inferred w-full px-2 py-1 text-left", sel === h.key && "bg-[var(--ov-amber)]/[.06]")}>
+        <span className="flex items-baseline gap-2"><span className="ov-mono w-8 shrink-0 text-[10px] text-[var(--ov-amber)]">{h.code}</span>
+          <span className="w-0 min-w-0 flex-1 truncate text-[12.5px] text-white">{h.short}</span>
+          <b className="ov-mono shrink-0 text-[12px] tabular-nums text-[var(--ov-amber)]">{h.p}%</b></span>
+        <span className="mt-1 block pl-10"><Bar v={h.p} col={C.amber} /></span>
+        {sel !== h.key && h.cites[0] && <span className="mt-0.5 block truncate pl-10 text-[11px] text-[var(--ov-dim)]">“{displayText(h.cites[0].text)}” · {h.cites[0].host}</span>}</button>
+        {sel === h.key && <div className="border-x border-b border-dashed border-[var(--ov-amber)]/50 px-2 py-1.5">
+          <p className="mb-1 text-[12px] leading-snug text-[var(--ov-text)]"><b className="text-white">{h.value}.</b> {h.use}</p>
+          <p className={cn(LABEL, "mb-1 text-[9px]")}>{h.basis}</p>
+          <InferCites cites={h.cites} max={2} /></div>}
+      </li>)}
+    </MoreList>
+    {onWorkbench && <button type="button" onClick={onWorkbench} className={cn(BTN, "shrink-0 self-start border-[var(--ov-amber)]/50 text-[var(--ov-amber)]")}>Confirm in workbench</button>}
+  </Body>;
+}
+const STEP_ORDER = ["OPEN", "PROBLEM", "PROOF", "OFFER", "RISK", "ASK"];
+export function InferRehearseTile({ hyps }: { hyps: InferHypothesis[] }) {
+  const steps = STEP_ORDER.map(k => [k, hyps.filter(h => h.step === k)] as const).filter(([, h]) => h.length);
+  return <Body>
+    <MoreList ordered dep={steps.length} className="space-y-1.5" label="Inferred talk track">
+      {steps.map(([k, hs]) => <li key={k} className="grid grid-cols-[4rem_1fr] items-start gap-2">
+        <span className="ov-mono pt-0.5 text-[10px] uppercase tracking-wider text-[var(--ov-dim)]">{k}</span>
+        <div className="border-l-2 border-dashed border-[var(--ov-amber)] pl-2" title={hs[0].basis + " · “" + displayText(hs[0].cites[0]?.text ?? "") + "”"}>
+          <span className="line-clamp-2 text-[12.5px] text-white">{hs[0].use}</span>
+          <span className="ov-mono line-clamp-1 text-[10px] uppercase tracking-wider text-[var(--ov-amber)]">{hs[0].code} · {hs[0].short} · {hs[0].p}%</span>
+          <span className="line-clamp-1 text-[11.5px] text-[var(--ov-dim)]">“{displayText(hs[0].cites[0]?.text ?? "")}” · {hs[0].cites[0]?.host}</span></div></li>)}
+    </MoreList>
+    <p className={cn(LABEL, "shrink-0 text-[9px]")}>Drafted from saved quotes · amber dashed = inferred · hover a step for its basis</p>
+  </Body>;
+}
+/** PRINT / MIRROR rows from inferred positions; the selected row shows its basis and quote. */
+export function InferPrintTile({ dims }: { dims: PrintLive["dims"] }) {
+  const [sel, setSel] = useState<number | null>(null);
+  const d = sel !== null ? dims[sel] : undefined;
+  return <Body>
+    <TraitRows dims={dims} sel={sel} onSel={i => setSel(s => (s === i ? null : i))} />
+    <p className="line-clamp-2 shrink-0 text-[12px] leading-snug text-[var(--ov-text)]">
+      {d ? <><b className="text-white">{d.title}.</b> {d.ht}{d.q[0] && <span className="text-[var(--ov-dim)]"> · {displayText(d.q[0][0])}</span>}</> : <span className="text-[var(--ov-dim)]">Positions inferred from quoted language. Click a trait for its basis and quote. Faded rows lack enough language.</span>}</p>
+  </Body>;
+}
+/** TIDE without dated tone reads: the inferred dates in order, each with its quote and source. */
+export function InferDatesTile({ dates }: { dates: InferDate[] }) {
+  return <Body>
+    <MoreList dep={dates.length} className="space-y-1" label="Inferred dates">
+      {[...dates].reverse().map((d, i) => <li key={i} className="ov-inferred grid grid-cols-[3rem_1fr] gap-2 px-2 py-1" title={d.basis}>
+        <span className="ov-mono text-[12px] font-semibold tabular-nums text-[var(--ov-amber)]">{d.value}</span>
+        <span className="min-w-0"><span className="line-clamp-2 text-[12px] leading-snug text-[var(--ov-text)]">“{displayText(d.unit.text)}”</span>
+          <span className="ov-mono block truncate text-[9.5px] uppercase tracking-wider text-[var(--ov-dim)]">{d.kind} · {d.p}% · {d.unit.host}</span></span></li>)}
+    </MoreList>
   </Body>;
 }

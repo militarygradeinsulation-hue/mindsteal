@@ -18,8 +18,9 @@ import type { Mindprint } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
 import type { BankQuote, Coverage, ScreenCoverage } from "@/lib/mindprint/omni-coverage";
 import type { ProofGraph } from "@/lib/mindprint/provenance";
-import { tileFacts, type TileLive } from "@/lib/mindprint/omni-tiles";
-import { ArcTile, BrainTile, GapBody, LabTile, LockTile, MirrorTile, PrintTile, RehearseTile, TideTile, Tile, TileEmpty, VoiceTile } from "@/components/mp/omni/tiles";
+import { inferredArc, inferredDims, tileFacts, type TileLive } from "@/lib/mindprint/omni-tiles";
+import { inferMindprint, unitFromBank, type MindprintInference } from "@/lib/mindprint/omni-infer";
+import { ArcTile, BrainTile, GapBody, InferDatesTile, InferLabTile, InferPrintTile, InferRehearseTile, LabTile, LockTile, MirrorTile, PrintTile, RehearseTile, TideTile, Tile, TileEmpty, VoiceTile } from "@/components/mp/omni/tiles";
 
 export type OmniLive = TileLive;
 type Props = {
@@ -33,6 +34,8 @@ type Props = {
   onWorkbench?: (s: OmniScreen) => void;
   /** Real counts, verified claims and verbatim quotes for the tile readouts. */
   coverage: Coverage; proof: ProofGraph | null; bank: BankQuote[];
+  /** Deterministic inferences from the quote bank (omni-infer). Shown labelled, never saved. */
+  inference?: MindprintInference;
 };
 type Turn = { id: string; sent: boolean; after: number; actions: OmniAction[] };
 
@@ -44,7 +47,7 @@ const textOf = (m: UIMessage) => m.parts.map(p => (p.type === "text" ? p.text : 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
 /** One View: nine instruments of one system, each built for this layout and driven live by the conversation. */
-export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuilding, onOpen, missing = {}, onWorkbench, coverage, proof, bank }: Props) {
+export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuilding, onOpen, missing = {}, onWorkbench, coverage, proof, bank, inference }: Props) {
   const [lit, setLit] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<Record<string, { text: string; tone?: "good" | "bad" }>>({});
   const [focus, setFocus] = useState<OmniScreen | null>(null);
@@ -66,6 +69,10 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 800); return () => clearInterval(t); }, []);
   const ctx = { lab: live.lab, tide: live.tide, arc: live.arc, print: live.print };
+  const I = useMemo(() => inference ?? inferMindprint(bank.map(unitFromBank)), [inference, bank]);
+  const infDims = useMemo(() => inferredDims(I.traits), [I]);
+  const infArc = useMemo(() => inferredArc(I), [I]);
+  const infDimsRef = useRef(infDims); infDimsRef.current = infDims;
 
   const say = (screen: OmniScreen, text: string, tone?: "good" | "bad") => {
     setStatus(s => ({ ...s, [screen]: { text, tone } }));
@@ -84,9 +91,10 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
         return say("voice", (r.d > 0 ? "+" : "") + r.d + " interest · " + clip(r.think, 90), r.d > 0 ? "good" : r.d < 0 ? "bad" : undefined);
       }
       case "mirror-read": {
-        if (!L.mirror) return say("mirror", "No trait data to compare yet");
-        const r = mirrorRead(String(c.text), L.mirror.dims); setMirror({ ...r, text: String(c.text) }); log("mirror", String(c.text));
-        return say("mirror", "Match " + r.match + "% · " + r.clashes + " clashes · fix first: " + L.mirror.dims[r.order[0]].title, r.match >= 75 ? "good" : r.match < 55 ? "bad" : undefined);
+        const dims = L.mirror?.dims ?? (infDimsRef.current.some(d => d.known) ? infDimsRef.current : null);
+        if (!dims) return say("mirror", "No trait data to compare yet");
+        const r = mirrorRead(String(c.text), dims); setMirror({ ...r, text: String(c.text) }); log("mirror", String(c.text));
+        return say("mirror", (L.mirror ? "" : "Against inferred traits · ") + "Match " + r.match + "% · " + r.clashes + " clashes · fix first: " + dims[r.order[0]].title, r.match >= 75 ? "good" : r.match < 55 ? "bad" : undefined);
       }
       case "lab-select": { const h = L.lab?.h.find(x => x.key === c.key); setLabKey(String(c.key)); return say("lab", h ? h.code + " · " + h.p + "% · " + clip(h.short, 70) : a.label); }
       case "print-dim": { const d = L.print?.dims[Number(c.i)]; setPrintDim(Number(c.i)); return say("print", d ? d.l + " / " + d.r + " · " + d.title : a.label); }
@@ -157,15 +165,25 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
 
   const now = Date.now();
   const hot = (s: OmniScreen) => now - (lit[s] ?? 0) < 4500;
-  const facts = useMemo(() => tileFacts({ mp, live, coverage, proof, bank, labKey }), [mp, live, coverage, proof, bank, labKey]);
-  const tile = (s: OmniScreen, n: string, title: string, sub: string, body: ReactNode) => {
+  const facts = useMemo(() => tileFacts({ mp, live, coverage, proof, bank, labKey, inference: I }), [mp, live, coverage, proof, bank, labKey, I]);
+  /** `inf` is the inferred body used when the confirmed payload is missing: it replaces the gap, labelled with its probability. */
+  const tile = (s: OmniScreen, n: string, title: string, sub: string, body: ReactNode, inf?: { body: ReactNode; p: number; inline?: boolean } | null) => {
     const g: ScreenCoverage | undefined = missing[s];
-    return <Tile key={s} area={s} n={n} title={title} sub={sub} facts={facts[s]} hot={hot(s)} litAt={lit[s]} status={status[s]} onExpand={() => setFocus(s)}
-      gap={g ? <GapBody title={title} g={g} onWorkbench={onWorkbench ? () => onWorkbench(s) : undefined} /> : undefined}>{body}</Tile>;
+    return <Tile key={s} area={s} n={n} title={title} sub={sub} facts={facts[s]} hot={hot(s)} litAt={lit[s]} status={status[s]} onExpand={() => setFocus(s)} inferredP={inf?.p} citesInline={inf?.inline}
+      gap={g && !inf ? <GapBody title={title} g={g} onWorkbench={onWorkbench ? () => onWorkbench(s) : undefined} /> : undefined}>{inf ? inf.body : body}</Tile>;
   };
+  const avg = (xs: { p: number }[]) => Math.round(xs.reduce((a, x) => a + x.p, 0) / Math.max(1, xs.length));
+  const infTraits = Object.values(I.traits).filter(Boolean) as { p: number }[];
+  const infLab = !L0(live.lab) && I.hypotheses.length ? { p: avg(I.hypotheses), inline: true, body: <InferLabTile hyps={I.hypotheses} /> } : null;
+  const infRehearse = !L0(live.rehearsal) && I.hypotheses.length >= 2 ? { p: avg(I.hypotheses), inline: true, body: <InferRehearseTile hyps={I.hypotheses} /> } : null;
+  const infPrint = !L0(live.print) && infTraits.length >= 2 ? { p: avg(infTraits), body: <InferPrintTile dims={infDims} /> } : null;
+  const infMirror = !L0(live.mirror) && infTraits.length >= 2 ? { p: avg(infTraits), body: <MirrorTile m={{ dims: infDims }} read={mirror} onRead={t => send("draft: " + t)} /> } : null;
+  const infArcT = !L0(live.arc) && infArc && I.span ? { p: I.span.p, body: <ArcTile arc={infArc} year={arcYear} onYear={setArcYear} /> } : null;
+  const infTide = !L0(live.tide) && I.dates.length >= 2 ? { p: avg(I.dates), inline: true, body: <InferDatesTile dates={I.dates} /> } : null;
   const empty = (text: string, action?: [string, () => void]) => <TileEmpty text={text} action={action} busy={rebuilding && action?.[1] === onRebuild} />;
   const rebuildAct: [string, () => void] = ["Rebuild analysis", onRebuild];
   const L = live;
+  function L0<T>(x: T | null | undefined): x is T { return x !== null && x !== undefined; }
 
   const chips = (t: Turn) => t.actions.length > 0 && <div className="mt-1 flex flex-wrap justify-end gap-1">
     {t.actions.map(a => <span key={a.screen + a.label} className="ov-mono border border-[var(--ov-cyan)]/40 px-1.5 py-0.5 text-[10px] text-[var(--ov-cyan)]">{a.label}</span>)}</div>;
@@ -175,13 +193,13 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
     <div className="omni-grid min-h-0 flex-1 overflow-y-auto">
       {tile("lock", "01", "Lock", "Identity and evidence", <LockTile lock={L.lock} />)}
       {tile("brain", "02", "Brain", "How they think", <BrainTile live={L} hits={brainHits} />)}
-      {tile("lab", "03", "Lab", "Cited hypotheses", L.lab ? <LabTile lab={L.lab} sel={labKey} onSel={setLabKey} onOutcome={mp.demo ? undefined : onOutcome} /> : empty("No cited hypotheses yet. Rebuild analysis reads the saved sources again.", rebuildAct))}
-      {tile("print", "04", "Print", "Behaviour print", L.print ? <PrintTile print={L.print} sel={printDim} onSel={setPrintDim} /> : empty("Not enough cited language for a behaviour print yet.", rebuildAct))}
+      {tile("lab", "03", "Lab", "Cited hypotheses", L.lab ? <LabTile lab={L.lab} sel={labKey} onSel={setLabKey} onOutcome={mp.demo ? undefined : onOutcome} /> : empty("No cited hypotheses yet. Rebuild analysis reads the saved sources again.", rebuildAct), infLab)}
+      {tile("print", "04", "Print", "Behaviour print", L.print ? <PrintTile print={L.print} sel={printDim} onSel={setPrintDim} /> : empty("Not enough cited language for a behaviour print yet.", rebuildAct), infPrint)}
       {tile("voice", "05", "Voice", "How a line lands", <VoiceTile hist={voiceHist} rules={L.voice?.rules.length ?? 0} onTry={t => send(mode === "talk" ? t : "test: " + t)} />)}
-      {tile("arc", "06", "Arc", "Life arc", L.arc ? <ArcTile arc={L.arc} year={arcYear} onYear={setArcYear} /> : empty("Fewer than three dated records. Add dates in the Life Trail or run Auto Research.", ["Open Life Trail", () => onOpen("trail")]))}
-      {tile("tide", "07", "Tide", "Tone over time", L.tide ? <TideTile tide={L.tide} theme={tideTheme} map={tideMap} year={arcYear} onTheme={i => { setTideTheme(i); setTideMap(false); }} onMap={() => setTideMap(m => !m)} /> : empty("Fewer than three quotes with a published date. Auto Research can add dated posts and talks.", ["Auto Research", () => onOpen("research")]))}
-      {tile("rehearse", "08", "Rehearse", "Talk track", L.rehearsal ? <RehearseTile r={L.rehearsal} /> : empty("A talk track needs at least two cited hypotheses.", rebuildAct))}
-      {tile("mirror", "09", "Mirror", "Your draft vs them", L.mirror ? <MirrorTile m={L.mirror} read={mirror} onRead={t => send("draft: " + t)} /> : empty("No trait data to compare a draft against yet.", rebuildAct))}
+      {tile("arc", "06", "Arc", "Life arc", L.arc ? <ArcTile arc={L.arc} year={arcYear} onYear={setArcYear} /> : empty("Fewer than three dated records. Add dates in the Life Trail or run Auto Research.", ["Open Life Trail", () => onOpen("trail")]), infArcT)}
+      {tile("tide", "07", "Tide", "Tone over time", L.tide ? <TideTile tide={L.tide} theme={tideTheme} map={tideMap} year={arcYear} onTheme={i => { setTideTheme(i); setTideMap(false); }} onMap={() => setTideMap(m => !m)} /> : empty("Fewer than three quotes with a published date. Auto Research can add dated posts and talks.", ["Auto Research", () => onOpen("research")]), infTide)}
+      {tile("rehearse", "08", "Rehearse", "Talk track", L.rehearsal ? <RehearseTile r={L.rehearsal} /> : empty("A talk track needs at least two cited hypotheses.", rebuildAct), infRehearse)}
+      {tile("mirror", "09", "Mirror", "Your draft vs them", L.mirror ? <MirrorTile m={L.mirror} read={mirror} onRead={t => send("draft: " + t)} /> : empty("No trait data to compare a draft against yet.", rebuildAct), infMirror)}
     </div>
 
     {focus && <div className="fixed inset-0 z-50 flex flex-col bg-black/90 p-2 sm:p-4" role="dialog" aria-label={focus + " full screen"}>
