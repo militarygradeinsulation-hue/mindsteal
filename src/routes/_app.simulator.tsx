@@ -135,10 +135,9 @@ function Sim() {
               <button className={btnPrimary} disabled={ended || busy} aria-label="Send"><Send className="h-4 w-4" /></button>
             </form>
           </div>
-          : (
-            <GodsEyeSimulator mp={mp!} model={model!} />
-          )}
-        )}
+          ) : mp && model ? (
+            <GodsEyeSimulator mp={mp} model={model} />
+          ) : null}
         {view === "conversation" && (
           <>
             <div className="mt-3 flex gap-2">
