@@ -284,10 +284,3 @@ export function audit(action: string, target?: string) {
 }
 
 
-/** Saves an owner-edited résumé with its Mindprint; updatedAt lets the vault merge keep the newest copy. */
-export function saveResumeDraft(id: string, draft: import("./types").ResumeDraft) {
-  setState((s) => ({
-    ...s,
-    mindprints: s.mindprints.map((p) => (p.id === id ? { ...p, resumeDraft: draft, updatedAt: draft.updatedAt } : p)),
-  }));
-}

@@ -124,6 +124,7 @@ export const SEED_STATE: AppState = {
   relationships: [],
   companyWorkspaces: [],
   resumeStudio: { pairs: [], drafts: [] },
+  profileResumes: [],
   folders: [],
   settings: { onboarded: false, aboutMe: "", userName: "Joseph", workspace: "My Workspace", role: "Owner", printMode: "dark" },
 };

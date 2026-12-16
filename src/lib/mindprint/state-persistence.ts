@@ -1,5 +1,5 @@
 import { mergeTrailNotes } from "./trail-notes";
-import { sanitizeResumeDraft } from "./resume-draft";
+import { migrateProfileResumes, mergeProfileResumes } from "./resume-library";
 import { sanitizeCouncilMemories } from "./council-memory";
 import { sanitizeGoldenReports } from "./golden-report";
 import { mergeResumeStudio, sanitizeResumeStudio } from "./resume-studio";
@@ -76,12 +76,14 @@ export function hydrateSavedState(value: unknown): AppState {
     // Validate bounded content just as company-workspace imports are validated.
     mindprints: (saved.mindprints ?? []).filter(m => !m.demo).map(person => ({
       ...person,
-      resumeDraft: sanitizeResumeDraft(person.resumeDraft),
+      // The legacy draft moves to the person-scoped library below.
+      resumeDraft: undefined,
       ...(person.attachedGoldenReports
         ? { attachedGoldenReports: sanitizeGoldenReports(person.attachedGoldenReports)
             .filter(report => report.matchedMindprintIds?.includes(person.id)) }
         : {}),
     })),
+    profileResumes: migrateProfileResumes(saved.profileResumes, saved.mindprints ?? []),
     trailNotes: mergeTrailNotes(saved.trailNotes).filter(n=>personIds.has(n.mindprintId)),
     notes: keep(saved.notes), comments: keep(saved.comments), reports: keep(saved.reports), reminders: keep(saved.reminders),
     councilMemories: sanitizeCouncilMemories(saved.councilMemories),
@@ -97,7 +99,7 @@ export function mergeSavedState(value: unknown, local: AppState): AppState {
   const next = { ...SEED_STATE, ...local, ...remote } as AppState;
   const lists = next as unknown as Record<string, unknown>;
   for (const k of LIST_KEYS) lists[k] = mergeById((remote[k] as unknown[]) ?? [], (local[k] as unknown[]) ?? []);
-  next.mindprints = mergeProfileReportUploads(remote.mindprints, local.mindprints);
+  next.mindprints = mergeProfileReportUploads(remote.mindprints, local.mindprints).map(p=>({...p,resumeDraft:undefined}));
   const ids = new Set(next.mindprints.map(m=>m.id));
   next.trailNotes = mergeTrailNotes(remote.trailNotes,local.trailNotes).filter(n=>ids.has(n.mindprintId));
   next.linkedinDrafts = mergeById(remote.linkedinDrafts ?? [], local.linkedinDrafts ?? []).slice(-500);
@@ -108,6 +110,7 @@ export function mergeSavedState(value: unknown, local: AppState): AppState {
   next.relationships = sanitizeRelationships(next.relationships);
   next.companyWorkspaces = mergeCompanyWorkspaces(remote.companyWorkspaces, local.companyWorkspaces);
   next.resumeStudio = mergeResumeStudio(remote.resumeStudio, local.resumeStudio);
+  next.profileResumes = mergeProfileResumes(remote.profileResumes, migrateProfileResumes(local.profileResumes, local.mindprints)).filter(r=>ids.has(r.mindprintId));
   next.audit = next.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
   return next;
 }

@@ -12,7 +12,7 @@ export function sanitizeResumeDraft(v: unknown): ResumeDraft | undefined {
   if (!text.trim() || !at(x.updatedAt)) return undefined;
   return {
     text,
-    origin: x.origin === "generated" ? "generated" : "records",
+    origin: x.origin === "generated" ? "generated" : x.origin === "imported" ? "imported" : "records",
     generatedAt: at(x.generatedAt),
     updatedAt: at(x.updatedAt)!,
     editedAt: at(x.editedAt),

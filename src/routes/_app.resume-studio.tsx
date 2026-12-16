@@ -5,7 +5,13 @@ import { toast } from "sonner";
 import { readResumeFile, type ResumeReadResult } from "@/lib/mindprint/resume-reader";
 import { EMPTY_RESUME_STUDIO, EDITORIAL_BASELINE, RESUME_STUDIO_LIMITS, type ResumeStylePair, type ResumeStyleDraft } from "@/lib/mindprint/resume-studio";
 import { readGateToken } from "@/lib/gate-client";
-import { audit, setState, useStore } from "@/lib/mindprint/store";
+import { audit, getState, setState, useStore } from "@/lib/mindprint/store";
+
+import { PersonResumeLibrary, ResumePreview, ResumeTemplatePicker } from "@/components/mp/resume-library";
+import { resumeTemplate } from "@/lib/mindprint/resume-templates";
+import { downloadResumeFile, printResume, resumeWordFile, resumePdfFile } from "@/lib/mindprint/profile-resume-export";
+import { supportsResumePdf } from "@/lib/mindprint/report-mobile-export";
+import { createResumeVersions, migrateProfileResumes } from "@/lib/mindprint/resume-library";
 
 export const Route = createFileRoute("/_app/resume-studio")({
   head: () => ({ meta: [{ title: "Resume Style Studio — MINDPRINT" }, { name: "robots", content: "noindex, nofollow" }] }),
@@ -15,41 +21,10 @@ export const Route = createFileRoute("/_app/resume-studio")({
 const button = "inline-flex min-h-10 items-center justify-center gap-2 border border-amber/50 px-4 py-2 text-sm text-amber hover:bg-amber/10 disabled:opacity-40";
 const field = "w-full border border-line-strong bg-panel-2 p-3 text-sm text-foreground outline-none focus:border-amber";
 const ident = (prefix: string) => prefix + "_" + crypto.randomUUID();
-const safe = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 function saveFile(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-function styledResumeHtml(text: string): string {
-  const lines = text.split("\n");
-  let first = true;
-  const body = lines.map(line => {
-    const value = line.trim();
-    if (!value) return '<div class="gap"></div>';
-    const escaped = safe(value);
-    if (first) { first = false; return "<h1>" + escaped + "</h1>"; }
-    if (/^[A-Z][A-Z0-9 &/,.()'-]{4,}$/.test(value) && value.length < 70 && !/^\d/.test(value)) {
-      return "<h2>" + escaped + "</h2>";
-    }
-    if (/^[•●*-]\s/.test(value)) return '<p class="bullet">• ' + safe(value.replace(/^[•●*-]\s*/, "")) + "</p>";
-    return "<p>" + escaped + "</p>";
-  }).join("\n");
-  return '<!doctype html><html><head><meta charset="utf-8"><title>Mindprint Resume</title><style>' +
-    '@page{size:letter;margin:.7in}body{font-family:Georgia,"Times New Roman",serif;color:#25252c;font-size:10.5pt;line-height:1.35;max-width:7.2in;margin:auto}' +
-    'h1{font:700 20pt Arial,sans-serif;text-align:center;letter-spacing:.03em;margin:0 0 5pt}' +
-    'h2{font:700 10.5pt Georgia,serif;color:#873e58;border-bottom:1px solid #ae788d;margin:13pt 0 6pt;padding-bottom:3pt}' +
-    'p{margin:0 0 5pt;white-space:pre-wrap}.bullet{padding-left:13pt;text-indent:-9pt}.gap{height:5pt}' +
-    '</style></head><body>' + body + "</body></html>";
-}
-function downloadWord(text: string) {
-  saveFile("mindprint-resume.doc", new Blob([styledResumeHtml(text)], { type: "application/msword" }));
-}
-function printPdf(text: string) {
-  const popup = window.open("", "_blank");
-  if (!popup) { toast.error("Allow pop-ups to export a PDF."); return; }
-  popup.document.write(styledResumeHtml(text));
-  popup.document.close(); popup.focus(); setTimeout(() => popup.print(), 250);
 }
 async function studioApi(payload: Record<string, unknown>) {
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -93,12 +68,17 @@ function ResumeStudio() {
   const [instructions, setInstructions] = useState("");
   const [draftId, setDraftId] = useState("");
   const [editing, setEditing] = useState("");
-  const [tab, setTab] = useState<"rewrite" | "examples">("rewrite");
+  const [tab, setTab] = useState<"people" | "rewrite" | "examples">("people");
+  const people = useStore(s => s.mindprints).filter(p => !p.demo);
+  const [personId, setPersonId] = useState("");
+  const person = people.find(p=>p.id===personId) ?? people[0];
+  const [attachPersonId,setAttachPersonId] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const pairBefore = useRef<HTMLInputElement>(null);
   const pairAfter = useRef<HTMLInputElement>(null);
   const pairCombined = useRef<HTMLInputElement>(null);
   const activeDraft = drafts.find(x => x.id === draftId) ?? drafts.at(-1);
+  const style = resumeTemplate(activeDraft?.templateId).id;
   const currentText = activeDraft ? (draftId === activeDraft.id ? editing : activeDraft.rewritten) : "";
   const update = (fn: (s: typeof EMPTY_RESUME_STUDIO) => typeof EMPTY_RESUME_STUDIO) =>
     setState(s => ({ ...s, resumeStudio: fn(s.resumeStudio ?? EMPTY_RESUME_STUDIO) }));
@@ -150,6 +130,7 @@ function ResumeStudio() {
 
   async function rewrite() {
     if (!originalFile) return;
+    if (drafts.length >= RESUME_STUDIO_LIMITS.maxDrafts) { toast.error("Delete an upload draft before creating another."); return; }
     setBusy("Editing resume");
     try {
       const source = await extractFull(originalFile);
@@ -163,9 +144,9 @@ function ResumeStudio() {
         id: ident("rd"), original: source, sourceName: originalFile.name,
         rewritten, changes: Array.isArray(response.changes) ? response.changes.map(String) : [],
         checks: Array.isArray(response.checks) ? response.checks.map(String) : [],
-        createdAt: now, updatedAt: now,
+        createdAt: now, updatedAt: now, templateId: "classic",
       };
-      update(s => ({ ...s, drafts: [...s.drafts.filter(d => !d.deletedAt).slice(-14), draft] }));
+      update(s => ({ ...s, drafts: [...s.drafts, draft] }));
       setDraftId(draft.id); setEditing(rewritten);
       audit("Generated resume rewrite", originalFile.name);
       toast.success("Draft ready to review. Verify all factual claims.");
@@ -202,20 +183,33 @@ function ResumeStudio() {
     toast.success("This approved correction will guide future resume edits.");
   }
   const chooseDraft = (d: ResumeStyleDraft) => { setDraftId(d.id); setEditing(d.rewritten); };
-  return <div className="mx-auto max-w-5xl space-y-6">
+  function attachDraft() {
+    const state=getState(), candidate=state.mindprints.find(p=>p.id===attachPersonId&&!p.demo);
+    if (!candidate||!activeDraft||!currentText.trim()) return;
+    if(!confirm("Confirm this résumé belongs to "+candidate.subject.name+" and save a private copy?"))return;
+    try {
+      const now=new Date().toISOString(), rows=migrateProfileResumes(state.profileResumes,state.mindprints);
+      const versions=createResumeVersions(rows,candidate.id,{text:currentText,origin:"imported",updatedAt:now,checks:["Imported text. Confirm all details with this person.",...activeDraft.checks],refs:[]},[style],activeDraft.sourceName,now,()=>ident("rv"));
+      setState(s=>({...s,profileResumes:[...migrateProfileResumes(s.profileResumes,s.mindprints),...versions]}));
+      toast.success("Saved a copy to "+candidate.subject.name+"'s private résumé library.");
+      setAttachPersonId("");
+    }catch(e){toast.error(e instanceof Error?e.message:"Unable to save the résumé.");}
+  }
+  return <div className="mx-auto max-w-7xl space-y-6">
     <header className="space-y-2">
       <p className="font-mono text-xs uppercase tracking-widest text-amber">MINDPRINT / PROFESSIONAL EDITING DNA</p>
       <h1 className="font-display text-3xl md:text-4xl">Resume Style Studio</h1>
-      <p className="max-w-3xl text-sm text-fg-muted">Learn a professional editor’s observable decisions from before-and-after examples. Upload a new resume, produce an evidence-preserving rewrite, and review every draft before export.</p>
+      <p className="max-w-3xl text-sm text-fg-muted">Create and manage multiple résumé versions for each person. Choose a design, edit the content, or rewrite an uploaded résumé.</p>
       <p className="flex items-center gap-2 text-xs text-fg-dim"><ShieldCheck className="size-4 text-amber" />Private to the currently unlocked Mindprint account. Examples and drafts are not added to public Mindprints.</p>
     </header>
 
     <nav className="flex flex-wrap gap-2">
+      <button className={button} aria-pressed={tab === "people"} onClick={() => setTab("people")}><FileText className="size-4" />Person résumé libraries</button>
       <button className={button} aria-pressed={tab === "rewrite"} onClick={() => setTab("rewrite")}><WandSparkles className="size-4" />Rewrite a resume</button>
       <button className={button} aria-pressed={tab === "examples"} onClick={() => setTab("examples")}><BookOpen className="size-4" />Teach editing style ({pairs.length})</button>
     </nav>
 
-    {tab === "examples" ? <section className="space-y-4 border border-line bg-panel p-5">
+    {tab === "people" ? <section className="space-y-4"><label className="block text-sm">Person<select className={field+" mt-2 max-w-lg"} value={person?.id??""} onChange={e=>setPersonId(e.target.value)}><option value="" disabled>Choose a saved Mindprint</option>{people.map(p=><option key={p.id} value={p.id}>{p.subject.name}</option>)}</select></label>{person?<PersonResumeLibrary key={person.id} mp={person}/>:<p className="text-fg-muted">Create a Mindprint to start a private résumé library for that person.</p>}</section> : tab === "examples" ? <section className="space-y-4 border border-line bg-panel p-5">
       <div><h2 className="font-display text-xl">Before → After training examples</h2><p className="mt-1 text-xs text-fg-muted">Upload separate versions, or a single combined PDF with original pages followed by edited pages. Keep candidates’ permission to process their resumes.</p></div>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-2"><label className="text-xs uppercase text-fg-muted">Original resume</label>
@@ -274,15 +268,18 @@ function ResumeStudio() {
             <ul className="mt-1 list-disc pl-5 text-xs text-fg-muted">{activeDraft.changes.map((c, i) => <li key={i}>{c}</li>)}</ul></div>}
           {!!activeDraft.checks.length && <div role="alert" className="border border-amber/40 p-3"><h3 className="text-xs font-semibold uppercase text-amber">Verify before sending</h3>
             <ul className="mt-2 list-disc pl-5 text-xs text-fg-muted">{activeDraft.checks.map((c, i) => <li key={i}>{c}</li>)}</ul></div>}
+          <div className="space-y-3"><h3 className="font-semibold">Design and preview</h3><ResumeTemplatePicker selected={[style]} multiple={false} onChange={ids=>update(s=>({...s,drafts:s.drafts.map(d=>d.id===activeDraft.id?{...d,templateId:ids[0],updatedAt:new Date().toISOString()}:d)}))}/><ResumePreview text={currentText} template={style}/></div>
           <div className="flex flex-wrap gap-2">
             <button className={button} onClick={() => saveDraft()}><Check className="size-4" />Save changes</button>
             <button className={button} onClick={() => saveDraft(true)}><ShieldCheck className="size-4" />Approve version</button>
             <button className={button} onClick={learnFromCorrection} disabled={pairs.length >= RESUME_STUDIO_LIMITS.maxPairs}><BookOpen className="size-4" />Learn from my correction</button>
             <button className={button} onClick={() => { void navigator.clipboard.writeText(currentText); toast.success("Copied"); }}><Copy className="size-4" />Copy</button>
-            <button className={button} onClick={() => downloadWord(currentText)}><Download className="size-4" />Word-compatible</button>
-            <button className={button} onClick={() => printPdf(currentText)}><Download className="size-4" />Print to PDF</button>
+            <button className={button} onClick={() => downloadResumeFile(resumeWordFile(currentText,style,activeDraft.sourceName),"resume.doc")}><Download className="size-4" />Word-compatible</button>
+            <button className={button} onClick={() => {try {printResume(currentText,style,activeDraft.sourceName);}catch(e){toast.error(e instanceof Error?e.message:"Print unavailable");}}}><Download className="size-4" />Print to PDF</button>
+            {supportsResumePdf(currentText)&&<button className={button} onClick={()=>{try{const f=resumePdfFile(currentText,"Resume",style);downloadResumeFile(f,f.name);}catch(e){toast.error(e instanceof Error?e.message:"PDF unavailable");}}}><Download className="size-4"/>PDF</button>}
             <button className={button} onClick={() => saveFile("mindprint-resume.txt", new Blob([currentText], { type: "text/plain;charset=utf-8" }))}>Text</button>
           </div>
+          <div className="space-y-2 border-t border-line pt-3"><label className="block text-sm">Save a copy to a person’s private library<select className={field+" mt-1"} value={attachPersonId} onChange={e=>setAttachPersonId(e.target.value)}><option value="">Choose the correct person</option>{people.map(p=><option key={p.id} value={p.id}>{p.subject.name}</option>)}</select></label><button className={button} disabled={!attachPersonId||!currentText.trim()} onClick={attachDraft}><Plus className="size-4"/>Save copy to person</button><button className={button} onClick={()=>{if(confirm("Delete this upload draft?")){const now=new Date().toISOString();update(s=>({...s,drafts:s.drafts.map(d=>d.id===activeDraft.id?{...d,sourceName:"",original:"",rewritten:"",changes:[],checks:[],deletedAt:now,updatedAt:now}:d)}));setDraftId("");setEditing("");toast.success("Upload draft deleted.");}}}><Trash2 className="size-4"/>Delete upload draft</button></div>
           <p className="text-xs text-fg-dim">Edits are proposals, not claims that this is exactly how a particular human would write. Keep human approval in the loop.</p>
         </>}
       </div>}

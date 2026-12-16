@@ -1,6 +1,7 @@
 import type { LinkedInConversationDraft } from "./linkedin-conversation";
 import type { CouncilMemory } from "./council-memory";
 import type { ResumeStudioState } from "./resume-studio";
+import type { ProfileResumeVersion } from "./resume-library";
 import type { ProfessionalDecisionCase } from "./decision-evidence-lab";
 // MINDPRINT data model. Mirrors the planned database tables so the local
 // demo store can be swapped for a real backend without changing the UI.
@@ -138,7 +139,7 @@ export interface RequestedResearch { question: string; searchedAt: string; findi
 /** Owner-edited résumé saved with the profile. Never part of a public share. */
 export interface ResumeDraft {
   text: string;
-  origin: "generated" | "records";
+  origin: "generated" | "records" | "imported";
   generatedAt?: string;
   updatedAt: string;
   editedAt?: string;
@@ -234,6 +235,8 @@ export interface AppState {
   trailNotes?: import("./trail-notes").TrailNote[];
   linkedinDrafts?: LinkedInConversationDraft[];
   resumeStudio?: ResumeStudioState;
+  /** Private, person-scoped versions. Each is an independent vault record. */
+  profileResumes?: ProfileResumeVersion[];
   mindprints: Mindprint[];
   notes: Note[];
   comments: Comment[];

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Fingerprint,
@@ -6,20 +6,15 @@ import {
   FileText,
   X,
   Copy,
-  Printer,
   Download,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
-  PenLine,
 } from "lucide-react";
-import type { Mindprint, ResumeDraft } from "@/lib/mindprint/types";
-import { readGateToken } from "@/lib/gate-client";
+import type { Mindprint } from "@/lib/mindprint/types";
 import { podcastGuide } from "@/lib/mindprint/profile-outputs";
-import { buildResume, type Reference } from "@/lib/mindprint/profile-resume";
+import { type Reference } from "@/lib/mindprint/profile-resume";
 import { prepareIModel, type ModelContext } from "@/lib/mindprint/i-model";
-import { resumeFileName, resumePdfFile, downloadResumeFile } from "@/lib/mindprint/profile-resume-export";
-import { supportsResumePdf } from "@/lib/mindprint/report-mobile-export";
+import { PersonResumeLibrary } from "./resume-library";
 import "./profile-tools.css";
 
 function ReferenceLine({ row }: { row: Reference }) {
@@ -181,265 +176,6 @@ function Podcast({ mp }: { mp: Mindprint }) {
   );
 }
 
-function resumeRows(text: string) {
-  // Section-aware rendering for the preview and print views.
-  let section = "";
-  return text.split("\n").map((line, i) => {
-    const heading = i > 0 && /^[A-Z][A-Z &]{3,45}$/.test(line.trim());
-    if (heading) section = line.trim();
-    const kind = !i
-      ? "name"
-      : heading
-        ? "heading"
-        : !line.trim()
-          ? "gap"
-          : /^\s*[•\-*]\s+/.test(line)
-            ? "bullet"
-            : section === "PROFESSIONAL EXPERIENCE" || section === "EDUCATION"
-              ? "role"
-              : "text";
-    return { kind, line: kind === "bullet" ? line.replace(/^\s*[•\-*]\s+/, "") : line };
-  });
-}
-
-function Resume({ mp, save }: { mp: Mindprint; save?: (id: string, draft: ResumeDraft) => void }) {
-  const saved = mp.resumeDraft;
-  const [text, setText] = useState(saved?.text ?? "");
-  const [checks, setChecks] = useState<string[]>(saved?.checks ?? []);
-  const [refs, setRefs] = useState<Reference[]>(saved?.refs ?? []);
-  const [origin, setOrigin] = useState<ResumeDraft["origin"] | null>(saved?.origin ?? null);
-  const [editedAt, setEditedAt] = useState(saved?.editedAt);
-  const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
-  const fallback = useMemo(() => buildResume(mp), [mp]);
-  const fileName = resumeFileName(mp.subject.name || "Profile");
-  const persist = (draft: ResumeDraft) => save?.(mp.id, draft);
-  // Edits save to the Mindprint shortly after typing stops.
-  useEffect(() => {
-    if (!dirty) return;
-    const id = setTimeout(() => {
-      const now = new Date().toISOString();
-      persist({
-        text,
-        origin: origin ?? "records",
-        generatedAt: saved?.generatedAt,
-        updatedAt: now,
-        editedAt: now,
-        checks,
-        refs,
-      });
-      setEditedAt(now);
-      setDirty(false);
-    }, 700);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dirty, text]);
-  async function create() {
-    if (editedAt && text.trim() && !confirm("Replace your edited résumé with a new draft from this Mindprint?")) return;
-    setBusy(true);
-    setError("");
-    try {
-      const headers: Record<string, string> = { "content-type": "application/json" };
-      const token = readGateToken();
-      if (token) headers["x-mp-gate"] = token;
-      const response = await fetch("/api/resume-studio", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ action: "generate", mindprintId: mp.id }),
-      });
-      if (!response.ok) throw new Error((await response.text()).slice(0, 240) || "Could not write the résumé.");
-      const body = (await response.json()) as { draft?: ResumeDraft };
-      if (!body.draft?.text) throw new Error("Could not write the résumé.");
-      const draft: ResumeDraft = { ...body.draft, editedAt: undefined };
-      setText(draft.text);
-      setChecks(draft.checks);
-      setRefs(draft.refs);
-      setOrigin("generated");
-      setEditedAt(undefined);
-      setEditing(false);
-      setDirty(false);
-      persist(draft);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not write the résumé.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  function startFromRecords() {
-    const now = new Date().toISOString();
-    setText(fallback.text);
-    setChecks(fallback.review.slice(1));
-    setRefs(fallback.refs);
-    setOrigin("records");
-    setEditing(true);
-    persist({ text: fallback.text, origin: "records", updatedAt: now, checks: fallback.review.slice(1), refs: fallback.refs });
-  }
-  function download() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    a.download = fileName + ".txt";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  }
-  // A selectable-text PDF without a print dialog when every character fits the PDF font.
-  const nativePdf = supportsResumePdf(text + " " + mp.subject.name);
-  function downloadPdf() {
-    try {
-      const file = resumePdfFile(text, mp.subject.name);
-      downloadResumeFile(file, file.name);
-      setError("");
-    } catch {
-      setError("The PDF could not be saved. Use Print or save the text.");
-    }
-  }
-  function print() {
-    const frame = document.createElement("iframe");
-    frame.style.cssText = "position:fixed;top:0;left:-200vw;width:800px;height:1000px;border:0";
-    document.body.appendChild(frame);
-    const doc = frame.contentDocument!,
-      win = frame.contentWindow!;
-    doc.title = fileName;
-    const style = doc.createElement("style");
-    style.textContent =
-      "@page{margin:16mm}body{margin:0;color:#192634;font:10.5pt/1.45 Arial,sans-serif;overflow-wrap:anywhere}h1{margin:0;font-size:22pt}h2{break-after:avoid;color:#1a4967;font-size:10.5pt;letter-spacing:1pt;border-bottom:1px solid #a6bdcc;margin:14pt 0 5pt}p{margin:0;white-space:pre-wrap}p.role{font-weight:700;margin-top:6pt}p.bullet{padding-left:12pt;text-indent:-9pt}p.bullet::before{content:'• '}br{line-height:.6}";
-    doc.head.appendChild(style);
-    resumeRows(text.trim()).forEach(({ kind, line }) => {
-      const el = doc.createElement(kind === "name" ? "h1" : kind === "heading" ? "h2" : kind === "gap" ? "br" : "p");
-      if (kind === "role" || kind === "bullet") el.className = kind;
-      el.textContent = line;
-      doc.body.appendChild(el);
-    });
-    win.addEventListener("afterprint", () => setTimeout(() => frame.remove(), 500), { once: true });
-    try {
-      win.focus();
-      win.print();
-    } finally {
-      setTimeout(() => frame.remove(), 120000);
-    }
-  }
-  const has = !!text.trim();
-  const status = busy
-    ? "Writing a full résumé from this Mindprint…"
-    : !has
-      ? ""
-      : dirty
-        ? "Saving…"
-        : editedAt
-          ? "Edited and saved to this Mindprint"
-          : origin === "generated"
-            ? "Created from this Mindprint · edit anything, it saves automatically"
-            : "Saved to this Mindprint";
-  return (
-    <>
-      <div className="mp-tools-row">
-        <button type="button" className="mp-resume-create" onClick={create} disabled={busy}>
-          <Sparkles size={15} />
-          {busy ? "Writing…" : has && origin === "generated" ? "Recreate résumé" : "Create full résumé"}
-        </button>
-        <button type="button" disabled={!has || busy} onClick={() => setEditing(!editing)}>
-          <PenLine size={15} />
-          {editing ? "Done editing" : "Edit"}
-        </button>
-        <CopyText text={text} />
-        <button type="button" disabled={!has} onClick={download}>
-          <Download size={15} />
-          Save TXT
-        </button>
-        {nativePdf && (
-          <button type="button" disabled={!has} onClick={downloadPdf}>
-            <Download size={15} />
-            Download PDF
-          </button>
-        )}
-        <button type="button" disabled={!has} onClick={print}>
-          <Printer size={15} />
-          {nativePdf ? "Print" : "Print / Save PDF"}
-        </button>
-      </div>
-      {(status || error) && (
-        <p className={error ? "mp-resume-status mp-resume-error" : "mp-resume-status"} role="status">
-          {error || status}
-        </p>
-      )}
-      <div className="mp-resume-grid">
-        {!has ? (
-          <div className="mp-paper mp-resume-empty">
-            <h3>One click, full résumé</h3>
-            <p>
-              Mindprint writes a complete résumé for {mp.subject.name || "this person"} from the
-              profile’s confirmed sources: summary, skills, experience with results, education and
-              certifications. Every line stays editable after.
-            </p>
-            <button type="button" className="mp-resume-create" onClick={create} disabled={busy}>
-              <Sparkles size={16} />
-              {busy ? "Writing…" : "Create full résumé"}
-            </button>
-            <button type="button" className="mp-resume-link" onClick={startFromRecords} disabled={busy}>
-              Or start from saved records only
-            </button>
-          </div>
-        ) : editing ? (
-          <textarea
-            className="mp-paper"
-            aria-label="Editable résumé"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setDirty(true);
-            }}
-            spellCheck
-            autoFocus
-          />
-        ) : (
-          <article
-            className="mp-paper mp-resume-paper"
-            onDoubleClick={() => setEditing(true)}
-            title="Double-click to edit"
-          >
-            {resumeRows(text).map(({ kind, line }, i) =>
-              kind === "name" ? (
-                <h2 key={i}>{line}</h2>
-              ) : kind === "heading" ? (
-                <h3 key={i}>{line}</h3>
-              ) : kind === "gap" ? (
-                <div key={i} className="mp-resume-gap" />
-              ) : (
-                <p key={i} className={"mp-resume-" + kind}>
-                  {line}
-                </p>
-              ),
-            )}
-          </article>
-        )}
-        <aside>
-          <div className="mp-tools-label">Check before you share</div>
-          <ul>
-            <li>Add the preferred email and phone number.</li>
-            {(has ? checks : fallback.review.slice(1)).map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-          {refs.length > 0 && (
-            <details>
-              <summary>Sources used ({refs.length})</summary>
-              {refs.map((r, i) => (
-                <ReferenceLine row={r} key={i} />
-              ))}
-            </details>
-          )}
-          <p>
-            Only facts found in this Mindprint’s confirmed sources are used. Figures and dates that
-            are not in a source are removed and listed above. The résumé is saved with this profile
-            and is never part of a shared report.
-          </p>
-        </aside>
-      </div>
-    </>
-  );
-}
-
 function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelContext }) {
   const [archive, setArchive] = useState(false);
   const [privateOn, setPrivate] = useState(false);
@@ -590,13 +326,10 @@ export function ProfileTools({
   readContext,
   mp,
   openResume = false,
-  saveResume,
 }: {
   mp: Mindprint;
   readContext?: () => ModelContext;
   openResume?: boolean;
-  /** Stores an edited résumé with the Mindprint in the owner's vault. */
-  saveResume?: (id: string, draft: ResumeDraft) => void;
 }) {
   const [mode, setMode] = useState<"podcast" | "resume" | "model" | null>(
     openResume ? "resume" : null,
@@ -614,7 +347,7 @@ export function ProfileTools({
         onClick={() => setMode("resume")}
       >
         <FileText size={16} />
-        Build résumé
+        Résumé library
       </button>
       <button type="button" className="mp-tool-launch im-launch" onClick={() => setMode("model")}>
         <Fingerprint size={16} /> I Model
@@ -644,7 +377,7 @@ export function ProfileTools({
                     ? "I Model · Portable AI context"
                     : podcast
                       ? "The Business Forensic Architect"
-                      : "Professional résumé"}
+                      : "Résumé library"}
                 </div>
                 <Dialog.Title>{mp.subject.name}</Dialog.Title>
                 <Dialog.Description>
@@ -652,7 +385,7 @@ export function ProfileTools({
                     ? "Create a personal context file for ChatGPT or another AI assistant."
                     : podcast
                       ? "Podcast Mode · Interview guide"
-                      : "Editable draft · Check the sources with the candidate"}
+                      : "Create and manage private résumé versions"}
                 </Dialog.Description>
               </div>
               <Dialog.Close className="mp-tools-close" aria-label="Close">
@@ -665,7 +398,7 @@ export function ProfileTools({
               ) : podcast ? (
                 <Podcast key={mp.id} mp={mp} />
               ) : (
-                <Resume key={mp.id} mp={mp} save={saveResume} />
+                <PersonResumeLibrary key={mp.id} mp={mp} />
               )}
             </div>
           </Dialog.Content>

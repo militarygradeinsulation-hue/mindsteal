@@ -1,3 +1,4 @@
+import { templateId, type ResumeTemplateId } from "./resume-templates";
 /**
  * Resume Style Studio. Extracted resume text is private, account-scoped vault data.
  * These are observed editing preferences, NOT assertions about a person's inner thoughts.
@@ -16,6 +17,7 @@ export interface ResumeStylePair {
 export interface ResumeStyleDraft {
   id: string;
   sourceName: string;
+  templateId?: ResumeTemplateId;
   original: string;
   rewritten: string;
   changes: string[];
@@ -66,8 +68,9 @@ function safeDraft(v: unknown): ResumeStyleDraft | null {
   if (!v || typeof v !== "object") return null;
   const x = v as Record<string, unknown>;
   if (typeof x.id !== "string" || !/^rd_[0-9a-z-]{8,55}$/i.test(x.id)) return null;
-  if (!clip(x.original, 24000).trim() || !clip(x.rewritten, 24000).trim()) return null;
-  return { id: x.id, sourceName: clip(x.sourceName, 120), original: clip(x.original, 24000),
+  if (typeof x.deletedAt !== "string" && (!clip(x.original, 24000).trim() || !clip(x.rewritten, 24000).trim())) return null;
+  if (typeof x.deletedAt === "string") return { id:x.id, sourceName:"", original:"", rewritten:"", changes:[], checks:[], createdAt:date(x.createdAt), updatedAt:date(x.updatedAt), deletedAt:date(x.deletedAt) };
+  return { id: x.id, templateId: templateId(x.templateId), sourceName: clip(x.sourceName, 120), original: clip(x.original, 24000),
     rewritten: clip(x.rewritten, 24000), changes: Array.isArray(x.changes) ? x.changes.slice(0, 12).map(y => clip(y, 250)) : [],
     checks: Array.isArray(x.checks) ? x.checks.slice(0, 20).map(y => clip(y, 350)) : [],
     createdAt: date(x.createdAt), updatedAt: date(x.updatedAt),
@@ -85,11 +88,11 @@ export function sanitizeResumeStudio(raw: unknown): ResumeStudioState {
 /** Merge cloud and local copies without resurrecting recently deleted entries. */
 export function mergeResumeStudio(remote: unknown, local: unknown): ResumeStudioState {
   const a = sanitizeResumeStudio(remote), b = sanitizeResumeStudio(local);
-  function merge<T extends { id: string; updatedAt: string }>(older: T[], newer: T[], limit: number) {
+  function merge<T extends { id: string; updatedAt: string; deletedAt?: string }>(older: T[], newer: T[], limit: number) {
     const map = new Map<string, T>();
     for (const item of [...older, ...newer]) {
       const old = map.get(item.id);
-      if (!old || item.updatedAt >= old.updatedAt) map.set(item.id, item);
+      if (!old || (!!item.deletedAt && !old.deletedAt) || (Boolean(item.deletedAt)===Boolean(old.deletedAt) && item.updatedAt >= old.updatedAt)) map.set(item.id, item);
     }
     return [...map.values()].sort((x, y) => x.updatedAt.localeCompare(y.updatedAt)).slice(-limit);
   }

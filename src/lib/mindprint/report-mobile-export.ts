@@ -3,6 +3,7 @@
  * Keeps headings, paragraphs and evidence boundaries instead of concatenating
  * the entire report's DOM text into a wall of text. No AI or network call.
  */
+import { resumeTemplate, templatePdfColor, type ResumeTemplateId } from "./resume-templates";
 export type ReportBlockKind = "title" | "heading" | "subheading" | "body" | "bullet" | "caption";
 export interface ReportBlock { kind: ReportBlockKind; text: string }
 
@@ -110,14 +111,17 @@ function lines(text: string, size: number, width = 516, resume=false): string[] 
 }
 
 /** Native text PDF: readable, paginated, selectable, no raster screenshot. */
-export function reportPdfBytes(input: string | ReportBlock[], subject: string, options: { layout?: "resume" } = {}): Uint8Array {
+export function reportPdfBytes(input: string | ReportBlock[], subject: string, options: { layout?: "resume"; resumeTemplate?: ResumeTemplateId } = {}): Uint8Array {
   const resume=options.layout==="resume";
+  const style=resumeTemplate(options.resumeTemplate);
+  const margin=resume?style.margin:48, width=612-margin*2;
+  const accent=templatePdfColor(style);
   const blocks = typeof input === "string"
     ? input.split(/\n\s*\n/).map(text => ({ kind: "body" as const, text }))
     : input;
   const pages: string[][] = [[]];
-  let y = resume ? 742 : 707;
-  const newPage = () => { pages.push([]); y = resume ? 731 : 707; };
+  let y = resume ? 792-margin : 707;
+  const newPage = () => { pages.push([]); y = resume ? 792-margin-10 : 707; };
   const add = (command: string) => pages[pages.length - 1].push(command);
   const textAt = (txt: string, x: number, pos: number, size: number, bold: boolean, color = "0.12 0.13 0.16") => {
     add(color + " rg BT /" + (bold ? "F2" : "F1") + " " + size +
@@ -125,26 +129,29 @@ export function reportPdfBytes(input: string | ReportBlock[], subject: string, o
   };
   for (const block of blocks) {
     const kind = block.kind;
-    const size = kind === "title" ? (resume?23:18) : kind === "heading" ? (resume?11.5:14) : kind === "subheading" ? 11.5 : kind === "caption" ? 9 : 10.5;
-    const step = kind === "title" ? (resume?29:25) : kind === "heading" ? (resume?17:20) : kind === "subheading" ? 16 : resume?13.5:15;
-    const gap = resume ? (kind==="title"?6:kind==="heading"?5:kind==="bullet"?2:5) : kind === "heading" ? 13 : kind === "subheading" ? 7 : kind === "title" ? 12 : 8;
-    const wrapped = lines(block.text, size, 516, resume);
+    const size = kind === "title" ? (resume?style.titleSize:18) : kind === "heading" ? (resume?style.headingSize:14) : kind === "subheading" ? (resume?style.bodySize:11.5) : kind === "caption" ? 9 : resume?style.bodySize:10.5;
+    const step = kind === "title" ? (resume?style.titleSize+6:25) : kind === "heading" ? (resume?style.headingSize+5:20) : kind === "subheading" ? (resume?style.leading+1:16) : resume?style.leading:15;
+    const gap = resume ? (kind==="title"?8:kind==="heading"?5:kind==="bullet"?2:style.gap) : kind === "heading" ? 13 : kind === "subheading" ? 7 : kind === "title" ? 12 : 8;
+    const wrapped = lines(block.text, size, width, resume);
     if (!wrapped.length) continue;
     // Keep section headings together with at least two subsequent lines.
     if (y < 78 + step * Math.min(wrapped.length + (kind === "heading" ? 2 : 0), 4)) newPage();
     y -= kind === "heading" ? (resume?8:12) : 0;
     for (const line of wrapped) {
       if (y < 66) newPage();
-      textAt(line, 48, y, size, ["title","heading","subheading"].includes(kind),
-        kind === "heading" || kind === "subheading" ? (resume?"0.10 0.28 0.39":"0.43 0.25 0.12") : "0.12 0.13 0.16");
+      const center = resume && kind==="title" && style.alignment==="center";
+      const x = center ? Math.max(margin, (612-line.length*size*.53)/2) : margin;
+      textAt(line, x, y, size, ["title","heading","subheading"].includes(kind),
+        (kind==="heading"||kind==="subheading"||(resume&&kind==="title")) ? (resume?accent:"0.43 0.25 0.12") : "0.12 0.13 0.16");
       y -= step;
     }
+    if(resume&&kind==="heading"&&style.rule!=="none")add(accent+" RG "+(style.rule==="heavy"?1.4:.6)+" w "+margin+" "+(y+4)+" m "+(612-margin)+" "+(y+4)+" l S");
     y -= gap;
   }
   const objects: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica"+(resume?" /Encoding /WinAnsiEncoding":"")+" >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold"+(resume?" /Encoding /WinAnsiEncoding":"")+" >>",
+    "", "<< /Type /Font /Subtype /Type1 /BaseFont /"+(resume&&style.font==="serif"?"Times-Roman":"Helvetica")+(resume?" /Encoding /WinAnsiEncoding":"")+" >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /"+(resume&&style.font==="serif"?"Times-Bold":"Helvetica-Bold")+(resume?" /Encoding /WinAnsiEncoding":"")+" >>",
   ];
   const ids: number[] = [];
   for (let i = 0; i < pages.length; i++) {
