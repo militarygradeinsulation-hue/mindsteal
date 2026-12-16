@@ -5,7 +5,7 @@
 // evidence. Dark space aesthetic: #01060b→#062230, cyan #36dcff, green #4be3a0,
 // amber #ffb300, red #ff453a. Fonts: Inter + JetBrains Mono.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Copy, Play, Pause, RefreshCw, Clipboard } from "lucide-react";
 import type { Mindprint } from "@/lib/mindprint/types";
 import type { Model } from "@/lib/mindprint/model";
@@ -399,7 +399,7 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
     const xc = Math.round((x - ovVal * 70) / 3) * 3;
     const ROWS = 50 + Math.round(ovVal * 30);
     const COLS = 24;
-    let prev: [number, number][] | null = null;
+    let prev: ([number, number] | null)[] | null = null;
     for (let rr = ROWS; rr >= 1; rr--) {
       const zz = z0 + rr * 3;
       const pts: ([number, number] | null)[] = [];
@@ -412,7 +412,14 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
         ctx.strokeStyle = '#36dcff';
         ctx.globalAlpha = 0.26 * fade;
         ctx.beginPath();
-        for (let c1 = 0; c1 < pts.length; c1++) if (pts[c1] && prev[c1]) { ctx.moveTo(prev[c1][0], prev[c1][1]); ctx.lineTo(pts[c1][0], pts[c1][1]); }
+        for (let c1 = 0; c1 < pts.length; c1++) {
+          const point = pts[c1];
+          const previousPoint = prev[c1];
+          if (point && previousPoint) {
+            ctx.moveTo(previousPoint[0], previousPoint[1]);
+            ctx.lineTo(point[0], point[1]);
+          }
+        }
         ctx.stroke();
       }
       let first = -1, last = -1;
@@ -436,7 +443,7 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
     }
 
     // decision levels
-    const levels = [[20, '#ff453a', 'NO ZONE · CONVICTION < 20'], [75, '#4be3a0', 'YES ALTITUDE · CONVICTION 75']];
+    const levels: [number, string, string][] = [[20, '#ff453a', 'NO ZONE · CONVICTION < 20'], [75, '#4be3a0', 'YES ALTITUDE · CONVICTION 75']];
     levels.forEach((lv) => {
       const ly = ckAlt(lv[0]);
       ctx.strokeStyle = lv[1];
@@ -610,7 +617,7 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
     const hot = 'rgba(240,252,250,0.95)';
     const dim = 'rgba(178,214,212,0.62)';
     const font = (sz: number, w = 500) => (w || 500) + ' ' + sz + 'px "JetBrains Mono", ui-monospace, monospace';
-    const txt = (str: string, x0: number, y0: number, sz: number, c: string, al = 'left', w = 400, ls = 1.6) => {
+    const txt = (str: string, x0: number, y0: number, sz: number, c: string, al: CanvasTextAlign = 'left', w = 400, ls = 1.6) => {
       ctx.font = font(sz, w);
       ctx.textAlign = al;
       ctx.fillStyle = c;
@@ -755,7 +762,7 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
       ctx.font = '500 14px Inter, system-ui, sans-serif';
       ctx.fillStyle = hot;
       ctx.fillText('She will likely say: ' + so.says, bx + 14, byy + 42);
-      ctx.fillText('FROM ' + so.cite, bx + 14, byy + 60, 9, dim);
+      txt('FROM ' + so.cite, bx + 14, byy + 60, 9, dim);
       ctx.lineWidth = 1;
     }
 
@@ -835,7 +842,7 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
 
   // Pointer controls
   const vRef = useRef({ lx: 0, ly: 0, tlx: 0, tly: 0, drag: null as { x: number; y: number; lx: number; ly: number } | null, hx: 0, hy: 0 });
-  const onPointerDown = useCallback((e: PointerEvent) => {
+  const onPointerDown = useCallback((e: ReactPointerEvent<HTMLCanvasElement>) => {
     const cv = canvasRef.current;
     if (!cv) return;
     const r = cv.getBoundingClientRect();
@@ -843,14 +850,15 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
     try { cv.setPointerCapture(e.pointerId); } catch {}
     vRef.current.drag = { x: p[0], y: p[1], lx: vRef.current.tlx, ly: vRef.current.tly };
   }, []);
-  const onPointerMove = useCallback((e: PointerEvent) => {
+  const onPointerMove = useCallback((e: ReactPointerEvent<HTMLCanvasElement>) => {
     const cv = canvasRef.current;
-    if (!cv || !vRef.current.drag) return;
+    const v = vRef.current;
+    const drag = v.drag;
+    if (!cv || !drag) return;
     const r = cv.getBoundingClientRect();
     const p = [e.clientX - r.left, e.clientY - r.top, r.width, r.height];
-    const v = vRef.current;
-    v.tlx = Math.max(-1.2, Math.min(1.2, v.drag.lx + (p[0] - v.drag.x) * 0.004));
-    v.tly = Math.max(-0.4, Math.min(0.4, v.drag.ly - (p[1] - v.drag.y) * 0.003));
+    v.tlx = Math.max(-1.2, Math.min(1.2, drag.lx + (p[0] - drag.x) * 0.004));
+    v.tly = Math.max(-0.4, Math.min(0.4, drag.ly - (p[1] - drag.y) * 0.003));
   }, []);
   const onPointerUp = useCallback(() => { vRef.current.drag = null; vRef.current.tlx = 0; vRef.current.tly = 0; }, []);
   const onPointerLeave = useCallback(() => { vRef.current.hx = 0; vRef.current.hy = 0; }, []);
@@ -927,7 +935,10 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
       opts: s.opts.map((o) => {
         const on = o.id === sel;
         return {
-          label: o.short, pressed: on ? 'true' : 'false',
+          id: o.id,
+          label: o.short,
+          delta: (o.d[1] >= 0 ? '+' : '') + o.d[1],
+          pressed: on ? 'true' : 'false',
           bg: on ? (o.r === 'g' ? 'rgba(75,227,160,.16)' : (o.r === 'a' ? 'rgba(255,179,0,.14)' : 'rgba(255,69,58,.14)')) : 'transparent',
           edge: on ? CK_RC[o.r] : 'rgba(0,255,255,.2)',
           color: on ? '#e8fbff' : '#9cc4d4',
@@ -949,7 +960,7 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
   const runLabel = st.outcome ? 'FLY AGAIN' : (st.running ? 'PAUSE' : (sRef.current > 0 ? 'RESUME' : 'RUN REHEARSAL'));
   const handleRun = () => {
     if (st.outcome) {
-      stRef.current = { ...stRef.current, s: 0, passed: {}, running: true, outcome: null };
+      stRef.current = { ...stRef.current, running: true, outcome: null };
       setSt({ ...stRef.current });
       sRef.current = 0;
       setS(0);
@@ -1032,7 +1043,7 @@ export function GodsEyeSimulator({ mp, model }: GodsEyeSimulatorProps) {
             </button>
             <button
               className={cn("rounded border border-cyan-400/30 bg-cyan-400/10 px-3 py-1.5 text-xs font-mono text-cyan-400 hover:bg-cyan-400/20 transition-colors")}
-              onClick={() => { stRef.current = { ...stRef.current, s: 0, running: false, outcome: null }; setSt({ ...stRef.current }); sRef.current = 0; setS(0); passedRef.current = {}; subRef.current = null; setSub(null); }}
+              onClick={() => { stRef.current = { ...stRef.current, running: false, outcome: null }; setSt({ ...stRef.current }); sRef.current = 0; setS(0); passedRef.current = {}; subRef.current = null; setSub(null); }}
             >
               <RefreshCw className="w-3 h-3 mr-1" /> RESET
             </button>
