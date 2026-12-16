@@ -264,6 +264,7 @@ var seen = {}, regions = []; (o.r || []).forEach(function (r) { if (seen[r[0]]) 
 return {
  noData: noData,
  rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ goNow: function () { if (window.__mpLog) window.__mpLog({ action: 'open', view: '' }); },
  rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  sharpCount: sharp + ' OF ' + VC_L.length + ' SHARPENED',
  lines: VC_L.map(function (x, i) { var on = !custom && i === st.step, oo = x.o[st.ch[i]]; return { n: '0' + (i + 1), k: x.k, say: oo.say, delta: fmt(oo.d), dcol: oo.d > 0 ? '#4be3a0' : '#ff8a80', pressed: on ? 'true' : 'false', edge: on ? '#ffb300' : 'rgba(0,255,255,.15)', bg: on ? 'rgba(255,179,0,.06)' : 'transparent', go: function () { self.setState({ step: i, playing: false, custom: null }); } }; }),

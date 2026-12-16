@@ -40,16 +40,17 @@ class P:
         assert k == 1, "nav"
         self.m = re.sub(r'aria-label="[^"]*" (onPointerDown|style="position:absolute;inset:0)', lambda mm: 'aria-label="' + aria + '" ' + mm.group(1), self.m, count=1)
 
-    def notice(self, key, title, body, rebuild=False):
+    def notice(self, key, title, body, rebuild=False, go=None):
         # Opaque, so no sample data shows behind it.
         block = ('<sc-if value="{{noData}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:20;background:#020407;display:flex;align-items:center;justify-content:center;padding:40px">'
                  '<div style="max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px"><div style="font-size:11px;letter-spacing:.2em;color:#ffb300">' + title + '</div>'
                  '<div style="font-family:Inter,sans-serif;font-size:15px;color:#e8fbff;line-height:1.5">' + body + '</div>'
+                 + ('<button onClick="{{goNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #36dcff;background:rgba(54,220,255,.1);color:#36dcff;font:inherit;font-family:\'JetBrains Mono\',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">' + go[0] + '</button>' if go else '')
                  + ('<button onClick="{{rebuildNow}}" style="align-self:center;margin-top:8px;min-height:48px;padding:0 20px;border:1px solid #ffb300;background:rgba(255,179,0,.12);color:#ffb300;font:inherit;font-family:\'JetBrains Mono\',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer">{{rebuildText}}</button>' if rebuild else '')
                  + '</div></div></sc-if>\n</div>\n</x-dc>')
         self.rm("</div>\n</x-dc>", block)
         self.rs("renderVals() {\nvar self = this", "renderVals() {\nvar noData = !!(window.__MP_LIVE && window.__MP_LIVE.name) && !window.__MP_LIVE." + key + ";\nvar self = this")
-        self.s = re.sub(r"\nreturn \{\n", "\nreturn {\n noData: noData,\n rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',\n rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },\n", self.s, count=1)
+        self.s = re.sub(r"\nreturn \{\n", "\nreturn {\n noData: noData,\n rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',\n goNow: function () { if (window.__mpLog) window.__mpLog({ action: 'open', view: '" + (go[1] if go else "") + "' }); },\n rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },\n", self.s, count=1)
 
     def pronouns(self):
         t = self.m
@@ -96,7 +97,7 @@ p.rs("'Play the life arc from 2008'", "'Play the life arc from ' + ARC_Y0")
 p.rs("ARC_THR.forEach(function (p) { if (ARC_REC[p[1]].y - ARC_REC[p[0]].y >= 10) held[p[0]] = 1; });", "ARC_THR.forEach(function (p) { if (ARC_REC[p[1]].y - ARC_REC[p[0]].y >= 3) held[p[0]] = 1; });")
 p.rs(" year: st.year,\n", " year: st.year, y0: ARC_Y0, y1: ARC_Y1, hasDrift: ARC_DRIFT.length > 0,\n subj: (" + LV + ".name || 'DANA WHITFIELD').toUpperCase(), role: " + LV + ".name ? ((" + LV + ".lock && " + LV + ".lock.subjectLine) || '').split(' · ').slice(1).join(' · ') : 'VP OPERATIONS · NORTHLINE',\n")
 p.rs("if (v.auto && !v.drag) v.tyaw += dt * 0.12;", "if (v.auto && !v.drag) v.tyaw += dt * 0.12;\nif (!ARC_REC.length) return;")
-p.notice("arc", "NOT ENOUGH DATED RECORDS YET", "The life arc needs at least three records with a date from the saved sources. Open the Life Trail on the profile to date records, or run Auto Research.")
+p.notice("arc", "NOT ENOUGH DATED RECORDS YET", "The life arc needs at least three records with a date. None of the saved sources state dates for these records, and the arc never guesses one. Add dates in the Life Trail, or run Auto Research to find dated posts, talks and interviews.", go=("ADD DATES IN THE LIFE TRAIL", "trail"))
 p.save("arc.html")
 
 # ---------------- PRINT ----------------
@@ -183,7 +184,7 @@ p.rs("var mood = bv > 0.25 ? moods[TD_CH[best].id] : 'Quiet year in her public r
 p.rs("g.fillText('TIDE // 0412 · ' + TD_Q.length + ' CITED CRESTS", "g.fillText('TIDE // ' + TY0 + '–' + TY1 + ' · ' + TD_Q.length + ' CITED CRESTS")
 p.rs("DASHED = FORECAST'", "' + (TD_FC ? 'DASHED = FORECAST' : 'TONE FROM WORDS IN EACH QUOTE')")
 p.rm("New posts and talks found by Auto Research add crests here. Campaign Studio and Meeting Prep use the forecast window to time outreach.", "New dated posts and talks found by Auto Research add crests here. Use the waves to choose the tone of your next message.")
-p.notice("tide", "NOT ENOUGH DATED QUOTES YET", "The tide needs at least three dated quotes with a clear tone. Run Auto Research for posts, talks and interviews with dates, then open Tide again.", rebuild=True)
+p.notice("tide", "NOT ENOUGH DATED QUOTES YET", "The tide needs at least three quotes with a clear tone from pages that state when they were published. Run Auto Research for dated posts, talks and interviews, then rebuild.", rebuild=True, go=("RUN AUTO RESEARCH", "research"))
 p.save("tide.html")
 
 # ---------------- MIRROR ----------------

@@ -188,6 +188,7 @@ var stat = function (x) { return x === 'yes' ? 'HELD' : (x === 'no' ? 'MISSED' :
 return {
  noData: noData,
  rebuildText: self.__rebuilding ? 'REBUILDING… THIS TAKES ABOUT A MINUTE' : 'REBUILD ANALYSIS NOW',
+ goNow: function () { if (window.__mpLog) window.__mpLog({ action: 'open', view: '' }); },
  rebuildNow: function () { if (self.__rebuilding || !window.__mpLog) return; self.__rebuilding = true; window.__mpLog({ action: 'rebuild' }); self.setState({}); },
  tally: yes + ' HELD · ' + no + ' MISSED · ' + (LB_H.length - logged) + ' OPEN',
  list: LB_H.map(function (x, i) { var on = i === st.sel, c = lbCol(st.out[i]); return { code: x.code, short: x.short, p: x.p + '%', col: c, pressed: on ? 'true' : 'false', edge: on ? c : 'rgba(0,255,255,.12)', bg: on ? 'rgba(54,220,255,.06)' : 'transparent', pick: function () { self.setState({ sel: i }); } }; }),

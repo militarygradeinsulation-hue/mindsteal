@@ -1,7 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { useStore } from "@/lib/mindprint/store";
+import { getState, useStore } from "@/lib/mindprint/store";
+import { factsOnlyMindprint } from "@/lib/mindprint/facts-only";
 import { godsEyeBrain, godsEyeLock, godsEyeRehearsal } from "@/lib/mindprint/godseye-brain";
 import { godsEyeArc, godsEyeLab, godsEyeMirror, godsEyePrint, godsEyeTide, godsEyeVoice } from "@/lib/mindprint/godseye-mind";
 import { buildModel } from "@/lib/mindprint/model";
@@ -38,6 +39,7 @@ function GodsEyePage() {
   const [rev, setRev] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const rebuild = useRebuildAnalysis();
+  const navigate = useNavigate();
   const [rebuilding, setRebuilding] = useState(false);
   const rebuildingRef = useRef(false);
   const runRebuild = async () => {
@@ -46,7 +48,11 @@ function GodsEyePage() {
     const ok = await rebuild(id);
     rebuildingRef.current = false; setRebuilding(false);
     if (ok) setRev(r => r + 1);
-    toast[ok ? "success" : "error"](ok ? "Analysis rebuilt. Omni View now uses the new cited hypotheses and tone reads." : "Rebuild did not finish. Try again from the Mindprint page.");
+    const after = ok ? getState().mindprints.find(m => m.id === id) : undefined;
+    const n = after ? factsOnlyMindprint(after).dossier?.inferences?.length ?? 0 : 0;
+    if (!ok) toast.error("Rebuild did not finish. Try again from the Mindprint page.");
+    else if (n) toast.success("Analysis rebuilt: " + n + " cited hypotheses. Lab and Voice now use them.");
+    else toast.warning("Rebuild finished, but the saved sources hold no quotes that support a hypothesis. Run Auto Research to add their own posts, talks or interviews, then rebuild.", { duration: 9000 });
   };
   const runRebuildRef = useRef(runRebuild);
   runRebuildRef.current = runRebuild;
@@ -66,6 +72,11 @@ function GodsEyePage() {
       if (!d || d.type !== "mp-gev-log") return;
       const keys = Array.isArray(d.keys) ? d.keys.filter((k): k is string => typeof k === "string" && k.length < 40).slice(0, 6) : [];
       if (d.action === "rebuild") { void runRebuildRef.current(); return; }
+      if (d.action === "open") {
+        if (d.view === "trail") void navigate({ to: "/mindprints/$id", params: { id }, search: { view: "trail" } });
+        else if (d.view === "research") void navigate({ to: "/scan", search: { existing: id } });
+        return;
+      }
       if (d.action === "outcome" && typeof d.key === "string") {
         const key = d.key, f = inferenceByKey(mp, key);
         if (!f) return;
