@@ -37,6 +37,7 @@ export function WorkspaceNetworkProvider({ children, isOwner }: { children: Reac
 export function WorkspaceNetworkLauncher({personId, onNavigate}: {personId?: string; onNavigate?: () => void} = {}) {
   const [open, setOpen] = useState(false);
   const {enabled, setFocus} = useContext(NetworkContext);
+  const location = useRouterState({ select: s => s.location });
   if (!enabled) return null;
   return <Dialog.Root open={open} onOpenChange={next => { if (next && personId) setFocus(personId); setOpen(next); }}>
     <Dialog.Trigger asChild><button type="button" className="ms-action shrink-0 gap-1.5 px-2 py-1.5 sm:px-3" title="Explore connected Mindprint tools" aria-label="Open intelligence network"><Network className="size-4" /><span className="hidden sm:inline">Network</span></button></Dialog.Trigger>
@@ -46,7 +47,7 @@ export function WorkspaceNetworkLauncher({personId, onNavigate}: {personId?: str
         <Dialog.Title className="pr-9 text-lg font-semibold text-white">Intelligence network</Dialog.Title>
         <Dialog.Description className="mb-3 text-xs text-slate-300">Explore connected records and open tools in the same person context.</Dialog.Description>
         <Dialog.Close className="mp-network-close" aria-label="Close intelligence network"><X size={20}/></Dialog.Close>
-        <WorkspaceNetwork onNavigate={() => {setOpen(false); onNavigate?.();}} />
+        <WorkspaceNetwork onNavigate={href => {setOpen(false); if (href !== location.pathname + location.searchStr + (location.hash ? "#" + location.hash.replace(/^#/, "") : "")) onNavigate?.();}} />
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
@@ -107,7 +108,7 @@ function NetworkPaths({ container, selected, active, modules }: { container: Ref
   return <canvas ref={canvas} aria-hidden="true" className="mp-network-paths" />;
 }
 
-export function WorkspaceNetwork({ onNavigate, onSelectProfile }: { onNavigate?: () => void; onSelectProfile?: (id: string) => void }) {
+export function WorkspaceNetwork({ onNavigate, onSelectProfile }: { onNavigate?: (href: string) => void; onSelectProfile?: (id: string) => void }) {
   const state = useStore(s => s);
   const { focus, setFocus, isOwner } = useContext(NetworkContext);
   const router = useRouter();
@@ -122,7 +123,7 @@ export function WorkspaceNetwork({ onNavigate, onSelectProfile }: { onNavigate?:
   const open = (href: string) => {
     // Only internally generated targets from the projection above. Use the
     // existing router so unsaved local changes are not discarded by reload.
-    onNavigate?.();
+    onNavigate?.(href);
     void router.navigate({ href });
   };
   const choose = (id:string) => { setFocus(id); onSelectProfile?.(id); };
