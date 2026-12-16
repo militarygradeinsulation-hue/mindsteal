@@ -24,11 +24,14 @@ export function CountUp({ value, ms = 900 }: { value: number; ms?: number }) {
 }
 
 /** One instrument readout: label over a large mono value. */
-export function Readout({ label, value, unit, tone = "cyan", hint }: { label: string; value: number; unit?: string; tone?: "cyan" | "amber" | "dim"; hint?: string }) {
-  return <div className="ov-frame flex min-w-[6.5rem] flex-col gap-0.5 px-2.5 py-1.5" title={hint}>
+/** Header counter. `text` replaces a zero count with a readiness label; `inferredP` marks the value as inferred (dashed amber, probability). */
+export function Readout({ label, value, unit, tone = "cyan", hint, text, inferredP }: { label: string; value: number; unit?: string; tone?: "cyan" | "amber" | "dim"; hint?: string; text?: string; inferredP?: number }) {
+  return <div className={cn("ov-frame flex min-w-[6.5rem] flex-col gap-0.5 px-2.5 py-1.5", inferredP !== undefined && "ov-inferred")} title={hint}>
     <span className="ov-mono text-[9px] uppercase tracking-[.18em] text-[var(--ov-dim)]">{label}</span>
     <span className={cn("ov-mono text-lg leading-none tabular-nums", tone === "amber" ? "text-[var(--ov-amber)]" : tone === "dim" ? "text-[var(--ov-dim)]" : "text-[var(--ov-cyan)]")}>
-      <CountUp value={value} />{unit && <span className="ml-1 text-[10px] text-[var(--ov-dim)]">{unit}</span>}
+      {text !== undefined ? <span className="text-[13px] uppercase tracking-wider">{text}</span> : <CountUp value={value} />}
+      {unit && <span className="ml-1 text-[10px] text-[var(--ov-dim)]">{unit}</span>}
+      {inferredP !== undefined && <span className="ov-inf-tag ml-1.5 align-middle">INF · {inferredP}%</span>}
     </span>
   </div>;
 }

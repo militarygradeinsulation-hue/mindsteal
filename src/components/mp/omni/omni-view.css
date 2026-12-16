@@ -117,21 +117,22 @@
 .omni-grid > .ov-tile { min-height: 340px; container-type: inline-size; }
 .omni-grid > .omni-brain { min-height: 440px; }
 .ov-tile-num { font-size: 22px; margin-top: 2px; }
+/* Tablet (640-1023px): 2 columns, Brain full width on top, then the eight tiles in pairs. No empty cells. */
 @media (min-width: 640px) {
-  .omni-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .omni-grid > .omni-brain { grid-column: 1 / -1; }
+  .omni-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "brain brain" "lock lab" "print voice" "arc tide" "rehearse mirror"; }
+  .omni-lock { grid-area: lock; } .omni-brain { grid-area: brain; } .omni-lab { grid-area: lab; }
+  .omni-print { grid-area: print; } .omni-voice { grid-area: voice; } .omni-arc { grid-area: arc; }
+  .omni-tide { grid-area: tide; } .omni-rehearse { grid-area: rehearse; } .omni-mirror { grid-area: mirror; }
 }
 @media (min-width: 1024px) {
   .omni-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(270px, 1fr));
+    /* Rows share the height; the content-heavy bottom row (Rehearse, Mirror) gets a larger floor. Below the floors the grid scrolls instead of clipping. */
+    grid-template-rows: minmax(236px, 1fr) minmax(236px, 1fr) minmax(280px, 1.15fr);
     grid-auto-rows: auto;
     grid-template-areas: "lock brain brain lab" "print brain brain voice" "arc tide rehearse mirror";
   }
-  .omni-grid > .ov-tile, .omni-grid > .omni-brain { min-height: 0; grid-column: auto; }
-  .omni-lock { grid-area: lock; } .omni-brain { grid-area: brain; } .omni-lab { grid-area: lab; }
-  .omni-print { grid-area: print; } .omni-voice { grid-area: voice; } .omni-arc { grid-area: arc; }
-  .omni-tide { grid-area: tide; } .omni-rehearse { grid-area: rehearse; } .omni-mirror { grid-area: mirror; }
+  .omni-grid > .ov-tile, .omni-grid > .omni-brain { min-height: 0; }
   .ov-tile-num { font-size: clamp(18px, 1.55vw, 26px); }
   .omni-brain .ov-tile-num { font-size: clamp(22px, 2.1vw, 34px); }
 }
@@ -146,3 +147,23 @@
 @media (prefers-reduced-motion: reduce) {
   .ov-tile, .ov-tile * { transition: none !important; }
 }
+
+/* One instrument, not nine boxes: a shared outer frame, header and readout bands that run as continuous rails
+   across each row, and Brain as the lit anchor in the middle. */
+.omni-grid { box-shadow: inset 0 0 0 1px var(--ov-line-strong); padding: 1px; align-content: stretch; }
+.omni-grid .ov-tile-head { background: linear-gradient(180deg, rgba(54, 220, 255, .07), rgba(54, 220, 255, .02)); }
+.omni-grid .ov-tile-stats { background: var(--ov-panel); }
+.omni-grid .ov-tile-foot { background: var(--ov-panel); }
+.omni-grid > .omni-brain { box-shadow: inset 0 0 0 1px rgba(54, 220, 255, .38), inset 0 0 60px rgba(54, 220, 255, .06); }
+.omni-grid > .omni-brain .ov-tile-head { background: linear-gradient(180deg, rgba(54, 220, 255, .16), rgba(54, 220, 255, .04)); border-bottom-color: var(--ov-line-strong); }
+.omni-grid > .omni-brain .ov-tile-head::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--ov-cyan); opacity: .7; }
+.omni-grid .ov-tile-head { position: relative; }
+/* Inferred values: dashed amber outline + probability tag. Never used for confirmed evidence. */
+.ov-inferred { outline: 1px dashed rgba(255, 179, 0, .6); outline-offset: -2px; }
+.ov-tile-inferred::after { content: ""; position: absolute; inset: 0; border: 1px dashed rgba(255, 179, 0, .4); pointer-events: none; z-index: 5; }
+.ov-inf-tag { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--ov-amber); border: 1px dashed rgba(255, 179, 0, .6); padding: 0 4px; line-height: 14px; white-space: nowrap; }
+.ov-ready { font-size: .62em; letter-spacing: .08em; text-transform: uppercase; }
+/* "N more" affordance: a fade and a count at the bottom of any list that continues below the fold. */
+.ov-scroll { scrollbar-width: thin; scrollbar-color: rgba(54, 220, 255, .35) transparent; }
+.ov-more { position: absolute; left: 0; right: 4px; bottom: 0; padding: 10px 0 1px; text-align: center; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ov-cyan); background: linear-gradient(180deg, rgba(2, 4, 7, 0), var(--ov-bg) 60%); }
+.ov-more:hover { color: #fff; }
