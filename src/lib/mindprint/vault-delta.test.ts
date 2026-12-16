@@ -35,6 +35,13 @@ describe("record-level cloud delta",()=>{
     expect(concurrent.folders).toEqual(["one"]);
     expect(applyVaultDelta({...original,folders:["other"]},buildVaultDelta(original,edited))).toBeNull();
   });
+  it("synchronizes changes to a company workspace independently of profiles",()=>{
+    const old={companyWorkspaces:[{id:"c1",name:"Old"},{id:"c2",name:"Other"}],mindprints:[]};
+    const next={...old,companyWorkspaces:[{id:"c1",name:"New"},{id:"c2",name:"Other"}]};
+    const delta=validateVaultDelta(JSON.parse(JSON.stringify(buildVaultDelta(old,next))));
+    expect(delta.lists[0].key).toBe("companyWorkspaces");
+    expect(applyVaultDelta(old,delta)).toEqual(next);
+  });
   it("supports explicit deletions without deleting unrelated remote additions",()=>{
     const old={mindprints:[profile("a","old"),profile("b","keep")],reports:[]};
     const next={...old,mindprints:[profile("b","keep")]};

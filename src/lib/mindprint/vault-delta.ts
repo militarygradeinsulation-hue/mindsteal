@@ -3,8 +3,12 @@
  * Applying a delta verifies every changed value before a write. Other devices'
  * unrelated additions are preserved, and a conflicting edit cannot overwrite them.
  */
-const LIST_KEYS = ["mindprints","notes","comments","audit","queue","lenses","playbooks","reports","shares","integrations","reminders","memories","councilMemories","relationships","trailNotes","linkedinDrafts"] as const;
-const VALUE_KEYS = [...LIST_KEYS,"folders","settings","resumeStudio"] as const;
+import type { AppState } from "./types";
+const LIST_KEYS = ["mindprints","notes","comments","audit","queue","lenses","playbooks","reports","shares","integrations","reminders","memories","councilMemories","relationships","companyWorkspaces","trailNotes","linkedinDrafts"] as const;
+const VALUE_KEYS = [...LIST_KEYS,"folders","settings","resumeStudio"] as const satisfies readonly (keyof AppState)[];
+// Compile-time guard: adding a new AppState field must update the cloud protocol.
+const allStateFieldsCovered: Exclude<keyof AppState, typeof VALUE_KEYS[number]> extends never ? true : never = true;
+void allStateFieldsCovered;
 type JsonRecord = Record<string, unknown>;
 type Edit = { before?: unknown; value?: unknown };
 type RecordEdit = Edit & { id: string };
