@@ -5,7 +5,7 @@ import { BrainCodePanel } from "@/components/mp/brain-code-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { RefreshCw, FileText, Maximize2, Minimize2, FileQuestion, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send, ImageIcon, Loader2, X } from "lucide-react";
+import { RefreshCw, FileText, Maximize2, Minimize2, FileQuestion, MessageSquareText, Theater, CalendarCheck, Share2, Upload, ShieldQuestion, Trash2, Send, ImageIcon, Loader2, X, Brain } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ConfidenceBadge, DemoBadge, Empty, EvidenceCard, Panel, Stat, WhyButton, btnGhost, btnPrimary, inputCls, useMindprint } from "@/components/mp/kit";
@@ -311,6 +311,7 @@ function Profile() {
               <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest}
                 onAsk={prompt=>executeIntentAction("chat",prompt)}
                 onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
+              <Link to="/godseye/$id" params={{ id: mp.id }} className={cn(btnGhost, "justify-center")}><Brain className="h-4 w-4 shrink-0" />God's Eye Brain</Link>
               <ProfileTools readContext={getState} key={"tools-" + mp.id + (view ?? "")} mp={mp} openResume={view==="resume"} saveResume={saveResumeDraft} />
               <button className={cn(btnPrimary, "justify-center")} onClick={() => report("quick")}><FileText className="h-4 w-4 shrink-0" />Quick Report</button>
               <button className={cn(btnGhost, "justify-center")} onClick={() => report("full")}><FileText className="h-4 w-4 shrink-0" />Full Report</button>
