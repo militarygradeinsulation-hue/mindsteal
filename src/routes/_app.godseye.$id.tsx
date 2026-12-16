@@ -46,6 +46,8 @@ function GodsEyePage() {
   const all = useStore((s) => s.mindprints);
   const notes = useStore((s) => s.trailNotes);
   const [rev, setRev] = useState(0);
+  // One View covers the app chrome by default so all nine instruments get the whole screen.
+  const [immersive, setImmersive] = useState(true);
   const frame = useRef<HTMLIFrameElement>(null);
   // Every screen frame on the page (one in single view, nine in One View).
   const tiles = useRef(new Map<Screen, HTMLIFrameElement>());
@@ -152,7 +154,6 @@ function GodsEyePage() {
     actions={<Link className={ovButton} to="/mindprints">Back to Mindprints</Link>}>Omni View only opens profiles saved under your access code.</EvidenceMissing></div>;
   const records = live.nodes.length - 2;
   const hyps = live.rehearsal?.hypotheses ?? 0;
-  const ctx = { lab: live.lab, tide: live.tide, arc: live.arc, print: live.print };
   const label = SCREENS.find(([k]) => k === screen)?.[1] ?? screen;
   // A screen whose page would only show its own empty notice gets the workbench instead.
   const payload: Partial<Record<Screen, unknown>> = { lab: live.lab, voice: live.voice, print: live.print, mirror: live.mirror, tide: live.tide, arc: live.arc };
@@ -164,7 +165,9 @@ function GodsEyePage() {
     <RefreshCw size={12} className={cn(rebuilding && !reduce && "animate-spin")} /> {rebuilding ? "Rebuilding…" : "Rebuild analysis"}</button>;
   const body = records <= 0
     ? <EvidenceMissing title="No source-traceable records yet." actions={research}>Omni View draws only from saved, identity-bound sources. Run Auto Research or add a source with their own words, then open Omni View again.</EvidenceMissing>
-    : screen === "all" ? <OmniDashboard key={id + rev} mp={mp} ctx={ctx} register={register} missing={missing} onOpen={s => go(s)} />
+    : screen === "all" ? <OmniDashboard key={id + rev} mp={mp} live={live} register={register} missing={missing} onWorkbench={s => go(s)} rebuilding={rebuilding} onRebuild={() => void runRebuild()}
+        onOpen={v => void (v === "trail" ? navigate({ to: "/mindprints/$id", params: { id }, search: { view: "trail" } }) : navigate({ to: "/scan", search: { existing: id } }))}
+        onOutcome={(key, result) => { const f = inferenceByKey(mp, key); if (f) { updateProfile(id, m => withInteraction(withOutcome(m, f, result, "Logged in One View Lab"), { tool: "lab", kind: "outcome", text: f.claim, result: result === "confirmed" ? "landed" : "missed" })); toast.success(result === "confirmed" ? "Logged: it held. Scores updated." : "Logged: it did not hold. Scores updated."); } }} />
     : screen === "proof" ? (proof ? <ProofGraph graph={proof} name={mp.subject.name || "this person"} onOpenLab={() => go("lab")} />
       : <ScreenWorkbench mp={mp} screen="proof" cov={coverage.screens.proof} coverage={coverage} bank={bank} a={actions} />)
     : empty(screen) ? <ScreenWorkbench mp={mp} screen={screen} cov={coverage.screens[screen]} coverage={coverage} bank={bank} a={actions} />
@@ -173,13 +176,14 @@ function GodsEyePage() {
       <iframe ref={frame} key={id + screen + rev} allow="clipboard-write" title={"Omni View " + screen + " for " + mp.subject.name} src={"/gev/" + screen + ".html?live=1"}
         onLoad={() => setTimeout(() => setLoaded(true), reduce ? 0 : Math.max(250, 650 - (Date.now() - shownAt.current)))} className="w-full flex-1 border-0" style={{ minHeight: "calc(100dvh - 8rem)" }} />
     </div>;
-  return <div className={cn("ov flex flex-col", screen === "all" ? "h-[calc(100dvh-4rem)]" : "min-h-[calc(100dvh-4rem)]")}>
+  return <div className={cn("ov flex flex-col", screen === "all" ? (immersive ? "fixed inset-0 z-40 h-dvh" : "h-[calc(100dvh-4rem)]") : "min-h-[calc(100dvh-4rem)]")}>
     <header className="border-b border-[var(--ov-line)]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-2">
         <Link to="/mindprints/$id" params={{ id }} className="ov-mono inline-flex min-w-0 items-center gap-2 text-[11px] uppercase tracking-wider text-[var(--ov-dim)] hover:text-white">
           <ArrowLeft size={14} /> <span className="truncate">{mp.subject.name}</span></Link>
         <span className="ov-mono flex items-center gap-2 text-[10px] uppercase tracking-[.22em] text-[var(--ov-cyan)]"><span className="ov-live-dot" aria-hidden /> Omni View · live</span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {screen === "all" && <button type="button" onClick={() => setImmersive(v => !v)} className={ovButton}>{immersive ? "Exit full screen" : "Full screen"}</button>}
           <Readout label="Records" value={records} />
           <Readout label="Sources" value={live.sources} />
           <Readout label="Verbatim quotes" value={coverage.quotes.total} />
