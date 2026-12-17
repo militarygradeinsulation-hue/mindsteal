@@ -233,13 +233,12 @@ function Scan() {
     setFilled(null);
     setResearchLoadError("");
     try {
-      const call = (deepResearch: boolean) => autofill({ data: {
-        url: canonical, name: suppliedName.trim(), company: suppliedCompany.trim(), role: suppliedRole.trim(), forceRefresh,
-        deepResearch,
-      } });
+      const ask = { url: canonical, name: suppliedName.trim(), company: suppliedCompany.trim(), role: suppliedRole.trim(), forceRefresh };
       let result: AutofillResult;
       try {
-        result = await call(depth !== "Quick Scan");
+        result = await autofill({ data: { ...ask,
+          deepResearch: depth !== "Quick Scan",
+        } });
       } catch (first) {
         // A long first pass can be cut off by the host or a phone network.
         // Pages it fetched are cached, so one quick pass usually finishes.
@@ -247,7 +246,7 @@ function Scan() {
         if (requestId !== researchRequestId.current || /401|403|unauthoriz|unlock|429|quota|rate.limit|402/i.test(reason)) throw first;
         console.warn("[mindprint scan] first research pass failed; retrying quick pass", reason.slice(0, 180));
         toast.info("The first research pass was cut off. Retrying with the pages already found…");
-        result = await call(false);
+        result = await autofill({ data: { ...ask, deepResearch: false } });
       }
       if (requestId !== researchRequestId.current) return false;
       setFilled(result);
