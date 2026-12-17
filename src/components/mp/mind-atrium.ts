@@ -1,3 +1,4 @@
+import {livingCortex} from "./living-cortex";
 import { generateAnatomicalBrainNetwork } from "@/lib/mindprint/brain-network/brainGeometry";
 
 export type Portal = {title:string; preview:string; count:number; color:string};
@@ -9,10 +10,12 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
   const brain=generateAnatomicalBrainNetwork(1);
   const camera={x:0,z:7,yaw:0,pitch:0};
   let goal:typeof camera|null=null;
-  let gallery=-1,at=0,records:{title:string;label:string;date?:string}[]=[];
+  let gallery=-1,at=0,records:{title:string;label:string;date?:string;accent?:string;signal?:string}[]=[];
   const keys=new Set<string>();
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   let w=0,h=0,f=0,frame=0,then=0,clock=0,paused=reduced,dirty=true;
+  let anatomy=true,birth=-1,beat=0;
+  const cortex=livingCortex(()=>{dirty=true});
   const resize=()=>{
     const d=Math.min(devicePixelRatio,1.6);
     w=canvas.clientWidth;h=canvas.clientHeight;f=Math.min(w*.92,h*.87);
@@ -25,7 +28,7 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
     keys.clear();
     const a=angles[i]??0;
     const [x,,z]=polar(a,4.65,0);
-    goal=i<0?{x:0,z:7,yaw:0,pitch:0}:{x,z,yaw:a,pitch:0};
+    goal=i===6?{x:0,z:5.65,yaw:0,pitch:0}:i<0?{x:0,z:7,yaw:0,pitch:0}:{x,z,yaw:a,pitch:0};
     if(reduced)Object.assign(camera,goal);
     dirty=true;
   };
@@ -81,7 +84,7 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
     }
     const cards=angles.map((a,i)=>({a,i,p:project(polar(a,8.3,.2))})).filter(v=>v.p).sort((a,b)=>a.p!.s-b.p!.s);
     function panel({p,i,a}:typeof cards[number]){
-      if(!p||p.x< -200||p.x>w+200)return;
+      if(gallery===6||!p||p.x< -200||p.x>w+200)return;
       const item=portals[i],c=item.color;
       const active=i===gallery&&records.length>0;
       const shown=active?records[at]:undefined;
@@ -133,8 +136,14 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
     }
 
     if(center&&center.s<w*2){
-      const r=center.s*1.65,angle=clock*.135+.7,co=Math.cos(angle),si=Math.sin(angle);
+      const r=center.s*1.65,angle=clock*.135+.48-camera.yaw,co=Math.cos(angle),si=Math.sin(angle);
       glow(center.x,center.y,r*1.95,"#46c9ff65");
+      const active=records[at],color=active?.accent||portals[gallery]?.color||"#ffb469";
+      const progress=paused?1:birth<0?0:clamp((clock-birth)/1.8,0,1);
+      const solid=anatomy&&cortex.paint(ctx,center.x,center.y,center.s,angle,clock,color,seed%13+at*2.4,progress);
+      if(solid&&birth<0)birth=clock;
+      canvas.dataset.surface=solid?"cortex":"network";
+      ctx.globalAlpha=solid?1-progress*.96:1;
       const transform=(v:Float32Array,j:number):Point=>[v[j]*co-v[j+2]*si,v[j+1]+.09*Math.sin(clock),v[j]*si+v[j+2]*co];
       ctx.globalCompositeOperation="lighter";
       const wires=brain.coreLinePositions;
@@ -151,6 +160,7 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
         ctx.fillStyle=lit?"#ffb462":"#d4f6ffac";
         const s=clamp(p.s*.012,.75,3)*(lit?1.9:1);ctx.fillRect(p.x,p.y,s,s);
       }
+      ctx.globalAlpha=1;
       for(const [i,a] of angles.entries()){
         const v=portals[i];if(!v.count)continue;
         const path=Array.from({length:49},(_,j)=>polar(a+.15*Math.sin(j/48*Math.PI),1.12+j*.148,.12-1.7*Math.sin(Math.PI*j/48)));
@@ -159,7 +169,26 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
         if(p){glow(p.x,p.y,13,v.color);ctx.fillStyle="white";ctx.fillRect(p.x-2,p.y-2,4,4)}
       }
       ctx.globalCompositeOperation="source-over";
-      targets.push({x:center.x,y:center.y,rx:r,ry:r*.83,i:2});
+      targets.push({x:center.x,y:center.y,rx:r,ry:r*.83,i:6,record:gallery===6&&records.length?(at+1)%records.length:undefined});
+      if(gallery===6&&active){
+        const seen=new Set<string>();
+        for(let n=0;n<records.length&&seen.size<(w<570?3:5);n++){
+          const j=(at+n)%records.length,row=records[j],name=row.signal||"Record";
+          if(seen.has(name))continue;
+          const k=seen.size;seen.add(name);
+          const x=k===0?center.x:center.x+(k%2?-1:1)*Math.min(w*.35,r*1.53);
+          const y=k===0?Math.max(25,center.y-r*1.22):center.y+(k<3?-.28:.5)*r+Math.sin(clock+k)*5;
+          const c=row.accent||color;
+          const sx=center.x+Math.sin(j+seed)*.55*r,sy=center.y+Math.cos(j*4)*.38*r;
+          ctx.save();ctx.strokeStyle=c+"99";ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(x,y);ctx.stroke();
+          const t=paused?.55:((clock-beat)*.65+k*.3)%1;
+          glow(sx+(x-sx)*t,sy+(y-sy)*t,13,c);
+          glow(sx,sy,22+10*Math.sin(clock*3),c);
+          ctx.fillStyle=k?"#081826ef":c;ctx.beginPath();ctx.roundRect(x-46,y-17,92,34,17);ctx.fill();ctx.stroke();
+          ctx.textAlign="center";ctx.font="bold 12px monospace";ctx.fillStyle=k?c:"#080e17";ctx.fillText(name.toUpperCase(),x,y+4);ctx.restore();
+          targets.push({x,y,rx:46,ry:18,i:6,record:k?j:(at+1)%records.length});
+        }
+      }
     }
     cards.forEach(panel);
   }
@@ -214,8 +243,8 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
   canvas.onkeyup=e=>{keys.delete(e.key.toLowerCase())};
   canvas.onblur=()=>keys.clear();
   frame=requestAnimationFrame(tick);
-  return {focus,show:(i:number,list:typeof records,index:number)=>{
-      gallery=i;records=list;at=index;dirty=true;
+  return {focus,surface:(on:boolean)=>{anatomy=on;dirty=true},show:(i:number,list:typeof records,index:number)=>{
+      beat=clock;gallery=i;records=list;at=index;dirty=true;
     },hold:(k:string)=>{goal=null;keys.add(k)},release:()=>keys.clear(),pause:(v:boolean)=>{paused=v;dirty=true},
-    dispose:()=>{ro.disconnect();cancelAnimationFrame(frame);canvas.onwheel=canvas.onkeydown=canvas.onkeyup=canvas.onblur=canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null}};
+    dispose:()=>{cortex.dispose();ro.disconnect();cancelAnimationFrame(frame);canvas.onwheel=canvas.onkeydown=canvas.onkeyup=canvas.onblur=canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null}};
 }

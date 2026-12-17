@@ -44,3 +44,9 @@
 .mind-room .mind-invite{bottom:53px}
 }
 @media(max-height:510px){.mind-room:has(aside){grid-template-columns:55% 45%;grid-template-rows:auto minmax(0,1fr) auto}.mind-room footer,.mind-room header p,.mind-invite small{display:none}.mind-room header{padding:4px 10px}.mind-room nav{grid-template-columns:repeat(6,1fr);padding:3px}.mind-room nav b{display:none}}
+.mind-room header .mind-inner{color:#98ffdd;border-color:#64e6d399;background:linear-gradient(120deg,#10404b,#101d30)}
+.mind-modes{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px}
+.mind-room .mind-modes button{font-size:12px;padding:5px 8px}
+.mind-room .mind-modes+input{margin-top:8px}
+@media(max-width:650px){.mind-room header h2{font-size:14px;overflow-wrap:anywhere}.mind-room header button{white-space:nowrap}}
+.mind-pair{border-left:2px solid;padding:12px;background:#05111e;color:#c4def2;font-size:14px}
