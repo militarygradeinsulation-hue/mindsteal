@@ -6,7 +6,8 @@
  * WebGL is not available.
  *
  * What it adds:
- * - A real 3D space you walk and fly through (WASD / arrows, drag to look, wheel).
+ * - A real 3D space you walk and fly through (WASD / arrows, drag to look, wheel or
+ *   touchpad to walk and strafe, right/shift-drag to pan, two-finger pinch and drag on touch).
  * - A Life Road: every dated record from the Life Trail is a station on a path
  *   that spirals out from the brain in time order. Undated records float apart.
  * - Living thought pathways: opening a record grows a pathway from it into the
@@ -319,15 +320,50 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
 
   // ---------- input ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let drag: { x: number; y: number; moved: number } | null = null;
-  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: 0 }; goal = null; };
+  let drag: { x: number; y: number; moved: number; pan: boolean } | null = null;
+  const touches = new Map<number, { x: number; y: number }>();
+  let pinch: { d: number; x: number; y: number } | null = null;
+  canvas.style.touchAction = "none";
+  const fwdVec = () => new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+  const rightVec = () => new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+  /** Walk forward/back, strafe and rise in world units, from any device. */
+  const move = (forward: number, strafe: number, rise = 0) => {
+    goal = null;
+    cam.pos.addScaledVector(fwdVec(), forward).addScaledVector(rightVec(), strafe);
+    cam.pos.y = THREE.MathUtils.clamp(cam.pos.y + rise, -1, 9);
+    dirty = true;
+  };
+  const twoFinger = () => {
+    const [a, b] = [...touches.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  canvas.oncontextmenu = e => e.preventDefault();
+  canvas.onpointerdown = e => {
+    canvas.setPointerCapture(e.pointerId); goal = null;
+    if (e.pointerType === "touch") {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) { pinch = twoFinger(); drag = null; return; }
+    }
+    drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.button === 1 || e.shiftKey };
+  };
   canvas.onpointermove = e => {
+    if (e.pointerType === "touch" && touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size >= 2) {
+        const now = twoFinger();
+        move((now.d - pinch.d) * 0.02, -(now.x - pinch.x) * 0.012, (now.y - pinch.y) * 0.012);
+        pinch = now; return;
+      }
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.pan) { move(0, -dx * 0.012, dy * 0.012); return; }
     cam.yaw += dx * 0.0042; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * 0.0035, -1.2, 1.2); dirty = true;
   };
   canvas.onpointerup = e => {
-    const wasClick = drag && drag.moved < 6; drag = null;
+    touches.delete(e.pointerId);
+    if (pinch) { if (touches.size < 2) pinch = null; drag = null; return; }
+    const wasClick = drag && drag.moved < 6 && e.button === 0; drag = null;
     if (!wasClick) return;
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -336,8 +372,17 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const hit = hits.find(h => h.object.userData && h.object.userData.pick !== undefined);
     if (hit) select(hit.object.userData.pick, hit.object.userData.record);
   };
-  canvas.onpointercancel = () => { drag = null; };
-  canvas.onwheel = e => { e.preventDefault(); goal = null; const fwd = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)); cam.pos.addScaledVector(fwd, -e.deltaY * 0.006); dirty = true; };
+  canvas.onpointercancel = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; };
+  // Mouse wheel and touchpad: scroll walks forward/back, sideways scroll
+  // strafes, pinch (ctrl+wheel) walks faster, shift+scroll strafes.
+  canvas.onwheel = e => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    const dx = e.deltaX * unit, dy = e.deltaY * unit;
+    if (e.ctrlKey) move(-dy * 0.03, 0);
+    else if (e.shiftKey) move(0, (dy || dx) * 0.006);
+    else move(-dy * 0.006, dx * 0.006);
+  };
   canvas.onkeydown = e => { const k = e.key.toLowerCase(); if (/^(w|a|s|d|q|e| |arrowleft|arrowright|arrowup|arrowdown)$/.test(k)) { e.preventDefault(); goal = null; keys.add(k); } };
   canvas.onkeyup = e => { keys.delete(e.key.toLowerCase()); };
   canvas.onblur = () => keys.clear();
@@ -378,7 +423,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     release: () => keys.clear(),
     dispose: () => {
       cancelAnimationFrame(frame); ro.disconnect();
-      canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null;
+      canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.oncontextmenu = null;
       canvas.onwheel = canvas.onkeydown = canvas.onkeyup = canvas.onblur = null;
       scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(mm => { (mm as THREE.SpriteMaterial).map?.dispose(); mm.dispose(); }); });
       dot.dispose(); renderer.dispose();

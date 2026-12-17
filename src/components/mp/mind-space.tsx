@@ -127,10 +127,10 @@ function Visit({mp,model,notes}:Props){
       <Dialog.Close aria-label="Leave Mind Space"><X size={18}/></Dialog.Close>
     </header>
     <div className="mind-world">
-      <canvas ref={canvas} tabIndex={0} aria-label="Walk with WASD or arrows. Drag to turn. Select a gallery or the brain."/>
+      <canvas ref={canvas} tabIndex={0} aria-label="Drag to turn. Scroll, touchpad or WASD to walk. Right-drag or two fingers to pan. Select a gallery or the brain."/>
       {unavailable&&<p>3D unavailable. Select a gallery below to explore the records.</p>}
       <div className="mind-pad">{([["arrowleft","Turn left",RotateCcw],["w","Walk forward",ArrowUp],["s","Walk back",ArrowDown],["arrowright","Turn right",RotateCw]] as const).map(([k,label,Icon])=><button key={k} aria-label={label} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);engine.current?.hold(k)}} onLostPointerCapture={()=>engine.current?.release()} onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")engine.current?.hold(k)}} onKeyUp={()=>engine.current?.release()} onBlur={()=>engine.current?.release()}><Icon size={17}/></button>)}</div>
-      {zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 WALK WITH WASD OR ARROWS</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
+      {zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 SCROLL OR WASD TO WALK　 /　 RIGHT-DRAG TO PAN</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
     </div>
     {zone>=0&&<aside ref={panel} style={{borderColor:item?.accent||data.portals[zone]?.color||"#9bddff"}} onPointerDown={()=>play(false)}>
       <button className="mind-back" onClick={()=>{play(false);go(-1)}}>↩ Atrium</button>
