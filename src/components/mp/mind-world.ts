@@ -37,13 +37,15 @@ const REGION: [number, number, number][] = [
   [-1.6, 0.05, 0],     // 5 Possibilities: frontal pole
   [0.05, -0.1, 0],     // 6 Inner World: limbic core
 ];
+const FIXED_SCALE = 0.0016;
 const BRAIN_Y = 1.7, BRAIN_S = 1.05, ARCH_R = 5.2, ROAD_R0 = 7.2, ROAD_R1 = 17;
 
 export function webglAvailable(): boolean {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
 }
 
-function label(text: string, opts: { color?: string; size?: number; max?: number; sub?: string } = {}): THREE.Sprite {
+/** A text sprite. `fixed` keeps it the same size on screen at any distance (for the cards you are reading). */
+function label(text: string, opts: { color?: string; size?: number; max?: number; sub?: string; fixed?: boolean } = {}): THREE.Sprite {
   const size = opts.size ?? 28, max = opts.max ?? 26;
   const t = text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
@@ -56,8 +58,9 @@ function label(text: string, opts: { color?: string; size?: number; max?: number
   g.fillStyle = opts.color ?? "#eaf8ff"; g.textBaseline = "top"; g.fillText(t, 14, size * 0.25);
   if (opts.sub) { g.font = `500 ${Math.round(size * 0.62)}px ui-monospace, monospace`; g.fillStyle = "#9cc4d4"; g.fillText(opts.sub, 14, size * 1.35); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  const scale = 0.0085;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: !opts.fixed, sizeAttenuation: !opts.fixed }));
+  if (opts.fixed) s.renderOrder = 10;
+  const scale = opts.fixed ? FIXED_SCALE : 0.0085;
   s.scale.set(w * scale, h * scale, 1);
   return s;
 }
@@ -121,6 +124,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const angles = [0.89, -0.89, 1.93, -1.93, 2.83, -2.83];
   const archPos = (i: number) => { const a = angles[i] ?? 0; return new THREE.Vector3(Math.sin(a) * ARCH_R, 0, -Math.cos(a) * ARCH_R); };
   const pickables: THREE.Object3D[] = [brainHit];
+  /** World labels that fade out when you stand close, so they never cover what you are reading. */
+  const fadeNear: THREE.Sprite[] = [innerLabel];
   portals.slice(0, 6).forEach((p, i) => {
     const g = new THREE.Group(), pos = archPos(i); g.position.copy(pos); g.lookAt(0, 0, 0);
     const col = new THREE.Color(p.color);
@@ -128,7 +133,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     arch.position.y = -0.35; g.add(arch);
     const veil = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32, 0, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
     veil.position.y = -0.35; veil.userData = { pick: i }; g.add(veil); pickables.push(veil);
-    const l = label(p.title, { color: p.color, size: 30, sub: p.count + " record" + (p.count === 1 ? "" : "s") }); l.position.set(0, 1.35, 0); g.add(l);
+    const l = label(p.title, { color: p.color, size: 30, sub: p.count + " record" + (p.count === 1 ? "" : "s") }); l.position.set(0, 1.35, 0); g.add(l); fadeNear.push(l); l.userData.gallery = i;
     scene.add(g);
   });
 
@@ -152,7 +157,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       halo.position.copy(p); halo.scale.setScalar(0.9); scene.add(halo);
       const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, -1.55, p.z)]), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.25 }));
       scene.add(pole);
-      const l = label(s.title, { size: 22, max: 30, sub: s.date || String(s.year) }); l.position.copy(p).add(new THREE.Vector3(0, 0.55, 0)); scene.add(l);
+      const l = label(s.title, { size: 22, max: 30, sub: s.date || String(s.year) }); l.position.copy(p).add(new THREE.Vector3(0, 0.55, 0)); scene.add(l); fadeNear.push(l);
       if (!yearsShown.has(s.year!) && (s.year! - y0) % Math.max(1, Math.round((y1 - y0) / 8)) === 0) {
         yearsShown.add(s.year!);
         const yl = label(String(s.year), { color: "#ffc98e", size: 34 }); yl.position.copy(at(Math.min(1, t))).add(new THREE.Vector3(0, -0.35, 0)); scene.add(yl);
@@ -212,16 +217,17 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       focusPos = (k >= 0 && stationPos.get(k)) || archPos(1).setY(0.5);
     } else {
       // Other galleries: a fan of record cards in front of the arch.
-      const base = i === 6 ? new THREE.Vector3(0, BRAIN_Y - 0.2, -3.1) : archPos(i).setLength(4.1).setY(0.4);
+      const base = i === 6 ? new THREE.Vector3(0, BRAIN_Y - 0.2, -3.1) : archPos(i).setLength(6.7).setY(0.5);
       const toCentre = new THREE.Vector3(-base.x, 0, -base.z).normalize();
       const side = new THREE.Vector3(toCentre.z, 0, -toCentre.x);
-      const shown = list.slice(Math.max(0, index - 4), index + 5);
-      const off = Math.max(0, index - 4);
+      const shown = list.slice(Math.max(0, index - 2), index + 3);
+      const off = Math.max(0, index - 2);
       shown.forEach((r, k) => {
         const j = off + k, d = j - index;
-        const p = base.clone().add(side.clone().multiplyScalar(d * 0.95)).add(new THREE.Vector3(0, Math.abs(d) * -0.08 + (d === 0 ? 0.55 : 0), 0)).add(toCentre.clone().multiplyScalar(-Math.abs(d) * 0.18));
+        const p = base.clone().add(side.clone().multiplyScalar(d * 1.25)).add(new THREE.Vector3(0, d === 0 ? 0.45 : -0.15, 0)).add(toCentre.clone().multiplyScalar(-Math.abs(d) * 0.3));
         const col = r.accent ?? portals[i]?.color ?? "#9fe8ff";
-        const l = label(r.title, { color: d === 0 ? "#ffffff" : "#bcd8e6", size: d === 0 ? 30 : 22, max: d === 0 ? 34 : 24, sub: r.date || r.label });
+        const l = label(r.title, { color: d === 0 ? "#ffffff" : "#9fb8c6", size: d === 0 ? 30 : 22, max: d === 0 ? 30 : 18, sub: d === 0 ? (r.date || r.label) : undefined, fixed: true });
+        if (d !== 0) l.material.opacity = 0.75;
         l.position.copy(p); l.userData = { pick: i, record: j }; cards.add(l);
         const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: col, transparent: true, opacity: d === 0 ? 0.95 : 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
         orb.position.copy(p).add(new THREE.Vector3(0, -0.45, 0)); orb.scale.setScalar(d === 0 ? 0.8 : 0.45); cards.add(orb);
@@ -233,7 +239,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       // Live pathway: record → brain region for this kind of thinking.
       pathway(focusPos, regionWorld(i), col, false);
       // Same source on the Life Road.
-      life.forEach((s, k) => { const sp = stationPos.get(k); if (sp && rec.url && s.url === rec.url && sp.distanceTo(focusPos) > 0.3) pathway(focusPos, sp, "#ffc98e", false); });
+      let same = 0;
+      life.forEach((s, k) => { const sp = stationPos.get(k); if (same < 3 && sp && rec.url && s.url === rec.url && sp.distanceTo(focusPos) > 0.3) { same++; pathway(focusPos, sp, "#ffc98e", false); } });
       // Explored trail: each opened record links to the one before.
       if (trailPrev && trailPrev.distanceTo(focusPos) > 0.3) pathway(trailPrev, focusPos, "#5fa8c8", true);
       trailPrev = focusPos.clone();
@@ -249,7 +256,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
           ? new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: "#c6afff", wireframe: true, transparent: true, opacity: 0.8 }))
           : new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: col }));
         m.position.copy(p); sats.add(m);
-        const l = label(name, { color: open ? "#c6afff" : "#ffffff", size: 20, max: 22, sub: text.length > 34 ? text.slice(0, 33) + "…" : text }); l.position.copy(p).add(new THREE.Vector3(0, 0.38, 0)); sats.add(l);
+        const l = label(name, { color: open ? "#c6afff" : "#ffffff", size: 20, max: 22, sub: text.length > 30 ? text.slice(0, 29) + "…" : text, fixed: true }); l.position.copy(p).add(new THREE.Vector3(0, 0.3, 0)); sats.add(l);
         const g = new THREE.BufferGeometry().setFromPoints([focusPos, p]);
         sats.add(new THREE.Line(g, open ? new THREE.LineDashedMaterial({ color: "#c6afff", dashSize: 0.08, gapSize: 0.06 }) : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.6 })));
         (sats.children[sats.children.length - 1] as THREE.Line).computeLineDistances?.();
@@ -278,7 +285,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     keys.clear();
     if (i < 0) goal = { pos: new THREE.Vector3(0, 1.4, 11), yaw: 0, pitch: -0.05 };
     else if (i === 6) goal = lookFrom(new THREE.Vector3(0, BRAIN_Y + 0.7, -6.2), new THREE.Vector3(0, BRAIN_Y, 0));
-    else goal = lookFrom(archPos(i).setLength(2.4).setY(1.1), archPos(i).setLength(4.1).setY(0.55));
+    else goal = lookFrom(archPos(i).setLength(9.8).setY(1.5), archPos(i).setLength(5.4).setY(0.7));
     if (reduced && goal) { cam.pos.copy(goal.pos); cam.yaw = goal.yaw; cam.pitch = goal.pitch; goal = null; }
     dirty = true;
   }
@@ -354,6 +361,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       for (let k = 0; k < 6; k++) { const u = paused ? k / 6 : ((clock * (p.keep ? 0.08 : 0.25) + k / 6) % 1) * f; const v = p.curve.getPointAt(Math.min(1, u)); arr.setXYZ(k, v.x, v.y, v.z); }
       arr.needsUpdate = true;
     }
+    const wp = new THREE.Vector3();
+    for (const l of fadeNear) { l.getWorldPosition(wp); const d = wp.distanceTo(cam.pos); l.material.opacity = l.userData.gallery === gallery ? 0 : THREE.MathUtils.clamp((d - 3) / 3, 0, 1); }
     renderer.render(scene, camera);
     canvas.dataset.ready = "1";
     dirty = false;
