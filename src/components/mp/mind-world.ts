@@ -1,0 +1,376 @@
+/**
+ * Mind World: the WebGL (three.js) version of the Mind Space atrium.
+ *
+ * Same contract as mind-atrium.ts (focus, show, surface, pause, hold, release,
+ * dispose) so mind-space.tsx can swap it in and fall back to the 2D atrium when
+ * WebGL is not available.
+ *
+ * What it adds:
+ * - A real 3D space you walk and fly through (WASD / arrows, drag to look, wheel).
+ * - A Life Road: every dated record from the Life Trail is a station on a path
+ *   that spirals out from the brain in time order. Undated records float apart.
+ * - Living thought pathways: opening a record grows a pathway from it into the
+ *   brain region for that kind of thinking and to the records it shares a source
+ *   with; every record you open stays linked to the one before, so the path you
+ *   explored builds up in the room.
+ * - Memory stations: entering an event shows its context, the decision and what
+ *   followed as orbiting satellites, and its open questions as dashed, hollow
+ *   "possible" orbs that are labelled as questions, not forecasts.
+ * - Emotional context: a record glows in a cue colour only when its own words
+ *   carry that cue (accent from inner-world.ts); everything else stays neutral.
+ */
+import * as THREE from "three";
+import { generateAnatomicalBrainNetwork } from "@/lib/mindprint/brain-network/brainGeometry";
+
+export type Portal = { title: string; preview: string; count: number; color: string };
+export type WorldRecord = { title: string; label: string; date?: string; accent?: string; signal?: string; url?: string; source?: string; context?: string; decision?: string; outcome?: string; question?: string };
+export type LifeStop = { title: string; date?: string; year?: number; accent?: string; url?: string; source?: string };
+
+const TAU = Math.PI * 2;
+/** Brain-local anchor for each gallery (frontal is -x, up is +y). */
+const REGION: [number, number, number][] = [
+  [0.6, 0.85, 0.35],   // 0 Present: parietal, attention to now
+  [-0.2, -0.5, 0.8],   // 1 Origins: temporal lobe, memory
+  [-1.35, 0.25, 0.3],  // 2 Thinking: prefrontal
+  [-1.15, -0.3, 0.3],  // 3 Decisions: orbitofrontal
+  [-0.1, 0.95, 0.4],   // 4 In practice: motor strip
+  [-1.6, 0.05, 0],     // 5 Possibilities: frontal pole
+  [0.05, -0.1, 0],     // 6 Inner World: limbic core
+];
+const BRAIN_Y = 1.7, BRAIN_S = 1.05, ARCH_R = 5.2, ROAD_R0 = 7.2, ROAD_R1 = 17;
+
+export function webglAvailable(): boolean {
+  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
+}
+
+function label(text: string, opts: { color?: string; size?: number; max?: number; sub?: string } = {}): THREE.Sprite {
+  const size = opts.size ?? 28, max = opts.max ?? 26;
+  const t = text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
+  const c = document.createElement("canvas"), g = c.getContext("2d")!;
+  g.font = `600 ${size}px system-ui, sans-serif`;
+  const w = Math.ceil(Math.max(g.measureText(t).width, opts.sub ? g.measureText(opts.sub).width * 0.7 : 0)) + 28;
+  const h = Math.round(size * (opts.sub ? 2.3 : 1.6));
+  c.width = w; c.height = h;
+  g.font = `600 ${size}px system-ui, sans-serif`;
+  g.fillStyle = "rgba(3,10,19,.72)"; g.fillRect(0, 0, w, h);
+  g.fillStyle = opts.color ?? "#eaf8ff"; g.textBaseline = "top"; g.fillText(t, 14, size * 0.25);
+  if (opts.sub) { g.font = `500 ${Math.round(size * 0.62)}px ui-monospace, monospace`; g.fillStyle = "#9cc4d4"; g.fillText(opts.sub, 14, size * 1.35); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const scale = 0.0085;
+  s.scale.set(w * scale, h * scale, 1);
+  return s;
+}
+
+function dotTexture(): THREE.Texture {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d")!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.55)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+type Path = { line: THREE.Line; dots: THREE.Points; curve: THREE.CatmullRomCurve3; born: number; grow: number; keep: boolean; n: number };
+
+export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: number, select: (i: number, record?: number) => void, life: LifeStop[] = []) {
+  if (!webglAvailable()) throw new Error("webgl");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#020a13");
+  scene.fog = new THREE.FogExp2("#020a13", 0.032);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 200);
+  const dot = dotTexture();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let paused = reduced, dirty = true, frame = 0, last = performance.now(), clock = 0;
+
+  // ---------- environment ----------
+  scene.add(new THREE.AmbientLight("#6d8fb0", 0.6));
+  const key = new THREE.PointLight("#9fe8ff", 40, 30); key.position.set(0, 7, 4); scene.add(key);
+  const floor = new THREE.PolarGridHelper(ROAD_R1 + 2, 24, 14, 96, "#12324a", "#0b1f2f");
+  floor.position.y = -1.6; scene.add(floor);
+  {
+    let r = seed || 7; const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const n = 1400, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = rnd() * TAU, d = 24 + rnd() * 50; pos.set([Math.cos(a) * d, rnd() * 40 - 6, Math.sin(a) * d], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: "#bfefff", size: 0.12, map: dot, transparent: true, depthWrite: false, opacity: 0.7 })));
+  }
+
+  // ---------- brain ----------
+  const brain = new THREE.Group(); brain.position.set(0, BRAIN_Y, 0); brain.scale.setScalar(BRAIN_S); scene.add(brain);
+  const net = generateAnatomicalBrainNetwork(1);
+  const shellGeo = new THREE.BufferGeometry(); shellGeo.setAttribute("position", new THREE.BufferAttribute(net.surfacePositions, 3));
+  const shellMat = new THREE.PointsMaterial({ color: "#7fdcff", size: 0.035, map: dot, transparent: true, depthWrite: false, opacity: 0.55, blending: THREE.AdditiveBlending });
+  const shell = new THREE.Points(shellGeo, shellMat); brain.add(shell);
+  const coreGeo = new THREE.BufferGeometry(); coreGeo.setAttribute("position", new THREE.BufferAttribute(net.coreLinePositions, 3));
+  const core = new THREE.LineSegments(coreGeo, new THREE.LineBasicMaterial({ color: "#36dcff", transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }));
+  brain.add(core);
+  const regionGlow: THREE.Sprite[] = REGION.map(([x, y, z], i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: portals[i]?.color ?? "#80ffe0", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    s.position.set(x, y, z); s.scale.setScalar(0.9); brain.add(s); return s;
+  });
+  const brainHit = new THREE.Mesh(new THREE.SphereGeometry(1.9, 16, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  brainHit.position.copy(brain.position); brainHit.userData = { pick: 6 }; scene.add(brainHit);
+  const innerLabel = label("Inner World", { color: "#98ffdd", size: 30, sub: "tap the brain" }); innerLabel.position.set(0, BRAIN_Y + 2.6, 0); scene.add(innerLabel);
+  const regionWorld = (i: number) => brain.localToWorld(new THREE.Vector3(...REGION[i] ?? REGION[6]));
+
+  // ---------- gallery arches ----------
+  const angles = [0.89, -0.89, 1.93, -1.93, 2.83, -2.83];
+  const archPos = (i: number) => { const a = angles[i] ?? 0; return new THREE.Vector3(Math.sin(a) * ARCH_R, 0, -Math.cos(a) * ARCH_R); };
+  const pickables: THREE.Object3D[] = [brainHit];
+  portals.slice(0, 6).forEach((p, i) => {
+    const g = new THREE.Group(), pos = archPos(i); g.position.copy(pos); g.lookAt(0, 0, 0);
+    const col = new THREE.Color(p.color);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.045, 8, 48, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: p.count ? 0.95 : 0.3 }));
+    arch.position.y = -0.35; g.add(arch);
+    const veil = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32, 0, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
+    veil.position.y = -0.35; veil.userData = { pick: i }; g.add(veil); pickables.push(veil);
+    const l = label(p.title, { color: p.color, size: 30, sub: p.count + " record" + (p.count === 1 ? "" : "s") }); l.position.set(0, 1.35, 0); g.add(l);
+    scene.add(g);
+  });
+
+  // ---------- life road ----------
+  const dated = life.map((s, i) => ({ s, i })).filter(x => x.s.year !== undefined).sort((a, b) => (a.s.year! - b.s.year!));
+  const undated = life.map((s, i) => ({ s, i })).filter(x => x.s.year === undefined);
+  const stationPos = new Map<number, THREE.Vector3>();
+  if (dated.length) {
+    const y0 = dated[0].s.year!, y1 = Math.max(y0 + 1, dated[dated.length - 1].s.year!);
+    const at = (t: number) => { const a = -Math.PI / 2 + t * TAU * 1.15; const r = ROAD_R0 + t * (ROAD_R1 - ROAD_R0); return new THREE.Vector3(Math.cos(a) * r, -1.2 + t * 1.4, Math.sin(a) * r); };
+    const road = new THREE.CatmullRomCurve3(Array.from({ length: 64 }, (_, k) => at(k / 63)));
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(road, 400, 0.05, 6, false), new THREE.MeshBasicMaterial({ color: "#ffc98e", transparent: true, opacity: 0.55 })));
+    const yearsShown = new Set<number>();
+    dated.forEach(({ s, i }, k) => {
+      const t = (s.year! - y0) / (y1 - y0) + (k % 3) * 0.004;
+      const p = at(Math.min(1, t)); p.y += 0.25 + (k % 2) * 0.35; stationPos.set(i, p);
+      const col = new THREE.Color(s.accent ?? "#ffe19e");
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: col }));
+      orb.position.copy(p); orb.userData = { pick: 1, record: i, station: true }; scene.add(orb); pickables.push(orb);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: col, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.position.copy(p); halo.scale.setScalar(0.9); scene.add(halo);
+      const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, -1.55, p.z)]), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.25 }));
+      scene.add(pole);
+      const l = label(s.title, { size: 22, max: 30, sub: s.date || String(s.year) }); l.position.copy(p).add(new THREE.Vector3(0, 0.55, 0)); scene.add(l);
+      if (!yearsShown.has(s.year!) && (s.year! - y0) % Math.max(1, Math.round((y1 - y0) / 8)) === 0) {
+        yearsShown.add(s.year!);
+        const yl = label(String(s.year), { color: "#ffc98e", size: 34 }); yl.position.copy(at(Math.min(1, t))).add(new THREE.Vector3(0, -0.35, 0)); scene.add(yl);
+      }
+    });
+    const start = label("Life Road · " + y0 + " → " + y1, { color: "#ffc98e", size: 26 }); start.position.copy(at(0)).add(new THREE.Vector3(0, 1.3, 0)); scene.add(start);
+  }
+  if (undated.length) {
+    const cx = new THREE.Vector3(-ROAD_R0 - 4, 2.5, ROAD_R0 + 2);
+    const ul = label("Not yet dated", { color: "#9cc4d4", size: 24, sub: undated.length + " records" }); ul.position.copy(cx).add(new THREE.Vector3(0, 1.8, 0)); scene.add(ul);
+    undated.forEach(({ s, i }, k) => {
+      const a = k * 2.399, r = 0.4 + Math.sqrt(k) * 0.45, p = cx.clone().add(new THREE.Vector3(Math.cos(a) * r, Math.sin(k * 1.3) * 0.6, Math.sin(a) * r));
+      stationPos.set(i, p);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshBasicMaterial({ color: s.accent ?? "#7c95a6" }));
+      orb.position.copy(p); orb.userData = { pick: 1, record: i, station: true }; scene.add(orb); pickables.push(orb);
+    });
+  }
+
+  // ---------- current gallery records, pathways and memory satellites ----------
+  const cards = new THREE.Group(); scene.add(cards);
+  const sats = new THREE.Group(); scene.add(sats);
+  const paths: Path[] = [];
+  let trailPrev: THREE.Vector3 | null = null;
+  let gallery = -1;
+
+  function clear(g: THREE.Group) {
+    for (const o of [...g.children]) {
+      g.remove(o);
+      o.traverse(x => { const m = x as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(mm => { (mm as THREE.SpriteMaterial).map?.dispose(); mm.dispose(); }); });
+    }
+  }
+  function pathway(a: THREE.Vector3, b: THREE.Vector3, color: string, keep: boolean) {
+    const mid = a.clone().lerp(b, 0.5); mid.y += 1.2 + a.distanceTo(b) * 0.12;
+    const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+    const n = 80, pts = curve.getPoints(n);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts); geo.setDrawRange(0, 0);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: keep ? 0.35 : 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6 * 3), 3));
+    const dots = new THREE.Points(dg, new THREE.PointsMaterial({ color, size: 0.22, map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    scene.add(line, dots);
+    paths.push({ line, dots, curve, born: clock, grow: reduced ? 0 : 1.1, keep, n: n + 1 });
+    if (reduced) geo.setDrawRange(0, n + 1);
+  }
+  function dropLive() {
+    for (let k = paths.length - 1; k >= 0; k--) if (!paths[k].keep) { const p = paths[k]; scene.remove(p.line, p.dots); p.line.geometry.dispose(); p.dots.geometry.dispose(); (p.line.material as THREE.Material).dispose(); (p.dots.material as THREE.Material).dispose(); paths.splice(k, 1); }
+  }
+
+  function show(i: number, list: WorldRecord[], index: number) {
+    gallery = i; clear(cards); clear(sats); dropLive();
+    regionGlow.forEach((s, k) => { s.material.opacity = k === i ? 0.9 : 0; });
+    if (i < 0) { dirty = true; return; }
+    const rec = list[index];
+    let focusPos: THREE.Vector3;
+    if (i === 1 && rec) {
+      // Origins: records live on the Life Road. Find the station by title.
+      const k = life.findIndex(s => s.title === rec.title && (s.date ?? "") === (rec.date ?? s.date ?? ""));
+      focusPos = (k >= 0 && stationPos.get(k)) || archPos(1).setY(0.5);
+    } else {
+      // Other galleries: a fan of record cards in front of the arch.
+      const base = i === 6 ? new THREE.Vector3(0, BRAIN_Y, 3.1) : archPos(i).setLength(4.1).setY(0.4);
+      const toCentre = new THREE.Vector3(-base.x, 0, -base.z).normalize();
+      const side = new THREE.Vector3(toCentre.z, 0, -toCentre.x);
+      const shown = list.slice(Math.max(0, index - 4), index + 5);
+      const off = Math.max(0, index - 4);
+      shown.forEach((r, k) => {
+        const j = off + k, d = j - index;
+        const p = base.clone().add(side.clone().multiplyScalar(d * 0.95)).add(new THREE.Vector3(0, Math.abs(d) * -0.08 + (d === 0 ? 0.55 : 0), 0)).add(toCentre.clone().multiplyScalar(-Math.abs(d) * 0.18));
+        const col = r.accent ?? portals[i]?.color ?? "#9fe8ff";
+        const l = label(r.title, { color: d === 0 ? "#ffffff" : "#bcd8e6", size: d === 0 ? 30 : 22, max: d === 0 ? 34 : 24, sub: r.date || r.label });
+        l.position.copy(p); l.userData = { pick: i, record: j }; cards.add(l);
+        const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: col, transparent: true, opacity: d === 0 ? 0.95 : 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+        orb.position.copy(p).add(new THREE.Vector3(0, -0.45, 0)); orb.scale.setScalar(d === 0 ? 0.8 : 0.45); cards.add(orb);
+      });
+      focusPos = base.clone().add(new THREE.Vector3(0, 0.15, 0));
+    }
+    if (rec) {
+      const col = rec.accent ?? portals[i]?.color ?? "#80ffe0";
+      // Live pathway: record → brain region for this kind of thinking.
+      pathway(focusPos, regionWorld(i), col, false);
+      // Same source on the Life Road.
+      life.forEach((s, k) => { const sp = stationPos.get(k); if (sp && rec.url && s.url === rec.url && sp.distanceTo(focusPos) > 0.3) pathway(focusPos, sp, "#ffc98e", false); });
+      // Explored trail: each opened record links to the one before.
+      if (trailPrev && trailPrev.distanceTo(focusPos) > 0.3) pathway(trailPrev, focusPos, "#5fa8c8", true);
+      trailPrev = focusPos.clone();
+      // Memory satellites: context, decision, what followed; open questions as hollow orbs.
+      const parts: [string, string, boolean][] = [];
+      if (rec.context) parts.push(["Context", rec.context, false]);
+      if (rec.decision) parts.push(["Decision", rec.decision, false]);
+      if (rec.outcome) parts.push(["What followed", rec.outcome, false]);
+      if (rec.question) parts.push(["Possible · question", rec.question, true]);
+      parts.forEach(([name, text, open], k) => {
+        const a = (k / Math.max(1, parts.length)) * TAU, p = focusPos.clone().add(new THREE.Vector3(Math.cos(a) * 1.25, 0.9 + Math.sin(a) * 0.3, Math.sin(a) * 1.25));
+        const m = open
+          ? new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: "#c6afff", wireframe: true, transparent: true, opacity: 0.8 }))
+          : new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: col }));
+        m.position.copy(p); sats.add(m);
+        const l = label(name, { color: open ? "#c6afff" : "#ffffff", size: 20, max: 22, sub: text.length > 34 ? text.slice(0, 33) + "…" : text }); l.position.copy(p).add(new THREE.Vector3(0, 0.38, 0)); sats.add(l);
+        const g = new THREE.BufferGeometry().setFromPoints([focusPos, p]);
+        sats.add(new THREE.Line(g, open ? new THREE.LineDashedMaterial({ color: "#c6afff", dashSize: 0.08, gapSize: 0.06 }) : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.6 })));
+        (sats.children[sats.children.length - 1] as THREE.Line).computeLineDistances?.();
+      });
+      if (i === 1 || i === 6) goal = view(focusPos, i === 6 ? 3.4 : 4.6);
+    }
+    dirty = true;
+  }
+
+  // ---------- camera and movement ----------
+  const cam = { pos: new THREE.Vector3(0, 1.4, 11), yaw: 0, pitch: -0.05 };
+  let goal: { pos: THREE.Vector3; yaw: number; pitch: number } | null = null;
+  function view(target: THREE.Vector3, dist: number) {
+    const flat = new THREE.Vector3(target.x, 0, target.z);
+    const away = flat.lengthSq() > 0.01 ? flat.clone().normalize() : new THREE.Vector3(0, 0, 1);
+    const pos = target.clone().add(away.multiplyScalar(dist)).setY(target.y + 0.6);
+    const d = target.clone().sub(pos);
+    return { pos, yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) };
+  }
+  /** Stand at `pos` and look at `target`. */
+  function lookFrom(pos: THREE.Vector3, target: THREE.Vector3) {
+    const d = target.clone().sub(pos);
+    return { pos, yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) };
+  }
+  function focus(i: number) {
+    keys.clear();
+    if (i < 0) goal = { pos: new THREE.Vector3(0, 1.4, 11), yaw: 0, pitch: -0.05 };
+    else if (i === 6) goal = view(new THREE.Vector3(0, BRAIN_Y, 0), 4.6);
+    else goal = lookFrom(archPos(i).setLength(2.4).setY(1.1), archPos(i).setLength(4.1).setY(0.55));
+    if (reduced && goal) { cam.pos.copy(goal.pos); cam.yaw = goal.yaw; cam.pitch = goal.pitch; goal = null; }
+    dirty = true;
+  }
+  const keys = new Set<string>();
+  function step(dt: number) {
+    if (goal) {
+      const k = 1 - Math.pow(0.0025, dt);
+      cam.pos.lerp(goal.pos, k);
+      let dy = goal.yaw - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      cam.yaw += dy * k; cam.pitch += (goal.pitch - cam.pitch) * k;
+      if (cam.pos.distanceTo(goal.pos) < 0.01 && Math.abs(dy) < 0.002) goal = null;
+      dirty = true;
+    }
+    if (keys.size) {
+      const sp = 4.2 * dt, fwd = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+      if (keys.has("w") || keys.has("arrowup")) cam.pos.addScaledVector(fwd, sp);
+      if (keys.has("s") || keys.has("arrowdown")) cam.pos.addScaledVector(fwd, -sp);
+      if (keys.has("a")) cam.pos.addScaledVector(right, -sp);
+      if (keys.has("d")) cam.pos.addScaledVector(right, sp);
+      if (keys.has("arrowleft")) cam.yaw += 1.6 * dt;
+      if (keys.has("arrowright")) cam.yaw -= 1.6 * dt;
+      if (keys.has("e") || keys.has(" ")) cam.pos.y += sp;
+      if (keys.has("q")) cam.pos.y -= sp;
+      cam.pos.y = THREE.MathUtils.clamp(cam.pos.y, -1, 9);
+      const r = Math.hypot(cam.pos.x, cam.pos.z); if (r > ROAD_R1 + 6) cam.pos.multiplyScalar((ROAD_R1 + 6) / r);
+      dirty = true;
+    }
+    camera.position.copy(cam.pos);
+    camera.rotation.set(cam.pitch, cam.yaw, 0, "YXZ");
+  }
+
+  // ---------- input ----------
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let drag: { x: number; y: number; moved: number } | null = null;
+  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: 0 }; goal = null; };
+  canvas.onpointermove = e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+    cam.yaw += dx * 0.0042; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * 0.0035, -1.2, 1.2); dirty = true;
+  };
+  canvas.onpointerup = e => {
+    const wasClick = drag && drag.moved < 6; drag = null;
+    if (!wasClick) return;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects([...pickables, ...cards.children], false);
+    const hit = hits.find(h => h.object.userData && h.object.userData.pick !== undefined);
+    if (hit) select(hit.object.userData.pick, hit.object.userData.record);
+  };
+  canvas.onpointercancel = () => { drag = null; };
+  canvas.onwheel = e => { e.preventDefault(); goal = null; const fwd = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)); cam.pos.addScaledVector(fwd, -e.deltaY * 0.006); dirty = true; };
+  canvas.onkeydown = e => { const k = e.key.toLowerCase(); if (/^(w|a|s|d|q|e| |arrowleft|arrowright|arrowup|arrowdown)$/.test(k)) { e.preventDefault(); goal = null; keys.add(k); } };
+  canvas.onkeyup = e => { keys.delete(e.key.toLowerCase()); };
+  canvas.onblur = () => keys.clear();
+
+  const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; };
+  const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+
+  // ---------- loop ----------
+  function loop(t: number) {
+    frame = requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    const live = !paused || goal || keys.size || paths.some(p => clock - p.born < p.grow);
+    if (!live && !dirty) return;
+    clock += dt;
+    step(dt);
+    if (!paused) { brain.rotation.y = Math.sin(clock * 0.15) * 0.35; shellMat.opacity = 0.5 + Math.sin(clock * 1.3) * 0.06; }
+    for (const p of paths) {
+      const age = clock - p.born, f = p.grow ? Math.min(1, age / p.grow) : 1;
+      p.line.geometry.setDrawRange(0, Math.max(2, Math.floor(p.n * f)));
+      const arr = p.dots.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let k = 0; k < 6; k++) { const u = paused ? k / 6 : ((clock * (p.keep ? 0.08 : 0.25) + k / 6) % 1) * f; const v = p.curve.getPointAt(Math.min(1, u)); arr.setXYZ(k, v.x, v.y, v.z); }
+      arr.needsUpdate = true;
+    }
+    renderer.render(scene, camera);
+    dirty = false;
+  }
+  frame = requestAnimationFrame(loop);
+
+  return {
+    focus,
+    show,
+    surface: (on: boolean) => { shell.visible = on; core.material.opacity = on ? 0.18 : 0.55; dirty = true; },
+    pause: (on: boolean) => { paused = on || reduced; dirty = true; },
+    hold: (k: string) => { goal = null; keys.add(k); },
+    release: () => keys.clear(),
+    dispose: () => {
+      cancelAnimationFrame(frame); ro.disconnect();
+      canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null;
+      canvas.onwheel = canvas.onkeydown = canvas.onkeyup = canvas.onblur = null;
+      scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(mm => { (mm as THREE.SpriteMaterial).map?.dispose(); mm.dispose(); }); });
+      dot.dispose(); renderer.dispose();
+    },
+  };
+}
