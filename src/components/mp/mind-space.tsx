@@ -29,13 +29,13 @@ function collection({mp,model,notes}:Props){
   const traits=(items:Model["thinkingInsights"])=>items.flatMap(t=>t.evidence.map(e=>({
     title:t.label,label:"Interpretation",body:t.explanation,quote:e.text,source:mp.sources.find(s=>s.url===e.sourceUrl)?.name||"Supporting passage",url:e.sourceUrl
   })));
-  const thinking=[...traits(model.thinkingInsights),...by(["strategic thinking","learning","attention","change orientation"])];
+  const thinking=[...traits(model.thinkingInsights),...rows.filter((_,i)=>trail[i].reason),...by(["strategic thinking","learning","attention","change orientation"])];
   const choices=[...traits(model.decisionInsights),...rows.filter(r=>r.label.startsWith("Decision")),...by(["decision","risk","buying signals"])];
   const practice=by(["execution","leadership","communication","language","relationship style","trust"]);
-  const present:RecordCard[]=[...rows.filter((_,i)=>trail[i].dateResolution?.open),...by(["priorities"]),...evidence];
+  const present:RecordCard[]=[...rows.filter((_,i)=>trail[i].dateResolution?.open),...by(["priorities"]),...evidence.map(e=>({...e,label:"Saved evidence · "+e.label}))];
   const unique=(items:RecordCard[])=>Array.from(new Map(items.map(r=>[r.body+"|"+(r.quote||""),r])).values());
   const anchors=unique([...choices,...thinking,...practice,...present,...rows]).filter(r=>r.source);
-  const scenarios=anchors.map((r,i)=>({...r,label:"What if · Hypothetical",title:prompts[i%3],body:r.title,quote:r.quote||r.body,why:"Use this record to explore alternatives. No outcome has been predicted."}));
+  const scenarios=anchors.map((r,i)=>({...r,label:"What if · Hypothetical",title:prompts[i%3],body:"Consider a new decision involving "+(mp.subject.company||mp.subject.name)+". Start with this record: "+r.title,quote:r.quote||r.body,why:"Explore alternatives based on this passage. The outcome is unknown."}));
   const rooms:RecordCard[][]=[unique(present),rows,thinking,choices,practice,scenarios];
   let seed=23;
   for(const ch of mp.id+rooms.map(r=>r.length).join("/"))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
@@ -57,6 +57,7 @@ function Visit({mp,model,notes}:Props){
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<ReturnType<typeof atrium>|null>(null);
   const [zone,setZone]=useState(-1),[index,setIndex]=useState(0),[query,search]=useState("");
   const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const view=useRef({zone,paused,index,items:[] as RecordCard[]});
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
   function go(i:number){setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
   useEffect(()=>{
@@ -65,9 +66,10 @@ function Visit({mp,model,notes}:Props){
     el.focus();
     import("./mind-atrium").then(({atrium})=>{
       if(gone)return;
-      engine.current=atrium(el,data.portals,data.seed,i=>{play(false);go(i)});
-      engine.current.focus(zone);
-      engine.current.pause(paused);
+      engine.current=atrium(el,data.portals,data.seed,(i,j)=>{play(false);if(j===undefined)go(i);else setIndex(j)});
+      engine.current.focus(view.current.zone);
+      engine.current.show(view.current.zone,view.current.items,view.current.index);
+      engine.current.pause(view.current.paused);
     }).catch(()=>{if(!gone)failed(true)});
     return ()=>{gone=true;engine.current?.dispose();engine.current=null};
   },[data]);
@@ -81,6 +83,17 @@ function Visit({mp,model,notes}:Props){
   },[tour,zone,data]);
   const list=(data.rooms[zone]??[]).filter(r=>[r.title,r.body,r.label,r.source,r.quote].join(" ").toLowerCase().includes(query.toLowerCase()));
   const item=list[index]||list[0];
+  useEffect(()=>{
+    view.current={zone,paused,index,items:list};
+    engine.current?.show(zone,list,index);
+  },[zone,index,query,data,paused]);
+  const related=item?data.rooms.slice(0,5).flatMap((rows,i)=>{
+    if(i===zone||!item.source||item.source==="Private entry")return [];
+    if(!item.url)return [];
+    const j=rows.findIndex(r=>r.body!==item.body&&r.url===item.url);
+    return j<0?[]:[{i,j,entry:rows[j]}];
+  }):[];
+  const future=item?data.rooms[5].findIndex(r=>r.source===item.source&&r.quote===(item.quote||item.body)):-1;
   const panel=useRef<HTMLElement>(null);
   useEffect(()=>{panel.current?.scrollTo(0,0);choose("")},[zone,index,query]);
   const move=(i:number)=>{play(false);setIndex(i)};
@@ -108,6 +121,11 @@ function Visit({mp,model,notes}:Props){
         {item.quote&&<blockquote>{item.quote}</blockquote>}
         {item.why&&<p>{item.why}</p>}
         {item.url&&/^https?:\/\//i.test(item.url)?<a href={item.url} target="_blank" rel="noreferrer">{item.source} ↗</a>:<p>{item.source}</p>}
+        {zone!==5&&future>=0&&<button onClick={()=>{
+          const j=future;
+          if(j>=0){play(false);go(5);setIndex(j)}
+        }}>Explore a possible future →</button>}
+        {!!related.length&&<section><small>Follow this source</small>{related.map(({i,j,entry})=><button key={i} onClick={()=>{play(false);go(i);setIndex(j)}}>{titles[i]}　/　{shorten(entry.title,44)} →</button>)}</section>}
         {zone===5&&<section><small>EXPLORE A POSSIBLE RESPONSE</small>
           {["Test it first","Bring in the team","Challenge the idea"].map(b=><button key={b} aria-pressed={branch===b} onClick={()=>choose(b)}>{b}</button>)}
           {branch&&<p>{branch==="Test it first"?"What small experiment could confirm or disprove this?":branch==="Bring in the team"?"Whose experience would change the decision?":"Which assumption in the passage might no longer hold?"}</p>}

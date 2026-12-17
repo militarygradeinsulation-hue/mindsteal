@@ -4,11 +4,12 @@ export type Portal = {title:string; preview:string; count:number; color:string};
 type Point = [number,number,number];
 const tau=Math.PI*2;
 const clamp=(a:number,b:number,c:number)=>Math.min(c,Math.max(a,b));
-export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, select:(i:number)=>void){
+export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, select:(i:number,record?:number)=>void){
   const ctx=canvas.getContext("2d")!;
   const brain=generateAnatomicalBrainNetwork(1);
   const camera={x:0,z:7,yaw:0,pitch:0};
   let goal:typeof camera|null=null;
+  let gallery=-1,at=0,records:{title:string;label:string;date?:string}[]=[];
   const keys=new Set<string>();
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   let w=0,h=0,f=0,frame=0,then=0,clock=0,paused=reduced,dirty=true;
@@ -18,7 +19,7 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
     canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);dirty=true;
   };
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-  const angles=portals.map((_,i)=>[.52,-.52,1.55,-1.55,2.59,-2.59][i]);
+  const angles=portals.map((_,i)=>[.89,-.89,1.93,-1.93,2.83,-2.83][i]);
   const polar=(a:number,r:number,y:number):Point=>[Math.sin(a)*r,y,-Math.cos(a)*r];
   const focus=(i:number)=>{
     keys.clear();
@@ -35,7 +36,7 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
   const floor=[1.7,1.76,2,2.08,3,4,5,6,7,8,8.8,8.85,9].map(r=>ring(r,-2));
   const ceiling=[2.25,2.4,4,6,8,9].map(r=>ring(r,6.7-r*r*.04));
   const ribs=Array.from({length:48},(_,i)=>[polar(i*tau/48,9,-2),...Array.from({length:19},(_,j)=>polar(i*tau/48,9-j*.47,6.7-(9-j*.47)**2*.04))]);
-  const targets:{x:number;y:number;rx:number;ry:number;i:number}[]=[];
+  const targets:{x:number;y:number;rx:number;ry:number;i:number;record?:number}[]=[];
   function draw(){
     const cy=Math.cos(camera.yaw),sy=Math.sin(camera.yaw);
     const horizon=h*.49+camera.pitch*f;
@@ -69,14 +70,28 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
     for(let j=0;j<120;j++)line([polar(j*tau/120,2,-2),polar(j*tau/120,j%5?2.09:2.22,-2)],"#d2edff99");
     targets.length=0;
     const center=project([0,0,0]);
+    for(let j=0;j<160;j++){
+      const a=j*2.39996+seed%29;
+      const p=project(polar(a,2.3+(j%16)*.37,((clock*.27+j*.657)%5)-2));
+      if(p&&p.x>=0&&p.x<w&&p.y>=0&&p.y<h){
+        ctx.fillStyle=portals[j%6].color+"80";
+        const r=clamp(p.s*.017,.6,2.4);
+        ctx.fillRect(p.x,p.y,r,r);
+      }
+    }
     const cards=angles.map((a,i)=>({a,i,p:project(polar(a,8.3,.2))})).filter(v=>v.p).sort((a,b)=>a.p!.s-b.p!.s);
     function panel({p,i,a}:typeof cards[number]){
       if(!p||p.x< -200||p.x>w+200)return;
       const item=portals[i],c=item.color;
-      const size=clamp(p.s*3.65,100,Math.min(300,w*.73));
+      const active=i===gallery&&records.length>0;
+      const shown=active?records[at]:undefined;
+      const size=clamp(p.s*4.2,Math.min(140,w*.39),Math.min(310,w*.76,h*1.22));
+      if(p.x<size*.28||p.x>w-size*.28)return;
       const height=size*.54;
-      const y=clamp(p.y,height/2+16,h-height/2-20);
-      const x=p.x;
+      const behind=center&&p.s<center.s&&Math.abs(p.x-center.x)<center.s*2+size*.5;
+      const y=clamp(behind?center.y-center.s*1.95-height*.55:p.y,height/2+12,h-height/2-14);
+      if(behind&&y+height*.5>center.y-center.s*1.6)return;
+      const x=clamp(p.x,size*.5+8,w-size*.5-8);
       const base=project(polar(a,8.3,-2));
       if(base){glow(base.x,base.y,size*.75,c+"40");line([polar(a,8.3,-2),polar(a,8.3,0)],c,1.4)}
       glow(x,y,size*.86,c+"36");
@@ -84,16 +99,41 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
       ctx.fillStyle="#04101eef";ctx.strokeStyle=c;ctx.lineWidth=1.4;
       ctx.beginPath();ctx.roundRect(-120,-65,240,130,8);ctx.fill();ctx.stroke();
       ctx.fillStyle=c;ctx.fillRect(-100,-65,50,3);
-      ctx.font="bold 12px monospace";ctx.fillText("0"+(i+1)+"   /   "+item.count+" RECORDS",-101,-37);
+      ctx.font="bold 12px monospace";ctx.fillText(shown?(shown.date||"0"+(i+1))+"   /   "+(at+1)+" OF "+records.length:"0"+(i+1)+"   /   "+item.count+" RECORDS",-101,-37);
       ctx.fillStyle="#fff9ed";ctx.font="24px Georgia";ctx.fillText(item.title,-101,-4,210);
       ctx.font="15px sans-serif";ctx.fillStyle="#c4d7e8";
-      ctx.fillText(item.preview.slice(0,28)+(item.preview.length>28?"…":""),-101,22,206);
+      ctx.fillText((shown?.title||item.preview).slice(0,28)+((shown?.title||item.preview).length>28?"…":""),-101,22,206);
       ctx.fillStyle=c;for(let j=0;j<38;j++)ctx.fillRect(-100+5.3*j,49,2,-(2+Math.abs(Math.sin(j*seed*.0001+i+clock))*Math.min(13,item.count+2)));
-      ctx.restore();targets.push({x,y,rx:size/2,ry:height/2,i});
+      ctx.restore();targets.push({x,y,rx:size/2,ry:height/2,i,record:active?(at+1)%records.length:undefined});
+      if(active&&records.length>1&&Math.abs(x-w/2)<w*.18){
+        const limit=Math.min(4,Math.floor((w-size-12)/144));
+        const spacing=Math.min(118,(w-size-16)/Math.max(2,limit*2));
+        const extent=Math.max(1,limit);
+        for(let n=-extent;n<=extent;n++){
+          const j=at+n;
+          if(!n||j<0||j>=records.length)continue;
+          const entry=records[j];
+          const px=x+Math.sign(n)*(size/2+spacing*(Math.abs(n)-.5));
+          const py=y+Math.sin(n*1.6+clock*.55)*Math.min(35,h*.08);
+          if(px<16||px>w-16)continue;
+          ctx.strokeStyle=c+"88";ctx.lineWidth=1.2;ctx.beginPath();
+          ctx.moveTo(x+Math.sign(n)*size*.5,y);ctx.quadraticCurveTo(px,y+45,px,py);ctx.stroke();
+          glow(px,py,28,c+"88");
+          ctx.beginPath();ctx.arc(px,py,14,0,tau);ctx.fillStyle="#061a28";ctx.fill();ctx.strokeStyle=c;ctx.stroke();
+          ctx.save();ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 12px monospace";
+          ctx.fillText(n>0?"→":"←",px,py+4);
+          if(spacing>70){
+            ctx.fillStyle=c;ctx.fillText(entry.date||String(j+1).padStart(2,"0"),px,py-22,spacing-5);
+            ctx.fillStyle="#f4f9ff";ctx.font="12px sans-serif";
+            ctx.fillText(entry.title.slice(0,16)+(entry.title.length>16?"…":""),px,py+31,spacing-3);
+          }
+          ctx.restore();targets.push({x:px,y:py,rx:Math.max(20,spacing*.48),ry:37,i,record:j});
+        }
+      }
     }
-    cards.filter(v=>!center||v.p!.s<center.s).forEach(panel);
+
     if(center&&center.s<w*2){
-      const r=center.s*1.45,angle=clock*.135+.7,co=Math.cos(angle),si=Math.sin(angle);
+      const r=center.s*1.65,angle=clock*.135+.7,co=Math.cos(angle),si=Math.sin(angle);
       glow(center.x,center.y,r*1.95,"#46c9ff65");
       const transform=(v:Float32Array,j:number):Point=>[v[j]*co-v[j+2]*si,v[j+1]+.09*Math.sin(clock),v[j]*si+v[j+2]*co];
       ctx.globalCompositeOperation="lighter";
@@ -121,7 +161,7 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
       ctx.globalCompositeOperation="source-over";
       targets.push({x:center.x,y:center.y,rx:r,ry:r*.83,i:2});
     }
-    cards.filter(v=>center&&v.p!.s>=center.s).forEach(panel);
+    cards.forEach(panel);
   }
   function tick(time:number){
     frame=requestAnimationFrame(tick);
@@ -132,7 +172,12 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
       const k=1-Math.exp(-dt*5);
       const delta=goal.yaw-camera.yaw;
       camera.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*k;
-      camera.x+=(goal.x-camera.x)*k;camera.z+=(goal.z-camera.z)*k;camera.pitch*=1-k;
+      // Travel around the plinth rather than through the anatomical mesh.
+      const bearing=Math.atan2(camera.x,-camera.z);
+      const diff=Math.atan2(goal.x,-goal.z)-bearing;
+      const turn=bearing+Math.atan2(Math.sin(diff),Math.cos(diff))*k;
+      const radius=Math.hypot(camera.x,camera.z)*(1-k)+Math.hypot(goal.x,goal.z)*k;
+      camera.x=Math.sin(turn)*radius;camera.z=-Math.cos(turn)*radius;camera.pitch*=1-k;
       if(Math.hypot(camera.x-goal.x,camera.z-goal.z,Math.sin(delta/2),camera.pitch)<.008){Object.assign(camera,goal);goal=null}
     }
     const held=(k:string)=>Number(keys.has(k));
@@ -160,7 +205,7 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
     if(drag&&drag.distance<7){
       const rect=canvas.getBoundingClientRect();
       const t=targets.slice().reverse().find(v=>Math.abs(v.x-e.clientX+rect.left)<v.rx&&Math.abs(v.y-e.clientY+rect.top)<v.ry);
-      if(t)select(t.i);
+      if(t)select(t.i,t.record);
     }
     drag=undefined;
   };
@@ -169,6 +214,8 @@ export function atrium(canvas:HTMLCanvasElement, portals:Portal[], seed:number, 
   canvas.onkeyup=e=>{keys.delete(e.key.toLowerCase())};
   canvas.onblur=()=>keys.clear();
   frame=requestAnimationFrame(tick);
-  return {focus,hold:(k:string)=>{goal=null;keys.add(k)},release:()=>keys.clear(),pause:(v:boolean)=>{paused=v;dirty=true},
+  return {focus,show:(i:number,list:typeof records,index:number)=>{
+      gallery=i;records=list;at=index;dirty=true;
+    },hold:(k:string)=>{goal=null;keys.add(k)},release:()=>keys.clear(),pause:(v:boolean)=>{paused=v;dirty=true},
     dispose:()=>{ro.disconnect();cancelAnimationFrame(frame);canvas.onwheel=canvas.onkeydown=canvas.onkeyup=canvas.onblur=canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null}};
 }

@@ -141,3 +141,11 @@ describe("dating records from the saved materials themselves", () => {
     expect(flow.sources.find((s) => s.sourceKey === "saved:v1")?.zones).not.toContain("observe");
   });
 });
+
+it("recovers a pasted three-line career entry without a dossier and leaves an empty arc unplaced",()=>{
+  const saved={...sources[0],text:"Dana Marlow\nExperience\nOperations Director\nNorthwind Supply Company · Full time\nMarch 2009 to 2014 · 5 years"};
+  const example={...mp,sources:[saved],dossier:undefined,evidence:[]};
+  expect(roleSpans(example)).toEqual(expect.arrayContaining([expect.objectContaining({title:"Operations Director",org:"Northwind Supply Company",start:"2009-03",end:"2014"})]));
+  expect(buildArc([],new Date("2026-12-15")).keys).toHaveLength(0);
+  expect(buildArc([],new Date("2026-12-15")).min).toBe(0);
+});
