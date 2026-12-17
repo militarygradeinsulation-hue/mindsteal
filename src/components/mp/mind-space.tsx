@@ -1,3 +1,4 @@
+import {innerWorld} from "./inner-world";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, Orbit, ArrowUp, ArrowDown, RotateCcw, RotateCw } from "lucide-react";
@@ -11,8 +12,8 @@ import type { atrium } from "./mind-atrium";
 import "./mind-space.css";
 
 type Props={mp:Mindprint;model:Model;notes?:TrailNote[]};
-type RecordCard={title:string;body:string;label:string;source:string;url?:string;quote?:string;date?:string;why?:string};
-const titles=["Present","Origins","Thinking","Decisions","In practice","Possibilities"];
+type RecordCard={title:string;body:string;label:string;source:string;url?:string;quote?:string;date?:string;why?:string;signal?:string;accent?:string;question?:string};
+const titles=["Present","Origins","Thinking","Decisions","In practice","Possibilities","Inner World"];
 const prompts=["What would justify a change of direction?","What would they test before committing resources?","Who would they want involved in this decision?"];
 function collection({mp,model,notes}:Props){
   const trail=buildLifeTrail(mp,notes);
@@ -22,7 +23,8 @@ function collection({mp,model,notes}:Props){
     source:m.source||m.origin,url:m.url,why:m.dateResolution?.reason,quote:m.dateResolution?.anchors?.[0]?.quote
   }));
   const saved=new Map(mp.sources.map(s=>[s.id,s]));
-  const evidence=withRecoveredEvidence(mp).evidence.map(e=>({
+  const recovered=withRecoveredEvidence(mp),inner=innerWorld(recovered);
+  const evidence=recovered.evidence.map(e=>({
     label:e.category,title:shorten(e.rawExcerpt,62),body:e.rawExcerpt,source:saved.get(e.sourceId)?.name||e.sourceName,url:saved.get(e.sourceId)?.url
   }));
   const by=(categories:string[])=>evidence.filter(e=>categories.includes(e.label));
@@ -41,7 +43,8 @@ function collection({mp,model,notes}:Props){
   for(const ch of mp.id+rooms.map(r=>r.length).join("/"))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
   const colors=["#ffc98e","#90ddff","#80ffe0","#ffac91","#c6afff","#ffe19e"];
   const portals=rooms.map((r,i)=>({title:titles[i],count:r.length,preview:r[0]?.title||"Awaiting evidence",color:colors[(i+seed)%6]}));
-  return {rooms,seed,portals};
+  rooms.push(inner.cards);
+  return {rooms,seed,portals,links:inner.links};
 }
 export function MindSpace(props:Props){
   const [open,set]=useState(false);
@@ -59,14 +62,16 @@ function Visit({mp,model,notes}:Props){
   const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
-  function go(i:number){setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
+  const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
+  const inner=zone===6;
+  function go(i:number){run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
   useEffect(()=>{
     let gone=false;
     const el=canvas.current!;
     el.focus();
     import("./mind-atrium").then(({atrium})=>{
       if(gone)return;
-      engine.current=atrium(el,data.portals,data.seed,(i,j)=>{play(false);if(j===undefined)go(i);else setIndex(j)});
+      engine.current=atrium(el,data.portals,data.seed,(i,j)=>{run(false);play(false);if(j===undefined)go(i);else setIndex(j)});
       engine.current.focus(view.current.zone);
       engine.current.show(view.current.zone,view.current.items,view.current.index);
       engine.current.pause(view.current.paused);
@@ -81,12 +86,19 @@ function Visit({mp,model,notes}:Props){
     const id=setTimeout(()=>{if(next===undefined||document.hidden)play(false);else go(next)},8500);
     return ()=>clearTimeout(id);
   },[tour,zone,data]);
-  const list=(data.rooms[zone]??[]).filter(r=>[r.title,r.body,r.label,r.source,r.quote].join(" ").toLowerCase().includes(query.toLowerCase()));
+  useEffect(()=>{engine.current?.surface(solid)},[solid,data]);
+  const list=(data.rooms[zone]??[]).filter(r=>(!signal||r.signal===signal)&&[r.title,r.body,r.label,r.source,r.quote].join(" ").toLowerCase().includes(query.toLowerCase()));
   const item=list[index]||list[0];
   useEffect(()=>{
     view.current={zone,paused,index,items:list};
     engine.current?.show(zone,list,index);
-  },[zone,index,query,data,paused]);
+  },[zone,index,query,data,paused,signal]);
+  const links=useMemo(()=>inner&&item?.quote?data.links(item.quote):[],[data,item,inner]);
+  useEffect(()=>{
+    if(!stream||list.length<2)return;
+    const id=setTimeout(()=>{if(document.hidden)run(false);else setIndex((index+1)%list.length)},10000);
+    return ()=>clearTimeout(id);
+  },[stream,index,list.length]);
   const related=item?data.rooms.slice(0,5).flatMap((rows,i)=>{
     if(i===zone||!item.source||item.source==="Private entry")return [];
     if(!item.url)return [];
@@ -95,11 +107,13 @@ function Visit({mp,model,notes}:Props){
   }):[];
   const future=item?data.rooms[5].findIndex(r=>r.source===item.source&&r.quote===(item.quote||item.body)):-1;
   const panel=useRef<HTMLElement>(null);
-  useEffect(()=>{panel.current?.scrollTo(0,0);choose("")},[zone,index,query]);
-  const move=(i:number)=>{play(false);setIndex(i)};
+  useEffect(()=>{panel.current?.scrollTo(0,0);choose("")},[zone,index,query,signal]);
+  const move=(i:number)=>{run(false);play(false);setIndex(i)};
   return <>
     <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
-      <button onClick={()=>{pause(!paused)}}>{paused?"Motion on":"Pause motion"}</button>
+      <button className="mind-inner" aria-pressed={inner} onClick={()=>{play(false);go(6)}}>Inner World</button>
+      <button onClick={()=>{surface(!solid)}}>{solid?"Network":"Anatomy"}</button>
+      <button onClick={()=>{run(false);pause(!paused)}}>{paused?"Motion on":"Pause motion"}</button>
       <Dialog.Close aria-label="Leave Mind Space"><X size={18}/></Dialog.Close>
     </header>
     <div className="mind-world">
@@ -108,19 +122,27 @@ function Visit({mp,model,notes}:Props){
       <div className="mind-pad">{([["arrowleft","Turn left",RotateCcw],["w","Walk forward",ArrowUp],["s","Walk back",ArrowDown],["arrowright","Turn right",RotateCw]] as const).map(([k,label,Icon])=><button key={k} aria-label={label} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);engine.current?.hold(k)}} onLostPointerCapture={()=>engine.current?.release()} onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")engine.current?.hold(k)}} onKeyUp={()=>engine.current?.release()} onBlur={()=>engine.current?.release()}><Icon size={17}/></button>)}</div>
       {zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 WALK WITH WASD OR ARROWS</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
     </div>
-    {zone>=0&&<aside ref={panel} style={{borderColor:data.portals[zone].color}} onPointerDown={()=>play(false)}>
+    {zone>=0&&<aside ref={panel} style={{borderColor:item?.accent||data.portals[zone]?.color||"#9bddff"}} onPointerDown={()=>play(false)}>
       <button className="mind-back" onClick={()=>{play(false);go(-1)}}>↩ Atrium</button>
       <small>0{zone+1}　 /　 {titles[zone]}</small>
       {tour&&<button onClick={()=>play(false)}>Stop tour</button>}
+      {inner&&<div className="mind-modes">
+        <button aria-pressed={!signal} onClick={()=>{filter("");move(0)}}>All</button>
+        {Array.from(new Set(data.rooms[6].map(c=>c.signal))).map(v=><button key={v} aria-pressed={signal===v} onClick={()=>{filter(v||"");move(0)}}>{v}</button>)}
+        {list.length>1&&<button onClick={()=>run(!stream)}>{stream?"Ⅱ Hold":"▶ Replay"}</button>}
+      </div>}
       <input aria-label="Search gallery" placeholder="Find a topic, source or year" value={query} onChange={e=>{search(e.target.value);move(0)}}/>
       {item?<article>
         <div className="mind-step"><button disabled={!index} onClick={()=>move(index-1)}>← Previous</button><span>{index+1} / {list.length}</span><button disabled={index+1>=list.length} onClick={()=>move(index+1)}>Next →</button></div>
         <small>{item.label}</small>
-        <h3>{item.title}</h3>
+        <h3>{item.question||item.title}</h3>
         {item.body!==item.title&&<p>{item.body}</p>}
         {item.quote&&<blockquote>{item.quote}</blockquote>}
         {item.why&&<p>{item.why}</p>}
         {item.url&&/^https?:\/\//i.test(item.url)?<a href={item.url} target="_blank" rel="noreferrer">{item.source} ↗</a>:<p>{item.source}</p>}
+        {!!links.length&&<section><small>Possible connections · Shared words</small>
+          {links.map(l=><button key={l.index} onClick={()=>{go(6);move(l.index)}}>{l.terms} → {shorten(l.q.text,75)}</button>)}
+        </section>}
         {zone!==5&&future>=0&&<button onClick={()=>{
           const j=future;
           if(j>=0){play(false);go(5);setIndex(j)}
@@ -134,6 +156,6 @@ function Visit({mp,model,notes}:Props){
       </article>:<p>{query?"No matching records.":"No supporting records in this gallery yet."}</p>}
     </aside>}
     <nav aria-label="Mind Space galleries">{data.portals.map((v,i)=><button key={v.title} aria-pressed={zone===i} onClick={()=>{play(false);go(i)}} style={{borderTopColor:v.color}}>{v.title} <b>{v.count}</b></button>)}</nav>
-    <footer>Illustrative model · Present shows saved evidence · Possibilities are questions, not forecasts</footer>
+    <footer>{inner?"Evidence replay · Color shows language cues, not current feelings or measured brain activity":"Illustrative model · Present shows saved evidence · Possibilities are questions, not forecasts"}</footer>
   </>
 }
