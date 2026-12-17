@@ -202,7 +202,7 @@ const SHELL: [number, number, number][] = (() => {
   return out;
 })();
 
-export function BrainTile({ live, hits }: { live: GevLive; hits: string[] }) {
+export function BrainTile({ live, hits, onPick }: { live: GevLive; hits: string[]; onPick?: (id: string) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const reduce = !!useReducedMotion();
   const [sel, setSel] = useState<string | null>(null);
@@ -251,7 +251,7 @@ export function BrainTile({ live, hits }: { live: GevLive; hits: string[] }) {
     const b = e.currentTarget.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     let best: string | null = null, bd = 18 * 18;
     proj.current.forEach(([px, py], id) => { const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = id; } });
-    if (best) setSel(best);
+    if (best) { setSel(best); onPick?.(best); }
   };
   const s = sel ? byId.get(sel) : undefined;
   const counts = Object.entries(nodes.reduce<Record<string, number>>((a, n) => { a[n.g] = (a[n.g] ?? 0) + 1; return a; }, {}));
@@ -409,7 +409,7 @@ export function TideTile({ tide, theme, map, year, onTheme, onMap }: { tide: Tid
 }
 
 // ---------- 08 REHEARSE: five-step talk track, cited vs generic ----------
-export function RehearseTile({ r }: { r: GevRehearsal }) {
+export function RehearseTile({ r, step, onTry }: { r: GevRehearsal; step?: string; onTry?: (text: string) => void }) {
   const [pick, setPick] = useState<Record<string, number>>({});
   const total = r.seg.reduce((a, s) => a + (s.opts[pick[s.k] ?? 0]?.d[0] ?? 0), 0);
   return <Body>
@@ -418,10 +418,11 @@ export function RehearseTile({ r }: { r: GevRehearsal }) {
     <MoreList ordered dep={r.seg.length} className="space-y-1" label="Talk track steps">
       {r.seg.map(s => { const i = pick[s.k] ?? 0, o = s.opts[i]; if (!o) return null;
         const col = o.r === "g" ? C.green : o.r === "a" ? C.amber : C.red;
-        return <li key={s.k} className="grid grid-cols-[4rem_1fr] items-start gap-2">
-          <span className="ov-mono pt-0.5 text-[10px] uppercase tracking-wider text-[var(--ov-dim)]">{s.k}</span>
+        return <li key={s.k} className={cn("grid grid-cols-[4rem_1fr_auto] items-start gap-2", step === s.k && "bg-[var(--ov-cyan)]/10 outline outline-1 outline-[var(--ov-cyan)]")}>
+          <span className={cn("ov-mono pt-0.5 text-[10px] uppercase tracking-wider", step === s.k ? "text-[var(--ov-cyan)]" : "text-[var(--ov-dim)]")}>{s.k}</span>
           <button type="button" onClick={() => setPick(p => ({ ...p, [s.k]: (i + 1) % s.opts.length }))} className="border-l-2 pl-2 text-left" style={{ borderColor: col }} title={s.opts.length > 1 ? "Tap for the next option" : o.cite}>
-            <span className="line-clamp-1 text-[12.5px] text-white">{displayText(o.short)}</span><span className="line-clamp-1 text-[11.5px] text-[var(--ov-dim)]">{displayText(o.says)}</span></button></li>; })}
+            <span className="line-clamp-1 text-[12.5px] text-white">{displayText(o.short)}</span><span className="line-clamp-1 text-[11.5px] text-[var(--ov-dim)]">{displayText(o.says)}</span></button>
+          {onTry ? <button type="button" onClick={() => onTry(displayText(o.full))} title="Score this line in Voice" className="ov-mono self-center border border-[var(--ov-line-strong)] px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-[var(--ov-dim)] hover:border-[var(--ov-cyan)] hover:text-[var(--ov-cyan)]">Test</button> : <span />}</li>; })}
     </MoreList>
     <p className={cn(LABEL, "shrink-0 text-[9px]")}>Tap a step to switch option · green = cited · amber = no citation</p>
   </Body>;
