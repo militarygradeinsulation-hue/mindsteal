@@ -34,3 +34,4 @@ dist-ssr
 # 21st.dev local authentication
 .config/21st/
 **/.config/21st/
+tests/report-ui/artifacts/
