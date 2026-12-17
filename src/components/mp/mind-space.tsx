@@ -1,0 +1,120 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { X, Orbit, ArrowUp, ArrowDown, RotateCcw, RotateCw } from "lucide-react";
+import type { Mindprint } from "@/lib/mindprint/types";
+import type { Model } from "@/lib/mindprint/model";
+import { withRecoveredEvidence } from "@/lib/mindprint/extract";
+import { buildLifeTrail, shorten } from "@/lib/mindprint/life-trail";
+import { chartDate, dateLabel } from "@/lib/mindprint/date-reconstruction";
+import type { TrailNote } from "@/lib/mindprint/trail-notes";
+import type { atrium } from "./mind-atrium";
+import "./mind-space.css";
+
+type Props={mp:Mindprint;model:Model;notes?:TrailNote[]};
+type RecordCard={title:string;body:string;label:string;source:string;url?:string;quote?:string;date?:string;why?:string};
+const titles=["Present","Origins","Thinking","Decisions","In practice","Possibilities"];
+const prompts=["What would justify a change of direction?","What would they test before committing resources?","Who would they want involved in this decision?"];
+function collection({mp,model,notes}:Props){
+  const trail=buildLifeTrail(mp,notes);
+  const rows=trail.map(m=>({
+    title:m.title,label:m.kind+" · "+dateLabel(m),date:chartDate(m),
+    body:[m.detail,m.context,m.reason,m.outcome].filter(Boolean).join("\n\n"),
+    source:m.source||m.origin,url:m.url,why:m.dateResolution?.reason,quote:m.dateResolution?.anchors?.[0]?.quote
+  }));
+  const evidence=withRecoveredEvidence(mp).evidence.map(e=>({
+    label:e.category,title:shorten(e.rawExcerpt,62),body:e.rawExcerpt,source:e.sourceName,url:e.sourceUrl
+  }));
+  const by=(categories:string[])=>evidence.filter(e=>categories.includes(e.label));
+  const traits=(items:Model["thinkingInsights"])=>items.flatMap(t=>t.evidence.map(e=>({
+    title:t.label,label:"Interpretation",body:t.explanation,quote:e.text,source:mp.sources.find(s=>s.url===e.sourceUrl)?.name||"Supporting passage",url:e.sourceUrl
+  })));
+  const thinking=[...traits(model.thinkingInsights),...by(["strategic thinking","learning","attention","change orientation"])];
+  const choices=[...traits(model.decisionInsights),...rows.filter(r=>r.label.startsWith("Decision")),...by(["decision","risk","buying signals"])];
+  const practice=by(["execution","leadership","communication","language","relationship style","trust"]);
+  const present:RecordCard[]=[...rows.filter((_,i)=>trail[i].dateResolution?.open),...by(["priorities"]),...evidence];
+  const unique=(items:RecordCard[])=>Array.from(new Map(items.map(r=>[r.body+"|"+(r.quote||""),r])).values());
+  const anchors=unique([...choices,...thinking,...practice,...present,...rows]).filter(r=>r.source);
+  const scenarios=anchors.map((r,i)=>({...r,label:"What if · Hypothetical",title:prompts[i%3],body:r.title,quote:r.quote||r.body,why:"Use this record to explore alternatives. No outcome has been predicted."}));
+  const rooms:RecordCard[][]=[unique(present),rows,thinking,choices,practice,scenarios];
+  let seed=23;
+  for(const ch of mp.id+rooms.map(r=>r.length).join("/"))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
+  const colors=["#ffc98e","#90ddff","#80ffe0","#ffac91","#c6afff","#ffe19e"];
+  const portals=rooms.map((r,i)=>({title:titles[i],count:r.length,preview:r[0]?.title||"Awaiting evidence",color:colors[(i+seed)%6]}));
+  return {rooms,seed,portals};
+}
+export function MindSpace(props:Props){
+  const [open,set]=useState(false);
+  return <Dialog.Root open={open} onOpenChange={set}>
+    <Dialog.Trigger className="mind-enter"><Orbit size={17}/>Mind Space</Dialog.Trigger>
+    <Dialog.Portal><Dialog.Overlay className="mind-veil"/><Dialog.Content className="mind-room" aria-describedby={undefined}>
+      {open&&<Visit {...props} key={props.mp.id}/>}
+    </Dialog.Content></Dialog.Portal>
+  </Dialog.Root>
+}
+function Visit({mp,model,notes}:Props){
+  const data=useMemo(()=>collection({mp,model,notes}),[mp,model,notes]);
+  const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<ReturnType<typeof atrium>|null>(null);
+  const [zone,setZone]=useState(-1),[index,setIndex]=useState(0),[query,search]=useState("");
+  const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [unavailable,failed]=useState(false),[branch,choose]=useState("");
+  function go(i:number){setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
+  useEffect(()=>{
+    let gone=false;
+    const el=canvas.current!;
+    el.focus();
+    import("./mind-atrium").then(({atrium})=>{
+      if(gone)return;
+      engine.current=atrium(el,data.portals,data.seed,i=>{play(false);go(i)});
+      engine.current.focus(zone);
+      engine.current.pause(paused);
+    }).catch(()=>{if(!gone)failed(true)});
+    return ()=>{gone=true;engine.current?.dispose();engine.current=null};
+  },[data]);
+  useEffect(()=>{engine.current?.pause(paused)},[paused]);
+  useEffect(()=>{
+    if(!tour)return;
+    const order=[1,0,2,3,4,5].filter(i=>data.rooms[i].length);
+    const next=order[order.indexOf(zone)+1];
+    const id=setTimeout(()=>{if(next===undefined||document.hidden)play(false);else go(next)},8500);
+    return ()=>clearTimeout(id);
+  },[tour,zone,data]);
+  const list=(data.rooms[zone]??[]).filter(r=>[r.title,r.body,r.label,r.source,r.quote].join(" ").toLowerCase().includes(query.toLowerCase()));
+  const item=list[index]||list[0];
+  const panel=useRef<HTMLElement>(null);
+  useEffect(()=>{panel.current?.scrollTo(0,0);choose("")},[zone,index,query]);
+  const move=(i:number)=>{play(false);setIndex(i)};
+  return <>
+    <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
+      <button onClick={()=>{pause(!paused)}}>{paused?"Motion on":"Pause motion"}</button>
+      <Dialog.Close aria-label="Leave Mind Space"><X size={18}/></Dialog.Close>
+    </header>
+    <div className="mind-world">
+      <canvas ref={canvas} tabIndex={0} aria-label="Walk with WASD or arrows. Drag to turn. Select a gallery or the brain."/>
+      {unavailable&&<p>3D unavailable. Select a gallery below to explore the records.</p>}
+      <div className="mind-pad">{([["arrowleft","Turn left",RotateCcw],["w","Walk forward",ArrowUp],["s","Walk back",ArrowDown],["arrowright","Turn right",RotateCw]] as const).map(([k,label,Icon])=><button key={k} aria-label={label} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);engine.current?.hold(k)}} onLostPointerCapture={()=>engine.current?.release()} onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")engine.current?.hold(k)}} onKeyUp={()=>engine.current?.release()} onBlur={()=>engine.current?.release()}><Icon size={17}/></button>)}</div>
+      {zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 WALK WITH WASD OR ARROWS</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
+    </div>
+    {zone>=0&&<aside ref={panel} style={{borderColor:data.portals[zone].color}} onPointerDown={()=>play(false)}>
+      <button className="mind-back" onClick={()=>{play(false);go(-1)}}>↩ Atrium</button>
+      <small>0{zone+1}　 /　 {titles[zone]}</small>
+      {tour&&<button onClick={()=>play(false)}>Stop tour</button>}
+      <input aria-label="Search gallery" placeholder="Find a topic, source or year" value={query} onChange={e=>{search(e.target.value);move(0)}}/>
+      {item?<article>
+        <div className="mind-step"><button disabled={!index} onClick={()=>move(index-1)}>← Previous</button><span>{index+1} / {list.length}</span><button disabled={index+1>=list.length} onClick={()=>move(index+1)}>Next →</button></div>
+        <small>{item.label}</small>
+        <h3>{item.title}</h3>
+        {item.body!==item.title&&<p>{item.body}</p>}
+        {item.quote&&<blockquote>{item.quote}</blockquote>}
+        {item.why&&<p>{item.why}</p>}
+        {item.url&&/^https?:\/\//i.test(item.url)?<a href={item.url} target="_blank" rel="noreferrer">{item.source} ↗</a>:<p>{item.source}</p>}
+        {zone===5&&<section><small>EXPLORE A POSSIBLE RESPONSE</small>
+          {["Test it first","Bring in the team","Challenge the idea"].map(b=><button key={b} aria-pressed={branch===b} onClick={()=>choose(b)}>{b}</button>)}
+          {branch&&<p>{branch==="Test it first"?"What small experiment could confirm or disprove this?":branch==="Bring in the team"?"Whose experience would change the decision?":"Which assumption in the passage might no longer hold?"}</p>}
+        </section>}
+        {list.length>1&&<section><small>EXPLORE THIS GALLERY</small>{list.map((row,i)=><button key={i} aria-pressed={i===index} onClick={()=>move(i)}>{row.date||row.label}　{shorten(row.title,54)}</button>)}</section>}
+      </article>:<p>{query?"No matching records.":"No supporting records in this gallery yet."}</p>}
+    </aside>}
+    <nav aria-label="Mind Space galleries">{data.portals.map((v,i)=><button key={v.title} aria-pressed={zone===i} onClick={()=>{play(false);go(i)}} style={{borderTopColor:v.color}}>{v.title} <b>{v.count}</b></button>)}</nav>
+    <footer>Illustrative model · Present shows saved evidence · Possibilities are questions, not forecasts</footer>
+  </>
+}
