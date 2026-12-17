@@ -13,7 +13,17 @@ const source:SourceDocument={id:"public-interview",name:"Taylor Example professi
 const report=websiteReport(buildBrainCodeReport({...sampleProfile,id:"website-fixture",createdAt:"2026-12-15",updatedAt:"2026-12-15",dossier:undefined,sources:[source],evidence:[]},true),"1234567890abcdef1234567890abcdef");
 const root=createRoot(document.getElementById("root")!);
 if(new URLSearchParams(window.location.search).has("room")){
-  root.render(<MindSpace mp={sampleProfile} model={buildModel(sampleProfile)}/>);
+  const lines=[
+    "I felt proud when our regional expansion team delivered the first project ahead of schedule.",
+    "I worry that regional expansion will stretch our delivery capacity too far.",
+    "I think customer feedback matters more than the regional expansion schedule.",
+    "We could pilot regional expansion with a smaller delivery team before committing."
+  ];
+  const docs=lines.map((text,i)=>({...sampleProfile.sources[1],id:"reflection-"+i,name:"Taylor Example interview "+(i+1),date:"2022-05-01",url:"https://example.org/reflection/"+i,text}));
+  const person={...sampleProfile,sources:[...sampleProfile.sources,...docs],evidence:[...sampleProfile.evidence,...docs.map((doc,i)=>({
+    ...sampleProfile.evidence[0],id:"reflection-record-"+i,sourceId:doc.id,sourceName:doc.name,rawExcerpt:doc.text,sourceUrl:doc.url,date:doc.date
+  }))]};
+  root.render(<MindSpace mp={person} model={buildModel(person)}/>);
 }else if(new URLSearchParams(window.location.search).has("full-report")){
   const routeTree=createRootRoute({component:()=> <main className="mx-auto max-w-[1500px] p-3 sm:p-6"><BrainConnectionPathPanel mp={sampleProfile} model={buildModel(sampleProfile)}/></main>});
   const router=createRouter({routeTree,history:createMemoryHistory({initialEntries:["/"]})});

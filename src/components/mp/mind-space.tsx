@@ -63,8 +63,9 @@ function Visit({mp,model,notes}:Props){
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
   const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
+  const [pin,pinTo]=useState<RecordCard>();
   const inner=zone===6;
-  function go(i:number){run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
+  function go(i:number){if(i!==6)pinTo(undefined);run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
   useEffect(()=>{
     let gone=false;
     const el=canvas.current!;
@@ -99,6 +100,7 @@ function Visit({mp,model,notes}:Props){
     const id=setTimeout(()=>{if(document.hidden)run(false);else setIndex((index+1)%list.length)},10000);
     return ()=>clearTimeout(id);
   },[stream,index,list.length]);
+  const read=inner&&item?.quote?data.rooms.slice(2,4).flat().find(r=>r.label==="Interpretation"&&r.quote?.trim()===item.quote?.trim()&&r.url===item.url):undefined;
   const related=item?data.rooms.slice(0,5).flatMap((rows,i)=>{
     if(i===zone||!item.source||item.source==="Private entry")return [];
     if(!item.url)return [];
@@ -140,6 +142,15 @@ function Visit({mp,model,notes}:Props){
         {item.quote&&<blockquote>{item.quote}</blockquote>}
         {item.why&&<p>{item.why}</p>}
         {item.url&&/^https?:\/\//i.test(item.url)?<a href={item.url} target="_blank" rel="noreferrer">{item.source} ↗</a>:<p>{item.source}</p>}
+        {read&&<section><small>Mindprint interpretation · {read.title}</small><p>{read.body}</p></section>}
+        {inner&&<section>
+          <button onClick={()=>{run(false);pinTo(pin?undefined:item)}}>{pin?"Release passage":"Pin this passage to compare"}</button>
+          {pin&&pin!==item&&<div className="mind-pair" style={{borderColor:pin.accent}}>
+            <small>{pin.label} / {pin.source}</small><p>{pin.quote}</p>
+            {pin.why&&<p>{pin.why}</p>}
+            <strong>{pin.signal==="Doubt"||item.signal==="Doubt"?"Does the other passage address this concern?":pin.signal==="Choice"&&item.signal==="Choice"?"Did the reason for acting change?":"Where do these perspectives agree or pull apart?"}</strong>
+          </div>}
+        </section>}
         {!!links.length&&<section><small>Possible connections · Shared words</small>
           {links.map(l=><button key={l.index} onClick={()=>{go(6);move(l.index)}}>{l.terms} → {shorten(l.q.text,75)}</button>)}
         </section>}

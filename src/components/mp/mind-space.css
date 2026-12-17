@@ -49,3 +49,4 @@
 .mind-room .mind-modes button{font-size:12px;padding:5px 8px}
 .mind-room .mind-modes+input{margin-top:8px}
 @media(max-width:650px){.mind-room header h2{font-size:14px;overflow-wrap:anywhere}.mind-room header button{white-space:nowrap}}
+.mind-pair{border-left:2px solid;padding:12px;background:#05111e;color:#c4def2;font-size:14px}
