@@ -39,9 +39,42 @@ export async function websiteGrantCurrent(state: WebsiteBrainState): Promise<boo
   const vault = asState(data?.state);
   return !!vault?.mindprints.some(p => p.id === profileId && !p.demo && p.updatedAt === profileUpdatedAt);
 }
+/** A published code keeps working while the profile exists. Later edits are
+ * not published until the owner approves them again; visitors see the
+ * snapshot that was approved. */
+export async function websiteGrantLive(state: WebsiteBrainState): Promise<boolean> {
+  if (!state.grant) return true;
+  const { owner, profileId } = state.grant;
+  const { data, error } = await supabaseAdmin.from("mindprint_vault").select("state").eq("id", owner).maybeSingle();
+  if (error) throw new Error("Profile unavailable.");
+  const vault = asState(data?.state);
+  return !!vault?.mindprints.some(p => p.id === profileId && !p.demo);
+}
 export async function resolveWebsiteBrain(key: string) {
   const stored = await loadWebsiteBrain(key);
   const report = approvedWebsiteReport(stored?.state ?? null);
-  if (!report || !stored || !(await websiteGrantCurrent(stored.state))) return null;
+  if (!report || !stored || !(await websiteGrantLive(stored.state))) return null;
   return report;
+}
+
+/** Legacy HIF1 codes already handed out resolve publicly once the owner
+ * publishes that profile. The alias only points at the published record. */
+const aliasPrefix = "website-brain-alias:";
+const validLegacy = (key: string) => /^[a-f0-9]{16}$/.test(key);
+export async function saveBrainAlias(legacyKey: string, websiteKey: string) {
+  if (!validLegacy(legacyKey) || !validKey(websiteKey)) return;
+  const { error } = await supabaseAdmin.from("mindprint_vault").upsert({
+    id: aliasPrefix + legacyKey,
+    state: { schema: "mindprint.website-brain-alias/v1", key: websiteKey } as never,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error("Unable to link the earlier Brain Code.");
+}
+export async function resolveLegacyBrain(legacyKey: string) {
+  if (!validLegacy(legacyKey)) return null;
+  const { data, error } = await supabaseAdmin.from("mindprint_vault").select("state").eq("id", aliasPrefix + legacyKey).maybeSingle();
+  if (error || !data) return null;
+  const row = data.state as { schema?: unknown; key?: unknown } | null;
+  if (row?.schema !== "mindprint.website-brain-alias/v1" || typeof row.key !== "string" || !validKey(row.key)) return null;
+  return resolveWebsiteBrain(row.key);
 }

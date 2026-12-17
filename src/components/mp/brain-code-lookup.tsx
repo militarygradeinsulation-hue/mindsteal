@@ -53,14 +53,14 @@ export function BrainCodeSearch({onResolved}:{onResolved:(report:BrainCodeReport
         <label htmlFor="brain-code-input" className="block text-sm font-semibold">Brain Code</label>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row"><input id="brain-code-input" type="text" autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={440} value={code} onChange={e=>{setCode(e.target.value);setLocked(false);setAccessCode("");setError("")}} disabled={busy} placeholder="HIF2[EV+PR+RC+SA]:…" required className="min-w-0 flex-1 rounded-lg border border-white/25 bg-[#080e17] px-4 py-3 font-mono text-base text-white placeholder:text-white/45"/><button className={action} type="submit" disabled={busy||!code.trim()}><Search size={17}/>{busy?"Resolving…":"Reveal intelligence"}<ArrowRight size={15}/></button></div>
       </form>
-      <p className="mt-3 text-xs leading-relaxed text-white/65"><ShieldCheck size={14} className="mr-1 inline"/>Enter any complete Brain Code. Shared reports open directly. Older private codes open after you confirm workspace access.</p>
+      <p className="mt-3 text-xs leading-relaxed text-white/65"><ShieldCheck size={14} className="mr-1 inline"/>Enter any complete Brain Code. Published codes open for anyone, with no sign-in.</p>
       {locked&&<form onSubmit={unlockAndReveal} className="mt-4 space-y-3 rounded-xl border border-[#b98562]/50 bg-[#0b111a] p-4" aria-label="Open existing Brain Code">
-        <h3 className="flex items-center gap-2 text-base font-semibold"><KeyRound size={18} className="text-[#e0ad85]"/>Open your existing report</h3>
-        <p className="text-sm leading-relaxed text-white/80">This report belongs to a private workspace. Enter your existing workspace access code once. Mindprint will open the original report automatically, including the 3D brain. You do not need to enter the Brain Code again or register a new profile.</p>
+        <h3 className="flex items-center gap-2 text-base font-semibold"><KeyRound size={18} className="text-[#e0ad85]"/>This code is not public yet</h3>
+        <p className="text-sm leading-relaxed text-white/80">The owner has not turned on public access for this profile. Ask them to open the profile and select Enable Brain Code. After that, this same code opens for anyone. If you own the workspace, enter your access code below to open it now.</p>
         <label htmlFor="brain-workspace-access" className="block text-sm font-semibold">Workspace access code</label>
         <input id="brain-workspace-access" type="password" autoComplete="off" maxLength={32} value={accessCode} onChange={e=>setAccessCode(e.target.value)} disabled={busy} required className="w-full rounded-lg border border-white/25 bg-[#080e17] px-4 py-3 text-base text-white"/>
         <button type="submit" className={action+" w-full"} disabled={busy||!accessCode.trim()}>{busy?"Opening report…":"Unlock and reveal report"}<ArrowRight size={15}/></button>
-        <p className="text-xs text-white/65">To give another person access without signing in, use the shared Brain Code from your saved profile.</p>
+        <p className="text-xs text-white/65">Owners: Enable Brain Code on the profile once, and every code you sent for it works publicly.</p>
       </form>}
       {error&&<p role="alert" className="mt-3 rounded-lg border border-[#b98562]/40 bg-[#291f1b] p-3 text-sm text-white/90">{error}</p>}
     </div>
