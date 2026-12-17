@@ -105,4 +105,37 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
         assert not errors,errors
         page.close()
+    for width,height in [(1440,900),(390,844)]:
+        page=browser.new_page(viewport={"width":width,"height":height},has_touch=width<500)
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.goto("http://127.0.0.1:4174/brain-code-report.html?room",wait_until="networkidle")
+        page.get_by_role("button",name="Mind Space",exact=True).click()
+        room=page.get_by_role("dialog",name="Taylor Example")
+        scene=room.locator("canvas")
+        expect(scene).to_be_visible()
+        page.wait_for_function("""()=>{const c=document.querySelector('.mind-world canvas');return c&&c.width>300&&c.onpointerdown&&c.getContext('2d').getImageData(1,1,1,1).data[3]>0}""")
+        page.screenshot(path=str(out/f"mind-space-{width}.png"))
+        room.get_by_role("button",name="Pause motion").click()
+        scene.focus()
+        before=scene.evaluate("c=>c.toDataURL()")
+        page.keyboard.down("a")
+        page.wait_for_timeout(420)
+        page.keyboard.up("a")
+        assert scene.evaluate("c=>c.toDataURL()")!=before
+        room.locator("nav button").filter(has_text="Origins").click()
+        expect(room.locator("aside")).to_contain_text("Operations Director")
+        room.get_by_label("Search gallery").fill("Operations Director")
+        expect(room.locator("article h3")).to_contain_text("Operations Director")
+        page.wait_for_timeout(1400)
+        page.screenshot(path=str(out/f"mind-origins-{width}.png"))
+        room.locator("nav button").filter(has_text="Possibilities").click()
+        room.get_by_role("button",name="Test it first",exact=True).click()
+        expect(room.locator("article")).to_contain_text("small experiment")
+        assert room.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        room.get_by_role("button",name="Leave Mind Space").click()
+        expect(room).to_have_count(0)
+        assert not errors,errors
+        page.close()
     browser.close()
+

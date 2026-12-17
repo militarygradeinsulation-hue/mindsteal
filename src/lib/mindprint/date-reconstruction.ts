@@ -13,8 +13,11 @@ const action=/\b(?:joined|founded|started|launched|decided|chose|changed|built|l
 const unsafe=/\b(?:will|would|could|might|may|never|not|plans? to|expected|projected|target|goal|before|after|until|by|since|if|next)\b/i;
 const personal=/\b(?:health|diagnosis|medical|disability|religion|political|sexual|family(?![\s-](?:business|owned|run|company|firm|office))|children|spouse|married|birth|address|phone|email|password|salary|bereavement)\b/i;
 const key=(text:string)=>normalizedText(text).replace(/[^\p{L}\p{N}]+/gu," ").trim();
-const eventKey=(text:string)=>key(text.replace(/^(?:in|during)\s+(?:19|20)\d{2}[,\s]+/i,"").replace(/(?:,?\s+(?:in|during)\s+(?:19|20)\d{2})[.!?]?\s*$/i,"").replace(/[.!?]$/,""));
+// Normalize the date phrase only for literal comparison. Preserve the full quote.
+const normalizeMilestone=(text:string)=>text.replace(/\b(in|during|on)\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(?:(?:[12]?\d|3[01])(?:st|nd|rd|th)?,?\s+)?((?:19|20)\d{2})\b/gi,"in $2");
+const eventKey=(text:string)=>key(normalizeMilestone(text).replace(/^(?:in|during)\s+(?:19|20)\d{2}[,\s]+/i,"").replace(/(?:,?\s+(?:in|during)\s+(?:19|20)\d{2})[.!?]?\s*$/i,"").replace(/[.!?]$/,""));
 function eventYear(clause:string):string|undefined{
+  clause=normalizeMilestone(clause);
   const years=[...clause.matchAll(/\b(?:19|20)\d{2}\b/g)].map(m=>m[0]);
   if(years.length!==1||Number(years[0])>new Date().getFullYear()||unsafe.test(clause)||!action.test(clause))return;
   const leading=/^(?:in|during)\s+(?:19|20)\d{2}[,\s]+/i.test(clause);
@@ -115,3 +118,4 @@ export function dateLabel(m:Moment):string{
   if(!d?.year)return d?.recordedOn?"Recorded "+dayLabel(d.recordedOn)+" (event date unconfirmed)":"Date not established";
   return d.kind==="said-on"?(m.id.startsWith("appearance_")?"Published ":"Said ")+dayLabel(d.saidOn!):spanLabel(d)+" ("+methodLabel[d.kind]+")";
 }
+

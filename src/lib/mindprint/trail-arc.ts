@@ -72,8 +72,8 @@ export function buildArc(rows: readonly Moment[], now = new Date(), steps = 240)
     keys.push({ id: m.id, kind: m.kind, title: m.title, t, edge: "event", label: dateLabel(m), method, moment: m });
   }
   const all = [...spans.flatMap((s) => [s.start, s.end]), ...points.map((p) => p.t)];
-  const min = all.length ? Math.floor(Math.min(...all)) : now.getFullYear() - 1;
-  const max = all.length ? Math.max(Math.max(...all), today) : today;
+  const min = all.length ? Math.floor(Math.min(...all)) : 0;
+  const max = all.length ? Math.max(Math.max(...all), min + 1) : 0;
   const times = Array.from({ length: steps + 1 }, (_, i) => min + ((max - min) * i) / steps);
   const ease = .3; // years for a role to ramp in or out, so the line flows instead of stepping
   const lanes = ARC_LANES.map((kind) => ({

@@ -1,3 +1,4 @@
+import { MindSpace } from "@/components/mp/mind-space";
 import { LifeTrail } from "@/components/mp/life-trail";
 import { StyleCard } from "@/components/mp/style-card";
 import { InteractionLedger } from "@/components/mp/interaction-ledger";
@@ -310,6 +311,7 @@ function Profile() {
               <span>{mp.goal} · {mp.depth}</span>
             </div>
             <div className="ms-profile-primary-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <MindSpace key={"space-"+mp.id} mp={mp} model={m} notes={trailNotes}/>
               <LifeTrail key={"trail-"+mp.id} mp={mp} notes={trailNotes} request={trailRequest+(view==="trail"?1:0)}
                 onAsk={prompt=>executeIntentAction("chat",prompt)}
                 onSave={note=>setState(s=>({...s,trailNotes:mergeTrailNotes(s.trailNotes,[note])}))}/>
@@ -717,3 +719,4 @@ function Lenses({ mp }: { mp: Mindprint }) {
     </div>
   );
 }
+

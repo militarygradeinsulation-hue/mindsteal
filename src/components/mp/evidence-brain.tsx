@@ -167,7 +167,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
       {screen.map(q=>{
         const active=q.n.id===selectedId,hot=active||linked.has(q.n.id);
         const choose=(e:React.MouseEvent)=>{if(!e.detail||!moved.current){stop();onSelect(q.n.id)}};
-        return <button key={q.n.id} type="button" className="mp-eb-node mp-eb-numbered" aria-label={"Inspect "+q.n.title} aria-pressed={active} title={q.n.title} onClick={choose} style={{left:q.x,top:q.y,zIndex:active?12:hot?9:5,"--tone":q.n.color} as CSSProperties}>{recordNumbers.get(q.n.id)}</button>
+        return <button key={q.n.id} type="button" className="mp-eb-node mp-eb-numbered" aria-label={"Inspect "+q.n.title} aria-pressed={active} title={q.n.title} onClick={choose} style={{left:q.x,top:q.y,zIndex:active?12:hot?9:5,"--tone":q.n.color} as CSSProperties}>{recordNumbers.get(q.n.id)}{trail&&(active||q.y>120&&!screen.some(other=>other!==q&&(other.n.id===selectedId||other.y<q.y)&&Math.abs(other.x-q.x)<130&&Math.abs(other.y-q.y)<78))&&<span className="lt-node-caption" style={{left:Math.max(68-q.x,Math.min(0,w-q.x-68))+18}}>{q.n.title}<small>{q.n.category}</small></span>}</button>
       })}
       <div className="mp-eb-hud"><b>{mode==="Sources"||density?"EVIDENCE DENSITY":"SOURCE-BACKED BRAIN"}</b><small>{screen.length} / {nodes.length} record markers · {paths.length} displayed paths</small><small>{selectedZone?selectedZone.category+" · "+linked.size+" connected records":"Select a numbered marker or use the record directory"}</small><small>Illustrative information zones · not measured brain activity</small></div>
       <div className="mp-eb-hint">{pan?"Drag to pan":"Drag to orbit · Shift + drag to pan"} · Wheel / pinch to zoom</div>

@@ -67,6 +67,12 @@ function TerrainTrail({rows,selected,pin,terrain,undated,lens,stop,branches,onBr
   },[page,selected?.id,lens,undated,branches,onBranch,onSelect,rehearsal]);
   const positions=useMemo(()=>gates.map(g=>({...projectEvidencePoint(g.point,pose,w,h),g})),[gates,pose,w,h]);
   const visibleGates=useMemo(()=>separatedMarkers(positions,{width:w,height:h,top:62,bottom:34,side:22,distance:44,limit:w<480?8:16},q=>q.g.active?0:q.g.branch?1:2),[positions,w,h]);
+  const labelled=new Set<string>();
+  const boxes:{x:number;y:number}[]=[];
+  for(const q of [...visibleGates].sort((a,b)=>Number(b.g.active)-Number(a.g.active))){
+    if(!q.g.active&&(q.y<112||boxes.some(b=>Math.abs(b.x-q.x)<132&&Math.abs(b.y-q.y)<78)))continue;
+    boxes.push(q);labelled.add(q.g.id);
+  }
   const visibleIds=useMemo(()=>new Set(visibleGates.map(q=>q.g.id)),[visibleGates]);
   const number=useMemo(()=>new Map(gates.map((g,i)=>[g.id,i+1])),[gates]);
   useEffect(()=>{
@@ -112,7 +118,7 @@ function TerrainTrail({rows,selected,pin,terrain,undated,lens,stop,branches,onBr
       onKeyDown={e=>{if(e.target!==e.currentTarget)return;const arrows:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},a=arrows[e.key];if(a){e.preventDefault();stop();setPose(c=>pan||e.shiftKey?{...c,x:c.x+a[0]*32,y:c.y+a[1]*32}:{...c,yaw:c.yaw+a[0]*.2,pitch:clamp(c.pitch+a[1]*.15,-1.1,1.1)})}else if(e.key==="+"||e.key==="="){e.preventDefault();zoom(1.18)}else if(e.key==="-"){e.preventDefault();zoom(.85)}else if(e.key==="Home"){e.preventDefault();stop();setPose(INITIAL_BRAIN_POSE)}}}>
       <canvas ref={canvas} aria-hidden="true"/>
       <div className="lt-hud">{rehearsal?"REHEARSAL COCKPIT / SELECT A CUE":"CHRONOLOGICAL TERRAIN / "+(start+1)+"–"+(start+page.length)+" of "+rows.length}<br/><small>{rehearsal?"Interview preparation, not a prediction of reaction":"Event spacing is illustrative; links are source-labelled"}</small></div>
-      {visibleGates.map(({g,x,y,depth})=><button type="button" key={g.id} className="lt-terrain-gate lt-numbered-gate" style={{left:x,top:y,zIndex:g.active?12:Math.round(depth)+6,"--tone":g.color} as CSSProperties} aria-label={rehearsal?g.sub+": "+g.title:"Inspect "+g.title} title={g.title+" · "+g.sub} aria-pressed={g.active} onClick={e=>{if(!e.detail||!moved.current)chooseGate(g)}}>{number.get(g.id)}</button>)}
+      {visibleGates.map(({g,x,y,depth})=><button type="button" key={g.id} className="lt-terrain-gate lt-numbered-gate" style={{left:x,top:y,zIndex:g.active?12:Math.round(depth)+6,"--tone":g.color} as CSSProperties} aria-label={rehearsal?g.sub+": "+g.title:"Inspect "+g.title} title={g.title+" · "+g.sub} aria-pressed={g.active} onClick={e=>{if(!e.detail||!moved.current)chooseGate(g)}}>{number.get(g.id)}{labelled.has(g.id)&&<span className="lt-node-caption" style={{left:Math.max(68-x,Math.min(0,w-x-68))+18}}>{g.title}<small>{g.sub}</small></span>}</button>)}
       <div className="lt-instruct">{pan?"Drag to pan":"Drag to orbit · Shift + drag to pan"} · Wheel / pinch to zoom</div>
     </div>
     {!rehearsal&&<details className="lt-terrain-directory"><summary>Event markers ({visibleGates.length} on terrain / {gates.length} in this view)</summary><div>{gates.map(g=><button key={g.id} type="button" aria-pressed={g.active} onClick={()=>chooseGate(g)}><b>{number.get(g.id)}</b><span>{g.title}<small>{g.sub}{visibleIds.has(g.id)?" · On terrain":""}</small></span></button>)}</div></details>}

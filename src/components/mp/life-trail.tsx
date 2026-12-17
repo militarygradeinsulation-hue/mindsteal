@@ -164,8 +164,7 @@ function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate
   };
   const reveal = (m: Moment) => {
     stop();
-    setKind(null);
-    search("");
+    if(!filtered.some(r=>r.id===m.id)){setKind(null);search("")}
     setDateView(!!chartDate(m));
     choose(m.id);
   };
@@ -218,14 +217,17 @@ function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate
     setManual("");
     copy("");
   }, [selected?.id, pinId]);
-  const focusDetail = () => {
+  const [expanded,expand]=useState(false);
+  const focusDetail = () => {stop();expand(true)};
+  useEffect(()=>{
+    if(!expanded)return;
     const panel = insight.current;
     if (!panel) return;
     // The inspector is an independent scroll region on desktop. Scrolling the
     // outer dialog does not reveal the selected event inside that region.
     panel.scrollTo({ top: 0, behavior: "smooth" });
     panel.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
-  };
+  },[expanded,selected?.id]);
   const group = useMemo(() => {
     const bands = new Map<string, number[]>();
     rows.forEach((m, i) => {
@@ -409,7 +411,7 @@ function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate
                   );
                 })}
               </div>
-              {mode==="Timeline"?<TrailTimeline rows={filtered} selected={selected} branches={branches} onSelect={reveal}/>:mode==="Arc"?<TrailArc rows={filtered} selected={selected} onSelect={reveal} onDate={m=>{stop();edit(m)}} onAdd={()=>{stop();edit(null)}}/>:<TrailScene
+              {mode==="Timeline"?<TrailTimeline rows={filtered} selected={selected} branches={branches} onSelect={reveal}/>:mode==="Arc"?<TrailArc onInspect={focusDetail} rows={filtered} selected={selected} onSelect={reveal} onDate={m=>{stop();edit(m)}} onAdd={()=>{stop();edit(null)}}/>:<TrailScene
                 lens={lens}
                 rows={rows}
                 selected={selected}
@@ -570,7 +572,8 @@ function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate
             </div>
           )}
         </main>
-        <aside ref={insight} className="lt-inspect" aria-label="Event details">
+        <aside ref={insight} className={"lt-inspect"+(expanded?" lt-expanded-event":"")} aria-label="Event details" onKeyDown={e=>{if(expanded&&e.key==="Escape"){e.stopPropagation();expand(false)}}}>
+          {expanded&&<button className="lt-return" onClick={()=>expand(false)}>Close full event ×</button>}
           {status && <p role="status">{status}</p>}
           {selected && (
             <div key={selected.id} style={color(selected.kind)}>
@@ -814,7 +817,7 @@ function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate
                   <button
                     onClick={() => {
                       stop();
-                      setMode("Rehearse");
+                      expand(false);setMode("Rehearse");
                     }}
                   >
                     Rehearse <ArrowRight size={14} />
