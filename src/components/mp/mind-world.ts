@@ -17,6 +17,13 @@
  * - Memory stations: entering an event shows its context, the decision and what
  *   followed as orbiting satellites, and its open questions as dashed, hollow
  *   "possible" orbs that are labelled as questions, not forecasts.
+ * - The 4D Life Trail's terrain: the ground is a valley carved by the Life Road
+ *   (same cockpit relief as the trail), with a gate frame at every station.
+ * - The Omni View brain: its synapses (godseye-brain.ts) sit inside the brain in
+ *   the zone their own words name, wired to each other and to the Life Road
+ *   station that shares their source or year.
+ * - 4D movement: time(year) flies along the road to that year and dims every
+ *   station and synapse that comes after it; time(null) shows all time.
  * - Emotional context: a record glows in a cue colour only when its own words
  *   carry that cue (accent from inner-world.ts); everything else stays neutral.
  */
@@ -26,6 +33,11 @@ import { generateAnatomicalBrainNetwork } from "@/lib/mindprint/brain-network/br
 export type Portal = { title: string; preview: string; count: number; color: string };
 export type WorldRecord = { title: string; label: string; date?: string; accent?: string; signal?: string; url?: string; source?: string; context?: string; decision?: string; outcome?: string; question?: string };
 export type LifeStop = { title: string; date?: string; year?: number; accent?: string; url?: string; source?: string };
+/** An Omni View synapse: zone-space point (x frontal +, y up, z hemisphere). */
+export type Synapse = { id: string; p: [number, number, number]; color: string; title: string; year?: number; url?: string };
+export type WorldExtras = { synapses?: Synapse[]; links?: [string, string, string][] };
+/** Gallery index of the Omni View synapses room. */
+export const SYNAPSE_ROOM = 7;
 
 const TAU = Math.PI * 2;
 /** Brain-local anchor for each gallery (frontal is -x, up is +y). */
@@ -76,7 +88,7 @@ function dotTexture(): THREE.Texture {
 
 type Path = { line: THREE.Line; dots: THREE.Points; curve: THREE.CatmullRomCurve3; born: number; grow: number; keep: boolean; n: number };
 
-export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: number, select: (i: number, record?: number) => void, life: LifeStop[] = []) {
+export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: number, select: (i: number, record?: number) => void, life: LifeStop[] = [], extras: WorldExtras = {}) {
   if (!webglAvailable()) throw new Error("webgl");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
   canvas.dataset.engine = "webgl"; canvas.dataset.surface = "cortex";
@@ -93,8 +105,6 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   // ---------- environment ----------
   scene.add(new THREE.AmbientLight("#6d8fb0", 0.6));
   const key = new THREE.PointLight("#9fe8ff", 40, 30); key.position.set(0, 7, 4); scene.add(key);
-  const floor = new THREE.PolarGridHelper(ROAD_R1 + 2, 24, 14, 96, "#12324a", "#0b1f2f");
-  floor.position.y = -1.6; scene.add(floor);
   {
     let r = seed || 7; const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
     const n = 1400, pos = new Float32Array(n * 3);
@@ -142,9 +152,12 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const dated = life.map((s, i) => ({ s, i })).filter(x => x.s.year !== undefined).sort((a, b) => (a.s.year! - b.s.year!));
   const undated = life.map((s, i) => ({ s, i })).filter(x => x.s.year === undefined);
   const stationPos = new Map<number, THREE.Vector3>();
+  /** Fades with time travel: [object, year, full opacity]. */
+  const timed: [THREE.Object3D & { material: THREE.Material }, number, number][] = [];
+  const at = (t: number) => { const a = -Math.PI / 2 + t * TAU * 1.15; const r = ROAD_R0 + t * (ROAD_R1 - ROAD_R0); return new THREE.Vector3(Math.cos(a) * r, -1.2 + t * 1.4, Math.sin(a) * r); };
+  const y0 = dated.length ? dated[0].s.year! : 0, y1 = dated.length ? Math.max(y0 + 1, dated[dated.length - 1].s.year!) : 1;
+  const yearT = (y: number) => THREE.MathUtils.clamp((y - y0) / (y1 - y0), 0, 1);
   if (dated.length) {
-    const y0 = dated[0].s.year!, y1 = Math.max(y0 + 1, dated[dated.length - 1].s.year!);
-    const at = (t: number) => { const a = -Math.PI / 2 + t * TAU * 1.15; const r = ROAD_R0 + t * (ROAD_R1 - ROAD_R0); return new THREE.Vector3(Math.cos(a) * r, -1.2 + t * 1.4, Math.sin(a) * r); };
     const road = new THREE.CatmullRomCurve3(Array.from({ length: 64 }, (_, k) => at(k / 63)));
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(road, 400, 0.05, 6, false), new THREE.MeshBasicMaterial({ color: "#ffc98e", transparent: true, opacity: 0.55 })));
     const yearsShown = new Set<number>();
@@ -152,10 +165,14 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       const t = (s.year! - y0) / (y1 - y0) + (k % 3) * 0.004;
       const p = at(Math.min(1, t)); p.y += 0.25 + (k % 2) * 0.35; stationPos.set(i, p);
       const col = new THREE.Color(s.accent ?? "#ffe19e");
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: col }));
-      orb.position.copy(p); orb.userData = { pick: 1, record: i, station: true }; scene.add(orb); pickables.push(orb);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true }));
+      orb.position.copy(p); orb.userData = { pick: 1, record: i, station: true }; scene.add(orb); pickables.push(orb); timed.push([orb, s.year!, 1]);
+      // Trail gate: the 4D Life Trail's square frame around each station.
+      const gate = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector3(x * 0.34, y * 0.34, 0))),
+        new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.85 }));
+      gate.position.copy(p); gate.lookAt(0, p.y, 0); scene.add(gate); timed.push([gate, s.year!, 0.85]);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: col, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
-      halo.position.copy(p); halo.scale.setScalar(0.9); scene.add(halo);
+      halo.position.copy(p); halo.scale.setScalar(0.9); scene.add(halo); timed.push([halo, s.year!, 0.45]);
       const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, -1.55, p.z)]), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.25 }));
       scene.add(pole);
       const l = label(s.title, { size: 22, max: 30, sub: s.date || String(s.year) }); l.position.copy(p).add(new THREE.Vector3(0, 0.55, 0)); scene.add(l); fadeNear.push(l);
@@ -165,6 +182,96 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       }
     });
     const start = label("Life Road · " + y0 + " → " + y1, { color: "#ffc98e", size: 26 }); start.position.copy(at(0)).add(new THREE.Vector3(0, 1.3, 0)); scene.add(start);
+  }
+
+  // ---------- trail terrain ----------
+  // The 4D Life Trail's cockpit relief, carved into a valley along the Life Road.
+  {
+    const R = ROAD_R1 + 6, seg = 96, samples = dated.length ? Array.from({ length: 160 }, (_, k) => at(k / 159)) : [];
+    const geo = new THREE.PlaneGeometry(R * 2, R * 2, seg, seg); geo.rotateX(-Math.PI / 2);
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+    for (let v = 0; v < pos.count; v++) {
+      const x = pos.getX(v), z = pos.getZ(v), r = Math.hypot(x, z);
+      let d = Math.abs(r - (ROAD_R0 + ROAD_R1) / 2), floorY = -1.6;
+      for (const q of samples) { const dd = Math.hypot(x - q.x, z - q.z); if (dd < d) { d = dd; floorY = q.y - 0.45; } }
+      const rise = 1 - Math.exp(-d * d / 14);
+      const relief = 0.25 * Math.sin(0.33 * x) * Math.cos(0.19 * z) + 0.15 * Math.sin(0.8 * x + 0.37 * z);
+      const h = floorY + rise * (3.4 + relief * 2);
+      const w = THREE.MathUtils.smoothstep(r, ARCH_R + 1, ARCH_R + 4);
+      pos.setY(v, THREE.MathUtils.lerp(-1.6, h, w) * (r > R ? 0 : 1));
+    }
+    geo.computeVertexNormals();
+    const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#36dcff", wireframe: true, transparent: true, opacity: 0.13, depthWrite: false }));
+    scene.add(ground);
+    const plaza = new THREE.PolarGridHelper(ARCH_R + 2, 24, 6, 72, "#12324a", "#0b1f2f"); plaza.position.y = -1.6; scene.add(plaza);
+  }
+
+  // ---------- Omni View synapses ----------
+  const synapseGroup = new THREE.Group(); brain.add(synapseGroup);
+  const synapses = extras.synapses ?? [];
+  const synMesh: THREE.Mesh[] = [];
+  const synLocal = (p: [number, number, number]) => new THREE.Vector3(-p[0] * 1.85, p[1] * 1.55 + 0.05, p[2] * 1.6);
+  synapses.forEach((n, k) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), new THREE.MeshBasicMaterial({ color: n.color, transparent: true }));
+    m.position.copy(synLocal(n.p)); synapseGroup.add(m); synMesh.push(m);
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.copy(m.position); hit.userData = { pick: SYNAPSE_ROOM, record: k, synapse: true }; synapseGroup.add(hit); pickables.push(hit);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: n.color, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.position.copy(m.position); glow.scale.setScalar(0.32); synapseGroup.add(glow);
+    if (n.year !== undefined) { timed.push([m, n.year, 1]); timed.push([glow, n.year, 0.55]); }
+  });
+  {
+    const index = new Map(synapses.map((n, k) => [n.id, k]));
+    const pts: THREE.Vector3[] = [];
+    for (const [a, b] of extras.links ?? []) { const i = index.get(a), j = index.get(b); if (i !== undefined && j !== undefined) pts.push(synMesh[i].position, synMesh[j].position); }
+    if (pts.length) synapseGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: "#7fe9ff", transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+  }
+  // Threads from each synapse to the Life Road station with the same source, else the same year.
+  const threads: [number, THREE.Vector3, number][] = [];
+  synapses.forEach((n, k) => {
+    let j = n.url ? life.findIndex((s, q) => stationPos.has(q) && s.url === n.url) : -1;
+    if (j < 0 && n.year !== undefined) j = life.findIndex((s, q) => stationPos.has(q) && s.year === n.year);
+    if (j >= 0) threads.push([k, stationPos.get(j)!, n.year ?? life[j].year ?? y1]);
+  });
+  const threadGeo = new THREE.BufferGeometry(); threadGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(threads.length * 6), 3));
+  const threadMat = new THREE.LineBasicMaterial({ color: "#ffc98e", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+  const threadLines = new THREE.LineSegments(threadGeo, threadMat); threadLines.frustumCulled = false; scene.add(threadLines);
+  const wp0 = new THREE.Vector3();
+  function updateThreads() {
+    const arr = threadGeo.getAttribute("position") as THREE.BufferAttribute;
+    threads.forEach(([k, sp, yr], q) => {
+      synMesh[k].getWorldPosition(wp0);
+      const far = timeYear !== null && yr > timeYear;
+      arr.setXYZ(q * 2, wp0.x, wp0.y, wp0.z);
+      arr.setXYZ(q * 2 + 1, far ? wp0.x : sp.x, far ? wp0.y : sp.y, far ? wp0.z : sp.z);
+    });
+    arr.needsUpdate = true;
+  }
+
+  // ---------- 4D: time travel ----------
+  let timeYear: number | null = null;
+  const now = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: "#ffffff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  now.scale.setScalar(1.6); scene.add(now);
+  const nowLabel = label("Now", { color: "#ffe19e", size: 26 }); nowLabel.visible = false; scene.add(nowLabel);
+  const span = (() => {
+    const ys = [...dated.map(x => x.s.year!), ...synapses.map(n => n.year).filter((y): y is number => y !== undefined)];
+    return ys.length ? { min: Math.min(...ys), max: Math.max(...ys) } : null;
+  })();
+  function time(year: number | null) {
+    timeYear = year;
+    for (const [o, y, full] of timed) { o.material.opacity = year === null || y <= year ? full : full * 0.12; o.material.transparent = true; }
+    if (year === null || !dated.length) { now.material.opacity = 0; nowLabel.visible = false; }
+    else {
+      const p = at(yearT(year)).add(new THREE.Vector3(0, 0.45, 0));
+      now.position.copy(p); now.material.opacity = 0.9;
+      nowLabel.position.copy(p).add(new THREE.Vector3(0, 1.1, 0)); nowLabel.visible = true;
+      (nowLabel.material.map as THREE.CanvasTexture).dispose();
+      const fresh = label(String(year), { color: "#ffe19e", size: 30 });
+      nowLabel.material.map = fresh.material.map; nowLabel.scale.copy(fresh.scale); fresh.material.dispose();
+      goal = view(p, 4.4);
+      if (reduced && goal) { cam.pos.copy(goal.pos); cam.yaw = goal.yaw; cam.pitch = goal.pitch; goal = null; }
+    }
+    dirty = true;
   }
   if (undated.length) {
     const cx = new THREE.Vector3(-ROAD_R0 - 4, 2.5, ROAD_R0 + 2);
@@ -209,10 +316,15 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   function show(i: number, list: WorldRecord[], index: number) {
     gallery = i; clear(cards); clear(sats); dropLive();
     regionGlow.forEach((s, k) => { s.material.opacity = k === i ? 0.9 : 0; });
+    if (i !== SYNAPSE_ROOM) synMesh.forEach(m => m.scale.setScalar(1));
     if (i < 0) { dirty = true; return; }
     const rec = list[index];
     let focusPos: THREE.Vector3;
-    if (i === 1 && rec) {
+    if (i === SYNAPSE_ROOM && rec) {
+      const k = synapses.findIndex(n => n.title === rec.title);
+      synMesh.forEach((m, q) => m.scale.setScalar(q === k ? 2.4 : 1));
+      focusPos = k >= 0 ? synMesh[k].getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, BRAIN_Y, 0);
+    } else if (i === 1 && rec) {
       // Origins: records live on the Life Road. Find the station by title.
       const k = life.findIndex(s => s.title === rec.title && (s.date ?? "") === (rec.date ?? s.date ?? ""));
       focusPos = (k >= 0 && stationPos.get(k)) || archPos(1).setY(0.5);
@@ -263,6 +375,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
         (sats.children[sats.children.length - 1] as THREE.Line).computeLineDistances?.();
       });
       if (i === 1 || i === 6) goal = view(focusPos, i === 6 ? 3.4 : 4.6);
+      if (i === SYNAPSE_ROOM) goal = lookFrom(focusPos.clone().add(new THREE.Vector3(-2.2, 0.5, 2.6)), focusPos);
     }
     dirty = true;
   }
@@ -285,6 +398,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   function focus(i: number) {
     keys.clear();
     if (i < 0) goal = { pos: new THREE.Vector3(0, 1.4, 11), yaw: 0, pitch: -0.05 };
+    else if (i === SYNAPSE_ROOM) goal = lookFrom(new THREE.Vector3(-3.6, BRAIN_Y + 0.8, 3.6), new THREE.Vector3(0, BRAIN_Y, 0));
     else if (i === 6) goal = lookFrom(new THREE.Vector3(0, BRAIN_Y + 0.7, -6.2), new THREE.Vector3(0, BRAIN_Y, 0));
     else goal = lookFrom(archPos(i).setLength(9.8).setY(1.5), archPos(i).setLength(5.4).setY(0.7));
     if (reduced && goal) { cam.pos.copy(goal.pos); cam.yaw = goal.yaw; cam.pitch = goal.pitch; goal = null; }
@@ -331,6 +445,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     goal = null;
     cam.pos.addScaledVector(fwdVec(), forward).addScaledVector(rightVec(), strafe);
     cam.pos.y = THREE.MathUtils.clamp(cam.pos.y + rise, -1, 9);
+    const r = Math.hypot(cam.pos.x, cam.pos.z); if (r > ROAD_R1 + 6) { cam.pos.x *= (ROAD_R1 + 6) / r; cam.pos.z *= (ROAD_R1 + 6) / r; }
     dirty = true;
   };
   const twoFinger = () => {
@@ -369,7 +484,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects([...pickables, ...cards.children], false);
-    const hit = hits.find(h => h.object.userData && h.object.userData.pick !== undefined);
+    const hit = hits.find(h => h.object.userData?.synapse) ?? hits.find(h => h.object.userData && h.object.userData.pick !== undefined);
     if (hit) select(hit.object.userData.pick, hit.object.userData.record);
   };
   canvas.onpointercancel = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; };
@@ -399,6 +514,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     clock += dt;
     step(dt);
     if (!paused) { brain.rotation.y = Math.sin(clock * 0.15) * 0.35; shellMat.opacity = 0.5 + Math.sin(clock * 1.3) * 0.06; }
+    if (threads.length) updateThreads();
     for (const p of paths) {
       const age = clock - p.born, f = p.grow ? Math.min(1, age / p.grow) : 1;
       p.line.geometry.setDrawRange(0, Math.max(2, Math.floor(p.n * f)));
@@ -420,6 +536,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     surface: (on: boolean) => { shell.visible = on; core.material.opacity = on ? 0.18 : 0.55; canvas.dataset.surface = on ? "cortex" : "network"; dirty = true; },
     pause: (on: boolean) => { paused = on || reduced; dirty = true; },
     hold: (k: string) => { goal = null; keys.add(k); },
+    time,
+    timeSpan: () => span,
     release: () => keys.clear(),
     dispose: () => {
       cancelAnimationFrame(frame); ro.disconnect();

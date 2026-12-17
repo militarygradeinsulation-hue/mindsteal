@@ -9,12 +9,14 @@ import { buildLifeTrail, shorten } from "@/lib/mindprint/life-trail";
 import { chartDate, dateLabel } from "@/lib/mindprint/date-reconstruction";
 import type { TrailNote } from "@/lib/mindprint/trail-notes";
 import type { atrium } from "./mind-atrium";
-import type { mindWorld } from "./mind-world";
+import type { mindWorld, Synapse } from "./mind-world";
+import { godsEyeBrain } from "@/lib/mindprint/godseye-brain";
 import "./mind-space.css";
 
 type Props={mp:Mindprint;model:Model;notes?:TrailNote[]};
 type RecordCard={title:string;body:string;label:string;source:string;url?:string;quote?:string;date?:string;why?:string;signal?:string;accent?:string;question?:string;context?:string;decision?:string;outcome?:string;year?:number};
-const titles=["Present","Origins","Thinking","Decisions","In practice","Possibilities","Inner World"];
+const titles=["Present","Origins","Thinking","Decisions","In practice","Possibilities","Inner World","Synapses"];
+const SYN_COLOR:Record<string,string>={cortex:"#42e5ff",limbic:"#ff95b1",memory:"#8faaff",autopilot:"#c6afff",senses:"#9fdcff"};
 const prompts=["What would justify a change of direction?","What would they test before committing resources?","Who would they want involved in this decision?"];
 function collection({mp,model,notes}:Props){
   const trail=buildLifeTrail(mp,notes);
@@ -48,7 +50,13 @@ function collection({mp,model,notes}:Props){
   const portals=rooms.map((r,i)=>({title:titles[i],count:r.length,preview:r[0]?.title||"Awaiting evidence",color:colors[(i+seed)%6]}));
   rooms.push(inner.cards);
   const life=rows.map(r=>({title:r.title,date:r.date,year:r.year,url:r.url,source:r.source}));
-  return {rooms,seed,portals,links:inner.links,life};
+  // The Omni View brain's synapses, placed inside the Mind World brain.
+  let gev:ReturnType<typeof godsEyeBrain>|null=null;
+  try{gev=godsEyeBrain(mp)}catch{gev=null}
+  const nodes=(gev?.nodes??[]).filter(n=>n.id!=="core"&&n.id!=="intake");
+  const synapses:Synapse[]=nodes.map(n=>({id:n.id,p:n.p,color:SYN_COLOR[n.g]??"#7fe9ff",title:n.title,year:n.year,url:n.url}));
+  rooms.push(nodes.map(n=>({title:n.title,label:n.code+" · "+n.category.toLowerCase(),body:n.read,quote:n.quote,source:n.source||"Saved source",url:n.url,date:String(n.year),year:n.year,accent:SYN_COLOR[n.g]})));
+  return {rooms,seed,portals,links:inner.links,life,extras:{synapses,links:gev?.links??[]}};
 }
 export function MindSpace(props:Props){
   const [open,set]=useState(false);
@@ -68,6 +76,8 @@ function Visit({mp,model,notes}:Props){
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
   const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
   const [pin,pinTo]=useState<RecordCard>();
+  const [span,setSpan]=useState<{min:number;max:number}|null>(null),[year,setYear]=useState<number|null>(null),[travel,setTravel]=useState(false);
+  const timeTo=(y:number|null)=>{setYear(y);const e=engine.current;if(e&&"time" in e)e.time(y)};
   const inner=zone===6;
   function go(i:number){if(i!==6)pinTo(undefined);run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
   useEffect(()=>{
@@ -76,11 +86,12 @@ function Visit({mp,model,notes}:Props){
     el.focus();
     const pick=(i:number,j?:number)=>{run(false);play(false);if(j===undefined){go(i);return}if(i!==view.current.zone){go(i);search("")}setIndex(j)};
     // True 3D (WebGL) first; the 2D atrium is the fallback when WebGL is unavailable.
-    import("./mind-world").then(({mindWorld})=>mindWorld(el,data.portals,data.seed,pick,data.life))
+    import("./mind-world").then(({mindWorld})=>mindWorld(el,data.portals,data.seed,pick,data.life,data.extras))
       .catch(()=>import("./mind-atrium").then(({atrium})=>atrium(el,data.portals,data.seed,pick)))
       .then(eng=>{
       if(gone){eng.dispose();return}
       engine.current=eng;
+      if("timeSpan" in eng)setSpan(eng.timeSpan());
       engine.current.focus(view.current.zone);
       engine.current.show(view.current.zone,view.current.items,view.current.index);
       engine.current.pause(view.current.paused);
@@ -88,6 +99,12 @@ function Visit({mp,model,notes}:Props){
     return ()=>{gone=true;engine.current?.dispose();engine.current=null};
   },[data]);
   useEffect(()=>{engine.current?.pause(paused)},[paused]);
+  // 4D: travel forward one year at a time along the Life Road.
+  useEffect(()=>{
+    if(!travel||!span)return;
+    const id=setTimeout(()=>{const next=(year??span.min-1)+1;if(next>span.max||document.hidden){setTravel(false);return}timeTo(next)},year===null?50:1600);
+    return ()=>clearTimeout(id);
+  },[travel,year,span]);
   useEffect(()=>{
     if(!tour)return;
     const order=[1,0,2,3,4,5].filter(i=>data.rooms[i].length);
@@ -122,6 +139,7 @@ function Visit({mp,model,notes}:Props){
   return <>
     <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
       <button className="mind-inner" aria-pressed={inner} onClick={()=>{play(false);go(6)}}>Inner World</button>
+      <button aria-pressed={zone===7} disabled={!data.rooms[7]?.length} onClick={()=>{play(false);go(7)}}>Synapses</button>
       <button onClick={()=>{surface(!solid)}}>{solid?"Network":"Anatomy"}</button>
       <button onClick={()=>{run(false);pause(!paused)}}>{paused?"Motion on":"Pause motion"}</button>
       <Dialog.Close aria-label="Leave Mind Space"><X size={18}/></Dialog.Close>
@@ -130,6 +148,12 @@ function Visit({mp,model,notes}:Props){
       <canvas ref={canvas} tabIndex={0} aria-label="Drag to turn. Scroll, touchpad or WASD to walk. Right-drag or two fingers to pan. Select a gallery or the brain."/>
       {unavailable&&<p>3D unavailable. Select a gallery below to explore the records.</p>}
       <div className="mind-pad">{([["arrowleft","Turn left",RotateCcw],["w","Walk forward",ArrowUp],["s","Walk back",ArrowDown],["arrowright","Turn right",RotateCw]] as const).map(([k,label,Icon])=><button key={k} aria-label={label} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);engine.current?.hold(k)}} onLostPointerCapture={()=>engine.current?.release()} onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")engine.current?.hold(k)}} onKeyUp={()=>engine.current?.release()} onBlur={()=>engine.current?.release()}><Icon size={17}/></button>)}</div>
+      {span&&<div className="mind-time" role="group" aria-label="Travel through time">
+        <button aria-label={travel?"Stop time travel":"Travel through time"} onClick={()=>{if(travel)setTravel(false);else{if(year!==null&&year>=span.max)timeTo(span.min);setTravel(true)}}}>{travel?"Ⅱ":"▶"}</button>
+        <input type="range" aria-label="Year" min={span.min} max={span.max} step={1} value={year??span.max} onChange={e=>{setTravel(false);timeTo(+e.target.value)}}/>
+        <output>{year??"All time"}</output>
+        {year!==null&&<button onClick={()=>{setTravel(false);timeTo(null)}}>All time</button>}
+      </div>}
       {zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 SCROLL OR WASD TO WALK　 /　 RIGHT-DRAG TO PAN</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
     </div>
     {zone>=0&&<aside ref={panel} style={{borderColor:item?.accent||data.portals[zone]?.color||"#9bddff"}} onPointerDown={()=>play(false)}>
@@ -175,6 +199,6 @@ function Visit({mp,model,notes}:Props){
       </article>:<p>{query?"No matching records.":"No supporting records in this gallery yet."}</p>}
     </aside>}
     <nav aria-label="Mind Space galleries">{data.portals.map((v,i)=><button key={v.title} aria-pressed={zone===i} onClick={()=>{play(false);go(i)}} style={{borderTopColor:v.color}}>{v.title} <b>{v.count}</b></button>)}</nav>
-    <footer>{inner?"Evidence replay · Color shows language cues, not current feelings or measured brain activity":"Illustrative model · Present shows saved evidence · Possibilities are questions, not forecasts"}</footer>
+    <footer>{zone===7?"Omni View synapses · Each one quotes a saved source · Regions are a map, not measured brain activity":inner?"Evidence replay · Color shows language cues, not current feelings or measured brain activity":"Illustrative model · Present shows saved evidence · Possibilities are questions, not forecasts"}</footer>
   </>
 }
