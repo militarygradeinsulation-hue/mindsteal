@@ -20,16 +20,24 @@ export const resolveBrainCode = createServerFn({method:"POST"})
     const parsed=parseBrainCode(data.code);
     if(!parsed)return {status:"invalid" as const};
     const owner=parsed.token?ownerFromShareToken(parsed.token):await getGateUser();
-    if(!owner)return {status:parsed.token?"unavailable" as const:"locked" as const};
+    const published=async()=>{
+      if(parsed.token)return null;
+      const {resolveLegacyBrain}=await import("./brain-code-registry.server");
+      return resolveLegacyBrain(parsed.key);
+    };
+    if(!owner){
+      const report=await published();
+      return report?{status:"ok" as const,report}:{status:parsed.token?"unavailable" as const:"locked" as const};
+    }
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
     const {data:row,error}=await supabaseAdmin.from("mindprint_vault").select("state").eq("id",owner).maybeSingle();
     const state=!error&&row?.state?asState(row.state):null;
-    if(!state)return {status:"unavailable" as const};
+    if(!state){const report=await published();return report?{status:"ok" as const,report}:{status:"unavailable" as const};}
     const found=parsed.token?findShare(state,parsed.token,"brain-code"):null;
     const mp=parsed.token
       ?found&&grantedBrainPerson(found.person,found.share)
       :matchBrainProfile(state.mindprints,parsed.key);
-    if(!mp||mp.demo||brainKey(mp.id)!==parsed.key)return {status:"unavailable" as const};
+    if(!mp||mp.demo||brainKey(mp.id)!==parsed.key){const report=await published();return report?{status:"ok" as const,report}:{status:"unavailable" as const};}
     // The profile key is not a secret or a password. Old signatures may resolve
     // to the current evidence version, but only inside the authorized scope.
     const report=buildBrainCodeReport(mp,!!parsed.token);
@@ -47,14 +55,15 @@ export const manageWebsiteBrainCode=createServerFn({method:"POST"})
     const owner=await getGateUser();
     if(!owner)throw new Error("Unlock your workspace to manage this profile's website code.");
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    const {websiteKey,loadWebsiteBrain,saveWebsiteBrain,websiteGrantCurrent}=await import("./brain-code-registry.server");
+    const {websiteKey,loadWebsiteBrain,saveWebsiteBrain,websiteGrantCurrent,websiteGrantLive,saveBrainAlias}=await import("./brain-code-registry.server");
     const key=websiteKey("workspace",owner,data.profileId);
     const previous=await loadWebsiteBrain(key);
     const saved=previous?.state;
     if(data.action==="load"){
       if(!saved)return {published:false,code:null as string|null};
-      const published=saved.published&&await websiteGrantCurrent(saved);
-      return {published,code:published?saved.report.signature.code:null,needsRepublish:saved.published&&!published};
+      const published=saved.published&&await websiteGrantLive(saved);
+      if(published)await saveBrainAlias(brainKey(data.profileId),key).catch(()=>undefined);
+      return {published,code:published?saved.report.signature.code:null,needsRepublish:published&&!(await websiteGrantCurrent(saved))};
     }
     if(data.action==="revoke"){
       if(saved)await saveWebsiteBrain({...saved,published:false,approvedAt:undefined},previous);
@@ -69,5 +78,6 @@ export const manageWebsiteBrainCode=createServerFn({method:"POST"})
     if(!report.sources.length||(!report.evidence.length&&!report.timeline.length&&!report.signature.terms.length))throw new Error("No shareable professional evidence is available. Add attributable sources first.");
     await saveWebsiteBrain({schema:"mindprint.website-brain/v2",key,published:true,report,approvedAt:new Date().toISOString(),
       grant:{owner,profileId:person.id,profileUpdatedAt:person.updatedAt}},previous);
-    return {published:true,code:report.signature.code};
+    await saveBrainAlias(brainKey(person.id),key);
+    return {published:true,code:report.signature.code,needsRepublish:false};
   });
