@@ -11,6 +11,7 @@ import { buildPersonaBrief } from "@/lib/mindprint/persona-chat";
 import { factsOnlyMindprint, isAttributedSpeech } from "@/lib/mindprint/facts-only";
 import { withRecoveredEvidence } from "@/lib/mindprint/extract";
 import { lineTerms, triedForPrompt, withInteraction, withInteractionResult } from "@/lib/mindprint/interaction-log";
+import { resolveFocus, type OmniFocus, type OmniLinks } from "@/lib/mindprint/omni-links";
 import { routeAnswer, routeOmni, type OmniAction, type OmniMode, type OmniScreen } from "@/lib/mindprint/omni-intents";
 import { mirrorRead, voiceRead, type MirrorRead, type VoiceRead } from "@/lib/mindprint/omni-engines";
 import { updateProfile } from "@/components/mp/interaction-ledger";
@@ -59,6 +60,8 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
   const [voiceHist, setVoiceHist] = useState<VoiceRead[]>([]);
   const [mirror, setMirror] = useState<(MirrorRead & { text: string }) | null>(null);
   const [brainHits, setBrainHits] = useState<string[]>([]);
+  const [rehearseStep, setRehearseStep] = useState<string | undefined>();
+  const [thread, setThread] = useState<(OmniLinks & { from: OmniScreen }) | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [mode, setMode] = useState<OmniMode>("ask");
   const [draft, setDraft] = useState("");
@@ -78,6 +81,20 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
     setStatus(s => ({ ...s, [screen]: { text, tone } }));
     setLit(l => ({ ...l, [screen]: Date.now() }));
   };
+  /** One selection moves every related instrument, and the thread strip shows the chain. */
+  const link = (f: OmniFocus, from: OmniScreen) => {
+    const L = liveRef.current;
+    const r = resolveFocus(f, { brain: L, lab: L.lab, print: L.print, arc: L.arc, tide: L.tide, voice: L.voice, rehearsal: L.rehearsal });
+    if (r.labKey) setLabKey(r.labKey);
+    if (r.printDim !== undefined) setPrintDim(r.printDim);
+    setBrainHits(r.brainHits);
+    if (r.year !== undefined) setArcYear(r.year);
+    if (r.tideTheme !== undefined) { setTideTheme(r.tideTheme); setTideMap(false); }
+    setRehearseStep(r.rehearseStep);
+    setThread({ ...r, from });
+    r.chain.forEach(x => { if (x.screen !== from) say(x.screen, "Linked from " + from + " · " + x.label); });
+    return r;
+  };
   const log = (tool: "voice" | "mirror", text: string, extra: { score?: number; keys?: string[] } = {}) => {
     if (!profileRef.current.demo) updateProfile(profileRef.current.id, m => withInteraction(m, { tool, kind: "tried", text, hypothesisKeys: extra.keys, score: extra.score }));
   };
@@ -88,17 +105,19 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
       case "voice-test": {
         const r = voiceRead(String(c.text), L.voice);
         setVoiceHist(h => [...h, r].slice(-8)); log("voice", r.text, { score: r.d, keys: r.keys });
+        if (r.keys[0]) link({ kind: "hypothesis", key: r.keys[0] }, "voice");
         return say("voice", (r.d > 0 ? "+" : "") + r.d + " interest · " + clip(r.think, 90), r.d > 0 ? "good" : r.d < 0 ? "bad" : undefined);
       }
       case "mirror-read": {
         const dims = L.mirror?.dims ?? (infDimsRef.current.some(d => d.known) ? infDimsRef.current : null);
         if (!dims) return say("mirror", "No trait data to compare yet");
         const r = mirrorRead(String(c.text), dims); setMirror({ ...r, text: String(c.text) }); log("mirror", String(c.text));
+        if (L.print && (r.gaps[r.order[0]] ?? 0) >= 18) link({ kind: "trait", i: r.order[0] }, "mirror");
         return say("mirror", (L.mirror ? "" : "Against inferred traits · ") + "Match " + r.match + "% · " + r.clashes + " clashes · fix first: " + dims[r.order[0]].title, r.match >= 75 ? "good" : r.match < 55 ? "bad" : undefined);
       }
-      case "lab-select": { const h = L.lab?.h.find(x => x.key === c.key); setLabKey(String(c.key)); return say("lab", h ? h.code + " · " + h.p + "% · " + clip(h.short, 70) : a.label); }
-      case "print-dim": { const d = L.print?.dims[Number(c.i)]; setPrintDim(Number(c.i)); return say("print", d ? d.l + " / " + d.r + " · " + d.title : a.label); }
-      case "arc-year": { setArcYear(Number(c.year)); const n = L.arc?.rec.filter(r => Math.floor(r.y) === Number(c.year)).length ?? 0; return say("arc", c.year + " · " + n + " dated record" + (n === 1 ? "" : "s")); }
+      case "lab-select": { const h = L.lab?.h.find(x => x.key === c.key); link({ kind: "hypothesis", key: String(c.key) }, "lab"); return say("lab", h ? h.code + " · " + h.p + "% · " + clip(h.short, 70) : a.label); }
+      case "print-dim": { const d = L.print?.dims[Number(c.i)]; if (d) link({ kind: "trait", i: Number(c.i) }, "print"); else setPrintDim(Number(c.i)); return say("print", d ? d.l + " / " + d.r + " · " + d.title : a.label); }
+      case "arc-year": { link({ kind: "year", year: Number(c.year) }, "arc"); const n = L.arc?.rec.filter(r => Math.floor(r.y) === Number(c.year)).length ?? 0; return say("arc", c.year + " · " + n + " dated record" + (n === 1 ? "" : "s")); }
       case "arc-play": { setArcYear(null); return say("arc", "Full life arc"); }
       case "tide-theme": { const t = L.tide?.th[Number(c.i)]; setTideTheme(Number(c.i)); setTideMap(false); return say("tide", t ? t.p + " · " + t.label : a.label, t && /LAND/.test(t.p) ? "good" : t && /FAIL/.test(t.p) ? "bad" : undefined); }
       case "tide-year": { setArcYear(Number(c.year)); return say("tide", "Tone around " + c.year); }
@@ -145,10 +164,10 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
   const busy = chatStatus === "submitted" || chatStatus === "streaming";
   const userMsgs = useMemo(() => messages.filter(m => m.role === "user"), [messages]);
 
-  const send = (raw: string) => {
+  const send = (raw: string, m: OmniMode = mode) => {
     const text = raw.trim().slice(0, 2500);
     if (!text || busy) return;
-    const route = routeOmni(text, mode, ctx);
+    const route = routeOmni(text, m, ctx);
     if (route.outcome && !mp.demo) {
       const last = [...(mp.interactions ?? [])].reverse().find(i => i.kind !== "outcome" && !i.result);
       if (last) {
@@ -190,15 +209,24 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
   const notes = (n: number) => turns.filter(t => !t.sent && t.after === n).map(t => <div key={t.id} className="mb-2">{chips(t)}</div>);
 
   return <div className="flex min-h-0 flex-1 flex-col bg-[var(--ov-bg)] text-[var(--ov-text)]">
+    {thread && <div className="ov-mono flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[var(--ov-line-strong)] bg-[var(--ov-panel)] px-3 py-1.5 text-[10.5px]" aria-live="polite">
+      <span className="shrink-0 uppercase tracking-wider text-[var(--ov-dim)]">Thread from {thread.from}</span>
+      {thread.chain.length ? thread.chain.map(x => <button key={x.screen} type="button" onClick={() => setFocus(x.screen as OmniScreen)} title={"Open " + x.screen + " full screen"}
+        className="shrink-0 border border-[var(--ov-cyan)]/40 px-1.5 py-0.5 text-[var(--ov-cyan)] hover:bg-[var(--ov-cyan)]/10"><span className="uppercase text-white">{x.screen}</span> {x.label}</button>)
+        : <span className="text-[var(--ov-dim)]">No other screen holds a related record yet.</span>}
+      {thread.ask && <button type="button" disabled={busy} onClick={() => { setMode("ask"); modeRef.current = "ask"; send(thread.ask, "ask"); }}
+        className="ml-auto shrink-0 bg-[var(--ov-cyan)] px-2 py-0.5 uppercase tracking-wider text-black disabled:opacity-40">Ask about this</button>}
+      <button type="button" onClick={() => { setThread(null); setBrainHits([]); setRehearseStep(undefined); }} aria-label="Clear thread" className={cn("shrink-0 px-1 text-[var(--ov-dim)] hover:text-white", !thread.ask && "ml-auto")}><X size={12} /></button>
+    </div>}
     <div className="omni-grid min-h-0 flex-1 overflow-y-auto">
       {tile("lock", "01", "Lock", "Identity and evidence", <LockTile lock={L.lock} />)}
-      {tile("brain", "02", "Brain", "How they think", <BrainTile live={L} hits={brainHits} />)}
-      {tile("lab", "03", "Lab", "Cited hypotheses", L.lab ? <LabTile lab={L.lab} sel={labKey} onSel={setLabKey} onOutcome={mp.demo ? undefined : onOutcome} /> : empty("No cited hypotheses yet. Rebuild analysis reads the saved sources again.", rebuildAct), infLab)}
-      {tile("print", "04", "Print", "Behaviour print", L.print ? <PrintTile print={L.print} sel={printDim} onSel={setPrintDim} /> : empty("Not enough cited language for a behaviour print yet.", rebuildAct), infPrint)}
+      {tile("brain", "02", "Brain", "How they think", <BrainTile live={L} hits={brainHits} onPick={id => link({ kind: "node", id }, "brain")} />)}
+      {tile("lab", "03", "Lab", "Cited hypotheses", L.lab ? <LabTile lab={L.lab} sel={labKey} onSel={k => link({ kind: "hypothesis", key: k }, "lab")} onOutcome={mp.demo ? undefined : onOutcome} /> : empty("No cited hypotheses yet. Rebuild analysis reads the saved sources again.", rebuildAct), infLab)}
+      {tile("print", "04", "Print", "Behaviour print", L.print ? <PrintTile print={L.print} sel={printDim} onSel={i => link({ kind: "trait", i }, "print")} /> : empty("Not enough cited language for a behaviour print yet.", rebuildAct), infPrint)}
       {tile("voice", "05", "Voice", "How a line lands", <VoiceTile hist={voiceHist} rules={L.voice?.rules.length ?? 0} onTry={t => send(mode === "talk" ? t : "test: " + t)} />)}
-      {tile("arc", "06", "Arc", "Life arc", L.arc ? <ArcTile arc={L.arc} year={arcYear} onYear={setArcYear} /> : empty("Fewer than three dated records. Add dates in the Life Trail or run Auto Research.", ["Open Life Trail", () => onOpen("trail")]), infArcT)}
+      {tile("arc", "06", "Arc", "Life arc", L.arc ? <ArcTile arc={L.arc} year={arcYear} onYear={y => link({ kind: "year", year: y }, "arc")} /> : empty("Fewer than three dated records. Add dates in the Life Trail or run Auto Research.", ["Open Life Trail", () => onOpen("trail")]), infArcT)}
       {tile("tide", "07", "Tide", "Tone over time", L.tide ? <TideTile tide={L.tide} theme={tideTheme} map={tideMap} year={arcYear} onTheme={i => { setTideTheme(i); setTideMap(false); }} onMap={() => setTideMap(m => !m)} /> : empty("Fewer than three quotes with a published date. Auto Research can add dated posts and talks.", ["Auto Research", () => onOpen("research")]), infTide)}
-      {tile("rehearse", "08", "Rehearse", "Talk track", L.rehearsal ? <RehearseTile r={L.rehearsal} /> : empty("A talk track needs at least two cited hypotheses.", rebuildAct), infRehearse)}
+      {tile("rehearse", "08", "Rehearse", "Talk track", L.rehearsal ? <RehearseTile r={L.rehearsal} step={rehearseStep} onTry={t => run([{ screen: "voice", label: "Voice: testing the talk-track line", cmd: { kind: "voice-test", text: t } }], t)} /> : empty("A talk track needs at least two cited hypotheses.", rebuildAct), infRehearse)}
       {tile("mirror", "09", "Mirror", "Your draft vs them", L.mirror ? <MirrorTile m={L.mirror} read={mirror} onRead={t => send("draft: " + t)} /> : empty("No trait data to compare a draft against yet.", rebuildAct), infMirror)}
     </div>
 

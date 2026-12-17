@@ -53,13 +53,13 @@ export function bestHypothesis(text: string, lab: LabLive | null): LabLive["h"][
   return score >= 1 ? best : null;
 }
 
-const THEMES: [RegExp, number][] = [
+export const THEMES: [RegExp, number][] = [
   [/\b(?:rollouts?|roll(?:ing)? (?:\w+ )?out|all at once|every (?:site|branch|location|team)|overhaul|big change|transform\w*|company-wide|network-wide|everything)\b/i, 1],
   [/\b(?:deck|slides|pitch deck|presentation|long email|proposal)\b/i, 3],
   [/\b(?:in person|visit|on site|onsite|coffee|meet up|kick ?off|first day|start date)\b/i, 2],
   [/(?:\$\s?\d|\d\s?%|\b(?:number|result|roi|cost|saving|savings|revenue|margin|metric|kpi)s?\b)/i, 0],
 ];
-const TRAITS: [RegExp, number][] = [
+export const TRAITS: [RegExp, number][] = [
   [/\b(?:direct|blunt|diplomatic|soften|tactful)\b/i, 0], [/\b(?:concise|short|brief|long|detail(?:ed|s)?|length)\b/i, 1],
   [/\b(?:formal|casual|chatty|tone of voice|register)\b/i, 2], [/\b(?:data|numbers|story|stories|anecdote)\b/i, 3],
   [/\b(?:concrete|specific|abstract|vision|big picture)\b/i, 4], [/\b(?:decisive|decide[sd]?|decisions?|explore|options)\b/i, 5],
