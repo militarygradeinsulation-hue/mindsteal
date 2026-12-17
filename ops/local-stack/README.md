@@ -5,6 +5,7 @@ Runs the free, self-hosted tools on your own PC and lets MindPrint use them.
 | Part | What it does | Where |
 |---|---|---|
 | Firecrawl (self-hosted, latest release) | Reads public web pages to clean text. No credits. | port 3002 on this PC; keep Windows Firewall blocking it from other devices |
+| Scrapling (`scrapling_server.py`, BSD-3-Clause) | Second reader when Firecrawl is blocked, down or returns too little: browser-like request first, then a stealth browser that passes Cloudflare checks. | Docker network only |
 | Adapter (`adapter.mjs`) | Checks MindPrint's key and translates to Firecrawl. The only part the tunnel exposes. | `localhost:8080` |
 | Cloudflare Tunnel | Gives the adapter a private public address. No router ports, no fixed IP. | your hostname |
 | ChangeDetection.io | Watches pages and alerts on changes. | `localhost:5000` |

@@ -10,6 +10,8 @@ import { timingSafeEqual } from "node:crypto";
 const KEY = process.env.AC_API_KEY || "";
 const FC = (process.env.FIRECRAWL_URL || "http://host.docker.internal:3002").replace(/\/$/, "");
 const PORT = Number(process.env.PORT || 8080);
+// Second reader: Scrapling (scrapling_server.py), used when Firecrawl is blocked, down or returns too little text.
+const SCRAPLING = (process.env.SCRAPLING_URL || "").replace(/\/$/, "");
 const MAX_BODY = 64 * 1024, TIMEOUT = 45_000;
 if (KEY.length < 24) { console.error("AC_API_KEY must be set (24+ characters)."); process.exit(1); }
 
@@ -33,6 +35,13 @@ async function fc(path, body) {
     return { status: r.status, json };
   } finally { clearTimeout(t); }
 }
+async function scrapling(url) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 75_000);
+  try {
+    const r = await fetch(SCRAPLING + "/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }), signal: ctl.signal });
+    return r.ok ? await r.json() : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
 // Try Firecrawl's v1 API first, then v2 (newer releases).
 async function fcAny(v1, v2, body1, body2) {
   const a = await fc(v1, body1);
@@ -48,10 +57,17 @@ http.createServer(async (req, res) => {
     const body = await readJson(req), url = publicUrl(body.url);
     if (!url) return send(res, 400, { success: false, error: "url" });
     if (req.url === "/v1/scrape") {
-      const r = await fcAny("/v1/scrape", "/v2/scrape", { url, formats: ["markdown"], onlyMainContent: true, timeout: 30000 });
-      const data = r.json?.data;
+      let r = { status: 502, json: null };
+      try { r = await fcAny("/v1/scrape", "/v2/scrape", { url, formats: ["markdown"], onlyMainContent: true, timeout: 30000 }); } catch { /* Firecrawl down: try Scrapling */ }
+      const data = r.json?.data, code = data?.metadata?.statusCode ?? 200;
+      const good = r.status < 400 && data && code < 400 && (data.markdown || "").length >= 300;
+      if (!good && SCRAPLING) {
+        const s = await scrapling(url);
+        if (s?.ok && (s.markdown || "").length > (data?.markdown || "").length)
+          return send(res, 200, { success: true, data: { markdown: s.markdown, metadata: { title: s.title, statusCode: s.status ?? 200 } } });
+      }
       if (r.status >= 400 || !data) return send(res, r.status === 429 ? 429 : 502, { success: false, error: "firecrawl " + r.status });
-      return send(res, 200, { success: true, data: { markdown: data.markdown || "", metadata: { title: data.metadata?.title, statusCode: data.metadata?.statusCode ?? 200 } } });
+      return send(res, 200, { success: true, data: { markdown: data.markdown || "", metadata: { title: data.metadata?.title, statusCode: code } } });
     }
     if (req.url === "/v1/crawl") {
       const limit = Math.min(Number(body.limit) || 8, 25);
