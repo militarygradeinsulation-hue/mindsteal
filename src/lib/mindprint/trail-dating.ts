@@ -39,7 +39,21 @@ const span = (start: string, end: string | undefined, open: boolean, quote: stri
 /** A date range written inside the text itself: "(October 2016 - September 2019)",
  * "2016-10 - 2024-09", "June 1996 - Present", "1992 - 1996". */
 export function statedSpan(text: string): Span | undefined {
-  const t = text.replace(/[–—]/g, "-");
+  const t = text.replace(/[–—]/g, "-").replace(/\s+to\s+/gi," - ");
+  if (/\b(?:revenue|budget|forecast|plan|target|goal)\b/i.test(t)) return undefined;
+  const stamp = /^(?:(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2])(?:-\d\d)?)?|[a-z]+\.?\s+(?:19|20)\d\d)$/i;
+  const pair = /\b((?:[a-z]+\.?\s+)?(?:19|20)\d\d(?:-\d\d(?:-\d\d)?)?)\s+-\s+((?:[a-z]+\.?\s+)?(?:19|20)\d\d(?:-\d\d(?:-\d\d)?)?|present|now|today|current)\b/i.exec(t);
+  if(pair){
+    const parse=(value:string)=>{
+      const v=value.replace(/\./g,"").split(/\s+/);
+      if(v.length===2&&month(v[0])) return v[1]+"-"+pad(month(v[0]));
+      if(!stamp.test(value)||!/^\d/.test(value))return "";
+      if(value.length===10&&(!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value))return "";
+      return value;
+    };
+    const a=parse(pair[1]),b=parse(pair[2]),open=/^(present|now|today|current)$/i.test(pair[2]);
+    if(a&&(b||open))return span(a,b||undefined,open,pair[0]);
+  }
   let m = new RegExp("\\b" + MONTH + "\\.?\\s+" + YEAR + "\\s*-\\s*(?:" + MONTH + "\\.?\\s+" + YEAR + "|" + OPEN + ")", "i").exec(t);
   if (m) {
     const start = m[2] + "-" + pad(month(m[1]));
@@ -76,6 +90,21 @@ export const withScheme = (url?: string) =>
 export function roleSpans(mp: Mindprint): RoleSpan[] {
   const out: RoleSpan[] = [];
   for (const s of datingSources(mp)) {
+    // Resume exports often separate position, employer and dates onto three lines.
+    const lines=s.text.slice(0,120000).split(/\r?\n/).map(tidy).filter(Boolean);
+    if(["linkedin_manual","linkedin_connector","profile_export","resume"].includes(s.type)){
+      for(let i=2;i<lines.length;i++){
+        const range=lines[i].split("·")[0].trim();
+        if(!/^(?:[A-Za-z]{3,9}\.?\s+)?(?:19|20)\d\d\b/.test(range)||range.includes(":"))continue;
+        const period=statedSpan(range);
+        if(!period)continue;
+        const first=lines[i-2],second=lines[i-1].split("·")[0].trim();
+        if([first,second].some(v=>v.length<2||v.length>110||HEADINGS.test(v)||/[:#@]|\d{4}/.test(v)))continue;
+        const education=/\b(university|college|school|academy|institute)\b/i.test(first)&&/\b(master|bachelor|doctor|degree|mba|bs|ba|phd|ms)\b/i.test(second);
+        if(!education&&!/\b(manager|officer|founder|director|associate|engineer|specialist|president|analyst|consultant|partner|lead|head|advisor|ceo|coo|cfo|cto|owner|executive|supervisor|designer|developer|coordinator|assistant)\b/i.test(first))continue;
+        out.push({...period,title:education?second:first,org:education?first:second,education,sourceKey:"saved:"+s.id,sourceName:s.name,url:withScheme(s.url),quote:lines.slice(i-2,i+1).join("\n")});
+      }
+    }
     let org = "";
     let section = "";
     for (const raw of s.text.slice(0, 120000).split(/\r?\n/)) {
@@ -264,3 +293,4 @@ export function isSkillList(text: string): boolean {
   const items = text.replace(/\.$/, "").split(/\s*[,;|•]\s*/);
   return items.length >= 5 && items.every((i) => i.length > 1 && i.split(/\s+/).length <= 4) && !/\b(?:led|built|joined|founded|started|decided|managed|grew|launched)\b/i.test(text);
 }
+

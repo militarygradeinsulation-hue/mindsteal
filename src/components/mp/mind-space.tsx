@@ -21,8 +21,9 @@ function collection({mp,model,notes}:Props){
     body:[m.detail,m.context,m.reason,m.outcome].filter(Boolean).join("\n\n"),
     source:m.source||m.origin,url:m.url,why:m.dateResolution?.reason,quote:m.dateResolution?.anchors?.[0]?.quote
   }));
+  const saved=new Map(mp.sources.map(s=>[s.id,s]));
   const evidence=withRecoveredEvidence(mp).evidence.map(e=>({
-    label:e.category,title:shorten(e.rawExcerpt,62),body:e.rawExcerpt,source:e.sourceName,url:e.sourceUrl
+    label:e.category,title:shorten(e.rawExcerpt,62),body:e.rawExcerpt,source:saved.get(e.sourceId)?.name||e.sourceName,url:saved.get(e.sourceId)?.url
   }));
   const by=(categories:string[])=>evidence.filter(e=>categories.includes(e.label));
   const traits=(items:Model["thinkingInsights"])=>items.flatMap(t=>t.evidence.map(e=>({

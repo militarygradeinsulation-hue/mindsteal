@@ -6,9 +6,10 @@ import { timelineGroups,timelineYear,anchoredTimelineScroll,type EventBranch } f
 
 type Props={rows:Moment[];selected?:Moment;branches:EventBranch[];onSelect:(m:Moment)=>void};
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-const yearOf=(m?:Moment)=>chartDate(m).slice(0,4)||"Undated";
+
 export function TrailTimeline({rows,selected,branches,onSelect}:Props){
-  const groups=useMemo(()=>timelineGroups(rows),[rows]);
+  const groups=useMemo(()=>timelineGroups(rows).flatMap(g=>g.year!=="Undated"?[g]:g.events.map((m,i)=>({year:"Review "+(i+1),events:[m]}))),[rows]);
+  const yearOf=(m?:Moment)=>groups.find(g=>g.events.some(r=>r.id===m?.id))?.year||"";
   const [year,setYear]=useState(yearOf(selected));
   const [zoom,setZoom]=useState(1);
   const [width,setWidth]=useState(720);
@@ -27,7 +28,7 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
     return {positions,base:Math.max(320,x+70)};
   },[groups]);
   const world=Math.max(width,geometry.base)*zoom;
-  const current=groups.find(g=>g.year===year)??groups.find(g=>g.year===yearOf(selected))??groups[0];
+  const current=groups.find(g=>g.year===yearOf(selected))??groups.find(g=>g.year===year)??groups[0];
   useEffect(()=>{setYear(yearOf(selected));setBranchFilter("All")},[selected?.id]);
   useEffect(()=>{
     const el=scroller.current;if(!el)return;
@@ -61,6 +62,7 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
     const el=scroller.current,i=groups.findIndex(g=>g.year===yearOf(selected));
     if(el&&i>=0)el.scrollLeft=Math.max(0,geometry.positions[i]/geometry.base*world-el.clientWidth/2);
   };
+  useEffect(()=>{focus()},[selected?.id,groups]);
   const pickYear=(g:typeof groups[number])=>{
     setYear(g.year);if(!g.events.some(m=>m.id===selected?.id))onSelect(g.events[0]);
   };
@@ -84,7 +86,7 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
             <i className="lt-time-stem"/>
             <div className="lt-time-marker" style={{background:palette[g.events[0].kind]}}/>
             <div className="lt-time-types">{Object.entries(palette).filter(([k])=>g.events.some(m=>m.kind===k)).map(([k,c])=><i key={k} style={{background:c}} title={k}/>)}</div>
-            {active&&<span className="lt-time-branch-indicator"><GitBranch size={13}/> Expanded</span>}
+            <span className="lt-time-branch-indicator" title={g.events[0].title}>{g.events[0].title}</span>
           </div>;
         })}
       </div>
@@ -95,10 +97,10 @@ export function TrailTimeline({rows,selected,branches,onSelect}:Props){
           <small>{dateLabel(m)} · {m.kind}</small><strong>{m.title}</strong><span>{m.detail}</span><em>Inspect event <ArrowRight size={12}/></em>
         </button>)}</div>
       </div>
-      {selected&&<div className="lt-time-section"><h3><GitBranch size={14}/> Connected records / {branches.length}</h3>
+      {selected&&branches.length>0&&<details className="lt-time-section"><summary>Connected records ({branches.length})</summary>
         <p>Expand a branch to inspect its complete event record. Connections are classified by their actual basis, not assumed causation.</p>
         {!!branches.length&&<><div className="lt-branch-filters">{["All",...types].map(t=><button key={t} aria-pressed={branchFilter===t} onClick={()=>setBranchFilter(t)}>{t} ({t==="All"?branches.length:branches.filter(b=>b.kind===t).length})</button>)}</div><div className="lt-time-cards">{visibleBranches.map(b=><button type="button" key={b.moment.id} style={{"--tone":palette[b.moment.kind]} as React.CSSProperties} onClick={()=>onSelect(b.moment)}><small>{b.kind} · {dateLabel(b.moment)}</small><strong>{b.moment.title}</strong><span>{b.explanation}</span><em>Follow branch <ArrowRight size={12}/></em></button>)}</div></>}
-      </div>}
+      </details>}
     </div>}
   </section>;
 }

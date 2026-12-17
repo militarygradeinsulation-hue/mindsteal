@@ -4,7 +4,7 @@ import type { Moment } from "@/lib/mindprint/life-trail";
 import { buildArc, arcDateText } from "@/lib/mindprint/trail-arc";
 import "./trail-arc.css";
 
-type Props = { rows: Moment[]; selected?: Moment; onSelect: (m: Moment) => void; onDate: (m: Moment) => void; onAdd: () => void };
+type Props = { rows: Moment[]; selected?: Moment; onSelect: (m: Moment) => void; onDate: (m: Moment) => void; onInspect:()=>void; onAdd: () => void };
 type Cam = { yaw: number; pitch: number; zoom: number };
 const START: Cam = { yaw: -.5, pitch: .38, zoom: 1 };
 const FLAT: Cam = { yaw: 0, pitch: 0, zoom: 1 };
@@ -12,7 +12,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Career and event arc in 3D, with time as the fourth dimension (playback). */
-export function TrailArc({ rows, selected, onSelect, onDate, onAdd }: Props) {
+export function TrailArc({ rows, selected, onSelect, onDate, onInspect, onAdd }: Props) {
   const arc = useMemo(() => buildArc(rows), [rows]);
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 900, h: 420 });
@@ -44,7 +44,7 @@ export function TrailArc({ rows, selected, onSelect, onDate, onAdd }: Props) {
     const wheel = (e: WheelEvent) => { e.preventDefault(); setCam((c) => ({ ...c, zoom: clamp(c.zoom * Math.exp(-e.deltaY * .0015), .55, 2.6) })); };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => { o.disconnect(); el.removeEventListener("wheel", wheel); };
-  }, []);
+  }, [arc.keys.length > 0]);
   useEffect(() => {
     if (!playing) return;
     let last = performance.now(), frame = 0;
@@ -52,7 +52,7 @@ export function TrailArc({ rows, selected, onSelect, onDate, onAdd }: Props) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [playing]);
-  useEffect(() => { if (!selected) return; const k = arc.keys.find((k) => k.moment.id === selected.id); if (k && !playing && (k.t - arc.min) / span > cursor) setCursor(1); }, [selected, arc, span, cursor, playing]);
+  useEffect(() => { if (!selected) return; const k = arc.keys.find((k) => k.moment.id === selected.id); if (k && !playing && (k.t - arc.min) / span > cursor) setCursor(1); }, [selected?.id]);
 
   useEffect(() => {
     const cv = canvas.current, ctx = cv?.getContext("2d"); if (!cv || !ctx) return;
@@ -122,10 +122,14 @@ export function TrailArc({ rows, selected, onSelect, onDate, onAdd }: Props) {
   if (!next.length) next.push({ key: "done", tone: "done", title: "Every record is placed", text: "Add the next event as it happens, or a dated account of an earlier one.", button: "Add an event", act: onAdd });
   const dated = rows.length - arc.undated.length;
 
+  if(!dated)return <section className="lt-arc" aria-label="Life arc: career and events over time">
+    <h3>Records awaiting dates</h3><p>Select a record to review its source or add a date.</p>
+    <div className="lt-time-cards">{rows.map(m=><button key={m.id} onClick={()=>{onSelect(m);onInspect()}}><small>{m.kind}</small><strong>{m.title}</strong><span>{m.source}</span></button>)}</div>
+  </section>;
   return <section className="lt-arc" aria-label="Life arc: career and events over time">
     <header className="lt-arc-head">
       <div><b>LIFE ARC</b><small>{dated} of {rows.length} records placed · {arc.spans.length} roles with dates · {arc.keys.filter((k) => k.edge === "event").length} dated events</small></div>
-      <div className="lt-arc-tools">
+      <div className="lt-arc-tools"><button type="button" onClick={()=>{setPlaying(false);onInspect()}}>Open full event</button>
         <button type="button" onClick={() => { if (cursor >= 1) setCursor(0); setPlaying((p) => !p); }} aria-label={playing ? "Pause arc playback" : "Play arc through time"}>{playing ? <Pause size={14} /> : <Play size={14} />} {playing ? "Pause" : "Play"}</button>
         <button type="button" aria-pressed={!flat} onClick={() => setCam(flat ? START : FLAT)}>{flat ? <Box size={14} /> : <Square size={14} />} {flat ? "3D" : "Flat"}</button>
         <button type="button" aria-label="Reset arc view" onClick={() => { setCam(START); setCursor(1); setPlaying(false); }}><RotateCcw size={14} /></button>
@@ -150,6 +154,6 @@ export function TrailArc({ rows, selected, onSelect, onDate, onAdd }: Props) {
     <div className="lt-arc-next" aria-label="Next steps for the arc">
       {next.slice(0, 3).map((n) => <article key={n.key} data-tone={n.tone}><b>{n.title}</b><p>{n.text}</p><button type="button" onClick={n.act}><CalendarPlus size={13} /> {n.button}</button></article>)}
     </div>
-    {next.length > 3 && <p className="lt-arc-more">{next.length - 3} more to place or confirm. Use “Undated” in the list to see them all.</p>}
+    {next.length > 3 && <p className="lt-arc-more">{next.length - 3} more to place or confirm. Use “Date review” in the list to see them all.</p>}
   </section>;
 }
