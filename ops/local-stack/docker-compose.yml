@@ -11,9 +11,17 @@ services:
     environment:
       AC_API_KEY: ${AC_API_KEY}
       FIRECRAWL_URL: http://host.docker.internal:3002
+      SCRAPLING_URL: http://scrapling:8090
       PORT: "8080"
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["127.0.0.1:8080:8080"]
+  scrapling:
+    # Scrapling (BSD-3-Clause): browser-like requests, then a stealth browser for bot walls.
+    # Not published: only the adapter reaches it on the Docker network.
+    image: ghcr.io/d4vinci/scrapling:latest
+    restart: unless-stopped
+    entrypoint: ["python", "/app/scrapling_server.py"]
+    volumes: ["./scrapling_server.py:/app/scrapling_server.py:ro"]
   tunnel:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
