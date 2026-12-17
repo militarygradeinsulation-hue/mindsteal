@@ -114,7 +114,7 @@ with sync_playwright() as p:
         room=page.get_by_role("dialog",name="Taylor Example")
         scene=room.locator("canvas")
         expect(scene).to_be_visible()
-        page.wait_for_function("""()=>{const c=document.querySelector('.mind-world canvas');return c&&c.width>300&&c.onpointerdown&&c.getContext('2d').getImageData(1,1,1,1).data[3]>0}""")
+        page.wait_for_function("""()=>{const c=document.querySelector('.mind-world canvas');if(!c||c.width<=300||!c.onpointerdown)return false;if(c.dataset.engine==='webgl')return c.dataset.ready==='1';const g=c.getContext('2d');return !!g&&g.getImageData(1,1,1,1).data[3]>0}""")
         page.screenshot(path=str(out/f"mind-space-{width}.png"))
         room.get_by_role("button",name="Pause motion").click()
         scene.focus()

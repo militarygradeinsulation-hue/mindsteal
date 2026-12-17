@@ -74,7 +74,8 @@ type Path = { line: THREE.Line; dots: THREE.Points; curve: THREE.CatmullRomCurve
 
 export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: number, select: (i: number, record?: number) => void, life: LifeStop[] = []) {
   if (!webglAvailable()) throw new Error("webgl");
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+  canvas.dataset.engine = "webgl"; canvas.dataset.surface = "cortex";
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
@@ -211,7 +212,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       focusPos = (k >= 0 && stationPos.get(k)) || archPos(1).setY(0.5);
     } else {
       // Other galleries: a fan of record cards in front of the arch.
-      const base = i === 6 ? new THREE.Vector3(0, BRAIN_Y, 3.1) : archPos(i).setLength(4.1).setY(0.4);
+      const base = i === 6 ? new THREE.Vector3(0, BRAIN_Y - 0.2, -3.1) : archPos(i).setLength(4.1).setY(0.4);
       const toCentre = new THREE.Vector3(-base.x, 0, -base.z).normalize();
       const side = new THREE.Vector3(toCentre.z, 0, -toCentre.x);
       const shown = list.slice(Math.max(0, index - 4), index + 5);
@@ -276,7 +277,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   function focus(i: number) {
     keys.clear();
     if (i < 0) goal = { pos: new THREE.Vector3(0, 1.4, 11), yaw: 0, pitch: -0.05 };
-    else if (i === 6) goal = view(new THREE.Vector3(0, BRAIN_Y, 0), 4.6);
+    else if (i === 6) goal = lookFrom(new THREE.Vector3(0, BRAIN_Y + 0.7, -6.2), new THREE.Vector3(0, BRAIN_Y, 0));
     else goal = lookFrom(archPos(i).setLength(2.4).setY(1.1), archPos(i).setLength(4.1).setY(0.55));
     if (reduced && goal) { cam.pos.copy(goal.pos); cam.yaw = goal.yaw; cam.pitch = goal.pitch; goal = null; }
     dirty = true;
@@ -354,6 +355,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       arr.needsUpdate = true;
     }
     renderer.render(scene, camera);
+    canvas.dataset.ready = "1";
     dirty = false;
   }
   frame = requestAnimationFrame(loop);
@@ -361,7 +363,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   return {
     focus,
     show,
-    surface: (on: boolean) => { shell.visible = on; core.material.opacity = on ? 0.18 : 0.55; dirty = true; },
+    surface: (on: boolean) => { shell.visible = on; core.material.opacity = on ? 0.18 : 0.55; canvas.dataset.surface = on ? "cortex" : "network"; dirty = true; },
     pause: (on: boolean) => { paused = on || reduced; dirty = true; },
     hold: (k: string) => { goal = null; keys.add(k); },
     release: () => keys.clear(),
