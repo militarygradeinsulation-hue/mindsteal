@@ -11,6 +11,7 @@ import { buildPersonaBrief } from "@/lib/mindprint/persona-chat";
 import { factsOnlyMindprint, isAttributedSpeech } from "@/lib/mindprint/facts-only";
 import { withRecoveredEvidence } from "@/lib/mindprint/extract";
 import { lineTerms, triedForPrompt, withInteraction, withInteractionResult } from "@/lib/mindprint/interaction-log";
+import { styleBrief, styleProfile } from "@/lib/mindprint/style-profile";
 import { resolveFocus, type OmniFocus, type OmniLinks } from "@/lib/mindprint/omni-links";
 import { routeAnswer, routeOmni, type OmniAction, type OmniMode, type OmniScreen } from "@/lib/mindprint/omni-intents";
 import { mirrorRead, voiceRead, type MirrorRead, type VoiceRead } from "@/lib/mindprint/omni-engines";
@@ -150,7 +151,7 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
       const evidence = verified.evidence.slice(0, 100).map(e => ({ id: e.id.slice(0, 80), rawExcerpt: e.rawExcerpt.slice(0, 700), sourceName: e.sourceName.slice(0, 150), sourceUrl: e.sourceUrl?.slice(0, 500), confidence: e.confidence, attributed: !!docs.get(e.sourceId) && isAttributedSpeech(docs.get(e.sourceId)!, verified) && !e.signals.includes("fact.professional") }));
       const talk = modeRef.current === "talk";
       return {
-        profileContext: talk ? buildPersonaBrief(latest, "") : undefined, tried: triedForPrompt(latest),
+        profileContext: talk ? buildPersonaBrief(latest, "") : undefined, style: styleBrief(styleProfile(latest)) || undefined, tried: triedForPrompt(latest),
         memories: (getState().memories ?? []).filter(x => x.mindprintId === latest.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })),
         mindprintId: latest.id, subject: latest.subject.name, mindset: talk ? "subject" : "joseph", autoCouncil: false, councilRoles: [], councilPersonIds: [], evidence,
       };
