@@ -42,8 +42,8 @@ function collection({mp,model,notes}:Props){
   let seed=23;
   for(const ch of mp.id+rooms.map(r=>r.length).join("/"))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
   const colors=["#ffc98e","#90ddff","#80ffe0","#ffac91","#c6afff","#ffe19e"];
-  const portals=rooms.map((r,i)=>({title:titles[i],count:r.length,preview:r[0]?.title||"Awaiting evidence",color:colors[(i+seed)%6]}));
   rooms.push(inner.cards);
+  const portals=rooms.map((r,i)=>({title:titles[i],count:r.length,preview:r[0]?.title||"Awaiting evidence",color:colors[(i+seed)%6]}));
   return {rooms,seed,portals,links:inner.links};
 }
 export function MindSpace(props:Props){
@@ -89,12 +89,14 @@ function Visit({mp,model,notes}:Props){
   },[tour,zone,data]);
   useEffect(()=>{engine.current?.surface(solid)},[solid,data]);
   const list=(data.rooms[zone]??[]).filter(r=>(!signal||r.signal===signal)&&[r.title,r.body,r.label,r.source,r.quote].join(" ").toLowerCase().includes(query.toLowerCase()));
-  const item=list[index]||list[0];
+  const safeIndex=Math.min(index,Math.max(0,list.length-1));
+  const item=list[safeIndex];
   useEffect(()=>{
     view.current={zone,paused,index,items:list};
-    engine.current?.show(zone,list,index);
-  },[zone,index,query,data,paused,signal]);
+    engine.current?.show(zone,list,safeIndex);
+  },[zone,index,query,data,paused,signal,safeIndex]);
   const links=useMemo(()=>inner&&item?.quote?data.links(item.quote):[],[data,item,inner]);
+  const navigateInner=(target:number)=>{run(false);play(false);filter("");search("");setZone(6);setIndex(target);engine.current?.focus(6)};
   useEffect(()=>{
     if(!stream||list.length<2)return;
     const id=setTimeout(()=>{if(document.hidden)run(false);else setIndex((index+1)%list.length)},10000);
@@ -135,7 +137,7 @@ function Visit({mp,model,notes}:Props){
       </div>}
       <input aria-label="Search gallery" placeholder="Find a topic, source or year" value={query} onChange={e=>{search(e.target.value);move(0)}}/>
       {item?<article>
-        <div className="mind-step"><button disabled={!index} onClick={()=>move(index-1)}>← Previous</button><span>{index+1} / {list.length}</span><button disabled={index+1>=list.length} onClick={()=>move(index+1)}>Next →</button></div>
+        <div className="mind-step"><button disabled={!safeIndex} onClick={()=>move(safeIndex-1)}>← Previous</button><span>{safeIndex+1} / {list.length}</span><button disabled={safeIndex+1>=list.length} onClick={()=>move(safeIndex+1)}>Next →</button></div>
         <small>{item.label}</small>
         <h3>{item.question||item.title}</h3>
         {item.body!==item.title&&<p>{item.body}</p>}
@@ -152,7 +154,7 @@ function Visit({mp,model,notes}:Props){
           </div>}
         </section>}
         {!!links.length&&<section><small>Possible connections · Shared words</small>
-          {links.map(l=><button key={l.index} onClick={()=>{go(6);move(l.index)}}>{l.terms} → {shorten(l.q.text,75)}</button>)}
+          {links.map(l=><button key={l.index} onClick={()=>navigateInner(l.index)}>{l.terms} → {shorten(l.q.text,75)}</button>)}
         </section>}
         {zone!==5&&future>=0&&<button onClick={()=>{
           const j=future;
