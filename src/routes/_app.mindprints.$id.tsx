@@ -1,4 +1,5 @@
 import { LifeTrail } from "@/components/mp/life-trail";
+import { StyleCard } from "@/components/mp/style-card";
 import { InteractionLedger } from "@/components/mp/interaction-ledger";
 import { mergeTrailNotes } from "@/lib/mindprint/trail-notes";
 import { ProfileTools } from "@/components/mp/profile-tools";
@@ -322,6 +323,7 @@ function Profile() {
             </div>
           </div>
         </div>
+        <StyleCard mp={mp} />
         <BrainCodePanel key={"brain-code-"+mp.id} mp={mp} report={latestIntelReport} onCreateReport={()=>report("intel")} />
         <IntelligenceView key={"research-intelligence-"+mp.id} mp={mp} linkedReports={getPersonGoldenReportLinks(mp,companyWorkspaces??[])}
           profileEntry openRequest={view==="intelligence"?1:0} onAction={executeIntentAction} onTrail={()=>requestTrail(n=>n+1)} notes={trailNotes} patternRequest={patternRequest}

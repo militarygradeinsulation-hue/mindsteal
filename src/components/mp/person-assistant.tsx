@@ -1,4 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
+import { styleBrief, styleProfile } from "@/lib/mindprint/style-profile";
 import { triedForPrompt } from "@/lib/mindprint/interaction-log";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -225,7 +226,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
     const docs = new Map(verified.sources.map(s => [s.id, s]));
     const evidence = verified.evidence.slice(0, 100).map(e => ({ id: e.id.slice(0, 80), rawExcerpt: e.rawExcerpt.slice(0, 700), sourceName: e.sourceName.slice(0, 150), sourceUrl: e.sourceUrl?.slice(0, 500), confidence: e.confidence, attributed: !!docs.get(e.sourceId) && isAttributedSpeech(docs.get(e.sourceId)!, verified) && !e.signals.includes("fact.professional") }));
     const profileContext = mindsetRef.current === "subject" && !councilRef.current ? buildPersonaBrief(latest, "") : undefined;
-    return ({ profileContext, tried: triedForPrompt(latest), contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name,
+    return ({ profileContext, style: councilRef.current ? undefined : styleBrief(styleProfile(latest)) || undefined, tried: triedForPrompt(latest), contextFiles: context.filesRef.current, memories: (getState().memories ?? []).filter((x) => x.mindprintId === mp.id).slice(-40).map(({ at, ask, learned }) => ({ at, ask, learned })), mindprintId: mp.id, subject: mp.subject.name,
     goldenReports: getPersonGoldenReportLinks(
       getState().mindprints.find(person => person.id === mp.id) ?? mp,
       getState().companyWorkspaces || [],
