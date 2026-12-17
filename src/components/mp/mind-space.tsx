@@ -9,10 +9,11 @@ import { buildLifeTrail, shorten } from "@/lib/mindprint/life-trail";
 import { chartDate, dateLabel } from "@/lib/mindprint/date-reconstruction";
 import type { TrailNote } from "@/lib/mindprint/trail-notes";
 import type { atrium } from "./mind-atrium";
+import type { mindWorld } from "./mind-world";
 import "./mind-space.css";
 
 type Props={mp:Mindprint;model:Model;notes?:TrailNote[]};
-type RecordCard={title:string;body:string;label:string;source:string;url?:string;quote?:string;date?:string;why?:string;signal?:string;accent?:string;question?:string};
+type RecordCard={title:string;body:string;label:string;source:string;url?:string;quote?:string;date?:string;why?:string;signal?:string;accent?:string;question?:string;context?:string;decision?:string;outcome?:string;year?:number};
 const titles=["Present","Origins","Thinking","Decisions","In practice","Possibilities","Inner World"];
 const prompts=["What would justify a change of direction?","What would they test before committing resources?","Who would they want involved in this decision?"];
 function collection({mp,model,notes}:Props){
@@ -20,7 +21,9 @@ function collection({mp,model,notes}:Props){
   const rows=trail.map(m=>({
     title:m.title,label:m.kind+" · "+dateLabel(m),date:chartDate(m),
     body:[m.detail,m.context,m.reason,m.outcome].filter(Boolean).join("\n\n"),
-    source:m.source||m.origin,url:m.url,why:m.dateResolution?.reason,quote:m.dateResolution?.anchors?.[0]?.quote
+    source:m.source||m.origin,url:m.url,why:m.dateResolution?.reason,quote:m.dateResolution?.anchors?.[0]?.quote,
+    context:m.context||undefined,decision:m.reason||undefined,outcome:m.outcome||undefined,
+    year:(()=>{const y=/\b(19|20)\d\d\b/.exec(chartDate(m)||"");return y?+y[0]:undefined})()
   }));
   const saved=new Map(mp.sources.map(s=>[s.id,s]));
   const recovered=withRecoveredEvidence(mp),inner=innerWorld(recovered);
@@ -44,7 +47,8 @@ function collection({mp,model,notes}:Props){
   const colors=["#ffc98e","#90ddff","#80ffe0","#ffac91","#c6afff","#ffe19e"];
   const portals=rooms.map((r,i)=>({title:titles[i],count:r.length,preview:r[0]?.title||"Awaiting evidence",color:colors[(i+seed)%6]}));
   rooms.push(inner.cards);
-  return {rooms,seed,portals,links:inner.links};
+  const life=rows.map(r=>({title:r.title,date:r.date,year:r.year,url:r.url,source:r.source}));
+  return {rooms,seed,portals,links:inner.links,life};
 }
 export function MindSpace(props:Props){
   const [open,set]=useState(false);
@@ -57,7 +61,7 @@ export function MindSpace(props:Props){
 }
 function Visit({mp,model,notes}:Props){
   const data=useMemo(()=>collection({mp,model,notes}),[mp,model,notes]);
-  const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<ReturnType<typeof atrium>|null>(null);
+  const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<ReturnType<typeof atrium>|ReturnType<typeof mindWorld>|null>(null);
   const [zone,setZone]=useState(-1),[index,setIndex]=useState(0),[query,search]=useState("");
   const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
@@ -70,9 +74,13 @@ function Visit({mp,model,notes}:Props){
     let gone=false;
     const el=canvas.current!;
     el.focus();
-    import("./mind-atrium").then(({atrium})=>{
-      if(gone)return;
-      engine.current=atrium(el,data.portals,data.seed,(i,j)=>{run(false);play(false);if(j===undefined)go(i);else setIndex(j)});
+    const pick=(i:number,j?:number)=>{run(false);play(false);if(j===undefined){go(i);return}if(i!==view.current.zone){go(i);search("")}setIndex(j)};
+    // True 3D (WebGL) first; the 2D atrium is the fallback when WebGL is unavailable.
+    import("./mind-world").then(({mindWorld})=>mindWorld(el,data.portals,data.seed,pick,data.life))
+      .catch(()=>import("./mind-atrium").then(({atrium})=>atrium(el,data.portals,data.seed,pick)))
+      .then(eng=>{
+      if(gone){eng.dispose();return}
+      engine.current=eng;
       engine.current.focus(view.current.zone);
       engine.current.show(view.current.zone,view.current.items,view.current.index);
       engine.current.pause(view.current.paused);
