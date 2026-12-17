@@ -50,3 +50,7 @@
 .mind-room .mind-modes+input{margin-top:8px}
 @media(max-width:650px){.mind-room header h2{font-size:14px;overflow-wrap:anywhere}.mind-room header button{white-space:nowrap}}
 .mind-pair{border-left:2px solid;padding:12px;background:#05111e;color:#c4def2;font-size:14px}
+.mind-time{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;padding:.4rem .7rem;border:1px solid rgba(255,201,142,.45);border-radius:999px;background:rgba(3,10,19,.82);color:#ffe19e;font:600 .78rem ui-monospace,monospace;z-index:3}
+.mind-time input{width:min(42vw,320px);accent-color:#ffc98e}
+.mind-time button{min-width:2rem;min-height:2rem;border:1px solid rgba(255,201,142,.5);border-radius:999px;background:transparent;color:inherit;padding:0 .6rem}
+.mind-time output{min-width:4.5rem;text-align:center}
