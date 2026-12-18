@@ -1,3 +1,4 @@
+import { PublicRecords } from "@/components/mp/public-records";
 import { linkScanToMember } from "@/lib/mindprint/company-intake";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -736,6 +737,7 @@ function Scan() {
           </Panel>
 
           <Panel title="Evidence sources" eyebrow="03">
+            <PublicRecords key={JSON.stringify([name,company,url])} name={name} sources={expansions} add={source => setExpansions(current => current.some(s => samePublicUrl(s.url, source.url)) ? current : [...current, source])} />
             <label className="eyebrow mb-1.5 block">Profile text / About section</label>
             <textarea className={cn(inputCls, "min-h-28")} value={profile} onChange={(e) => setProfileDraft({ text: e.target.value, auto: false })} placeholder="Paste headline, About section and experience…" />
             <label className="eyebrow mb-1.5 mt-4 block">Posts & comments (separate with a blank line)</label>
