@@ -78,11 +78,12 @@ export function MindSpace(props:Props){
 function Visit({mp,model,notes}:Props){
   const data=useMemo(()=>collection({mp,model,notes}),[mp,model,notes]);
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<ReturnType<typeof atrium>|ReturnType<typeof mindWorld>|null>(null);
+  const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const layer=useRef<HTMLDivElement>(null);
   const [inside,setInside]=useState(false),[peek,setPeek]=useState<number|null>(null);
   const entries=useMemo(()=>{
     const seen=new Set<string>();
-    return [7,1,6,2,3,4,0,5].flatMap(room=>data.rooms[room].map((card,index)=>({room,index,card})))
+    return [7,1,6,2,3,4,0].flatMap(room=>data.rooms[room].map((card,index)=>({room,index,card})))
       .sort((a,b)=>a.index-b.index).filter(({card})=>{
         const key=card.title+"|"+card.body;
         if(seen.has(key))return false;
@@ -114,7 +115,7 @@ function Visit({mp,model,notes}:Props){
     const mix=()=>{
       if(!sound.current)return;
       const {ctx,gain}=sound.current;
-      gain.gain.setTargetAtTime(document.hidden||paused?0:inside?.006:.003,ctx.currentTime,.12);
+      gain.gain.setTargetAtTime(document.hidden||paused?0:inside ? .006 : .003,ctx.currentTime,.12);
     };
     mix();document.addEventListener("visibilitychange",mix);
     return ()=>document.removeEventListener("visibilitychange",mix);
@@ -131,7 +132,7 @@ function Visit({mp,model,notes}:Props){
   }
   const [canWalk,setCanWalk]=useState(false);
   const [zone,setZone]=useState(-1),[index,setIndex]=useState(0),[query,search]=useState("");
-  const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
   const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
