@@ -78,6 +78,7 @@ export function MindSpace(props:Props){
 function Visit({mp,model,notes}:Props){
   const data=useMemo(()=>collection({mp,model,notes}),[mp,model,notes]);
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<ReturnType<typeof atrium>|ReturnType<typeof mindWorld>|null>(null);
+  const [canWalk,setCanWalk]=useState(false);
   const [zone,setZone]=useState(-1),[index,setIndex]=useState(0),[query,search]=useState("");
   const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
@@ -98,7 +99,7 @@ function Visit({mp,model,notes}:Props){
       .catch(()=>import("./mind-atrium").then(({atrium})=>atrium(el,data.portals,data.seed,pick)))
       .then(eng=>{
       if(gone){eng.dispose();return}
-      engine.current=eng;
+      engine.current=eng;setCanWalk("walk" in eng);
       if("timeSpan" in eng)setSpan(eng.timeSpan());
       engine.current.focus(view.current.zone);
       engine.current.show(view.current.zone,view.current.items,view.current.index);
@@ -144,6 +145,9 @@ function Visit({mp,model,notes}:Props){
   const future=item?data.rooms[5].findIndex(r=>r.source===item.source&&r.quote===(item.quote||item.body)):-1;
   const panel=useRef<HTMLElement>(null);
   useEffect(()=>{panel.current?.scrollTo(0,0);choose("")},[zone,index,query,signal]);
+  const stick=useRef({x:0,y:0,frame:0});
+  const stopWalk=()=>{cancelAnimationFrame(stick.current.frame);stick.current={x:0,y:0,frame:0}};
+  useEffect(()=>{window.addEventListener("blur",stopWalk);return ()=>{window.removeEventListener("blur",stopWalk);stopWalk()}},[]);
   const move=(i:number)=>{run(false);play(false);setIndex(i)};
   return <>
     <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
@@ -157,6 +161,30 @@ function Visit({mp,model,notes}:Props){
     <div className="mind-world">
       <canvas ref={canvas} tabIndex={0} aria-label="Drag to turn. Scroll, touchpad or WASD to walk. Right-drag or two fingers to pan. Select a gallery or the brain."/>
       {unavailable&&<p>3D unavailable. Select a gallery below to explore the records.</p>}
+      <style>{`
+        .mind-stick{display:none!important}
+        @media(pointer:coarse){
+          .mind-world:has(.mind-stick) .mind-pad{display:none}
+          .mind-room .mind-stick{display:grid!important;position:absolute;left:16px;bottom:66px;z-index:5;width:86px;height:86px;border-radius:50%;touch-action:none;user-select:none;background:radial-gradient(circle,#578fa944,#06101bb0);border:1px solid #9deaff77;place-items:center;padding:0}
+          .mind-stick span{font-size:10px;pointer-events:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#143345;border:1px solid #b7efff;color:white}
+        }`}</style>
+      {canWalk&&<button className="mind-stick" aria-label="Drag to walk. Drag the scene to look. Pinch to travel." onPointerDown={e=>{
+        e.preventDefault();stopWalk();play(false);setTravel(false);
+        const pad=e.currentTarget;pad.setPointerCapture(e.pointerId);
+        let last=performance.now();
+        const tick=(now:number)=>{
+          const dt=Math.min(.05,(now-last)/1000);last=now;
+          const eng=engine.current,axis=stick.current;
+          if(eng&&"walk" in eng)eng.walk(-axis.y*dt*5,axis.x*dt*5);
+          axis.frame=requestAnimationFrame(tick);
+        };
+        stick.current.frame=requestAnimationFrame(tick);
+      }} onPointerMove={e=>{
+        const pad=e.currentTarget;if(!pad.hasPointerCapture(e.pointerId))return;
+        const box=pad.getBoundingClientRect(),x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2;
+        const length=Math.max(32,Math.hypot(x,y));stick.current.x=x/length;stick.current.y=y/length;
+        (pad.firstElementChild as HTMLElement).style.transform="translate("+x/length*24+"px,"+y/length*24+"px)";
+      }} onLostPointerCapture={e=>{stopWalk();(e.currentTarget.firstElementChild as HTMLElement).style.transform=""}}><span>Walk</span></button>}
       <div className="mind-pad">{([["arrowleft","Turn left",RotateCcw],["w","Walk forward",ArrowUp],["s","Walk back",ArrowDown],["arrowright","Turn right",RotateCw]] as const).map(([k,label,Icon])=><button key={k} aria-label={label} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);engine.current?.hold(k)}} onLostPointerCapture={()=>engine.current?.release()} onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")engine.current?.hold(k)}} onKeyUp={()=>engine.current?.release()} onBlur={()=>engine.current?.release()}><Icon size={17}/></button>)}</div>
       {span&&<div className="mind-time" role="group" aria-label="Travel through time">
         <button aria-label={travel?"Stop time travel":"Travel through time"} onClick={()=>{if(travel)setTravel(false);else{if(year!==null&&year>=span.max)timeTo(span.min);setTravel(true)}}}>{travel?"Ⅱ":"▶"}</button>

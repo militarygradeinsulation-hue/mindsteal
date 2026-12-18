@@ -631,12 +631,21 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const [a, b] = [...touches.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   };
+  function endTouch(id:number){
+    touches.delete(id);
+    if(!pinch)return false;
+    if(touches.size>=2){pinch=twoFinger();return true}
+    pinch=null;
+    const finger=touches.values().next().value;
+    drag=finger?{...finger,moved:10,pan:false}:null;
+    return true;
+  }
   canvas.oncontextmenu = e => e.preventDefault();
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId); auto=false; goal = null;
     if (e.pointerType === "touch") {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) { pinch = twoFinger(); drag = null; return; }
+      if (touches.size >= 2) { pinch = twoFinger(); drag = null; return; }
     }
     drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.button === 1 || e.shiftKey };
   };
@@ -660,11 +669,11 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.pan) { move(0, -dx * 0.012, dy * 0.012); return; }
-    cam.yaw += dx * 0.0042; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * 0.0035, -1.2, 1.2); dirty = true;
+    const sensitivity=e.pointerType==="touch"?Math.min(.009,3.2/Math.max(320,canvas.clientWidth)):.0042;
+    cam.yaw += dx*sensitivity; cam.pitch=THREE.MathUtils.clamp(cam.pitch+dy*sensitivity*.84,-1.2,1.2); dirty=true;
   };
   canvas.onpointerup = e => {
-    touches.delete(e.pointerId);
-    if (pinch) { if (touches.size < 2) pinch = null; drag = null; return; }
+    if(endTouch(e.pointerId))return;
     const wasClick = drag && drag.moved < 6 && e.button === 0; drag = null;
     if (!wasClick) return;
     if(inPassage && cam.pos.z>6.2){leavePassage();goal=lookFrom(new THREE.Vector3(0,BRAIN_Y,2.5),brain.position);return;}
@@ -675,7 +684,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const hit = hits.find(h => h.object.userData?.synapse) ?? hits.find(h => h.object.userData && h.object.userData.pick !== undefined);
     if (hit) select(hit.object.userData.pick, hit.object.userData.record);
   };
-  canvas.onpointercancel = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; };
+  canvas.onpointercancel = e => { if(!endTouch(e.pointerId))drag=null; };
   // Mouse wheel and touchpad: scroll walks forward/back, sideways scroll
   // strafes, pinch (ctrl+wheel) walks faster, shift+scroll strafes.
   canvas.onwheel = e => {
@@ -770,6 +779,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   frame = requestAnimationFrame(loop);
 
   return {
+    walk: (forward:number,side:number)=>move(forward,side),
     fly,
     focus,
     show,
