@@ -83,14 +83,6 @@ function Visit({mp,model,notes}:Props){
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
   const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
-  const [intro,setIntro]=useState(!paused);
-  const [fade,setFade]=useState(false);
-  const finish=()=>{setIntro(false);canvas.current?.focus()};
-  useEffect(()=>{
-    if(!intro)return;
-    const timeout=window.setTimeout(()=>{setIntro(false);canvas.current?.focus()},13500);
-    return ()=>window.clearTimeout(timeout);
-  },[intro]);
   const [pin,pinTo]=useState<RecordCard>();
   const [span,setSpan]=useState<{min:number;max:number}|null>(null),[year,setYear]=useState<number|null>(null),[travel,setTravel]=useState(false);
   const timeTo=(y:number|null)=>{setYear(y);const e=engine.current;if(e&&"time" in e)e.time(y)};
@@ -99,7 +91,7 @@ function Visit({mp,model,notes}:Props){
   useEffect(()=>{
     let gone=false;
     const el=canvas.current!;
-    if(!intro)el.focus();
+    el.focus();
     const pick=(i:number,j?:number)=>{run(false);play(false);if(j===undefined){go(i);return}if(i!==view.current.zone){go(i);search("")}setIndex(j)};
     // True 3D (WebGL) first; the 2D atrium is the fallback when WebGL is unavailable.
     import("./mind-world").then(({mindWorld})=>mindWorld(el,data.portals,data.seed,pick,data.life,data.extras))
@@ -154,16 +146,8 @@ function Visit({mp,model,notes}:Props){
   useEffect(()=>{panel.current?.scrollTo(0,0);choose("")},[zone,index,query,signal]);
   const move=(i:number)=>{run(false);play(false);setIndex(i)};
   return <>
-    {intro&&<div style={{position:"absolute",inset:0,zIndex:100,background:"#030609",opacity:fade?0:1,transition:"opacity 1.25s",overflow:"hidden"}} onClick={finish}>
-      <video src="/mind-entry.mp4" autoPlay muted playsInline onError={finish} onEnded={finish}
-        onTimeUpdate={e=>{if(e.currentTarget.currentTime>=8.6)setFade(true)}}
-        style={{width:"100%",height:"100%",objectFit:"cover",objectPosition:"50% 50%"}}/>
-      <div style={{position:"absolute",inset:"auto 0 0",display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"40px 5% max(28px,env(safe-area-inset-bottom))",background:"linear-gradient(transparent,#040712e8)",color:"white"}}>
-        <div><small>ENTERING MIND SPACE · ILLUSTRATION</small><div style={{fontSize:20}}>{mp.subject.name}</div></div>
-        <button autoFocus onClick={finish} style={{padding:"10px 16px",border:"1px solid #ffffff60",borderRadius:24,color:"white",background:"#101a2c"}}>Skip intro</button>
-      </div>
-    </div>}
-    <header inert={intro}><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
+    <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
+      <button onClick={()=>{play(false);setTravel(false);go(-1);const e=engine.current;if(e&&"fly" in e){pause(false);e.pause(false);e.fly()}canvas.current?.focus()}}>Fly in</button>
       <button className="mind-inner" aria-pressed={inner} onClick={()=>{play(false);go(6)}}>Inner World</button>
       <button aria-pressed={zone===7} disabled={!data.rooms[7]?.length} onClick={()=>{play(false);go(7)}}>Synapses</button>
       <button onClick={()=>{surface(!solid)}}>{solid?"Network":"Anatomy"}</button>
