@@ -11,6 +11,8 @@ const file = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 describe("public Mindprint SEO and AEO", () => {
   it("uses one consistent public canonical site for sitemap, schema and FAQ", () => {
     const sitemap = file("public/sitemap.xml");
+    expect(PUBLIC_ORIGIN).toBe("https://forensicai.technology");
+    expect(sitemap).not.toContain("mindsteal.lovable.app");
     expect(sitemap.startsWith('<?xml version="1.0"')).toBe(true);
     for (const url of ["/", "/methodology", "/how-it-works", "/privacy", "/purchase-info"]) {
       expect(sitemap).toContain("<loc>" + PUBLIC_ORIGIN + url + "</loc>");
