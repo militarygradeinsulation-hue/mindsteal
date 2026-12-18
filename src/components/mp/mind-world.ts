@@ -1,3 +1,4 @@
+import { neuralFlight } from "./neural-flight";
 /**
  * Mind World: the WebGL (three.js) version of the Mind Space atrium.
  *
@@ -419,6 +420,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     return ys.length ? { min: Math.min(...ys), max: Math.max(...ys) } : null;
   })();
   function time(year: number | null) {
+    if(year!==null)leavePassage();
     timeYear = year;
     for (const [o, y, full] of timed) { o.material.opacity = year === null || y <= year ? full : full * 0.12; o.material.transparent = true; }
     if (year === null || !dated.length) { now.material.opacity = 0; nowLabel.visible = false; }
@@ -556,9 +558,20 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const d = target.clone().sub(pos);
     return { pos, yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) };
   }
-  let entering = true;
+  const flight=neuralFlight(scene,dot,seed,BRAIN_Y);
+  let entering=true, auto=false, progress=0, inPassage=false;
+  flight.root.visible=false;
+  function fly(){
+    if(reduced)return;
+    goal=null;keys.clear();progress=0;auto=true;inPassage=true;dirty=true;
+    cam.pos.set(0,BRAIN_Y-.64,10+Math.max(6,3.85/camera.aspect));cam.pitch=0;cam.yaw=0;
+  }
+  function leavePassage(){auto=false;inPassage=false;dirty=true}
+
   function focus(i: number) {
     keys.clear();
+    if(entering && i<0 && !reduced){entering=false;fly();return}
+    leavePassage();
     if (entering && i < 0 && synapses.length) {
       entering = false;
       goal = lookFrom(new THREE.Vector3(0,BRAIN_Y+.12,3.1),new THREE.Vector3(0,BRAIN_Y,0));
@@ -608,7 +621,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const rightVec = () => new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
   /** Walk forward/back, strafe and rise in world units, from any device. */
   const move = (forward: number, strafe: number, rise = 0) => {
-    goal = null;
+    auto=false;goal = null;
     cam.pos.addScaledVector(fwdVec(), forward).addScaledVector(rightVec(), strafe);
     cam.pos.y = THREE.MathUtils.clamp(cam.pos.y + rise, -1, 9);
     const r = Math.hypot(cam.pos.x, cam.pos.z); if (r > ROAD_R1 + 6) { cam.pos.x *= (ROAD_R1 + 6) / r; cam.pos.z *= (ROAD_R1 + 6) / r; }
@@ -618,12 +631,21 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const [a, b] = [...touches.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   };
+  function endTouch(id:number){
+    touches.delete(id);
+    if(!pinch)return false;
+    if(touches.size>=2){pinch=twoFinger();return true}
+    pinch=null;
+    const finger=touches.values().next().value;
+    drag=finger?{...finger,moved:10,pan:false}:null;
+    return true;
+  }
   canvas.oncontextmenu = e => e.preventDefault();
   canvas.onpointerdown = e => {
-    canvas.setPointerCapture(e.pointerId); goal = null;
+    canvas.setPointerCapture(e.pointerId); auto=false; goal = null;
     if (e.pointerType === "touch") {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) { pinch = twoFinger(); drag = null; return; }
+      if (touches.size >= 2) { pinch = twoFinger(); drag = null; return; }
     }
     drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.button === 1 || e.shiftKey };
   };
@@ -647,13 +669,14 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.pan) { move(0, -dx * 0.012, dy * 0.012); return; }
-    cam.yaw += dx * 0.0042; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * 0.0035, -1.2, 1.2); dirty = true;
+    const sensitivity=e.pointerType==="touch"?Math.min(.009,3.2/Math.max(320,canvas.clientWidth)):.0042;
+    cam.yaw += dx*sensitivity; cam.pitch=THREE.MathUtils.clamp(cam.pitch+dy*sensitivity*.84,-1.2,1.2); dirty=true;
   };
   canvas.onpointerup = e => {
-    touches.delete(e.pointerId);
-    if (pinch) { if (touches.size < 2) pinch = null; drag = null; return; }
+    if(endTouch(e.pointerId))return;
     const wasClick = drag && drag.moved < 6 && e.button === 0; drag = null;
     if (!wasClick) return;
+    if(inPassage && cam.pos.z>6.2){leavePassage();goal=lookFrom(new THREE.Vector3(0,BRAIN_Y,2.5),brain.position);return;}
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -661,7 +684,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const hit = hits.find(h => h.object.userData?.synapse) ?? hits.find(h => h.object.userData && h.object.userData.pick !== undefined);
     if (hit) select(hit.object.userData.pick, hit.object.userData.record);
   };
-  canvas.onpointercancel = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; };
+  canvas.onpointercancel = e => { if(!endTouch(e.pointerId))drag=null; };
   // Mouse wheel and touchpad: scroll walks forward/back, sideways scroll
   // strafes, pinch (ctrl+wheel) walks faster, shift+scroll strafes.
   canvas.onwheel = e => {
@@ -672,7 +695,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     else if (e.shiftKey) move(0, (dy || dx) * 0.006);
     else move(-dy * 0.006, dx * 0.006);
   };
-  canvas.onkeydown = e => { const k = e.key.toLowerCase(); if (/^(w|a|s|d|q|e| |arrowleft|arrowright|arrowup|arrowdown)$/.test(k)) { e.preventDefault(); goal = null; keys.add(k); } };
+  canvas.onkeydown = e => { const k = e.key.toLowerCase(); if (/^(w|a|s|d|q|e| |arrowleft|arrowright|arrowup|arrowdown)$/.test(k)) { e.preventDefault(); auto=false;goal = null; keys.add(k); } };
   canvas.onkeyup = e => { keys.delete(e.key.toLowerCase()); };
   canvas.onblur = () => keys.clear();
 
@@ -688,11 +711,26 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   // ---------- loop ----------
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    const dt = THREE.MathUtils.clamp((t-last)/1000,0,.05); last = t;
     const live = !paused || goal || keys.size || paths.some(p => clock - p.born < p.grow);
     if (!live && !dirty) return;
     clock += dt;
+    if(auto&&!paused){
+      progress=Math.min(1,progress+dt/10);
+      const u=progress, smooth=THREE.MathUtils.smoothstep;
+      const start=Math.max(6,3.85/camera.aspect);
+      const z=u<.4?10+start-(start-1.85)*Math.pow(u/.4,1.5):11.85-9.35*(1-Math.pow((1-u)/.6,1.52));
+      const arc=Math.sin(Math.PI*u);
+      cam.pos.set(.16*arc*Math.sin(u*10),BRAIN_Y-.64*(1-smooth(u,0,.37))+.07*arc*Math.sin(u*13),z);
+      cam.yaw=.035*arc*Math.sin(u*9);cam.pitch=.025*arc*Math.sin(u*12);
+      if(u>=1)leavePassage();
+    }
     step(dt);
+    if(inPassage && cam.pos.z<2.55)leavePassage();
+    flight.root.visible=inPassage;
+    if(inPassage)flight.update(clock,cam.pos.z);
+    const tunnel=inPassage&&cam.pos.z>6.2;
+    bloom.strength=inPassage ? .26+.54*THREE.MathUtils.smoothstep(cam.pos.z,3,8):.26;
     if (!paused) {
       brain.rotation.y = Math.sin(clock * 0.15) * 0.12;
       const near = THREE.MathUtils.smoothstep(camera.position.distanceTo(brain.position), 2.2, 6);
@@ -722,11 +760,12 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     }
     const wp = new THREE.Vector3();
     for (const l of fadeNear) { l.getWorldPosition(wp); const d = wp.distanceTo(cam.pos); l.material.opacity = l.userData.gallery === gallery ? 0 : THREE.MathUtils.clamp((d - 3) / 3, 0, 1); }
-    camera.layers.set(0);
+    camera.layers.set(tunnel?3:0);
+    if(inPassage)camera.layers.enable(3);
     composer.render();
     // Labels on top, crisp and un-bloomed.
     renderer.autoClear = false;
-    camera.layers.set(TEXT_LAYER);
+    camera.layers.set(tunnel?4:TEXT_LAYER);
     const bg = scene.background;
     scene.background = null; // a background here would repaint over the bloomed frame
     renderer.clearDepth();
@@ -740,11 +779,13 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   frame = requestAnimationFrame(loop);
 
   return {
+    walk: (forward:number,side:number)=>move(forward,side),
+    fly,
     focus,
     show,
-    surface: (on: boolean) => { shell.visible = halo.visible = haloLines.visible = innerLines.visible = on; core.material.opacity = on ? 0.18 : 0.55; canvas.dataset.surface = on ? "cortex" : "network"; dirty = true; },
+    surface: (on: boolean) => { if(!on&&inPassage){leavePassage();goal=lookFrom(new THREE.Vector3(0,BRAIN_Y,3.1),brain.position)} shell.visible = halo.visible = haloLines.visible = innerLines.visible = on; core.material.opacity = on ? 0.18 : 0.55; canvas.dataset.surface = on ? "cortex" : "network"; dirty = true; },
     pause: (on: boolean) => { paused = on || reduced; dirty = true; },
-    hold: (k: string) => { goal = null; keys.add(k); },
+    hold: (k: string) => { auto=false;goal = null; keys.add(k); },
     time,
     timeSpan: () => span,
     release: () => keys.clear(),
