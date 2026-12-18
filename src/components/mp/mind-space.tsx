@@ -82,7 +82,7 @@ function Visit({mp,model,notes}:Props){
   const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
-  const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(!data.rooms[7]?.length);
+  const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
   const [intro,setIntro]=useState(!paused);
   const [fade,setFade]=useState(false);
   const finish=()=>{setIntro(false);canvas.current?.focus()};
@@ -111,7 +111,7 @@ function Visit({mp,model,notes}:Props){
       engine.current.focus(view.current.zone);
       engine.current.show(view.current.zone,view.current.items,view.current.index);
       engine.current.pause(view.current.paused);
-      engine.current.surface(!data.rooms[7]?.length);
+      engine.current.surface(true);
     }).catch(()=>{if(!gone)failed(true)});
     return ()=>{gone=true;engine.current?.dispose();engine.current=null};
   },[data]);

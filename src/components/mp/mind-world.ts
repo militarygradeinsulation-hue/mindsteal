@@ -695,7 +695,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     step(dt);
     if (!paused) {
       brain.rotation.y = Math.sin(clock * 0.15) * 0.12;
-      shellMat.opacity = 0.5 + Math.sin(clock * 1.3) * 0.06;
+      const near = THREE.MathUtils.smoothstep(camera.position.distanceTo(brain.position), 2.2, 6);
+      shellMat.opacity = (.12 + .38 * near) * (1 + Math.sin(clock * 1.3) * .12);
       haloMat.opacity = 0.12 + Math.sin(clock * 0.9 + 1.1) * 0.04;
       for (const nb of nebulaSprites) {
         nb.angle += nb.speed * dt * 0.1;
