@@ -54,7 +54,15 @@ function collection({mp,model,notes}:Props){
   let gev:ReturnType<typeof godsEyeBrain>|null=null;
   try{gev=godsEyeBrain(mp)}catch{gev=null}
   const nodes=(gev?.nodes??[]).filter(n=>n.id!=="core"&&n.id!=="intake");
-  const synapses:Synapse[]=nodes.map(n=>({id:n.id,p:n.p,color:SYN_COLOR[n.g]??"#7fe9ff",title:n.title,year:n.year,url:n.url}));
+  // "core" and "intake" are structural hubs, not browsable records — every
+  // other synapse's first link to its source routes through one of them.
+  // Keep them as real, wired, non-selectable points so those links render
+  // instead of silently referencing a node that was never drawn.
+  const hubs=(gev?.nodes??[]).filter(n=>n.id==="core"||n.id==="intake");
+  const synapses:Synapse[]=[
+    ...nodes.map(n=>({id:n.id,p:n.p,color:SYN_COLOR[n.g]??"#7fe9ff",title:n.title,year:n.year,url:n.url})),
+    ...hubs.map(n=>({id:n.id,p:n.p,color:"#ffe9b8",title:n.title,year:n.year,url:n.url,hub:true as const})),
+  ];
   rooms.push(nodes.map(n=>({title:n.title,label:n.code+" · "+n.category.toLowerCase(),body:n.read,quote:n.quote,source:n.source||"Saved source",url:n.url,date:String(n.year),year:n.year,accent:SYN_COLOR[n.g]})));
   return {rooms,seed,portals,links:inner.links,life,extras:{synapses,links:gev?.links??[]}};
 }
