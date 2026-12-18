@@ -16,6 +16,16 @@ import { linkedInProfileSlug } from "./public-source-discovery";
 
 export const WEAK_ATTRIBUTION = /review attribution|name \+ author page url match/i;
 
+/** Obituary and memorial pages. A prospect is a living person, so a memorial
+ * page under the same name is a namesake unless it links their exact profile. */
+const MEMORIAL_HOST = /(?:^|\.)(?:legacy\.com|dignitymemorial\.com|tributearchive\.com|everloved\.com|forevermissed\.com|echovita\.com|findagrave\.com|obituaries\.com)$/i;
+const MEMORIAL_TEXT = /\b(?:obituary|obituaries|passed away|in loving memory|celebration of life|funeral (?:service|home)|visitation will be held|survived by|predeceased)\b/i;
+export function memorialPage(url: string | undefined, text: string): boolean {
+  let host = "";
+  try { host = url ? new URL(/^https?:/i.test(url) ? url : "https://" + url).hostname : ""; } catch { host = ""; }
+  return MEMORIAL_HOST.test(host) || MEMORIAL_TEXT.test((text || "").slice(0, 4000));
+}
+
 export type IdentityCandidate = {
   role: string;
   organization: string;
@@ -125,7 +135,9 @@ export function resolveIdentity(mp: Mindprint): IdentityResolution {
     const cands = perSource.get(src.id)!;
     const linksProfile = !!slug && src.text.toLowerCase().includes(`linkedin.com/in/${slug.toLowerCase()}`);
     const sharesOrg = anchor.orgs.some(o => has(src.text, o));
-    if (linksProfile || sharesOrg) { confirmed.add(src.id); continue; }
+    if (linksProfile) { confirmed.add(src.id); continue; }
+    if (memorialPage(src.url, src.text)) { rejected.add(src.id); continue; }
+    if (sharesOrg) { confirmed.add(src.id); continue; }
     // A page whose headline names only other employers is a namesake.
     const conflicts = anchor.orgs.length > 0 && cands.length > 0 && !cands.some(c => anchor.orgs.some(o => has(c.organization, o) || has(o, c.organization)));
     if (conflicts) { rejected.add(src.id); continue; }
@@ -174,12 +186,22 @@ export function weakSourceAccepted(source: SourceDocument, mp?: Mindprint): bool
  * With a known employer, drop pages whose headline names only other employers and never
  * mention it. With no employer, keep them: the report's IdentityPicker lets the owner choose.
  */
-export function namesakeWeakPages(name: string, company: string, pages: { url: string; text: string }[]): Set<string> {
+export function namesakeWeakPages(name: string, company: string, pages: { url: string; text: string }[],
+  anchor: { slug?: string; text?: string } = {}): Set<string> {
   const drop = new Set<string>();
   const orgs = usableCompany(company) ? companyAliases(company) : [];
-  const heads = pages.map(p => ({ url: p.url, text: p.text, c: headlineCandidates(name, p.text.slice(0, 6000))[0] }));
-  if (orgs.length) {
-    for (const h of heads) if (h.c && !orgs.some(o => has(h.text, o))) drop.add(h.url);
+  const linksProfile = (t: string) => !!anchor.slug && t.toLowerCase().includes(`linkedin.com/in/${anchor.slug.toLowerCase()}`);
+  const anchorNouns = properNouns([company, anchor.text ?? ""].join(" "), [name]);
+  const sharedNouns = (t: string) => { const page = properNouns(t.slice(0, 6000), [name]); let n = 0; for (const w of anchorNouns) if (page.has(w)) n++; return n; };
+  for (const p of pages) {
+    if (linksProfile(p.text)) continue;
+    // A memorial page under the same name is never the prospect.
+    if (memorialPage(p.url, p.text)) { drop.add(p.url); continue; }
+    if (!orgs.length || orgs.some(o => has(p.text, o))) continue;
+    // Known employer not on the page: a headline naming another employer, or a
+    // page with nothing in common with the subject (an author page in another
+    // field), is a namesake.
+    if (headlineCandidates(name, p.text.slice(0, 6000))[0] || sharedNouns(p.text) < 2) drop.add(p.url);
   }
   return drop;
 }

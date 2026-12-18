@@ -604,7 +604,9 @@ async function runFirecrawlEnrichment(inputUrl: string, hint: { name?: string; c
     // Name-in-URL directory pages about namesakes must not reach synthesis.
     {
       const { namesakeWeakPages } = await import("./identity-resolution");
-      const drop = namesakeWeakPages(searchName, company, triage.accepted.filter(d => d.attribution === "name_and_url"));
+      const strong = triage.accepted.filter(d => d.attribution !== "name_and_url").map(d => d.text.slice(0, 6000)).join(" ");
+      const drop = namesakeWeakPages(searchName, company, triage.accepted.filter(d => d.attribution === "name_and_url"),
+        { slug: slug || undefined, text: [titleResolvedRole || suppliedRole, strong].filter(Boolean).join(" ") });
       if (drop.size) {
         const accepted = triage.accepted.filter(d => !drop.has(d.url));
         triage = { ...triage, accepted, autoAdded: accepted.length, excluded: triage.excluded + drop.size };
