@@ -54,3 +54,23 @@
 .mind-time input{width:min(42vw,320px);accent-color:#ffc98e}
 .mind-time button{min-width:2rem;min-height:2rem;border:1px solid rgba(255,201,142,.5);border-radius:999px;background:transparent;color:inherit;padding:0 .6rem}
 .mind-time output{min-width:4.5rem;text-align:center}
+
+.mind-room header{flex-wrap:wrap}
+.mind-room header>div{min-width:105px}
+.mind-anchors{position:absolute;inset:0;pointer-events:none}
+.mind-room .mind-anchors button{position:absolute;top:0;left:0;pointer-events:auto;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:36px;font:600 13px system-ui;background:#06121df2;border:1px solid #49677c;border-inline-width:4px;box-shadow:0 3px 16px #0009}
+.mind-room .mind-anchors button[hidden]{display:none}
+.mind-room .mind-anchors button:is(:hover,:focus-visible){background:#12374a;outline:2px solid #8bffed}
+.mind-room .mind-peek{position:absolute;right:14px;top:74px;z-index:7;width:min(370px,calc(100% - 28px));max-height:calc(100% - 205px);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:16px;border:1px solid;border-radius:14px;background:#05121bfa;box-shadow:0 12px 42px #000a;font:16px/1.52 system-ui;color:#ebf6ff}
+.mind-peek small,.mind-peek a{color:#a1f8ec}
+.mind-peek blockquote{padding-left:12px;border-left:2px solid #edc287;color:#ffe4be}
+.mind-peek>*+*{margin-top:10px}
+.mind-peek>div{display:flex;flex-wrap:wrap;gap:6px}
+.mind-room .mind-invite small{background:#04101dd9;border-radius:6px;padding:4px 8px}
+@media(max-width:700px),(max-height:520px){
+.mind-room .mind-invite button{font-size:12px;padding:8px}
+.mind-room .mind-peek{top:6px;max-height:calc(100% - 16px)}
+.mind-world:has(.mind-peek) .mind-invite{display:none}
+.mind-room header{gap:3px;padding:4px}
+.mind-room header button{padding:6px;font-size:11px}
+}
