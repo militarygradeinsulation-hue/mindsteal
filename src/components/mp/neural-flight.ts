@@ -83,7 +83,23 @@ export function neuralFlight(scene:T.Scene, dot:T.Texture, seed:number, y:number
   const beacon=new T.Sprite(new T.SpriteMaterial({map:dot,color:0xffffff,depthWrite:false,blending:T.AdditiveBlending}));root.add(beacon);beacon.scale.setScalar(.55);
   root.traverse(o=>o.layers.set(3));
   const v=new V();
-  return {root,update(t:number,z:number){
+  // Project the actual branch origins and moving impulses, in CSS pixels.
+  // Each group of four axons shares its origin's record.
+  const screen=new V(), matrix=new T.Matrix4();
+  const dots=Array.from({length:118*5},(_,i)=>({x:0,y:0,id:i<118?i:Math.floor((i-118)/4),visible:false}));
+  function project(camera:T.Camera,w:number,h:number){
+    matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(root.matrixWorld);
+    for(let i=0;i<dots.length;i++){
+      const d=dots[i];
+      if(i<118)screen.fromArray(hubs,i*3);
+      else screen.fromBufferAttribute(geo.attributes.position,i-118);
+      screen.applyMatrix4(matrix);
+      d.visible=Math.abs(screen.z)<1&&Math.abs(screen.x)<1&&Math.abs(screen.y)<1;
+      d.x=(screen.x+1)*w/2;d.y=(1-screen.y)*h/2;
+    }
+    return dots;
+  }
+  return {root,project,update(t:number,z:number){
     wire.opacity=.22*T.MathUtils.smoothstep(z,11.7,13.2);
     face.visible=wire.opacity>0;
     tissue.opacity=T.MathUtils.smoothstep(z,9.9,11.65);cortex.visible=tissue.opacity>0;
