@@ -60,6 +60,8 @@ const REGION: [number, number, number][] = [
   [0.05, -0.1, 0],     // 6 Inner World: limbic core
 ];
 const FIXED_SCALE = 0.0016;
+/** Camera layer for labels: rendered after bloom so text stays sharp. */
+const TEXT_LAYER = 1;
 const BRAIN_Y = 1.7, BRAIN_S = 1.05, ARCH_R = 5.2, ROAD_R0 = 7.2, ROAD_R1 = 17;
 
 export function webglAvailable(): boolean {
@@ -82,6 +84,8 @@ function label(text: string, opts: { color?: string; size?: number; max?: number
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: !opts.fixed, sizeAttenuation: !opts.fixed }));
   if (opts.fixed) s.renderOrder = 10;
+  // Text is drawn in a second, un-bloomed pass so glow never smears it.
+  s.layers.set(TEXT_LAYER);
   const scale = opts.fixed ? FIXED_SCALE : 0.0085;
   s.scale.set(w * scale, h * scale, 1);
   return s;
@@ -147,7 +151,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   // pathways, life road) actually bloom instead of reading as flat sprites.
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.45, 0.26);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.26, 0.35, 0.6);
   composer.addPass(bloom);
 
   // ---------- environment: a living mental universe, not a flat void ----------
@@ -181,7 +185,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const palette = ["#4fd1ff", "#ff9f6b", "#8f7bff", "#54e7c4"];
     for (let i = 0; i < 7; i++) {
       const color = palette[i % palette.length];
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebula, color, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebula, color, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
       const radius = 16 + rnd() * 34, angle = rnd() * TAU, baseY = -3 + rnd() * 20;
       s.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
       s.scale.setScalar(10 + rnd() * 16);
@@ -206,12 +210,12 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const shellGeo = new THREE.BufferGeometry();
   shellGeo.setAttribute("position", new THREE.BufferAttribute(net.surfacePositions, 3));
   shellGeo.setAttribute("color", new THREE.BufferAttribute(shellColor, 3));
-  const shellMat = new THREE.PointsMaterial({ size: 0.036, map: dot, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.68, blending: THREE.AdditiveBlending });
+  const shellMat = new THREE.PointsMaterial({ size: 0.036, map: dot, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.5, blending: THREE.AdditiveBlending });
   const shell = new THREE.Points(shellGeo, shellMat); brain.add(shell);
   // Halo: a sparse, larger, dimmer outer layer — the soft aura bloom picks up,
   // reading as a glowing field around the cortex rather than a hard edge.
   const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute("position", new THREE.BufferAttribute(net.haloPositions, 3));
-  const haloMat = new THREE.PointsMaterial({ color: "#7fe9ff", size: 0.09, map: dot, transparent: true, depthWrite: false, opacity: 0.22, blending: THREE.AdditiveBlending });
+  const haloMat = new THREE.PointsMaterial({ color: "#7fe9ff", size: 0.09, map: dot, transparent: true, depthWrite: false, opacity: 0.12, blending: THREE.AdditiveBlending });
   const halo = new THREE.Points(haloGeo, haloMat);
   brain.add(halo);
   const haloLineGeo = new THREE.BufferGeometry(); haloLineGeo.setAttribute("position", new THREE.BufferAttribute(net.haloLinePositions, 3));
@@ -243,7 +247,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   portals.slice(0, 6).forEach((p, i) => {
     const g = new THREE.Group(), pos = archPos(i); g.position.copy(pos); g.lookAt(0, 0, 0);
     const col = new THREE.Color(p.color);
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.045, 8, 48, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: p.count ? 0.95 : 0.3 }));
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.045, 8, 48, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: p.count ? 0.6 : 0.22 }));
     arch.position.y = -0.35; g.add(arch);
     const veil = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32, 0, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
     veil.position.y = -0.35; veil.userData = { pick: i }; g.add(veil); pickables.push(veil);
@@ -319,7 +323,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
    * following its curve after `updateThreads()` rebuilds it every frame. */
   const pulses: { sprite: THREE.Sprite; curve: () => THREE.Curve<THREE.Vector3>; speed: number; offset: number }[] = [];
   const spark = (color: string, size: number, parent: THREE.Object3D) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
     s.scale.setScalar(size); parent.add(s); return s;
   };
   synapses.forEach((n, k) => {
@@ -569,6 +573,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
 
   // ---------- input ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  ray.layers.enableAll(); // record cards live on the text layer and stay clickable
   let drag: { x: number; y: number; moved: number; pan: boolean } | null = null;
   const touches = new Map<number, { x: number; y: number }>();
   let pinch: { d: number; x: number; y: number } | null = null;
@@ -656,8 +661,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     step(dt);
     if (!paused) {
       brain.rotation.y = Math.sin(clock * 0.15) * 0.35;
-      shellMat.opacity = 0.62 + Math.sin(clock * 1.3) * 0.08;
-      haloMat.opacity = 0.18 + Math.sin(clock * 0.9 + 1.1) * 0.06;
+      shellMat.opacity = 0.5 + Math.sin(clock * 1.3) * 0.06;
+      haloMat.opacity = 0.12 + Math.sin(clock * 0.9 + 1.1) * 0.04;
       for (const nb of nebulaSprites) {
         nb.angle += nb.speed * dt * 0.1;
         nb.s.position.set(Math.cos(nb.angle) * nb.radius, nb.baseY + Math.sin(clock * 0.07 + nb.angle) * 1.4, Math.sin(nb.angle) * nb.radius);
@@ -678,7 +683,18 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     }
     const wp = new THREE.Vector3();
     for (const l of fadeNear) { l.getWorldPosition(wp); const d = wp.distanceTo(cam.pos); l.material.opacity = l.userData.gallery === gallery ? 0 : THREE.MathUtils.clamp((d - 3) / 3, 0, 1); }
+    camera.layers.set(0);
     composer.render();
+    // Labels on top, crisp and un-bloomed.
+    renderer.autoClear = false;
+    camera.layers.set(TEXT_LAYER);
+    const bg = scene.background;
+    scene.background = null; // a background here would repaint over the bloomed frame
+    renderer.clearDepth();
+    renderer.render(scene, camera);
+    scene.background = bg;
+    renderer.autoClear = true;
+    camera.layers.set(0);
     canvas.dataset.ready = "1";
     dirty = false;
   }
