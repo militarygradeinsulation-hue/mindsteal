@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { publicPageHead } from "@/lib/mindprint/public-seo";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Download, ExternalLink, FileText, Search } from "lucide-react";
 import dry1 from "@/data/golden-stay-dry-roofing-1.json";
@@ -35,13 +36,21 @@ const examples: Record<string, Example> = {
   },
 };
 export const Route = createFileRoute("/golden-preview/$slug")({
-  head: ({ params }) => ({
-    meta: [
-      { title: (examples[params.slug]?.name ?? "Golden Report") + " | Golden Report Preview by Aetheris" },
-      { name: "description", content: "Read an Aetheris business forensic report example, with extracted page text and page navigation." },
-      { name: "robots", content: "index,follow" },
-    ],
-  }),
+  loader: ({ params }) => {
+    if (!Object.prototype.hasOwnProperty.call(examples, params.slug)) throw notFound();
+  },
+  head: ({ params }) => {
+    if (!Object.prototype.hasOwnProperty.call(examples, params.slug)) {
+      return { meta: [{ title: "Report example not found | Mindprint" }, { name: "robots", content: "noindex, nofollow" }] };
+    }
+    const report = examples[params.slug];
+    return publicPageHead(
+      "/golden-preview/" + params.slug,
+      report.name + " | Golden Report Business Forensics Example",
+      "Explore the Aetheris Golden Report example for " + report.name + " (" + report.sector + "). Public-site business research; modeled exposure is not a verified loss.",
+      { type: "article", image: "/golden-reports/" + params.slug + "-cover.jpg", imageAlt: "Golden Report cover for " + report.name },
+    );
+  },
   component: GoldenPreview,
 });
 function GoldenPreview() {

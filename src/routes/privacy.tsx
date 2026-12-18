@@ -2,21 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
-import { PUBLIC_ORIGIN, AETHERIS_SITE } from "@/lib/mindprint/public-seo";
+import { publicPageHead, AETHERIS_SITE } from "@/lib/mindprint/public-seo";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({
-    meta: [
-      { title: "Privacy & Report Data | Mindprint Software by Aetheris" },
-      { name: "description", content: "How Mindprint handles authorized professional profile scans, paid reports, email delivery, public source material, retention and source limitations." },
-      { property: "og:title", content: "Mindprint Privacy & Data Retention" },
-      { property: "og:description", content: "Data used in public Mindprint reports, how long it remains available, and how to request support." },
-      { property: "og:url", content: PUBLIC_ORIGIN + "/privacy" },
-      { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary" },
-    ],
-    links: [{ rel: "canonical", href: PUBLIC_ORIGIN + "/privacy" }],
-  }),
+  head: () => publicPageHead(
+    "/privacy",
+    "Mindprint Privacy Policy & Report Data Handling | Aetheris",
+    "Understand Mindprint's report data sources, privacy, retention, access and research limitations. Learn how to contact Aetheris about your data.",
+    { type: "article" },
+  ),
   component: PrivacyPage,
 });
 

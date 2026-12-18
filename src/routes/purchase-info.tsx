@@ -2,21 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
-import { PUBLIC_ORIGIN, AETHERIS_SITE } from "@/lib/mindprint/public-seo";
+import { publicPageHead, AETHERIS_SITE } from "@/lib/mindprint/public-seo";
 
 export const Route = createFileRoute("/purchase-info")({
-  head: () => ({
-    meta: [
-      { title: "Mindprint and Golden Report Packages | Scope & Purchase Information" },
-      { name: "description", content: "Learn about Mindprint and Golden Report intelligence packages, evidence limits, proposed engagement scope and purchase terms before payment." },
-      { property: "og:title", content: "Mindprint Intelligence Packages and Purchase Information" },
-      { property: "og:description", content: "Review current report packages, evidence requirements and confirmed payment and delivery terms." },
-      { property: "og:url", content: PUBLIC_ORIGIN + "/purchase-info" },
-      { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary" },
-    ],
-    links: [{ rel: "canonical", href: PUBLIC_ORIGIN + "/purchase-info" }],
-  }),
+  head: () => publicPageHead(
+    "/purchase-info",
+    "Mindprint & Golden Report Packages | Scope & Purchase Information",
+    "Review Mindprint and Golden Report packages, eligibility, evidence requirements, engagement scope, and payment and delivery terms.",
+    { type: "article" },
+  ),
   component: PurchaseInformation,
 });
 

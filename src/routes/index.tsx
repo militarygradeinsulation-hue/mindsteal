@@ -9,25 +9,17 @@ import { BrainCodeLookup } from "@/components/mp/brain-code-lookup";
 import HalftoneWordmarkFooter from "@/components/ui/halftone-wordmark-footer";
 import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 import LiquidMetalShader from "@/components/ui/liquid-metal-shader";
-import { PUBLIC_ORIGIN, homepageStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
+import { publicPageHead, homepageStructuredData } from "@/lib/mindprint/public-seo";
 import { getHomepageMindprintShowcase } from "@/lib/mindprint/report-share.functions";
 
 export const Route = createFileRoute("/")({
   loader: async () => ({ mindprints: await getHomepageMindprintShowcase() }),
-  head: () => ({
-    meta: [
-      { title: "Mindprint by Aetheris | Intelligence Built Around You" },
-      { name: "description", content: "Explore how Mindprint combines documented reasoning, AI and business forensics to help $5M–$25M companies. Request a free three-minute demonstration." },
-      { property: "og:title", content: "Mindprint by Aetheris | Intelligence Built Around You" },
-      { property: "og:description", content: "Explore cited Golden Reports and professional Mindprints. Understand business friction, communication patterns and meeting preparation with visible evidence and limitations." },
-      { property: "og:url", content: PUBLIC_ORIGIN + "/" },
-      { property: "og:site_name", content: "Mindprint Software by Aetheris" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-    links: [{ rel: "canonical", href: PUBLIC_ORIGIN + "/" }],
-    scripts: [{ type: "application/ld+json", children: jsonLd(homepageStructuredData) }],
-  }),
+  head: () => publicPageHead(
+    "/",
+    "Mindprint by Aetheris | AI Business & Professional Intelligence",
+    "Explore evidence-backed business intelligence, professional communication research, Golden Reports and interactive Mind Space. Request a free three-minute demo.",
+    { schema: homepageStructuredData },
+  ),
   component: Landing,
 });
 
@@ -37,7 +29,7 @@ function FeaturedReportCard({ person, index }: {
 }) {
   const [imageIndex, setImageIndex] = useState(0);
   const images = person.portraitSources?.length ? person.portraitSources : [person.photoUrl, person.fallbackPhotoUrl].filter(Boolean);
-  return <a href={person.url} rel="noreferrer" aria-label={(person.isSharedReport ? "Read the shared Mindprint Intel report for " : "View public Mindprint example for ") + person.name}
+  return <a href={person.url} rel="noreferrer nofollow" aria-label={(person.isSharedReport ? "Read the shared Mindprint Intel report for " : "View public Mindprint example for ") + person.name}
     className="mp-glass-card group flex min-w-0 flex-col overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
     <div className="mp-glass-portrait relative flex aspect-[4/3] items-center justify-center overflow-hidden">
       {imageIndex < images.length
@@ -178,6 +170,7 @@ function Landing() {
             </h1>
             <p className="mt-5 max-w-4xl text-lg font-semibold leading-relaxed text-white/95 sm:text-2xl">Your knowledge. Your experience. Your decision patterns. Your way of thinking.</p>
             <p className="mt-3 max-w-3xl text-base leading-7 text-white/80 sm:text-lg">Combined with artificial intelligence, business forensics, and systems architecture.</p>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-white/75">Mindprint connects documented professional communication with business intelligence. Explore source-linked dossiers, Golden Reports and an interactive 3D Mind Space to understand evidence, prepare meetings and identify areas to investigate. <Link to="/how-it-works" className="font-medium text-[#e6ad86] underline underline-offset-4">See how Mindprint works.</Link></p>
             <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
               <LiquidMetalButton href="#qualification-rules-heading" label="Request my free three-minute demo" ariaLabel="Request a free three-minute demonstration for your company" className="w-full sm:w-auto" />
               <p className="text-sm font-medium text-white/75">No commitment. Just evidence.</p>
@@ -334,6 +327,9 @@ function Landing() {
                 </div>
               </a>)}
             </div>
+            <nav aria-label="Read Golden Report text previews" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs leading-6 text-[#e6ad86]">
+              {goldenReportExamples.map(report => <Link key={report.id} to="/golden-preview/$slug" params={{ slug: report.id }} className="underline underline-offset-4">{report.name} — report preview</Link>)}
+            </nav>
             <div className="my-6 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-white/15" /><span className="font-mono text-[10px] uppercase tracking-[.13em] text-[#e6ad86]">Company intelligence meets human intelligence</span><span className="h-px flex-1 bg-white/15" /></div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -420,6 +416,12 @@ function Landing() {
             </a>)}
           </nav>
         </div>
+        <nav aria-label="Mindprint information" className="mx-auto mt-8 flex max-w-[1240px] flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-sm text-[#e6ad86]">
+          <Link to="/how-it-works" className="underline underline-offset-4">How Mindprint works</Link>
+          <Link to="/methodology" className="underline underline-offset-4">Research methodology</Link>
+          <Link to="/privacy" className="underline underline-offset-4">Privacy &amp; data handling</Link>
+          <Link to="/purchase-info" className="underline underline-offset-4">Packages &amp; purchase information</Link>
+        </nav>
         <div className="mx-auto mt-8 max-w-[1240px] border-t border-white/15 pt-7">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>

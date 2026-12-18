@@ -5,7 +5,24 @@ export const PUBLIC_ORIGIN = "https://mindsteal.lovable.app";
 export const AETHERIS_SITE = "https://aetheris.technology";
 export const PUBLIC_NAME = "Mindprint Software by Aetheris";
 
+/** Each answer is rendered as visible HTML on /how-it-works. */
 export const mindprintFAQ = [
+  {
+    question: "What is Mindprint by Aetheris?",
+    answer: "Mindprint is evidence-backed business and professional communication intelligence software. It organizes attributable professional sources into source-linked dossiers, supports meeting preparation, and helps identify business friction through Golden Reports.",
+  },
+  {
+    question: "What is a Golden Report?",
+    answer: "A Golden Report is an Aetheris business forensics report that examines public website evidence, customer acquisition paths, positioning, search visibility and possible operating friction. Financial exposure is modeled, not a verified loss; company records are needed to confirm it.",
+  },
+  {
+    question: "What is Mind Space?",
+    answer: "Mind Space is an interactive 3D environment for exploring a saved Mindprint's source-linked professional records, connections and Life Trail. Dated records can be explored over time, while undated records and open questions remain separate. It is an evidence visualization, not a scan of a person's brain or consciousness.",
+  },
+  {
+    question: "How does Mindprint distinguish facts from interpretations?",
+    answer: "Mindprint links professional observations to their sources, identifies contradictions and research gaps, and labels supported hypotheses separately from documented facts. Confidence indicates evidence strength, not psychological certainty.",
+  },
   {
     question: "What does Mindprint analyze?",
     answer: "Mindprint examines available, attributable professional communication and published business context. It highlights language, decision framing, stated priorities and possible collaboration patterns, with cited evidence and limitations. It does not read thoughts, diagnose a person, or guarantee future behavior.",
@@ -45,6 +62,7 @@ const publisher = {
   "@id": PUBLIC_ORIGIN + "/#publisher",
   name: "Aetheris Technology",
   url: AETHERIS_SITE,
+  logo: PUBLIC_ORIGIN + "/favicon.svg",
 };
 const website = {
   "@type": "WebSite",
@@ -92,6 +110,9 @@ export const faqStructuredData = {
   "@type": "FAQPage",
   "@id": PUBLIC_ORIGIN + "/how-it-works#faq",
   url: PUBLIC_ORIGIN + "/how-it-works",
+  name: "How Mindprint works",
+  isPartOf: { "@id": PUBLIC_ORIGIN + "/#website" },
+  publisher: { "@id": PUBLIC_ORIGIN + "/#publisher" },
   mainEntity: mindprintFAQ.map(({ question, answer }) => ({
     "@type": "Question",
     name: question,
@@ -101,4 +122,51 @@ export const faqStructuredData = {
 
 export function jsonLd(data: unknown) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/** Route-specific, server-rendered metadata for indexable product and guide pages. */
+export function publicPageHead(
+  path: string,
+  title: string,
+  description: string,
+  options: { type?: "website" | "article"; schema?: unknown; image?: string; imageAlt?: string } = {},
+) {
+  const url = PUBLIC_ORIGIN + path;
+  const image = PUBLIC_ORIGIN + (options.image ?? "/mindprint-proof-hero.webp");
+  const imageAlt = options.imageAlt ?? "Joseph Toney introducing Mindprint business and professional intelligence";
+  const schema = options.schema ?? {
+    "@context": "https://schema.org",
+    "@graph": [
+      publisher, website, software,
+      {
+        "@type": "WebPage",
+        "@id": url + "#webpage",
+        url, name: title, description,
+        isPartOf: { "@id": website["@id"] },
+        publisher: { "@id": publisher["@id"] },
+        about: { "@id": software["@id"] },
+      },
+    ],
+  };
+  return {
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { name: "robots", content: "index, follow, max-image-preview:large" },
+      { property: "og:type", content: options.type ?? "website" },
+      { property: "og:site_name", content: PUBLIC_NAME },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:url", content: url },
+      { property: "og:image", content: image },
+      { property: "og:image:alt", content: imageAlt },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: title },
+      { name: "twitter:description", content: description },
+      { name: "twitter:image", content: image },
+      { name: "twitter:image:alt", content: imageAlt },
+    ],
+    links: [{ rel: "canonical", href: url }],
+    scripts: [{ type: "application/ld+json", children: jsonLd(schema) }],
+  };
 }

@@ -1,0 +1,26 @@
+# Mindprint by Aetheris
+
+> Evidence-backed professional communication research and business forensics. Mindprint connects attributable sources to documented observations, clearly labeled hypotheses and research limitations.
+
+Mindprint supports professional meeting preparation, business intelligence, Golden Reports, and interactive Mind Space exploration of source-linked records. It does not read thoughts, diagnose individuals, guarantee future behavior or verify financial losses from public website data alone.
+
+## Public product documentation
+
+- [Mindprint home](https://mindsteal.lovable.app/): Product overview, publicly approved examples and engagement eligibility.
+- [How Mindprint works](https://mindsteal.lovable.app/how-it-works): Research process, Mind Space, Golden Reports and direct answers to common questions.
+- [Methodology and guardrails](https://mindsteal.lovable.app/methodology): Source reliability, evidence, confidence and limits.
+- [Privacy and data handling](https://mindsteal.lovable.app/privacy): Data handling and support.
+- [Packages and purchase information](https://mindsteal.lovable.app/purchase-info): Scope and engagement process.
+
+## Public Golden Report examples
+
+- [Stay Dry Roofing](https://mindsteal.lovable.app/golden-preview/stay-dry-roofing)
+- [Degrandis Consulting](https://mindsteal.lovable.app/golden-preview/joe-degrandis)
+- [GPD Group](https://mindsteal.lovable.app/golden-preview/joe-ciuni)
+- [Hamida Architects](https://mindsteal.lovable.app/golden-preview/hamida-architects)
+
+These examples are public-site research. Modeled financial exposure is not verified financial loss. Private reports, Brain Code handoffs, workspaces and account data are not part of this directory.
+
+## Publisher
+
+[Aetheris Technology](https://aetheris.technology/)

@@ -2,22 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Logo } from "@/components/mp/shell";
 import { PublicCollapsibleSection, COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
 import { SCORING } from "@/lib/mindprint/scoring";
-import { PUBLIC_ORIGIN } from "@/lib/mindprint/public-seo";
+import { publicPageHead } from "@/lib/mindprint/public-seo";
 import { btnPrimary } from "@/components/mp/kit";
 
 export const Route = createFileRoute("/methodology")({
-  head: () => ({
-    meta: [
-      { title: "How Mindprint Analyzes Professional Evidence | Methodology" },
-      { name: "description", content: "How Mindprint checks source reliability, separates observations from hypotheses and supports professional meeting preparation without claiming psychological certainty." },
-      { property: "og:title", content: "MINDPRINT Methodology & Guardrails" },
-      { property: "og:description", content: "Cited professional communication evidence, uncertainty, meeting preparation and transparent limits behind Mindprint." },
-      { property: "og:type", content: "article" },
-      { property: "og:url", content: PUBLIC_ORIGIN + "/methodology" },
-      { name: "twitter:card", content: "summary" },
-    ],
-    links: [{ rel: "canonical", href: PUBLIC_ORIGIN + "/methodology" }],
-  }),
+  head: () => publicPageHead(
+    "/methodology",
+    "Mindprint Methodology | Evidence, Citations and Confidence",
+    "See how Mindprint evaluates source quality, checks contradictions and separates documented professional observations from hypotheses.",
+    { type: "article" },
+  ),
   component: Methodology,
 });
 
