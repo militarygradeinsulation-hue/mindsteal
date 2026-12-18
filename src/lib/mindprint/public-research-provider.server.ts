@@ -501,7 +501,7 @@ async function retrievePublicResearchPageUncached(safe: string, state: PublicRes
     const freePage = await readWithPublicReader(safe, state);
     if (freePage) return freePage;
   }
-  if (publicReaderEligible(safe) && aetherisCrawlConfigured() && !aetherisCrawlUnavailable.has(state) && (hostedCrawlRequests.get(state) ?? 0) < 8) {
+  if (publicReaderEligible(safe) && aetherisCrawlConfigured() && !aetherisCrawlUnavailable.has(state) && (hostedCrawlRequests.get(state) ?? 0) < 20) {
     hostedCrawlRequests.set(state, (hostedCrawlRequests.get(state) ?? 0) + 1);
     const read = await readWithAetherisCrawl(safe);
     if (read) {

@@ -55,6 +55,24 @@ describe("identity resolution", () => {
     expect(namesakeWeakPages("Nick Hunter", "", [{ url: "e", text: EQUILAR }, { url: "v", text: VILLAGE }]).size).toBe(0);
   });
 
+  it("drops memorial pages and unrelated author pages for a known employer at scan time", () => {
+    const anchor = { slug: "dana-fieldstone-1", text: "Office Coordinator. Manage calendars for the Brightline Grid leadership team in Denver, prepare agendas in Outlook and Teams." };
+    const pages = [
+      { url: "https://www.legacy.com/us/obituaries/x/name/dana-fieldstone", text: "Dana Fieldstone Obituary. Dana Fieldstone passed away peacefully, survived by her family." },
+      { url: "https://arxiv.example/authors/Dana%20Fieldstone", text: "Dana Fieldstone | arXiv\n# Dana Fieldstone\nWebs are graphical objects. Recently, Gaetz and Swanson found a basis. In this paper, we find tableaux for Lie algebras." },
+      { url: "https://podcast.example/ep/dana", text: "Guest Dana Fieldstone joins us from Denver to talk about how she runs Outlook and Teams for a fast growing grid company." },
+      { url: "https://other.example/dana", text: "Dana Fieldstone links https://www.linkedin.com/in/dana-fieldstone-1 from her talk page." },
+    ];
+    const drop = namesakeWeakPages("Dana Fieldstone", "Brightline Grid", pages, anchor);
+    expect([...drop].sort()).toEqual(["https://arxiv.example/authors/Dana%20Fieldstone", "https://www.legacy.com/us/obituaries/x/name/dana-fieldstone"]);
+    expect(namesakeWeakPages("Dana Fieldstone", "", pages.slice(0, 1)).size).toBe(1);
+  });
+
+  it("rejects a saved memorial page even when it shares the employer name", () => {
+    const m = mp("Rise Growth Partners", [src("o", "Name + author page URL match (review attribution): Nick Hunter Obituary", "https://www.legacy.com/us/obituaries/nick-hunter", "Nick Hunter of Rise Growth Partners passed away. He is survived by his wife.")]);
+    expect(resolveIdentity(m).rejected.has("o")).toBe(true);
+  });
+
   it("reads regional LinkedIn hosts as the same profile", () => {
     expect(linkedInProfileSlug("https://au.linkedin.com/in/nicholashunter47")).toBe("nicholashunter47");
     expect(linkedInProfileSlug("https://evil.com/in/nicholashunter47")).toBeNull();
