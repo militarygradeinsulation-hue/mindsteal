@@ -316,6 +316,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   // ---------- Omni View synapses ----------
   const synapseGroup = new THREE.Group(); brain.add(synapseGroup);
   const synapses = extras.synapses ?? [];
+  // Decorative dendrites stay local to each source node. Only evidence links span nodes.
+  const fibres: number[] = [], dyes: number[] = [];
   const synMesh: THREE.Mesh[] = [];
   const synLocal = (p: [number, number, number]) => new THREE.Vector3(-p[0] * 1.85, p[1] * 1.55 + 0.05, p[2] * 1.6);
   /** A point travelling along a connection curve, read as a signal firing
@@ -330,6 +332,20 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const size = n.hub ? 0.11 : 0.065;
     const m = new THREE.Mesh(new THREE.SphereGeometry(size, 14, 10), new THREE.MeshBasicMaterial({ color: n.hub ? "#fff3d8" : n.color, transparent: true }));
     m.position.copy(synLocal(n.p)); synapseGroup.add(m); synMesh.push(m);
+    if (k < 180) {
+      const tint = new THREE.Color(n.color);
+      for (let j = 0; j < 6; j++) {
+        const direction = new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize();
+        let tip = m.position.clone();
+        for (let t = 0; t < 8; t++) {
+          const next = tip.clone().addScaledVector(direction, .064)
+            .add(new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(.048));
+          fibres.push(...tip.toArray(), ...next.toArray());
+          for (const brightness of [1-t/8, 1-(t+1)/8]) dyes.push(...tint.clone().multiplyScalar(brightness).toArray());
+          tip = next;
+        }
+      }
+    }
     // A hub (the thalamus-like "core" and the sensory "intake" gateway) is a
     // real, lit, wired point in the room — but it is structural, not a
     // browsable record, so it never gets a click target.
@@ -342,6 +358,12 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     if (n.year !== undefined) { timed.push([m, n.year, 1]); timed.push([glow, n.year, n.hub ? 0.8 : 0.55]); }
   });
   {
+    const fibreGeo = new THREE.BufferGeometry();
+    fibreGeo.setAttribute("position", new THREE.Float32BufferAttribute(fibres, 3));
+    fibreGeo.setAttribute("color", new THREE.Float32BufferAttribute(dyes, 3));
+    synapseGroup.add(new THREE.LineSegments(fibreGeo, new THREE.LineBasicMaterial({
+      vertexColors:true, blending:THREE.AdditiveBlending, transparent:true, opacity:.48, depthWrite:false
+    })));
     const index = new Map(synapses.map((n, k) => [n.id, k]));
     for (const [a, b] of extras.links ?? []) {
       const i = index.get(a), j = index.get(b);
@@ -514,7 +536,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
         (sats.children[sats.children.length - 1] as THREE.Line).computeLineDistances?.();
       });
       if (i === 1 || i === 6) goal = view(focusPos, i === 6 ? 3.4 : 4.6);
-      if (i === SYNAPSE_ROOM) goal = lookFrom(focusPos.clone().add(new THREE.Vector3(-2.2, 0.5, 2.6)), focusPos);
+      if (i === SYNAPSE_ROOM) goal = lookFrom(focusPos.clone().add(new THREE.Vector3(-1.15, 0.28, 1.55)), focusPos);
     }
     dirty = true;
   }
@@ -534,9 +556,13 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const d = target.clone().sub(pos);
     return { pos, yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) };
   }
+  let entering = true;
   function focus(i: number) {
     keys.clear();
-    if (i < 0) goal = { pos: new THREE.Vector3(0, 1.4, 11), yaw: 0, pitch: -0.05 };
+    if (entering && i < 0 && synapses.length) {
+      entering = false;
+      goal = lookFrom(new THREE.Vector3(0,BRAIN_Y+.12,3.1),new THREE.Vector3(0,BRAIN_Y,0));
+    } else if (i < 0) goal = { pos: new THREE.Vector3(0, 1.4, 11), yaw: 0, pitch: -0.05 };
     else if (i === SYNAPSE_ROOM) goal = lookFrom(new THREE.Vector3(-3.6, BRAIN_Y + 0.8, 3.6), new THREE.Vector3(0, BRAIN_Y, 0));
     else if (i === 6) goal = lookFrom(new THREE.Vector3(0, BRAIN_Y + 0.7, -6.2), new THREE.Vector3(0, BRAIN_Y, 0));
     else goal = lookFrom(archPos(i).setLength(9.8).setY(1.5), archPos(i).setLength(5.4).setY(0.7));
@@ -610,6 +636,14 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
         pinch = now; return;
       }
     }
+    if (!drag && e.pointerType === "mouse") {
+      const bounds = canvas.getBoundingClientRect();
+      ndc.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);
+      ray.setFromCamera(ndc,camera);
+      const node = ray.intersectObjects(pickables,false).find(h=>h.object.userData.synapse);
+      canvas.title = node ? synapses[node.object.userData.record]?.title ?? "" : "";
+      canvas.style.cursor = node ? "pointer" : "grab";
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.pan) { move(0, -dx * 0.012, dy * 0.012); return; }
@@ -660,13 +694,18 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     clock += dt;
     step(dt);
     if (!paused) {
-      brain.rotation.y = Math.sin(clock * 0.15) * 0.35;
-      shellMat.opacity = 0.5 + Math.sin(clock * 1.3) * 0.06;
+      brain.rotation.y = Math.sin(clock * 0.15) * 0.12;
+      const near = THREE.MathUtils.smoothstep(camera.position.distanceTo(brain.position), 2.2, 6);
+      shellMat.opacity = (.12 + .38 * near) * (1 + Math.sin(clock * 1.3) * .12);
       haloMat.opacity = 0.12 + Math.sin(clock * 0.9 + 1.1) * 0.04;
       for (const nb of nebulaSprites) {
         nb.angle += nb.speed * dt * 0.1;
         nb.s.position.set(Math.cos(nb.angle) * nb.radius, nb.baseY + Math.sin(clock * 0.07 + nb.angle) * 1.4, Math.sin(nb.angle) * nb.radius);
       }
+      synMesh.forEach((m,k)=>{
+        const wave = Math.max(0,Math.cos(clock*2.3-k*1.71))**12;
+        (m.material as THREE.MeshBasicMaterial).color.set(synapses[k].hub ? "#fff3d8" : synapses[k].color).lerp(new THREE.Color(0xffffff),wave*.82);
+      });
       for (const p of pulses) {
         const u = ((clock * p.speed + p.offset) % 1 + 1) % 1;
         p.sprite.position.copy(p.curve().getPointAt(u));
