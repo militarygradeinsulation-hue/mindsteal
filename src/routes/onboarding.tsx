@@ -9,6 +9,7 @@ export const Route = createFileRoute("/onboarding")({
   head: () => ({
     meta: [
       { title: "Get started — MINDPRINT" },
+      { name: "robots", content: "noindex, nofollow" },
       { name: "description", content: "Set up MINDPRINT in three steps." },
       { property: "og:title", content: "Get started with MINDPRINT" },
       { property: "og:description", content: "Choose your use case, connect sources and create your first Mindprint." },

@@ -2,22 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/mp/shell";
 import { COPYRIGHT_TEXT } from "@/components/mp/public-collapsible-section";
-import { PUBLIC_ORIGIN, PUBLIC_NAME, mindprintFAQ, faqStructuredData, jsonLd } from "@/lib/mindprint/public-seo";
+import { publicPageHead, PUBLIC_NAME, mindprintFAQ, faqStructuredData } from "@/lib/mindprint/public-seo";
 
 export const Route = createFileRoute("/how-it-works")({
-  head: () => ({
-    meta: [
-      { title: "How Mindprint Works | Professional Research & Meeting Preparation" },
-      { name: "description", content: "How Mindprint examines professional communication evidence, identifies research gaps, and helps prepare better sales conversations and business decisions." },
-      { property: "og:title", content: "How Mindprint Works | Mindprint Software by Aetheris" },
-      { property: "og:description", content: "Evidence-backed professional communication research, cited Mindprint examples and practical meeting preparation." },
-      { property: "og:url", content: PUBLIC_ORIGIN + "/how-it-works" },
-      { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary" },
-    ],
-    links: [{ rel: "canonical", href: PUBLIC_ORIGIN + "/how-it-works" }],
-    scripts: [{ type: "application/ld+json", children: jsonLd(faqStructuredData) }],
-  }),
+  head: () => publicPageHead(
+    "/how-it-works",
+    "How Mindprint Works | Professional Research & Meeting Preparation",
+    "Learn how Mindprint builds source-linked professional dossiers, helps prepare meetings, and visualizes evidence in Mind Space. See research limits and examples.",
+    { type: "article", schema: faqStructuredData },
+  ),
   component: HowItWorks,
 });
 

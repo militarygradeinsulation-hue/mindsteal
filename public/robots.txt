@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /reports/
+Disallow: /reports$
 Disallow: /brief/
 Disallow: /unlock
 Disallow: /overview
@@ -21,4 +22,26 @@ Disallow: /simulator
 Disallow: /integrations
 Disallow: /onboarding
 
-Sitemap: https://mindsteal.lovable.app/sitemap.xml
+# Private workspaces, account flows, personal examples and report handoffs.
+Disallow: /ask-report
+Disallow: /brain-report
+Disallow: /shared-intel/
+Disallow: /examples/
+Disallow: /godseye
+Disallow: /gev/
+Disallow: /leads
+Disallow: /campaigns
+Disallow: /golden-library
+Disallow: /resume-studio
+Disallow: /council
+Disallow: /scan
+Disallow: /extension
+Disallow: /login
+Disallow: /reset-password
+Disallow: /embed/mindprint
+Disallow: /mindprint/run
+Disallow: /mcp
+Disallow: /.lovable
+Disallow: /lovable/
+
+Sitemap: https://forensicai.technology/sitemap.xml

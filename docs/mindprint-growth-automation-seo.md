@@ -1,6 +1,8 @@
 # Mindprint launch operations | public scan, $49 Full / $99 Intel checkout, report email, search visibility
 
-**Live public domain:** https://mindsteal.lovable.app
+**Live public domain:** https://forensicai.technology (canonical; the Lovable hostname is a deployment alias).
+
+The checkout and integration notes below describe the earlier storefront plan, not a verified current offer. Current commercial scope is shown on the public landing and purchase information pages.
 
 ## Existing building blocks
 
@@ -47,30 +49,24 @@ Do not interpret Lovable's catalog status "available" as a live authenticated ac
 
 **Configured is not verified.** The payment provider and sender must pass an actual end-to-end transaction before real orders are accepted at scale. If Stripe and email keys are absent, the app intentionally disables checkout.
 
-## SEO and answer-engine visibility
+## SEO, answer-engine and generative-engine visibility
 
-Public routes indexed by `public/sitemap.xml`:
-- `/`: authoritative product landing, free preview and $49 Full / $99 Intel full-report offer
-- `/how-it-works`: detailed answers to the questions people ask about the tool
-- `/methodology`: evidence method, confidence and guardrails
-- `/privacy`: public-source and order-data handling
-- `/purchase-info`: pricing, secure payment and delivery behavior
+The sitemap lists nine public canonical URLs: the landing, how-it-works, methodology, privacy, purchase information, and four Golden Report previews. Sitemap inclusion is not a claim that a search engine has indexed a page.
 
-Technical setup:
-- Route-specific titles, descriptions, Open Graph and canonical URLs use the chosen Mindprint public domain.
-- JSON-LD describes Aetheris Technology, the software and its actual $0/$49 Full / $99 Intel offers.
-- The FAQ JSON-LD matches visible FAQ answers exactly. This is content clarity, not a promise of AI Overview or FAQ rich results.
-- `robots.txt` advertises the sitemap and discourages crawling private routes and APIs.
-- Confidential reports and the gated workspace are explicitly marked `noindex` as an additional protection.
-- No manufactured reviews, aggregate ratings, behavioral claims or meaningless AI-specific files.
+- All public route metadata, JSON-LD identifiers, sitemap entries and the crawler directory use https://forensicai.technology.
+- The website exposes page-specific titles, descriptions, canonical links, Open Graph and Twitter cards. Golden Report previews have specific company/sector metadata and cover images. Invalid preview slugs return not found.
+- The homepage links to all five public guide/landing routes and the four HTML report previews. Original PDF links remain available.
+- SoftwareApplication, Organization, WebSite, Service and WebPage schema explain the product and publisher; the FAQ answers exactly match the visible FAQ. No invented prices, reviews, ratings or guaranteed outcomes are supplied in schema.
+- robots.txt advertises the branded sitemap and excludes account, app, private report, personal example and API paths. Account and protected report routes also use noindex. Crawling directives are not authorization controls; existing authentication and data boundaries must remain intact.
+- llms.txt is an optional directory for tools that support the convention. It contains only public product documentation and report examples; it is not a ranking requirement or proof that an AI engine will cite the site.
 
-### Owner action after publication
+### Verification and monitoring after publication
 
-- Verify `https://mindsteal.lovable.app/` in Google Search Console and Bing Webmaster Tools, subject to ownership verification rules for a shared Lovable domain. If verification is not supported, use a custom domain you control and update every canonical, sitemap, Stripe webhook and email report link to match.
-- Submit `https://mindsteal.lovable.app/sitemap.xml` and check coverage, canonical selection, rendering, and crawl errors.
-- Monitor traffic and conversion. Publishing SEO content does not guarantee indexing or ranking.
-- Keep the FAQ current and review each claim when provider behavior or retention code changes.
-- Google emphasizes helpful original content and standard crawl/index best practices for AI search, not special AI-only keywords or fabricated schema.
+1. Confirm that the branded homepage and all sitemap URLs serve the current public build; inspect the canonical, robots and JSON-LD tags, response status and crawlable links. Confirm unknown preview slugs return 404.
+2. Verify ownership of forensicai.technology in Google Search Console and Bing Webmaster Tools and submit https://forensicai.technology/sitemap.xml. Check indexing, canonical selection, search impressions and crawl issues over time.
+3. Track mobile and desktop Core Web Vitals, organic landing-page engagement and qualified demo conversions. Do not claim measured improvement without field or lab data.
+4. Verify the existing host redirect/alias configuration independently; do not alter payment webhooks, login callbacks, or private report links as part of canonical metadata changes.
+5. Keep published evidence, FAQs and public examples accurate. Search and AI-answer placement cannot be guaranteed.
 
 ## Automation is bounded by trustworthy evidence
 
