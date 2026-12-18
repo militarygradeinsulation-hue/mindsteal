@@ -137,7 +137,7 @@ const TONES: { id: string; re: RegExp }[] = [
 ];
 const TONE_NAME: Record<string, string> = { pride: "pride", drive: "drive", warm: "warmth", caution: "caution", frus: "frustration" };
 export type TideQuote = { y: number; c: number; i: number; t: string; s: string; why: string; use: string; v: number; a: number; d: number; ai: boolean };
-export type TideLive = { y0: number; y1: number; basis: "appraisal" | "keywords"; q: TideQuote[]; th: { label: string; w: Record<string, number>; p: string; verdict: string }[] };
+export type TideLive = { y0: number; y1: number; basis: "appraisal" | "keywords"; /** No quote has a date: only the mood map can be drawn. */ undated?: boolean; q: TideQuote[]; th: { label: string; w: Record<string, number>; p: string; verdict: string }[] };
 const TONE_INDEX: Record<string, number> = { pride: 0, drive: 1, warmth: 2, caution: 3, frustration: 4 };
 const TONE_USE: Record<string, string> = { pride: "Name a result with its number. Praise lands as a figure.", drive: "Show the next step and the number it moves.", warm: "Give credit to their people in your plan.", caution: "Show the way back before they ask for it.", frus: "Avoid this in your message. It is what wastes their time." };
 // Rough placement for keyword-only reads, labelled as estimates on the screen.
@@ -155,41 +155,61 @@ function publishedYears(mp: Mindprint, now: Date): (url?: string) => number {
   return (url?: string) => (url ? byUrl.get(canonicalSourceUrl(url)) ?? NaN : NaN);
 }
 
+/** Year for a quote: the page's own publication date, else the Life Trail
+ * record that holds the same words (role-matched or stated dates). */
+function quoteYears(fm: Mindprint, now: Date) {
+  const published = publishedYears(fm, now);
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let moments: { text: string; y: number }[] | null = null;
+  const trail = () => moments ??= buildLifeTrail(fm, []).map(m => ({ text: norm(m.title + " " + m.detail), y: year(chartDate(m)) }))
+    .filter(m => Number.isFinite(m.y) && m.y <= now.getFullYear() + 1 && m.text.length >= 20);
+  return (url: string | undefined, text: string) => {
+    const y = published(url); if (Number.isFinite(y)) return y;
+    const key = norm(text).slice(0, 60); if (key.length < 20) return NaN;
+    return trail().find(m => m.text.includes(key))?.y ?? NaN;
+  };
+}
+
 export function godsEyeTide(mp: Mindprint, now = new Date()): TideLive | null {
-  const fm = factsOnlyMindprint(mp), when = publishedYears(fm, now);
+  const fm = factsOnlyMindprint(mp), when = quoteYears(fm, now);
+  const undated: TideQuote[] = [];
   const out: TideQuote[] = [], seen = new Set<string>();
   // 1. Cited appraisals from Rebuild analysis: tone, valence, arousal, dominance, target, stance.
   for (const t of fm.dossier?.tones ?? []) {
-    const y = when(t.sourceUrl), c = TONE_INDEX[t.tone];
-    if (!Number.isFinite(y) || c === undefined) continue;
+    const y = when(t.sourceUrl, t.text), c = TONE_INDEX[t.tone];
+    if (c === undefined) continue;
     const key = t.text.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
     const id = TONES[c].id;
-    out.push({ y, c, i: Math.max(0.35, Math.min(1, t.arousal / 100)), t: quote(t.text, 180), s: (hostOf(t.sourceUrl) + " · " + Math.floor(y)).toUpperCase(),
+    (Number.isFinite(y) ? out : undated).push({ y, c, i: Math.max(0.35, Math.min(1, t.arousal / 100)), t: quote(t.text, 180), s: (hostOf(t.sourceUrl) + " · " + (Number.isFinite(y) ? Math.floor(y) : "undated")).toUpperCase(),
       why: "“" + t.words + "” carries " + TONE_NAME[id] + (t.target !== "none" ? ", " + STANCE_TEXT[t.stance] + " " + (t.target === "self" ? "their own work" : (t.target === "event" ? "an event" : "a " + t.target)) : "") + ". Valence " + (t.valence > 0 ? "+" : "") + t.valence + ", arousal " + t.arousal + ", in control " + t.dominance + " of 100.",
       use: TONE_USE[id] ?? "", v: t.valence, a: t.arousal, d: t.dominance, ai: true });
   }
-  const ai = out.length >= 3;
+  const ai = out.length + undated.length >= 3;
   // 2. Without enough appraisals, fall back to tone words, clearly marked as estimates.
   if (!ai) {
-    out.length = 0;
+    out.length = 0; undated.length = 0; seen.clear();
     for (const e of fm.evidence) {
-      const y = when(e.sourceUrl); if (!Number.isFinite(y)) continue;
+      const y = when(e.sourceUrl, e.rawExcerpt);
       const text = e.rawExcerpt.replace(/\s+/g, " ").trim(); if (text.length < 20 || seen.has(text)) continue;
       const hits = TONES.map((t, c) => ({ c, n: (text.match(new RegExp(t.re.source, "gi")) ?? []).length })).filter(h => h.n > 0).sort((a, b) => b.n - a.n);
       if (!hits.length) continue; seen.add(text);
       const c = hits[0].c, id = TONES[c].id, vad = KEYWORD_VAD[id];
-      out.push({ y, c, i: Math.min(1, 0.45 + hits[0].n * 0.15 + (e.confidence ?? 0.5) * 0.2), t: quote(text, 180), s: (e.sourceName + " · " + Math.floor(y)).toUpperCase(),
+      (Number.isFinite(y) ? out : undated).push({ y, c, i: Math.min(1, 0.45 + hits[0].n * 0.15 + (e.confidence ?? 0.5) * 0.2), t: quote(text, 180), s: (e.sourceName + " · " + (Number.isFinite(y) ? Math.floor(y) : "undated")).toUpperCase(),
         why: "Tone words in this quote suggest " + TONE_NAME[id] + ". Estimated from words only; run Rebuild analysis for a cited appraisal.", use: TONE_USE[id] ?? "", v: vad[0], a: vad[1], d: vad[2], ai: false });
     }
   }
-  if (out.length < 3) return null;
+  // Fewer than three dated quotes: still show the mood map (valence × arousal
+  // needs no dates), marked as undated so no timeline is drawn.
+  const mapOnly = out.length < 3;
+  if (mapOnly && out.length + undated.length < 3) return null;
   out.sort((a, b) => a.y - b.y);
-  const q = out.slice(-30);
-  const y0 = Math.floor(q[0].y), y1 = Math.max(Math.floor(q[q.length - 1].y), y0 + 4);
-  const recent = q.filter(x => x.y >= y1 - 3);
+  const q = mapOnly ? [...out, ...undated].slice(0, 30) : out.slice(-30);
+  const nowYear = now.getFullYear();
+  const y0 = mapOnly ? nowYear - 4 : Math.floor(q[0].y), y1 = mapOnly ? nowYear : Math.max(Math.floor(q[q.length - 1].y), y0 + 4);
+  const recent = mapOnly ? q : q.filter(x => x.y >= y1 - 3);
   const share = (ids: string[]) => recent.filter(x => ids.includes(TONES[x.c].id)).length;
   const verdict = (ids: string[], good: boolean) => { const n = share(ids), names = ids.map(i => TONE_NAME[i]).join(" and "); return n ? (good ? "Rides " : "Hits ") + names + ": " + n + " of their " + recent.length + " recent dated quotes carry it." : "Few recent quotes carry " + names + ". No clear wave here."; };
-  return { y0, y1, basis: ai ? "appraisal" : "keywords", q, th: [
+  return { y0, y1, basis: ai ? "appraisal" : "keywords", ...(mapOnly ? { undated: true } : {}), q, th: [
     { label: "A result with a number", w: { pride: 1, drive: 1 }, p: share(["pride", "drive"]) ? "LIKELY TO LAND" : "NO CLEAR WAVE", verdict: verdict(["pride", "drive"], true) },
     { label: "A big change all at once", w: { caution: -1, frus: -1 }, p: share(["caution", "frus"]) ? "LIKELY TO FAIL" : "NO CLEAR WAVE", verdict: verdict(["caution", "frus"], false) },
     { label: "An in-person start", w: { warm: 1, caution: 1 }, p: share(["warm"]) ? "LIKELY TO LAND" : "NO CLEAR WAVE", verdict: verdict(["warm", "caution"], true) },

@@ -379,6 +379,8 @@ export function ArcTile({ arc, year, onYear }: { arc: ArcLive; year: number | nu
 // ---------- 07 TIDE: tone of dated quotes over time, or the mood map ----------
 export function TideTile({ tide, theme, map, year, onTheme, onMap }: { tide: TideLive; theme: number | null; map: boolean; year: number | null; onTheme: (i: number) => void; onMap: () => void }) {
   const [ref, { w: W, h: H }] = useBox<HTMLDivElement>();
+  // Without dated quotes only the mood map can be drawn.
+  if (tide.undated) map = true;
   const th = theme !== null ? tide.th[theme] : undefined;
   const inTheme = (c: number) => !th || (th.w[TONE_ID[c]] ?? 0) !== 0;
   const xYear = (y: number) => 10 + ((y - tide.y0) / Math.max(1, tide.y1 - tide.y0)) * Math.max(1, W - 20);
@@ -388,9 +390,10 @@ export function TideTile({ tide, theme, map, year, onTheme, onMap }: { tide: Tid
   return <Body>
     <div className={cn(LABEL, "flex flex-wrap items-center gap-x-2.5")}>
       {TONE.map(([n, c]) => <span key={n}><span style={{ color: c }}>■</span> {n}</span>)}
-      <button type="button" onClick={onMap} aria-pressed={map} className={cn(BTN, "ml-auto min-h-6 border-[var(--ov-line-strong)] px-1.5 text-[var(--ov-text)]")}>{map ? "Over time" : "Mood map"}</button></div>
+      {tide.undated ? <span className="ml-auto text-[var(--ov-dim)]">Mood map · no dated quotes yet</span>
+        : <button type="button" onClick={onMap} aria-pressed={map} className={cn(BTN, "ml-auto min-h-6 border-[var(--ov-line-strong)] px-1.5 text-[var(--ov-text)]")}>{map ? "Over time" : "Mood map"}</button>}</div>
     <div ref={ref} className="relative min-h-[60px] flex-1">
-      {W > 0 && <svg width={W} height={H} className="absolute inset-0" role="img" aria-label={map ? "Mood map of " + pts.length + " dated quotes" : "Tone of " + pts.length + " dated quotes, " + tide.y0 + " to " + tide.y1}>
+      {W > 0 && <svg width={W} height={H} className="absolute inset-0" role="img" aria-label={map ? "Mood map of " + pts.length + (tide.undated ? " quotes" : " dated quotes") : "Tone of " + pts.length + " dated quotes, " + tide.y0 + " to " + tide.y1}>
         {map ? <><line x1={W / 2} x2={W / 2} y1="4" y2={H - 12} stroke={C.faint} />
           <text x="10" y={H - 2} fontSize="9.5" fill={C.dim} fontFamily="JetBrains Mono, monospace">NEGATIVE</text><text x={W - 10} y={H - 2} fontSize="9.5" fill={C.dim} textAnchor="end" fontFamily="JetBrains Mono, monospace">POSITIVE</text></>
           : <><line x1="10" x2={W - 10} y1={H / 2} y2={H / 2} stroke={C.faint} /><polyline fill="none" stroke="rgba(54,220,255,.35)" points={pts.map(q => `${X(q)},${Y(q)}`).join(" ")} />
