@@ -78,9 +78,61 @@ export function MindSpace(props:Props){
 function Visit({mp,model,notes}:Props){
   const data=useMemo(()=>collection({mp,model,notes}),[mp,model,notes]);
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<ReturnType<typeof atrium>|ReturnType<typeof mindWorld>|null>(null);
+  const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const layer=useRef<HTMLDivElement>(null);
+  const [inside,setInside]=useState(false),[peek,setPeek]=useState<number|null>(null);
+  const entries=useMemo(()=>{
+    const seen=new Set<string>();
+    return [7,1,6,2,3,4,0].flatMap(room=>data.rooms[room].map((card,index)=>({room,index,card})))
+      .sort((a,b)=>a.index-b.index).filter(({card})=>{
+        const key=card.title+"|"+card.body;
+        if(seen.has(key))return false;
+        seen.add(key);return true;
+      });
+  },[data]);
+  const current=peek===null?undefined:entries[peek], detail=current?.card;
+  const sound=useRef<{ctx:AudioContext;gain:GainNode}|null>(null);
+  const [audible,setAudible]=useState(false),[audioError,setAudioError]=useState(false);
+  function toggleSound(){
+    if(sound.current){
+      const {ctx,gain}=sound.current;sound.current=null;
+      gain.gain.setTargetAtTime(0,ctx.currentTime,.025);
+      setTimeout(()=>void ctx.close(),150);setAudible(false);return;
+    }
+    try{
+      const ctx=new AudioContext(),gain=ctx.createGain();
+      sound.current={ctx,gain};gain.gain.value=0;gain.connect(ctx.destination);
+      for(const hz of [98,98.46,196.2,293.8]){
+        const tone=ctx.createOscillator();tone.frequency.value=hz;
+        tone.connect(gain);tone.start();
+      }
+      void ctx.resume().catch(()=>{if(sound.current?.ctx===ctx){setAudioError(true);setAudible(false);sound.current=null;void ctx.close()}});
+      setAudible(true);setAudioError(false);
+    }catch{setAudioError(true)}
+  }
+  useEffect(()=>()=>{void sound.current?.ctx.close();sound.current=null},[]);
+  useEffect(()=>{
+    const mix=()=>{
+      if(!sound.current)return;
+      const {ctx,gain}=sound.current;
+      gain.gain.setTargetAtTime(document.hidden||paused?0:inside ? .006 : .003,ctx.currentTime,.12);
+    };
+    mix();document.addEventListener("visibilitychange",mix);
+    return ()=>document.removeEventListener("visibilitychange",mix);
+  },[audible,paused,inside]);
+  function inspect(index:number){
+    setPeek(index);
+    const a=sound.current;
+    if(a&&!document.hidden){
+      const t=a.ctx.currentTime,o=a.ctx.createOscillator(),g=a.ctx.createGain();
+      o.frequency.value=392;o.frequency.exponentialRampToValueAtTime(196,t+.24);
+      g.gain.value=0;g.gain.linearRampToValueAtTime(.014,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.32);
+      o.connect(g).connect(a.ctx.destination);o.start();o.stop(t+.34);
+    }
+  }
   const [canWalk,setCanWalk]=useState(false);
   const [zone,setZone]=useState(-1),[index,setIndex]=useState(0),[query,search]=useState("");
-  const [tour,play]=useState(false),[paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+
   const view=useRef({zone,paused,index,items:[] as RecordCard[]});
   const [unavailable,failed]=useState(false),[branch,choose]=useState("");
   const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
@@ -95,7 +147,10 @@ function Visit({mp,model,notes}:Props){
     el.focus();
     const pick=(i:number,j?:number)=>{run(false);play(false);if(j===undefined){go(i);return}if(i!==view.current.zone){go(i);search("")}setIndex(j)};
     // True 3D (WebGL) first; the 2D atrium is the fallback when WebGL is unavailable.
-    import("./mind-world").then(({mindWorld})=>mindWorld(el,data.portals,data.seed,pick,data.life,data.extras))
+    import("./mind-world").then(({mindWorld})=>mindWorld(el,data.portals,data.seed,pick,data.life,data.extras,layer.current?{
+      layer:layer.current,titles:entries.map(({card})=>card.title||card.label),
+      active:value=>{if(!gone){setInside(value);setPeek(null)}},pick:inspect
+    }:undefined))
       .catch(()=>import("./mind-atrium").then(({atrium})=>atrium(el,data.portals,data.seed,pick)))
       .then(eng=>{
       if(gone){eng.dispose();return}
@@ -151,7 +206,8 @@ function Visit({mp,model,notes}:Props){
   const move=(i:number)=>{run(false);play(false);setIndex(i)};
   return <>
     <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
-      <button onClick={()=>{play(false);setTravel(false);go(-1);const e=engine.current;if(e&&"fly" in e){pause(false);e.pause(false);e.fly()}canvas.current?.focus()}}>Fly in</button>
+      <button aria-pressed={audible} onClick={toggleSound}>{audioError?"Retry sound":audible?"Mute":"Sound on"}</button>
+      <button onClick={()=>{timeTo(null);play(false);setTravel(false);go(-1);const e=engine.current;if(e&&"fly" in e){pause(false);e.pause(false);e.fly()}canvas.current?.focus()}}>Fly in</button>
       <button className="mind-inner" aria-pressed={inner} onClick={()=>{play(false);go(6)}}>Inner World</button>
       <button aria-pressed={zone===7} disabled={!data.rooms[7]?.length} onClick={()=>{play(false);go(7)}}>Synapses</button>
       <button onClick={()=>{surface(!solid)}}>{solid?"Network":"Anatomy"}</button>
@@ -160,6 +216,17 @@ function Visit({mp,model,notes}:Props){
     </header>
     <div className="mind-world">
       <canvas ref={canvas} tabIndex={0} aria-label="Drag to turn. Scroll, touchpad or WASD to walk. Right-drag or two fingers to pan. Select a gallery or the brain."/>
+      <div className="mind-anchors" ref={layer}/>
+      {inside&&current&&detail&&<section className="mind-peek" aria-live="polite" style={{borderColor:detail.accent||"#74dfd0"}}>
+        <button aria-label="Close detail" style={{float:"right"}} onClick={()=>{setPeek(null);canvas.current?.focus()}}>×</button>
+        <small>{mp.subject.name} · {detail.label} {detail.date&&detail.date!=="undefined"?detail.date:""}</small>
+        <h3>{detail.title}</h3>
+        {detail.body!==detail.title&&<p>{detail.body}</p>}
+        {detail.quote&&detail.quote!==detail.body&&<blockquote>{detail.quote}</blockquote>}
+        {detail.url&&/^https?:\/\//i.test(detail.url)?<a href={detail.url} target="_blank" rel="noreferrer">{detail.source} ↗</a>:<p>{detail.source}</p>}
+        <div><button onClick={()=>inspect(((peek??0)+1)%entries.length)}>Next signal</button>
+        <button onClick={()=>{go(current.room);setIndex(current.index)}}>Open record ↗</button></div>
+      </section>}
       {unavailable&&<p>3D unavailable. Select a gallery below to explore the records.</p>}
       <style>{`
         .mind-stick{display:none!important}
@@ -192,7 +259,11 @@ function Visit({mp,model,notes}:Props){
         <output>{year??"All time"}</output>
         {year!==null&&<button onClick={()=>{setTravel(false);timeTo(null)}}>All time</button>}
       </div>}
-      {zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 SCROLL OR WASD TO WALK　 /　 RIGHT-DRAG TO PAN</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
+      {inside&&<div className="mind-invite">
+        <small>DRAG TO LOOK　 /　 TAP A LIGHT TO EXPLORE</small>
+        <div>{entries.length>0&&<button onClick={()=>inspect(((peek??-1)+1)%entries.length)}>Explore</button>} <button onClick={()=>{const e=engine.current;if(e&&"enter" in e)e.enter()}}>Enter Mind Space →</button></div>
+      </div>}
+      {!inside&&zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 SCROLL OR WASD TO WALK　 /　 RIGHT-DRAG TO PAN</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
     </div>
     {zone>=0&&<aside ref={panel} style={{borderColor:item?.accent||data.portals[zone]?.color||"#9bddff"}} onPointerDown={()=>play(false)}>
       <button className="mind-back" onClick={()=>{play(false);go(-1)}}>↩ Atrium</button>
