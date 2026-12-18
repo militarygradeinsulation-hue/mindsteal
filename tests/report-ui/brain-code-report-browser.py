@@ -117,6 +117,27 @@ with sync_playwright() as p:
         page.wait_for_function("""()=>{const c=document.querySelector('.mind-world canvas');if(!c||c.width<=300||!c.onpointerdown)return false;if(c.dataset.engine==='webgl')return c.dataset.ready==='1';const g=c.getContext('2d');return !!g&&g.getImageData(1,1,1,1).data[3]>0}""")
         page.screenshot(path=str(out/f"mind-space-{width}.png"))
         room.get_by_role("button",name="Pause motion").click()
+        if width==390 and scene.get_attribute("data-engine")=="webgl":
+            pad=room.locator(".mind-stick")
+            expect(pad).to_be_visible()
+            before_touch=scene.evaluate("c=>c.toDataURL()")
+            finger=page.context.new_cdp_session(page)
+            def touch(kind,*points):
+                finger.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[{"x":x,"y":y,"id":i} for i,(x,y) in enumerate(points)]})
+            b=scene.bounding_box()
+            x,y=b["x"]+b["width"]*.55,b["y"]+b["height"]*.44
+            touch("touchStart",(x,y))
+            touch("touchMove",(x+55,y+15))
+            touch("touchEnd")
+            page.wait_for_timeout(550)
+            assert scene.evaluate("c=>c.toDataURL()")!=before_touch
+            before_pinch=scene.evaluate("c=>c.toDataURL()")
+            touch("touchStart",(x-25,y),(x+25,y))
+            touch("touchMove",(x-80,y),(x+80,y))
+            touch("touchEnd")
+            page.wait_for_timeout(550)
+            assert scene.evaluate("c=>c.toDataURL()")!=before_pinch
+            finger.detach()
         scene.focus()
         before=scene.evaluate("c=>c.toDataURL()")
         page.keyboard.down("a")

@@ -711,7 +711,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   // ---------- loop ----------
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    const dt = THREE.MathUtils.clamp((t-last)/1000,0,.05); last = t;
     const live = !paused || goal || keys.size || paths.some(p => clock - p.born < p.grow);
     if (!live && !dirty) return;
     clock += dt;
