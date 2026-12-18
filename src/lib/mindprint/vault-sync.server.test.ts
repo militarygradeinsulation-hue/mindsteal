@@ -38,6 +38,11 @@ describe("stable vault HTTP route",()=>{
     expect(sameOrigin(req("https://other.lovable.app",{"x-forwarded-host":"id-preview--abc.lovable.app"},"same-site"))).toBe(false);
     expect(sameOrigin(req(preview,{"x-forwarded-host":"id-preview--abc.lovable.app"},"cross-site"))).toBe(false);
     expect(sameOrigin(req(null,{"x-forwarded-host":"id-preview--abc.lovable.app"}))).toBe(false);
+    // Live domain: apex and www are the same site; other subdomains are not.
+    expect(sameOrigin(req("https://www.forensicai.technology",{"x-forwarded-host":"forensicai.technology"},"same-site"))).toBe(true);
+    expect(sameOrigin(req("https://forensicai.technology",{"x-forwarded-host":"www.forensicai.technology"},"same-site"))).toBe(true);
+    expect(sameOrigin(req("https://forensicai.technology",{"x-forwarded-host":"forensicai.technology"}))).toBe(true);
+    expect(sameOrigin(req("https://evil.forensicai.technology",{"x-forwarded-host":"forensicai.technology"},"same-site"))).toBe(false);
     expect(sameOrigin(req("not a url"))).toBe(false);
   });
 });

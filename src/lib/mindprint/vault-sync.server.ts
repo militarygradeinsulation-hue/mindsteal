@@ -9,14 +9,17 @@ const error=(reason:VaultFailure,status:number)=>reply({ok:false,reason},status)
  * internal request.url (http://localhost:8080), so the browser Origin is also
  * compared with the host the browser addressed (x-forwarded-host / host).
  * A cross-site page still fails: its Origin host never equals our host. */
+/** www.example.com and example.com are the same site for this check. */
+const bare=(host:string)=>host.toLowerCase().replace(/^www\./,"");
 export const sameOrigin=(request:Request)=> {
   const origin=request.headers.get("origin"), site=request.headers.get("sec-fetch-site");
-  if(!origin||site==="cross-site"||site==="same-site")return false;
+  if(!origin||site==="cross-site")return false;
   let originHost:string;try{originHost=new URL(origin).host;}catch{return false;}
   const url=new URL(request.url);
-  if(origin===url.origin)return true;
-  const addressed=[request.headers.get("x-forwarded-host")?.split(",")[0]?.trim(),request.headers.get("host")].filter(Boolean);
-  return addressed.includes(originHost);
+  const addressed=[url.host,request.headers.get("x-forwarded-host")?.split(",")[0]?.trim(),request.headers.get("host")].filter((h):h is string=>!!h);
+  // same-origin: exact host. same-site: only the www and apex form of the same host.
+  if(site==="same-site")return addressed.some(h=>h!==originHost&&bare(h)===bare(originHost));
+  return origin===url.origin||addressed.includes(originHost)||addressed.some(h=>bare(h)===bare(originHost));
 };
 const statusFor=(reason:VaultFailure)=>reason==="session"?401:reason==="conflict"?409:reason==="size"?413:reason==="invalid"?400:503;
 export async function handleVaultRead(request:Request){
