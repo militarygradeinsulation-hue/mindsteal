@@ -29,12 +29,21 @@
  */
 import * as THREE from "three";
 import { generateAnatomicalBrainNetwork } from "@/lib/mindprint/brain-network/brainGeometry";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { Line2 } from "three/examples/jsm/lines/Line2.js";
+import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 
 export type Portal = { title: string; preview: string; count: number; color: string };
 export type WorldRecord = { title: string; label: string; date?: string; accent?: string; signal?: string; url?: string; source?: string; context?: string; decision?: string; outcome?: string; question?: string };
 export type LifeStop = { title: string; date?: string; year?: number; accent?: string; url?: string; source?: string };
-/** An Omni View synapse: zone-space point (x frontal +, y up, z hemisphere). */
-export type Synapse = { id: string; p: [number, number, number]; color: string; title: string; year?: number; url?: string };
+/** An Omni View synapse: zone-space point (x frontal +, y up, z hemisphere).
+ * `hub` marks a structural anchor (the thalamus-like "core" and the sensory
+ * "intake" gateway) that every other synapse's first link routes through —
+ * it is a real, lit, connected point in the room, never a selectable record. */
+export type Synapse = { id: string; p: [number, number, number]; color: string; title: string; year?: number; url?: string; hub?: boolean };
 export type WorldExtras = { synapses?: Synapse[]; links?: [string, string, string][] };
 /** Gallery index of the Omni View synapses room. */
 export const SYNAPSE_ROOM = 7;
@@ -86,6 +95,36 @@ function dotTexture(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
+/** A large, very soft radial glow for drifting nebula clouds — a wide, low-contrast
+ * falloff so many overlapping sprites read as atmosphere, never as visible discs. */
+function nebulaTexture(): THREE.Texture {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d")!, r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  r.addColorStop(0, "rgba(255,255,255,.55)"); r.addColorStop(0.3, "rgba(255,255,255,.22)");
+  r.addColorStop(0.65, "rgba(255,255,255,.06)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+/** A thick, bloom-friendly, gently bulging curve between two points — the same
+ * "living pathway" shape as `pathway()` below, reused for synapse connections so
+ * the brain's wiring is never a hairline. Returns the curve for a travelling pulse. */
+function glowLink(parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, color: string, opts: { width?: number; opacity?: number; bulge?: number } = {}) {
+  const mid = a.clone().lerp(b, 0.5);
+  const dir = b.clone().sub(a);
+  const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar((opts.bulge ?? 0.18) * a.distanceTo(b) + 0.02);
+  mid.add(perp).add(new THREE.Vector3(0, (opts.bulge ?? 0.18) * 0.4, 0));
+  const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+  const pts = curve.getPoints(24);
+  const positions = new Float32Array(pts.length * 3);
+  pts.forEach((p, i) => positions.set([p.x, p.y, p.z], i * 3));
+  const geo = new LineGeometry(); geo.setPositions(positions);
+  const mat = new LineMaterial({ color, transparent: true, opacity: opts.opacity ?? 0.55, linewidth: opts.width ?? 2.2, depthWrite: false, blending: THREE.AdditiveBlending });
+  const line = new Line2(geo, mat); line.computeLineDistances();
+  parent.add(line);
+  return { line, mat, curve };
+}
+
 type Path = { line: THREE.Line; dots: THREE.Points; curve: THREE.CatmullRomCurve3; born: number; grow: number; keep: boolean; n: number };
 
 export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: number, select: (i: number, record?: number) => void, life: LifeStop[] = [], extras: WorldExtras = {}) {
@@ -96,32 +135,96 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#020a13");
-  scene.fog = new THREE.FogExp2("#020a13", 0.032);
+  scene.fog = new THREE.FogExp2("#020a13", 0.028);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 200);
-  const dot = dotTexture();
+  const dot = dotTexture(), nebula = nebulaTexture();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let paused = reduced, dirty = true, frame = 0, last = performance.now(), clock = 0;
+  // Every LineMaterial needs the renderer's pixel size to draw true-width lines.
+  const lineMats: LineMaterial[] = [];
 
-  // ---------- environment ----------
+  // Bloom makes every additive-blended glow in this scene (brain, synapses,
+  // pathways, life road) actually bloom instead of reading as flat sprites.
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.45, 0.26);
+  composer.addPass(bloom);
+
+  // ---------- environment: a living mental universe, not a flat void ----------
   scene.add(new THREE.AmbientLight("#6d8fb0", 0.6));
   const key = new THREE.PointLight("#9fe8ff", 40, 30); key.position.set(0, 7, 4); scene.add(key);
+  const lightDir = new THREE.Vector3(0, 7, 4).normalize();
+  let r = seed || 7; const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
   {
-    let r = seed || 7; const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
-    const n = 1400, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const a = rnd() * TAU, d = 24 + rnd() * 50; pos.set([Math.cos(a) * d, rnd() * 40 - 6, Math.sin(a) * d], i * 3); }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: "#bfefff", size: 0.12, map: dot, transparent: true, depthWrite: false, opacity: 0.7 })));
+    // Two parallax star layers — near (brighter, bigger, slightly faster to
+    // drift past) and far (dimmer, smaller, almost static) — read as depth
+    // rather than a single flat scattering of dots.
+    const layers: [number, number, number, string][] = [[1400, 24, 50, "#bfefff"], [2200, 50, 90, "#6f9ab8"]];
+    for (const [n, rMin, rMax, color] of layers) {
+      const pos = new Float32Array(n * 3), size = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * TAU, d = rMin + rnd() * (rMax - rMin);
+        pos.set([Math.cos(a) * d, rnd() * 46 - 8, Math.sin(a) * d], i * 3);
+        size[i] = 0.5 + rnd();
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      g.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+      const field = new THREE.Points(g, new THREE.PointsMaterial({ color, size: rMin < 30 ? 0.13 : 0.08, map: dot, transparent: true, depthWrite: false, opacity: rMin < 30 ? 0.75 : 0.4, sizeAttenuation: true }));
+      scene.add(field);
+    }
+  }
+  // Soft colour-tinted nebula clouds drifting slowly through the void, tinted
+  // toward the gallery colours so the space itself feels like zones of thought.
+  const nebulaSprites: { s: THREE.Sprite; speed: number; radius: number; angle: number; baseY: number }[] = [];
+  {
+    const palette = ["#4fd1ff", "#ff9f6b", "#8f7bff", "#54e7c4"];
+    for (let i = 0; i < 7; i++) {
+      const color = palette[i % palette.length];
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebula, color, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const radius = 16 + rnd() * 34, angle = rnd() * TAU, baseY = -3 + rnd() * 20;
+      s.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
+      s.scale.setScalar(10 + rnd() * 16);
+      scene.add(s);
+      nebulaSprites.push({ s, speed: (0.01 + rnd() * 0.02) * (rnd() < 0.5 ? 1 : -1), radius, angle, baseY });
+    }
   }
 
   // ---------- brain ----------
   const brain = new THREE.Group(); brain.position.set(0, BRAIN_Y, 0); brain.scale.setScalar(BRAIN_S); scene.add(brain);
   const net = generateAnatomicalBrainNetwork(1);
-  const shellGeo = new THREE.BufferGeometry(); shellGeo.setAttribute("position", new THREE.BufferAttribute(net.surfacePositions, 3));
-  const shellMat = new THREE.PointsMaterial({ color: "#7fdcff", size: 0.035, map: dot, transparent: true, depthWrite: false, opacity: 0.55, blending: THREE.AdditiveBlending });
+  // Fake-lit shell: each point's brightness follows its own surface normal
+  // against the key light, so the point cloud reads as a lit volume instead
+  // of a flat-shaded scatter. Colour only — geometry is untouched.
+  const shellColor = new Float32Array(net.surfacePositions.length);
+  for (let i = 0; i < shellColor.length; i += 3) {
+    const nx = net.surfaceNormals[i], ny = net.surfaceNormals[i + 1], nz = net.surfaceNormals[i + 2];
+    const lit = THREE.MathUtils.clamp(nx * lightDir.x + ny * lightDir.y + nz * lightDir.z, -1, 1) * 0.5 + 0.5;
+    const base = new THREE.Color("#2c6f8a").lerp(new THREE.Color("#b8f3ff"), Math.pow(lit, 1.4));
+    shellColor[i] = base.r; shellColor[i + 1] = base.g; shellColor[i + 2] = base.b;
+  }
+  const shellGeo = new THREE.BufferGeometry();
+  shellGeo.setAttribute("position", new THREE.BufferAttribute(net.surfacePositions, 3));
+  shellGeo.setAttribute("color", new THREE.BufferAttribute(shellColor, 3));
+  const shellMat = new THREE.PointsMaterial({ size: 0.036, map: dot, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.68, blending: THREE.AdditiveBlending });
   const shell = new THREE.Points(shellGeo, shellMat); brain.add(shell);
+  // Halo: a sparse, larger, dimmer outer layer — the soft aura bloom picks up,
+  // reading as a glowing field around the cortex rather than a hard edge.
+  const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute("position", new THREE.BufferAttribute(net.haloPositions, 3));
+  const haloMat = new THREE.PointsMaterial({ color: "#7fe9ff", size: 0.09, map: dot, transparent: true, depthWrite: false, opacity: 0.22, blending: THREE.AdditiveBlending });
+  const halo = new THREE.Points(haloGeo, haloMat);
+  brain.add(halo);
+  const haloLineGeo = new THREE.BufferGeometry(); haloLineGeo.setAttribute("position", new THREE.BufferAttribute(net.haloLinePositions, 3));
+  const haloLines = new THREE.LineSegments(haloLineGeo, new THREE.LineBasicMaterial({ color: "#5fb8d8", transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false }));
+  brain.add(haloLines);
   const coreGeo = new THREE.BufferGeometry(); coreGeo.setAttribute("position", new THREE.BufferAttribute(net.coreLinePositions, 3));
   const core = new THREE.LineSegments(coreGeo, new THREE.LineBasicMaterial({ color: "#36dcff", transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }));
   brain.add(core);
+  // Inner lines: deeper connective structure, dimmer still, for parallax depth
+  // when the brain turns — the cortex is no longer a single flat lattice.
+  const innerGeo = new THREE.BufferGeometry(); innerGeo.setAttribute("position", new THREE.BufferAttribute(net.innerLinePositions, 3));
+  const innerLines = new THREE.LineSegments(innerGeo, new THREE.LineBasicMaterial({ color: "#8fd8ff", transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false }));
+  brain.add(innerLines);
   const regionGlow: THREE.Sprite[] = REGION.map(([x, y, z], i) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: portals[i]?.color ?? "#80ffe0", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
     s.position.set(x, y, z); s.scale.setScalar(0.9); brain.add(s); return s;
@@ -201,7 +304,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       pos.setY(v, THREE.MathUtils.lerp(-1.6, h, w) * (r > R ? 0 : 1));
     }
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#36dcff", wireframe: true, transparent: true, opacity: 0.13, depthWrite: false }));
+    const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#2a8fae", wireframe: true, transparent: true, opacity: 0.1, depthWrite: false }));
     scene.add(ground);
     const plaza = new THREE.PolarGridHelper(ARCH_R + 2, 24, 6, 72, "#12324a", "#0b1f2f"); plaza.position.y = -1.6; scene.add(plaza);
   }
@@ -211,41 +314,73 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const synapses = extras.synapses ?? [];
   const synMesh: THREE.Mesh[] = [];
   const synLocal = (p: [number, number, number]) => new THREE.Vector3(-p[0] * 1.85, p[1] * 1.55 + 0.05, p[2] * 1.6);
+  /** A point travelling along a connection curve, read as a signal firing
+   * along the synapse — `curve` is a getter so a thread's pulse keeps
+   * following its curve after `updateThreads()` rebuilds it every frame. */
+  const pulses: { sprite: THREE.Sprite; curve: () => THREE.Curve<THREE.Vector3>; speed: number; offset: number }[] = [];
+  const spark = (color: string, size: number, parent: THREE.Object3D) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    s.scale.setScalar(size); parent.add(s); return s;
+  };
   synapses.forEach((n, k) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), new THREE.MeshBasicMaterial({ color: n.color, transparent: true }));
+    const size = n.hub ? 0.11 : 0.065;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(size, 14, 10), new THREE.MeshBasicMaterial({ color: n.hub ? "#fff3d8" : n.color, transparent: true }));
     m.position.copy(synLocal(n.p)); synapseGroup.add(m); synMesh.push(m);
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
-    hit.position.copy(m.position); hit.userData = { pick: SYNAPSE_ROOM, record: k, synapse: true }; synapseGroup.add(hit); pickables.push(hit);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: n.color, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.position.copy(m.position); glow.scale.setScalar(0.32); synapseGroup.add(glow);
-    if (n.year !== undefined) { timed.push([m, n.year, 1]); timed.push([glow, n.year, 0.55]); }
+    // A hub (the thalamus-like "core" and the sensory "intake" gateway) is a
+    // real, lit, wired point in the room — but it is structural, not a
+    // browsable record, so it never gets a click target.
+    if (!n.hub) {
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.copy(m.position); hit.userData = { pick: SYNAPSE_ROOM, record: k, synapse: true }; synapseGroup.add(hit); pickables.push(hit);
+    }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: n.hub ? "#ffe9b8" : n.color, transparent: true, opacity: n.hub ? 0.8 : 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.position.copy(m.position); glow.scale.setScalar(n.hub ? 0.55 : 0.32); synapseGroup.add(glow);
+    if (n.year !== undefined) { timed.push([m, n.year, 1]); timed.push([glow, n.year, n.hub ? 0.8 : 0.55]); }
   });
   {
     const index = new Map(synapses.map((n, k) => [n.id, k]));
-    const pts: THREE.Vector3[] = [];
-    for (const [a, b] of extras.links ?? []) { const i = index.get(a), j = index.get(b); if (i !== undefined && j !== undefined) pts.push(synMesh[i].position, synMesh[j].position); }
-    if (pts.length) synapseGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: "#7fe9ff", transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+    for (const [a, b] of extras.links ?? []) {
+      const i = index.get(a), j = index.get(b);
+      if (i === undefined || j === undefined) continue;
+      const hub = synapses[i]?.hub || synapses[j]?.hub;
+      const { curve, mat } = glowLink(synapseGroup, synMesh[i].position, synMesh[j].position, hub ? "#ffe3ad" : "#7fe9ff",
+        { width: hub ? 2.6 : 1.8, opacity: hub ? 0.5 : 0.38, bulge: 0.12 });
+      lineMats.push(mat);
+      pulses.push({ sprite: spark("#ffffff", 0.1, synapseGroup), curve: () => curve, speed: 0.16 + rnd() * 0.12, offset: rnd() });
+    }
   }
   // Threads from each synapse to the Life Road station with the same source, else the same year.
-  const threads: [number, THREE.Vector3, number][] = [];
+  const threads: { k: number; sp: THREE.Vector3; yr: number }[] = [];
   synapses.forEach((n, k) => {
+    if (n.hub) return;
     let j = n.url ? life.findIndex((s, q) => stationPos.has(q) && s.url === n.url) : -1;
     if (j < 0 && n.year !== undefined) j = life.findIndex((s, q) => stationPos.has(q) && s.year === n.year);
-    if (j >= 0) threads.push([k, stationPos.get(j)!, n.year ?? life[j].year ?? y1]);
+    if (j >= 0) threads.push({ k, sp: stationPos.get(j)!, yr: n.year ?? life[j].year ?? y1 });
   });
-  const threadGeo = new THREE.BufferGeometry(); threadGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(threads.length * 6), 3));
-  const threadMat = new THREE.LineBasicMaterial({ color: "#ffc98e", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
-  const threadLines = new THREE.LineSegments(threadGeo, threadMat); threadLines.frustumCulled = false; scene.add(threadLines);
   const wp0 = new THREE.Vector3();
+  const threadLinks = threads.map(t => {
+    const { line, mat, curve } = glowLink(scene, wp0, t.sp, "#ffc98e", { width: 2, opacity: 0.3, bulge: 0.08 });
+    line.frustumCulled = false; lineMats.push(mat);
+    const rec = { ...t, line, mat, curve };
+    pulses.push({ sprite: spark("#ffe9b8", 0.09, scene), curve: () => rec.curve, speed: 0.2 + rnd() * 0.1, offset: rnd() });
+    return rec;
+  });
   function updateThreads() {
-    const arr = threadGeo.getAttribute("position") as THREE.BufferAttribute;
-    threads.forEach(([k, sp, yr], q) => {
-      synMesh[k].getWorldPosition(wp0);
-      const far = timeYear !== null && yr > timeYear;
-      arr.setXYZ(q * 2, wp0.x, wp0.y, wp0.z);
-      arr.setXYZ(q * 2 + 1, far ? wp0.x : sp.x, far ? wp0.y : sp.y, far ? wp0.z : sp.z);
-    });
-    arr.needsUpdate = true;
+    for (const t of threadLinks) {
+      synMesh[t.k].getWorldPosition(wp0);
+      const far = timeYear !== null && t.yr > timeYear;
+      const b = far ? wp0.clone() : t.sp;
+      const mid = wp0.clone().lerp(b, 0.5);
+      const dir = b.clone().sub(wp0);
+      const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(0.08 * wp0.distanceTo(b) + 0.02);
+      mid.add(perp).add(new THREE.Vector3(0, 0.04, 0));
+      t.curve = new THREE.CatmullRomCurve3([wp0.clone(), mid, b]);
+      const pts = t.curve.getPoints(16);
+      const positions = new Float32Array(pts.length * 3);
+      pts.forEach((p, i) => positions.set([p.x, p.y, p.z], i * 3));
+      t.line.geometry.setPositions(positions);
+      t.mat.opacity = far ? 0.08 : 0.3;
+    }
   }
 
   // ---------- 4D: time travel ----------
@@ -502,7 +637,13 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   canvas.onkeyup = e => { keys.delete(e.key.toLowerCase()); };
   canvas.onblur = () => keys.clear();
 
-  const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; };
+  const resize = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    composer.setSize(w, h); bloom.setSize(w, h);
+    for (const m of lineMats) m.resolution.set(w, h);
+    dirty = true;
+  };
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
   // ---------- loop ----------
@@ -513,7 +654,20 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     if (!live && !dirty) return;
     clock += dt;
     step(dt);
-    if (!paused) { brain.rotation.y = Math.sin(clock * 0.15) * 0.35; shellMat.opacity = 0.5 + Math.sin(clock * 1.3) * 0.06; }
+    if (!paused) {
+      brain.rotation.y = Math.sin(clock * 0.15) * 0.35;
+      shellMat.opacity = 0.62 + Math.sin(clock * 1.3) * 0.08;
+      haloMat.opacity = 0.18 + Math.sin(clock * 0.9 + 1.1) * 0.06;
+      for (const nb of nebulaSprites) {
+        nb.angle += nb.speed * dt * 0.1;
+        nb.s.position.set(Math.cos(nb.angle) * nb.radius, nb.baseY + Math.sin(clock * 0.07 + nb.angle) * 1.4, Math.sin(nb.angle) * nb.radius);
+      }
+      for (const p of pulses) {
+        const u = ((clock * p.speed + p.offset) % 1 + 1) % 1;
+        p.sprite.position.copy(p.curve().getPointAt(u));
+        p.sprite.material.opacity = 0.5 + Math.sin(u * Math.PI) * 0.45;
+      }
+    }
     if (threads.length) updateThreads();
     for (const p of paths) {
       const age = clock - p.born, f = p.grow ? Math.min(1, age / p.grow) : 1;
@@ -524,7 +678,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     }
     const wp = new THREE.Vector3();
     for (const l of fadeNear) { l.getWorldPosition(wp); const d = wp.distanceTo(cam.pos); l.material.opacity = l.userData.gallery === gallery ? 0 : THREE.MathUtils.clamp((d - 3) / 3, 0, 1); }
-    renderer.render(scene, camera);
+    composer.render();
     canvas.dataset.ready = "1";
     dirty = false;
   }
@@ -533,7 +687,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   return {
     focus,
     show,
-    surface: (on: boolean) => { shell.visible = on; core.material.opacity = on ? 0.18 : 0.55; canvas.dataset.surface = on ? "cortex" : "network"; dirty = true; },
+    surface: (on: boolean) => { shell.visible = halo.visible = haloLines.visible = innerLines.visible = on; core.material.opacity = on ? 0.18 : 0.55; canvas.dataset.surface = on ? "cortex" : "network"; dirty = true; },
     pause: (on: boolean) => { paused = on || reduced; dirty = true; },
     hold: (k: string) => { goal = null; keys.add(k); },
     time,
@@ -544,7 +698,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.oncontextmenu = null;
       canvas.onwheel = canvas.onkeydown = canvas.onkeyup = canvas.onblur = null;
       scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(mm => { (mm as THREE.SpriteMaterial).map?.dispose(); mm.dispose(); }); });
-      dot.dispose(); renderer.dispose();
+      dot.dispose(); nebula.dispose(); composer.dispose(); renderer.dispose();
     },
   };
 }
