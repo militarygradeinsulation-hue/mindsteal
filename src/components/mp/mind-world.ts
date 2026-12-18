@@ -132,7 +132,9 @@ function glowLink(parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, co
 
 type Path = { line: THREE.Line; dots: THREE.Points; curve: THREE.CatmullRomCurve3; born: number; grow: number; keep: boolean; n: number };
 
-export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: number, select: (i: number, record?: number) => void, life: LifeStop[] = [], extras: WorldExtras = {}) {
+export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: number, select: (i: number, record?: number) => void, life: LifeStop[] = [], extras: WorldExtras = {}, passage?: {
+    layer: HTMLElement; titles:string[]; pick:(index:number)=>void; active:(value:boolean)=>void;
+  }) {
   if (!webglAvailable()) throw new Error("webgl");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
   canvas.dataset.engine = "webgl"; canvas.dataset.surface = "cortex";
@@ -561,12 +563,59 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const flight=neuralFlight(scene,dot,seed,BRAIN_Y);
   let entering=true, auto=false, progress=0, inPassage=false;
   flight.root.visible=false;
+  let projected:ReturnType<typeof flight.project>=[];
+  const badges=passage?Array.from({length:4},()=>{
+    const b=document.createElement("button");
+    b.type="button";b.hidden=true;
+    b.onclick=()=>passage.pick(Number(b.dataset.index));
+    passage.layer.appendChild(b);
+    return b;
+  }):[];
+  function targetAt(e:PointerEvent){
+    if(!passage?.titles.length || !projected.length)return -1;
+    const r=canvas.getBoundingClientRect();
+    let best=e.pointerType==="touch"?24:15, index=-1;
+    for(const d of projected){
+      if(!d.visible)continue;
+      const distance=Math.hypot(e.clientX-r.left-d.x,e.clientY-r.top-d.y);
+      if(distance<best){best=distance;index=d.id%passage.titles.length}
+    }
+    return index;
+  }
+  function annotate(){
+    if(!passage)return;
+    if(!inPassage||auto||cam.pos.z>10.3||!passage.titles.length){
+      projected=[];passage.layer.hidden=true;return;
+    }
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    projected=flight.project(camera,w,h);
+    passage.layer.hidden=false;
+    const used=new Set<number>(), placed:{x:number;y:number}[]=[];
+    const width=Math.min(182,w*.43);
+    for(let i=0;i<118&&placed.length<(w<600?2:4);i++){
+      const d=projected[i],index=i%passage.titles.length;
+      if(!d.visible||used.has(index)||d.y<85||d.y>h-138||d.x<12||d.x>w-12)continue;
+      const x=d.x<w/2?d.x:d.x-width;
+      if(placed.some(p=>Math.abs(p.x-x)<width+12&&Math.abs(p.y-d.y)<56))continue;
+      const b=badges[placed.length];
+      b.hidden=false;
+      if(b.dataset.index!==String(index)){
+        b.dataset.index=String(index);b.textContent=b.title=passage.titles[index];
+      }
+      b.style.transform="translate("+Math.round(x)+"px,"+Math.round(d.y-18)+"px)";
+      b.style.width=width+"px";b.style.direction="ltr";
+      b.style.borderLeftColor=d.x<w/2?"#7cffe4":"";
+      b.style.borderRightColor=d.x>=w/2?"#7cffe4":"";
+      placed.push({x,y:d.y});used.add(index);
+    }
+    for(let i=placed.length;i<badges.length;i++)badges[i].hidden=true;
+  }
   function fly(){
     if(reduced)return;
-    goal=null;keys.clear();progress=0;auto=true;inPassage=true;dirty=true;
+    passage?.active(true);goal=null;keys.clear();progress=0;auto=true;inPassage=true;dirty=true;
     cam.pos.set(0,BRAIN_Y-.64,10+Math.max(6,3.85/camera.aspect));cam.pitch=0;cam.yaw=0;
   }
-  function leavePassage(){auto=false;inPassage=false;dirty=true}
+  function leavePassage(){if(inPassage)passage?.active(false);auto=false;inPassage=false;dirty=true}
 
   function focus(i: number) {
     keys.clear();
@@ -659,6 +708,11 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       }
     }
     if (!drag && e.pointerType === "mouse") {
+      if(inPassage){
+        const index=targetAt(e);
+        canvas.title=passage?.titles[index]??"";
+        canvas.style.cursor=index>=0?"pointer":"grab";return;
+      }
       const bounds = canvas.getBoundingClientRect();
       ndc.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);
       ray.setFromCamera(ndc,camera);
@@ -676,7 +730,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     if(endTouch(e.pointerId))return;
     const wasClick = drag && drag.moved < 6 && e.button === 0; drag = null;
     if (!wasClick) return;
-    if(inPassage && cam.pos.z>6.2){leavePassage();goal=lookFrom(new THREE.Vector3(0,BRAIN_Y,2.5),brain.position);return;}
+    if(inPassage){const index=targetAt(e);if(index>=0)passage?.pick(index);dirty=true;return}
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -723,6 +777,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       const arc=Math.sin(Math.PI*u);
       cam.pos.set(.16*arc*Math.sin(u*10),BRAIN_Y-.64*(1-smooth(u,0,.37))+.07*arc*Math.sin(u*13),z);
       cam.yaw=.035*arc*Math.sin(u*9);cam.pitch=.025*arc*Math.sin(u*12);
+      if(passage && u>=.505)auto=false;
       if(u>=1)leavePassage();
     }
     step(dt);
@@ -763,6 +818,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     camera.layers.set(tunnel?3:0);
     if(inPassage)camera.layers.enable(3);
     composer.render();
+    if(inPassage||projected.length)annotate();
     // Labels on top, crisp and un-bloomed.
     renderer.autoClear = false;
     camera.layers.set(tunnel?4:TEXT_LAYER);
@@ -781,6 +837,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   return {
     walk: (forward:number,side:number)=>move(forward,side),
     fly,
+    enter:()=>{leavePassage();goal=lookFrom(new THREE.Vector3(0,BRAIN_Y,2.5),brain.position)},
     focus,
     show,
     surface: (on: boolean) => { if(!on&&inPassage){leavePassage();goal=lookFrom(new THREE.Vector3(0,BRAIN_Y,3.1),brain.position)} shell.visible = halo.visible = haloLines.visible = innerLines.visible = on; core.material.opacity = on ? 0.18 : 0.55; canvas.dataset.surface = on ? "cortex" : "network"; dirty = true; },
@@ -790,7 +847,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     timeSpan: () => span,
     release: () => keys.clear(),
     dispose: () => {
-      cancelAnimationFrame(frame); ro.disconnect();
+      badges.forEach(b=>b.remove());cancelAnimationFrame(frame); ro.disconnect();
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.oncontextmenu = null;
       canvas.onwheel = canvas.onkeydown = canvas.onkeyup = canvas.onblur = null;
       scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(mm => { (mm as THREE.SpriteMaterial).map?.dispose(); mm.dispose(); }); });
