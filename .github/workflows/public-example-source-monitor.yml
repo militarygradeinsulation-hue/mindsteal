@@ -1,0 +1,36 @@
+name: Monitor public example sources
+
+on:
+  schedule:
+    # Weekly on Mondays at 14:00 UTC.
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/check-public-example-sources.ts"
+      - "src/lib/mindprint/public-examples.ts"
+      - ".github/workflows/public-example-source-monitor.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-example-source-monitor
+  cancel-in-progress: true
+
+jobs:
+  check-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Check source links and editorial review dates
+        run: bun run scripts/check-public-example-sources.ts
