@@ -6,7 +6,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { findLinkedInPhoto } from "@/lib/mindprint/photo.functions";
 import { toast } from "sonner";
-import { Star, Pin, Merge, Trash2, ImagePlus, Loader2, X, FileText } from "lucide-react";
+import { Star, Pin, Merge, Trash2, ImagePlus, Loader2, X, FileText, RefreshCw } from "lucide-react";
+import { useRescanMindprint } from "@/components/mp/use-rescan";
 import { ConfidenceBadge, DemoBadge, Empty, PageHeader, PersonLink, btnGhost, btnPrimary, inputCls, useAllModels } from "@/components/mp/kit";
 import { SubjectAvatar } from "@/components/mp/avatar";
 import { getState, audit, setState, useStore, saveResumeDraft } from "@/lib/mindprint/store";
@@ -126,6 +127,7 @@ function List() {
       }
     }), [all, q, folder, tag, favOnly, sortBy]);
 
+  const { rescan, busy: rescanning } = useRescanMindprint();
   const toggle = (id: string, key: "favorite" | "pinned") => setState((s) => ({ ...s, mindprints: s.mindprints.map((m) => m.id === id ? { ...m, [key]: !m[key] } : m) }));
   const merge = () => {
     const [keep, ...rest] = sel;
@@ -198,7 +200,12 @@ function List() {
                 <span className="font-mono text-[11px] text-fg-dim">{m.evidenceCount} signals · {m.sourceTypes.length} source types</span>
                 {mp.demo && <DemoBadge />}
               </div>
-              <div className="mt-3 flex flex-wrap gap-2"><ProfileTools mp={mp} readContext={getState} saveResume={saveResumeDraft} /></div>
+              <div className="mt-3 flex flex-wrap gap-2"><ProfileTools mp={mp} readContext={getState} saveResume={saveResumeDraft} />
+                {!mp.demo && <button type="button" className={btnGhost} disabled={rescanning.has(mp.id)} onClick={() => void rescan(mp)}
+                  aria-label={"Rescan the web for " + mp.subject.name} title="Search public sources again and update this Mindprint">
+                  {rescanning.has(mp.id) ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                  {rescanning.has(mp.id) ? "Rescanning…" : "Rescan web"}
+                </button>}</div>
               <div className="mt-3 flex min-h-9 flex-wrap content-start gap-1 pr-12">{mp.folder && <span className="rounded-sm bg-panel-3 px-1.5 py-0.5 text-[11px]">{mp.folder}</span>}{mp.tags.map((t) => <span key={t} className="rounded-sm border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">#{t}</span>)}</div>
               {(mp.attachedGoldenReports?.some(report => !report.deletedAt) || goldenAttachments.personIds.has(mp.id) || mp.goldenReportIds?.some(id => goldenAttachments.reportIds.has(id))) && (
                 <span role="img" aria-label="Golden Report attached" title="Golden Report attached"
