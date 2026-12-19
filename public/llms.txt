@@ -21,6 +21,12 @@ Mindprint supports professional meeting preparation, business intelligence, Gold
 
 These examples are public-site research. Modeled financial exposure is not verified financial loss. Private reports, Brain Code handoffs, workspaces and account data are not part of this directory.
 
+## Creator
+
+Mindprint was created by Joseph Toney, Business Forensic Architect. Joseph Toney is a Marine combat veteran, two-time founder, and the creator of Business Forensics: an evidence-first method for finding the revenue a company loses between its systems, its teams, and its buyers. Inventor of the Golden Report, Mindprint, and the Aetheris Integrated Forensic Methodology (AIFM).
+
+- [Who is Joseph Toney?](https://businessforensics.tech/who-is-joseph-toney)
+
 ## Publisher
 
 [Aetheris Technology](https://aetheris.technology/)
