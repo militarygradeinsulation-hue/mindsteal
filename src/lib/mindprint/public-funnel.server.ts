@@ -1,3 +1,4 @@
+import { MINDPRINT_ORIGIN } from "./app-origin";
 /**
  * Server-only public Mindprint storefront:
  * rate limited public professional scan, Stripe Checkout, verified fulfillment,
@@ -32,7 +33,7 @@ type Purchase = {
   stripe_session_id: string | null; report_html: string; access_token_hash: string | null;
   expires_at: string; created_at: string;
 };
-const REPORT_ORIGIN = "https://mindsteal.lovable.app";
+const REPORT_ORIGIN = MINDPRINT_ORIGIN;
 const jsonHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 export const failure = (message: string, status = 400) => Response.json({ error: message }, { status, headers: jsonHeaders });
 const ok = (payload: unknown, status = 200) => Response.json(payload, { status, headers: jsonHeaders });
@@ -395,8 +396,8 @@ async function fulfill(session: CheckoutSession) {
   if (!claimed.data) return "processing";
   const secretToken = await keyedHash("paid-report:" + id + ":" + session.id);
   const hash = await digest(secretToken);
-  const link = appOrigin() + "/api/public/mindprint?action=report&id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
-  const askLink = paidAskReportUrl(id, secretToken, appOrigin());
+  const link = REPORT_ORIGIN + "/api/public/mindprint?action=report&id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(secretToken);
+  const askLink = paidAskReportUrl(id, secretToken, REPORT_ORIGIN);
   const html = "<p style='font:16px Arial,sans-serif'>Your Mindprint " + tierName + " Intelligence Report is ready. The private link remains available for 90 days. The full report is included in this email. You can read it below, <a href='" + escapeHtml(link) + "'>open the private report and print/save it as a PDF</a>, or <a href='" + escapeHtml(askLink) + "'><strong>Ask This Report</strong></a> about its findings, psychology-informed working-style hypotheses, and conditional business or life scenarios.</p>" + selectedHtml;
   try {
     const r = await fetch("https://api.resend.com/emails",{
@@ -469,7 +470,7 @@ export async function getPaidReport(request: Request): Promise<Response> {
     .select("report_html").eq("id",id).eq("access_token_hash",hashed).eq("status","delivered")
     .gt("expires_at",new Date().toISOString()).maybeSingle();
   if (q.error || !q.data) return failure("Report not found or link no longer valid.",404);
-  const askUrl = paidAskReportUrl(id, key, appOrigin());
+  const askUrl = paidAskReportUrl(id, key, REPORT_ORIGIN);
   const askHref = escapeHtml(askUrl);
   const actions = "<div class='report-actions' style='max-width:760px;margin:24px auto;display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap'>" +
     "<a href='" + askHref + "' rel='noreferrer' style='display:inline-block;border:1px solid #c7814f;padding:12px 18px;color:#f1b98e;text-decoration:none;font-weight:bold'>ASK THIS REPORT</a>" +

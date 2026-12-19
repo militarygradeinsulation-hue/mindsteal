@@ -1,3 +1,4 @@
+import { MINDPRINT_ORIGIN } from "@/lib/mindprint/app-origin";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -95,7 +96,7 @@ function Shared() {
     <div className="max-w-md border border-[#8b5026] p-8 text-center">
       <h1 className="text-2xl font-semibold">Report unavailable</h1>
       <p className="mt-3 text-sm text-white/70">The original saved Intel Report could not be loaded. It may have been revoked or temporarily unavailable. A short public example is not a substitute for this report.</p>
-      <a className="mt-6 inline-flex min-h-11 items-center border border-[#e1a16f] px-4 py-2 text-sm font-semibold text-[#e1a16f]" href="https://every-business-leaks.lovable.app/#work">Return to Mindprints</a>
+      <a className="mt-6 inline-flex min-h-11 items-center border border-[#e1a16f] px-4 py-2 text-sm font-semibold text-[#e1a16f]" href={MINDPRINT_ORIGIN + "/"}>Return to Mindprints</a>
     </div>
   </main>;
   return <div className="ms-shared-intel min-h-screen bg-black text-white">

@@ -1,3 +1,4 @@
+import { MINDPRINT_ORIGIN } from "@/lib/mindprint/app-origin";
 import { PersonalityColor } from "@/components/mp/style-card";
 import { PersonAssistant } from "@/components/mp/person-assistant";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -301,7 +302,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
         if (!owner || !report || !person) throw new Error("Open the saved Intel Report after your workspace loads, then try sharing again.");
         link = await createIntelReportLink({ data: { ...request, snapshot: { owner, report, person } } });
       }
-      const shareUrl = sharedReportUrl(window.location.origin, link.token);
+      const shareUrl = sharedReportUrl(MINDPRINT_ORIGIN, link.token);
       // Reflect the server-side share into the local store, preventing the
       // ordinary debounced vault sync from inadvertently dropping this link.
       const { setState } = await import("@/lib/mindprint/store");
@@ -324,7 +325,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
     else toast.info("Select the visible link and choose Copy. Clipboard access is blocked in this browser.");
   };
   const copyExistingShare = async (token: string) => {
-    const url = sharedReportUrl(window.location.origin, token);
+    const url = sharedReportUrl(MINDPRINT_ORIGIN, token);
     setManualShareUrl(url);
     if (await copyReportLink(url)) toast.success("Report link copied");
     else toast.info("Select the visible link and choose Copy. Clipboard access is blocked in this browser.");
@@ -424,7 +425,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" className={btnPrimary} onClick={() => void copyExistingShare(link.token)}>Copy Link</button>
-                      <a href={"/shared-intel/" + encodeURIComponent(link.token)} target="_blank" rel="noopener noreferrer" className={btnGhost}>Open</a>
+                      <a href={sharedReportUrl(MINDPRINT_ORIGIN, link.token)} target="_blank" rel="noopener noreferrer" className={btnGhost}>Open</a>
                     </div>
                     {!active && <p className="mt-2 text-fg-muted">This older link can be copied for reference, but it no longer grants report access. Create a new share link to send.</p>}
                   </div>;
