@@ -25,8 +25,8 @@ const SOURCE_SETS: Record<string, SourceSpec[]> = {
     { url: "https://garyvaynerchuk.com/blog/", title: "Gary Vaynerchuk — public writing archive", kind: "article" },
   ],
   "justin-welsh": [
-    { url: "https://learn.justinwelsh.me/about", title: "Justin Welsh — official biography", kind: "company_bio" },
-    { url: "https://learn.justinwelsh.me/blog", title: "Justin Welsh — Saturday Solopreneur archive", kind: "article" },
+    { url: "https://www.justinwelsh.me/about", title: "Justin Welsh — official biography", kind: "company_bio" },
+    { url: "https://www.justinwelsh.me/newsletter", title: "Justin Welsh — essays archive", kind: "article" },
     { url: "https://www.indiehackers.com/post/surviving-solopreneurship-an-interview-with-justin-welsh-135k-mo-cdde66ca92", title: "Justin Welsh — interview", kind: "article" },
   ],
 };
