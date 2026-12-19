@@ -356,8 +356,14 @@ with sync_playwright() as p:
         page.get_by_role("button",name="I Model",exact=True).click()
         dialog.get_by_role("button",name="This is me").click()
         dialog.get_by_label("Additional context").fill("Prefer clear answers.")
+        with page.expect_download() as export:
+            dialog.get_by_role("button",name="Download I Model").click()
+        assert export.value.suggested_filename.endswith(".pdf")
+        assert export.value.path().read_bytes().startswith(b"%PDF-1.4")
         dialog.get_by_role("button",name="Preview file").click()
         for fmt in ["txt","json"]:
+            if fmt=="txt":
+                dialog.get_by_role("button",name="Chat context · TXT").click()
             if fmt=="json":
                 dialog.get_by_role("button",name="Deep context · JSON").click()
             preview=dialog.get_by_label("I Model file preview").input_value()
