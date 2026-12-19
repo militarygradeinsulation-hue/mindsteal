@@ -94,7 +94,7 @@ export function tileFacts(i: { mp: Mindprint; live: TileLive; coverage: Coverage
     arc: { quote: c.trail.dated ? null : fromInfer(I.dates[I.dates.length - 1]?.cites[0]), stats: [
       c.trail.dated ? stat("Dated records", c.trail.dated) : infDated("Dated records") ?? ready("Dated records", "Add dates", "Add dates in the Life Trail or run Auto Research"),
       live.arc ? stat("Span", span(live.arc.y0, live.arc.y1), "cyan") : infSpan("Span") ?? ready("Span", "Need 2 dates", "A span needs two dated records"),
-      stat("Source context", c.trail.total - c.trail.dated, "dim")] },
+      c.trail.total > c.trail.dated ? stat("Source context", c.trail.total - c.trail.dated, "dim") : stat("Source context", c.trail.total ? "None" : "—", "good")] },
     tide: { quote: fromBank(dated[0]) ?? fromInfer(I.dates[I.dates.length - 1]?.cites[0]), stats: [
       Math.max(c.tones.dated, c.quotes.dated) ? stat("Dated quotes", Math.max(c.tones.dated, c.quotes.dated)) : infDated("Dated quotes") ?? ready("Dated quotes", "Research", "Auto Research adds dated posts and talks"),
       nz("Tone reads", c.tones.cited, I.dates.length ? "Rebuild" : "Research", "Rebuild analysis adds cited tone reads for dated quotes"),

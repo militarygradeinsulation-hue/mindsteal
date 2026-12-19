@@ -102,20 +102,21 @@ export function reconstructEventDates(mp:Mindprint,rows:Moment[]):Map<string,Dat
         if(p&&doc){out.set(r.id,{kind:"said-on",year:p.date.slice(0,4),saidOn:p.date,anchors:[{year:p.date.slice(0,4),sourceKey:r.sourceKey!,sourceName:doc.name,url:withScheme(doc.url),quote:p.quote}],reason:"Placed on the date this page was published ("+dayLabel(p.date)+"). That dates when it was said, not when the event happened.",next:"When did this happen? A dated account would move it to its event date."});continue;}
         const capture=contextDoc?.date?.slice(0,10);
         const recordedOn=capture&&/^\d{4}-\d{2}-\d{2}$/.test(capture)&&Number.isFinite(Date.parse(capture))?capture:undefined;
-        out.set(r.id,{kind:"unresolved",recordedOn,anchors:[],reason:recordedOn?"Saved source captured "+dayLabel(recordedOn)+". The event date is not established; the capture date is not used as an event date.":"No saved passage establishes an event date.",next:"When did “"+r.title+"” happen, and what record shows it?"});
+        out.set(r.id,{kind:"unresolved",recordedOn,anchors:[],reason:recordedOn?"Saved source captured "+dayLabel(recordedOn)+". This date belongs to the source.":"This passage is grouped by subject. Add a dated source to place it on the timeline.",next:"When did “"+r.title+"” happen, and what record shows it?"});
       }
     }
   }
   return out;
 }
-export function chartDate(m:Moment|undefined):string{const d=m?.dateResolution;return m?.date||(d&&d.kind!=="conflict"?d.saidOn||d.start||d.year:"")||"";}
+export function chartDate(m:Moment|undefined):string{const d=m?.dateResolution;return (m?.date&&/^(19|20)\d{2}/.test(m.date)?m.date:"")||(d&&d.kind!=="conflict"?d.saidOn||d.start||d.year:"")||"";}
 const spanLabel=(d:DateResolution)=>d.start?monthLabel(d.start)+(d.open?" – present":d.end&&d.end!==d.start?" – "+monthLabel(d.end):""):d.year??"";
 export const methodLabel:Record<DateResolution["kind"],string>={"source-linked":"source-linked",corroborated:"corroborated","stated":"stated in record","role-match":"matched dated role","role-context":"estimated role period","said-on":"date said",conflict:"conflicting dates",unresolved:"needs a date"};
 export function dateLabel(m:Moment):string{
-  if(m.period||m.date)return m.period||m.date;
+  const stated=[m.period,m.date].find(value=>value&&/\b(?:19|20)\d{2}\b|\bpresent\b/i.test(value));
+  if(stated)return stated;
   const d=m.dateResolution;
   if(d?.kind==="conflict")return "Conflicting dates";
-  if(!d?.year)return d?.recordedOn?"Recorded "+dayLabel(d.recordedOn) :"Source context";
+  if(!d?.year)return d?.recordedOn?"Source captured "+dayLabel(d.recordedOn):"Source context";
   return d.kind==="said-on"?(m.id.startsWith("appearance_")?"Published ":"Said ")+dayLabel(d.saidOn!):spanLabel(d)+" ("+methodLabel[d.kind]+")";
 }
 

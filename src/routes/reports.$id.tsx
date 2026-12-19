@@ -511,7 +511,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
             </div>}
             {shared && <p className="border-l-2 border-amber pl-3 text-xs text-fg-muted">This is a read-only, time-limited Intel Report. The link does not provide access to Mindprint, other profiles, or private workspace tools.</p>}
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
-            {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
+            {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{/\b(?:19|20)\d{2}\b/.test(src.date||"")&&src.date+" · "}{SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
 
           <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
@@ -582,7 +582,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
 
           {!!mp.sources.length && <section id="mp-report-methodology" className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
 
-            <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>}
+            <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{/\b(?:19|20)\d{2}\b/.test(s.date||"")&&s.date+" · "}{SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>}
           <>
             <QuickReportBody mp={mp} />
             {!!(m.language.avgSentenceLength > 0) && <section id="mp-report-language" className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>}

@@ -205,7 +205,7 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
   for(const r of records)if(r.sourceKey)referenced.set(r.sourceKey,[...(referenced.get(r.sourceKey)??[]),r]);
   for(const [key,s] of docsByKey){
     const linked=referenced.get(key)??[];
-    add({id:"source:"+s.id,layer:"sources",title:s.name,detail:linked.length?linked.length+" linked professional record(s). Open an associated record to inspect its captured passage or documented field.":"Saved source material. No extracted professional record is currently linked to this capture.",...fromSource(s),...dateInfo(s),terms:[s.name]});
+    add({id:"source:"+s.id,layer:"sources",title:s.name,detail:linked.length?linked.length+" linked professional record(s). Open an associated record to inspect its captured passage or documented field.":"Review question: Which passage in this document supports a professional claim about "+mp.subject.name+"?",...fromSource(s),...dateInfo(s),terms:[s.name]});
   }
   const review=buildReasoningReview(ctx,"evidence","",linkedReports.filter(x=>!x.report.deletedAt&&(reportIds.has(x.report.id)||x.report.matchedMindprintIds?.includes(mp.id))).length);
   for(const g of review.gaps)add({id:"gap:"+g.id,layer:"review",title:g.title,detail:g.detail+"\n\nReview question: "+g.question,provenance:"review prompt",sourceName:"Saved-record review",year:null,terms:[g.title]});

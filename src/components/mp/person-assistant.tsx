@@ -55,7 +55,7 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
   request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const [open, setOpen] = useState(embedded);
-  useEffect(() => { if (request) { setOpen(true); if(!request.prompt.trim()) onRequestHandled?.(); } }, [request?.id]);
+  useEffect(() => { if (request) setOpen(true); if(request&&!request.prompt.trim())onRequestHandled?.(); }, [request?.id]);
   const [readingExpanded, setReadingExpanded] = useState(false);
   const readingContainer = useRef<HTMLDivElement>(null);
   const readingPanel = useRef<HTMLElement>(null);
