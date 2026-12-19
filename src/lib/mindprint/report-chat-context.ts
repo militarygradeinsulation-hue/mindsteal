@@ -1,3 +1,4 @@
+import { MINDPRINT_ORIGIN } from "./app-origin";
 import { factsOnlyMindprint } from "./facts-only";
 import { withRecoveredEvidence } from "./extract";
 import { withRecoveredProfessionalFacts } from "./dossier-recovery";
@@ -190,10 +191,10 @@ export function buildPaidReportChatContext(
   };
 }
 
-export function vaultAskReportUrl(id: string, origin = "https://mindsteal.lovable.app") {
+export function vaultAskReportUrl(id: string, origin: string = MINDPRINT_ORIGIN) {
   return origin.replace(/\/$/, "") + "/reports/" + encodeURIComponent(id) + "?ask=1";
 }
-export function paidAskReportUrl(id: string, token: string, origin = "https://mindsteal.lovable.app") {
+export function paidAskReportUrl(id: string, token: string, origin: string = MINDPRINT_ORIGIN) {
   return origin.replace(/\/$/, "") + "/ask-report?id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(token);
 }
 
