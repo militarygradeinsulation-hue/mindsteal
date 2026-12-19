@@ -175,7 +175,12 @@ export function colorFromVoice(quotes: BankQuote[]){
 export function personalityColor(mp:Mindprint){
   try{
     const own=ownVoiceSentences(mp),seen=new Set(own.map(q=>q.text.toLowerCase()));
-    return colorFromVoice([...own,...quoteBank(mp,400).filter(q=>q.voice&&!seen.has(q.text.toLowerCase())&&!!seen.add(q.text.toLowerCase()))]);
+    for(const quote of quoteBank(mp,400)){
+      const key=quote.text.toLowerCase();
+      if(!quote.voice||seen.has(key))continue;
+      seen.add(key);own.push(quote);
+    }
+    return colorFromVoice(own);
   }catch{return null}
 }
 
