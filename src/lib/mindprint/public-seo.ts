@@ -64,6 +64,19 @@ const publisher = {
   name: "Aetheris Technology",
   url: AETHERIS_SITE,
   logo: PUBLIC_ORIGIN + "/favicon.svg",
+  founder: { "@id": "https://josephtoneymsbaibm.com/#person" },
+  sameAs: ["https://businessforensics.tech/", "https://aetheris.technology/"],
+};
+/** Same Person @id as businessforensics.tech and josephtoneymsbaibm.com, so
+ * answer engines merge Mindprint's creator into one entity. */
+const creator = {
+  "@type": "Person",
+  "@id": "https://josephtoneymsbaibm.com/#person",
+  name: "Joseph Toney",
+  jobTitle: "Business Forensic Architect",
+  description: "Marine combat veteran, two-time founder, and the creator of Business Forensics: an evidence-first method for finding the revenue a company loses between its systems, its teams, and its buyers.",
+  url: "https://businessforensics.tech/who-is-joseph-toney",
+  sameAs: ["https://www.linkedin.com/in/thejosephtoney", "https://www.youtube.com/@businessforensicarchitect", "https://josephtoneymsbaibm.com/", "https://businessforensics.tech/who-is-joseph-toney"],
 };
 const website = {
   "@type": "WebSite",
@@ -81,6 +94,7 @@ const software = {
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   provider: { "@id": PUBLIC_ORIGIN + "/#publisher" },
+  creator: { "@id": creator["@id"] },
 };
 const intelligenceService = {
   "@type": "Service",
@@ -94,7 +108,7 @@ const intelligenceService = {
 export const homepageStructuredData = {
   "@context": "https://schema.org",
   "@graph": [
-    publisher, website, software, intelligenceService,
+    publisher, creator, website, software, intelligenceService,
     {
       "@type": "WebPage",
       "@id": PUBLIC_ORIGIN + "/#webpage",
