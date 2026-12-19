@@ -181,7 +181,7 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,notes,onSelfConver
       setStatus("Filters adjusted to reveal the selected source record.");
     }else setStatus("Selected: "+record.title);
     const index=layerRecords(filterScene(scene,next),record.layer).findIndex(r=>r.id===record.id);
-    setPlaying(false);setFilter(next);setPage(Math.max(0,Math.floor(index/SCENE_PAGE_SIZE)));setSelectedId(record.id);revealPanel("details");
+    setPlaying(false);setFilter(next);setPage(Math.max(0,Math.floor(index/SCENE_PAGE_SIZE)));setSelectedId(record.id);inspectorRef.current?.scrollTo({top:0});
   };
   const inspectCapture=(source:FlowSource)=>{
     const record=sourceForFlow(scene,source);

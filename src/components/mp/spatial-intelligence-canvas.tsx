@@ -97,7 +97,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
     previous.current=new Map(scene.nodes.map(n=>[n.id,n.point]));setMorph(motion?0:1);
     setNavigation(n=>({...n,mode:next,pan:{x:0,y:0}}));setRunning(false)
   };
-  const detail=records.find(r=>r.id===(hover??(expanded?selectedId:null)));
+  const detail=records.find(r=>r.id===(hover??selectedId));
   const viewCamera=useMemo(()=>mode==="Orbit"?{...camera,zoom:camera.zoom*Math.min(1.16,Math.max(.68,1.22-144/size.height))}:{...camera,zoom:camera.zoom*(chronological?.77:.84)},[camera,mode,chronological,size.height]);
   useEffect(()=>{const el=box.current;if(!el)return;const measure=()=>{const b=el.getBoundingClientRect();if(b.width&&b.height)setSize({width:Math.round(b.width),height:Math.round(b.height)});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[]);
   useEffect(()=>{setNavigation(n=>n.fitToken===fitToken?n:{...initialNavigation(fitToken),mode:n.mode});setRunning(false);setSourceOnly(false);},[fitToken]);
