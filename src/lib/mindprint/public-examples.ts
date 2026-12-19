@@ -6,6 +6,7 @@
  */
 export type PublicExample = {
   slug: string;
+  reviewedOn: string;
   name: string;
   category: string;
   headline: string;
@@ -21,7 +22,7 @@ export type PublicExample = {
 };
 export const PUBLIC_EXAMPLES: PublicExample[] = [
   {
-    slug: "alex-hormozi", name: "Alex Hormozi", category: "Growth & offers",
+    slug: "alex-hormozi", reviewedOn: "2026-12-19", name: "Alex Hormozi", category: "Growth & offers",
     headline: "Founder & Managing Partner of Acquisition.com · Entrepreneur, investor, author",
     portrait: "https://www.acquisition.com/hs-fs/hubfs/alexphoto-1.jpg?height=1200&name=alexphoto-1.jpg&width=1200",
     portraitFallback: "https://da32ev14kd4yl.cloudfront.net/versioned/master/images/alex-hormozi.jpg",
@@ -53,7 +54,7 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
     ],
   },
   {
-    slug: "codie-sanchez", name: "Codie Sanchez", category: "Ownership & investing",
+    slug: "codie-sanchez", reviewedOn: "2026-12-19", name: "Codie Sanchez", category: "Ownership & investing",
     headline: "Founder & CEO of Contrarian Thinking · Investor · Author of Main Street Millionaire and Own or Be Owned",
     portrait: "https://mastersofscale.com/wp-content/uploads/2024/10/RR_CodieSanchez_colorcutout-800x627.webp",
     portraitFallback: "https://s.hdnux.com/photos/01/54/77/47/28572124/3/1920x0.jpg",
@@ -84,7 +85,7 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
     ],
   },
   {
-    slug: "gary-vaynerchuk", name: "Gary Vaynerchuk", category: "Media & attention",
+    slug: "gary-vaynerchuk", reviewedOn: "2026-12-19", name: "Gary Vaynerchuk", category: "Media & attention",
     headline: "Chairman of VaynerX · CEO of VaynerMedia and VeeFriends · 6× New York Times bestselling author",
     portrait: "https://assets.entrepreneur.com/content/3x2/2000/20170518183800-gary-vaynerchuk-hero1.jpeg",
     portraitFallback: "https://imageio.forbes.com/specials-images/imageserve/5a3407f64bbe6f192f088338/0x0.jpg?crop=1364%2C1364%2Cx205%2Cy130%2Csafe&fit=bounds&format=jpg&height=416&width=416",
@@ -117,7 +118,7 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
     ],
   },
   {
-    slug: "justin-welsh", name: "Justin Welsh", category: "Systems & solo business",
+    slug: "justin-welsh", reviewedOn: "2026-12-19", name: "Justin Welsh", category: "Systems & solo business",
     headline: "Creator of a one-person education business · Newsletter publisher · Angel investor",
     portrait: "https://personaliposummit.com/assets/speaker-justin-welsh-DYp4Rfnc.jpg",
     portraitFallback: "https://images.indiehackers.com/post-images/cdde66ca92/vOqaQ3DJwYRP8MNEjUOSMger71w1/1c86538f-6823-7d17-1e51-0c137dadf31c.png?ts=1663187804034&w=1200",
