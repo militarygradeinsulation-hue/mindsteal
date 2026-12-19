@@ -142,7 +142,7 @@ export const PUBLIC_EXAMPLES: PublicExample[] = [
       { lens: "Contradictions", observation: "A career change is not itself evidence of contradictory beliefs.", evidence: "Further longitudinal evidence needed" },
     ],
     sources: [
-      { label: "Justin Welsh — official about page", url: "https://learn.justinwelsh.me/about" },
+      { label: "Justin Welsh — official about page", url: "https://www.justinwelsh.me/about" },
       { label: "Interview — Indie Hackers", url: "https://www.indiehackers.com/post/surviving-solopreneurship-an-interview-with-justin-welsh-135k-mo-cdde66ca92" },
       { label: "Official profile hub — Justin Welsh", url: "https://linktr.ee/justinwelsh" },
       { label: "Courses and current offers", url: "https://learn.justinwelsh.me/store" },
