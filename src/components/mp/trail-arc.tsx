@@ -117,7 +117,7 @@ export function TrailArc({ rows, selected, onSelect, onDate, onInspect, onAdd }:
   const next = [
     ...arc.conflicts.map((m) => ({ key: "c" + m.id, tone: "conflict", title: "Conflicting dates", text: m.dateResolution?.next ?? "Two records give different dates for “" + m.title + "”.", button: "Choose the date", act: () => onDate(m) })),
     ...arc.gaps.map((g) => ({ key: "g" + g.from, tone: "gap", title: "Gap " + Math.floor(g.from) + "–" + Math.floor(g.to), text: g.question, button: "Add an event", act: onAdd })),
-    ...arc.undated.map((m) => ({ key: "u" + m.id, tone: "undated", title: "Not on the arc yet", text: m.dateResolution?.next ?? "When did “" + m.title + "” happen?", button: "Add its date", act: () => onDate(m) })),
+    ...arc.undated.map((m) => ({ key: "u" + m.id, tone: "undated", title: m.title, text: m.dateResolution?.next ?? "When did “" + m.title + "” happen?", button: "Add its date", act: () => onDate(m) })),
   ];
   if (!next.length) next.push({ key: "done", tone: "done", title: "Every record is placed", text: "Add the next event as it happens, or a dated account of an earlier one.", button: "Add an event", act: onAdd });
   const dated = rows.length - arc.undated.length;

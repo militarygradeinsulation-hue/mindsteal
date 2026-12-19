@@ -93,6 +93,10 @@ export function styleFromQuotes(quotes: BankQuote[]): StyleProfile | null {
   const text = own.map(q => q.text).join("\n");
   const n = words(text);
   if (n < 150 || own.length < 3) return null;
+  return scoreVoice(own,text,n);
+}
+
+function scoreVoice(own:BankQuote[],text:string,n:number):StyleProfile {
   const c = Object.fromEntries((Object.keys(MARK) as Key[]).map(k => [k, count(text, MARK[k])])) as Record<Key, number>;
   const k = Math.max(4, n / 60);
   const mk = (l: Key, r: Key, left: string, right: string): Lean => {
@@ -155,6 +159,29 @@ export function ownVoiceSentences(mp: Mindprint, maxWords = 40000): BankQuote[] 
     }
   }
   return out;
+}
+
+export function colorFromVoice(quotes: BankQuote[]){
+  const own=quotes.filter(q=>q.voice);
+  const text=own.map(q=>q.text).join("\n");
+  const n=words(text);
+  if(n<25)return null;
+  const profile=scoreVoice(own,text,n);
+  const {x,y}=profile.disc;
+  if(Math.max(Math.abs(x),Math.abs(y))<12)return null;
+  return {profile,tentative:n<150||own.length<3};
+}
+
+export function personalityColor(mp:Mindprint){
+  try{
+    const own=ownVoiceSentences(mp),seen=new Set(own.map(q=>q.text.toLowerCase()));
+    for(const quote of quoteBank(mp,400)){
+      const key=quote.text.toLowerCase();
+      if(!quote.voice||seen.has(key))continue;
+      seen.add(key);own.push(quote);
+    }
+    return colorFromVoice(own);
+  }catch{return null}
 }
 
 export function styleProfile(mp: Mindprint): StyleProfile | null {

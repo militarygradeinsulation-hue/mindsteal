@@ -110,7 +110,7 @@ export function DecisionArchitecture({ m }: { m: Model }) {
             <div className="eyebrow">{d.label}</div>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2"><span className="text-base font-medium">{d.value}</span><WhyButton claim={d.claim} /></div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">
-              <span className="rounded-sm border border-amber/30 px-1.5 py-0.5 text-amber">{d.basis === "triangulated" ? "Triangulated" : d.basis === "direct" ? "Direct signal" : "Unknown"}</span>
+              <span className="rounded-sm border border-amber/30 px-1.5 py-0.5 text-amber">{d.basis === "triangulated" ? "Triangulated" : d.basis === "direct" ? "Direct signal" : "Review evidence"}</span>
               <span>{d.claim.evidence.length} extracted passages · {d.dossierCitations.length} scan citations · {d.independentSources} source(s)</span>
               {d.supportScore > 0 && <span>{d.supportScore}/100 evidence support</span>}
             </div>

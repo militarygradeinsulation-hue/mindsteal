@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { styleBrief, styleFromQuotes } from "./style-profile";
+import { colorFromVoice, styleBrief, styleFromQuotes } from "./style-profile";
 import type { BankQuote } from "./omni-coverage";
 
 const q = (text: string, voice = true, i = 0): BankQuote => ({ id: "q" + i + text.length, text, sourceId: "s", host: "example.org", url: "https://example.org/a", name: "Example", voice, signals: [] });
@@ -34,5 +34,14 @@ describe("style profile", () => {
     expect(styleFromQuotes([q("Short line one here."), q("Another one.")])).toBeNull();
     expect(styleFromQuotes(many(["Third-party bio text about the person and their company history over many years of work."], 6).map(x => ({ ...x, voice: false })))).toBeNull();
     expect(styleBrief(null)).toBe("");
+  });
+});
+
+describe("header color",()=>{
+  it("only proposes a hypothesis for a short attributed sample",()=>{
+    const text="The data shows a 12% defect rate, therefore we must fix the process now. Results matter. We need to execute the plan and hit the deadline, no excuses.";
+    expect(colorFromVoice([q(text)])?.tentative).toBe(true);
+    expect(colorFromVoice([q(text,false)])).toBeNull();
+    expect(colorFromVoice([q("hello")])).toBeNull();
   });
 });

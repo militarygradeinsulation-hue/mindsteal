@@ -53,7 +53,8 @@ describe("reconstructing undated professional events",()=>{
     expect(dateLabel({...rows[0],dateResolution:result.get("a")})).toBe("May 2007 – Aug 2009 (estimated role period)");
     expect(result.get("c")).toMatchObject({kind:"unresolved",recordedOn:"2026-01-01"});
     expect(chartDate({...rows[2],dateResolution:result.get("c")})).toBe("");
-    expect(dateLabel({...rows[2],dateResolution:result.get("c")})).toContain("event date unconfirmed");
+    expect(dateLabel({...rows[2],dateResolution:result.get("c")})).toBe("Source captured Jan 1, 2026");
+    expect(dateLabel({...rows[2],date:"Undated",period:"Unknown",dateResolution:result.get("c")})).toBe("Source captured Jan 1, 2026");
   });
   it("does not choose a role when the same duty is documented under conflicting time windows",()=>{
     const detail="Managed administrative records and prepared weekly reports.";

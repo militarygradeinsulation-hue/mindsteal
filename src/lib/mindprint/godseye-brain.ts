@@ -15,7 +15,7 @@ export type GevNode = {
   id: string; code: string; g: "cortex" | "limbic" | "memory" | "autopilot" | "senses";
   p: [number, number, number]; surf: boolean; region: string; category: string; tag: string;
   cites: number; year: number; conf: number | null; title: string; quote: string; read: string; hyp?: boolean;
-  url?: string; source?: string;
+  url?: string; source?: string; sourceKey?:string; contextOnly?:boolean; dateLabel?:string;
 };
 export type GevLink = [string, string, "x" | "s"];
 export type GevLive = {
@@ -62,7 +62,7 @@ export function godsEyeBrain(mp: Mindprint, now = new Date()): GevLive {
       id: r.id, code: PREFIX[g] + "-" + String(counts[g]).padStart(2, "0"), g,
       p: [pt.x, pt.y, pt.z * .3], surf: true,
       region: z.area.toUpperCase(), category: z.label.toUpperCase(), tag: clip(label(r), 26).toUpperCase(),
-      cites: r.sourceKey ? perSource.get(r.sourceKey) ?? 1 : 1, year: r.year ?? year, conf: null,
+      cites: r.sourceKey ? perSource.get(r.sourceKey) ?? 1 : 1, year: r.year ?? year, contextOnly:r.year===null, sourceKey:r.sourceKey, dateLabel:r.dateLabel, conf: null,
       title: clip(label(r), 90), quote: r.layer === "sources" ? r.sourceName : "“" + clip(r.detail, 260) + "”",
       read: z.question + " (Lit by " + hits[0].why + ".)", url: r.url, source: r.sourceName,
     };
@@ -70,7 +70,7 @@ export function godsEyeBrain(mp: Mindprint, now = new Date()): GevLive {
   const name = mp.subject.name || "Subject";
   const core: GevNode = {
     id: "core", code: "CORE", g: "cortex", p: [-.1, .02, .05], surf: false, region: "THALAMUS · CORE", category: "ALL RECORDS",
-    tag: "CORE", cites: records.length, year: scene.minYear ?? year, conf: null, title: name,
+    tag: "CORE", cites: records.length, year: scene.minYear ?? year, contextOnly:true, conf: null, title: name,
     quote: records.length + " source-traceable records from " + perSource.size + " saved sources.",
     read: "Pick a synapse to see the exact quote, the area it lights and the next question to ask.",
   };
@@ -78,7 +78,7 @@ export function godsEyeBrain(mp: Mindprint, now = new Date()): GevLive {
   const eye = zone("observe");
   const intake: GevNode = {
     id: "intake", code: "IN-00", g: "senses", p: [eye.x, eye.y, .2], surf: true, region: eye.area.toUpperCase(), category: "SENSORY INPUT",
-    tag: "SAVED SOURCES", cites: perSource.size, year: scene.minYear ?? year, conf: null, title: perSource.size + " saved sources",
+    tag: "SAVED SOURCES", cites: perSource.size, year: scene.minYear ?? year, contextOnly:true, conf: null, title: perSource.size + " saved sources",
     quote: "Identity-bound captures that every synapse cites. Broker and contact-data pages are blocked.",
     read: "Open a synapse to see which capture it came from.",
   };

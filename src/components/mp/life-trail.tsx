@@ -592,7 +592,7 @@ function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate
                     : ""}
               </p>
               {selected.dateResolution&&<section className="lt-date-evidence" aria-label="Date reconstruction evidence">
-                <h4>{({corroborated:"Corroborated year","source-linked":"Source-linked year",stated:"Date stated in the record","role-match":"Matched to a dated role line","role-context":"Estimated period from dated role and source passage","said-on":selected.id.startsWith("appearance_")?"Publication date":"Date it was said",conflict:"Conflicting date evidence",unresolved:"Date needs evidence"} as const)[selected.dateResolution.kind]}</h4>
+                <h4>{({corroborated:"Corroborated year","source-linked":"Source-linked year",stated:"Date stated in the record","role-match":"Matched to a dated role line","role-context":"Estimated period from dated role and source passage","said-on":selected.id.startsWith("appearance_")?"Publication date":"Date it was said",conflict:"Conflicting date evidence",unresolved:"Source context"} as const)[selected.dateResolution.kind]}</h4>
                 <p>{selected.dateResolution.reason}</p>
                 {selected.dateResolution.next&&<p className="lt-date-next"><b>Next step:</b> {selected.dateResolution.next}</p>}
                 {selected.dateResolution.anchors.map((a,i)=><article key={a.sourceKey+":"+i}><strong>{a.year} · {a.sourceName}</strong><p>{a.quote}</p>{a.url&&/^https?:\/\//i.test(a.url)&&<a href={a.url} target="_blank" rel="noopener noreferrer">Open source ↗</a>}</article>)}
@@ -676,7 +676,7 @@ function Workspace({ mp, notes, onSave, onAsk, onNavigate }: Props & {onNavigate
               </section>
               {source&&<details className="lt-source-document">
                 <summary>Full saved source document</summary>
-                <p className="lt-sub">{source.name} · {source.date||"Saved capture"} · Source date is not necessarily the event date.</p>
+                <p className="lt-sub">{source.name}{/\b(?:19|20)\d{2}\b/.test(source.date||"")&&" · Source captured "+source.date}</p>
                 <pre>{source.text}</pre>
               </details>}
               {!!branches.length&&<section className="lt-event-branches">

@@ -7,7 +7,7 @@ const panel="min-w-0 rounded-xl border border-white/15 bg-[#0b111a]/95 p-4 sm:p-
 const linkStyle="break-words text-[#f0bb95] underline underline-offset-2";
 const muted="text-sm leading-relaxed text-white/75";
 const heading="text-lg font-semibold text-white";
-const formatDate=(m:BrainCodeReport["timeline"][number])=>m.eventDate||m.period||m.sourceLinkedYear||"Date not established";
+const formatDate=(m:BrainCodeReport["timeline"][number])=>m.eventDate||m.period||m.sourceLinkedYear||"Source context";
 
 export function BrainCodeDossier({report,standalone=false}:{report:BrainCodeReport;standalone?:boolean}){
   const sectionId=useId().replace(/[^a-zA-Z0-9_-]/g,"");
@@ -18,10 +18,10 @@ export function BrainCodeDossier({report,standalone=false}:{report:BrainCodeRepo
   const grouped=useMemo(()=>{
     const groups=new Map<string,BrainCodeReport["timeline"]>();
     for(const event of report.timeline){
-      const label=(event.eventDate||event.sourceLinkedYear||event.period||"").match(/\b(?:19|20)\d{2}\b/)?.[0]||"Date not established";
+      const label=(event.eventDate||event.sourceLinkedYear||event.period||"").match(/\b(?:19|20)\d{2}\b/)?.[0]||"Source context";
       const current=groups.get(label)??[];current.push(event);groups.set(label,current);
     }
-    return [...groups.entries()].sort(([a],[b])=>a==="Date not established"?1:b==="Date not established"?-1:a.localeCompare(b));
+    return [...groups.entries()].sort(([a],[b])=>a==="Source context"?1:b==="Source context"?-1:a.localeCompare(b));
   },[report.timeline]);
   const sourceLink=(ref?:string)=>{
     const source=report.sources.find(s=>s.ref===ref);

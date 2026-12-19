@@ -1,3 +1,4 @@
+import { PersonalityColor } from "@/components/mp/style-card";
 import { MindSpace } from "@/components/mp/mind-space";
 import { LifeTrail } from "@/components/mp/life-trail";
 import { StyleCard } from "@/components/mp/style-card";
@@ -293,6 +294,7 @@ function Profile() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2"><h1 className="font-display text-[28px] leading-tight sm:text-4xl">{mp.subject.name}</h1>{mp.demo && <DemoBadge />}</div>
+            <PersonalityColor mp={mp} />
             {normalizeLinkedIn(mp.subject.linkedinUrl || "") &&
               <a href={normalizeLinkedIn(mp.subject.linkedinUrl || "")!} target="_blank" rel="noopener noreferrer"
                 className="mt-2 block break-all font-mono text-xs text-amber underline underline-offset-4">
@@ -389,6 +391,7 @@ function Profile() {
             <h2 className="mt-1 text-lg font-semibold">{inlineFormat === "quick" ? "Quick" : inlineFormat === "full" ? "Full" : "Intel"} Report · {mp.subject.name}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={btnGhost} onClick={()=>setConversationRequest({id:uid("person-chat"),prompt:""})}>Person chat</button>
             <Link to="/reports/$id" params={{ id: inlineReportId }} className={cn(btnPrimary, "min-h-10")} title="Open the complete report in a larger view">
               <Maximize2 className="h-4 w-4" /> Expand report
             </Link>

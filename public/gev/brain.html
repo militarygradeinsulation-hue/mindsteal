@@ -283,7 +283,7 @@ this.bloom = document.createElement('canvas');
 var sl = document.createElement('canvas'); sl.width = 1; sl.height = 3; var sx = sl.getContext('2d'); sx.fillStyle = 'rgba(0,0,0,0.45)'; sx.fillRect(0, 2, 1, 1); this.scanPat = sl;
 }
 learned(nd) { var o = this.state.outcomes[nd.id] || { y: 0, n: 0 }; if (nd.conf == null) return null; return (nd.conf * 4 + o.y) / (4 + o.y + o.n); }
-visibleNodes() { var st = this.state; return this.NODES.filter(function (nd) { return !st.off[nd.g] && nd.year <= st.year; }); }
+visibleNodes() { var st = this.state; return this.NODES.filter(function (nd) { return !st.off[nd.g] && (nd.contextOnly || nd.year <= st.year); }); }
 heat(vis) {
 var key = vis.map(function (n) { return n.id; }).join(',') + JSON.stringify(this.state.outcomes);
 if (key === this.heatKey) return this.H;
@@ -508,7 +508,7 @@ modes: MODES.map(function (m) { var on = m[0] === mode; return { label: m[1], pr
 groups: Object.keys(G).map(function (k) { var on = !st.off[k]; var g = G[k]; var c = N.filter(function (x) { return x.g === k; }).length;
  return { name: g.name, sub: g.sub, count: c, color: g.color, fill: on ? g.color : 'transparent', edge: on ? g.color : 'transparent', bg: on ? 'rgba(54,220,255,.06)' : 'transparent', countColor: on ? '#e8fbff' : '#5f8a99', pressed: on ? 'true' : 'false', toggle: function () { var x = Object.assign({}, st.off); x[k] = !x[k]; self.setState({ off: x }); } }; }),
 index: N.map(function (n) { var on = n.id === st.sel; return { code: n.code, tag: n.tag, color: G[n.g].color, edge: on ? '#ffb300' : 'rgba(54,220,255,.18)', bg: on ? 'rgba(255,179,0,.14)' : 'transparent', aria: 'Lock on ' + n.title, pick: function () { self.pick(n.id, true); } }; }),
-sel: { code: sel.code, region: sel.region, category: sel.category, title: sel.title, quote: sel.quote, read: sel.read, cites: sel.cites, year: sel.year, color: G[sel.g].color, isHyp: !!sel.hyp,
+sel: { code: sel.code, region: sel.region, category: sel.category, title: sel.title, quote: sel.quote, read: sel.read, cites: sel.cites, year: sel.contextOnly ? 'Context' : sel.year, color: G[sel.g].color, isHyp: !!sel.hyp,
  confLabel: sel.hyp ? 'LEARNED' : (sel.conf == null ? 'INPUT' : 'CONF'), confShown: lv == null ? (window.__MP_LIVE.nodes ? window.__MP_LIVE.sources + ' SRC' : '31 SRC') : (sel.hyp ? Math.round(lv * 100) + '%' : lv.toFixed(2)),
  learned: o.y + ' happened · ' + o.n + " didn't · started at " + Math.round((sel.conf || 0) * 100) + '%' },
 markYes: function () { var x = Object.assign({}, st.outcomes); var p = x[sel.id] || { y: 0, n: 0 }; x[sel.id] = { y: p.y + 1, n: p.n }; self.setState({ outcomes: x }); },

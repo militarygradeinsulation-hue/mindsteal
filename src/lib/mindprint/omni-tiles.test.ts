@@ -80,7 +80,7 @@ describe("tileFacts", () => {
     expect(v("print", "Predictions held")).toBe("1/2");
     expect(v("arc", "Span")).toBe("2019–24");
     const undated = coverage.trail.total - coverage.trail.dated;
-    expect(v("arc", "Undated")).toBe(undated ? String(undated) : coverage.trail.total ? "None" : "—");
+    expect(v("arc", "Source context")).toBe(undated ? String(undated) : coverage.trail.total ? "None" : "—");
     expect(v("tide", "Years")).toBe("Need 2 dates");
   });
   it("shows only quotes found word for word in a saved source, with that source", () => {

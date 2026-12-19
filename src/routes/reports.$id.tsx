@@ -1,3 +1,5 @@
+import { PersonalityColor } from "@/components/mp/style-card";
+import { PersonAssistant } from "@/components/mp/person-assistant";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import type { Mindprint, ReportVersion } from "@/lib/mindprint/types";
 import type { ReportShare } from "@/lib/mindprint/report-share-policy";
@@ -129,6 +131,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  const [personRequest,requestPerson]=useState<{id:string;prompt:string}|null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [askSyncing, setAskSyncing] = useState(false);
   const askOpening = useRef(false);
@@ -382,6 +385,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
           <button type="button" className={btnGhost} disabled={!!regenerating} aria-busy={regenerating === id} title="Rebuild this report from saved evidence" onClick={() => { stop(); void regenerate(id); }}><RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />{regenerating ? "Regenerating…" : "Regenerate"}</button>
+          {!inline&&<button type="button" className={btnGhost} onClick={()=>requestPerson({id:String(Date.now()),prompt:""})}>Person chat</button>}
           <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
           <ShareToLinkedIn subjectName={mp.subject.name} isSelf={!!userName && mp.subject.name.trim().toLowerCase() === userName.trim().toLowerCase()}
             signals={Array.from(new Set(mp.evidence.map((e) => e.normalizedSignal).filter(Boolean)))} />
@@ -476,6 +480,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
                     {ownerMarked && <span className="ml-1 font-mono text-xs text-white/60">Own view</span>}
                   </button>}
                   <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
+                  <PersonalityColor mp={localMp&&!shared?localMp:mp} />
                   {normalizeLinkedIn(mp.subject.linkedinUrl || "") &&
                     <a href={normalizeLinkedIn(mp.subject.linkedinUrl || "")!} target="_blank" rel="noreferrer noopener"
                       className="mt-3 block break-all font-mono text-xs text-amber underline underline-offset-4">
@@ -506,7 +511,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
             </div>}
             {shared && <p className="border-l-2 border-amber pl-3 text-xs text-fg-muted">This is a read-only, time-limited Intel Report. The link does not provide access to Mindprint, other profiles, or private workspace tools.</p>}
             <p className="text-xs text-fg-dim">Hypotheses derived from observable professional communication. Not a psychological assessment. No protected or sensitive attributes inferred.</p>
-            {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{src.date} · {SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
+            {quick && <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">{mp.sources.map((src) => <li key={src.id} className="break-words">{/\b(?:19|20)\d{2}\b/.test(src.date||"")&&src.date+" · "}{SOURCE_LABEL[src.type]} · {src.name} · {src.observationType}</li>)}</ul>}
           </section>
 
           <ThinkingWhySourceReport mp={mp} model={m} compact={quick} />
@@ -577,7 +582,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
 
           {!!mp.sources.length && <section id="mp-report-methodology" className="ms-report-section"><H n="11" t="Confidence & Methodology" /><p className="text-sm text-fg-muted">Confidence = saturate(Σ weight × reliability × recency × observation type × repetition × cross-source agreement) − contradiction penalty, clamped 0–100. Recency half-life {SCORING.recencyHalfLifeDays} days. Fewer than {SCORING.minEvidenceForStrong} records cannot exceed Moderate. Scores are model confidence and relative signal strength, not measurements.</p>
 
-            <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{s.date} · {SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>}
+            <div className="mt-4 eyebrow mb-1">Sources</div><ul className="text-sm">{mp.sources.map((s) => <li key={s.id} className="font-mono text-xs">{/\b(?:19|20)\d{2}\b/.test(s.date||"")&&s.date+" · "}{SOURCE_LABEL[s.type]} · {s.name} · {s.observationType}</li>)}</ul></section>}
           <>
             <QuickReportBody mp={mp} />
             {!!(m.language.avgSentenceLength > 0) && <section id="mp-report-language" className="ms-report-section"><H n="12a" t="Complete Communication & Language Fingerprint" /><M.LanguageFingerprint m={m} /></section>}
@@ -592,6 +597,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
           </>}
           </div>}
         </div>
+        {!shared && !inline && localMp && !askOpen && <PersonAssistant key={localMp.id} mp={localMp} request={personRequest} onRequestHandled={()=>requestPerson(null)} />}
         {!shared && <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />}
       </div>
     </ExplainProvider>

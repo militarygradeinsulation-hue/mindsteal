@@ -1,7 +1,29 @@
 import { useMemo } from "react";
-import { DISC_INFO, styleProfile, type Lean } from "@/lib/mindprint/style-profile";
+import { DISC_INFO, personalityColor, styleProfile, type Lean } from "@/lib/mindprint/style-profile";
 import type { Mindprint } from "@/lib/mindprint/types";
 import { cn } from "@/lib/utils";
+
+export function PersonalityColor({mp,compact=false}:{mp:Mindprint;compact?:boolean}){
+  const read=useMemo(()=>personalityColor(mp),[mp]);
+  const p=read?.profile;
+  const primary=p&&DISC_INFO[p.disc.primary],second=p?.disc.secondary&&DISC_INFO[p.disc.secondary];
+  const color=primary?.hex??"#89d8de";
+  const gradient=primary?second?"linear-gradient(125deg,"+color+" 52%,"+second.hex+" 54%)":color:"conic-gradient(#ef4444,#facc15,#22c55e,#60a5fa,#ef4444)";
+  return <details className="my-2 min-w-0 max-w-full text-left" style={{fontFamily:"system-ui",textTransform:"none",letterSpacing:"normal"}}>
+    <summary className="flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs" style={{background:"linear-gradient(110deg,"+color+"21,#0a101b)",borderColor:color+"73",color:"#edf7ff"}}>
+      <span aria-hidden className="shrink-0 rounded-full" style={{width:compact?13:22,height:compact?13:22,background:gradient,boxShadow:"0 0 14px "+color+"70, inset 0 2px 4px #ffffff70"}}/>
+      <span>Personality color</span>
+      <strong>{primary?primary.color+(second?" + "+second.color:""):"Color guide"}</strong>
+      {read?.tentative&&<span>Hypothesis</span>}
+      {!compact&&primary&&<span>{primary.short}</span>}<span aria-hidden className="ml-auto">⌄</span>
+    </summary>
+    <div className="space-y-2 rounded-b-lg bg-slate-950 p-3 text-xs leading-relaxed text-slate-200">
+      {p&&primary?<><p>DISC communication estimate from {p.words} words in {p.quotes} passages. {read?.tentative?"Small sample. Check this hypothesis against more of their own words.":"Use this as a conversation guide."}</p>
+      <p>{primary.talk[0]}</p>{second&&<p>{second.color} · {second.talk[0]}</p>}</>:<p>Add direct quotes from this person to identify a consistent communication pattern. Aim for 150 words across three or more passages.</p>}
+      {Object.values(DISC_INFO).map(d=><div key={d.color}><b style={{color:d.hex}}>{d.color}</b> · {d.short}</div>)}
+    </div>
+  </details>
+}
 
 /** Communication style card: DISC colour, preference leanings and how to talk to them, each with the quotes behind it. */
 export function StyleCard({ mp }: { mp: Mindprint }) {

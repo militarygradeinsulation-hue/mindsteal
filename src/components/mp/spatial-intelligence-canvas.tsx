@@ -97,7 +97,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
     previous.current=new Map(scene.nodes.map(n=>[n.id,n.point]));setMorph(motion?0:1);
     setNavigation(n=>({...n,mode:next,pan:{x:0,y:0}}));setRunning(false)
   };
-  const detail=records.find(r=>r.id===(hover??(expanded?selectedId:null)));
+  const detail=records.find(r=>r.id===(hover??selectedId));
   const viewCamera=useMemo(()=>mode==="Orbit"?{...camera,zoom:camera.zoom*Math.min(1.16,Math.max(.68,1.22-144/size.height))}:{...camera,zoom:camera.zoom*(chronological?.77:.84)},[camera,mode,chronological,size.height]);
   useEffect(()=>{const el=box.current;if(!el)return;const measure=()=>{const b=el.getBoundingClientRect();if(b.width&&b.height)setSize({width:Math.round(b.width),height:Math.round(b.height)});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[]);
   useEffect(()=>{setNavigation(n=>n.fitToken===fitToken?n:{...initialNavigation(fitToken),mode:n.mode});setRunning(false);setSourceOnly(false);},[fitToken]);
@@ -221,7 +221,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
         const a=projectPoint({x:lane.x,y:1.29,z:0},viewCamera,size.width,size.height),b=projectPoint({x:lane.x,y:-1.25,z:0},viewCamera,size.width,size.height);
         const spacing=Math.max(1,Math.ceil(45*lanes.length/(Math.min(size.width,size.height)*.54*camera.zoom)));
         return <g key={lane.year??"undated"} pointerEvents="none"><line x1={a.x} x2={b.x} y1={a.y} y2={b.y} stroke="#96cced" strokeOpacity=".25" strokeDasharray="2 4"/>
-          {(i%spacing===0||lane.year===null)&&<text x={a.x} y={a.y-8} fill="#b5dffc" fontSize="10" textAnchor="middle">{lane.year??"Undated"}</text>}</g>
+          {(i%spacing===0||lane.year===null)&&<text x={a.x} y={a.y-8} fill="#b5dffc" fontSize="10" textAnchor="middle">{lane.year??"Context"}</text>}</g>
       })}
       {mode==="Layers"&&hubs.map(h=>{
         const corners=[[-1.5,-.52],[1.56,-.52],[1.56,.52],[-1.5,.52]].map(([x,z])=>projectPoint({x,y:h.point.y,z},viewCamera,size.width,size.height))
@@ -236,7 +236,7 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
       </>}
       {scene.edges.map((e,i)=>{
         const a=points.get(e.a)!,b=points.get(e.b)!;
-        const trail=isTrailEdge(e,trailIds),active=e.kind==="capture"&&(e.a===selectedId||e.b===selectedId||e.a===hover||e.b===hover);
+        const trail=isTrailEdge(e,trailIds),active=(e.a===selectedId||e.b===selectedId||e.a===hover||e.b===hover);
         const color=scene.nodes.find(n=>n.id===e.b)?.color??"#d3edff";
         const strength=trail?1:active?.99:e.kind==="capture"?.6:.4;
         const bend=e.kind==="capture"?.12:.04;
@@ -244,6 +244,9 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
         return <g key={i} fill="none" pointerEvents="none">
           {(trail||active)&&<path d={path} stroke={color} strokeWidth="8" opacity=".17"/>}
           <path d={path} stroke={trail?"#fff8df":e.kind==="capture"?"#ffd3a4":color} opacity={selectedId&&!trail&&!active?strength*.54:strength} strokeWidth={active||trail?2:1.1} strokeDasharray={e.kind==="membership"?"2 4":undefined}/>
+          {motion&&(trail||active)&&<circle r={trail?3.8:2.7} fill="#f8ffff" style={{filter:"drop-shadow(0 0 4px "+color+")"}}>
+            <animateMotion path={path} dur={1.6+(i%6)*.19+"s"} begin={-(i%7)*.31+"s"} repeatCount="indefinite"/>
+          </circle>}
           {motion&&e.kind==="capture"&&(trail||active)&&<path d={path} pathLength={100} stroke={trail?"#fff3c9":"#ffcd9b"} strokeWidth={active?3:1.9} strokeLinecap="round" strokeDasharray="4 96" className="mp-spark" style={{animationDelay:-(i%10)*.37+"s"}}/>}
         </g>;
       })}
@@ -259,18 +262,22 @@ export function SpatialIntelligenceCanvas({allRecords,records,filter,page,select
           {hub&&<circle r={radius+7} fill="none" stroke={n.color} strokeWidth="1.5" strokeDasharray="1 5" opacity=".65" className="mp-spin"/>}
           <circle r={radius*2.2} fill={n.color} opacity={lit?.22:.08} pointerEvents="none"/>
           {traced&&<circle r={radius+13} fill="none" stroke="#ffc387" strokeWidth="1.5" strokeDasharray="9 5" className="mp-spin"/>}
+          {motion&&(active||hover===n.recordId&&!!n.recordId)&&<circle fill="none" stroke={n.color} strokeWidth="2" pointerEvents="none">
+            <animate attributeName="r" values={radius+4+";"+(radius+23)} dur="1.9s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values=".84;0" dur="1.9s" repeatCount="indefinite"/>
+          </circle>}
           {active&&<circle r={radius+10} fill="none" stroke={n.color} strokeDasharray="4 4"/>}
           <circle r={hub?radius+5:Math.max(11,radius+5)} fill="transparent"/>
           {(hub||lit)&&<circle r={radius+4} fill="none" stroke={traced?"#fff3d6":n.color} strokeOpacity=".6" strokeWidth={lit?1.5:1}/>}
           {!hub&&n.layer==="sources"?<rect data-node-shape="source" x={-radius*.78} y={-radius*.78} width={radius*1.56} height={radius*1.56} rx="1.5" transform="rotate(45)" fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} stroke="#181512" strokeWidth="1.2"/>:!hub&&n.layer==="review"?<path data-node-shape="review" d={"M0 "+(-radius)+" L"+radius+" "+radius+" L"+(-radius)+" "+radius+" Z"} fill={"url(#"+gradient+n.color.slice(1)+")"} stroke="#181512" strokeWidth="1.2"/>:<circle r={radius} fill={traced?"#fff3d6":"url(#"+gradient+n.color.slice(1)+")"} fillOpacity={hub||lit?1:.76} stroke="#181512" strokeWidth="1.2"/>}
           {hub&&mode==="Orbit"&&<text y="3.8" fontSize="10.5" fontWeight="750" textAnchor="middle" fill="#08111e">{records.filter(r=>r.layer===n.layer).length}</text>}
           {mode!=="Orbit"&&hub&&<text x={mode==="Layers"?9:-9} y={3} textAnchor={mode==="Layers"?"start":"end"} fontSize={size.width<490?9:11} paintOrder="stroke" stroke="#080c11" strokeWidth="3" fill={n.color}>{size.width<490?({communication:"Comms",decisions:"Decisions",affiliations:"Groups"} as Partial<Record<LayerId,string>>)[n.layer]??n.title:n.title}</text>}
-          {label&&<text pointerEvents={hub?"auto":"none"} y={label} textAnchor="middle" fontSize={hub?12:10} fontWeight={hub?650:500} paintOrder="stroke" stroke="#10100f" strokeWidth="3" fill={lit?"#fff4e4":n.color}>{short(n.title,hub?20:28)}</text>}
+          {label&&<text pointerEvents="auto" y={label} textAnchor="middle" fontSize={lit?14:12} fontWeight={hub?650:500} paintOrder="stroke" stroke="#10100f" strokeWidth="3" fill={lit?"#fff4e4":n.color}>{short(n.title,hub?20:28)}</text>}
         </g>;
       })}
       </g>
     </svg>
-    {detail&&<div className="mp-point-preview"><strong>{detail.title}</strong><div>{detail.sourceName} · {detail.year??"Undated"}</div>{short(detail.detail,155)}</div>}
+    {detail&&<div className="mp-point-preview"><strong>{detail.title}</strong><div>{detail.sourceName}{detail.year&&" · "+detail.year}</div>{short(detail.detail,155)}</div>}
     <div className="mp-iv-canvas-legend"><span><i/> Source link</span><span><i className="mp-iv-dashed"/> Layer</span><span>{scene.recordCount} of {scene.availableCount} {sourceOnly?"same-source ":""}records · {timeline?"Record years":panMode?"Drag to pan · Scroll to zoom":"Drag to orbit · Shift + drag to pan · Scroll to zoom"}</span></div>
   </div>;
 }

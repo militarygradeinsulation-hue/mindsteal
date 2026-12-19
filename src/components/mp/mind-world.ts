@@ -43,7 +43,7 @@ export type LifeStop = { title: string; date?: string; year?: number; accent?: s
 /** An Omni View synapse: zone-space point (x frontal +, y up, z hemisphere).
  * `hub` marks a structural anchor (the thalamus-like "core" and the sensory
  * "intake" gateway) that every other synapse's first link routes through —
- * it is a real, lit, connected point in the room, never a selectable record. */
+ * it is a real, lit, connected point in the room, opens a related record. */
 export type Synapse = { id: string; p: [number, number, number]; color: string; title: string; year?: number; url?: string; hub?: boolean };
 export type WorldExtras = { synapses?: Synapse[]; links?: [string, string, string][] };
 /** Gallery index of the Omni View synapses room. */
@@ -349,10 +349,12 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
         }
       }
     }
-    // A hub (the thalamus-like "core" and the sensory "intake" gateway) is a
-    // real, lit, wired point in the room — but it is structural, not a
-    // browsable record, so it never gets a click target.
-    if (!n.hub) {
+    // Structural hubs open their linked evidence rather than a synthetic record.
+    if (n.hub) {
+      const link=extras.links?.find(([a,b])=>(a===n.id||b===n.id)&&synapses.some(x=>!x.hub&&x.id===(a===n.id?b:a)));
+      const index=link?synapses.findIndex(x=>!x.hub&&x.id===(link[0]===n.id?link[1]:link[0])):synapses.findIndex(x=>!x.hub);
+      if(index>=0){m.userData={pick:SYNAPSE_ROOM,record:index,synapse:true};pickables.push(m)}
+    } else {
       const hit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.copy(m.position); hit.userData = { pick: SYNAPSE_ROOM, record: k, synapse: true }; synapseGroup.add(hit); pickables.push(hit);
     }
@@ -375,7 +377,10 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       const { curve, mat } = glowLink(synapseGroup, synMesh[i].position, synMesh[j].position, hub ? "#ffe3ad" : "#7fe9ff",
         { width: hub ? 2.6 : 1.8, opacity: hub ? 0.5 : 0.38, bulge: 0.12 });
       lineMats.push(mat);
-      pulses.push({ sprite: spark("#ffffff", 0.1, synapseGroup), curve: () => curve, speed: 0.16 + rnd() * 0.12, offset: rnd() });
+      const sprite=spark("#ffffff",0.12,synapseGroup);
+      const record=synapses[j].hub?(synapses[i].hub?synMesh[j].userData.record:i):j;
+      if(record!==undefined){sprite.userData={pick:SYNAPSE_ROOM,record,synapse:true};pickables.push(sprite)}
+      pulses.push({ sprite, curve: () => curve, speed: 0.16 + rnd() * 0.12, offset: rnd() });
     }
   }
   // Threads from each synapse to the Life Road station with the same source, else the same year.
@@ -391,7 +396,9 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const { line, mat, curve } = glowLink(scene, wp0, t.sp, "#ffc98e", { width: 2, opacity: 0.3, bulge: 0.08 });
     line.frustumCulled = false; lineMats.push(mat);
     const rec = { ...t, line, mat, curve };
-    pulses.push({ sprite: spark("#ffe9b8", 0.09, scene), curve: () => rec.curve, speed: 0.2 + rnd() * 0.1, offset: rnd() });
+    const sprite=spark("#ffe9b8",0.12,scene);
+    sprite.userData={pick:SYNAPSE_ROOM,record:t.k,synapse:true};pickables.push(sprite);
+    pulses.push({ sprite, curve: () => rec.curve, speed: 0.2 + rnd() * 0.1, offset: rnd() });
     return rec;
   });
   function updateThreads() {
@@ -440,7 +447,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   }
   if (undated.length) {
     const cx = new THREE.Vector3(-ROAD_R0 - 4, 2.5, ROAD_R0 + 2);
-    const ul = label("Not yet dated", { color: "#9cc4d4", size: 24, sub: undated.length + " records" }); ul.position.copy(cx).add(new THREE.Vector3(0, 1.8, 0)); scene.add(ul);
+    const ul = label("Source context", { color: "#9cc4d4", size: 24, sub: undated.length + " records" }); ul.position.copy(cx).add(new THREE.Vector3(0, 1.8, 0)); scene.add(ul);
     undated.forEach(({ s, i }, k) => {
       const a = k * 2.399, r = 0.4 + Math.sqrt(k) * 0.45, p = cx.clone().add(new THREE.Vector3(Math.cos(a) * r, Math.sin(k * 1.3) * 0.6, Math.sin(a) * r));
       stationPos.set(i, p);
@@ -783,7 +790,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     step(dt);
     if(inPassage && cam.pos.z<2.55)leavePassage();
     flight.root.visible=inPassage;
-    if(inPassage)flight.update(clock,cam.pos.z);
+    if(inPassage)flight.update(clock,cam.pos.z,camera);
     const tunnel=inPassage&&cam.pos.z>6.2;
     bloom.strength=inPassage ? .26+.54*THREE.MathUtils.smoothstep(cam.pos.z,3,8):.26;
     if (!paused) {
@@ -837,6 +844,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   return {
     walk: (forward:number,side:number)=>move(forward,side),
     fly,
+    light:(index:number|null,related:number[])=>{flight.highlight(index,related);dirty=true},
     enter:()=>{leavePassage();goal=lookFrom(new THREE.Vector3(0,BRAIN_Y,2.5),brain.position)},
     focus,
     show,
