@@ -115,7 +115,7 @@ export function dateLabel(m:Moment):string{
   if(m.period||m.date)return m.period||m.date;
   const d=m.dateResolution;
   if(d?.kind==="conflict")return "Conflicting dates";
-  if(!d?.year)return d?.recordedOn?"Recorded "+dayLabel(d.recordedOn)+" (event date unconfirmed)":"Date not established";
+  if(!d?.year)return d?.recordedOn?"Recorded "+dayLabel(d.recordedOn) :"Source context";
   return d.kind==="said-on"?(m.id.startsWith("appearance_")?"Published ":"Said ")+dayLabel(d.saidOn!):spanLabel(d)+" ("+methodLabel[d.kind]+")";
 }
 

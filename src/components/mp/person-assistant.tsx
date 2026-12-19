@@ -55,7 +55,7 @@ export function PersonAssistant({ mp, embedded = false, defaultCouncil = false, 
   request?: PersonConversationRequest | null; onRequestHandled?: () => void; onReviewReflection?:()=>void;
 }) {
   const [open, setOpen] = useState(embedded);
-  useEffect(() => { if (request) setOpen(true); }, [request?.id]);
+  useEffect(() => { if (request) { setOpen(true); if(!request.prompt.trim()) onRequestHandled?.(); } }, [request?.id]);
   const [readingExpanded, setReadingExpanded] = useState(false);
   const readingContainer = useRef<HTMLDivElement>(null);
   const readingPanel = useRef<HTMLElement>(null);
@@ -325,7 +325,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
     </ConversationContent><ConversationScrollButton aria-label="Jump to latest response" /></Conversation>
     <div className="shrink-0 border-t border-line p-2 sm:p-3" data-testid="compact-chat-composer">
       {allowSubjectLens&&!defaultCouncil&&!mp.demo&&!councilOpen&&<div className="mb-2 rounded border border-line p-2 text-xs"><label className="flex items-start gap-2"><input type="checkbox" checked={captureSelf} onChange={e=>{setCaptureSelf(e.target.checked);if(e.target.checked){setMindset("joseph");mindsetRef.current="joseph";}}}/> <span><strong>This is my own profile. Save my typed statements for self-reflection.</strong><br/><span className="text-fg-muted">Optional for this conversation. Only your typed messages are recorded in the private vault, not AI replies or suggested questions. Review and remove them in Patterns &amp; reflection.</span></span></label>{captureSelf&&<details className="mt-2" open={lastReflection.length>0?true:undefined}><summary className="cursor-pointer text-amber">Live self-reflection · {reflectionEntries.length} saved statements</summary>{lastReflection.length>0&&<p className="mt-1 text-amber" role="status">Latest language markers: {lastReflection.join(" · ")}</p>}<div className="mt-1 flex flex-wrap gap-1">{reflectionPatterns.filter(p=>p.entries.length).map(p=><span key={p.id} className="rounded border border-line px-1.5 py-1" style={{color:p.color}}>{p.label}: {p.entries.length}</span>)}</div><p className="mt-1 text-fg-muted">Next check: {nextCheck.question}</p>{onReviewReflection&&<button type="button" disabled={busy} className="mt-1 text-amber underline" onClick={onReviewReflection}>Open updated pattern map</button>}</details>}</div>}
-      {request && allowSubjectLens && <div className="mb-2 rounded border border-amber/40 p-3" aria-label="Suggested conversation question">
+      {request?.prompt.trim() && allowSubjectLens && <div className="mb-2 rounded border border-amber/40 p-3" aria-label="Suggested conversation question">
         <p className="text-xs font-medium text-amber">From your selected objective</p>
         <p className="mt-1 break-words text-sm">{request.prompt}</p>
         <div className="mt-2 flex flex-wrap gap-2">

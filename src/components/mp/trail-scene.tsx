@@ -21,7 +21,7 @@ export function TrailScene(props:Props){
     return map;
   },[rows,branches]);
   const nodes=useMemo<VisualNode[]>(()=>[...linked.values()].map(m=>({
-    id:m.id,title:lens==="All"?m.title:lensValue(m,lens)||m.title,category:m.kind+" / "+(chartDate(m).slice(0,4)||"Undated"),
+    id:m.id,title:lens==="All"?m.title:lensValue(m,lens)||m.title,category:[m.kind,chartDate(m).slice(0,4)].filter(Boolean).join(" / "),
     color:palette[m.kind],weight:m.sourceKey?1:0,point:nodePoint(m),zones:trailZones(m),
   })),[linked,lens]);
   const edges=useMemo<VisualEdge[]>(()=>{

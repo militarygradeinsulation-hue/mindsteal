@@ -91,13 +91,14 @@ export function buildSpatialScene(visible:readonly SceneRecord[],filter:SceneFil
   for(const [i,layer] of LAYERS.entries()){
     if(!layerIds.has(layer.id))continue;
     const center=hubPoint(i),list=[...chosen.values()].filter(r=>r.layer===layer.id).sort((a,b)=>a.id.localeCompare(b.id));
+    if(!list.length)continue;
     nodes.push({id:"layer:"+layer.id,kind:"layer",layer:layer.id,title:layer.short,subtitle:visible.filter(r=>r.layer===layer.id).length+" records",color:layer.color,point:center});
     for(const [j,r] of list.entries()){
       // A stable cluster in all three dimensions, not a force simulation.
       const a=j*2.399963+i*.6;
       const ring=.38+Math.min(.36,Math.floor(j/5)*.12);
       const point={x:center.x+Math.cos(a)*ring,y:center.y+(j%2===0?.48:-.48)+Math.sin(a)*.17,z:center.z+Math.sin(a)*ring};
-      nodes.push({id:r.id,kind:"record",layer:r.layer,recordId:r.id,title:r.title,subtitle:r.year===null?"Undated":String(r.year),color:layer.color,point});
+      nodes.push({id:r.id,kind:"record",layer:r.layer,recordId:r.id,title:r.title,subtitle:r.year===null?(r.provenance==="review prompt"?"Review prompt":"Source context"):String(r.year),color:layer.color,point});
       edges.push({a:"layer:"+r.layer,b:r.id,kind:"membership"});
     }
   }

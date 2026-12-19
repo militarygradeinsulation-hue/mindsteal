@@ -154,7 +154,7 @@ export function DecisionEvidenceLabPanel({ mp, model, expanded = false, readOnly
       <p className="mb-3 text-xs leading-5 text-fg-muted">Voluntarily record an authorized professional decision, the contemporaneous reasons, alternative options, and what happened later. Source links are references, not automatically verified proof. Do not upload sensitive personal details.</p>
       {!!lab.cases.length && <div className="space-y-3">{lab.cases.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c => <article className="rounded border border-line p-3" key={c.id}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0"><h3 className="font-medium">{c.title}</h3><p className="font-mono text-[11px] text-fg-muted">{c.date || "Date not recorded"} · User-entered professional decision</p></div>
+          <div className="min-w-0"><h3 className="font-medium">{c.title}</h3><p className="font-mono text-[11px] text-fg-muted">{c.date&&c.date+" · "}User-entered professional decision</p></div>
           {!readOnly && <div className="no-print flex gap-2">
             <button type="button" className="rounded border border-line px-2 py-1 text-xs text-amber" onClick={() => { load(c); setMessage(""); }}>Edit</button>
             <button type="button" className="rounded border border-line px-2 py-1 text-xs text-fg-muted" aria-label={"Delete " + c.title}

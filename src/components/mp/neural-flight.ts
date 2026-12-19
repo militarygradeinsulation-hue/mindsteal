@@ -81,17 +81,52 @@ export function neuralFlight(scene:T.Scene, dot:T.Texture, seed:number, y:number
   const stream=new T.CatmullRomCurve3([new V(.3,-.55,9),new V(-.39,-.42,7),new V(.22,-.38,5),new V(-.34,-.3,3),new V(.12,0,0)]);
   const trail=new T.Mesh(new T.TubeGeometry(stream,144,.017,7,false),new T.MeshBasicMaterial({color:0xc7faff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));root.add(trail);
   const beacon=new T.Sprite(new T.SpriteMaterial({map:dot,color:0xffffff,depthWrite:false,blending:T.AdditiveBlending}));root.add(beacon);beacon.scale.setScalar(.55);
+  // Only draw a bridge when the two saved records cite the same source.
+  const makeTrace=()=>{
+    const halo=new T.Sprite(new T.SpriteMaterial({map:dot,color:0x56ffed,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+    const orbit=new T.Mesh(new T.RingGeometry(.092,.096,64),new T.MeshBasicMaterial({color:0xffe2a8,transparent:true,depthWrite:false,side:T.DoubleSide}));
+    const line=new T.Line(new T.BufferGeometry().setAttribute("position",new T.Float32BufferAttribute(Array(99).fill(0),3)),new T.LineBasicMaterial({color:0x62fff1,transparent:true,opacity:.82,depthWrite:false}));
+    line.frustumCulled=false;
+    const current=halo.clone();current.material=halo.material.clone();current.material.color.set(0xffd899);current.scale.setScalar(.16);
+    root.add(halo,orbit,line,current);
+    halo.visible=orbit.visible=line.visible=current.visible=false;
+    return {halo,orbit,line,current,curve:new T.QuadraticBezierCurve3(),id:-1};
+  };
+  const traces=Array.from({length:5},makeTrace);
+  function highlight(index:number|null,related:number[]){
+    traces.forEach((tr,i)=>{
+      const k=i===0?index:related[i-1];
+      const enabled=k!=null&&k>=0&&k<118&&index!=null&&index<118;
+      tr.halo.visible=tr.orbit.visible=enabled;
+      tr.current.visible=tr.line.visible=enabled&&i>0;
+      tr.id=enabled?k!:-1;
+      if(!enabled)return;
+      tr.halo.position.fromArray(hubs,k!*3);tr.orbit.position.copy(tr.halo.position);
+      if(i===0)return;
+      const c=tr.curve;
+      c.v0.copy(traces[0].halo.position);c.v2.copy(tr.halo.position);
+      c.v1.lerpVectors(c.v0,c.v2,.5);c.v1.y+=.24+i*.09;
+      const pos=tr.line.geometry.attributes.position;
+      c.getPoints(32).forEach((p,j)=>pos.setXYZ(j,p.x,p.y,p.z));pos.needsUpdate=true;
+    });
+  }
   root.traverse(o=>o.layers.set(3));
   const v=new V();
   // Project the actual branch origins and moving impulses, in CSS pixels.
   // Each group of four axons shares its origin's record.
   const screen=new V(), matrix=new T.Matrix4();
-  const dots=Array.from({length:118*5},(_,i)=>({x:0,y:0,id:i<118?i:Math.floor((i-118)/4),visible:false}));
+  const dots=Array.from({length:118*5+5},(_,i)=>({x:0,y:0,id:i<118?i:Math.floor((i-118)/4),visible:false}));
   function project(camera:T.Camera,w:number,h:number){
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(root.matrixWorld);
     for(let i=0;i<dots.length;i++){
       const d=dots[i];
       if(i<118)screen.fromArray(hubs,i*3);
+      else if(i>=590){
+        const trace=traces[i-590];
+        if(i===590){screen.copy(beacon.position);d.id=0}
+        else if(trace.current.visible){screen.copy(trace.current.position);d.id=trace.id}
+        else {d.visible=false;continue}
+      }
       else screen.fromBufferAttribute(geo.attributes.position,i-118);
       screen.applyMatrix4(matrix);
       d.visible=Math.abs(screen.z)<1&&Math.abs(screen.x)<1&&Math.abs(screen.y)<1;
@@ -99,7 +134,16 @@ export function neuralFlight(scene:T.Scene, dot:T.Texture, seed:number, y:number
     }
     return dots;
   }
-  return {root,project,update(t:number,z:number){
+  return {root,project,highlight,update(t:number,z:number,camera?:T.Camera){
+    traces.forEach(({halo,orbit,curve,current},i)=>{
+      if(!halo.visible)return;
+      const phase=(t*.56+i*.19)%1;
+      if(camera)orbit.quaternion.copy(camera.quaternion);
+      halo.scale.setScalar((i ? .33 : .56)+.08*Math.cos(phase*tau));
+      orbit.scale.setScalar(1+phase*.9);
+      orbit.material.opacity=.95*(1-phase);
+      if(i)curve.getPoint(phase,current.position);
+    });
     wire.opacity=.22*T.MathUtils.smoothstep(z,11.7,13.2);
     face.visible=wire.opacity>0;
     tissue.opacity=T.MathUtils.smoothstep(z,9.9,11.65);cortex.visible=tissue.opacity>0;

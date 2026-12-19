@@ -304,12 +304,13 @@ export function layoutScene(records:readonly SceneRecord[],filter:SceneFilter,pa
   if(focus){
     const layer=LAYERS.find(l=>l.id===focus)!;
     list.slice(safePage*SCENE_PAGE_SIZE,(safePage+1)*SCENE_PAGE_SIZE).forEach((record,i)=>{
-      nodes.push({id:record.id,kind:"record",layer:focus,recordId:record.id,x:positions[i][0],y:positions[i][1],width:cardW,height:cardH,title:record.title,subtitle:record.year===null?"Undated":String(record.year),color:layer.color});
+      nodes.push({id:record.id,kind:"record",layer:focus,recordId:record.id,x:positions[i][0],y:positions[i][1],width:cardW,height:cardH,title:record.title,subtitle:record.year===null?(record.provenance==="review prompt"?"Review prompt":"Source context"):String(record.year),color:layer.color});
     });
   }else{
     LAYERS.forEach((layer,i)=>{
       if(!filter.layers.includes(layer.id))return;
       const count=records.filter(r=>r.layer===layer.id).length;
+      if(!count)return;
       nodes.push({id:"layer:"+layer.id,kind:"layer",layer:layer.id,x:positions[i][0],y:positions[i][1],width:cardW,height:cardH,title:w<500?layer.short:layer.label,subtitle:count+" record"+(count===1?"":"s"),color:layer.color});
     });
   }

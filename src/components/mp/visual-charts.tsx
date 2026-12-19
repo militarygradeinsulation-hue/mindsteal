@@ -70,7 +70,7 @@ export function EvidenceMix({ person }: { person: VisualPerson }) {
   if (!person.records.length) return null;
   return <VisualCard kicker="04 / Evidence quality" title="Observation is not interpretation" note="Deduplicated cited records behind these visual signals. This mix does not prove that an inference is correct.">
     {person.records.length ? <><div className="viz-mix" role="img" aria-label={groups.map(g => `${g.value} ${g.label}`).join(", ")}>{groups.map(g => <span key={g.label} style={{ width: `${g.value / person.records.length * 100}%`, background: g.color }} />)}</div><div className="viz-mix-key">{groups.map(g => <span key={g.label}><span aria-hidden="true" style={{ color: g.color }}>● </span>{g.label}: <strong>{g.value}</strong></span>)}</div></> : <p className="viz-unknown">No cited records available.</p>}
-    <div className="mt-6 grid grid-cols-2 gap-4"><div><div className="text-2xl font-semibold">{person.sourceCount}</div><p className="viz-note">Distinct supporting source documents</p></div><div><div className="text-2xl font-semibold">{person.records.length ? `${Math.round(percent(person.signals.model.overall.score) ?? 0)} / 100` : "Unknown"}</div><p className="viz-note">Existing model confidence heuristic; not personal ability</p></div></div>
+    <div className="mt-6 grid grid-cols-2 gap-4"><div><div className="text-2xl font-semibold">{person.sourceCount}</div><p className="viz-note">Distinct supporting source documents</p></div><div><div className="text-2xl font-semibold">{person.records.length ? `${Math.round(percent(person.signals.model.overall.score) ?? 0)} / 100` : "Review evidence"}</div><p className="viz-note">Existing model confidence heuristic; not personal ability</p></div></div>
     <p className="viz-note">No charts in this workspace diagnose health, infer burnout, or predict employment performance.</p>
   </VisualCard>;
 }
@@ -113,7 +113,7 @@ export function ProfileHistory({ person }: { person: VisualPerson }) {
       {points.map((p, i) => { if (p[metric] === null) return null; const at = coord(p); return <circle key={i} cx={at.x} cy={at.y} r={4} fill={SERIES[0]}><title>{p.date.slice(0, 10)}: {p[metric]}</title></circle>; })}
       <text x={45} y={247}>{points[0].date.slice(0, 10)}</text><text x={445} y={247} textAnchor="end">{points[points.length - 1].date.slice(0, 10)}</text>
     </svg>}
-    <VisualTable caption={`${person.name} saved scan history`} headers={["Date", "Records", "Confidence heuristic"]} rows={points.map(p => [p.date.slice(0, 10) + (p.current ? " · current" : ""), p.evidence ?? "Unknown", p.confidence ?? "Unknown"])} />
+    <VisualTable caption={`${person.name} saved scan history`} headers={["Date", "Records", "Confidence heuristic"]} rows={points.map(p => [p.date.slice(0, 10) + (p.current ? " · current" : ""), p.evidence ?? "", p.confidence ?? ""])} />
   </VisualCard>;
 }
 export function ComparisonHeatmap({ people, pairs, selected, choose }: { people: VisualPerson[]; pairs: PairComparison[]; selected?: string; choose: (id: string) => void }) {

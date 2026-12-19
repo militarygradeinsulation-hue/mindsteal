@@ -1,3 +1,4 @@
+import { PersonalityColor } from "./style-card";
 import {innerWorld} from "./inner-world";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -63,7 +64,7 @@ function collection({mp,model,notes}:Props){
     ...nodes.map(n=>({id:n.id,p:n.p,color:SYN_COLOR[n.g]??"#7fe9ff",title:n.title,year:n.year,url:n.url})),
     ...hubs.map(n=>({id:n.id,p:n.p,color:"#ffe9b8",title:n.title,year:n.year,url:n.url,hub:true as const})),
   ];
-  rooms.push(nodes.map(n=>({title:n.title,label:n.code+" · "+n.category.toLowerCase(),body:n.read,quote:n.quote,source:n.source||"Saved source",url:n.url,date:String(n.year),year:n.year,accent:SYN_COLOR[n.g]})));
+  rooms.push(nodes.map(n=>({title:n.title,label:n.code+" · "+n.category.toLowerCase(),body:n.read,quote:n.quote,source:n.source||"Saved source",url:n.url,date:n.year?String(n.year):undefined,year:n.year,accent:SYN_COLOR[n.g]})));
   return {rooms,seed,portals,links:inner.links,life,extras:{synapses,links:gev?.links??[]}};
 }
 export function MindSpace(props:Props){
@@ -90,7 +91,13 @@ function Visit({mp,model,notes}:Props){
         seen.add(key);return true;
       });
   },[data]);
+  const cleanTitle=(s:string)=>s.replace(/\[([^\]]+)\]\([^)]*\)?/g,"$1").replace(/\[([^\]]+)\]\(.*$/,"$1").replace(/[*_#`]/g,"").trim();
   const current=peek===null?undefined:entries[peek], detail=current?.card;
+  const nearby=current?.card.url?entries.flatMap(({card},i)=>i!==peek&&card.url===current.card.url?[i]:[]).slice(0,4):[];
+  useEffect(()=>{
+    const e=engine.current;
+    if(e&&"light" in e)e.light(peek,nearby);
+  },[peek,data]);
   const sound=useRef<{ctx:AudioContext;gain:GainNode}|null>(null);
   const [audible,setAudible]=useState(false),[audioError,setAudioError]=useState(false);
   function toggleSound(){
@@ -145,10 +152,10 @@ function Visit({mp,model,notes}:Props){
     let gone=false;
     const el=canvas.current!;
     el.focus();
-    const pick=(i:number,j?:number)=>{run(false);play(false);if(j===undefined){go(i);return}if(i!==view.current.zone){go(i);search("")}setIndex(j)};
+    const pick=(i:number,j?:number)=>{run(false);play(false);if(j===undefined){go(i);return}if(i!==view.current.zone){go(i);search("")}else if(i===7||i===1){search("");filter("")}setIndex(j)};
     // True 3D (WebGL) first; the 2D atrium is the fallback when WebGL is unavailable.
     import("./mind-world").then(({mindWorld})=>mindWorld(el,data.portals,data.seed,pick,data.life,data.extras,layer.current?{
-      layer:layer.current,titles:entries.map(({card})=>card.title||card.label),
+      layer:layer.current,titles:entries.map(({card})=>cleanTitle(card.title)||card.label),
       active:value=>{if(!gone){setInside(value);setPeek(null)}},pick:inspect
     }:undefined))
       .catch(()=>import("./mind-atrium").then(({atrium})=>atrium(el,data.portals,data.seed,pick)))
@@ -205,7 +212,7 @@ function Visit({mp,model,notes}:Props){
   useEffect(()=>{window.addEventListener("blur",stopWalk);return ()=>{window.removeEventListener("blur",stopWalk);stopWalk()}},[]);
   const move=(i:number)=>{run(false);play(false);setIndex(i)};
   return <>
-    <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><p>{mp.subject.headline||mp.subject.company}</p></div>
+    <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><PersonalityColor mp={mp} compact/></div>
       <button aria-pressed={audible} onClick={toggleSound}>{audioError?"Retry sound":audible?"Mute":"Sound on"}</button>
       <button onClick={()=>{timeTo(null);play(false);setTravel(false);go(-1);const e=engine.current;if(e&&"fly" in e){pause(false);e.pause(false);e.fly()}canvas.current?.focus()}}>Fly in</button>
       <button className="mind-inner" aria-pressed={inner} onClick={()=>{play(false);go(6)}}>Inner World</button>
@@ -217,13 +224,14 @@ function Visit({mp,model,notes}:Props){
     <div className="mind-world">
       <canvas ref={canvas} tabIndex={0} aria-label="Drag to turn. Scroll, touchpad or WASD to walk. Right-drag or two fingers to pan. Select a gallery or the brain."/>
       <div className="mind-anchors" ref={layer}/>
-      {inside&&current&&detail&&<section className="mind-peek" aria-live="polite" style={{borderColor:detail.accent||"#74dfd0"}}>
+      {inside&&current&&detail&&<section key={peek} className="mind-peek" aria-live="polite" style={{borderColor:detail.accent||"#74dfd0"}}>
         <button aria-label="Close detail" style={{float:"right"}} onClick={()=>{setPeek(null);canvas.current?.focus()}}>×</button>
         <small>{mp.subject.name} · {detail.label} {detail.date&&detail.date!=="undefined"?detail.date:""}</small>
-        <h3>{detail.title}</h3>
+        <h3>{cleanTitle(detail.title)}</h3>
         {detail.body!==detail.title&&<p>{detail.body}</p>}
         {detail.quote&&detail.quote!==detail.body&&<blockquote>{detail.quote}</blockquote>}
         {detail.url&&/^https?:\/\//i.test(detail.url)?<a href={detail.url} target="_blank" rel="noreferrer">{detail.source} ↗</a>:<p>{detail.source}</p>}
+        {!!nearby.length&&<section><small>Same source</small>{nearby.map(i=><button type="button" key={i} style={{display:"block",width:"100%",textAlign:"left",marginTop:6}} onClick={()=>inspect(i)}>{shorten(cleanTitle(entries[i].card.title),68)}</button>)}</section>}
         <div><button onClick={()=>inspect(((peek??0)+1)%entries.length)}>Next signal</button>
         <button onClick={()=>{go(current.room);setIndex(current.index)}}>Open record ↗</button></div>
       </section>}

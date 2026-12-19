@@ -1,3 +1,5 @@
+import { PersonalityColor } from "@/components/mp/style-card";
+import { PersonAssistant } from "@/components/mp/person-assistant";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import type { Mindprint, ReportVersion } from "@/lib/mindprint/types";
 import type { ReportShare } from "@/lib/mindprint/report-share-policy";
@@ -129,6 +131,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
   const { regenerating, regenerate } = useReportRegeneration();
   const [reading, setReading] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  const [personRequest,requestPerson]=useState<{id:string;prompt:string}|null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [askSyncing, setAskSyncing] = useState(false);
   const askOpening = useRef(false);
@@ -382,6 +385,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
           {reading && <Button type="button" variant="outline" size="sm" onClick={stop} aria-label="Stop reading" title="Stop reading"><Square /> Stop</Button>}
           <span className="ml-auto hidden font-mono text-xs text-amber sm:inline">MINDPRINT / STENCIL REPORT</span>
           <button type="button" className={btnGhost} disabled={!!regenerating} aria-busy={regenerating === id} title="Rebuild this report from saved evidence" onClick={() => { stop(); void regenerate(id); }}><RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />{regenerating ? "Regenerating…" : "Regenerate"}</button>
+          {!inline&&<button type="button" className={btnGhost} onClick={()=>requestPerson({id:String(Date.now()),prompt:""})}>Person chat</button>}
           <button type="button" className={btnGhost} disabled={askSyncing} onClick={() => void openAskReport()}><FileQuestion className="h-4 w-4" />{askSyncing ? "Opening…" : "Ask This Report"}</button>
           <ShareToLinkedIn subjectName={mp.subject.name} isSelf={!!userName && mp.subject.name.trim().toLowerCase() === userName.trim().toLowerCase()}
             signals={Array.from(new Set(mp.evidence.map((e) => e.normalizedSignal).filter(Boolean)))} />
@@ -476,6 +480,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
                     {ownerMarked && <span className="ml-1 font-mono text-xs text-white/60">Own view</span>}
                   </button>}
                   <h1 className="ms-stencil-heading text-5xl">{mp.subject.name}</h1>
+                  <PersonalityColor mp={localMp&&!shared?localMp:mp} />
                   {normalizeLinkedIn(mp.subject.linkedinUrl || "") &&
                     <a href={normalizeLinkedIn(mp.subject.linkedinUrl || "")!} target="_blank" rel="noreferrer noopener"
                       className="mt-3 block break-all font-mono text-xs text-amber underline underline-offset-4">
@@ -592,6 +597,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
           </>}
           </div>}
         </div>
+        {!shared && !inline && localMp && !askOpen && <PersonAssistant key={localMp.id} mp={localMp} request={personRequest} onRequestHandled={()=>requestPerson(null)} />}
         {!shared && <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />}
       </div>
     </ExplainProvider>

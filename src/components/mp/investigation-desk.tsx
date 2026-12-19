@@ -476,7 +476,7 @@ export function InvestigationDesk({
         <>
           <p>
             Evidence by saved record date. Dates can reflect capture dates.
-            Undated records are excluded.
+            Only records with a saved date appear on this axis.
           </p>
           <label>
             Through{" "}
