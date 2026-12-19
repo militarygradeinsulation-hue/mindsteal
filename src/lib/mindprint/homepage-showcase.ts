@@ -1,3 +1,4 @@
+import { MINDPRINT_ORIGIN } from "./app-origin";
 /**
  * Four owner-selected Mindprint identities with historical shared report tokens.
  * The tokens remain supported only for legacy viewer links. Homepage cards
@@ -34,7 +35,7 @@ export function isPermanentHomepageReport(token: string): boolean {
 }
 
 export function homepageShowcaseUrl(token: string): string {
-  return "https://businessforensics.tech/shared-intel/" + encodeURIComponent(token);
+  return MINDPRINT_ORIGIN + "/shared-intel/" + encodeURIComponent(token);
 }
 
 /** Preserve analyst-uploaded portraits (stored as bounded data URLs) as well as

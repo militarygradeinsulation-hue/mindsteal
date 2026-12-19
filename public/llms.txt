@@ -6,18 +6,18 @@ Mindprint supports professional meeting preparation, business intelligence, Gold
 
 ## Public product documentation
 
-- [Mindprint home](https://forensicai.technology/): Product overview, publicly approved examples and engagement eligibility.
-- [How Mindprint works](https://forensicai.technology/how-it-works): Research process, Mind Space, Golden Reports and direct answers to common questions.
-- [Methodology and guardrails](https://forensicai.technology/methodology): Source reliability, evidence, confidence and limits.
-- [Privacy and data handling](https://forensicai.technology/privacy): Data handling and support.
-- [Packages and purchase information](https://forensicai.technology/purchase-info): Scope and engagement process.
+- [Mindprint home](https://mindsteal.lovable.app/): Product overview, publicly approved examples and engagement eligibility.
+- [How Mindprint works](https://mindsteal.lovable.app/how-it-works): Research process, Mind Space, Golden Reports and direct answers to common questions.
+- [Methodology and guardrails](https://mindsteal.lovable.app/methodology): Source reliability, evidence, confidence and limits.
+- [Privacy and data handling](https://mindsteal.lovable.app/privacy): Data handling and support.
+- [Packages and purchase information](https://mindsteal.lovable.app/purchase-info): Scope and engagement process.
 
 ## Public Golden Report examples
 
-- [Stay Dry Roofing](https://forensicai.technology/golden-preview/stay-dry-roofing)
-- [Degrandis Consulting](https://forensicai.technology/golden-preview/joe-degrandis)
-- [GPD Group](https://forensicai.technology/golden-preview/joe-ciuni)
-- [Hamida Architects](https://forensicai.technology/golden-preview/hamida-architects)
+- [Stay Dry Roofing](https://mindsteal.lovable.app/golden-preview/stay-dry-roofing)
+- [Degrandis Consulting](https://mindsteal.lovable.app/golden-preview/joe-degrandis)
+- [GPD Group](https://mindsteal.lovable.app/golden-preview/joe-ciuni)
+- [Hamida Architects](https://mindsteal.lovable.app/golden-preview/hamida-architects)
 
 These examples are public-site research. Modeled financial exposure is not verified financial loss. Private reports, Brain Code handoffs, workspaces and account data are not part of this directory.
 
