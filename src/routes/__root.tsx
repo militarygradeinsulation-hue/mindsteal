@@ -7,7 +7,9 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useLocation,
 } from "@tanstack/react-router";
+import { startSiteTracking } from "@/lib/mindprint/site-tracker";
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
@@ -115,8 +117,13 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Public pages whose visits count as interest. Workspace pages never do. */
+const PUBLIC_PAGE = /^\/(?:$|examples\/|golden-preview\/|how-it-works|methodology|purchase-info|privacy|brain-report|shared-intel\/|mindprint\/run)/;
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { pathname } = useLocation();
+  useEffect(() => (PUBLIC_PAGE.test(pathname) ? startSiteTracking() : undefined), [pathname]);
 
   return (
     <QueryClientProvider client={queryClient}>
