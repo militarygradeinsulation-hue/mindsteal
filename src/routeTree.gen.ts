@@ -69,6 +69,7 @@ import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$i
 import { Route as ApiPublicImportRouteImport } from './routes/api/public/import'
 import { Route as ApiPublicMindprintRouteImport } from './routes/api/public/mindprint'
 import { Route as ApiPublicPackagesRouteImport } from './routes/api/public/packages'
+import { Route as ApiPublicTrackRouteImport } from './routes/api/public/track'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -373,6 +374,11 @@ const ApiPublicPackagesRoute = ApiPublicPackagesRouteImport.update({
   path: '/api/public/packages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTrackRoute = ApiPublicTrackRouteImport.update({
+  id: '/api/public/track',
+  path: '/api/public/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -448,6 +454,7 @@ export interface FileRoutesByFullPath {
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/api/public/packages': typeof ApiPublicPackagesRoute
+  '/api/public/track': typeof ApiPublicTrackRoute
   '/accounts/': typeof AppAccountsIndexRoute
   '/mindprints/': typeof AppMindprintsIndexRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -512,6 +519,7 @@ export interface FileRoutesByTo {
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/api/public/packages': typeof ApiPublicPackagesRoute
+  '/api/public/track': typeof ApiPublicTrackRoute
   '/accounts': typeof AppAccountsIndexRoute
   '/mindprints': typeof AppMindprintsIndexRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -578,6 +586,7 @@ export interface FileRoutesById {
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/api/public/packages': typeof ApiPublicPackagesRoute
+  '/api/public/track': typeof ApiPublicTrackRoute
   '/_app/accounts/': typeof AppAccountsIndexRoute
   '/_app/mindprints/': typeof AppMindprintsIndexRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -644,6 +653,7 @@ export interface FileRouteTypes {
     | '/api/public/import'
     | '/api/public/mindprint'
     | '/api/public/packages'
+    | '/api/public/track'
     | '/accounts/'
     | '/mindprints/'
     | '/lovable/email/auth/preview'
@@ -708,6 +718,7 @@ export interface FileRouteTypes {
     | '/api/public/import'
     | '/api/public/mindprint'
     | '/api/public/packages'
+    | '/api/public/track'
     | '/accounts'
     | '/mindprints'
     | '/lovable/email/auth/preview'
@@ -773,6 +784,7 @@ export interface FileRouteTypes {
     | '/api/public/import'
     | '/api/public/mindprint'
     | '/api/public/packages'
+    | '/api/public/track'
     | '/_app/accounts/'
     | '/_app/mindprints/'
     | '/lovable/email/auth/preview'
@@ -815,6 +827,7 @@ export interface RootRouteChildren {
   ApiPublicImportRoute: typeof ApiPublicImportRoute
   ApiPublicMindprintRoute: typeof ApiPublicMindprintRoute
   ApiPublicPackagesRoute: typeof ApiPublicPackagesRoute
+  ApiPublicTrackRoute: typeof ApiPublicTrackRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -1242,6 +1255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPackagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/track': {
+      id: '/api/public/track'
+      path: '/api/public/track'
+      fullPath: '/api/public/track'
+      preLoaderRoute: typeof ApiPublicTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -1362,6 +1382,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicImportRoute: ApiPublicImportRoute,
   ApiPublicMindprintRoute: ApiPublicMindprintRoute,
   ApiPublicPackagesRoute: ApiPublicPackagesRoute,
+  ApiPublicTrackRoute: ApiPublicTrackRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,

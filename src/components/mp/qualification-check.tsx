@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { submitQualifiedInterest } from "@/lib/mindprint/qualification.functions";
+import { siteVisitor, track } from "@/lib/mindprint/site-tracker";
 
 const requirements = [
   { title: "$5M to $25M in revenue", description: "A company that can write the checks and act on what we find.", noTitle: "Do you want help getting there?", noMessage: "Only a few are truly willing to pay the price for what it takes." },
@@ -29,6 +30,7 @@ export function QualificationCheck() {
 
   function answer(index: number, yes: boolean) {
     setAnswers(current => current.map((item, i) => i === index ? yes : item));
+    track("qualify", "Requirement " + (index + 1) + ": " + (yes ? "yes" : "no"));
     if (!yes) setDeniedRequirement(index);
   }
   function tryAgain() {
@@ -45,7 +47,7 @@ export function QualificationCheck() {
     try {
       const result = await submitInterest({ data: {
         fullName, company, email, phone, role, consent: true,
-        qualification: [true, true, true], website,
+        qualification: [true, true, true], website, visitor: siteVisitor()?.visitor,
       } });
       if (result.ok) setSubmitted(true);
       else setError("We could not record your inquiry. Try again.");

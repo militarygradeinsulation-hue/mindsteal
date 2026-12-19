@@ -10,6 +10,7 @@ const submission = z.object({
   consent: z.literal(true),
   qualification: z.tuple([z.literal(true), z.literal(true), z.literal(true)]),
   website: z.string().max(100).optional().default(""),
+  visitor: z.string().regex(/^[a-z0-9]{12,32}$/).optional(),
 });
 
 export const submitQualifiedInterest = createServerFn({ method: "POST" })
@@ -26,7 +27,11 @@ export const submitQualifiedInterest = createServerFn({ method: "POST" })
       full_name: data.fullName, email, company: data.company, phone: data.phone || null,
       linkedin_url: null, input_mode: "paste", profile_text: null, scan_status: "submitted",
       notes: "Qualified homepage inquiry: all three requirements answered YES. Role: " + (data.role || "Not provided"),
-    });
+    }).select("id").single();
     if (saved.error) throw new Error("Unable to save your information. Please try again.");
+    // Link this browser's earlier page views to the lead, so the owner sees what they read.
+    if (data.visitor) await supabaseAdmin.from("mindprint_site_events" as never).insert({
+      visitor: data.visitor, session: data.visitor.slice(0, 12), event: "lead", path: "/", label: saved.data.id,
+    } as never).then(() => undefined, () => undefined);
     return { ok: true, duplicate: false };
   });
