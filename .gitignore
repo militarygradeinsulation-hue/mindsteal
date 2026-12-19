@@ -35,3 +35,4 @@ dist-ssr
 .config/21st/
 **/.config/21st/
 tests/report-ui/artifacts/
+artifacts/
