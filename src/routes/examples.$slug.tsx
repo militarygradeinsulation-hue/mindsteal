@@ -108,6 +108,7 @@ function PublicExampleContent({ person }: { person: NonNullable<ReturnType<typeo
         <p className="font-mono text-[10px] uppercase tracking-[.16em] text-[#e1a16f]">Saved public example / Always available</p>
         <h2 className="mt-2 text-2xl font-semibold">Published professional overview</h2>
         <p className="mt-3 text-sm leading-7 text-white/75">{person.headline}</p>
+        <p className="mt-2 font-mono text-[10px] uppercase tracking-[.12em] text-[#e1a16f]">Public-source review updated {person.reviewedOn}</p>
         <h3 className="mt-6 text-lg font-semibold">Documented career context</h3>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-white/75">
           {person.experience.map(item => <li key={item}>{item}</li>)}
