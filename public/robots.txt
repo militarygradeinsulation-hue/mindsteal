@@ -44,4 +44,4 @@ Disallow: /mcp
 Disallow: /.lovable
 Disallow: /lovable/
 
-Sitemap: https://forensicai.technology/sitemap.xml
+Sitemap: https://mindsteal.lovable.app/sitemap.xml
