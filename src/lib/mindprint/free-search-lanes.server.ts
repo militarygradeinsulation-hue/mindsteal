@@ -11,7 +11,7 @@ import { linkedInProfileSlug } from "./public-source-discovery";
  * Results are discovery only; the shared triage still retrieves and attributes pages.
  */
 
-const UA = "Mozilla/5.0 (compatible; AetherisMindprint/1.0; +https://forensicai.technology)";
+const UA = "Mozilla/5.0 (compatible; AetherisMindprint/1.0; +https://mindsteal.lovable.app)";
 const TIMEOUT_MS = 3500;
 /** Hard cap for all keyless lanes together. A scan must never wait on them. */
 export const FREE_LANES_DEADLINE_MS = 6000;
