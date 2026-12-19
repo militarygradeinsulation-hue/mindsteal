@@ -9,6 +9,11 @@ describe("homepage Mindprint portraits", () => {
     expect(PUBLIC_EXAMPLES.map(example => example.name)).toEqual([
       "Alex Hormozi", "Codie Sanchez", "Gary Vaynerchuk", "Justin Welsh",
     ]);
+    for (const example of PUBLIC_EXAMPLES) {
+      expect(example.reviewedOn).toBe("2026-12-19");
+      expect(example.sources.length).toBeGreaterThanOrEqual(4);
+      expect(example.sources.every(source => source.url.startsWith("https://"))).toBe(true);
+    }
     expect(new Set(HOMEPAGE_SHOWCASE.map(item => item.token)).size).toBe(4);
     for (const item of HOMEPAGE_SHOWCASE) expect(homepageShowcaseUrl(item.token)).toContain("/shared-intel/");
     for (const item of PUBLIC_EXAMPLES) expect(item.portrait).toMatch(/^https:\/\//);
