@@ -19,6 +19,7 @@ import { podcastGuide } from "@/lib/mindprint/profile-outputs";
 import { buildResume, type Reference } from "@/lib/mindprint/profile-resume";
 import { prepareIModel, type ModelContext } from "@/lib/mindprint/i-model";
 import { resumeFileName, resumePdfFile, downloadResumeFile } from "@/lib/mindprint/profile-resume-export";
+import { iModelPdfFile } from "@/lib/mindprint/i-model-pdf";
 import { supportsResumePdf } from "@/lib/mindprint/report-mobile-export";
 import "./profile-tools.css";
 
@@ -441,7 +442,9 @@ function Resume({ mp, save }: { mp: Mindprint; save?: (id: string, draft: Resume
 }
 
 function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelContext }) {
-  const [archive, setArchive] = useState(false);
+  const [format, setFormat] = useState<"pdf" | "txt" | "json">("pdf");
+  const archive = format === "json";
+  const setArchive = (on: boolean) => setFormat(on ? "json" : "txt");
   const [privateOn, setPrivate] = useState(false);
   const [self, setSelf] = useState(false);
   const [extra, setExtra] = useState("");
@@ -456,11 +459,14 @@ function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelC
     () => prepare({ archive, self, extra }),
     [prepare, archive, self, extra],
   );
-  const bytes = new Blob([file]).size;
+  const pdf = useMemo(() => format === "pdf" ? iModelPdfFile(data as unknown as Record<string, unknown>, filename) : null, [format, data, filename]);
+  const bytes = pdf ? pdf.size : new Blob([file]).size;
+  const shownName = pdf ? pdf.name : filename;
   const prompt = self
     ? "Use my attached I Model to personalize this conversation. Check with me before assuming a preference or goal."
     : "Use the attached I Model as context for this person. Cite the evidence and flag anything I should confirm.";
   function download() {
+    if (pdf) { downloadResumeFile(pdf, pdf.name); return; }
     const element = document.createElement("a");
     const url = URL.createObjectURL(
       new Blob([file], {
@@ -500,7 +506,10 @@ function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelC
             </button>
           </div>
           <div className="mp-tools-row" role="group" aria-label="File format">
-            <button type="button" aria-pressed={!archive} onClick={() => setArchive(false)}>
+            <button type="button" aria-pressed={format === "pdf"} onClick={() => setFormat("pdf")}>
+              Readable · PDF
+            </button>
+            <button type="button" aria-pressed={format === "txt"} onClick={() => setArchive(false)}>
               Chat context · TXT
             </button>
             <button type="button" aria-pressed={archive} onClick={() => setArchive(true)}>
@@ -510,7 +519,9 @@ function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelC
           <p>
             {archive
               ? "Includes original source text and structured evidence. Sources may contain personal or third-party details. Review before sharing."
-              : "Includes the saved profile, career history, timeline, cited passages and interpretations to check."}
+              : format === "pdf"
+                ? "A formatted document to read, print or attach: profile, formula, Life Trail, interpretations with their passages, and the source index."
+                : "Includes the saved profile, career history, timeline, cited passages and interpretations to check."}
           </p>
           <label className="im-extra">
             Additional context
@@ -575,7 +586,7 @@ function IModel({ mp, readContext }: { mp: Mindprint; readContext?: () => ModelC
           {preview ? "Hide preview" : "Preview file"}
         </button>
         <span>
-          {filename} ·{" "}
+          {shownName} ·{" "}
           {bytes < 1048576 ? Math.ceil(bytes / 1024) + " KB" : (bytes / 1048576).toFixed(1) + " MB"}
         </span>
       </div>
