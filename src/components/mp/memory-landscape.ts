@@ -20,7 +20,7 @@ export function memoryLandscape(scene:THREE.Scene, plan:Landscape, seed:number,
   const tau = 2*Math.PI;
   let state = seed || 11;
   const rand = () => ((state = (Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-  const azimuth=(seed%91)/91*tau+.19;
+  const azimuth=(seed%91)/91*tau+.155;
   const light=new THREE.Vector3(Math.sin(azimuth),.32,Math.cos(azimuth)).normalize();
   const time={value:0};
   const vertexShader=`varying vec3 v;
@@ -43,7 +43,7 @@ export function memoryLandscape(scene:THREE.Scene, plan:Landscape, seed:number,
       float cloud=noise2(p)*.55+.26*noise2(p*2.4)+.13*noise2(p*5.)+.06*noise2(p*13.);
       c=mix(c,mix(vec3(.055,.073,.115),vec3(.94,.54,.31),s*s),smoothstep(.44,.76,cloud)*.67);
       c+=a*.11*exp(-9.*abs(d.y-.34-.05*sin(d.x*7.+.08*t)));
-      return c+vec3(1.,.64,.32)*(.32*pow(s,14.)+.86*pow(s,256.)+3.*smoothstep(.99979,.99987,s));
+      return c+vec3(1.,.64,.32)*(.32*pow(s,14.)+.48*pow(s,420.)+3.*smoothstep(.99979,.99987,s));
     }`;
   const output=`
     #include <tonemapping_fragment>
@@ -99,14 +99,21 @@ export function memoryLandscape(scene:THREE.Scene, plan:Landscape, seed:number,
     const mirror=ridge.clone();
     mirror.scale.y=-1;mirror.position.y=-3.6;root.add(mirror);
   });
-  const trees=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,6),new THREE.MeshBasicMaterial({color:"#102632"}),3600);
+  // Ragged, drooping boughs break up silhouettes against the mist.
+  const bough=new THREE.ConeGeometry(1,1,13,5,true);
+  const branch=bough.attributes.position;
+  for(let i=0;i<branch.count;i++){
+    const spread=i%2?.54+rand()*.27:1+rand()*.34;
+    branch.setXYZ(i,branch.getX(i)*spread,branch.getY(i)-.13*spread,branch.getZ(i)*spread);
+  }
+  const trees=new THREE.InstancedMesh(bough,new THREE.MeshBasicMaterial({color:"#102632"}),1860);
   const pivot=new THREE.Object3D();
-  for(let i=0;i<1200;i++){
+  for(let i=0;i<620;i++){
     const angle=rand()*tau,r=28+rand()*6,h=.6+rand()*2.9;
     for(let tier=0;tier<3;tier++){
       pivot.position.set(r*Math.sin(angle),-1.76+h*(.26+.21*tier),r*Math.cos(angle));
       const w=h*(.175-.038*tier);
-      pivot.scale.set(w,h*.62,w);pivot.updateMatrix();trees.setMatrixAt(3*i+tier,pivot.matrix);
+      pivot.rotation.y=rand()*tau;pivot.scale.set(w,h*.62,w);pivot.updateMatrix();trees.setMatrixAt(3*i+tier,pivot.matrix);
     }
   }
   root.add(trees);

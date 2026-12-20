@@ -212,6 +212,8 @@ with sync_playwright() as p:
     expect(slider).to_have_count(0)
     page.get_by_role("button",name="Walk their world").click()
     page.wait_for_timeout(1800)
+    assert page.locator(".mind-room header").bounding_box()["height"]<170
+    assert page.locator(".mind-stick").bounding_box()["x"]+page.locator(".mind-stick").bounding_box()["width"]<page.locator(".mind-chapter").bounding_box()["x"]
     page.screenshot(path=str(out/"mind-landscape-390.png"))
     page.get_by_role("button",name="Next landmark").click()
     page.get_by_role("button",name="View evidence").click()

@@ -88,3 +88,22 @@
 .portrait-deck input{width:100%;accent-color:#ffce99}
 .mind-world:has(.portrait-visor)>:not(canvas,.portrait-visor){visibility:hidden}
 @media(max-height:530px){.portrait-deck{right:5px;max-width:38%;padding:6px}.portrait-deck button{padding:6px;font-size:11px}}
+
+@media(max-width:800px){
+  .mind-room header>div{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .mind-room header h2{font-size:16px;line-height:1.15}
+  .mind-room header details{margin:0;flex-shrink:0;max-width:58%}
+  .mind-room header summary{padding:5px 7px;gap:5px;font-size:11px}
+  .mind-room header summary span:nth-child(2){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .mind-room header summary span:nth-child(4){padding:0 3px;font-size:10px}
+  .mind-room header details[open]>div{position:absolute;left:4px;right:4px;z-index:45;max-height:45dvh;overflow:auto;background:#041021}
+  .mind-room header>button{flex:auto;min-height:32px}
+}
+@media(max-width:700px) and (min-height:531px){
+  .mind-world:has(.mind-chapter) .mind-stick{left:7px;bottom:12px;width:70px;height:70px}
+  .mind-world:has(.mind-chapter) .mind-chapter{left:84px;right:6px;width:auto;transform:none;bottom:8px;padding:8px}
+  .mind-chapter p{font-size:16px;margin:2px 0 7px;max-height:3.9em;overflow:auto}
+  .mind-chapter button{padding:7px;font-size:12px;min-height:34px}
+  .mind-chapter div{gap:4px}
+  .mind-world:has(.mind-chapter) .mind-pad{display:none}
+}
