@@ -20,40 +20,119 @@ export function memoryLandscape(scene:THREE.Scene, plan:Landscape, seed:number,
   const tau = 2*Math.PI;
   let state = seed || 11;
   const rand = () => ((state = (Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(104,48,32),
-    new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
-      uniforms:{a:{value:a},b:{value:b},t:{value:seed%100}},
-      vertexShader:`varying vec3 v;
-        void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying vec3 v; uniform vec3 a,b; uniform float t;
-        void main(){
-          vec3 d=normalize(v);
-          float x=atan(d.z,d.x);
-          float band=.23+.075*sin(3.*x+t)+.036*sin(7.*x-2.*t);
-          float curtain=exp(-12.*abs(d.y-band))*(.56+.22*sin(39.*x+t)+.12*cos(83.*x-t));
-          vec3 tint=mix(a,b,.5+.5*cos(2.*x+t));
-          vec3 c=vec3(.003,.008,.024)+tint*(.34*exp(-8.*abs(d.y))+.21*curtain);
-          gl_FragColor=vec4(c,1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`}));
+  const azimuth=(seed%91)/91*tau+.155;
+  const light=new THREE.Vector3(Math.sin(azimuth),.32,Math.cos(azimuth)).normalize();
+  const time={value:0};
+  const vertexShader=`varying vec3 v;
+    void main(){vec4 p=modelMatrix*vec4(position,1.);v=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
+  const atmosphere=`varying vec3 v; uniform vec3 a,b,sunDir; uniform float t;
+    float hash21(vec2 p){
+      vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+    }
+    float noise2(vec2 p){
+      vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),
+        mix(hash21(i+vec2(0,1)),hash21(i+1.),f.x),f.y);
+    }
+    vec3 skyLight(vec3 d){
+      float s=max(0.,dot(d,sunDir));
+      vec3 horizon=mix(vec3(.47,.31,.235),b,.17);
+      vec3 c=mix(horizon,vec3(.009,.026,.076),smoothstep(.02,.65,d.y));
+      vec2 p=d.xz/(.14+max(0.,d.y))*2.+vec2(.009*t,0.);
+      float cloud=noise2(p)*.55+.26*noise2(p*2.4)+.13*noise2(p*5.)+.06*noise2(p*13.);
+      c=mix(c,mix(vec3(.055,.073,.115),vec3(.94,.54,.31),s*s),smoothstep(.44,.76,cloud)*.67);
+      c+=a*.11*exp(-9.*abs(d.y-.34-.05*sin(d.x*7.+.08*t)));
+      return c+vec3(1.,.64,.32)*(.32*pow(s,14.)+.48*pow(s,420.)+3.*smoothstep(.99979,.99987,s));
+    }`;
+  const output=`
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+  const uniforms={a:{value:a},b:{value:b},sunDir:{value:light},t:time};
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(125,48,32),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,uniforms,vertexShader,
+    fragmentShader:atmosphere+`void main(){gl_FragColor=vec4(skyLight(normalize(v-cameraPosition)),1.);`+output
+  }));
+  sky.renderOrder=-20;
   root.add(sky);
-  const mountains = new THREE.InstancedMesh(geometry(arch.peak),
-    new THREE.MeshStandardMaterial({flatShading:true,roughness:.82,metalness:.16}),128);
-  const pivot=new THREE.Object3D();
-  for(let i=0;i<128;i++){
-    const u=i*tau/64, r=(i<64?34:48)+rand()*4;
-    const density=plan.stops[i%Math.max(1,plan.stops.length)]?.weight??1;
-    pivot.position.set(r*Math.sin(u),-6,r*Math.cos(u));
-    pivot.scale.set(4+rand()*5,7+rand()*(i<64?7:15)+Math.min(4,Math.log2(1+density)),6);
-    pivot.rotation.y=rand()*tau;
-    pivot.updateMatrix();
-    mountains.setMatrixAt(i,pivot.matrix);
-    mountains.setColorAt(i,a.clone().lerp(b,rand()).lerp(new THREE.Color("#223249"),.74));
+  // Periodic multi-scale ridges, with shared heights across the longitude seam.
+  const rockColor=new THREE.Color("#162438"),snow=new THREE.Color("#d9e4fa");
+  const dawn=new THREE.Color("#ffd1a2"),haze=new THREE.Color("#647793").lerp(b,.13);
+  const layers=[32,48,72];
+  layers.forEach((radius,j)=>{
+    const n=512,rows=24;
+    const geo=new THREE.PlaneGeometry(1,1,n,rows);
+    const pos=geo.attributes.position;
+    const fields=[12,24,48,96,192,384].map(count=>Array.from({length:count},rand));
+    const sample=(u:number)=>fields.reduce((sum,values,k)=>{
+      const f=u*values.length,index=Math.floor(f);
+      return sum+Math.pow(.58,k)*THREE.MathUtils.lerp(values[index%values.length],values[(index+1)%values.length],f-index);
+    },0);
+    for(let i=0;i<=n;i++){
+      const u=i/n,angle=u*tau;
+      const record=plan.stops[Math.floor((u%1)*plan.stops.length)];
+      const height=(.48+sample(u))*(2.1+j*4)+Math.min(2,Math.log2(1+(record?.weight??0))*.28);
+      for(let k=0;k<=rows;k++){
+        const f=k/rows,idx=k*(n+1)+i;
+        const r=radius+(1-f)*10+2*sample(u+f*.024);
+        const y=height*(1-f)-2.3*f+(i===n?0:rand()-.5)*Math.sin(f*Math.PI)*.84;
+        pos.setXYZ(idx,Math.sin(angle)*r,y,Math.cos(angle)*r);
+        if(i===n)pos.setY(idx,pos.getY(idx-n));
+      }
+    }
+    geo.computeVertexNormals();
+    const colors=new Float32Array(pos.count*3),normal=new THREE.Vector3(),c=new THREE.Color();
+    for(let i=0;i<pos.count;i++){
+      normal.fromBufferAttribute(geo.attributes.normal,i);
+      if(normal.y<0)normal.negate();
+      const warmth=Math.max(0,normal.dot(light));
+      const ice=THREE.MathUtils.smoothstep(pos.getY(i)+normal.y*6+rand()*1.6,11,15);
+      c.copy(rockColor).lerp(snow,ice).multiplyScalar(.35+warmth*.83+rand()*.12)
+        .lerp(dawn,warmth*warmth*.22)
+        .lerp(haze,.05+j*.15+.2*Math.exp(-.48*Math.max(0,pos.getY(i))));
+      c.toArray(colors,i*3);
+    }
+    geo.setAttribute("color",new THREE.BufferAttribute(colors,3));
+    const ridge=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false}));
+    root.add(ridge);
+    const mirror=ridge.clone();
+    mirror.scale.y=-1;mirror.position.y=-3.6;root.add(mirror);
+  });
+  // Ragged, drooping boughs break up silhouettes against the mist.
+  const bough=new THREE.ConeGeometry(1,1,13,5,true);
+  const branch=bough.attributes.position;
+  for(let i=0;i<branch.count;i++){
+    const spread=i%2?.54+rand()*.27:1+rand()*.34;
+    branch.setXYZ(i,branch.getX(i)*spread,branch.getY(i)-.13*spread,branch.getZ(i)*spread);
   }
-  root.add(mountains);
-  const sun=new THREE.DirectionalLight(a.clone().lerp(new THREE.Color("white"),.68),2.2);
-  sun.position.set(8,9,-12);root.add(sun);
+  const trees=new THREE.InstancedMesh(bough,new THREE.MeshBasicMaterial({color:"#102632"}),1860);
+  const pivot=new THREE.Object3D();
+  for(let i=0;i<620;i++){
+    const angle=rand()*tau,r=28+rand()*6,h=.6+rand()*2.9;
+    for(let tier=0;tier<3;tier++){
+      pivot.position.set(r*Math.sin(angle),-1.76+h*(.26+.21*tier),r*Math.cos(angle));
+      const w=h*(.175-.038*tier);
+      pivot.rotation.y=rand()*tau;pivot.scale.set(w,h*.62,w);pivot.updateMatrix();trees.setMatrixAt(3*i+tier,pivot.matrix);
+    }
+  }
+  root.add(trees);
+  const lake=new THREE.Mesh(new THREE.CircleGeometry(93,96),new THREE.ShaderMaterial({
+    uniforms,vertexShader,transparent:true,depthWrite:false,
+    fragmentShader:atmosphere+`void main(){
+      vec3 d=normalize(v-cameraPosition);
+      vec2 p=v.xz;
+      float waves=noise2(p*vec2(1.7,8.)+t*.23)+.45*noise2(p*vec2(7.,24.)-t*.53)-.73;
+      vec3 reflected=reflect(d,normalize(vec3(.035*waves,1.,.08*waves)));
+      float edge=pow(1.-abs(d.y),3.);
+      vec3 water=mix(vec3(.006,.032,.052),skyLight(reflected),.12+edge*.32);
+      water+=mix(a,b,.5+.5*sin(p.x*.36))*.16*pow(max(0.,waves+.4),4.);
+      gl_FragColor=vec4(water,.95-.46*edge);`+output
+  }));
+  lake.rotation.x=-Math.PI/2;lake.position.y=-1.8;lake.renderOrder=-2;root.add(lake);
+  const sun=new THREE.DirectionalLight("#ffdbb1",2.3);
+  sun.position.copy(light).multiplyScalar(50);root.add(sun);
+  root.add(new THREE.HemisphereLight("#c1ddff","#355178",1.15));
   const rock=geometry(arch.stone),rim=geometry(arch.ring),lines=geometry(arch.light);
   const inner=geometry(arch.halo094),outer=geometry(arch.halo136);
   const gates=plan.stops.map((stop,i)=>{
@@ -65,7 +144,7 @@ export function memoryLandscape(scene:THREE.Scene, plan:Landscape, seed:number,
     const scale=.91+.14*Math.min(4,Math.log2(1+stop.weight));
     gate.scale.setScalar(scale);
     const stone=new THREE.MeshStandardMaterial({color:color.clone().multiplyScalar(.38),metalness:.36,
-      flatShading:true,roughness:.46,emissive:color,emissiveIntensity:.045});
+      flatShading:false,roughness:.72,emissive:color,emissiveIntensity:.045});
     const neon=new THREE.MeshBasicMaterial({color:color.clone().multiplyScalar(1.65),side:THREE.DoubleSide});
     for(const shape of [rock,rim,lines,inner,outer]) {
       const mesh=new THREE.Mesh(shape,shape===rock||shape===rim?stone:neon);
@@ -80,8 +159,8 @@ export function memoryLandscape(scene:THREE.Scene, plan:Landscape, seed:number,
     hit.position.y=1.9;gate.add(hit);targets.push(hit);
     hit.userData={pick:stop.room,record:stop.record,landmark:true,title:stop.title};
     root.add(gate);
-    const eye=gate.position.clone().multiplyScalar(.72).setY(1.36);
-    const target=gate.position.clone().setY(1.35);
+    const eye=gate.position.clone().multiplyScalar(.57).setY(1.28);
+    const target=gate.position.clone().setY(.78);
     return {eye,target,gate,hit,stop,window,neon};
   });
   return {
@@ -94,12 +173,12 @@ export function memoryLandscape(scene:THREE.Scene, plan:Landscape, seed:number,
     },
     update(clock:number,inside:boolean){
       root.visible=!inside;
-      sky.material.uniforms.t.value=seed%100+clock*.046;
+      time.value=seed%100+clock;
       gates.forEach(({window,neon},i)=>{
         window.material.opacity=.16+.07*Math.sin(clock*1.4+i);
         neon.opacity=.8+.18*Math.sin(clock+i);
       });
     },
-    dispose(){mountains.dispose();if(!gates.length)for(const g of [rock,rim,lines,inner,outer])g.dispose();}
+    dispose(){trees.dispose();if(!gates.length)for(const g of [rock,rim,lines,inner,outer])g.dispose();}
   };
 }

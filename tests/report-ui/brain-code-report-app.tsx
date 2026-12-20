@@ -25,9 +25,12 @@ if(new URLSearchParams(window.location.search).has("room")){
   }))]};
   if(new URLSearchParams(location.search).has("portrait")){
     const tile=document.createElement("canvas");
-    tile.width=tile.height=128;
+    tile.width=128;tile.height=160;
     const context=tile.getContext("2d")!;
-    context.fillStyle="#d6ae83";context.fillRect(0,0,128,128);
+    context.fillStyle="#d6ae83";context.fillRect(0,0,128,160);
+    context.fillStyle="#00ff00";context.fillRect(10,8,108,16);
+    context.fillStyle="#00ffff";context.fillRect(30,64,14,10);context.fillRect(84,64,14,10);
+    context.fillStyle="#ff00ff";context.fillRect(45,110,38,6);
     person.subject={...person.subject,photoUrl:tile.toDataURL()};
   }
   root.render(<MindSpace mp={person} model={buildModel(person)}/>);

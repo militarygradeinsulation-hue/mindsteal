@@ -301,28 +301,6 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const start = label("Life Road · " + y0 + " → " + y1, { color: "#ffc98e", size: 26 }); start.position.copy(at(0)).add(new THREE.Vector3(0, 1.3, 0)); scene.add(start);
   }
 
-  // ---------- trail terrain ----------
-  // The 4D Life Trail's cockpit relief, carved into a valley along the Life Road.
-  {
-    const R = ROAD_R1 + 6, seg = 96, samples = dated.length ? Array.from({ length: 160 }, (_, k) => at(k / 159)) : [];
-    const geo = new THREE.PlaneGeometry(R * 2, R * 2, seg, seg); geo.rotateX(-Math.PI / 2);
-    const pos = geo.getAttribute("position") as THREE.BufferAttribute;
-    for (let v = 0; v < pos.count; v++) {
-      const x = pos.getX(v), z = pos.getZ(v), r = Math.hypot(x, z);
-      let d = Math.abs(r - (ROAD_R0 + ROAD_R1) / 2), floorY = -1.6;
-      for (const q of samples) { const dd = Math.hypot(x - q.x, z - q.z); if (dd < d) { d = dd; floorY = q.y - 0.45; } }
-      const rise = 1 - Math.exp(-d * d / 14);
-      const relief = 0.25 * Math.sin(0.33 * x) * Math.cos(0.19 * z) + 0.15 * Math.sin(0.8 * x + 0.37 * z);
-      const h = floorY + rise * (3.4 + relief * 2);
-      const w = THREE.MathUtils.smoothstep(r, ARCH_R + 1, ARCH_R + 4);
-      pos.setY(v, THREE.MathUtils.lerp(-1.6, h, w) * (r > R ? 0 : 1));
-    }
-    geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: plan.secondary, wireframe: true, transparent: true, opacity: 0.1, depthWrite: false }));
-    scene.add(ground);
-    const plaza = new THREE.PolarGridHelper(ARCH_R + 2, 24, 6, 72, "#12324a", "#0b1f2f"); plaza.position.y = -1.6; scene.add(plaza);
-  }
-
   // ---------- Omni View synapses ----------
   const synapseGroup = new THREE.Group(); brain.add(synapseGroup);
   const synapses = extras.synapses ?? [];
@@ -626,7 +604,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     for(let i=placed.length;i<badges.length;i++)badges[i].hidden=true;
   }
   let portrait:ReturnType<typeof portraitScene>|undefined;
-  let faceYaw=-.18,faceZoom=0;
+  let faceYaw=0,faceZoom=0;
   function closePortrait(){portrait?.dispose();portrait=undefined;dirty=true}
   function fly(){
     closePortrait();
@@ -858,7 +836,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   return {
     portrait:(fit:Parameters<typeof portraitScene>[0])=>{
       closePortrait();leavePassage();goal=null;keys.clear();
-      portrait=portraitScene(fit,plan.primary,shellGeo);faceYaw=-.18;faceZoom=0;dirty=true;
+      portrait=portraitScene(fit,plan.primary,shellGeo);faceYaw=0;faceZoom=0;dirty=true;
     },
     adjustFace:(yaw:number,zoom:number)=>{faceYaw=yaw;faceZoom=zoom;dirty=true},
     closePortrait,
