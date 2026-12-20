@@ -730,8 +730,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       const bounds = canvas.getBoundingClientRect();
       ndc.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);
       ray.setFromCamera(ndc,camera);
-      const node = ray.intersectObjects(pickables,false).find(h=>h.object.userData.synapse);
-      canvas.title = node ? synapses[node.object.userData.record]?.title ?? "" : "";
+      const node = ray.intersectObjects(pickables,false).find(h=>h.object.userData.synapse || h.object.userData.landmark);
+      canvas.title = node ? node.object.userData.title ?? synapses[node.object.userData.record]?.title ?? "" : "";
       canvas.style.cursor = node ? "pointer" : "grab";
     }
     if (!drag) return;

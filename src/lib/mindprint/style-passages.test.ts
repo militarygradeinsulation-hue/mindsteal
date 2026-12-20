@@ -5,10 +5,11 @@ import type { Mindprint, SourceDocument } from "./types";
 
 const url = "linkedin.com/in/jordan-river";
 const writing = "We must cut costs now because the data shows a measurable defect rate. We will drive results by Friday.";
-function profile(text:string, props:Partial<SourceDocument> = {}) {
-  return {id:"mp1", subject:{name:"Jordan River",company:"Example Group",role:"",linkedinUrl:url},
+function profile(text:string, props:Partial<SourceDocument> = {}):Mindprint {
+  return {id:"mp1",goal:"Understand",depth:"Quick Scan",createdAt:"",updatedAt:"",demo:false,favorite:false,pinned:false,
+    tags:[],stakeholderRole:"Unassigned",snapshots:[],crmStatus:"not_synced",subject:{headline:"",name:"Jordan River",company:"Example Group",role:"",linkedinUrl:url},
     sources:[{id:"a",type:"company_bio",name:"Example",url:"https://example.org/article",
-      text,observationType:"observed",...props}],evidence:[]} as Mindprint;
+      text,date:"2026-01-01",reliability:.8,observationType:"observed",...props}],evidence:[]} satisfies Mindprint;
 }
 
 describe("automatic communication color",()=>{
