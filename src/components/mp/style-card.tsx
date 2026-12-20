@@ -18,7 +18,7 @@ export function PersonalityColor({mp,compact=false}:{mp:Mindprint;compact?:boole
       <strong>{primary?primary.color+(second?" + "+second.color:""):searching?"Checking public sources…":"No clear pattern yet"}</strong>
       {read?.tentative&&<span className="rounded-full border border-amber/40 px-2 py-0.5 text-amber">Early estimate</span>}
       {!compact&&primary&&<span>{primary.short}</span>}
-      {!compact&&p&&<span className="font-mono text-[11px] text-slate-300">{p.quotes} passages</span><span aria-hidden className="ml-auto">⌄</span>
+      {!compact&&p&&<span className="font-mono text-[11px] text-slate-300">{p.quotes} passages</span>}<span aria-hidden className="ml-auto">⌄</span>
     </summary>
     <div className="space-y-2 rounded-b-lg bg-slate-950 p-3 text-xs leading-relaxed text-slate-200">
       {p&&primary&&read?<><p>Communication estimate from {p.words.toLocaleString("en-US")} words in {p.quotes} passages. {read.tentative?"Limited sample. The estimate may change as more writing becomes available.":"The color describes the wording in these sources."}</p>

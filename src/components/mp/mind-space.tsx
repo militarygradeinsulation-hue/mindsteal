@@ -1,3 +1,5 @@
+import { personalityColor } from "@/lib/mindprint/style-profile";
+import type { Landmark } from "./memory-landscape";
 import { PersonalityColor } from "./style-card";
 import {innerWorld} from "./inner-world";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -45,12 +47,34 @@ function collection({mp,model,notes}:Props){
   const anchors=unique([...choices,...thinking,...practice,...present,...rows]).filter(r=>r.source);
   const scenarios=anchors.map((r,i)=>({...r,label:"What if · Hypothetical",title:prompts[i%3],body:"Consider a new decision involving "+(mp.subject.company||mp.subject.name)+". Start with this record: "+r.title,quote:r.quote||r.body,why:"Explore possible outcomes based on this passage."}));
   const rooms:RecordCard[][]=[unique(present),rows,thinking,choices,practice,scenarios];
+  const read=personalityColor(mp);
+  const primary=read?.profile.color.hex??"#64d8ff";
+  const secondary=read?.profile.color.secondary?.hex??(read?primary:"#adcaff");
+  const stops:Landmark[]=[];
+  const years=Array.from(new Set(rows.flatMap(r=>r.year?[r.year]:[]))).sort((a,b)=>a-b);
+  const count=Math.min(8,years.length);
+  for(let i=0;i<count;i++){
+    const year=years[Math.round(i*(years.length-1)/Math.max(1,count-1))];
+    const record=rows.findIndex(r=>r.year===year);
+    stops.push({room:1,record,title:rows[record].title,year,weight:rows.filter(r=>r.year===year).length});
+  }
+  for(const room of [0,2,3,4]){
+    const record=rooms[room].findIndex(r=>!!r.source && !!(r.quote||r.body));
+    if(record>=0)stops.push({room,record,title:rooms[room][record].title,weight:rooms[room].length});
+  }
   let seed=23;
-  for(const ch of mp.id+rooms.map(r=>r.length).join("/"))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
-  const colors=["#ffc98e","#90ddff","#80ffe0","#ffac91","#c6afff","#ffe19e"];
+  for(const ch of mp.id+stops.map(s=>s.title).join("|")+rooms.map(r=>r.length).join("/"))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
+  const colors=[primary,secondary,primary,secondary,primary,secondary];
   const portals=rooms.map((r,i)=>({title:titles[i],count:r.length,preview:r[0]?.title||"Awaiting evidence",color:colors[(i+seed)%6]}));
-  rooms.push(inner.cards);
-  const life=rows.map(r=>({title:r.title,date:r.date,year:r.year,url:r.url,source:r.source}));
+  const voice:RecordCard[]=(read?.examples??[]).map(q=>({
+    title:shorten(q.text,66),label:"In their words",quote:q.text,body:"",source:q.host,url:q.url,
+    sourceKey:q.sourceId,accent:secondary,signal:"Writing",question:"What does this wording emphasize?"
+  }));
+  rooms.push([...inner.cards,...voice]);
+  voice.forEach((r,i)=>stops.push({room:6,record:inner.cards.length+i,title:r.title,weight:1}));
+  if(!stops.length&&rows.length)stops.push({room:1,record:0,title:rows[0].title,weight:rows.length});
+
+  const life=rows.map(r=>({title:r.title,date:r.date,year:r.year,url:r.url,source:r.source,accent:primary}));
   // The Omni View brain's synapses, placed inside the Mind World brain.
   let gev:ReturnType<typeof godsEyeBrain>|null=null;
   try{gev=godsEyeBrain(mp)}catch{gev=null}
@@ -65,7 +89,7 @@ function collection({mp,model,notes}:Props){
     ...hubs.map(n=>({id:n.id,p:n.p,color:"#ffe9b8",title:n.title,year:n.contextOnly?undefined:n.year,url:n.url,hub:true as const})),
   ];
   rooms.push(nodes.map(n=>({title:n.title,label:n.code+" · "+n.category.toLowerCase(),body:n.read,quote:n.quote,source:n.source||"Saved source",url:n.url,sourceKey:n.sourceKey,date:n.contextOnly?undefined:n.dateLabel||String(n.year),year:n.contextOnly?undefined:n.year,accent:SYN_COLOR[n.g]})));
-  return {rooms,seed,portals,links:inner.links,life,extras:{synapses,links:gev?.links??[]}};
+  return {rooms,seed,portals,links:inner.links,life,extras:{landscape:{primary,secondary,stops},synapses,links:gev?.links??[]}};
 }
 export function MindSpace(props:Props){
   const [open,set]=useState(false);
@@ -146,8 +170,19 @@ function Visit({mp,model,notes}:Props){
   const [pin,pinTo]=useState<RecordCard>();
   const [span,setSpan]=useState<{min:number;max:number}|null>(null),[year,setYear]=useState<number|null>(null),[travel,setTravel]=useState(false);
   const timeTo=(y:number|null)=>{setYear(y);const e=engine.current;if(e&&"time" in e)e.time(y)};
+  const {stops,primary,secondary}=data.extras.landscape;
+  const [waypoint,locate]=useState(-1);
+  const place=stops[waypoint];
+  const sceneCard=place?data.rooms[place.room]?.[place.record]:undefined;
+  function visit(n:number){
+    const e=engine.current;
+    if(!e||!("visit" in e)||!stops.length)return;
+    const next=(n+stops.length)%stops.length;
+    play(false);setTravel(false);timeTo(null);go(-1);locate(next);
+    e.visit(next);canvas.current?.focus();
+  }
   const inner=zone===6;
-  function go(i:number){if(i!==6)pinTo(undefined);run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
+  function go(i:number){locate(-1);if(i!==6)pinTo(undefined);run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
   useEffect(()=>{
     let gone=false;
     const el=canvas.current!;
@@ -212,7 +247,8 @@ function Visit({mp,model,notes}:Props){
   useEffect(()=>{window.addEventListener("blur",stopWalk);return ()=>{window.removeEventListener("blur",stopWalk);stopWalk()}},[]);
   const move=(i:number)=>{run(false);play(false);setIndex(i)};
   return <>
-    <header><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><PersonalityColor mp={mp} compact/></div>
+    <header style={{borderBottomColor:primary,background:"linear-gradient(110deg,"+primary+"30,transparent 45%,"+secondary+"19)"}}><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><PersonalityColor mp={mp} compact/></div>
+      {canWalk&&!!stops.length&&<button style={{borderColor:primary,boxShadow:"0 0 16px "+primary+"36"}} aria-pressed={!!place} onClick={()=>visit(Math.max(0,waypoint))}>Walk their world</button>}
       <button aria-pressed={audible} onClick={toggleSound}>{audioError?"Retry sound":audible?"Mute":"Sound on"}</button>
       <button onClick={()=>{timeTo(null);play(false);setTravel(false);go(-1);const e=engine.current;if(e&&"fly" in e){pause(false);e.pause(false);e.fly()}canvas.current?.focus()}}>Fly in</button>
       <button className="mind-inner" aria-pressed={inner} onClick={()=>{play(false);go(6)}}>Inner World</button>
@@ -271,7 +307,15 @@ function Visit({mp,model,notes}:Props){
         <small>DRAG TO LOOK　 /　 TAP A LIGHT TO EXPLORE</small>
         <div>{entries.length>0&&<button onClick={()=>inspect(((peek??-1)+1)%entries.length)}>Explore</button>} <button onClick={()=>{const e=engine.current;if(e&&"enter" in e)e.enter()}}>Enter Mind Space →</button></div>
       </div>}
-      {!inside&&zone<0&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 SCROLL OR WASD TO WALK　 /　 RIGHT-DRAG TO PAN</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
+      {!inside&&zone<0&&place&&sceneCard&&<section className="mind-chapter" style={{borderColor:primary}} aria-live="polite">
+        <small style={{color:"#fff"}}>Reconstruction · {place.year??(place.room===6?"In their words":titles[place.room])} · {waypoint+1}/{stops.length}</small>
+        <p>{place.room===6?"“"+shorten(sceneCard.quote||"",200)+"”":shorten(sceneCard.title,110)}</p>
+        <div><button aria-label="Previous landmark" onClick={()=>visit(waypoint-1)}>←</button>
+        <button onClick={()=>{go(place.room);setIndex(place.record)}}>View evidence</button>
+        <button aria-label="Next landmark" onClick={()=>visit(waypoint+1)}>→</button>
+        <button aria-label="Leave first-person walk" onClick={()=>go(-1)}>×</button></div>
+      </section>}
+      {!inside&&zone<0&&!place&&<div className="mind-invite"><small>DRAG TO LOOK　 /　 SCROLL OR WASD TO WALK　 /　 RIGHT-DRAG TO PAN</small><button disabled={!data.rooms.some(r=>r.length)} onClick={()=>{go([1,0,2,3,4,5].find(i=>data.rooms[i].length)??0);play(true)}}>Take the guided tour　→</button></div>}
     </div>
     {zone>=0&&<aside ref={panel} style={{borderColor:item?.accent||data.portals[zone]?.color||"#9bddff"}} onPointerDown={()=>play(false)}>
       <button className="mind-back" onClick={()=>{play(false);go(-1)}}>↩ Atrium</button>

@@ -74,3 +74,8 @@
 .mind-room header{gap:3px;padding:4px}
 .mind-room header button{padding:6px;font-size:11px}
 }
+
+.mind-chapter{position:absolute;bottom:75px;left:50%;transform:translateX(-50%);width:min(92%,480px);background:#020914e8;border:1px solid;border-radius:16px;box-shadow:0 14px 48px #0008;padding:14px 18px;text-align:center;backdrop-filter:blur(14px);pointer-events:auto}
+.mind-chapter p{font:18px/1.35 Georgia,serif;margin:6px 0 12px;color:white;overflow-wrap:anywhere}
+.mind-chapter div{display:flex;gap:6px;justify-content:center}
+@media(max-height:530px){.mind-chapter{left:auto;right:8px;transform:none;bottom:10px;width:36%;padding:8px;max-height:70%;overflow:auto}.mind-chapter p{font-size:14px}.mind-chapter button{padding:6px}}

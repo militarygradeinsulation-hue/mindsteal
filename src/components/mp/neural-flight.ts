@@ -1,7 +1,7 @@
 import * as T from "three";
 
 // Spatial entrance. All geometry lives in world coordinates, including when the pilot takes control.
-export function neuralFlight(scene:T.Scene, dot:T.Texture, seed:number, y:number) {
+export function neuralFlight(scene:T.Scene, dot:T.Texture, seed:number, y:number, theme?:{primary:string;secondary:string}) {
   let state=seed||1;
   const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
   const V=T.Vector3, tau=Math.PI*2;
@@ -25,7 +25,8 @@ export function neuralFlight(scene:T.Scene, dot:T.Texture, seed:number, y:number
   grid(1.85,2.45,1.94,0,0,0,true);
   for(const side of [-1,1]){grid(.2,.47,.27,side*1.72,-.46,0);grid(.34,.14,.14,side*.64,-.19,1.68)}
   grid(.88,1.64,.81,0,-2.69,-.5);
-  const colors=[0xff779f,0xffbf48,0x62de91,0x34e6ef,0xad83ff,0xf28d60];
+  const colors=[0xff779f,0xffbf48,0x62de91,0x34e6ef,0xad83ff,0xf28d60].map((tone,i)=>
+    theme?new T.Color(tone).lerp(new T.Color(i%3===2?theme.secondary:theme.primary),.76).getHex():tone);
   const tissue=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.08,transparent:true});
   for(const side of [-1,1]){
     const geo=new T.SphereGeometry(1,160,112), pos=geo.attributes.position, rgb=[];
