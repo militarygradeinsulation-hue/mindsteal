@@ -1,3 +1,4 @@
+import { useAutomaticResearch } from "@/components/mp/automatic-research";
 import { PersonalityColor } from "@/components/mp/style-card";
 import { mergedTrailDecisions } from "@/lib/mindprint/trail-notes";
 import { ProfileTools } from "@/components/mp/profile-tools";
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/_app/mindprints/")({
 });
 
 function List() {
+  useAutomaticResearch(undefined, true);
   const all = useAllModels();
   const folders = useStore((s) => s.folders);
   const workspaces = useStore((s) => s.companyWorkspaces);

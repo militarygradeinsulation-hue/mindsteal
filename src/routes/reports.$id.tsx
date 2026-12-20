@@ -1,3 +1,4 @@
+import { useAutomaticResearch } from "@/components/mp/automatic-research";
 import { MINDPRINT_ORIGIN } from "@/lib/mindprint/app-origin";
 import { PersonalityColor } from "@/components/mp/style-card";
 import { PersonAssistant } from "@/components/mp/person-assistant";
@@ -220,6 +221,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
   const baseReport = shared?.report ?? localReport;
   const rep = baseReport && !shared && ownerView ? { ...baseReport, format: ownerView } : baseReport;
   const savedMp = shared?.mp ?? localMp;
+  useAutomaticResearch(shared || inline ? undefined : localMp?.id);
   const mp = useMemo(() => savedMp ? factsOnlyMindprint(withRecoveredEvidence(withRecoveredProfessionalFacts(savedMp))) : undefined, [savedMp]);
   const allMindprints = useStore((s) => s.mindprints);
   const cal = useMemo(() => calibration(allMindprints), [allMindprints]);
