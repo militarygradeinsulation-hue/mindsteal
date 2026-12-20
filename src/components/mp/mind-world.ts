@@ -1,3 +1,5 @@
+import {portraitScene} from "./portrait-mesh";
+import { memoryLandscape, type Landscape } from "./memory-landscape";
 import { neuralFlight } from "./neural-flight";
 /**
  * Mind World: the WebGL (three.js) version of the Mind Space atrium.
@@ -45,7 +47,7 @@ export type LifeStop = { title: string; date?: string; year?: number; accent?: s
  * "intake" gateway) that every other synapse's first link routes through —
  * it is a real, lit, connected point in the room, opens a related record. */
 export type Synapse = { id: string; p: [number, number, number]; color: string; title: string; year?: number; url?: string; hub?: boolean };
-export type WorldExtras = { synapses?: Synapse[]; links?: [string, string, string][] };
+export type WorldExtras = { landscape?:Landscape; synapses?: Synapse[]; links?: [string, string, string][] };
 /** Gallery index of the Omni View synapses room. */
 export const SYNAPSE_ROOM = 7;
 
@@ -141,8 +143,11 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#020a13");
-  scene.fog = new THREE.FogExp2("#020a13", 0.028);
+  const plan=extras.landscape??{primary:"#64d8ff",secondary:"#c6afff",stops:[]};
+  const tint=new THREE.Color(plan.primary);
+  const ink=tint.clone().multiplyScalar(.018).add(new THREE.Color("#030714"));
+  scene.background = ink;
+  scene.fog = new THREE.FogExp2(ink, 0.022);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 200);
   const dot = dotTexture(), nebula = nebulaTexture();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -185,7 +190,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   // toward the gallery colours so the space itself feels like zones of thought.
   const nebulaSprites: { s: THREE.Sprite; speed: number; radius: number; angle: number; baseY: number }[] = [];
   {
-    const palette = ["#4fd1ff", "#ff9f6b", "#8f7bff", "#54e7c4"];
+    const palette = [plan.primary,plan.secondary];
     for (let i = 0; i < 7; i++) {
       const color = palette[i % palette.length];
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebula, color, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -207,7 +212,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   for (let i = 0; i < shellColor.length; i += 3) {
     const nx = net.surfaceNormals[i], ny = net.surfaceNormals[i + 1], nz = net.surfaceNormals[i + 2];
     const lit = THREE.MathUtils.clamp(nx * lightDir.x + ny * lightDir.y + nz * lightDir.z, -1, 1) * 0.5 + 0.5;
-    const base = new THREE.Color("#2c6f8a").lerp(new THREE.Color("#b8f3ff"), Math.pow(lit, 1.4));
+    const base = tint.clone().multiplyScalar(.3+lit).lerp(new THREE.Color("#ffffff"),.42*Math.pow(lit,3));
     shellColor[i] = base.r; shellColor[i + 1] = base.g; shellColor[i + 2] = base.b;
   }
   const shellGeo = new THREE.BufferGeometry();
@@ -218,14 +223,14 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   // Halo: a sparse, larger, dimmer outer layer — the soft aura bloom picks up,
   // reading as a glowing field around the cortex rather than a hard edge.
   const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute("position", new THREE.BufferAttribute(net.haloPositions, 3));
-  const haloMat = new THREE.PointsMaterial({ color: "#7fe9ff", size: 0.09, map: dot, transparent: true, depthWrite: false, opacity: 0.12, blending: THREE.AdditiveBlending });
+  const haloMat = new THREE.PointsMaterial({ color: plan.primary, size: 0.09, map: dot, transparent: true, depthWrite: false, opacity: 0.12, blending: THREE.AdditiveBlending });
   const halo = new THREE.Points(haloGeo, haloMat);
   brain.add(halo);
   const haloLineGeo = new THREE.BufferGeometry(); haloLineGeo.setAttribute("position", new THREE.BufferAttribute(net.haloLinePositions, 3));
   const haloLines = new THREE.LineSegments(haloLineGeo, new THREE.LineBasicMaterial({ color: "#5fb8d8", transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false }));
   brain.add(haloLines);
   const coreGeo = new THREE.BufferGeometry(); coreGeo.setAttribute("position", new THREE.BufferAttribute(net.coreLinePositions, 3));
-  const core = new THREE.LineSegments(coreGeo, new THREE.LineBasicMaterial({ color: "#36dcff", transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const core = new THREE.LineSegments(coreGeo, new THREE.LineBasicMaterial({ color: plan.secondary, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }));
   brain.add(core);
   // Inner lines: deeper connective structure, dimmer still, for parallax depth
   // when the brain turns — the cortex is no longer a single flat lattice.
@@ -258,6 +263,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     scene.add(g);
   });
 
+  const landscape=memoryLandscape(scene,plan,seed,pickables,
+    (title,sub)=>label(title,{size:26,max:34,color:"#f4faff",sub}));
   // ---------- life road ----------
   const dated = life.map((s, i) => ({ s, i })).filter(x => x.s.year !== undefined).sort((a, b) => (a.s.year! - b.s.year!));
   const undated = life.map((s, i) => ({ s, i })).filter(x => x.s.year === undefined);
@@ -269,7 +276,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const yearT = (y: number) => THREE.MathUtils.clamp((y - y0) / (y1 - y0), 0, 1);
   if (dated.length) {
     const road = new THREE.CatmullRomCurve3(Array.from({ length: 64 }, (_, k) => at(k / 63)));
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(road, 400, 0.05, 6, false), new THREE.MeshBasicMaterial({ color: "#ffc98e", transparent: true, opacity: 0.55 })));
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(road, 400, 0.05, 6, false), new THREE.MeshBasicMaterial({ color: plan.primary, transparent: true, opacity: 0.86 })));
     const yearsShown = new Set<number>();
     dated.forEach(({ s, i }, k) => {
       const t = (s.year! - y0) / (y1 - y0) + (k % 3) * 0.004;
@@ -311,7 +318,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       pos.setY(v, THREE.MathUtils.lerp(-1.6, h, w) * (r > R ? 0 : 1));
     }
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#2a8fae", wireframe: true, transparent: true, opacity: 0.1, depthWrite: false }));
+    const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: plan.secondary, wireframe: true, transparent: true, opacity: 0.1, depthWrite: false }));
     scene.add(ground);
     const plaza = new THREE.PolarGridHelper(ARCH_R + 2, 24, 6, 72, "#12324a", "#0b1f2f"); plaza.position.y = -1.6; scene.add(plaza);
   }
@@ -431,6 +438,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   function time(year: number | null) {
     if(year!==null)leavePassage();
     timeYear = year;
+    landscape.time(year);
     for (const [o, y, full] of timed) { o.material.opacity = year === null || y <= year ? full : full * 0.12; o.material.transparent = true; }
     if (year === null || !dated.length) { now.material.opacity = 0; nowLabel.visible = false; }
     else {
@@ -567,7 +575,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const d = target.clone().sub(pos);
     return { pos, yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) };
   }
-  const flight=neuralFlight(scene,dot,seed,BRAIN_Y);
+  const flight=neuralFlight(scene,dot,seed,BRAIN_Y,plan);
   let entering=true, auto=false, progress=0, inPassage=false;
   flight.root.visible=false;
   let projected:ReturnType<typeof flight.project>=[];
@@ -617,7 +625,11 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     }
     for(let i=placed.length;i<badges.length;i++)badges[i].hidden=true;
   }
+  let portrait:ReturnType<typeof portraitScene>|undefined;
+  let faceYaw=-.18,faceZoom=0;
+  function closePortrait(){portrait?.dispose();portrait=undefined;dirty=true}
   function fly(){
+    closePortrait();
     if(reduced)return;
     passage?.active(true);goal=null;keys.clear();progress=0;auto=true;inPassage=true;dirty=true;
     cam.pos.set(0,BRAIN_Y-.64,10+Math.max(6,3.85/camera.aspect));cam.pitch=0;cam.yaw=0;
@@ -723,8 +735,8 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       const bounds = canvas.getBoundingClientRect();
       ndc.set(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height);
       ray.setFromCamera(ndc,camera);
-      const node = ray.intersectObjects(pickables,false).find(h=>h.object.userData.synapse);
-      canvas.title = node ? synapses[node.object.userData.record]?.title ?? "" : "";
+      const node = ray.intersectObjects(pickables,false).find(h=>h.object.userData.synapse || h.object.userData.landmark);
+      canvas.title = node ? node.object.userData.title ?? synapses[node.object.userData.record]?.title ?? "" : "";
       canvas.style.cursor = node ? "pointer" : "grab";
     }
     if (!drag) return;
@@ -742,7 +754,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects([...pickables, ...cards.children], false);
-    const hit = hits.find(h => h.object.userData?.synapse) ?? hits.find(h => h.object.userData && h.object.userData.pick !== undefined);
+    const hit = hits.find(h => h.object.userData?.landmark && !inPassage && h.distance < 10) ?? hits.find(h => h.object.userData?.synapse) ?? hits.find(h => (!inPassage || !h.object.userData.landmark) && h.object.userData && h.object.userData.pick !== undefined);
     if (hit) select(hit.object.userData.pick, hit.object.userData.record);
   };
   canvas.onpointercancel = e => { if(!endTouch(e.pointerId))drag=null; };
@@ -773,6 +785,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
     const dt = THREE.MathUtils.clamp((t-last)/1000,0,.05); last = t;
+    if(portrait){if(dirty){portrait.draw(renderer,camera.aspect,faceYaw,faceZoom);dirty=false}return}
     const live = !paused || goal || keys.size || paths.some(p => clock - p.born < p.grow);
     if (!live && !dirty) return;
     clock += dt;
@@ -789,6 +802,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     }
     step(dt);
     if(inPassage && cam.pos.z<2.55)leavePassage();
+    landscape.update(paused ? 0 : clock,inPassage);
     flight.root.visible=inPassage;
     if(inPassage)flight.update(clock,cam.pos.z,camera);
     const tunnel=inPassage&&cam.pos.z>6.2;
@@ -842,6 +856,20 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   frame = requestAnimationFrame(loop);
 
   return {
+    portrait:(fit:Parameters<typeof portraitScene>[0])=>{
+      closePortrait();leavePassage();goal=null;keys.clear();
+      portrait=portraitScene(fit,plan.primary,shellGeo);faceYaw=-.18;faceZoom=0;dirty=true;
+    },
+    adjustFace:(yaw:number,zoom:number)=>{faceYaw=yaw;faceZoom=zoom;dirty=true},
+    closePortrait,
+    visit:(index:number)=>{
+      const gate=landscape.gates[index];
+      if(!gate)return;
+      leavePassage();keys.clear();
+      goal=lookFrom(gate.eye,gate.target);
+      if(reduced){cam.pos.copy(goal.pos);cam.yaw=goal.yaw;cam.pitch=goal.pitch;goal=null}
+      dirty=true;
+    },
     walk: (forward:number,side:number)=>move(forward,side),
     fly,
     light:(index:number|null,related:number[])=>{flight.highlight(index,related);dirty=true},
@@ -859,7 +887,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.oncontextmenu = null;
       canvas.onwheel = canvas.onkeydown = canvas.onkeyup = canvas.onblur = null;
       scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(mm => { (mm as THREE.SpriteMaterial).map?.dispose(); mm.dispose(); }); });
-      dot.dispose(); nebula.dispose(); composer.dispose(); renderer.dispose();
+      closePortrait();landscape.dispose();dot.dispose(); nebula.dispose(); composer.dispose(); renderer.dispose();
     },
   };
 }

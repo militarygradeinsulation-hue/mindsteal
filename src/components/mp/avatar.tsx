@@ -9,14 +9,14 @@ import type { Subject } from "@/lib/mindprint/types";
  * inference is ever made from a person's appearance.
  */
 export function SubjectAvatar({ subject, className }: { subject: Pick<Subject, "name" | "photoUrl">; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!subject.photoUrl || failed) return <Initials name={subject.name} className={className} />;
+  const [failed, setFailed] = useState<string>();
+  if (!subject.photoUrl || failed===subject.photoUrl) return <Initials name={subject.name} className={className} />;
   return (
     <img
       src={subject.photoUrl}
       alt={`Portrait of ${subject.name}`}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => setFailed(subject.photoUrl)}
       className={cn("h-9 w-9 shrink-0 rounded-sm border border-amber/40 object-cover", className)}
     />
   );
@@ -27,7 +27,7 @@ export function PhotoCredit({ source }: { source?: Subject["photoSource"] }) {
   if (!source) return null;
   return (
     <div className="mt-1.5 font-mono text-[10px] text-fg-dim">
-      {source === "uploaded" ? "Photo: uploaded by analyst" : "Photo: public LinkedIn profile"}
+      {source === "uploaded" ? "Photo: uploaded by analyst" : source==="public_bio" ? "Photo: public biography" : "Photo: public LinkedIn profile"}
     </div>
   );
 }

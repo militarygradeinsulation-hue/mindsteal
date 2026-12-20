@@ -216,9 +216,14 @@ export function useMindprint(id: string) {
   return { mp, model };
 }
 
+const libraryModels = new WeakMap<Mindprint, ReturnType<typeof buildModel>>();
 export function useAllModels() {
   const mps = useStore((s) => s.mindprints);
-  return useMemo(() => mps.map((mp) => ({ mp, m: buildModel(mp) })), [mps]);
+  return useMemo(() => mps.map((mp) => {
+    let m = libraryModels.get(mp);
+    if (!m) { m = buildModel(mp); libraryModels.set(mp,m); }
+    return { mp, m };
+  }), [mps]);
 }
 
 export function PersonLink({ mp }: { mp: Mindprint }) {

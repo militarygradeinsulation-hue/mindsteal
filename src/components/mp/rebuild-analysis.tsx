@@ -1,3 +1,7 @@
+import { factualDossier } from "@/lib/mindprint/professional-facts";
+import { mergeDossierBackground } from "@/lib/mindprint/dossier-merge";
+import { personalityColor } from "@/lib/mindprint/style-profile";
+import { getSyncedVaultOwner } from "@/lib/mindprint/store";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Sparkles } from "lucide-react";
@@ -13,6 +17,7 @@ import { cn } from "@/lib/utils";
 export function useRebuildAnalysis() {
   const rebuild = useServerFn(rebuildDossierFromSources);
   return async (id: string): Promise<boolean> => {
+    const owner = getSyncedVaultOwner();
     const stored = getState().mindprints.find(m => m.id === id);
     if (!stored) return false;
     // Feed the owner's logged outcomes and notes back in as first-party evidence.
@@ -20,11 +25,31 @@ export function useRebuildAnalysis() {
     const observed = ownerObservationsText(stored, notes);
     const mp = withOwnerObservations(stored, observed);
     const sources = rebuildInputs(mp);
-    if (!sources.length) { toast.error("No saved source text to analyze. Run Update public sources first."); return false; }
-    const r = await rebuild({ data: { name: mp.subject.name, linkedinUrl: mp.subject.linkedinUrl ?? "", sources } });
-    if (!r.ok || !r.dossier) { toast.error(r.error ?? "Analysis did not complete."); return false; }
-    // Replace: the old dossier may have been written from a namesake's pages.
-    setState(s => ({ ...s, mindprints: s.mindprints.map(m => m.id === id ? { ...withOwnerObservations(m, observed), dossier: r.dossier, updatedAt: new Date().toISOString() } : m) }));
+    if (!sources.length) { toast.info("No verified passages available for a full rebuild yet."); return false; }
+    const r = await rebuild({ data: { name: mp.subject.name, linkedinUrl: mp.subject.linkedinUrl ?? "", sources } }).catch(() => null);
+    if (owner !== getSyncedVaultOwner() || getState().mindprints.find(m=>m.id===id) !== stored) {
+      toast.info("Profile changed during analysis. The newer record was preserved.");
+      return false;
+    }
+    if (!r?.ok || !r.dossier) {
+      // Keep prior cited insights and recover only literal, source-backed fields.
+      const recovered = factualDossier(rebuildInputs(stored));
+      const color = personalityColor(stored);
+      if (recovered) {
+        const dossier = mergeDossierBackground(stored.dossier,recovered,
+          {previousSubject:stored.subject,incomingSubject:stored.subject});
+        setState(s=>({...s,mindprints:s.mindprints.map(m=>m===stored
+          ? {...m,dossier,updatedAt:new Date().toISOString()} : m)}));
+      }
+      toast.info("Full analysis unavailable. Saved evidence preserved.", {
+        description: [recovered ? "Recovered career or education details." : "",
+          color ? "Communication estimate available from saved writing." : "",
+          r?.error && !r.error.includes("did not complete") ? r.error : ""].filter(Boolean).join(" "),
+      });
+      return false;
+    }
+    const dossier = r.dossier;
+    setState(s => ({ ...s, mindprints: s.mindprints.map(m => m === stored ? { ...withOwnerObservations(m, observed), dossier, updatedAt: new Date().toISOString() } : m) }));
     return true;
   };
 }

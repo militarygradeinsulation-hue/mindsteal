@@ -1,3 +1,4 @@
+import { useSearching } from "./voice-status";
 import { useMemo } from "react";
 import { DISC_INFO, personalityColor, styleProfile, type Lean } from "@/lib/mindprint/style-profile";
 import type { Mindprint } from "@/lib/mindprint/types";
@@ -5,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 export function PersonalityColor({mp,compact=false}:{mp:Mindprint;compact?:boolean}){
   const read=useMemo(()=>personalityColor(mp),[mp]);
+  const searching = useSearching(mp.id);
   const p=read?.profile;
   const primary=p&&DISC_INFO[p.disc.primary],second=p?.disc.secondary&&DISC_INFO[p.disc.secondary];
   const color=primary?.hex??"#89d8de";
@@ -13,13 +15,22 @@ export function PersonalityColor({mp,compact=false}:{mp:Mindprint;compact?:boole
     <summary className="flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs" style={{background:"linear-gradient(110deg,"+color+"21,#0a101b)",borderColor:color+"73",color:"#edf7ff"}}>
       <span aria-hidden className="shrink-0 rounded-full" style={{width:compact?13:22,height:compact?13:22,background:gradient,boxShadow:"0 0 14px "+color+"70, inset 0 2px 4px #ffffff70"}}/>
       <span>Personality color</span>
-      <strong>{primary?primary.color+(second?" + "+second.color:""):"Color guide"}</strong>
-      {read?.tentative&&<span>Hypothesis</span>}
-      {!compact&&primary&&<span>{primary.short}</span>}<span aria-hidden className="ml-auto">⌄</span>
+      <strong>{primary?primary.color+(second?" + "+second.color:""):searching?"Checking public sources…":"No clear pattern yet"}</strong>
+      {read?.tentative&&<span className="rounded-full border border-amber/40 px-2 py-0.5 text-amber">Early estimate</span>}
+      {!compact&&primary&&<span>{primary.short}</span>}
+      {!compact&&p&&<span className="font-mono text-[11px] text-slate-300">{p.quotes} passages</span>}<span aria-hidden className="ml-auto">⌄</span>
     </summary>
     <div className="space-y-2 rounded-b-lg bg-slate-950 p-3 text-xs leading-relaxed text-slate-200">
-      {p&&primary?<><p>DISC communication estimate from {p.words} words in {p.quotes} passages. {read?.tentative?"Small sample. Check this hypothesis against more of their own words.":"Use this as a conversation guide."}</p>
-      <p>{primary.talk[0]}</p>{second&&<p>{second.color} · {second.talk[0]}</p>}</>:<p>Add direct quotes from this person to identify a consistent communication pattern. Aim for 150 words across three or more passages.</p>}
+      {p&&primary&&read?<><p>Communication estimate from {p.words.toLocaleString("en-US")} words in {p.quotes} passages. {read.tentative?"Limited sample. The estimate may change as more writing becomes available.":"The color describes the wording in these sources."}</p>
+        <p className="font-medium text-white">{primary.talk[0]}</p>
+        {second&&<p>{second.color} · {second.talk[0]}</p>}
+        <p className="pt-1 font-semibold text-slate-300">Why this color</p>
+        <p>{p.disc.x === 0 ? "A balance of task and people language" : p.disc.x > 0 ? "More language about results and analysis" : "More language about people and relationships"}{p.disc.y === 0 ? "." : p.disc.y > 0 ? ", with more assertive or energetic wording." : ", with more reflective or cautious wording."}</p>
+        {read.examples.map(q=><figure key={q.id} className="space-y-1 border-l-2 pl-3 [overflow-wrap:anywhere]" style={{borderColor:color}}>
+          <p>“{q.text}”</p>
+          {q.url?<a className="text-amber underline" href={q.url} target="_blank" rel="noreferrer">{q.host} ↗</a>:<span>{q.host}</span>}
+        </figure>)}
+      </>:<p>{searching?"Looking for writing and interviews that match this profile.":"The saved sources do not establish a clear pattern in this person’s own words. The color updates automatically as evidence comes in."}</p>}
       {Object.values(DISC_INFO).map(d=><div key={d.color}><b style={{color:d.hex}}>{d.color}</b> · {d.short}</div>)}
     </div>
   </details>
@@ -30,7 +41,7 @@ export function StyleCard({ mp }: { mp: Mindprint }) {
   const p = useMemo(() => styleProfile(mp), [mp]);
   if (!p) return <section className="mb-5 rounded-lg border border-line bg-panel p-4">
     <div className="eyebrow">Communication style</div>
-    <p className="mt-1 text-sm text-fg-muted">Not enough of their own words yet. The style read needs about 150 words across at least 3 quotes from sources in their own voice (posts, interviews, talks). Run Auto Research to add more.</p>
+    <p className="mt-1 text-sm text-fg-muted">The detailed breakdown appears automatically once a consistent pattern emerges across at least three passages and 150 words.</p>
   </section>;
   const d = DISC_INFO[p.disc.primary], s = p.disc.secondary ? DISC_INFO[p.disc.secondary] : null;
   const big: [string, number][] = [["Openness", p.bigFour.openness], ["Conscientiousness", p.bigFour.conscientiousness], ["Extraversion", p.bigFour.extraversion], ["Agreeableness", p.bigFour.agreeableness]];

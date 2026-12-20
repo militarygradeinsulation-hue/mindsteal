@@ -176,5 +176,29 @@ with sync_playwright() as p:
         expect(room).to_have_count(0)
         assert not errors,errors
         page.close()
+    # Synthetic geometry, never transmit an actual person's photograph to CI.
+    page=browser.new_page(viewport={"width":390,"height":844},has_touch=True)
+    page.route("**/portrait-mesh.html",lambda r:r.fulfill(content_type="text/html",body=Path("public/portrait-mesh.html").read_text()))
+    page.route("**/vision_bundle.mjs",lambda r:r.fulfill(content_type="text/javascript",headers={"Access-Control-Allow-Origin":"*"},body="""
+      export const FilesetResolver={forVisionTasks:()=>({})};
+      const points=Array.from({length:468},(_,i)=>({x:(i%18)/18,y:Math.floor(i/18)/26,z:.1*Math.cos(i%18)}));
+      const links=[];
+      for(let i=0;i<449;i++)if(i%18<17)for(const start of [i,i+1,i+18,i+1,i+19,i+18])links.push({start});
+      export const FaceLandmarker={FACE_LANDMARKS_TESSELATION:links,
+        createFromOptions:()=>({detect:()=>({faceLandmarks:[points]}),close(){}})};
+    """))
+    page.goto("http://127.0.0.1:4174/brain-code-report.html?room&portrait",wait_until="networkidle")
+    page.get_by_role("button",name="Mind Space",exact=True).click()
+    slider=page.get_by_role("slider",name="Zoom through portrait into brain")
+    expect(slider).to_be_visible(timeout=25000)
+    slider.press("ArrowRight")
+    expect(slider).to_have_value("1")
+    slider.press("End")
+    expect(slider).to_have_count(0)
+    page.get_by_role("button",name="Walk their world").click()
+    page.get_by_role("button",name="Next landmark").click()
+    page.get_by_role("button",name="View evidence").click()
+    expect(page.locator(".mind-room aside article")).to_be_visible()
+    page.close()
     browser.close()
 

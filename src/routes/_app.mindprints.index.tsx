@@ -1,3 +1,4 @@
+import { useAutomaticResearch } from "@/components/mp/automatic-research";
 import { PersonalityColor } from "@/components/mp/style-card";
 import { mergedTrailDecisions } from "@/lib/mindprint/trail-notes";
 import { ProfileTools } from "@/components/mp/profile-tools";
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/_app/mindprints/")({
 });
 
 function List() {
+  useAutomaticResearch(undefined,true);
   const all = useAllModels();
   const folders = useStore((s) => s.folders);
   const workspaces = useStore((s) => s.companyWorkspaces);
@@ -59,7 +61,7 @@ function List() {
   const fillMissingPortraits = useCallback(async (refresh = false) => {
     if (portraitSearchRunning.current) return;
     const candidates = all.map(({ mp }) => mp).filter(mp =>
-      !mp.demo && !!mp.subject.linkedinUrl &&
+      !mp.demo && !mp.subject.photoOptOut && !!mp.subject.linkedinUrl &&
       (!mp.subject.photoUrl || (refresh && mp.subject.photoSource === "linkedin_public")) &&
       (refresh || !attemptedPortraits.current.has(mp.id)));
     if (!candidates.length) {
