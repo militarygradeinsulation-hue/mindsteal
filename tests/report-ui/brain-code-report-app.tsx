@@ -20,7 +20,7 @@ if(new URLSearchParams(window.location.search).has("room")){
     "We could pilot regional expansion with a smaller delivery team before committing."
   ];
   if(new URLSearchParams(location.search).has("portrait")){
-    for(let i=0;i<160;i++)lines.push("I delivered project "+i+" with the regional expansion team.");
+    for(let i=0;i<160;i++)lines.push("I delivered a software research project "+i+" with the regional expansion team.");
   }
   const docs=lines.map((text,i)=>({...sampleProfile.sources[1],id:"reflection-"+i,name:"Taylor Example interview "+(i+1),date:"2022-05-01",url:"https://example.org/reflection/"+i,text}));
   const person:typeof sampleProfile & {subject:typeof sampleProfile.subject & {photoUrl?:string}}={...sampleProfile,sources:[...sampleProfile.sources,...docs],evidence:[...sampleProfile.evidence,...docs.map((doc,i)=>({

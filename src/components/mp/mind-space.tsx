@@ -1,3 +1,4 @@
+import {storyWorld} from "./story-world";
 import {lazy,Suspense} from "react";
 import { personalityColor } from "@/lib/mindprint/style-profile";
 import type { Landmark } from "./memory-landscape";
@@ -91,7 +92,8 @@ function collection({mp,model,notes}:Props){
     ...hubs.map(n=>({id:n.id,p:n.p,color:"#ffe9b8",title:n.title,year:n.contextOnly?undefined:n.year,url:n.url,hub:true as const})),
   ];
   rooms.push(nodes.map(n=>({title:n.title,label:n.code+" · "+n.category.toLowerCase(),body:n.read,quote:n.quote,source:n.source||"Saved source",url:n.url,sourceKey:n.sourceKey,date:n.contextOnly?undefined:n.dateLabel||String(n.year),year:n.contextOnly?undefined:n.year,accent:SYN_COLOR[n.g]})));
-  return {rooms,seed,portals,links:inner.links,life,extras:{landscape:{primary,secondary,stops},synapses,links:gev?.links??[]}};
+  const story=storyWorld(mp.id,[...recovered.evidence.map(e=>e.rawExcerpt),...rows.map(r=>r.title),...voice.map(r=>r.title)],primary,secondary);
+  return {rooms,seed,portals,links:inner.links,life,extras:{landscape:{primary,secondary,stops,story},synapses,links:gev?.links??[]}};
 }
 export function MindSpace(props:Props){
   const [open,set]=useState(false);
@@ -135,7 +137,7 @@ function Visit({mp,model,notes}:Props){
     try{
       const ctx=new AudioContext(),gain=ctx.createGain();
       sound.current={ctx,gain};gain.gain.value=0;gain.connect(ctx.destination);
-      for(const hz of [98,98.46,196.2,293.8]){
+      for(const hz of data.extras.landscape.story.chord){
         const tone=ctx.createOscillator();tone.frequency.value=hz;
         tone.connect(gain);tone.start();
       }
@@ -158,7 +160,7 @@ function Visit({mp,model,notes}:Props){
     const a=sound.current;
     if(a&&!document.hidden){
       const t=a.ctx.currentTime,o=a.ctx.createOscillator(),g=a.ctx.createGain();
-      o.frequency.value=392;o.frequency.exponentialRampToValueAtTime(196,t+.24);
+      const note=data.extras.landscape.story.chord[index%4];o.frequency.value=note*3;o.frequency.exponentialRampToValueAtTime(note*1.5,t+.24);
       g.gain.value=0;g.gain.linearRampToValueAtTime(.014,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.32);
       o.connect(g).connect(a.ctx.destination);o.start();o.stop(t+.34);
     }
@@ -174,7 +176,7 @@ function Visit({mp,model,notes}:Props){
   const [pin,pinTo]=useState<RecordCard>();
   const [span,setSpan]=useState<{min:number;max:number}|null>(null),[year,setYear]=useState<number|null>(null),[travel,setTravel]=useState(false);
   const timeTo=(y:number|null)=>{setFace(false);setYear(y);const e=engine.current;if(e&&"time" in e)e.time(y)};
-  const {stops,primary,secondary}=data.extras.landscape;
+  const {stops,primary,secondary,story}=data.extras.landscape;
   const [waypoint,locate]=useState(-1);
   const place=stops[waypoint];
   const sceneCard=place?data.rooms[place.room]?.[place.record]:undefined;
@@ -184,6 +186,14 @@ function Visit({mp,model,notes}:Props){
     const next=(n+stops.length)%stops.length;
     play(false);setTravel(false);timeTo(null);go(-1);locate(next);
     e.visit(next);canvas.current?.focus();
+    const audio=sound.current;
+    if(audio&&!paused&&!document.hidden){
+      const {ctx,gain}=audio,t=ctx.currentTime,note=ctx.createOscillator(),env=ctx.createGain();
+      note.frequency.value=story.chord[(next+stops[next].room)%4]*2;
+      env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(1,t+.055);
+      env.gain.exponentialRampToValueAtTime(.001,t+1.4/story.pace);
+      note.connect(env).connect(gain);note.start(t);note.stop(t+2);
+    }
   }
   const inner=zone===6;
   function go(i:number){setFace(false);locate(-1);if(i!==6)pinTo(undefined);run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
@@ -321,7 +331,7 @@ function Visit({mp,model,notes}:Props){
         <div>{entries.length>0&&<button onClick={()=>inspect(((peek??-1)+1)%entries.length)}>Explore</button>} <button onClick={()=>{const e=engine.current;if(canWalk&&stops.length)visit(0);else if(e&&"enter" in e)e.enter()}}>Enter Mind Space →</button></div>
       </div>}
       {!inside&&zone<0&&place&&sceneCard&&<section className="mind-chapter" style={{borderColor:primary}} aria-live="polite">
-        <small style={{color:"#fff"}}>Reconstruction · {place.year??(place.room===6?"In their words":titles[place.room])} · {waypoint+1}/{stops.length}</small>
+        <small style={{color:"#fff"}}>{story.name} · {place.year??(place.room===6?"In their words":titles[place.room])} · {waypoint+1}/{stops.length}</small>
         <p>{place.room===6?"“"+shorten(sceneCard.quote||"",200)+"”":shorten(sceneCard.title,110)}</p>
         <div><button aria-label="Previous landmark" onClick={()=>visit(waypoint-1)}>←</button>
         <button onClick={()=>{go(place.room);setIndex(place.record)}}>View evidence</button>

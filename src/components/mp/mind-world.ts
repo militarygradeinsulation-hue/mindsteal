@@ -631,7 +631,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   const keys = new Set<string>();
   function step(dt: number) {
     if (goal) {
-      const k = 1 - Math.pow(0.0025, dt);
+      const k = 1 - Math.pow(0.0025, dt*(readingLandmark?(extras.landscape?.story?.pace??1):1));
       cam.pos.lerp(goal.pos, k);
       let dy = goal.yaw - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       cam.yaw += dy * k; cam.pitch += (goal.pitch - cam.pitch) * k;
@@ -798,7 +798,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     frame = requestAnimationFrame(loop);
     const dt = THREE.MathUtils.clamp((t-last)/1000,0,.05); last = t;
     if(portrait){
-      if(!paused)portraitClock+=dt;
+      if(!paused)portraitClock+=dt*(extras.landscape?.story?.pace??1);
       if(dirty||(!paused&&t-lastPortrait>=30)){
         portrait.draw(renderer,camera.aspect,faceYaw,faceZoom,portraitClock,facePitch);
         dirty=false;lastPortrait=t;
