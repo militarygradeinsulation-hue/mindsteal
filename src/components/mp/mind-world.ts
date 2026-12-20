@@ -1,3 +1,4 @@
+import {portraitScene} from "./portrait-mesh";
 import { memoryLandscape, type Landscape } from "./memory-landscape";
 import { neuralFlight } from "./neural-flight";
 /**
@@ -624,7 +625,11 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     }
     for(let i=placed.length;i<badges.length;i++)badges[i].hidden=true;
   }
+  let portrait:ReturnType<typeof portraitScene>|undefined;
+  let faceYaw=-.18,faceZoom=0;
+  function closePortrait(){portrait?.dispose();portrait=undefined;dirty=true}
   function fly(){
+    closePortrait();
     if(reduced)return;
     passage?.active(true);goal=null;keys.clear();progress=0;auto=true;inPassage=true;dirty=true;
     cam.pos.set(0,BRAIN_Y-.64,10+Math.max(6,3.85/camera.aspect));cam.pitch=0;cam.yaw=0;
@@ -780,6 +785,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
     const dt = THREE.MathUtils.clamp((t-last)/1000,0,.05); last = t;
+    if(portrait){if(dirty){portrait.draw(renderer,camera.aspect,faceYaw,faceZoom);dirty=false}return}
     const live = !paused || goal || keys.size || paths.some(p => clock - p.born < p.grow);
     if (!live && !dirty) return;
     clock += dt;
@@ -850,6 +856,12 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   frame = requestAnimationFrame(loop);
 
   return {
+    portrait:(fit:Parameters<typeof portraitScene>[0])=>{
+      closePortrait();leavePassage();goal=null;keys.clear();
+      portrait=portraitScene(fit,plan.primary,shellGeo);faceYaw=-.18;faceZoom=0;dirty=true;
+    },
+    adjustFace:(yaw:number,zoom:number)=>{faceYaw=yaw;faceZoom=zoom;dirty=true},
+    closePortrait,
     visit:(index:number)=>{
       const gate=landscape.gates[index];
       if(!gate)return;
@@ -875,7 +887,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.oncontextmenu = null;
       canvas.onwheel = canvas.onkeydown = canvas.onkeyup = canvas.onblur = null;
       scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(mm => { (mm as THREE.SpriteMaterial).map?.dispose(); mm.dispose(); }); });
-      landscape.dispose();dot.dispose(); nebula.dispose(); composer.dispose(); renderer.dispose();
+      closePortrait();landscape.dispose();dot.dispose(); nebula.dispose(); composer.dispose(); renderer.dispose();
     },
   };
 }

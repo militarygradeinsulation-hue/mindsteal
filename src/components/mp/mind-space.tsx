@@ -1,3 +1,4 @@
+import {lazy,Suspense} from "react";
 import { personalityColor } from "@/lib/mindprint/style-profile";
 import type { Landmark } from "./memory-landscape";
 import { PersonalityColor } from "./style-card";
@@ -16,6 +17,7 @@ import type { mindWorld, Synapse } from "./mind-world";
 import { godsEyeBrain } from "@/lib/mindprint/godseye-brain";
 import "./mind-space.css";
 
+const PortraitVisor=lazy(()=>import("./portrait-visor").then(m=>({default:m.PortraitVisor})));
 type Props={mp:Mindprint;model:Model;notes?:TrailNote[]};
 type RecordCard={sourceKey?:string;title:string;body:string;label:string;source:string;url?:string;quote?:string;date?:string;why?:string;signal?:string;accent?:string;question?:string;context?:string;decision?:string;outcome?:string;year?:number};
 const titles=["Present","Origins","Thinking","Decisions","In practice","Possibilities","Inner World","Synapses"];
@@ -161,6 +163,8 @@ function Visit({mp,model,notes}:Props){
       o.connect(g).connect(a.ctx.destination);o.start();o.stop(t+.34);
     }
   }
+  const [viewer,setViewer]=useState<ReturnType<typeof mindWorld>|null>(null);
+  const [face,setFace]=useState(!!mp.subject.photoUrl);
   const [canWalk,setCanWalk]=useState(false);
   const [zone,setZone]=useState(-1),[index,setIndex]=useState(0),[query,search]=useState("");
 
@@ -169,7 +173,7 @@ function Visit({mp,model,notes}:Props){
   const [signal,filter]=useState(""),[stream,run]=useState(false),[solid,surface]=useState(true);
   const [pin,pinTo]=useState<RecordCard>();
   const [span,setSpan]=useState<{min:number;max:number}|null>(null),[year,setYear]=useState<number|null>(null),[travel,setTravel]=useState(false);
-  const timeTo=(y:number|null)=>{setYear(y);const e=engine.current;if(e&&"time" in e)e.time(y)};
+  const timeTo=(y:number|null)=>{setFace(false);setYear(y);const e=engine.current;if(e&&"time" in e)e.time(y)};
   const {stops,primary,secondary}=data.extras.landscape;
   const [waypoint,locate]=useState(-1);
   const place=stops[waypoint];
@@ -182,7 +186,7 @@ function Visit({mp,model,notes}:Props){
     e.visit(next);canvas.current?.focus();
   }
   const inner=zone===6;
-  function go(i:number){locate(-1);if(i!==6)pinTo(undefined);run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
+  function go(i:number){setFace(false);locate(-1);if(i!==6)pinTo(undefined);run(false);filter("");setZone(i);setIndex(0);search("");choose("");engine.current?.focus(i)}
   useEffect(()=>{
     let gone=false;
     const el=canvas.current!;
@@ -196,7 +200,7 @@ function Visit({mp,model,notes}:Props){
       .catch(()=>import("./mind-atrium").then(({atrium})=>atrium(el,data.portals,data.seed,pick)))
       .then(eng=>{
       if(gone){eng.dispose();return}
-      engine.current=eng;setCanWalk("walk" in eng);
+      setViewer("portrait" in eng?eng:null);engine.current=eng;setCanWalk("walk" in eng);
       if("timeSpan" in eng)setSpan(eng.timeSpan());
       engine.current.focus(view.current.zone);
       engine.current.show(view.current.zone,view.current.items,view.current.index);
@@ -248,6 +252,7 @@ function Visit({mp,model,notes}:Props){
   const move=(i:number)=>{run(false);play(false);setIndex(i)};
   return <>
     <header style={{borderBottomColor:primary,background:"linear-gradient(110deg,"+primary+"30,transparent 45%,"+secondary+"19)"}}><div><small>MIND SPACE　 /　 PRIVATE PROFILE</small><Dialog.Title>{mp.subject.name}</Dialog.Title><PersonalityColor mp={mp} compact/></div>
+      {mp.subject.photoUrl&&viewer&&<button aria-pressed={face} onClick={()=>{go(-1);play(false);setTravel(false);setFace(!face)}}>3D face</button>}
       {canWalk&&!!stops.length&&<button style={{borderColor:primary,boxShadow:"0 0 16px "+primary+"36"}} aria-pressed={!!place} onClick={()=>visit(Math.max(0,waypoint))}>Walk their world</button>}
       <button aria-pressed={audible} onClick={toggleSound}>{audioError?"Retry sound":audible?"Mute":"Sound on"}</button>
       <button onClick={()=>{timeTo(null);play(false);setTravel(false);go(-1);const e=engine.current;if(e&&"fly" in e){pause(false);e.pause(false);e.fly()}canvas.current?.focus()}}>Fly in</button>
@@ -259,6 +264,13 @@ function Visit({mp,model,notes}:Props){
     </header>
     <div className="mind-world">
       <canvas ref={canvas} tabIndex={0} aria-label="Drag to turn. Scroll, touchpad or WASD to walk. Right-drag or two fingers to pan. Select a gallery or the brain."/>
+      {face&&viewer&&mp.subject.photoUrl&&<Suspense fallback={null}>
+        <PortraitVisor src={mp.subject.photoUrl} world={viewer} skip={()=>{go(-1);viewer.enter()}} enter={()=>{
+          setFace(false);pause(false);viewer.pause(false);
+          if(matchMedia("(prefers-reduced-motion: reduce)").matches)viewer.enter();else viewer.fly();
+          canvas.current?.focus();
+        }}/>
+      </Suspense>}
       <div className="mind-anchors" ref={layer}/>
       {inside&&current&&detail&&<section key={peek} className="mind-peek" aria-live="polite" style={{borderColor:detail.accent||"#74dfd0"}}>
         <button aria-label="Close detail" style={{float:"right"}} onClick={()=>{setPeek(null);canvas.current?.focus()}}>×</button>

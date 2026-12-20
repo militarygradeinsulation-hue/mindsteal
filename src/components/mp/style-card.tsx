@@ -1,4 +1,4 @@
-import { useSearching } from "./automatic-research";
+import { useSearching } from "./voice-status";
 import { useMemo } from "react";
 import { DISC_INFO, personalityColor, styleProfile, type Lean } from "@/lib/mindprint/style-profile";
 import type { Mindprint } from "@/lib/mindprint/types";

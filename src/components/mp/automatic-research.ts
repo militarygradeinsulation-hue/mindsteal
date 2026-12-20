@@ -1,4 +1,6 @@
-import { useEffect, useSyncExternalStore } from "react";
+import {useAutomaticPortrait} from "./automatic-portrait";
+import {announce} from "./voice-status";
+import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { discoverVoice } from "@/lib/mindprint/voice-research.functions";
 import { fillProfessionalFields, publicVoiceTarget } from "@/lib/mindprint/voice-plan";
@@ -10,17 +12,6 @@ import { mergeDossierBackground } from "@/lib/mindprint/dossier-merge";
 import type { Mindprint, SourceDocument } from "@/lib/mindprint/types";
 
 let busy = false;
-let active: Mindprint | undefined;
-const listeners = new Set<() => void>();
-function announce(mp?:Mindprint) {
-  active = mp;
-  listeners.forEach(f => f());
-}
-function subscribe(f:()=>void) { listeners.add(f); return () => { listeners.delete(f); }; }
-export function useSearching(id:string) {
-  return useSyncExternalStore(subscribe, () => active?.id === id, () => false);
-}
-
 const checked = new Map<string,number>();
 function nextCheck(key:string) {
   if (!checked.has(key)) {
@@ -38,6 +29,7 @@ function snooze(key:string,hours:number) {
 // Run only on the signed-in library, profile or original report. One request at
 // a time. Never open a paid lane or upload notes, excerpts or the full vault.
 export function useAutomaticResearch(focus?:string, library=false) {
+  useAutomaticPortrait(focus,library);
   const {phase} = useCloudSyncStatus();
   const lookup = useServerFn(discoverVoice);
   useEffect(() => {

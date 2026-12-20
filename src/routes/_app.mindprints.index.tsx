@@ -61,7 +61,7 @@ function List() {
   const fillMissingPortraits = useCallback(async (refresh = false) => {
     if (portraitSearchRunning.current) return;
     const candidates = all.map(({ mp }) => mp).filter(mp =>
-      !mp.demo && !!mp.subject.linkedinUrl &&
+      !mp.demo && !mp.subject.photoOptOut && !!mp.subject.linkedinUrl &&
       (!mp.subject.photoUrl || (refresh && mp.subject.photoSource === "linkedin_public")) &&
       (refresh || !attemptedPortraits.current.has(mp.id)));
     if (!candidates.length) {

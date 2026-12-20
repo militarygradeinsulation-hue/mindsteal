@@ -79,3 +79,12 @@
 .mind-chapter p{font:18px/1.35 Georgia,serif;margin:6px 0 12px;color:white;overflow-wrap:anywhere}
 .mind-chapter div{display:flex;gap:6px;justify-content:center}
 @media(max-height:530px){.mind-chapter{left:auto;right:8px;transform:none;bottom:10px;width:36%;padding:8px;max-height:70%;overflow:auto}.mind-chapter p{font-size:14px}.mind-chapter button{padding:6px}}
+
+.portrait-visor{position:absolute;inset:0;z-index:30;overflow:hidden;background:radial-gradient(ellipse,transparent 40%,#02050dcc);display:grid;place-items:center}
+.portrait-drag{position:absolute;inset:0;touch-action:none;cursor:grab;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-bottom:95px;user-select:none}
+.portrait-drag:has(img){background:#030915}
+.portrait-drag img{max-width:70%;height:50%;object-fit:contain;border-radius:50%;pointer-events:none}
+.portrait-deck{position:absolute;bottom:10px;max-width:95%;display:grid;justify-items:center;gap:4px;padding:10px 20px;background:#041222db;border:1px solid #6fa1ce66;border-radius:18px;text-align:center;font-size:12px}
+.portrait-deck input{width:100%;accent-color:#ffce99}
+.mind-world:has(.portrait-visor)>:not(canvas,.portrait-visor){visibility:hidden}
+@media(max-height:530px){.portrait-deck{right:5px;max-width:38%;padding:6px}.portrait-deck button{padding:6px;font-size:11px}}

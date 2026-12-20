@@ -510,7 +510,7 @@ function PhotoControls({ mp }: { mp: Mindprint }) {
   const find = useServerFn(findLinkedInPhoto);
   const [finding, setFinding] = useState(false);
   const setPhoto = (photoUrl: string, photoSource: "linkedin_public" | "uploaded") =>
-    update(mp.id, (x) => ({ ...x, subject: { ...x.subject, photoUrl, photoSource } }));
+    update(mp.id, (x) => ({ ...x, subject: { ...x.subject, photoUrl, photoSource, photoOptOut:false } }));
   const findPhoto = async () => {
     if (!mp.subject.linkedinUrl) return;
     setFinding(true);
@@ -527,7 +527,7 @@ function PhotoControls({ mp }: { mp: Mindprint }) {
     try { setPhoto(await processPortrait(f), "uploaded"); audit("Uploaded portrait", mp.subject.name); toast.success("Photo saved."); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not read that image."); }
   };
-  const removePhoto = () => { update(mp.id, (x) => { const { photoUrl, photoSource, ...subject } = x.subject; void photoUrl; void photoSource; return { ...x, subject }; }); toast.success("Photo removed — initials are shown instead."); };
+  const removePhoto = () => { update(mp.id, (x) => { const { photoUrl, photoSource, ...subject } = x.subject; void photoUrl; void photoSource; return { ...x, subject:{...subject,photoOptOut:true} }; }); toast.success("Photo removed — initials are shown instead."); };
   return (
     <div className="mt-2 flex flex-col items-start gap-1.5">
       {!mp.subject.photoUrl && mp.subject.linkedinUrl && (
