@@ -7,7 +7,7 @@ export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;en
 
   const [status,setStatus]=useState("Building a 3D portrait…");
   const [zoom,setZoom]=useState(0);
-  const yaw=useRef(0),depth=useRef(0),pointers=useRef(new Map<number,[number,number]>());
+  const pitch=useRef(0),yaw=useRef(0),depth=useRef(0),pointers=useRef(new Map<number,[number,number]>());
   const frame=useRef(0);
   useEffect(()=>{
     const abort=new AbortController();
@@ -29,7 +29,7 @@ export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;en
   function change(n:number){
     const value=Math.max(0,Math.min(1,n));
     depth.current=value;setZoom(value);
-    world.adjustFace(yaw.current,value);
+    world.adjustFace(yaw.current,value,pitch.current);
     if(value>=1)enter();
   }
   function dive(){
@@ -53,15 +53,15 @@ export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;en
       if(!prev||status)return;
       const old=span();pointers.current.set(e.pointerId,[e.clientX,e.clientY]);
       if(old)change(depth.current+(span()-old)/310);
-      else {yaw.current=Math.max(-1.32,Math.min(1.32,yaw.current+(e.clientX-prev[0])*.009));change(depth.current)}
+      else {pitch.current=Math.max(-1,Math.min(1,pitch.current-(e.clientY-prev[1])*.009));yaw.current=Math.max(-1.32,Math.min(1.32,yaw.current+(e.clientX-prev[0])*.009));change(depth.current)}
     }} onLostPointerCapture={e=>{pointers.current.delete(e.pointerId)}} onWheel={e=>{
       if(!status){cancelAnimationFrame(frame.current);change(depth.current-e.deltaY*.001)}
     }}>
       {status&&<><img src={src} alt="Profile portrait" referrerPolicy="no-referrer"/><strong role="status">{status}</strong></>}
     </div>
     <div className="portrait-deck">
-      <small>Profile photo · Illustrative brain</small>
-      {!status&&<><span>Drag to tilt · Pinch or scroll to enter</span>
+      <small>Animated portrait · Illustrative brain</small>
+      {!status&&<><span>Drag to turn · Pinch to enter</span>
         <input aria-label="Zoom through portrait into brain" type="range" min={0} max={100} value={Math.round(zoom*100)} onChange={e=>{cancelAnimationFrame(frame.current);change(+e.target.value/100)}}/></>}
       <div><button onClick={skip}>World</button> <button onClick={dive}>Enter brain →</button></div>
     </div>

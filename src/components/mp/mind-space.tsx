@@ -209,6 +209,7 @@ function Visit({mp,model,notes}:Props){
     }).catch(()=>{if(!gone)failed(true)});
     return ()=>{gone=true;engine.current?.dispose();engine.current=null};
   },[data]);
+  useEffect(()=>{viewer?.chapter(!!place&&zone<0&&!inside)},[viewer,place,zone,inside]);
   useEffect(()=>{engine.current?.pause(paused)},[paused]);
   // 4D: travel forward one year at a time along the Life Road.
   useEffect(()=>{

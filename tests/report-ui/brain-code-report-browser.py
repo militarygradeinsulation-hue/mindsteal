@@ -182,6 +182,8 @@ with sync_playwright() as p:
     page.route("**/vision_bundle.mjs",lambda r:r.fulfill(content_type="text/javascript",headers={"Access-Control-Allow-Origin":"*"},body="""
       export const FilesetResolver={forVisionTasks:()=>({})};
       const points=Array.from({length:468},(_,i)=>({x:(i%18)/18,y:Math.floor(i/18)/26,z:.1*Math.cos(i%18)}));
+      points[1]={x:.5,y:.52,z:-.12};
+      for(const [index,x,y] of [[33,.225,.43],[133,.35,.43],[159,.29,.4],[145,.29,.46],[362,.65,.43],[263,.775,.43],[386,.71,.4],[374,.71,.46]])points[index]={x,y,z:0};
       const links=[];
       for(let i=0;i<449;i++)if(i%18<17&&Math.floor(i/18)!==10)for(const start of [i,i+1,i+18,i+1,i+19,i+18])links.push({start});
       export const FaceLandmarker={FACE_LANDMARKS_TESSELATION:links,
@@ -206,6 +208,22 @@ with sync_playwright() as p:
       return counts;
     }""")
     assert min(markers)>40,markers
+    surface=page.locator(".mind-room canvas").first
+    before=surface.evaluate("c=>c.toDataURL()")
+    page.wait_for_timeout(650)
+    assert surface.evaluate("c=>c.toDataURL()")!=before
+    page.get_by_role("button",name="Pause motion").click()
+    page.wait_for_timeout(450)
+    still=surface.evaluate("c=>c.toDataURL()")
+    page.wait_for_timeout(400)
+    assert surface.evaluate("c=>c.toDataURL()")==still
+    page.mouse.move(168,300)
+    page.mouse.down()
+    page.mouse.move(285,355,steps=4)
+    page.mouse.up()
+    page.wait_for_timeout(450)
+    assert surface.evaluate("c=>c.toDataURL()")!=still
+    page.get_by_role("button",name="Motion on").click()
     slider.press("ArrowRight")
     expect(slider).to_have_value("1")
     slider.press("End")
@@ -214,6 +232,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(1800)
     assert page.locator(".mind-room header").bounding_box()["height"]<170
     assert page.locator(".mind-stick").bounding_box()["x"]+page.locator(".mind-stick").bounding_box()["width"]<page.locator(".mind-chapter").bounding_box()["x"]
+    expect(surface).to_have_attribute("data-scene-labels","0")
     page.screenshot(path=str(out/"mind-landscape-390.png"))
     page.get_by_role("button",name="Next landmark").click()
     page.get_by_role("button",name="View evidence").click()

@@ -604,7 +604,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     for(let i=placed.length;i<badges.length;i++)badges[i].hidden=true;
   }
   let portrait:ReturnType<typeof portraitScene>|undefined;
-  let faceYaw=0,faceZoom=0;
+  let faceYaw=0,faceZoom=0,facePitch=0,portraitClock=0,lastPortrait=-100,readingLandmark=false;
   function closePortrait(){portrait?.dispose();portrait=undefined;dirty=true}
   function fly(){
     closePortrait();
@@ -731,7 +731,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects([...pickables, ...cards.children], false);
+    const hits = ray.intersectObjects([...pickables, ...cards.children], false).filter(h=>!(h.object instanceof THREE.Sprite)||h.object.material.visible);
     const hit = hits.find(h => h.object.userData?.landmark && !inPassage && h.distance < 10) ?? hits.find(h => h.object.userData?.synapse) ?? hits.find(h => (!inPassage || !h.object.userData.landmark) && h.object.userData && h.object.userData.pick !== undefined);
     if (hit) select(hit.object.userData.pick, hit.object.userData.record);
   };
@@ -759,11 +759,52 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   };
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
+  // Measure the same perspective-scaled quads Three draws in the text pass.
+  // Recompute after camera motion, including pinch, walk and timeline changes.
+  function arrangeText(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const visible:{x:number;y:number;rx:number;ry:number;rank:number;object:THREE.Sprite}[]=[];
+    const point=new THREE.Vector3(),scale=new THREE.Vector3();
+    scene.traverseVisible(o=>{
+      if(!(o instanceof THREE.Sprite)||!o.layers.test(camera.layers))return;
+      const mat=o.material;
+      mat.visible=false;
+      if(readingLandmark||mat.opacity<.38)return;
+      point.setFromMatrixPosition(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      const depth=-point.z;
+      if(depth<=camera.near||depth>=camera.far)return;
+      scale.setFromMatrixScale(o.matrixWorld);
+      const unit=h*.5*camera.projectionMatrix.elements[5]/(mat.sizeAttenuation?depth:1);
+      const rx=scale.x*unit*.5,ry=scale.y*unit*.5;
+      point.applyMatrix4(camera.projectionMatrix);
+      const x=(point.x+1)*w*.5,y=(1-point.y)*h*.5;
+      if(ry<8||ry>42||x-rx<4||x+rx>w-4||y-ry<6||y+ry>h-8)return;
+      const rank=(mat.sizeAttenuation?0:5)+(o===nowLabel?4:0)+(o.userData.gallery!==undefined?2:0)
+        -Math.hypot(point.x,point.y)-depth*.008;
+      visible.push({object:o,x,y,rx,ry,rank});
+    });
+    const kept:typeof visible=[];
+    for(const item of visible.sort((a,b)=>b.rank-a.rank)){
+      if(kept.length>=(w<800?4:9))break;
+      if(kept.some(p=>Math.abs(p.x-item.x)<p.rx+item.rx+12&&Math.abs(p.y-item.y)<p.ry+item.ry+10))continue;
+      item.object.material.visible=true;
+      kept.push(item);
+    }
+    canvas.dataset.sceneLabels=String(kept.length);
+  }
+
   // ---------- loop ----------
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
     const dt = THREE.MathUtils.clamp((t-last)/1000,0,.05); last = t;
-    if(portrait){if(dirty){portrait.draw(renderer,camera.aspect,faceYaw,faceZoom);dirty=false}return}
+    if(portrait){
+      if(!paused)portraitClock+=dt;
+      if(dirty||(!paused&&t-lastPortrait>=30)){
+        portrait.draw(renderer,camera.aspect,faceYaw,faceZoom,portraitClock,facePitch);
+        dirty=false;lastPortrait=t;
+      }
+      return;
+    }
     const live = !paused || goal || keys.size || paths.some(p => clock - p.born < p.grow);
     if (!live && !dirty) return;
     clock += dt;
@@ -821,6 +862,7 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
     // Labels on top, crisp and un-bloomed.
     renderer.autoClear = false;
     camera.layers.set(tunnel?4:TEXT_LAYER);
+    if(!tunnel)arrangeText();
     const bg = scene.background;
     scene.background = null; // a background here would repaint over the bloomed frame
     renderer.clearDepth();
@@ -836,9 +878,10 @@ export function mindWorld(canvas: HTMLCanvasElement, portals: Portal[], seed: nu
   return {
     portrait:(fit:Parameters<typeof portraitScene>[0])=>{
       closePortrait();leavePassage();goal=null;keys.clear();
-      portrait=portraitScene(fit,plan.primary,shellGeo);faceYaw=0;faceZoom=0;dirty=true;
+      portrait=portraitScene(fit,plan.primary,shellGeo);faceYaw=0;faceZoom=0;facePitch=0;portraitClock=0;dirty=true;
     },
-    adjustFace:(yaw:number,zoom:number)=>{faceYaw=yaw;faceZoom=zoom;dirty=true},
+    chapter:(active:boolean)=>{readingLandmark=active;dirty=true},
+    adjustFace:(yaw:number,zoom:number,pitch=0)=>{facePitch=pitch;faceYaw=yaw;faceZoom=zoom;dirty=true},
     closePortrait,
     visit:(index:number)=>{
       const gate=landscape.gates[index];
