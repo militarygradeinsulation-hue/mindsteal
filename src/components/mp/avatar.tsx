@@ -27,7 +27,7 @@ export function PhotoCredit({ source }: { source?: Subject["photoSource"] }) {
   if (!source) return null;
   return (
     <div className="mt-1.5 font-mono text-[10px] text-fg-dim">
-      {source === "uploaded" ? "Photo: uploaded by analyst" : "Photo: public LinkedIn profile"}
+      {source === "uploaded" ? "Photo: uploaded by analyst" : source==="public_bio" ? "Photo: public biography" : "Photo: public LinkedIn profile"}
     </div>
   );
 }

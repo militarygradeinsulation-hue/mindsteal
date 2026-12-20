@@ -1,8 +1,9 @@
+import {isIdentityBoundSource} from "@/lib/mindprint/facts-only";
 import {useEffect} from "react";
 import {useServerFn} from "@tanstack/react-start";
 import {getState,getSyncedVaultOwner,setState,useCloudSyncStatus} from "@/lib/mindprint/store";
 import {isValidLinkedInPhotoUrl,linkedinSlug} from "@/lib/mindprint/photo";
-import {portraitMetadata,portraitPixels} from "@/lib/mindprint/portrait-auto.functions";
+import {bioPortrait,portraitMetadata,portraitPixels} from "@/lib/mindprint/portrait-auto.functions";
 import {processPortrait} from "@/lib/mindprint/portrait";
 import type {Mindprint} from "@/lib/mindprint/types";
 
@@ -17,8 +18,10 @@ export function savedPhoto(m:Mindprint) {
     const url=head.match(/(?:profile (?:picture|photo|image)|avatar|photoUrl|!\[[^\]\n]{0,80}\])[^/\n]{0,25}(https:\/\/media\.licdn\.com\/dms\/image\/[^\s)"'<>]+)/i)?.[1]?.replace(/&amp;/g,"&");
     if(url&&isValidLinkedInPhotoUrl(url))return url;
   }
+  return undefined;
 }
 export function useAutomaticPortrait(focus?:string,library=false){
+  const bio=useServerFn(bioPortrait);
   const {phase}=useCloudSyncStatus(),lookup=useServerFn(portraitMetadata),pixels=useServerFn(portraitPixels);
   useEffect(()=>{
     if(phase!=="saved"||(!focus&&!library))return;
@@ -32,7 +35,11 @@ export function useAutomaticPortrait(focus?:string,library=false){
       for(const mp of getState().mindprints){
         if(mp.demo||(focus&&focus!==mp.id)||mp.subject.photoSource==="uploaded"||mp.subject.photoOptOut)continue;
         const slug=linkedinSlug(mp.subject.linkedinUrl||"");
-        if(!slug)continue;
+        const pages=mp.sources.filter(s=>s.observationType==="observed" && !!s.url && s.url.length<=700 &&
+          !linkedinSlug(s.url)&&isIdentityBoundSource(s,mp)&&/^https:\/\//i.test(s.url))
+          .sort((a,b)=>Number(/bio|member|team|profile|speaker|about/i.test(b.url!))-Number(/bio|member|team|profile|speaker|about/i.test(a.url!)))
+          .slice(0,3).map(s=>s.url!);
+        if(!slug&&!pages.length)continue;
         const old=mp.subject.photoUrl;
         if(old&&!isValidLinkedInPhotoUrl(old))continue;
         const key="mp-portrait-v1:"+owner+":"+mp.id+":"+slug;
@@ -42,19 +49,21 @@ export function useAutomaticPortrait(focus?:string,library=false){
         try{
           const saved=old||savedPhoto(mp);
           let src=saved?await pixels({data:saved}).catch(()=>null):null;
-          if(!src){
-            const url=await lookup({data:mp.subject.linkedinUrl!});
-            if(url&&url!==saved)src=await pixels({data:url});
+          if(!src&&slug){
+            const url=await lookup({data:mp.subject.linkedinUrl!}).catch(()=>null);
+            if(url&&url!==saved)src=await pixels({data:url}).catch(()=>null);
           }
-          if(!src) return;
+          const fromProfile=!!src;
+          if(!src&&pages.length)src=await bio({data:{pages,name:mp.subject.name,company:mp.subject.company||"",profile:mp.subject.linkedinUrl||""}});
+          if(!src)return;
           const blob=await (await fetch(src)).blob();
           const photoUrl=await processPortrait(new File([blob],"profile",{type:blob.type}));
           const current=getState().mindprints.find(m=>m.id===mp.id);
           if(!current||owner!==getSyncedVaultOwner()||current.subject.photoOptOut||
-            current.subject.photoUrl!==old||current.subject.name!==mp.subject.name||
+            current.subject.photoUrl!==old||current.subject.name!==mp.subject.name||current.subject.company!==mp.subject.company||
             linkedinSlug(current.subject.linkedinUrl||"")!==slug)return;
           setState(s=>({...s,mindprints:s.mindprints.map(m=>m===current?
-            {...m,updatedAt:new Date().toISOString(),subject:{...m.subject,photoUrl,photoSource:"linkedin_public" as const}}:m)}));
+            {...m,updatedAt:new Date().toISOString(),subject:{...m.subject,photoUrl,photoSource:fromProfile?"linkedin_public" as const:"public_bio" as const}}:m)}));
         }catch{/* inaccessible public photo: keep the previous thumbnail */}
         finally{
           running=false;
@@ -68,5 +77,5 @@ export function useAutomaticPortrait(focus?:string,library=false){
     }
     timer=setTimeout(tick,focus?350:2800);
     return ()=>{stopped=true;clearTimeout(timer)};
-  },[phase,focus,library,lookup,pixels]);
+  },[phase,focus,library,lookup,pixels,bio]);
 }

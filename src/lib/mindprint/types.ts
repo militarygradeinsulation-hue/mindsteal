@@ -113,7 +113,7 @@ export interface Subject {
   /** Portrait shown on profiles, library cards and report covers. Optional; legacy scans have neither field. */
   photoUrl?: string;
   photoOptOut?: boolean;
-  photoSource?: "linkedin_public" | "uploaded";
+  photoSource?: "linkedin_public" | "public_bio" | "uploaded";
 }
 
 export interface ScanSnapshot {

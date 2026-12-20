@@ -37,14 +37,41 @@ export const portraitMetadata=createServerFn({method:"POST"})
     return photoFromProfileHtml(html,url)?.replace(/&amp;/g,"&")??null;
   });
 
+async function encodedPhoto(url:string){
+    const image=await readPublic(url,true);
+    if(!image||image.bytes.length>=1800000)return null;
+    let raw="";
+    for(let i=0;i<image.bytes.length;i+=8192)raw+=String.fromCharCode(...image.bytes.subarray(i,i+8192));
+    return "data:"+image.type+";base64,"+btoa(raw);
+}
+
+export const bioPortrait=createServerFn({method:"POST"})
+  .inputValidator(d=>z.object({pages:z.array(z.string().max(700)).max(3),name:z.string().max(140),
+    company:z.string().max(120),profile:z.string().max(500)}).parse(d))
+  .handler(async({data})=>{
+    const {getGateUser}=await import("../gate.server");
+    if(!(await getGateUser())||process.env.MINDPRINT_FREE_LANES==="off")return null;
+    const {eligibleDirectPage,fetchPublicHtml}=await import("./aetheris-internal-reader.server");
+    const {namedPortrait}=await import("./portrait-bio");
+    const results=await Promise.all(data.pages.map(async page=>{
+      const safe=eligibleDirectPage(page);
+      if(!safe)return null;
+      const html=await fetchPublicHtml(safe);
+      if(!html)return null;
+      const image=namedPortrait(html,safe,data.name,data.company,data.profile);
+      return image&&eligibleDirectPage(image);
+    }));
+    for(const url of results)if(url){
+      const src=await encodedPhoto(url).catch(()=>null);
+      if(src)return src;
+    }
+    return null;
+  });
+
 export const portraitPixels=createServerFn({method:"POST"})
   .inputValidator(d=>z.string().max(2400).parse(d))
   .handler(async({data})=>{
     const {getGateUser}=await import("../gate.server");
     if(!isValidLinkedInPhotoUrl(data)||!(await getGateUser()))return null;
-    const image=await readPublic(data,true);
-    if(!image||image.bytes.length>=1800000)return null;
-    let raw="";
-    for(let i=0;i<image.bytes.length;i+=8192)raw+=String.fromCharCode(...image.bytes.subarray(i,i+8192));
-    return "data:"+image.type+";base64,"+btoa(raw);
+    return encodedPhoto(data);
   });
