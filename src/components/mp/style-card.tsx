@@ -26,10 +26,10 @@ export function PersonalityColor({mp,compact=false}:{mp:Mindprint;compact?:boole
         {second&&<p>{second.color} · {second.talk[0]}</p>}
         <p className="pt-1 font-semibold text-slate-300">Why this color</p>
         <p>{p.disc.x === 0 ? "A balance of task and people language" : p.disc.x > 0 ? "More language about results and analysis" : "More language about people and relationships"}{p.disc.y === 0 ? "." : p.disc.y > 0 ? ", with more assertive or energetic wording." : ", with more reflective or cautious wording."}</p>
-        {read.examples.map(q=><blockquote key={q.id} className="space-y-1 border-l-2 pl-3 [overflow-wrap:anywhere]" style={{borderColor:color}}>
+        {read.examples.map(q=><figure key={q.id} className="space-y-1 border-l-2 pl-3 [overflow-wrap:anywhere]" style={{borderColor:color}}>
           <p>“{q.text}”</p>
           {q.url?<a className="text-amber underline" href={q.url} target="_blank" rel="noreferrer">{q.host} ↗</a>:<span>{q.host}</span>}
-        </blockquote>)}
+        </figure>)}
       </>:<p>{searching?"Looking for writing and interviews that match this profile.":"The saved sources do not establish a clear pattern in this person’s own words. The color updates automatically as evidence comes in."}</p>}
       {Object.values(DISC_INFO).map(d=><div key={d.color}><b style={{color:d.hex}}>{d.color}</b> · {d.short}</div>)}
     </div>

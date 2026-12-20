@@ -20,9 +20,16 @@ if(new URLSearchParams(window.location.search).has("room")){
     "We could pilot regional expansion with a smaller delivery team before committing."
   ];
   const docs=lines.map((text,i)=>({...sampleProfile.sources[1],id:"reflection-"+i,name:"Taylor Example interview "+(i+1),date:"2022-05-01",url:"https://example.org/reflection/"+i,text}));
-  const person={...sampleProfile,sources:[...sampleProfile.sources,...docs],evidence:[...sampleProfile.evidence,...docs.map((doc,i)=>({
+  const person:typeof sampleProfile & {subject:typeof sampleProfile.subject & {photoUrl?:string}}={...sampleProfile,sources:[...sampleProfile.sources,...docs],evidence:[...sampleProfile.evidence,...docs.map((doc,i)=>({
     ...sampleProfile.evidence[0],id:"reflection-record-"+i,sourceId:doc.id,sourceName:doc.name,rawExcerpt:doc.text,sourceUrl:doc.url,date:doc.date
   }))]};
+  if(new URLSearchParams(location.search).has("portrait")){
+    const tile=document.createElement("canvas");
+    tile.width=tile.height=128;
+    const context=tile.getContext("2d")!;
+    context.fillStyle="#d6ae83";context.fillRect(0,0,128,128);
+    person.subject={...person.subject,photoUrl:tile.toDataURL()};
+  }
   root.render(<MindSpace mp={person} model={buildModel(person)}/>);
 }else if(new URLSearchParams(window.location.search).has("full-report")){
   const routeTree=createRootRoute({component:()=> <main className="mx-auto max-w-[1500px] p-3 sm:p-6"><BrainConnectionPathPanel mp={sampleProfile} model={buildModel(sampleProfile)}/></main>});

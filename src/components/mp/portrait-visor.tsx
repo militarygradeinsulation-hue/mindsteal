@@ -1,12 +1,10 @@
 import {useEffect,useRef,useState} from "react";
-import {useServerFn} from "@tanstack/react-start";
-import {portraitPixels} from "@/lib/mindprint/portrait-auto.functions";
 import {fitPortrait} from "./portrait-mesh";
 import type {mindWorld} from "./mind-world";
 
 type Engine=ReturnType<typeof mindWorld>;
 export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;enter:()=>void;skip:()=>void}){
-  const read=useServerFn(portraitPixels);
+
   const [status,setStatus]=useState("Building a 3D portrait…");
   const [zoom,setZoom]=useState(0);
   const yaw=useRef(-.18),depth=useRef(0),pointers=useRef(new Map<number,[number,number]>());
@@ -15,7 +13,7 @@ export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;en
     const abort=new AbortController();
     async function build(){
       try{
-        const raw=src.startsWith("data:image/")?src:await read({data:src});
+        const raw=src.startsWith("data:image/")?src:await (await import("@/lib/mindprint/portrait-auto.functions")).portraitPixels({data:src});
         if(!raw||abort.signal.aborted)throw Error("offline");
         const fit=await fitPortrait(raw,abort.signal);
         if(abort.signal.aborted)return;
@@ -27,7 +25,7 @@ export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;en
     }
     void build();
     return ()=>{abort.abort();cancelAnimationFrame(frame.current);world.closePortrait()};
-  },[src,world,read]);
+  },[src,world]);
   function change(n:number){
     const value=Math.max(0,Math.min(1,n));
     depth.current=value;setZoom(value);
