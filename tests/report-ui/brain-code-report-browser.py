@@ -183,7 +183,7 @@ with sync_playwright() as p:
       export const FilesetResolver={forVisionTasks:()=>({})};
       const points=Array.from({length:468},(_,i)=>({x:(i%18)/18,y:Math.floor(i/18)/26,z:.1*Math.cos(i%18)}));
       const links=[];
-      for(let i=0;i<449;i++)if(i%18<17)for(const start of [i,i+1,i+18,i+1,i+19,i+18])links.push({start});
+      for(let i=0;i<449;i++)if(i%18<17&&Math.floor(i/18)!==10)for(const start of [i,i+1,i+18,i+1,i+19,i+18])links.push({start});
       export const FaceLandmarker={FACE_LANDMARKS_TESSELATION:links,
         createFromOptions:()=>({detect:()=>({faceLandmarks:[points]}),close(){}})};
     """))
@@ -191,11 +191,28 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Mind Space",exact=True).click()
     slider=page.get_by_role("slider",name="Zoom through portrait into brain")
     expect(slider).to_be_visible(timeout=25000)
+    page.wait_for_timeout(900)
+    page.screenshot(path=str(out/"mind-portrait-390.png"))
+    markers=page.locator(".mind-room canvas").first.evaluate("""canvas=>{
+      const tile=document.createElement("canvas");tile.width=canvas.width;tile.height=canvas.height;
+      const ctx=tile.getContext('2d');ctx.drawImage(canvas,0,0);
+      const p=ctx.getImageData(0,0,tile.width,tile.height).data;
+      const counts=[0,0,0,0];
+      for(let i=0;i<p.length;i+=4){
+        if(p[i]<30&&p[i+1]>220&&p[i+2]<30)counts[0]++;
+        if(p[i]<30&&p[i+1]>220&&p[i+2]>220)counts[(i/4)%tile.width<tile.width/2?1:2]++;
+        if(p[i]>220&&p[i+1]<30&&p[i+2]>220)counts[3]++;
+      }
+      return counts;
+    }""")
+    assert min(markers)>40,markers
     slider.press("ArrowRight")
     expect(slider).to_have_value("1")
     slider.press("End")
     expect(slider).to_have_count(0)
     page.get_by_role("button",name="Walk their world").click()
+    page.wait_for_timeout(1800)
+    page.screenshot(path=str(out/"mind-landscape-390.png"))
     page.get_by_role("button",name="Next landmark").click()
     page.get_by_role("button",name="View evidence").click()
     expect(page.locator(".mind-room aside article")).to_be_visible()

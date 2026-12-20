@@ -265,7 +265,7 @@ function Visit({mp,model,notes}:Props){
     <div className="mind-world">
       <canvas ref={canvas} tabIndex={0} aria-label="Drag to turn. Scroll, touchpad or WASD to walk. Right-drag or two fingers to pan. Select a gallery or the brain."/>
       {face&&viewer&&mp.subject.photoUrl&&<Suspense fallback={null}>
-        <PortraitVisor src={mp.subject.photoUrl} world={viewer} skip={()=>{go(-1);viewer.enter()}} enter={()=>{
+        <PortraitVisor src={mp.subject.photoUrl} world={viewer} skip={()=>{if(stops.length)visit(0);else {go(-1);viewer.enter()}}} enter={()=>{
           setFace(false);pause(false);viewer.pause(false);
           if(matchMedia("(prefers-reduced-motion: reduce)").matches)viewer.enter();else viewer.fly();
           canvas.current?.focus();
@@ -317,7 +317,7 @@ function Visit({mp,model,notes}:Props){
       </div>}
       {inside&&<div className="mind-invite">
         <small>DRAG TO LOOK　 /　 TAP A LIGHT TO EXPLORE</small>
-        <div>{entries.length>0&&<button onClick={()=>inspect(((peek??-1)+1)%entries.length)}>Explore</button>} <button onClick={()=>{const e=engine.current;if(e&&"enter" in e)e.enter()}}>Enter Mind Space →</button></div>
+        <div>{entries.length>0&&<button onClick={()=>inspect(((peek??-1)+1)%entries.length)}>Explore</button>} <button onClick={()=>{const e=engine.current;if(canWalk&&stops.length)visit(0);else if(e&&"enter" in e)e.enter()}}>Enter Mind Space →</button></div>
       </div>}
       {!inside&&zone<0&&place&&sceneCard&&<section className="mind-chapter" style={{borderColor:primary}} aria-live="polite">
         <small style={{color:"#fff"}}>Reconstruction · {place.year??(place.room===6?"In their words":titles[place.room])} · {waypoint+1}/{stops.length}</small>

@@ -7,7 +7,7 @@ export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;en
 
   const [status,setStatus]=useState("Building a 3D portrait…");
   const [zoom,setZoom]=useState(0);
-  const yaw=useRef(-.18),depth=useRef(0),pointers=useRef(new Map<number,[number,number]>());
+  const yaw=useRef(0),depth=useRef(0),pointers=useRef(new Map<number,[number,number]>());
   const frame=useRef(0);
   useEffect(()=>{
     const abort=new AbortController();
@@ -60,8 +60,8 @@ export function PortraitVisor({src,world,enter,skip}:{src:string;world:Engine;en
       {status&&<><img src={src} alt="Profile portrait" referrerPolicy="no-referrer"/><strong role="status">{status}</strong></>}
     </div>
     <div className="portrait-deck">
-      <small>Approximate portrait · Illustrative brain</small>
-      {!status&&<><span>Drag to turn · Pinch or scroll to enter</span>
+      <small>Profile photo · Illustrative brain</small>
+      {!status&&<><span>Drag to tilt · Pinch or scroll to enter</span>
         <input aria-label="Zoom through portrait into brain" type="range" min={0} max={100} value={Math.round(zoom*100)} onChange={e=>{cancelAnimationFrame(frame.current);change(+e.target.value/100)}}/></>}
       <div><button onClick={skip}>World</button> <button onClick={dive}>Enter brain →</button></div>
     </div>
