@@ -1,3 +1,4 @@
+import { useAutomaticResearch } from "@/components/mp/automatic-research";
 import { PersonalityColor } from "@/components/mp/style-card";
 import { MindSpace } from "@/components/mp/mind-space";
 import { LifeTrail } from "@/components/mp/life-trail";
@@ -87,6 +88,7 @@ const update = (id: string, fn: (m: Mindprint) => Mindprint) => setState((s) => 
 
 function Profile() {
   const { id } = Route.useParams();
+  useAutomaticResearch(id);
   const { view } = Route.useSearch();
   const { mp, model } = useMindprint(id);
   const navigate = useNavigate();

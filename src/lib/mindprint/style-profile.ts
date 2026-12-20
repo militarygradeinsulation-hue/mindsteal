@@ -13,8 +13,8 @@
  *
  * This is a communication-style estimate, not a personality assessment.
  */
-import { quoteBank, type BankQuote } from "./omni-coverage";
-import { factsOnlyMindprint, isAttributedSpeech } from "./facts-only";
+import type { BankQuote } from "./omni-coverage";
+import { attributedPassages } from "./style-passages";
 import type { Mindprint } from "./types";
 
 type Lex = RegExp[];
@@ -139,56 +139,41 @@ function scoreVoice(own:BankQuote[],text:string,n:number):StyleProfile {
   };
 }
 
-/** Sentences from the full text of identity-bound sources in their own voice
- * (posts, interviews, About sections), verbatim, plus the saved own-voice quotes. */
-export function ownVoiceSentences(mp: Mindprint, maxWords = 40000): BankQuote[] {
-  const fm = factsOnlyMindprint(mp);
-  const out: BankQuote[] = [], seen = new Set<string>();
-  let n = 0;
-  for (const src of fm.sources) {
-    if (!src.text || !isAttributedSpeech(src, fm)) continue;
-    let host = "";
-    try { host = new URL(src.url ?? "").hostname.replace(/^www\./, ""); } catch { host = src.name || "source"; }
-    for (const raw of src.text.replace(/[#*_>`|]+/g, " ").split(/(?<=[.!?])\s+|\n+/)) {
-      const t = raw.replace(/\s+/g, " ").trim(), w = words(t);
-      if (w < 6 || w > 80 || /https?:|cookie|subscribe|sign in|log in|©/i.test(t)) continue;
-      const key = t.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key); out.push({ id: src.id + ":" + out.length, text: t, sourceId: src.id, host, url: src.url, name: src.name || host, voice: true, signals: [] });
-      if ((n += w) >= maxWords) return out;
-    }
-  }
-  return out;
+export const ownVoiceSentences = attributedPassages;
+
+export function colorFromVoice(quotes: BankQuote[]) {
+  const own = quotes.filter(q => q.voice);
+  const text = own.map(q => q.text).join("\n");
+  const n = words(text);
+  if (n < 8) return null;
+  const markers = (["E","I","T","F","ASSERT","RESERVE"] as const)
+    .reduce((sum,k) => sum + count(text,MARK[k]),0);
+  if (markers < 2) return null;
+  const profile = scoreVoice(own,text,n);
+  const { x,y } = profile.disc;
+  if (Math.max(Math.abs(x),Math.abs(y)) < 12) return null;
+  const task = x >= 0 ? MARK.T : MARK.F;
+  const pace = y >= 0 ? [...MARK.ASSERT,...MARK.E] : [...MARK.RESERVE,...MARK.I];
+  const examples = own.map(q => ({q, hits: count(q.text,task) + count(q.text,pace)}))
+    .filter(e => e.hits > 0).sort((a,b) => b.hits - a.hits).slice(0,3).map(e => e.q);
+  return { profile, examples, tentative: n < 150 || own.length < 3 };
 }
 
-export function colorFromVoice(quotes: BankQuote[]){
-  const own=quotes.filter(q=>q.voice);
-  const text=own.map(q=>q.text).join("\n");
-  const n=words(text);
-  if(n<25)return null;
-  const profile=scoreVoice(own,text,n);
-  const {x,y}=profile.disc;
-  if(Math.max(Math.abs(x),Math.abs(y))<12)return null;
-  return {profile,tentative:n<150||own.length<3};
-}
-
-export function personalityColor(mp:Mindprint){
-  try{
-    const own=ownVoiceSentences(mp),seen=new Set(own.map(q=>q.text.toLowerCase()));
-    for(const quote of quoteBank(mp,400)){
-      const key=quote.text.toLowerCase();
-      if(!quote.voice||seen.has(key))continue;
-      seen.add(key);own.push(quote);
-    }
-    return colorFromVoice(own);
-  }catch{return null}
+// A store update replaces the person object. Do not rescore the entire library
+// on each background response.
+const reads = new WeakMap<Mindprint, ReturnType<typeof colorFromVoice>>();
+export function personalityColor(mp:Mindprint) {
+  if (reads.has(mp)) return reads.get(mp) ?? null;
+  try {
+    const result = colorFromVoice(attributedPassages(mp));
+    reads.set(mp,result);
+    return result;
+  } catch { return null; }
 }
 
 export function styleProfile(mp: Mindprint): StyleProfile | null {
-  try {
-    const own = ownVoiceSentences(mp), seen = new Set(own.map(q => q.text.toLowerCase()));
-    return styleFromQuotes([...own, ...quoteBank(mp, 400).filter(q => q.voice && !seen.has(q.text.toLowerCase()))]);
-  } catch { return null; }
+  const read = personalityColor(mp);
+  return read && !read.tentative ? read.profile : null;
 }
 
 /** Short plain-text brief for the assistants (persona and analyst). */
