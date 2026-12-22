@@ -1,3 +1,4 @@
+import { sendPurchaseToCommand } from "@/lib/command-bridge.server";
 import { MINDPRINT_ORIGIN } from "./app-origin";
 /**
  * Server-only public Mindprint storefront:
@@ -421,6 +422,7 @@ async function fulfill(session: CheckoutSession) {
       delivery_message_id:response.id,delivery_error:null,
     }).eq("id",id).eq("status","delivering");
     if (done.error) throw done.error;
+    if (!(await sendPurchaseToCommand({ orderId: id, email: destination, tier: tierName }))) console.warn("Command was not notified for order", id);
     return "delivered";
   } catch (e) {
     console.error("report email",e);
