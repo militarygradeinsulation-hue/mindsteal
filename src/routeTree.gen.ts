@@ -69,6 +69,7 @@ import { Route as AppMindprintsIdRouteImport } from './routes/_app.mindprints.$i
 import { Route as ApiPublicImportRouteImport } from './routes/api/public/import'
 import { Route as ApiPublicMindprintRouteImport } from './routes/api/public/mindprint'
 import { Route as ApiPublicPackagesRouteImport } from './routes/api/public/packages'
+import { Route as ApiPublicRoomScanRouteImport } from './routes/api/public/room-scan'
 import { Route as ApiPublicTrackRouteImport } from './routes/api/public/track'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -374,6 +375,11 @@ const ApiPublicPackagesRoute = ApiPublicPackagesRouteImport.update({
   path: '/api/public/packages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRoomScanRoute = ApiPublicRoomScanRouteImport.update({
+  id: '/api/public/room-scan',
+  path: '/api/public/room-scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTrackRoute = ApiPublicTrackRouteImport.update({
   id: '/api/public/track',
   path: '/api/public/track',
@@ -454,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/api/public/packages': typeof ApiPublicPackagesRoute
+  '/api/public/room-scan': typeof ApiPublicRoomScanRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/accounts/': typeof AppAccountsIndexRoute
   '/mindprints/': typeof AppMindprintsIndexRoute
@@ -519,6 +526,7 @@ export interface FileRoutesByTo {
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/api/public/packages': typeof ApiPublicPackagesRoute
+  '/api/public/room-scan': typeof ApiPublicRoomScanRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/accounts': typeof AppAccountsIndexRoute
   '/mindprints': typeof AppMindprintsIndexRoute
@@ -586,6 +594,7 @@ export interface FileRoutesById {
   '/api/public/import': typeof ApiPublicImportRoute
   '/api/public/mindprint': typeof ApiPublicMindprintRoute
   '/api/public/packages': typeof ApiPublicPackagesRoute
+  '/api/public/room-scan': typeof ApiPublicRoomScanRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/_app/accounts/': typeof AppAccountsIndexRoute
   '/_app/mindprints/': typeof AppMindprintsIndexRoute
@@ -653,6 +662,7 @@ export interface FileRouteTypes {
     | '/api/public/import'
     | '/api/public/mindprint'
     | '/api/public/packages'
+    | '/api/public/room-scan'
     | '/api/public/track'
     | '/accounts/'
     | '/mindprints/'
@@ -718,6 +728,7 @@ export interface FileRouteTypes {
     | '/api/public/import'
     | '/api/public/mindprint'
     | '/api/public/packages'
+    | '/api/public/room-scan'
     | '/api/public/track'
     | '/accounts'
     | '/mindprints'
@@ -784,6 +795,7 @@ export interface FileRouteTypes {
     | '/api/public/import'
     | '/api/public/mindprint'
     | '/api/public/packages'
+    | '/api/public/room-scan'
     | '/api/public/track'
     | '/_app/accounts/'
     | '/_app/mindprints/'
@@ -827,6 +839,7 @@ export interface RootRouteChildren {
   ApiPublicImportRoute: typeof ApiPublicImportRoute
   ApiPublicMindprintRoute: typeof ApiPublicMindprintRoute
   ApiPublicPackagesRoute: typeof ApiPublicPackagesRoute
+  ApiPublicRoomScanRoute: typeof ApiPublicRoomScanRoute
   ApiPublicTrackRoute: typeof ApiPublicTrackRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -1255,6 +1268,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPackagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/room-scan': {
+      id: '/api/public/room-scan'
+      path: '/api/public/room-scan'
+      fullPath: '/api/public/room-scan'
+      preLoaderRoute: typeof ApiPublicRoomScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/track': {
       id: '/api/public/track'
       path: '/api/public/track'
@@ -1382,6 +1402,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicImportRoute: ApiPublicImportRoute,
   ApiPublicMindprintRoute: ApiPublicMindprintRoute,
   ApiPublicPackagesRoute: ApiPublicPackagesRoute,
+  ApiPublicRoomScanRoute: ApiPublicRoomScanRoute,
   ApiPublicTrackRoute: ApiPublicTrackRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
