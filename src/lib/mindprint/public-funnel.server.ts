@@ -219,7 +219,7 @@ export async function publicScan(request: Request): Promise<Response> {
     const report = createPublicReport(id, url || "", result, now);
     // Supabase JSON columns accept serialized objects; nested typed research
     // interfaces are converted to their actual JSON representation first.
-    const previewJson: Json = JSON.parse(JSON.stringify(report.preview));
+    const previewJson: NonNullable<Json> = JSON.parse(JSON.stringify(report.preview));
     const intelligence = expandPublicMindprint(url || "", result, now);
     if (leadId) {
       const leadUpdate = await supabaseAdmin.from("mindprint_public_leads").update({
