@@ -17,7 +17,7 @@ export type Database = {
       forensic_scans: {
         Row: {
           brand_kit: Json | null
-          brand_kit_status: Json
+          brand_kit_status: NonNullable<Json>
           company_name: string | null
           completed_at: string | null
           created_at: string
@@ -33,21 +33,22 @@ export type Database = {
           lead_phone: string | null
           portal_source: string | null
           private_intake: boolean
-          raw_findings: Json
+          raw_findings: NonNullable<Json>
           rep_code: string | null
           report: Json | null
           report_source: string
           requested_by: string | null
           requester_kind: string
           source_notified_at: string | null
-          stage_status: Json
+          stage_status: NonNullable<Json>
           status: string
           target_url: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           brand_kit?: Json | null
-          brand_kit_status?: Json
+          brand_kit_status?: NonNullable<Json>
           company_name?: string | null
           completed_at?: string | null
           created_at?: string
@@ -63,21 +64,21 @@ export type Database = {
           lead_phone?: string | null
           portal_source?: string | null
           private_intake?: boolean
-          raw_findings?: Json
+          raw_findings?: NonNullable<Json>
           rep_code?: string | null
           report?: Json | null
           report_source?: string
           requested_by?: string | null
           requester_kind?: string
           source_notified_at?: string | null
-          stage_status?: Json
+          stage_status?: NonNullable<Json>
           status?: string
           target_url: string
           updated_at?: string
         }
         Update: {
           brand_kit?: Json | null
-          brand_kit_status?: Json
+          brand_kit_status?: NonNullable<Json>
           company_name?: string | null
           completed_at?: string | null
           created_at?: string
@@ -93,14 +94,14 @@ export type Database = {
           lead_phone?: string | null
           portal_source?: string | null
           private_intake?: boolean
-          raw_findings?: Json
+          raw_findings?: NonNullable<Json>
           rep_code?: string | null
           report?: Json | null
           report_source?: string
           requested_by?: string | null
           requester_kind?: string
           source_notified_at?: string | null
-          stage_status?: Json
+          stage_status?: NonNullable<Json>
           status?: string
           target_url?: string
           updated_at?: string
@@ -113,6 +114,7 @@ export type Database = {
           linked_at: string
           vault_id: string
         }
+        ComputedFields: never
         Insert: {
           auth_user_id: string
           linked_at?: string
@@ -140,6 +142,7 @@ export type Database = {
           test_sent_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body_text: string
           created_at?: string
@@ -173,15 +176,16 @@ export type Database = {
       mindprint_conversations: {
         Row: {
           id: string
-          messages: Json
+          messages: NonNullable<Json>
           mindprint_id: string
           owner_id: string
           subject_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
-          messages?: Json
+          messages?: NonNullable<Json>
           mindprint_id: string
           owner_id: string
           subject_name: string
@@ -189,7 +193,7 @@ export type Database = {
         }
         Update: {
           id?: string
-          messages?: Json
+          messages?: NonNullable<Json>
           mindprint_id?: string
           owner_id?: string
           subject_name?: string
@@ -213,6 +217,7 @@ export type Database = {
           source_record_id: string | null
           vault_id: string
         }
+        ComputedFields: never
         Insert: {
           company_name?: string | null
           email?: string | null
@@ -271,6 +276,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           created_at?: string
@@ -319,12 +325,13 @@ export type Database = {
           id: string
           linkedin_url: string
           paid_at: string | null
-          preview: Json
+          preview: NonNullable<Json>
           report_html: string
           status: string
           stripe_payment_id: string | null
           stripe_session_id: string | null
         }
+        ComputedFields: never
         Insert: {
           access_token_hash?: string | null
           created_at?: string
@@ -336,7 +343,7 @@ export type Database = {
           id?: string
           linkedin_url: string
           paid_at?: string | null
-          preview?: Json
+          preview?: NonNullable<Json>
           report_html?: string
           status?: string
           stripe_payment_id?: string | null
@@ -353,7 +360,7 @@ export type Database = {
           id?: string
           linkedin_url?: string
           paid_at?: string | null
-          preview?: Json
+          preview?: NonNullable<Json>
           report_html?: string
           status?: string
           stripe_payment_id?: string | null
@@ -368,6 +375,7 @@ export type Database = {
           id: string
           url_hash: string
         }
+        ComputedFields: never
         Insert: {
           client_hash: string
           created_at?: string
@@ -392,10 +400,11 @@ export type Database = {
           first_seen_at: string
           kind: string
           owner_id: string
-          payload: Json
+          payload: NonNullable<Json>
           provider: string
           source_url: string | null
         }
+        ComputedFields: never
         Insert: {
           cache_key: string
           changed_at?: string
@@ -405,7 +414,7 @@ export type Database = {
           first_seen_at?: string
           kind: string
           owner_id: string
-          payload: Json
+          payload: NonNullable<Json>
           provider?: string
           source_url?: string | null
         }
@@ -418,26 +427,70 @@ export type Database = {
           first_seen_at?: string
           kind?: string
           owner_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           provider?: string
           source_url?: string | null
+        }
+        Relationships: []
+      }
+      mindprint_site_events: {
+        Row: {
+          campaign: string
+          country: string
+          created_at: string
+          device: string
+          event: string
+          id: number
+          label: string
+          path: string
+          referrer_host: string
+          session: string
+          visitor: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign?: string
+          country?: string
+          created_at?: string
+          device?: string
+          event: string
+          id?: number
+          label?: string
+          path?: string
+          referrer_host?: string
+          session: string
+          visitor: string
+        }
+        Update: {
+          campaign?: string
+          country?: string
+          created_at?: string
+          device?: string
+          event?: string
+          id?: number
+          label?: string
+          path?: string
+          referrer_host?: string
+          session?: string
+          visitor?: string
         }
         Relationships: []
       }
       mindprint_vault: {
         Row: {
           id: string
-          state: Json
+          state: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id: string
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           id?: string
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -447,7 +500,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      mindprint_apply_vault_delta: {
+        Args: { p_delta: Json; p_id: string; p_max: number }
+        Returns: Json
+      }
+      mindprint_vault_text: {
+        Args: { p_id: string }
+        Returns: {
+          state: string
+          updated_at: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
