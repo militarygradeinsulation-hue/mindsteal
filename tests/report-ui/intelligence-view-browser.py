@@ -10,7 +10,12 @@ with sync_playwright() as p:
     errors=[]
     page.on("pageerror",lambda error:errors.append(str(error)))
     page.goto("http://127.0.0.1:4174/intelligence-view.html",wait_until="networkidle")
-    page.get_by_role("button",name="Show research flow",exact=True).click()
+    try:
+        page.get_by_role("button",name="Show research flow",exact=True).click()
+    except Exception:
+        print("Intelligence fixture browser errors:",errors,flush=True)
+        page.screenshot(path=str(out/"intelligence-fixture-load-error.png"))
+        raise
     flow=page.get_by_role("region",name="Mindprint research sequence")
     expect(flow).to_contain_text("Taylor Example")
     expect(flow).to_contain_text("Traceable passages")
@@ -164,6 +169,18 @@ with sync_playwright() as p:
     expect(inspector.locator("h3")).to_have_text("Career interview")
     inspector.get_by_role("button",name="Highlight capture in Research Flow",exact=True).click()
     expect(research.locator(".mp-rf-source-list button").filter(has_text="Career interview")).to_have_attribute("aria-pressed","true")
+    # COG is a read-only, source-derived dashboard when no owner vault is synchronized.
+    unified.get_by_role("button",name="COG Maintenance",exact=True).click()
+    cog=unified.get_by_role("region",name="COG live maintenance dashboard")
+    expect(cog).to_be_visible()
+    expect(cog).to_contain_text("Taylor Example")
+    expect(cog).to_contain_text("QUOTE TRACEABILITY")
+    expect(cog.get_by_role("button",name="Run now",exact=True)).to_be_disabled()
+    cog.get_by_role("button",name="all",exact=True).click()
+    expect(cog.get_by_role("button",name="all",exact=True)).to_have_attribute("aria-pressed","true")
+    page.screenshot(path=str(out/"cog-maintenance-console.png"))
+    unified.get_by_role("button",name="Research flow",exact=True).click()
+    expect(research).to_be_visible()
     page.screenshot(path=str(out/"research-intelligence-shared-inspector.png"))
     unified.get_by_role("button",name="Patterns",exact=True).click()
     patterns=unified.get_by_role("region",name="Evidence patterns and self-reflection")
