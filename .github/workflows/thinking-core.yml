@@ -1,0 +1,24 @@
+name: Aetheris Thinking Core regression
+on:
+  pull_request:
+    paths:
+      - '**/thinking-core*'
+      - '**/thinkingCore*'
+      - '.github/workflows/thinking-core.yml'
+  push:
+    branches: [main]
+    paths:
+      - '**/thinking-core*'
+      - '**/thinkingCore*'
+      - '.github/workflows/thinking-core.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx vitest run src/lib/aetheris/thinking-core.test.ts
+      - run: cmp src/lib/aetheris/thinking-core.ts supabase/functions/_shared/thinking-core.ts

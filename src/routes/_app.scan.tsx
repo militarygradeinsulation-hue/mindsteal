@@ -1,3 +1,4 @@
+import { reviewDiscoveryEvidence } from "@/lib/aetheris/thinking-core";
 import { PublicRecords } from "@/components/mp/public-records";
 import { linkScanToMember } from "@/lib/mindprint/company-intake";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -655,6 +656,7 @@ function Scan() {
                   </summary>
                   <div className="mt-3 space-y-2 leading-5">
                     {filled.error && !filled.ok && <p role="alert" className="text-amber">{filled.error}</p>}
+                    <p className="border-l-2 border-amber/50 pl-2">Thinking Core: {reviewDiscoveryEvidence(filled.sources ?? []).nextAction}</p>
                     {researchProviderNotices(filled, { includeProvider: true }).map(notice =>
                       <p key={notice} className="border-l-2 border-amber/50 pl-2">{notice}</p>)}
                     {filled.researchStats && <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">

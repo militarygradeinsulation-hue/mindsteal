@@ -65,6 +65,7 @@ export function ReasoningReviewPanel({review,topic,selectedRows,excluded,researc
     </details>
     <div className="rounded border border-line p-3">
       <h5 className="text-sm font-medium">Next recommended action</h5>
+      {review.thinkingCore && <p className="mt-1 text-xs text-fg-muted">Thinking Core · {review.thinkingCore.phase === "discover" ? "Evidence needed" : "Validate the context"} — {review.thinkingCore.phase === "discover" ? "Obtain attributable professional sources before drawing conclusions." : "Test alternative explanations and avoid assigning personal responsibility from company data."}</p>}
       {recommendation ? <>
         <p className="mt-1 text-xs leading-5 text-fg-muted">{recommendation.reason}</p>
         <button type="button" disabled={recommendation.action==="research"&&researching} className={btnPrimary+" mt-2 justify-center"} onClick={()=>onAction(recommendation.action)}>{ACTION_LABELS[recommendation.action]}<ArrowRight className="size-4"/></button>
