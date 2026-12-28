@@ -5,7 +5,8 @@ import { Send, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { readGateToken } from "@/lib/gate-client";
-import { getState } from "@/lib/mindprint/store";
+import { getState, setState, uid } from "@/lib/mindprint/store";
+import { appendPersonMemory, latestRecallQuestion, profileChatRecall } from "@/lib/mindprint/memory-recall";
 import { chatWorkingWindow } from "@/lib/mindprint/chat-storage";
 import { buildPersonaBrief } from "@/lib/mindprint/persona-chat";
 import { factsOnlyMindprint, isAttributedSpeech } from "@/lib/mindprint/facts-only";
@@ -143,7 +144,11 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
       try { const { data } = await supabase.auth.getSession(); if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`; } catch { /* gate-only users */ }
       return headers;
     },
-    prepareSendMessagesRequest: ({ body, messages }) => ({ body: { ...body, messages: chatWorkingWindow(messages) } }),
+    prepareSendMessagesRequest: ({ body, messages }) => {
+      const state = getState();
+      const latest = state.mindprints.find(p => p.id === profileRef.current.id) ?? profileRef.current;
+      return { body: { ...body, ...profileChatRecall(latest, state.memories ?? [], latestRecallQuestion(messages)), messages: chatWorkingWindow(messages) } };
+    },
     body: () => {
       const latest = getState().mindprints.find(p => p.id === profileRef.current.id) ?? profileRef.current;
       const verified = factsOnlyMindprint(withRecoveredEvidence(latest));
@@ -159,7 +164,11 @@ export function OmniDashboard({ mp, live, register, onOutcome, onRebuild, rebuil
   })).current;
   const { messages, sendMessage, status: chatStatus, stop } = useChat({
     id: "omni-" + mp.id, transport,
-    onFinish: ({ message }) => { if (message.role === "assistant") { const t = textOf(message), L = liveRef.current; run(routeAnswer(t, { lab: L.lab, tide: L.tide, arc: L.arc, print: L.print }), t); } },
+    onFinish: ({ message, messages: all }) => { if (message.role === "assistant") { const t = textOf(message), L = liveRef.current; run(routeAnswer(t, { lab: L.lab, tide: L.tide, arc: L.arc, print: L.print }), t);
+      const profile = profileRef.current;
+      const ask = latestRecallQuestion(all);
+      if (!profile.demo && ask && t) setState(st => ({ ...st, memories: appendPersonMemory(st.memories ?? [], { id: uid("mem"), mindprintId: profile.id, at: new Date().toISOString(), ask: ask.slice(0, 300), learned: t.replace(/\s+/g, " ").slice(0, 500) }) }));
+    } },
     onError: err => toast.error(err.message || "The assistant could not answer."),
   });
   const busy = chatStatus === "submitted" || chatStatus === "streaming";
