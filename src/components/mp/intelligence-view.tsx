@@ -12,7 +12,7 @@ import { SpatialIntelligenceCanvas, type SpatialMemory } from "./spatial-intelli
 import { traceSourcePath } from "@/lib/mindprint/spatial-investigation";
 import { ResearchFlowPanel } from "./research-flow-panel";
 import { savedResearchFlow, type FlowSource } from "@/lib/mindprint/research-flow";
-import { sourceForFlow, sourceRecordCount, intelligenceBrain, captureDocument } from "@/lib/mindprint/research-intelligence";
+import { sourceForFlow, sourceRecordCount, retainIntelligenceBrain, type IntelligenceBrainSnapshot, captureDocument } from "@/lib/mindprint/research-intelligence";
 import { EvidenceBrain,INITIAL_BRAIN_POSE } from "./evidence-brain";
 import { PatternReflectionPanel } from "./pattern-reflection-panel";
 import type { TrailNote } from "@/lib/mindprint/trail-notes";
@@ -135,12 +135,17 @@ function Workbench({mp,linkedReports,onAction,onClose,onTrail,notes,onSelfConver
   const revealPanel=(panel:"layers"|"details")=>{setFocusWorkspace(false);setPanelRequest(p=>({panel,serial:(p?.serial??0)+1}));};
   useEffect(()=>{if(!panelRequest||focusWorkspace)return;const el=panelRequest.panel==="details"?inspectorRef.current:layersRef.current;el?.scrollTo({top:0});el?.scrollIntoView({block:"nearest",behavior:"instant"});},[panelRequest,focusWorkspace]);
   const [command,setCommand]=useState(""),[status,setStatus]=useState("Select a layer to explore its records."),[playing,setPlaying]=useState(false);
-  const visible=useMemo(()=>filterScene(scene,filter),[scene,filter]);
+  // Layer focus only changes the inspector; it is not a visibility filter.
+  const visibilityLayers=filter.layers,visibilityThrough=filter.through,visibilityUndated=filter.includeUndated,visibilityQuery=filter.query;
+  const visible=useMemo(()=>filterScene(scene,{layers:visibilityLayers,through:visibilityThrough,includeUndated:visibilityUndated,query:visibilityQuery,focus:null}),[scene,visibilityLayers,visibilityThrough,visibilityUndated,visibilityQuery]);
   const focused=useMemo(()=>filter.focus?layerRecords(visible,filter.focus):[],[filter.focus,visible]);
   const pageCount=Math.max(1,Math.ceil(focused.length/SCENE_PAGE_SIZE)),safePage=Math.min(page,pageCount-1);
   const currentRecords=focused.slice(safePage*SCENE_PAGE_SIZE,(safePage+1)*SCENE_PAGE_SIZE);
   const selected=filter.focus?focused.find(r=>r.id===selectedId):undefined;
-  const brain=useMemo(()=>viewMode==="brain"||viewMode==="research"?intelligenceBrain(visible,selected?.id??null):null,[visible,selected?.id,viewMode]);
+  const priorBrain=useRef<IntelligenceBrainSnapshot|null>(null);
+  const brainSnapshot=useMemo(()=>viewMode==="brain"||viewMode==="research"?retainIntelligenceBrain(visible,selected?.id??null,priorBrain.current):null,[visible,selected?.id,viewMode]);
+  useLayoutEffect(()=>{priorBrain.current=brainSnapshot},[brainSnapshot]);
+  const brain=brainSnapshot?.graph??null;
   const related=selected?relatedSceneRecords(scene,selected):[];
   const capture=useMemo(()=>captureDocument(mp,selected?.sourceKey),[mp,selected?.sourceKey]);
   const patternRecords=useMemo(()=>{const allowed=new Set(mp.sources.filter(s=>!!captureDocument(mp,"saved:"+s.id)).map(s=>"saved:"+s.id));return scene.records.filter(r=>!!r.sourceKey&&allowed.has(r.sourceKey));},[mp,scene]);
