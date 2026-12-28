@@ -29,3 +29,33 @@
 .mp-cf-panel p{font-size:10px;color:#868a9a;overflow-wrap:anywhere;margin:5px 0}
 .mp-cf-foot{padding:7px 12px;border-top:1px solid #252733;color:#9399a8;font-size:10px;line-height:1.5}
 @media(max-width:700px){.mp-cf-stage{height:clamp(430px,60vh,640px)}.mp-cf-deck{grid-template-columns:1fr 1fr}.mp-cf-panel:nth-child(2){border-right:0}.mp-cf-panel:nth-child(-n+2){border-bottom:1px solid #252733}}
+
+/* Focused evidence navigation and electrically animated field. */
+.mp-cf-controls{flex-wrap:wrap;gap:5px}
+.mp-cf-intensity{display:flex;gap:7px;align-items:center;color:#a5b1c0;font-size:10px}
+.mp-cf-intensity input{width:88px;accent-color:#a2d9e2}
+.mp-cf-focus-card{position:absolute;right:12px;top:10px;width:min(220px,37%);padding:9px 10px;background:#080c16e8;border-left:2px solid #91e3e7;display:flex;flex-direction:column;gap:4px;pointer-events:none;overflow-wrap:anywhere}
+.mp-cf-focus-card small{font-size:9px;color:#90d6e0;letter-spacing:.07em}
+.mp-cf-focus-card strong{color:#e9e9f2;font-size:12px;font-weight:600}
+.mp-cf-focus-card span{color:#a0a7b6;font-size:10px}
+.mp-cf-deck{grid-template-columns:1fr .8fr .85fr 1.5fr}
+.mp-cf-panel .mp-cf-theme,.mp-eb .mp-cf-panel .mp-cf-theme{display:block;text-align:left;width:100%;border:1px solid transparent;background:transparent;color:#d6d7e4;margin:0 0 2px;padding:4px 3px;cursor:pointer;min-height:30px}
+.mp-cf-panel .mp-cf-theme:hover,.mp-cf-panel .mp-cf-theme[aria-pressed=true]{border-color:#557e9c;background:#14202c}
+.mp-cf-theme .mp-cf-meter{display:block;margin:1px 0 2px}
+.mp-cf-theme .mp-cf-line{margin:0 0 3px}
+.mp-cf-theme .mp-cf-line span:first-child{white-space:normal;overflow-wrap:anywhere}
+.mp-cf-record-title{font-size:12px;color:#f1deed;overflow-wrap:anywhere}
+.mp-cf-inspector-actions{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.mp-cf-inspector-actions button,.mp-cf-record-list button{border:1px solid #32394a;background:#121620;color:#cde4ee;cursor:pointer;padding:7px 8px;text-align:left;font:inherit}
+.mp-cf-inspector-actions button:hover,.mp-cf-record-list button:hover{background:#1b2a38;border-color:#95ccd2}
+.mp-cf-match{display:grid;gap:3px;margin:5px 0;padding:7px 8px;border-left:2px solid #596b85;background:#0f1119}
+.mp-cf-match span{color:#cecad8;overflow-wrap:anywhere}
+.mp-cf-match small{color:#9aa1af}
+.mp-cf-matches h5,.mp-cf-record-list h5{font-size:10px;color:#a1afb8;letter-spacing:.035em;margin:8px 0 4px}
+.mp-cf-record-list{max-height:245px;overflow:auto;overscroll-behavior:contain;display:grid;gap:4px;margin-top:5px}
+.mp-cf-record-list button{min-height:40px;display:flex;flex-direction:column;align-items:flex-start;white-space:normal;overflow-wrap:anywhere;gap:3px}
+.mp-cf-record-list button small{color:#a1a8b8;font-size:10px}
+.mp-cf-search{display:flex;flex-direction:column;gap:3px;font-size:10px;color:#a1a8b8}
+.mp-cf-search input{min-width:0;width:100%;box-sizing:border-box;background:#0c1119;border:1px solid #3d465a;color:#e6e6e9;padding:6px;font:inherit}
+@media(max-width:900px){.mp-cf-deck{grid-template-columns:1fr 1fr}.mp-cf-panel:nth-child(2){border-right:0}.mp-cf-panel:nth-child(-n+2){border-bottom:1px solid #252733}}
+@media(max-width:600px){.mp-cf-stage{height:clamp(440px,65vh,660px)}.mp-cf-focus-card{width:37%;font-size:9px}.mp-cf-coordinates{font-size:9px;max-width:58%}.mp-cf-key{font-size:9px}.mp-cf-inspector{grid-column:1/-1;border-top:1px solid #252733}.mp-cf-controls button,.mp-eb .mp-cf-controls button{min-height:36px}.mp-cf-panel .mp-cf-theme,.mp-eb .mp-cf-panel .mp-cf-theme{min-height:40px}}
