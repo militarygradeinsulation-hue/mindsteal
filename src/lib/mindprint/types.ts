@@ -1,6 +1,7 @@
 import type { LinkedInConversationDraft } from "./linkedin-conversation";
 import type { CouncilMemory } from "./council-memory";
 import type { ResumeStudioState } from "./resume-studio";
+import type { CogAuditRecord } from "./cog-maintenance";
 import type { ProfessionalDecisionCase } from "./decision-evidence-lab";
 // MINDPRINT data model. Mirrors the planned database tables so the local
 // demo store can be swapped for a real backend without changing the UI.
@@ -212,7 +213,7 @@ export interface PredictionOutcome {
 
 export interface Note { id: string; mindprintId: string; author: string; text: string; createdAt: string; private: boolean; }
 export interface Comment { id: string; mindprintId: string; author: string; text: string; createdAt: string; }
-export interface AuditEvent { id: string; at: string; actor: string; action: string; target?: string; }
+export interface AuditEvent { id: string; at: string; actor: string; action: string; target?: string; /** Owner-vault COG run or review metadata. */ cog?: CogAuditRecord; }
 export interface QueueItem { id: string; input: string; status: "awaiting_content" | "queued" | "complete"; createdAt: string; mindprintId?: string; }
 export interface Lens { id: string; name: string; description: string; weights: Record<string, number>; }
 export interface Playbook { id: string; name: string; goal: Goal; body: string; }
