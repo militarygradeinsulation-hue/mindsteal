@@ -1,0 +1,50 @@
+name: Aetheris Thinking Core regression
+on:
+  pull_request:
+    paths:
+      - '**/thinking-core*'
+      - '**/thinkingCore*'
+      - '.github/workflows/thinking-core.yml'
+  push:
+    branches: [main]
+    paths:
+      - '**/thinking-core*'
+      - '**/thinkingCore*'
+      - '.github/workflows/thinking-core.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx vitest run src/lib/aetheris/thinking-core.test.ts
+      - run: cmp src/lib/aetheris/thinking-core.ts supabase/functions/_shared/thinking-core.ts
+      - run: bunx vitest run src/lib/mindprint/professional-source-search.test.ts src/lib/mindprint/autofill-linkedin.test.ts
+      - run: bun run build
+  deploy:
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_PROJECT_ID: qspgzewbluabezsgllzs
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Require authorized deployment credential
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Thinking Core backend not deployed: configure SUPABASE_ACCESS_TOKEN for the linked project."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3.0.1
+        with:
+          version: 2.108.0
+      - name: Deploy existing analysis functions and check without a scan
+        run: |
+          supabase functions deploy forensic-scan-all --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+          status="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/functions/v1/forensic-scan-all")"
+          test "$status" = 403

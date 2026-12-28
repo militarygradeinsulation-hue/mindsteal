@@ -1,3 +1,4 @@
+import { withThinkingCoreMessages } from "./thinking-core.ts";
 // Shared AI router: Lovable AI Gateway only.
 // The former Abacus RouteLLM and direct OpenAI stages were removed: their keys
 // are not configured for this project, so those adapters were dead code.
@@ -46,7 +47,7 @@ function buildBody(model: string, opts: RoutedChatOptions) {
   const newGen = isOpenAiNewGen(model);
   return {
     model,
-    messages: opts.messages,
+    messages: withThinkingCoreMessages(opts.messages, "golden"),
     ...(model === "openai/gpt-6-luna" ? { reasoning_effort: "none" } : {}),
     ...(opts.temperature !== undefined && !newGen ? { temperature: opts.temperature } : {}),
     ...(opts.max_tokens !== undefined

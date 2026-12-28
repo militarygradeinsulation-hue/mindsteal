@@ -1,3 +1,4 @@
+import { reviewAdvisoryDecision } from "../aetheris/thinking-core";
 import { compareRecordedValues, recommendNextAction, type RecordedValue, type ReviewGap, type ActionRule } from "../aetheris/reasoning-engine";
 import { type ContextFinding } from "./adaptive-context";
 import { WORKSPACE_INTENTS, ACTION_LABELS, intentPassages, objectiveTopicTerms, topicMatches, type WorkspaceIntent, type WorkspaceAction, type workspaceContext } from "./intent-workspace";
@@ -55,9 +56,10 @@ export function buildReasoningReview(context: ReasoningContext, intent: Workspac
     available:action!=="mindmap" || context.findings.length>0,
     reason:action==="research"?"Requires explicit confirmation; provider usage may apply.":action==="chat"?"Review the suggested question before sending.":"Open the existing tool; review the result.",
   }));
+  const thinkingCore = reviewAdvisoryDecision({ evidenceCount: relevant.length });
   const recommendation = recommendNextAction(actions,gaps,rules);
   const questions = [...new Set([...gaps.filter(g=>g.importance!=="optional").map(g=>g.question),...definition.questions])].slice(0,6);
-  return {gaps,comparisons,recommendation,questions,terms,matchedCount:matched.length,selectedCount:selected.rows.length};
+  return {gaps,comparisons,recommendation,questions,thinkingCore,terms,matchedCount:matched.length,selectedCount:selected.rows.length};
 }
 export type ReasoningReview = ReturnType<typeof buildReasoningReview>;
 export const comparisonNote = "Different recorded accounts are not confirmed contradictions. Check the source, timing, scope and whether both statements can be true.";

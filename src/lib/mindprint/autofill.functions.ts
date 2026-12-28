@@ -1,3 +1,4 @@
+import { reviewDiscoveryEvidence, withThinkingCoreSystem } from "../aetheris/thinking-core";
 import { isSubstantivePassage } from "./facts-only";
 import { scoreInference } from "./learning";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
@@ -54,6 +55,8 @@ export type AutofillResult = {
   photoUrl: string | null;
   /** The employer and source-linked competitors are researched separately from the person. */
   competitiveLandscape?: CompetitiveLandscape;
+  /** Candidate/evidence review only; does not establish independent corroboration. */
+  thinkingCore?: ReturnType<typeof reviewDiscoveryEvidence>;
 };
 
 const empty = (error: string, searched = 0): AutofillResult => ({ ok: false, error, name: "", role: "", company: "", headline: "", about: "", posts: [], sources: [], searched, dossier: null, photoUrl: null });
@@ -155,7 +158,7 @@ HARD RULES: Every quote/evidence text must be copied VERBATIM from the numbered 
     body: JSON.stringify({
       model: MINDPRINT_TEXT_AI_MODEL, stream: true, store: false,
       reasoning: { effort: "low", summary: "auto" }, include: ["reasoning.encrypted_content"],
-      instructions, input: corpus,
+      instructions: withThinkingCoreSystem(withThinkingCoreSystem(instructions, "discovery"), "mindprint"), input: corpus,
       text: { format: { type: "json_schema", name: "dossier", strict: true, schema: SCHEMA } },
     }),
   });
@@ -797,7 +800,8 @@ export async function runPublicSourceEnrichment(
   // Use the same bounded public-search provider as the professional scan.
   // Do not turn company-market results into evidence about the individual.
   const state = providerState ?? createPublicResearchProviderState();
-  const result = await runFirecrawlEnrichment(inputUrl, hint, state, options);
+  const rawResult = await runFirecrawlEnrichment(inputUrl, hint, state, options);
+  const result = { ...rawResult, thinkingCore: reviewDiscoveryEvidence(rawResult.sources ?? []) };
   if (!result.ok) return result;
   const employer = usableCompany(result.company) ? result.company.trim()
     : usableCompany(hint.company || "") ? hint.company!.trim() : "";
