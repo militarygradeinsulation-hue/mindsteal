@@ -1,8 +1,8 @@
 import {describe,it,expect} from "vitest";
 import {readFileSync} from "node:fs";
-import {buildIntelligenceScene} from "./intelligence-view";
+import {buildIntelligenceScene,type SceneRecord} from "./intelligence-view";
 import {savedResearchFlow} from "./research-flow";
-import {sourceForFlow,sourceRecordCount,intelligenceBrain,captureDocument} from "./research-intelligence";
+import {sourceForFlow,sourceRecordCount,intelligenceBrain,retainIntelligenceBrain,captureDocument} from "./research-intelligence";
 import {sampleProfile,linkedReports,decisionText} from "../../../tests/report-ui/intelligence-view-sample";
 
 describe("shared research and intelligence workspace",()=>{
@@ -41,6 +41,20 @@ describe("shared research and intelligence workspace",()=>{
       expect(a.sourceKey).toBe(b.sourceKey);
       expect(b.layer).toBe("sources");
     }
+  });
+  it("retains the identical sampled field while selecting visible evidence, even above the record limit",()=>{
+    const records:SceneRecord[]=Array.from({length:80},(_,i)=>({id:"passage:"+String(i).padStart(3,"0"),layer:"work",title:"Record "+i,detail:"Documented work",provenance:"source-traceable",sourceName:"Example",year:null,terms:[]}));
+    const initial=retainIntelligenceBrain(records,null);
+    expect(initial.graph.nodes).toHaveLength(64);
+    const visible=initial.graph.nodes[20].id;
+    expect(retainIntelligenceBrain(records,visible,initial)).toBe(initial);
+    const outside=records.find(r=>!initial.graph.nodes.some(n=>n.id===r.id))!;
+    const expanded=retainIntelligenceBrain(records,outside.id,initial);
+    expect(expanded).not.toBe(initial);
+    expect(expanded.graph.nodes.some(n=>n.id===outside.id)).toBe(true);
+    expect(retainIntelligenceBrain(records,expanded.graph.nodes[10].id,expanded)).toBe(expanded);
+    const filtered=retainIntelligenceBrain(records.slice(0,10),null,expanded);
+    expect(filtered.graph.nodes).toHaveLength(10);
   });
   it("uses the integrated profile entry and routes newly saved scans to it",()=>{
     const route=readFileSync(new URL("../../routes/_app.mindprints.$id.tsx",import.meta.url),"utf8");

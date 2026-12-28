@@ -24,20 +24,24 @@ export function EvidenceConstellation({nodes,edges,selectedId,onSelect,onFocusBr
   useEffect(()=>{setRunning(!window.matchMedia("(prefers-reduced-motion: reduce)").matches)},[]);
   const grouping=useMemo(()=>nodes.map(n=>({...n,group:mode==="thinking"?theme(n):undefined})),[nodes,mode]);
   const graph=useMemo(()=>buildConstellation(grouping,edges),[grouping,edges]);
+  const graphRef=useRef(graph);graphRef.current=graph;
   function inspectRecord(id:string){const record=graph.nodeMap.get(id)?.n;if(!record)return;setView({kind:"record",id});setFilter("");logAction("RECORD",record.title,id);selectRef.current(id)}
   function inspectGroup(name:string){if(!graph.clusters.some(c=>c.name===name))return;setView({kind:"group",name});setFilter("");logAction("GROUP",name)}
   function overview(){setView({kind:"overview"});setFilter("");handle.current?.reset();logAction("RESET","Overview")}
-  function switchMode(next:Mode){if(next!==mode){setMode(next);logAction("MODE",next==="thinking"?"Thinking themes":"Evidence sources")}overview()}
+  function switchMode(next:Mode){if(next===mode)return;setMode(next);setView({kind:"overview"});setFilter("");logAction("MODE",next==="thinking"?"Thinking themes":"Evidence sources")}
   function sourceGroup(name:string){if(mode!=="sources"){setMode("sources");logAction("MODE","Evidence sources")}setView({kind:"group",name});setFilter("");logAction("GROUP",name)}
   function motion(){const next=!running;setRunning(next);logAction("MOTION",next?"Display resumed":"Display paused")}
   function zoomBy(f:number){if(!handle.current)return;handle.current.zoom(f);logAction("ZOOM",f>1?"Zoom in":"Zoom out")}
+  function focusSelection(){if(view.kind==="record")handle.current?.focusRecord(view.id);else if(view.kind==="group")handle.current?.focusGroup(view.name);else return;logAction("ZOOM","Focus selection")}
   useEffect(()=>{logAction("LOAD",graph.total+" records / "+graph.links.length+" graph links")},[graph.total,graph.links.length,logAction]);
   useEffect(()=>{
     if(!canvas.current)return;
-    const engine=mountConstellation(canvas.current,graph,{running:false,onSelect:id=>{const record=graph.nodeMap.get(id)?.n;if(!record)return;setView({kind:"record",id});setFilter("");logAction("RECORD",record.title,id);selectRef.current(id)},onGroupSelect:name=>{setView({kind:"group",name});setFilter("");logAction("GROUP",name)},onInteraction:kind=>logAction(kind==="orbit"?"ORBIT":"ZOOM",kind==="orbit"?"Camera orbit":kind==="pinch"?"Pinch zoom":kind==="wheel"?"Wheel zoom":"Keyboard zoom"),onTelemetry:setTelemetry});
+    const engine=mountConstellation(canvas.current,graphRef.current,{running:false,onSelect:id=>{const record=graphRef.current.nodeMap.get(id)?.n;if(!record)return;setView({kind:"record",id});setFilter("");logAction("RECORD",record.title,id);selectRef.current(id)},onGroupSelect:name=>{setView({kind:"group",name});setFilter("");logAction("GROUP",name)},onInteraction:kind=>logAction(kind==="orbit"?"ORBIT":"ZOOM",kind==="orbit"?"Camera orbit":kind==="pinch"?"Pinch zoom":kind==="wheel"?"Wheel zoom":"Keyboard zoom"),onTelemetry:setTelemetry});
     handle.current=engine;
     return()=>{engine.destroy();if(handle.current===engine)handle.current=null};
-  },[graph,logAction]);
+  },[logAction]);
+  // A graph or parent selection update must not remount the camera.
+  useEffect(()=>{handle.current?.setGraph(graph)},[graph]);
   const priorSelected=useRef(selectedId);
   useEffect(()=>{
     if(priorSelected.current===selectedId)return;
@@ -47,9 +51,9 @@ export function EvidenceConstellation({nodes,edges,selectedId,onSelect,onFocusBr
     if(selectedId){const record=graph.nodeMap.get(selectedId)?.n;if(record)logAction("RECORD",record.title,selectedId)}
   },[selectedId,graph,logAction]);
   useEffect(()=>{
-    if(view.kind==="record"&&graph.nodeMap.has(view.id)){handle.current?.focusRecord(view.id)}
-    else if(view.kind==="group"&&graph.clusters.some(c=>c.name===view.name)){handle.current?.focusGroup(view.name)}
-    else{handle.current?.reset();if(view.kind!=="overview")setView({kind:"overview"})}
+    if(view.kind==="record"&&graph.nodeMap.has(view.id)){handle.current?.setSelected(view.id)}
+    else if(view.kind==="group"&&graph.clusters.some(c=>c.name===view.name)){handle.current?.setGroup(view.name)}
+    else{handle.current?.setSelected();if(view.kind!=="overview")setView({kind:"overview"})}
   },[view,graph]);
   useEffect(()=>{handle.current?.setRunning(running)},[running,graph]);
   useEffect(()=>{handle.current?.setIntensity(intensity)},[intensity,graph]);
@@ -67,15 +71,16 @@ export function EvidenceConstellation({nodes,edges,selectedId,onSelect,onFocusBr
         <button type="button" aria-pressed={running} onClick={motion}>{running?"Pause motion":"Resume motion"}</button>
         <button type="button" aria-label="Zoom constellation out" onClick={()=>zoomBy(.8)}>−</button>
         <button type="button" aria-label="Zoom constellation in" onClick={()=>zoomBy(1.25)}>+</button>
+        <button type="button" onClick={focusSelection} disabled={view.kind==="overview"}>Focus selection</button>
         <button type="button" onClick={overview}>Overview</button>
         <label className="mp-cf-intensity">Signal intensity <input aria-label="Visual signal intensity" type="range" min=".5" max="2.5" step=".25" value={intensity} onChange={e=>setIntensity(Number(e.target.value))} onPointerUp={e=>logAction("GAIN","Intensity "+e.currentTarget.value+"×")} onKeyUp={e=>{if(e.key.startsWith("Arrow")||e.key==="Home"||e.key==="End")logAction("GAIN","Intensity "+e.currentTarget.value+"×")}}/></label>
       </div>
     </div>
     <div className="mp-cf-stage">
-      <canvas ref={canvas} tabIndex={0} aria-label="Interactive 3D evidence field. Select a cluster to zoom in, then select a record diamond. Drag or use arrow keys to orbit. Wheel, pinch or use plus and minus to zoom. Cluster and record lists provide keyboard alternatives."/>
+      <canvas ref={canvas} tabIndex={0} aria-label="Interactive 3D evidence field. Select a cluster or record to inspect it without moving the camera. Use Focus selection to center it. Drag or use arrow keys to orbit. Wheel, pinch or use plus and minus to zoom. Cluster and record lists provide keyboard alternatives."/>
       <div className="mp-cf-coordinates"><b>{running?"SIGNAL ANIMATION ACTIVE":"SIGNAL ANIMATION PAUSED"}</b><br/>{graph.clusters.length} {mode==="thinking"?"THEMES":"CATEGORIES"} / {graph.total} RECORDS<br/>{graph.links.length} GRAPH LINKS / {telemetry.zoom.toFixed(1)}× ZOOM<br/>{running?telemetry.signals:0} DISPLAY PULSES · NOT MEASURED ACTIVITY</div>
-      {group&&<div className="mp-cf-focus-card"><small>{selected?"RECORD SELECTED":"THEME FOCUSED"}</small><strong>{selected?.title??group.name}</strong><span>{selected?selected.category:group.items.length+" evidence records"}</span>{selected?.zones?.[0]&&<span>{zoneInfo(selected.zones[0].id).label} · {selected.zones[0].why}</span>}</div>}
-      <div className="mp-cf-key"><span><b>◇</b> actual evidence anchor · electric filaments illustrative</span><span>Click cluster to inspect · drag to orbit · pinch / wheel to zoom</span></div>
+      {group&&<div className="mp-cf-focus-card"><small>{selected?"RECORD SELECTED":"THEME SELECTED"}</small><strong>{selected?.title??group.name}</strong><span>{selected?selected.category:group.items.length+" evidence records"}</span>{selected?.zones?.[0]&&<span>{zoneInfo(selected.zones[0].id).label} · {selected.zones[0].why}</span>}</div>}
+      <div className="mp-cf-key"><span><b>◇</b> actual evidence anchor · electric filaments illustrative</span><span>Select to inspect · Focus selection to center · drag to orbit · pinch / wheel to zoom</span></div>
     </div>
     <EvidenceInstrumentDeck graph={graph} focus={view} telemetry={telemetry} running={running} events={actions} onRecord={inspectRecord} onSource={sourceGroup} onGroup={inspectGroup}/>
     <div className="mp-cf-deck mp-cf-navigation-deck">

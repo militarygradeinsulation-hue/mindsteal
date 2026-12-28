@@ -9,7 +9,8 @@ function rng(seed){return ()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(se
 const palette=['#b4e9ee','#d18ea9','#c3a9e4','#98b9ce','#e2afce','#8dd3d3','#d5c4dc'];
 const seats=[[.03,.82,.02],[-.96,.24,.14],[.93,.26,-.22],[-.56,-.79,-.24],[.56,-.74,.25],[.05,.02,-.78],[.18,-.08,.87]];
 export function buildConstellation(nodes,edges){
-  const unique=[...new Map(nodes.map(n=>[n.id,n])).values()];
+  // Selection must not reorder the spatial positions of the same set of records.
+  const unique=[...new Map(nodes.map(n=>[n.id,n])).values()].sort((a,b)=>a.id.localeCompare(b.id));
   const groupsByName=new Map();for(const n of unique){let k=(n.group||n.category).trim()||'Other';if(!groupsByName.has(k))groupsByName.set(k,[]);groupsByName.get(k).push(n)}
   let groups=[...groupsByName.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
   const groupLimit=unique.some(n=>n.group)?12:7;
@@ -57,23 +58,24 @@ export function buildConstellation(nodes,edges){
   return {clusters,nodeMap,links,bridges,total:unique.length,vertices:clusters.reduce((s,c)=>s+c.points.length,0)};
 }
 export function mountConstellation(canvas,graph,options={}){
-  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)return {destroy(){},setSelected(){},setRunning(){},reset(){},zoom(){},focusRecord(){},focusGroup(){},setIntensity(){}};
+  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)return {destroy(){},setSelected(){},setGroup(){},setGraph(){},getCamera(){return {yaw:-.25,pitch:.13,zoom:1,origin:[0,0,0]}},setRunning(){},reset(){},zoom(){},focusRecord(){},focusGroup(){},setIntensity(){}};
   let selected=options.selectedId,running=options.running!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let yaw=-.25,pitch=.13,zoom=1,targetZoom=1,origin=[0,0,0],target=null,t=0,last=0,paintedAt=-100,frame=0,w=0,h=0,dpr=1,disposed=false,drag=null,dirty=true,focusedGroup=null,intensity=1.5,telemetryAt=-1000,prevPaint=0,fps=0,lastTelemetryZoom=0,lastTelemetryRunning=null;
+  let yaw=-.25,pitch=.13,zoom=1,targetZoom=1,origin=[0,0,0],targetOrigin=[0,0,0],t=0,last=0,paintedAt=-100,frame=0,w=0,h=0,dpr=1,disposed=false,drag=null,dirty=true,focusedGroup=null,intensity=1.5,telemetryAt=-1000,prevPaint=0,fps=0,lastTelemetryZoom=0,lastTelemetryRunning=null;
   let hitRecords=[],hitGroups=[],hitLabels=[],hitRecordLabels=[],pointers=new Map(),pinchDistance=0,visualSignals=0;
   const render=(now)=>{
     if(disposed)return;
     const elapsed=last?Math.min(.05,(now-last)/1000):0;last=now;
-    if(running&&!document.hidden){t+=elapsed;if(!drag&&!target)yaw+=elapsed*.16;dirty=true}
-    const dest=target?target.origin():[0,0,0],ease=running?1-Math.exp(-Math.max(.01,elapsed)*11):1;
+    // Electrical time advances independently of the camera and fixed evidence anchors.
+    if(running&&!document.hidden){t+=elapsed;dirty=true}
+    const dest=targetOrigin,ease=running?1-Math.exp(-Math.max(.01,elapsed)*11):1;
     if(Math.abs(zoom-targetZoom)>.002||origin.some((v,i)=>Math.abs(v-dest[i])>.002)){zoom+=(targetZoom-zoom)*ease;origin=origin.map((v,i)=>v+(dest[i]-v)*ease);dirty=true}else{zoom=targetZoom;origin=dest}
     if(dirty&&w&&h&&!document.hidden&&now-paintedAt>=32){dirty=false;paintedAt=now;draw();if(prevPaint)fps=1000/Math.max(1,now-prevPaint);prevPaint=now;if(now-telemetryAt>=550||lastTelemetryRunning!==running||(!running&&Math.abs(lastTelemetryZoom-zoom)>.01)){telemetryAt=now;lastTelemetryRunning=running;lastTelemetryZoom=zoom;options.onTelemetry?.({signals:visualSignals,zoom:Math.round(zoom*100)/100,fps:running?Math.round(fps):0})}}
     frame=requestAnimationFrame(render)
   };
   function size(){const rect=canvas.getBoundingClientRect();dpr=Math.min(1.6,window.devicePixelRatio||1);w=rect.width;h=rect.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);dirty=true}
   const observer=new ResizeObserver(size);observer.observe(canvas);size();
-  const centerAt=i=>{const c=graph.clusters[i];return [c.center[0]+Math.sin(t*.55+c.phase)*.025,c.center[1]+Math.cos(t*.6+c.phase)*.025,c.center[2]+Math.sin(t*.4+c.phase)*.02]};
-  const transform=(c,p)=>{const a=t*.11+c.phase*.12,co=Math.cos(a),si=Math.sin(a);return [p[0]*co+p[2]*si,p[1],-p[0]*si+p[2]*co]};
+  const centerAt=i=>graph.clusters[i].center;
+  const transform=(c,p)=>{const a=c.phase*.12,co=Math.cos(a),si=Math.sin(a);return [p[0]*co+p[2]*si,p[1],-p[0]*si+p[2]*co]};
   const world=(i,offset)=>{const c=centerAt(i),v=transform(graph.clusters[i],offset);return [c[0]+v[0],c[1]+v[1],c[2]+v[2]]};
   function draw(){
     const cos=Math.cos(yaw),sin=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),scale=Math.min(w*.36,h*.325)*zoom;
@@ -85,12 +87,12 @@ export function mountConstellation(canvas,graph,options={}){
     ctx.strokeStyle='#9ab0c2';ctx.globalAlpha=.11;ctx.lineWidth=.65;
     for(let ring=0;ring<4;ring++){ctx.beginPath();for(let i=0;i<=96;i++){const a=i/96*TAU,rot=ring*TAU/8;const q=project(Math.cos(a)*1.42,Math.sin(a)*1.42*Math.cos(rot),Math.sin(a)*1.42*Math.sin(rot));if(i)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y)}ctx.stroke()}
     ctx.globalAlpha=.18;ctx.fillStyle='#92a1b7';ctx.font='9px monospace';for(let i=0;i<12;i++){const a=i/12*TAU,q=project(Math.cos(a)*1.44,Math.sin(a)*1.44,0);ctx.fillRect(q.x-1,q.y-1,2,2)}
-    const centers=graph.clusters.map((_,i)=>centerAt(i)), rotations=graph.clusters.map(c=>{const a=t*.11+c.phase*.12;return [Math.cos(a),Math.sin(a)]});
+    const centers=graph.clusters.map((_,i)=>centerAt(i)), rotations=graph.clusters.map(c=>{const a=c.phase*.12;return [Math.cos(a),Math.sin(a)]});
     const local=(i,offset)=>{const c=centers[i],[co,si]=rotations[i];return project(c[0]+offset[0]*co+offset[2]*si,c[1]+offset[1],c[2]-offset[0]*si+offset[2]*co)};
     const nodePos=a=>local(a.cluster,a.offset);
     const projected=graph.clusters.map((c,i)=>c.points.map(p=>local(i,[p.x+.012*Math.sin(t*1.5+p.phase),p.y+.013*Math.cos(t*1.2+p.phase),p.z])));
-    const focus=selected?graph.nodeMap.get(selected):null, groupFocus=focusedGroup===null?undefined:focusedGroup;
-    const brightGroup=focus?.cluster??groupFocus;
+    const focus=selected?graph.nodeMap.get(selected):null, groupIndex=graph.clusters.findIndex(c=>c.name===focusedGroup);
+    const brightGroup=focus?.cluster??(groupIndex>=0?groupIndex:undefined);
     // Wide low-alpha stroke followed by a sharp luminous center creates an electrical pulse.
     function pulse(a,b,color,alpha,width){
       if(alpha<=0)return;ctx.strokeStyle=color;ctx.globalAlpha=alpha*.13;ctx.lineWidth=width*5;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
@@ -181,11 +183,19 @@ export function mountConstellation(canvas,graph,options={}){
     if(!graph.total){ctx.fillStyle='#a7a6b7';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText('No evidence records to display',w/2,h/2);ctx.textAlign='left'}
   }
   const point=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
-  function focusGroup(name){const i=graph.clusters.findIndex(c=>c.name===name);if(i<0)return;focusedGroup=i;selected=undefined;target={origin:()=>centerAt(i)};targetZoom=clamp(1.13/graph.clusters[i].radius,2.25,5);dirty=true;}
-  function focusRecord(id){const a=graph.nodeMap.get(id);if(!a)return;selected=id;focusedGroup=a.cluster;target={origin:()=>world(a.cluster,a.offset)};targetZoom=clamp(Math.max(targetZoom,3.7,1.65/graph.clusters[a.cluster].radius),3.7,7);dirty=true;}
-  function chooseRecord(id){focusRecord(id);options.onSelect?.(id)}
-  function chooseGroup(name){focusGroup(name);options.onGroupSelect?.(name)}
-  function down(e){if(e.button!==0&&e.pointerType!=='touch')return;const p=point(e);pointers.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);if(pointers.size===1)drag={...p,dx:0,dy:0,id:e.pointerId,multi:false};else if(pointers.size===2){const [a,b]=[...pointers.values()];pinchDistance=Math.hypot(a.x-b.x,a.y-b.y);if(drag)drag.multi=true;}}
+  // Inspecting evidence is independent of deliberately framing it with the camera.
+  function setSelected(id){selected=graph.nodeMap.has(id)?id:undefined;focusedGroup=null;dirty=true}
+  function setGroup(name){focusedGroup=graph.clusters.some(c=>c.name===name)?name:null;selected=undefined;dirty=true}
+  function focusGroup(name){const i=graph.clusters.findIndex(c=>c.name===name);if(i<0)return;setGroup(name);targetOrigin=[...centerAt(i)];targetZoom=clamp(Math.max(targetZoom,1.13/graph.clusters[i].radius,2.25),.5,8);dirty=true;}
+  function focusRecord(id){const a=graph.nodeMap.get(id);if(!a)return;setSelected(id);targetOrigin=world(a.cluster,a.offset);targetZoom=clamp(Math.max(targetZoom,3.7,1.65/graph.clusters[a.cluster].radius),.5,8);dirty=true;}
+  function chooseRecord(id){setSelected(id);options.onSelect?.(id)}
+  function chooseGroup(name){setGroup(name);options.onGroupSelect?.(name)}
+  function setGraph(next){if(next===graph)return;graph=next;
+    if(selected&&!graph.nodeMap.has(selected))selected=undefined;
+    if(focusedGroup&&!graph.clusters.some(c=>c.name===focusedGroup))focusedGroup=null;
+    hitRecords=[];hitGroups=[];hitLabels=[];hitRecordLabels=[];dirty=true;
+  }
+  function down(e){if(e.button!==0&&e.pointerType!=='touch')return;const p=point(e);pointers.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);if(pointers.size===1){targetZoom=zoom;targetOrigin=[...origin];drag={...p,dx:0,dy:0,id:e.pointerId,multi:false};}else if(pointers.size===2){const [a,b]=[...pointers.values()];pinchDistance=Math.hypot(a.x-b.x,a.y-b.y);if(drag)drag.multi=true;}}
   function move(e){if(!pointers.has(e.pointerId))return;const p=point(e);pointers.set(e.pointerId,p);if(pointers.size>=2){const [a,b]=[...pointers.values()],dist=Math.hypot(a.x-b.x,a.y-b.y);if(pinchDistance>0){const prior=targetZoom;targetZoom=clamp(targetZoom*dist/pinchDistance,.5,8);if(drag&&Math.abs(prior-targetZoom)>.001)drag.pinched=true;}pinchDistance=dist;dirty=true;return;}if(!drag||drag.id!==e.pointerId)return;const dx=p.x-drag.x,dy=p.y-drag.y;drag.dx+=Math.abs(dx);drag.dy+=Math.abs(dy);drag.x=p.x;drag.y=p.y;if(drag.dx+drag.dy>4){yaw+=dx*.009;pitch=clamp(pitch+dy*.008,-1.2,1.2);dirty=true}}
   function up(e){if(!pointers.has(e.pointerId))return;const p=point(e);pointers.delete(e.pointerId);if(drag&&e.pointerId===drag.id&&!drag.multi&&drag.dx+drag.dy<5){
       const near=hitRecords.map(n=>({...n,d:Math.hypot(n.x-p.x,n.y-p.y)})).filter(n=>n.d<n.r).sort((a,b)=>a.d-b.d||b.depth-a.depth)[0];
@@ -199,6 +209,6 @@ export function mountConstellation(canvas,graph,options={}){
   function key(e){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){yaw+=e.key==='ArrowLeft'?-.12:.12}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){pitch=clamp(pitch+(e.key==='ArrowUp'?-.12:.12),-1.2,1.2)}else if(e.key==='+'||e.key==='='){targetZoom=clamp(targetZoom*1.12,.5,8)}else if(e.key==='-'){targetZoom=clamp(targetZoom/1.12,.5,8)}else return;options.onInteraction?.(e.key.startsWith("Arrow")?"orbit":"keyboard");e.preventDefault();dirty=true}
   const listeners=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',cancel],['wheel',wheel],['keydown',key]];
   listeners.forEach(([name,fn])=>canvas.addEventListener(name,fn,{passive:false}));frame=requestAnimationFrame(render);
-  return {destroy(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();listeners.forEach(([name,fn])=>canvas.removeEventListener(name,fn))},setSelected(id){selected=id;dirty=true},setRunning(value){running=value;dirty=true},reset(){yaw=-.25;pitch=.13;targetZoom=1;target=null;focusedGroup=null;selected=undefined;dirty=true},zoom(f){targetZoom=clamp(targetZoom*f,.5,8);dirty=true},focusRecord,focusGroup,setIntensity(v){intensity=clamp(v,0.5,2.5);dirty=true}};
+  return {destroy(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();listeners.forEach(([name,fn])=>canvas.removeEventListener(name,fn))},setSelected,setGroup,setGraph,getCamera(){return {yaw,pitch,zoom,origin:[...origin]}},setRunning(value){running=value;dirty=true},reset(){yaw=-.25;pitch=.13;targetZoom=1;targetOrigin=[0,0,0];focusedGroup=null;selected=undefined;dirty=true},zoom(f){targetZoom=clamp(targetZoom*f,.5,8);dirty=true},focusRecord,focusGroup,setIntensity(v){intensity=clamp(v,0.5,2.5);dirty=true}};
 }
 
