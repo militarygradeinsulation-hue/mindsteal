@@ -6,6 +6,7 @@ import { withRecoveredProfessionalFacts } from "./dossier-recovery";
 import { isResearchSearchPreview } from "./research-source-provenance";
 import { resumeSections } from "./professional-facts";
 import { contextualLink, contextTerms } from "./adaptive-context";
+import { passageTitle } from "./evidence-record-title";
 import { isPageBoilerplate,isNavigationRun,inPublisherSection,statedSpan } from "./trail-dating";
 
 export const LAYERS = [
@@ -22,6 +23,8 @@ export type LayerId = typeof LAYERS[number]["id"];
 export const ALL_LAYERS: LayerId[] = LAYERS.map(l=>l.id);
 export type SceneRecord = {
   id:string; layer:LayerId; title:string; detail:string;
+  /** Display heading only; not evidence text or a translation. */
+  generatedTitle?:true;
   provenance:"source-traceable"|"user-supplied"|"linked business record"|"review prompt"|"synthetic demo";
   sourceName:string; sourceKey?:string; url?:string;
   year:number|null; dateLabel?:string;
@@ -86,8 +89,8 @@ export function buildIntelligenceScene(mp:Mindprint, linkedReports:readonly {rep
     if(role&&roleSpan){add({id:"passage:"+f.evidence.id,layer:"history",title:role[1].trim(),detail:role[1].trim()+" at "+role[2].trim()+" · "+roleSpan.quote,...fromSource(s),year:Number(roleSpan.start.slice(0,4)),dateLabel:"Recorded period: "+roleSpan.quote,terms:[role[1].trim(),role[2].trim()]});continue;}
     const layer:LayerId=f.link?.kind==="stated reason"||f.link?.kind==="stated purpose"||f.evidence.category==="decision"?"decisions":
       ["communication","language"].includes(f.evidence.category)?"communication":"work";
-    const label=f.terms.filter(x=>x.length>3).slice(0,3).join(" · ");
-    add({id:"passage:"+f.evidence.id,layer,title:label||f.topic,detail:f.evidence.rawExcerpt,...fromSource(s),...dateInfo(s),terms:f.terms});
+    const label=passageTitle({text:f.evidence.rawExcerpt,topic:f.topic,relation:f.link?.kind,number:records.length+1});
+    add({id:"passage:"+f.evidence.id,layer,title:label,generatedTitle:true,detail:f.evidence.rawExcerpt,...fromSource(s),...dateInfo(s),terms:f.terms});
   }
   // Background fields need literal traceability; unverified dates are omitted.
   const literalIn=(s:SourceDocument,fields:string[])=>fields.every(v=>hasReportValue(v)&&normalizedText(s.text).includes(normalizedText(v)));
