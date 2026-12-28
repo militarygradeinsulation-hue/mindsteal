@@ -35,6 +35,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
   const poseSetter=useRef(setPose);poseSetter.current=setPose;
   const priorReset=useRef(reset);
   const [mode,setMode]=useState<Mode>("Surface");
+  const [constellation,setConstellation]=useState(false);
   const [slice,setSlice]=useState(100);
   const [onlyLinks,setOnlyLinks]=useState(false);
   const [pan,setPan]=useState(false);
@@ -138,10 +139,23 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
     // Paths from the selected record to each zone it lights end on the lit area.
     const from=selectedId&&shown.has(selectedId)?positions.get(selectedId):undefined;
     if(from)for(const z of litZones){const q=pr(z.p);if(q.x<8||q.x>w-8||q.y<76||q.y>h-32||Math.hypot(z.p.x-from.x,z.p.y-from.y,z.p.z-from.z)<.08)continue;line(curveBetween(from,z.p),z.info.color,.9,1.6,[3,4]);ctx.globalAlpha=.95;ctx.fillStyle=z.info.color;ctx.beginPath();ctx.arc(q.x,q.y,3.2,0,Math.PI*2);ctx.fill()}
+    // Decorative particles orbit only existing visible records; they are not additional evidence.
+    if(constellation){
+      for(const item of screen){
+        const {x,y,n}=item, random=seededRandom([...n.id].reduce((sum,c)=>sum+c.charCodeAt(0),173));
+        const selected=n.id===selectedId, radius=selected?21:13, dots=selected?36:22;
+        const points=Array.from({length:dots},()=>{const a=random()*Math.PI*2,r=Math.sqrt(random())*radius;return {x:x+Math.cos(a)*r,y:y+Math.sin(a)*r*.75}});
+        ctx.globalAlpha=selected?.62:.32;ctx.strokeStyle=n.color;ctx.lineWidth=.65;
+        for(let i=0;i<points.length;i++){const a=points[i],b=points[(i*7+3)%points.length];ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+        ctx.globalAlpha=selected?.86:.55;ctx.fillStyle=n.color;
+        for(const p of points){ctx.beginPath();ctx.arc(p.x,p.y,selected?1.15:.8,0,Math.PI*2);ctx.fill();}
+      }
+      ctx.globalAlpha=1;
+    }
     drawRing(true);
     if(slice<100){ctx.globalAlpha=.9;ctx.fillStyle="#ffb300";for(let x=-1.15;x<=1.05;x+=.025)for(let y=-.95;y<=.85;y+=.025){const i=brainSdfForContour(x,y,limit);if(i){const q=pr({x,y,z:limit});ctx.fillRect(q.x,q.y,1.6,1.6)}}}
     ctx.globalAlpha=1;
-  },[shell,pose,w,h,mode,slice,paths,selectedId,decoration,densityValues,style,activeNodes,positions,litZones,shown]);
+  },[shell,pose,w,h,mode,slice,paths,selectedId,decoration,densityValues,style,activeNodes,positions,litZones,shown,constellation,screen]);
   const stop=()=>{onStop?.();};
   const zoom=(f:number)=>{stop();setPose(c=>zoomBrainAt(c,f,w/2,h/2,w,h));};
   const focusNode=(node:VisualNode)=>{stop();const p=node.core?{x:0,y:.02,z:.05}:snapToBrain(node.point.x,node.point.y,node.point.z<0?-1:1);setPose(c=>{const next={...c,yaw:Math.atan2(-p.x,p.z),pitch:clamp(p.y*.6,-.65,.65),zoom:Math.max(c.zoom,1.65),x:0,y:0};const q=projectEvidencePoint(p,next,w,h);return {...next,x:w/2-q.x,y:h*.51-q.y}})};
@@ -149,6 +163,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
   return <div className={"mp-eb "+(trail?"mp-eb-trail":"")}>
     <div className="mp-eb-tools" aria-label="Brain display mode">
       {(["Surface","X-ray","Paths","Sources"] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>{stop();setMode(m)}}>{m}</button>)}
+      <button aria-pressed={constellation} onClick={()=>setConstellation(v=>!v)}>Constellations</button>
       <button aria-pressed={onlyLinks} disabled={!selectedId} onClick={()=>{setOnlyLinks(v=>!v);setDirectoryPage(0)}}>Selected links</button>
       <button aria-pressed={pan} onClick={()=>setPan(v=>!v)}>Pan</button>
     </div>
@@ -169,7 +184,7 @@ export function EvidenceBrain({nodes,edges,selectedId,onSelect,rotate=false,onSt
         const choose=(e:React.MouseEvent)=>{if(!e.detail||!moved.current){stop();onSelect(q.n.id)}};
         return <button key={q.n.id} type="button" className="mp-eb-node mp-eb-numbered" aria-label={"Inspect "+q.n.title} aria-pressed={active} title={q.n.title} onClick={choose} style={{left:q.x,top:q.y,zIndex:active?12:hot?9:5,"--tone":q.n.color} as CSSProperties}>{recordNumbers.get(q.n.id)}{trail&&(active||q.y>120&&!screen.some(other=>other!==q&&(other.n.id===selectedId||other.y<q.y)&&Math.abs(other.x-q.x)<130&&Math.abs(other.y-q.y)<78))&&<span className="lt-node-caption" style={{left:Math.max(68-q.x,Math.min(0,w-q.x-68))+18}}>{q.n.title}<small>{q.n.category}</small></span>}</button>
       })}
-      <div className="mp-eb-hud"><b>{mode==="Sources"||density?"EVIDENCE DENSITY":"SOURCE-BACKED BRAIN"}</b><small>{screen.length} / {nodes.length} record markers · {paths.length} displayed paths</small><small>{selectedZone?selectedZone.category+" · "+linked.size+" connected records":"Select a numbered marker or use the record directory"}</small><small>Illustrative information zones · not measured brain activity</small></div>
+      <div className="mp-eb-hud"><b>{mode==="Sources"||density?"EVIDENCE DENSITY":"SOURCE-BACKED BRAIN"}</b><small>{screen.length} / {nodes.length} record markers · {paths.length} displayed paths</small><small>{selectedZone?selectedZone.category+" · "+linked.size+" connected records":"Select a numbered marker or use the record directory"}</small><small>Illustrative information zones and decorative clusters · not measured brain activity</small></div>
       <div className="mp-eb-hint">{pan?"Drag to pan":"Drag to orbit · Shift + drag to pan"} · Wheel / pinch to zoom</div>
     </div>
     <div className={"mp-eb-camera "+(trail?"lt-camera":"")}><button aria-label={trail?"Zoom trail out":"Zoom brain out"} onClick={()=>zoom(.85)}><Minus size={14}/></button><output aria-label="Brain zoom">{Math.round(pose.zoom*100)}%</output><button aria-label={trail?"Zoom trail in":"Zoom brain in"} onClick={()=>zoom(1.18)}><Plus size={14}/></button><button aria-label="Focus brain node" onClick={focus} disabled={!selectedId}><Focus size={14}/> Focus</button><button aria-label={trail?"Reset trail camera":"Reset brain camera"} onClick={()=>{stop();setPose(INITIAL_BRAIN_POSE);setSlice(100)}}><RotateCcw size={14}/></button><label>Slice <input aria-label="Brain slice" type="range" min="15" max="100" value={slice} onChange={e=>setSlice(Number(e.target.value))}/></label>{onFocusBranch&&selectedId&&<button onClick={()=>onFocusBranch(selectedId)}>Open full event</button>}</div>
