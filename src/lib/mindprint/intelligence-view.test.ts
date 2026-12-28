@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { passageTitle } from "./evidence-record-title";
+import { intelligenceBrain } from "./research-intelligence";
 import { buildIntelligenceScene, defaultSceneFilter, filterScene, layerRecords, layoutScene, parseSceneCommand, recordedYear, relatedSceneRecords, SCENE_PAGE_SIZE, validateSavedView, type SceneRecord } from "./intelligence-view";
 import { sampleProfile, linkedReports, decisionText, secondDecision } from "../../../tests/report-ui/intelligence-view-sample";
 
@@ -102,5 +104,41 @@ describe("stable scene navigation",()=>{
     expect(component).toContain("parseSceneCommand(raw)");
     expect(component).not.toContain("fetch(");
     expect(component).toContain("sessionStorage.setItem");
+  });
+});
+describe("English evidence navigation headings",()=>{
+  it("uses English topic labels rather than chopped Portuguese and Spanish source words",()=>{
+    const examples=[
+      ["A equipe precisa de liderança.","Team & leadership"],
+      ["A obra caiu para o projeto.","Projects & delivery"],
+      ["Anote todas as tarefas.","Tasks & execution"],
+      ["O processo e o processamento variavam.","Process & workflow"],
+      ["Utilizamos software e sistemas.","Software & systems"],
+      ["Un equipo gestiona el proyecto.","Team & leadership"],
+      ["Conte quantas vezes ocorreu.","Execution record"],
+    ];
+    for(const [text,label] of examples)expect(passageTitle({text,topic:"Execution",number:7})).toBe(label+" · 07");
+    expect(passageTitle({text:"We chose a path because costs increased.",topic:"Execution",relation:"stated reason",number:12})).toBe("Stated reason · 12");
+    expect(passageTitle({text:"Unmapped source words",topic:"unknown label",number:1})).toBe("Evidence record · 01");
+  });
+  it("preserves original evidence, citations, search and unique record headings",()=>{
+    const scene=buildIntelligenceScene(sampleProfile,linkedReports);
+    const generated=scene.records.filter(r=>r.generatedTitle);
+    expect(generated.length).toBeGreaterThan(0);
+    expect(new Set(generated.map(r=>r.title)).size).toBe(generated.length);
+    expect(generated.every(r=>/ · \d+$/.test(r.title))).toBe(true);
+    for(const r of generated){
+      expect(sampleProfile.sources.some(s=>s.url===r.url&&s.text.includes(r.detail))).toBe(true);
+    }
+    expect(filterScene(scene,{...defaultSceneFilter(),query:"delivery capacity"}).some(r=>r.detail===decisionText)).toBe(true);
+    const brain=intelligenceBrain(scene.records,null);
+    for(const node of brain.nodes)expect(node.title).toBe(scene.records.find(r=>r.id===node.id)?.title);
+  });
+  it("does not treat a generated English heading as an additional thinking signal",()=>{
+    const record:SceneRecord={id:"passage:pt",layer:"work",title:"Team & leadership · 01",generatedTitle:true,detail:"A equipe precisa de liderança.",provenance:"source-traceable",sourceName:"Example interview",year:null,terms:["equipe"]};
+    const node=intelligenceBrain([record],null).nodes[0];
+    expect(node.zones?.map(z=>z.id)).toEqual(["act"]);
+    expect(node.title).toBe(record.title);
+    expect(record.detail).toBe("A equipe precisa de liderança.");
   });
 });
