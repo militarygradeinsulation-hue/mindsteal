@@ -1,0 +1,111 @@
+/*! Adapted from ATSMATRIX index.html (MIT), https://github.com/anyel1to/atsmatrix-agent-visualizeR--ANYEL1TO.
+MIT License
+
+Copyright (c) 2026 ATSMATRIX Technologies / anyel1to
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+.mp-cf-instruments .activity-stream-wrap { display: flex; flex-direction: column; gap: 3px; }
+.mp-cf-instruments .stream-header { font-size: 0.62rem; font-weight: 800; color: var(--text-muted); letter-spacing: 1px; display: flex; justify-content: space-between; }
+.mp-cf-instruments .stream-feed { height: 84px; overflow-y: hidden; display: flex; flex-direction: column; gap: 2px; font-size: 0.65rem; }
+.mp-cf-instruments .stream-row { display: flex; gap: 6px; line-height: 1.25; white-space: nowrap; animation: mpInstrumentFeedIn 0.1s ease; }
+@keyframes mpInstrumentFeedIn { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; } }
+.mp-cf-instruments .stream-time { color: var(--text-dim); font-size: 0.6rem; }
+.mp-cf-instruments .stream-tag { font-weight: 800; padding: 0 3px; border-radius: 2px; font-size: 0.58rem; }
+.mp-cf-instruments .tag-link { background: rgba(2, 132, 199, 0.15); color: var(--ats-blue); }
+.mp-cf-instruments .tag-verify { background: rgba(225, 29, 72, 0.15); color: var(--ats-magenta); }
+.mp-cf-instruments .tag-match { background: rgba(124, 58, 237, 0.15); color: var(--ats-purple); }
+.mp-cf-instruments .tag-flag { background: rgba(245, 158, 11, 0.15); color: var(--ats-amber); }
+.mp-cf-instruments .tag-sync { background: rgba(6, 182, 212, 0.15); color: var(--ats-cyan); }
+.mp-cf-instruments .stream-msg { color: var(--text-main); font-weight: 600; }
+.mp-cf-instruments .matrix-wall-wrap { display: flex; flex-direction: column; gap: 3px; }
+.mp-cf-instruments .matrix-wall-header { font-size: 0.6rem; font-weight: 800; color: var(--text-muted); letter-spacing: 1px; }
+.mp-cf-instruments .matrix-tiles { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; height: 52px; }
+.mp-cf-instruments .matrix-tile { background: rgba(2, 132, 199, 0.1); border-radius: 1px; transition: background 0.15s ease; }
+.mp-cf-instruments .matrix-tile.active-pink { background: var(--ats-magenta); box-shadow: 0 0 6px var(--ats-magenta); }
+.mp-cf-instruments .matrix-tile.active-blue { background: var(--ats-blue); box-shadow: 0 0 6px var(--ats-blue); }
+.mp-cf-instruments .matrix-tile.active-purple { background: var(--ats-purple); box-shadow: 0 0 6px var(--ats-purple); }
+.mp-cf-instruments .matrix-tile.active-cyan { background: var(--ats-cyan); box-shadow: 0 0 6px var(--ats-cyan); }
+
+
+/* Mindprint-specific six-channel telemetry strip: layout and charts are original.
+   Upstream log/heat components are scoped above, with local evidence-driven state. */
+.mp-cf-instruments{--text-main:#cdd1da;--text-dim:#868b95;--text-muted:#a0a4ad;--ats-blue:#8ea8c9;--ats-purple:#b2a0ce;--ats-cyan:#91c9d3;--ats-magenta:#e7a0bc;--ats-amber:#d4b16a;
+  container-type:inline-size;color:var(--text-main);background:#08090b;border-block:1px solid #2c3037;font:10px/1.35 ui-monospace,SFMono-Regular,Consolas,monospace;min-width:0}
+.mp-id-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;border-bottom:1px solid #232730;background:#0c0e12;letter-spacing:.055em}
+.mp-id-strip strong{color:#d2d5db;font-size:10px}.mp-id-strip span{color:#9bcbd0;font-size:9px}
+.mp-id-grid{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.05fr) minmax(0,.95fr) minmax(0,1fr)}
+.mp-id-panel{padding:8px 8px 10px;min-width:0;border-right:1px solid #292d35;overflow:hidden;min-height:228px}
+.mp-id-panel:last-child{border-right:0}
+.mp-id-heading{display:flex;justify-content:space-between;gap:3px;align-items:center;border-bottom:1px solid #2c3039;margin-bottom:7px;padding-bottom:5px}
+.mp-id-heading h4{font:600 9px/1.35 ui-monospace,monospace;color:#c4c6cd;letter-spacing:.06em;margin:0;white-space:normal}
+.mp-id-heading small{font-size:8px;white-space:nowrap}
+.mp-id-panel small{color:#9298a2;font-size:9px;display:block;overflow-wrap:anywhere}
+.mp-id-list{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto;overscroll-behavior:contain}
+.mp-id-pair{display:flex;align-items:baseline;justify-content:space-between;gap:5px;font-size:9px;line-height:1.45;color:#a8aeb9;margin:4px 0}
+.mp-id-pair span{min-width:0;overflow-wrap:anywhere}.mp-id-pair strong{flex-shrink:0;color:#e1dfe1;font-size:10px;font-weight:500}
+.mp-id-rule{height:1px;background:#2a2d35;margin:8px 0}
+.mp-id-meter{display:block;height:6px;background:#0b0e14;border:1px solid #30343d;border-radius:1px;overflow:hidden}
+.mp-id-meter i{display:block;height:100%;transition:width .2s ease}
+.mp-cf-instruments button,.mp-eb .mp-cf-instruments button{font:inherit;min-height:unset;border:0;cursor:pointer;background:transparent;color:inherit;padding:0;box-shadow:none;border-radius:0;white-space:normal}
+.mp-cf-instruments button:focus-visible,.mp-eb .mp-cf-instruments button:focus-visible{outline:1px solid #e6c08b;outline-offset:2px}
+.mp-cf-instruments button:disabled{cursor:default;opacity:.7}
+.mp-cf-instruments .stream-feed{height:220px;overflow-y:auto;overscroll-behavior:contain;gap:4px}
+.mp-cf-instruments .stream-row{min-height:12px;align-items:baseline;gap:4px}
+.mp-cf-instruments .stream-tag{flex:0 0 auto;font-size:8px;line-height:1.25;font-weight:500}
+.mp-cf-instruments .stream-time{flex:0 0 auto;font-size:8px}
+.mp-cf-instruments .stream-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:400;color:#c2c6d0;text-align:left}
+.mp-cf-instruments button.stream-msg:hover{color:#e6d5b5;text-decoration:underline}
+.mp-cf-instruments .mp-id-bar-button,.mp-eb .mp-cf-instruments .mp-id-bar-button{width:100%;display:block;text-align:left;padding:2px;border:1px solid transparent;border-radius:1px}
+.mp-cf-instruments .mp-id-bar-button:hover{border-color:#4a596d;background:#101820}
+.mp-id-bar-button>span:first-child{display:flex;justify-content:space-between;gap:3px;margin-bottom:4px}
+.mp-id-bar-button b{font-weight:400;color:#b7becb;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-id-bar-button em{font-style:normal;color:#e9d8b6}
+.mp-id-radar{width:100%;max-height:125px;display:block}
+.mp-id-radius-list{max-height:87px;gap:1px}
+.mp-cf-instruments .mp-id-row-button,.mp-eb .mp-cf-instruments .mp-id-row-button{display:flex;text-align:left;justify-content:space-between;gap:4px;min-height:17px;padding:2px}
+.mp-id-row-button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a6b0bb}
+.mp-id-row-button b{color:#d6dce4;font-weight:400}
+.mp-id-row-button:hover{background:#141c26}
+.mp-id-switch{display:flex;gap:3px;margin:0 0 6px}
+.mp-cf-instruments .mp-id-switch button,.mp-eb .mp-cf-instruments .mp-id-switch button{flex:1;border:1px solid #333946;color:#8e99aa;background:#0a0c11;padding:3px 4px;min-height:24px;text-align:center}
+.mp-cf-instruments .mp-id-switch button[aria-pressed=true],.mp-eb .mp-cf-instruments .mp-id-switch button[aria-pressed=true]{border-color:#92b5cd;color:#dcecf9;background:#172331}
+.mp-cf-instruments .matrix-wall-header{font-size:8px;font-weight:500;letter-spacing:.04em}
+.mp-cf-instruments .matrix-tiles{height:57px;gap:1px}
+.mp-cf-instruments .matrix-tile,.mp-eb .mp-cf-instruments .matrix-tile{min-width:0;min-height:0;padding:0;border-radius:1px;box-shadow:none;border:1px solid #0d0f13}
+.mp-cf-instruments .matrix-tile.active-pink{background:#e7a0bc}.mp-cf-instruments .matrix-tile.active-blue{background:#647c9b}.mp-cf-instruments .matrix-tile.active-purple{background:#85769b}.mp-cf-instruments .matrix-tile.active-cyan{background:#8fa8b5}.mp-cf-instruments .matrix-tile.mp-id-unmapped{background:#424751}.mp-cf-instruments .matrix-tile.mp-id-empty{background:#15181e}
+.mp-cf-instruments button.matrix-tile:hover,.mp-cf-instruments button.matrix-tile:focus-visible{border-color:#f4d4a2;box-shadow:0 0 3px #eacda5;z-index:1}
+.mp-id-heat-actions{display:grid;gap:2px;min-height:57px}
+.mp-id-heat-row{display:grid;grid-template-columns:31px 1fr;align-items:center;gap:3px}
+.mp-id-heat-row small{font-size:7px;color:#a4aab3}
+.mp-id-heat-row>div{display:grid;grid-template-columns:repeat(28,minmax(0,1fr));gap:1px;height:10px}
+.mp-id-scale{display:flex;justify-content:space-between;font-size:8px;color:#8c929f;margin:4px 0 9px}
+.mp-id-trace{display:block;width:100%;height:auto;max-height:62px;background:linear-gradient(#10131a,#08090b);border:1px solid #292e37}
+.mp-id-readout{font-size:25px;line-height:1.1;color:#e4e5ea;font-weight:600;margin-top:6px;letter-spacing:-.06em}
+.mp-id-gauge{text-align:center;margin-top:7px}.mp-id-gauge svg{width:100%;max-height:77px;display:block}.mp-id-gauge small{font-size:8px}
+.mp-id-status{display:flex;justify-content:space-between;gap:4px;align-items:center;padding:4px 0;font-size:9px;color:#9fa7b6}
+.mp-id-status b{font-size:9px;font-weight:500;color:#d3d5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.mp-id-status .mp-id-on{color:#9bd4d6}
+.mp-id-foot{color:#8e96a6;font-size:9px;padding:6px 9px;border-top:1px solid #262a33;line-height:1.45}
+@container (max-width:1080px){.mp-id-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mp-id-panel:nth-child(3n){border-right:0}.mp-id-panel:nth-child(-n+3){border-bottom:1px solid #292d35}}
+@container (max-width:630px){.mp-id-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mp-id-panel:nth-child(3n){border-right:1px solid #292d35}.mp-id-panel:nth-child(2n){border-right:0}.mp-id-panel:nth-child(-n+4){border-bottom:1px solid #292d35}.mp-id-panel{min-height:210px}.mp-id-panel small,.mp-id-pair,.mp-id-heading h4{font-size:10px}.mp-cf-instruments .mp-id-bar-button{min-height:32px}}
+@container (max-width:340px){.mp-id-grid{grid-template-columns:minmax(0,1fr)}.mp-id-panel{border-right:0!important;border-bottom:1px solid #292d35}}
+@media(prefers-reduced-motion:reduce){.mp-cf-instruments .stream-row{animation:none}.mp-cf-instruments .matrix-tile,.mp-id-meter i{transition:none}}
+.mp-constellation .mp-cf-deck.mp-cf-navigation-deck{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.mp-constellation .mp-cf-deck.mp-cf-navigation-deck .mp-cf-panel{border-bottom:0}
+@media(max-width:600px){.mp-constellation .mp-cf-deck.mp-cf-navigation-deck{grid-template-columns:minmax(0,1fr)}.mp-constellation .mp-cf-deck.mp-cf-navigation-deck .mp-cf-panel{border-right:0;border-bottom:1px solid #292d35}}

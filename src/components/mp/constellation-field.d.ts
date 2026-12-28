@@ -7,4 +7,5 @@ export type ConstellationGraph={clusters:ConstellationCluster[];nodeMap:Map<stri
 export type ConstellationTelemetry={signals:number;zoom:number;fps:number};
 export type ConstellationHandle={destroy():void;setSelected(id?:string):void;setRunning(value:boolean):void;reset():void;zoom(f:number):void;focusRecord(id:string):void;focusGroup(name:string):void;setIntensity(value:number):void};
 export function buildConstellation(nodes:ConstellationNode[],edges:ConstellationEdge[]):ConstellationGraph;
-export function mountConstellation(canvas:HTMLCanvasElement,graph:ConstellationGraph,options?:{selectedId?:string;running?:boolean;onSelect?:(id:string)=>void;onGroupSelect?:(name:string)=>void;onTelemetry?:(value:ConstellationTelemetry)=>void}):ConstellationHandle;
+export function mountConstellation(canvas:HTMLCanvasElement,graph:ConstellationGraph,options?:{selectedId?:string;running?:boolean;onSelect?:(id:string)=>void;onGroupSelect?:(name:string)=>void;onInteraction?:(kind:"orbit"|"pinch"|"wheel"|"keyboard")=>void;onTelemetry?:(value:ConstellationTelemetry)=>void}):ConstellationHandle;
+
