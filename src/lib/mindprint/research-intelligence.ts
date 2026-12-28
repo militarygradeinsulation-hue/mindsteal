@@ -46,6 +46,14 @@ export function intelligenceBrain(records:SceneRecord[],selectedId:string|null){
   return {nodes,edges,availableCount:eligible.length};
 }
 
+export type IntelligenceBrainSnapshot={records:SceneRecord[];graph:ReturnType<typeof intelligenceBrain>};
+/** Keep an existing sampled field unchanged when inspecting one of its visible records.
+ * Actual evidence/filter changes or an external selection outside the sample may rebuild it. */
+export function retainIntelligenceBrain(records:SceneRecord[],selectedId:string|null,prior?:IntelligenceBrainSnapshot|null):IntelligenceBrainSnapshot{
+  if(prior?.records===records&&(!selectedId||prior.graph.nodes.some(n=>n.id===selectedId)||!records.some(r=>r.id===selectedId&&r.layer!=="review"&&r.provenance!=="review prompt")))return prior;
+  return {records,graph:intelligenceBrain(records,selectedId)};
+}
+
 /** Read only the selected professional capture in this authenticated workspace.
  * Private observation and meeting materials remain in their original tools. */
 export function captureDocument(mp:Mindprint,key:string|undefined){
