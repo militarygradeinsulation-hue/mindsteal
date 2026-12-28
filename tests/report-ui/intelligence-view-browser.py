@@ -10,7 +10,12 @@ with sync_playwright() as p:
     errors=[]
     page.on("pageerror",lambda error:errors.append(str(error)))
     page.goto("http://127.0.0.1:4174/intelligence-view.html",wait_until="networkidle")
-    page.get_by_role("button",name="Show research flow",exact=True).click()
+    try:
+        page.get_by_role("button",name="Show research flow",exact=True).click()
+    except Exception:
+        print("Intelligence fixture browser errors:",errors,flush=True)
+        page.screenshot(path=str(out/"intelligence-fixture-load-error.png"))
+        raise
     flow=page.get_by_role("region",name="Mindprint research sequence")
     expect(flow).to_contain_text("Taylor Example")
     expect(flow).to_contain_text("Traceable passages")

@@ -1,4 +1,4 @@
-import { getState, getSyncedVaultOwner, setState } from "./store";
+import { getState, getSyncedVaultOwner, setState } from "@/lib/mindprint/store";
 import { MAX_VAULT_BYTES } from "./vault-transport";
 import type { Mindprint } from "./types";
 import { cogDue, runCogMaintenance, reviewCogIssue } from "./cog-maintenance";
