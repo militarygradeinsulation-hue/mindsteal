@@ -22,3 +22,5 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx vitest run src/lib/aetheris/thinking-core.test.ts
       - run: cmp src/lib/aetheris/thinking-core.ts supabase/functions/_shared/thinking-core.ts
+      - run: bunx vitest run src/lib/mindprint/professional-source-search.test.ts src/lib/mindprint/autofill-linkedin.test.ts
+      - run: bun run build
