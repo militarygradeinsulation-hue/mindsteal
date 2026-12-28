@@ -33,7 +33,8 @@ export function intelligenceBrain(records:SceneRecord[],selectedId:string|null){
     const h=hash(r.id),layer=LAYERS.find(l=>l.id===r.layer)!;
     void h;
     // Each record sits in the functional zone its own words or record type name.
-    const zones=zonesFor(r.layer==="sources"?"":r.title+" "+r.detail,r.layer);
+    // A generated English title is navigation text, never a fresh evidence signal.
+    const zones=zonesFor(r.layer==="sources"?"":r.generatedTitle?r.detail:r.title+" "+r.detail,r.layer);
     const pattern=r.id.startsWith("passage:")?PATTERNS.find(p=>p.id===languageMarkers(r.detail)[0]?.id):undefined;
     return {id:r.id,title:r.title,category:pattern?.label??layer.label,color:pattern?.color??layer.color,weight:r.layer==="sources"?sourceRecordCount({records:eligible},r.sourceKey??""):1,point:zonePoint(zones[0].id,r.id),zones};
   });
