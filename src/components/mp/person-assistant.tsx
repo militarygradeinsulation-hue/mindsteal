@@ -22,6 +22,7 @@ import { getPersonGoldenReportLinks } from "@/lib/mindprint/person-golden-report
 import { getState, setState, uid, useStore } from "@/lib/mindprint/store";
 import { captureCouncilMemory, addCouncilMemory } from "@/lib/mindprint/council-memory";
 import { readLocalConversation, saveLocalConversation, sanitizeChatMessages, chatWorkingWindow } from "@/lib/mindprint/chat-storage";
+import { appendPersonMemory, latestRecallQuestion, profileChatRecall } from "@/lib/mindprint/memory-recall";
 import { buildPersonaBrief } from "@/lib/mindprint/persona-chat";
 import { factsOnlyMindprint, isAttributedSpeech } from "@/lib/mindprint/facts-only";
 import { withRecoveredEvidence } from "@/lib/mindprint/extract";
@@ -218,9 +219,12 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
       if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
     } catch { /* A missing optional account session must not block gate-only users. */ }
     return headers;
-  }, prepareSendMessagesRequest: ({ body, messages }) => ({
-    body: { ...body, messages: chatWorkingWindow(messages) },
-  }), body: () => {
+  }, prepareSendMessagesRequest: ({ body, messages }) => {
+    const state = getState();
+    const latest = state.mindprints.find(p => p.id === profileRef.current.id) ?? profileRef.current;
+    const recall = councilRef.current ? {} : profileChatRecall(latest, state.memories ?? [], latestRecallQuestion(messages));
+    return { body: { ...body, ...recall, messages: chatWorkingWindow(messages) } };
+  }, body: () => {
     const latest = getState().mindprints.find(person => person.id === profileRef.current.id) ?? profileRef.current;
     const verified = factsOnlyMindprint(withRecoveredEvidence(latest));
     const docs = new Map(verified.sources.map(s => [s.id, s]));
@@ -252,8 +256,9 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
     if (councilRef.current) {
       const memo = captureCouncilMemory(textOf(ask), learned, new Date().toISOString());
       if (memo) setState(st => ({ ...st, councilMemories: addCouncilMemory(st.councilMemories ?? [], memo) }));
+      return; // Council history is not personal memory.
     }
-    setState((st) => ({ ...st, memories: [...(st.memories ?? []), { id: uid("mem"), mindprintId: mp.id, at: new Date().toISOString(), ask: textOf(ask).slice(0, 300), learned: learned.replace(/\s+/g, " ").slice(0, 500) }].slice(-1000) }));
+    if (!mp.demo) setState((st) => ({ ...st, memories: appendPersonMemory(st.memories ?? [], { id: uid("mem"), mindprintId: mp.id, at: new Date().toISOString(), ask: textOf(ask).slice(0, 300), learned: learned.replace(/\s+/g, " ").slice(0, 500) }) }));
   }, onError: (err) => toast.error(err.message || "The assistant could not answer.") });
   useEffect(() => { saveLocalConversation(mp.id, messages); }, [messages, mp.id]);
   useEffect(() => {
@@ -307,9 +312,9 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
           <ul className="max-h-48 space-y-1 overflow-y-auto">{[...councilMemories].reverse().slice(0, 25).map(entry => <li key={entry.id} className="flex gap-2 border border-line p-2"><span className="min-w-0 flex-1 break-words"><strong>{entry.kind}: </strong>{entry.text}</span><button type="button" aria-label="Forget council note" onClick={() => setState(st => ({ ...st, councilMemories: st.councilMemories.map(m => m.id === entry.id ? { ...m, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : m) }))} className="shrink-0 text-danger"><X className="size-3.5" /></button></li>)}</ul>
           {councilMemories.length > 0 && <button type="button" className="text-danger underline" onClick={() => setState(st => ({ ...st, councilMemories: st.councilMemories.map(m => ({ ...m, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })) }))}>Clear Council memory</button>}
         </section>}
-        {!councilOpen && <p className="mb-2 text-[11px] text-fg-muted">Conversation notes about this person. Council memory is accessible while Council is active.</p>}
+        {!councilOpen && <p className="mb-2 text-[11px] text-fg-muted">Conversation notes about this person. The assistant recalls relevant notes and source excerpts across saved history; old replies are not evidence. Council memory remains separate.</p>}
         <ul className="space-y-2">
-          {!memories.length && <li className="text-fg-muted">Nothing yet. Each question you ask about {mp.subject.name} is remembered here.</li>}
+          {!memories.length && <li className="text-fg-muted">No saved chat notes yet. Completed conversations about {mp.subject.name} are saved here.</li>}
           {[...memories].reverse().map((m) => <li key={m.id} className="flex gap-2 rounded-sm border border-line p-2"><div className="w-0 min-w-0 flex-1"><div className="text-fg-dim">{new Date(m.at).toLocaleDateString()} · You asked: {m.ask}</div><div className="mt-1 line-clamp-3 text-fg-muted">{m.learned}</div></div><button type="button" aria-label="Delete memory" className="self-start text-fg-dim hover:text-danger" onClick={() => setState((st) => ({ ...st, memories: (st.memories ?? []).filter((x) => x.id !== m.id) }))}><X className="size-3" /></button></li>)}
           <li className="text-[10px] text-fg-dim">Memories are notes from your chats, not facts about the person.</li>
         </ul>
