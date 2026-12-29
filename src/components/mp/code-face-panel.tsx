@@ -58,8 +58,9 @@ export function CodeFacePanel({ name, photoUrl, busy, reply }: { name:string; ph
   }
   function play(target:AvatarReply|null){
     if(!target||busy||typeof window==="undefined"||!("speechSynthesis" in window))return;
-    const voice=voices.find(v=>v.voiceURI===voiceId);
-    if(!voice){setSpeechNotice("A local device voice is not available.");return}
+    const selectedVoice=voices.find(v=>v.voiceURI===voiceId);
+    if(!selectedVoice){setSpeechNotice("A local device voice is not available.");return}
+    const voice:SpeechSynthesisVoice=selectedVoice;
     const chunks=speechChunks(target.text);
     if(!chunks.length)return;
     stopSpeech();
