@@ -59,9 +59,9 @@ export function RebuildAnalysisButton({ mp }: { mp: Mindprint }) {
   const run = useRebuildAnalysis();
   const [busy, setBusy] = useState(false);
   if (mp.demo || !rebuildInputs(mp).length) return null;
-  return <button type="button" disabled={busy} title="Re-analyze saved sources. No new searches or page reads."
+  return <button type="button" disabled={busy} title="Rebuild the saved analysis in English. Original source evidence is preserved; no new searches or page reads."
     className={cn(btnGhost, "justify-center", needsRebuild(mp) && "border-amber text-amber")}
-    onClick={async () => { setBusy(true); try { if (await run(mp.id)) toast.success("Analysis rebuilt from saved sources."); } finally { setBusy(false); } }}>
-    {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Sparkles className="h-4 w-4 shrink-0" />}Rebuild analysis
+    onClick={async () => { setBusy(true); try { if (await run(mp.id)) toast.success("Analysis rebuilt in English from saved sources."); } finally { setBusy(false); } }}>
+    {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Sparkles className="h-4 w-4 shrink-0" />}Rebuild in English
   </button>;
 }

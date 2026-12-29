@@ -31,6 +31,7 @@ export function SelectionReader() {
     const synth = window.speechSynthesis;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(pos.text);
+    u.lang = "en-US";
     u.onend = u.onerror = () => setSpeaking(false);
     setSpeaking(true);
     synth.speak(u);

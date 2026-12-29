@@ -1,3 +1,4 @@
+import { ENGLISH_OUTPUT_POLICY } from "../_shared/thinking-core.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { isInternalCall, isPublicHttpUrl } from "../_shared/internal-guard.ts";
 
@@ -176,7 +177,7 @@ RULES:
         model: "openai/gpt-6-luna",
         reasoning_effort: "none",
         messages: [
-          { role: "system", content: "You are a brand perception analyst. Return only valid JSON, no markdown fences." },
+          { role: "system", content: ENGLISH_OUTPUT_POLICY + "\n" + "You are a brand perception analyst. Return only valid JSON, no markdown fences." },
           { role: "user", content: prompt },
         ],
       }),

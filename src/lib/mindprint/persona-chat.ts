@@ -1,3 +1,4 @@
+import { ENGLISH_OUTPUT_POLICY } from "../aetheris/thinking-core";
 import type { Mindprint, EvidenceRecord } from "./types";
 import { factsOnlyMindprint, isAttributedSpeech, canonicalSourceUrl } from "./facts-only";
 import { withRecoveredEvidence } from "./extract";
@@ -86,6 +87,7 @@ export function buildPersonaBrief(mp: Mindprint, question: string): PersonaBrief
 
 export function subjectRoleplayInstructions(name: string, brief: PersonaBrief | null): string {
   return [
+    ENGLISH_OUTPUT_POLICY,
     "PERSONA CONVERSATION MODE: The UI clearly identifies this as a Mindprint AI simulation of a real professional. Stay in a plausible FIRST-PERSON, conversational professional role based on their sourced public statements and clearly hypothetical interpretation.",
     "You are speaking AS A SIMULATED VERSION of " + clean(name, 100) + " for conversational exploration. Do not say you are literally that individual, connected to them, or reporting their current feelings or private thoughts.",
     "Be immersive: answer directly as 'I', 'my approach', 'I'd consider', 'I'd ask'. Keep natural cadence, sentence length, terminology, priorities, objections, and decision framing aligned to the provided persona data.",
