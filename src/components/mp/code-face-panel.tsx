@@ -22,7 +22,7 @@ export function CodeFacePanel({ name, photoUrl, busy, reply }: { name:string; ph
     const api=window.speechSynthesis;
     const refresh=()=>{
       // Remote browser voices are excluded: do not send dialogue to an external speech provider.
-      const local=api.getVoices().filter(v=>v.localService===true);
+      const local=api.getVoices().filter(v=>v.localService===true&&/^en(?:-|$)/i.test(v.lang));
       setVoices(local);
       setVoiceId(id=>local.some(v=>v.voiceURI===id)?id:(local.find(v=>v.lang.toLowerCase().startsWith("en")&&v.default)??local.find(v=>v.lang.toLowerCase().startsWith("en"))??local[0])?.voiceURI??"");
     };
@@ -108,7 +108,7 @@ export function CodeFacePanel({ name, photoUrl, busy, reply }: { name:string; ph
       {photoStatus&&<p className="mp-codeface-note" role="status">{photoStatus}</p>}
       <div className="mp-codeface-voice">
         <label><span>DEVICE VOICE</span><select aria-label="Synthetic device voice" value={voiceId} disabled={speaking||!voices.length} onChange={e=>setVoiceId(e.target.value)}>
-          {!voices.length&&<option value="">No local voice</option>}{voices.map(v=><option value={v.voiceURI} key={v.voiceURI}>{v.name} · {v.lang}</option>)}
+          {!voices.length&&<option value="">No local English voice</option>}{voices.map(v=><option value={v.voiceURI} key={v.voiceURI}>{v.name} · {v.lang}</option>)}
         </select></label>
         <button type="button" onClick={()=>speaking||utterance.current?stopSpeech():play(reply)} disabled={(!reply||busy||!voiceId)&&!speaking} aria-label={speaking?"Stop voice":"Speak reply"}>{speaking?"Stop voice":"Speak reply"}</button>
         <button type="button" aria-pressed={auto} disabled={!voiceId} onClick={()=>{setAuto(v=>!v);if(auto)stopSpeech();}}>{auto?"Auto voice ON":"Auto voice OFF"}</button>

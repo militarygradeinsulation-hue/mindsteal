@@ -205,6 +205,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
       if (currentSession !== session.current) return;
       if (index >= parts.length) { setReading(null); setPaused(false); return; }
       const utterance = new SpeechSynthesisUtterance(parts[index++]);
+      utterance.lang = "en-US";
       utterance.onend = next;
       utterance.onerror = (event) => {
         if (currentSession !== session.current) return;
@@ -422,7 +423,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
                   const active = !expired && !link.revokedAt;
                   return <div key={link.id || link.token} className="border-b border-line py-3">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-fg-muted">Created {new Date(link.createdAt).toLocaleDateString()} · {link.revokedAt ? "Revoked" : expired ? "Expired" : "Active until " + new Date(link.expiresAt ?? link.createdAt).toLocaleDateString()}</span>
+                      <span className="text-fg-muted">Created {new Date(link.createdAt).toLocaleDateString("en-US")} · {link.revokedAt ? "Revoked" : expired ? "Expired" : "Active until " + new Date(link.expiresAt ?? link.createdAt).toLocaleDateString("en-US")}</span>
                       {active && <button type="button" className="text-amber underline disabled:opacity-50" disabled={shareBusy} onClick={() => link.id && void revokeShare(link.id)}>Revoke</button>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

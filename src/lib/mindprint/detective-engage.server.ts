@@ -1,3 +1,4 @@
+import { ENGLISH_OUTPUT_POLICY } from "../aetheris/thinking-core";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { isSiteUnlocked } from "../gate.server";
 
@@ -212,7 +213,7 @@ Return strict JSON:
 }
 Prefer the deterministic method/time supplied unless stronger supplied evidence clearly overrides it. No hype. No manipulation. JSON only.`;
   try{
-    const r=await fetch("https://ai.gateway.lovable.dev/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:MINDPRINT_TEXT_AI_MODEL,reasoning_effort:"none",response_format:{type:"json_object"},messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(prompt).slice(0,28000)}]})});
+    const r=await fetch("https://ai.gateway.lovable.dev/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:MINDPRINT_TEXT_AI_MODEL,reasoning_effort:"none",response_format:{type:"json_object"},messages:[{role:"system",content:ENGLISH_OUTPUT_POLICY+"\n"+system},{role:"user",content:JSON.stringify(prompt).slice(0,28000)}]})});
     if(!r.ok) return fallback;
     const raw=asObj(await r.json()); const content=str(asObj(arr(raw.choices)[0]).message ? asObj(asObj(arr(raw.choices)[0]).message).content : "",30000);
     const parsed=JSON.parse(content);

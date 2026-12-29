@@ -1,3 +1,4 @@
+import { ENGLISH_OUTPUT_POLICY } from "../aetheris/thinking-core";
 import { MINDPRINT_TEXT_AI_MODEL } from "./ai-model";
 import { generateText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -89,7 +90,7 @@ export async function handleResumeStudio(request: Request): Promise<Response> {
   try {
     const result = await generateText({
       model: provider.responses(MINDPRINT_TEXT_AI_MODEL),
-      system,
+      system: action === "extract" ? system : ENGLISH_OUTPUT_POLICY + "\n" + system,
       messages: [{ role: "user", content: message as Array<{type:"text";text:string}|ImageContent> }],
       abortSignal: request.signal,
       providerOptions: { openai: { store: false } },
@@ -129,7 +130,7 @@ async function generateFromMindprint(
   try {
     const result = await generateText({
       model: provider.responses(MINDPRINT_TEXT_AI_MODEL),
-      system: RESUME_SYSTEM,
+      system: ENGLISH_OUTPUT_POLICY + "\n" + RESUME_SYSTEM,
       prompt: JSON.stringify(input),
       maxRetries: 1,
       maxOutputTokens: 4000,
