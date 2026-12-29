@@ -6,7 +6,7 @@ import type { Mindprint, SourceType } from "@/lib/mindprint/types";
 import { SOURCE_LABEL } from "@/lib/mindprint/adapters";
 import { ConfidenceBadge, EvidenceCard, Panel, SignalBar, Spectrum, WhyButton } from "./kit";
 import { cn } from "@/lib/utils";
-import { readableReportEvidence, readableReportIndicator } from "@/lib/mindprint/report-evidence-display";
+import { EnglishEvidenceText } from "@/components/mp/english-evidence";
 
 export function CommunicationDNA({ m }: { m: Model }) {
   if (!m.spectrum.some(s => s.claim.evidence.length)) return null;
@@ -53,7 +53,7 @@ function ArchitectureInsights({ items }: { items: DossierTrait[] }) {
       <div className="flex items-start justify-between gap-2"><span className="font-medium">{t.label}</span><ConfidenceBadge score={t.confidence} compact /></div>
       <p className="mt-2 text-sm text-fg-muted">{t.explanation}</p>
       <ul className="mt-3 space-y-2">{t.evidence.map((e, j) => <li key={j} className="min-w-0 border-l-2 border-amber/40 pl-2 text-xs text-fg-muted">
-    <span className="ms-report-evidence-text">“{readableReportEvidence(e.text)}”</span>{" "}
+    <span className="ms-report-evidence-text"><EnglishEvidenceText quoted text={e.text} /></span>{" "}
     <a href={e.sourceUrl} target="_blank" rel="noreferrer" className="text-amber underline">View source</a>
   </li>)}</ul>
     </div>
@@ -74,7 +74,7 @@ export function ThinkingArchitecture({ m }: { m: Model }) {
             <SignalBar label={t.label} value={t.strength} claim={t.claim} />
             <div className="mt-2 eyebrow">Observed indicators</div>
             <ul className="mt-1 space-y-1 text-xs text-fg-muted">
-              {t.claim.evidence.slice(0, 2).map((e) => <li key={e.id} className="ms-report-indicator min-w-0">“{readableReportIndicator(e.rawExcerpt)}”</li>)}
+              {t.claim.evidence.slice(0, 2).map((e) => <li key={e.id} className="ms-report-indicator min-w-0"><EnglishEvidenceText quoted text={e.rawExcerpt} indicator /></li>)}
               {!t.claim.evidence.length && <li>No indicators observed.</li>}
             </ul>
           </div>
@@ -115,7 +115,7 @@ export function DecisionArchitecture({ m }: { m: Model }) {
               {d.supportScore > 0 && <span>{d.supportScore}/100 evidence support</span>}
             </div>
             <p className="mt-2 text-xs leading-5 text-fg-muted">{d.rationale}</p>
-            {d.dossierCitations.length > 0 && <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">Cited scan evidence ({d.dossierCitations.length})</summary><ul className="mt-1 space-y-2">{d.dossierCitations.map((c, i) => <li key={`${d.label}-${i}`} className="border-l border-amber/40 pl-2"><span className="break-words">“{readableReportEvidence(c.text)}”</span> <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber underline">Source</a></li>)}</ul></details>}
+            {d.dossierCitations.length > 0 && <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">Cited scan evidence ({d.dossierCitations.length})</summary><ul className="mt-1 space-y-2">{d.dossierCitations.map((c, i) => <li key={`${d.label}-${i}`} className="border-l border-amber/40 pl-2"><span className="break-words"><EnglishEvidenceText quoted text={c.text} /></span> <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber underline">Source</a></li>)}</ul></details>}
             <details className="mt-2 text-xs text-fg-muted"><summary className="cursor-pointer text-amber">How to verify</summary><p className="mt-1">{d.validationQuestion}</p></details>
           </div>
         ))}
@@ -180,8 +180,8 @@ export function PrioritySignals({ m }: { m: Model }) {
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p.label}</div><div className="flex items-center gap-2"><ConfidenceBadge score={p.confidence.score} /><WhyButton claim={p} /></div></div>
             <p className="mt-1 text-sm text-fg-muted">Hypothesis: {p.statement}</p>
             <div className="mt-2 grid gap-2 text-xs md:grid-cols-2">
-              <div><span className="eyebrow text-signal-ok">Supporting ({p.evidence.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">“{readableReportIndicator(p.evidence[0]?.rawExcerpt ?? "")}”</p></div>
-              <div><span className="eyebrow text-danger">Contradictory ({p.contradicting.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">{p.contradicting[0] ? `“${readableReportIndicator(p.contradicting[0].rawExcerpt)}”` : "None observed."}</p></div>
+              <div><span className="eyebrow text-signal-ok">Supporting ({p.evidence.length})</span><p className="mt-1 line-clamp-2 text-fg-muted"><EnglishEvidenceText quoted text={p.evidence[0]?.rawExcerpt ?? ""} indicator /></p></div>
+              <div><span className="eyebrow text-danger">Contradictory ({p.contradicting.length})</span><p className="mt-1 line-clamp-2 text-fg-muted">{p.contradicting[0] ? <EnglishEvidenceText quoted text={p.contradicting[0].rawExcerpt} indicator /> : "None observed."}</p></div>
             </div>
           </div>
         ))}
@@ -221,7 +221,7 @@ export function RiskChange({ m }: { m: Model }) {
           <div key={r.key} className="rounded-sm border border-line p-3">
             <div className="flex items-center justify-between gap-2"><span className="font-medium">{r.label}</span><ConfidenceBadge score={r.claim.confidence.score} compact /></div>
             <p className="mt-1 text-xs text-fg-muted">{r.claim.evidence.length ? `Observed language: ${r.description.toLowerCase()}.` : "Not observed in available material."}</p>
-            {r.claim.evidence[0] ? <p className="mt-3 line-clamp-3 border-l border-amber/50 pl-2 text-xs">“{readableReportIndicator(r.claim.evidence[0].rawExcerpt)}”</p> : <p className="mt-3 text-xs text-fg-dim">Add public writing or interview excerpts to assess this signal.</p>}
+            {r.claim.evidence[0] ? <p className="mt-3 line-clamp-3 border-l border-amber/50 pl-2 text-xs"><EnglishEvidenceText quoted text={r.claim.evidence[0].rawExcerpt} indicator /></p> : <p className="mt-3 text-xs text-fg-dim">Add public writing or interview excerpts to assess this signal.</p>}
             <div className="mt-3 flex items-center justify-between gap-2 text-xs"><span className="font-mono text-fg-dim">{r.claim.evidence.length} records {r.claim.evidence[0] ? `· ${r.claim.evidence[0].sourceName}` : ""}</span><WhyButton claim={r.claim} /></div>
           </div>
         ))}
