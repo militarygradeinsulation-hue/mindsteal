@@ -91,6 +91,19 @@ describe("Council upload interface contracts", () => {
     expect(chat).toContain('data-testid="ai-reading-area"');
     expect(chat).toContain('data-testid="compact-chat-composer"');
   });
+  it("keeps optional self-reflection inside the collapsed Memory drawer, not the composer", () => {
+    const chat = source("../../components/mp/person-assistant.tsx");
+    const drawer = chat.indexOf('<div hidden={!showMem}');
+    const reflection = chat.indexOf('data-testid="self-reflection-settings"');
+    const reading = chat.indexOf('data-testid="ai-reading-area"');
+    const composer = chat.indexOf('data-testid="compact-chat-composer"');
+    expect(drawer).toBeGreaterThan(-1);
+    expect(reflection).toBeGreaterThan(drawer);
+    expect(reflection).toBeLessThan(reading);
+    expect(chat.slice(composer)).not.toContain("This is my own profile.");
+    expect(chat).toContain("const [captureSelf,setCaptureSelf]=useState(false)");
+    expect(chat).toContain('if(captureSelf&&mindsetRef.current==="joseph"&&!councilRef.current&&!mp.demo)');
+  });
   it("supports preview/removal, keeps context room-local and cancels reading on unmount", () => {
     const component = source("../../components/mp/council-context-upload.tsx");
     expect(component).toContain("Upload context");
