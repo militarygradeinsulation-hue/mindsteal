@@ -1,3 +1,4 @@
+import { EnglishEvidenceProvider, EnglishEvidenceText } from "@/components/mp/english-evidence";
 import { useAutomaticResearch } from "@/components/mp/automatic-research";
 import { PersonalityColor } from "@/components/mp/style-card";
 import { MindSpace } from "@/components/mp/mind-space";
@@ -279,6 +280,7 @@ function Profile() {
   const remove = () => { if (!confirm("Delete this Mindprint and all underlying source data?")) return; setState((s) => ({ ...s, mindprints: s.mindprints.filter((x) => x.id !== mp.id), trailNotes:s.trailNotes?.filter(n=>n.mindprintId!==mp.id), notes: s.notes.filter((n) => n.mindprintId !== mp.id) })); audit("Deleted Mindprint", mp.subject.name); navigate({ to: "/mindprints" }); };
 
   return (
+    <EnglishEvidenceProvider key={mp.id} passages={mp.evidence.map(e => e.rawExcerpt)}>
     <div>
       {goldenDropActive && <div role="status" aria-live="polite" className="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center border-[6px] border-dashed border-amber bg-black/80 p-6">
         <div className="max-w-lg border border-amber bg-panel px-6 py-8 text-center shadow-2xl">
@@ -418,7 +420,7 @@ function Profile() {
           <Stat label="Source coverage" value={`${m.sourceTypes.length} types`} hint={m.sourceTypes.map((t) => SOURCE_LABEL[t]).join(", ")} />
           <Stat label="Last analyzed" value={<span className="text-xl">{mp.updatedAt.slice(0, 10)}</span>} hint={new Date(mp.updatedAt).toUTCString().slice(17, 25) + " UTC"} />
         </div>
-        <div className="ms-profile-summary mt-5 grid gap-2">{m.synthesis.map((line, i) => <p key={i} className="border-l-2 border-line-strong py-1 pl-3 text-[15px] leading-7 sm:text-base">{line}</p>)}</div>
+        <div className="ms-profile-summary mt-5 grid gap-2">{m.synthesis.map((line, i) => <p key={i} className="border-l-2 border-line-strong py-1 pl-3 text-[15px] leading-7 sm:text-base"><EnglishEvidenceText text={line} /></p>)}</div>
       </Panel>
 
       {mp.dossier && <div className="mt-6"><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></div>}
@@ -502,6 +504,7 @@ function Profile() {
       <TranscriptDialog open={transcript} setOpen={setTranscript} mp={mp} />
       <PersonAssistant mp={mp} request={conversationRequest} onRequestHandled={() => setConversationRequest(null)} onReviewReflection={()=>{setConversationRequest(null);requestPatterns(n=>n+1)}} />
     </div>
+    </EnglishEvidenceProvider>
   );
 }
 

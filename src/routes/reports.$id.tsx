@@ -1,3 +1,4 @@
+import { EnglishEvidenceProvider, EnglishEvidenceText } from "@/components/mp/english-evidence";
 import { useAutomaticResearch } from "@/components/mp/automatic-research";
 import { MINDPRINT_ORIGIN } from "@/lib/mindprint/app-origin";
 import { PersonalityColor } from "@/components/mp/style-card";
@@ -360,6 +361,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
   const H = ({ n, t }: { n: string; t: string }) => <ReportHeading n={n} t={t} active={reading === n} paused={paused} onListen={listen} />;
 
   return (
+    <EnglishEvidenceProvider key={mp.id} allowTranslation={!shared} passages={mp.evidence.map(e => e.rawExcerpt)}>
     <ExplainProvider expanded={intel && !shared}>
       <div className={cn("ms-report min-h-screen bg-black text-white", intel ? "ms-intel-report" : quick ? "ms-quick-report" : "ms-full-report")}>
         {shared ? <div className="ms-report-toolbar no-print flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-3"><span className="font-mono text-xs text-amber">MINDPRINT / SHARED INTEL REPORT · READ ONLY</span><button type="button" className={btnPrimary} onClick={saveVisualPdf}><Printer className="h-4 w-4"/>Print / Save PDF</button></div> : <div className={cn("ms-report-toolbar no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 md:px-6", embedded && "hidden")}> 
@@ -555,7 +557,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
 
 
           {quick ? <><div id="mp-report-quick"><QuickReportBody mp={mp} /></div></> : <>
-          {!!(m.synthesis.length) && <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Documented professional work" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}>{s}</p>)}</div></section>}
+          {!!(m.synthesis.length) && <section id="mp-report-snapshot" className="ms-report-section"><H n="01" t="Documented professional work" /><div className="space-y-2">{m.synthesis.map((s) => <p key={s}><EnglishEvidenceText text={s} /></p>)}</div></section>}
           {!!mp.researchGraph?.facts.length && <div id="mp-report-verified-research"><ResearchGraphPanel graph={mp.researchGraph} expanded /></div>}
           {mp.dossier && <section id="mp-report-dossier" className="ms-report-section"><H n="01b" t="Investigative Dossier" /><DossierView d={mp.dossier} name={mp.subject.name} learn={learnProps} /></section>}
 
@@ -605,6 +607,7 @@ export function ReportDocument({ id, shared, onBrandTap, ownerMarked = false, in
         {!shared && <ReportAssistant reportId={rep.id} subject={mp.subject.name} open={askOpen} onClose={() => setAskOpen(false)} />}
       </div>
     </ExplainProvider>
+    </EnglishEvidenceProvider>
   );
 }
 
