@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Conversation, ConversationContent, ConversationScrollButton, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { AssistantMessageActions } from "./assistant-message-actions";
+import { CodeFacePanel, type AvatarReply } from "./code-face-panel";
 import { CouncilSpeakerResponse } from "./council-speaker-response";
 import { PromptInput, PromptInputTextarea, PromptInputFooter, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -198,6 +199,8 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
   const [roles, setRoles] = useState<CouncilRoleId[]>(["marketing", "sales", "psychology"]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>(() => initialCouncilPersonId ? [initialCouncilPersonId] : []);
   const [showMem, setShowMem] = useState(false);
+  const [avatarReply, setAvatarReply] = useState<AvatarReply | null>(null);
+  useEffect(() => { if (mindset !== "subject" || councilOpen) setAvatarReply(null); }, [mindset, councilOpen]);
   const [captureSelf,setCaptureSelf]=useState(false);
   const [lastReflection,setLastReflection]=useState<string[]>([]);
   const reflectionNotes=useStore(st=>st.trailNotes);
@@ -248,11 +251,12 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
         })),
       })).slice(0, 4),
     mindset: mindsetRef.current, autoCouncil: councilRef.current && autoCouncilRef.current, councilRoles: councilRef.current && !autoCouncilRef.current ? rolesRef.current : [], councilPersonIds: councilRef.current ? peopleRef.current : [], evidence }) } })).current;
-  const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all }) => {
+  const { messages, sendMessage, status, stop, error } = useChat({ id: mp.id, messages: initial, transport, onFinish: ({ message, messages: all, isAbort, isError }) => {
     if (message.role !== "assistant") return;
     const ask = [...all].reverse().find((m) => m.role === "user");
     const learned = textOf(message);
     if (!ask || !learned) return;
+    if (!isAbort && !isError && !councilRef.current && mindsetRef.current === "subject") setAvatarReply({id: message.id, text: learned});
     if (councilRef.current) {
       const memo = captureCouncilMemory(textOf(ask), learned, new Date().toISOString());
       if (memo) setState(st => ({ ...st, councilMemories: addCouncilMemory(st.councilMemories ?? [], memo) }));
@@ -286,6 +290,7 @@ function Chat({ mp, initial, defaultCouncil = false, allowSubjectLens = true, re
           className={"min-h-9 border px-2 disabled:opacity-50 " + (mindset === "joseph" ? "border-amber bg-amber/15 font-semibold text-amber" : "border-line text-fg-muted")}>Analyst</button>
       </div>
     </div>}
+    {allowSubjectLens && !councilOpen && mindset === "subject" && <CodeFacePanel key={mp.id} name={mp.subject.name} photoUrl={mp.subject.photoOptOut ? undefined : mp.subject.photoUrl} busy={busy} reply={avatarReply}/>}
     {/* This drawer never takes the majority of the reading space. Hidden, not remounted. */}
     <div hidden={readingExpanded || (!councilExpanded && !showMem)} className="max-h-[28%] shrink-0 overflow-y-auto overscroll-contain border-b border-line sm:max-h-[35%]" data-testid="council-settings-drawer">
       <fieldset hidden={!councilExpanded} disabled={busy} className="min-w-0 space-y-2 px-3 py-2 text-xs disabled:opacity-70">
