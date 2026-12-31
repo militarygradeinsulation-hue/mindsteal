@@ -24,3 +24,21 @@ export async function sendPurchaseToCommand(order: PurchaseEvent): Promise<boole
     return false;
   }
 }
+
+export type SignalLeadStatus = "queued" | "delivered" | "limited" | "review" | "completed" | "failed";
+export async function sendSignalLeadToCommand(event:{id:string;email:string;status:SignalLeadStatus;followUpConsent:boolean}):Promise<boolean>{
+  const secret=process.env["COMMAND_INTAKE_SECRET"];
+  if(!secret||secret.length<32)return false;
+  try{
+    const raw=JSON.stringify({source:"mindprint",kind:"signal.lead",key:"signal-mindprint:"+event.id,
+      title:"Mindprint · Signal Capture",email:event.email,status:event.status,followUpConsent:event.followUpConsent,
+      summary:"Verified email; private Mindprint requested. Follow-up requires the recorded opt-in."});
+    const timestamp=String(Date.now()),enc=new TextEncoder();
+    const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+    const bytes=new Uint8Array(await crypto.subtle.sign("HMAC",key,enc.encode(timestamp+"."+raw)));
+    const signature=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+    const response=await fetch("https://aetheriscommand.lovable.app/api/aetheris-systems",{method:"POST",redirect:"error",
+      signal:AbortSignal.timeout(4000),headers:{"Content-Type":"application/json","x-aetheris-timestamp":timestamp,"x-aetheris-signature":signature},body:raw});
+    return response.ok;
+  }catch{return false;}
+}

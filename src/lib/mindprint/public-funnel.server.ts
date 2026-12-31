@@ -23,6 +23,10 @@ import { websiteKey, loadWebsiteBrain, saveWebsiteBrain } from "./brain-code-reg
 import { websiteReport } from "./public-brain-code";
 import { buildBrainCodeReport } from "./brain-code-report";
 import { safeBrainText } from "./brain-code";
+import { parsePrivateMindCode } from "./signal-capture";
+import { authorizePrivateMindCode, issuePrivateMindCode, reserveVerifiedSignalQuota, recordVerifiedSignalLead, getVerifiedSignalConsent, updateVerifiedSignalConsent, type VerifiedSignalLead } from "./signal-capture.server";
+import type { WebsiteBrainState } from "./public-brain-code";
+import type { SignalLeadStatus } from "@/lib/command-bridge.server";
 
 type CheckoutSession = {
   id: string; url?: string; mode?: string; payment_status?: string; status?: string;
@@ -486,13 +490,19 @@ export async function getPaidReport(request: Request): Promise<Response> {
   return new Response(html,{status:200,headers:{...jsonHeaders,"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
 }
 export function publicCheckoutConfiguration() { return ok({ checkoutReady: deliveryReady(), priceCents:PRICE_CENTS, prices:PAID_MINDPRINT_PRICES, currency:"USD" }); }
+export function signalCaptureConfiguration(){
+  // This is a no-cost capability probe, not proof of completed email or scan delivery.
+  return ok({version:1,privateMindCode:true,verifiedAccountRequired:true,
+    configured:(process.env["SESSION_SECRET"]||"").length>=32,
+    commandConfigured:(process.env["COMMAND_INTAKE_SECRET"]||"").length>=32});
+}
 
 
 // Website registrations are isolated from workspace scans and paid checkout.
 // The account is verified by Supabase; a LinkedIn URL is a source reference,
 // not proof that the registrant controls that LinkedIn account.
 const brainRegistrationInput=z.object({
-  action:z.enum(["load","preview","publish","revoke"]),
+  action:z.enum(["load","preview","publish","revoke","issue-private","revoke-private","update-followup"]),
   url:z.string().trim().max(500),
   fullName:z.string().trim().max(120).optional(),
   company:z.string().trim().max(160).optional(),
@@ -500,66 +510,175 @@ const brainRegistrationInput=z.object({
   profileText:z.string().trim().max(10000).optional(),
   consent:z.boolean().optional(),
   publishConsent:z.boolean().optional(),
+  signalCapture:z.boolean().optional(),
+  followUpConsent:z.boolean().optional(),
 });
+function registeredReport(state:WebsiteBrainState,privateOnly=false){
+  // Never return a public lookup code for an unpublished registration.
+  // A private Mind Code is delivered separately, once, and only to its owner.
+  const report={...state.report,
+    signature:{...state.report.signature,code:state.published&&!privateOnly?state.report.signature.code:"PRIVATE REPORT · VERIFIED ACCOUNT REQUIRED"},
+    scope:state.published&&!privateOnly?state.report.scope:"Private preview of your professional source material"};
+  return report;
+}
+function registrationResponse(state:WebsiteBrainState,privateCode:string|null=null,commandReceived?:boolean,consent?:boolean){
+  return ok({
+    published:state.published,
+    code:state.published?state.report.signature.code:null,
+    privateCode,
+    privateExpiresAt:state.privateAccess&&Date.parse(state.privateAccess.expiresAt)>Date.now()?state.privateAccess.expiresAt:null,
+    followUpConsent:consent??state.signalCapture?.followUpConsent??false,
+    commandReceived,
+    report:registeredReport(state),
+  });
+}
 export async function publicBrainRegistration(request:Request):Promise<Response>{
+  let lead:VerifiedSignalLead|undefined;
+  let commandReceived:boolean|undefined;
+  const mark=async(status:SignalLeadStatus,sourceCount?:number)=>{
+    if(!lead)return;
+    const saved=await recordVerifiedSignalLead(lead,status,sourceCount);
+    commandReceived=saved.commandReceived;
+    lead.followUpConsent=saved.followUpConsent;
+  };
   try {
     const bearer=/^Bearer (\S+)$/i.exec(request.headers.get("authorization")||"")?.[1];
-    if(!bearer)return failure("Sign in to register or manage your own Brain Code.",401);
+    if(!bearer)return failure("Sign in to register or manage your own Mind Code.",401);
     const {data:auth,error:authError}=await supabaseAdmin.auth.getUser(bearer);
-    if(authError||!auth.user||auth.user.is_anonymous||(auth.user.email&&!auth.user.email_confirmed_at))
-      return failure("Confirm your account and sign in to manage your Brain Code.",401);
-    const parsed=brainRegistrationInput.safeParse(await request.json());
+    if(authError||!auth.user||auth.user.is_anonymous||!auth.user.email||!auth.user.email_confirmed_at)
+      return failure("Confirm your email and sign in to manage your Mind Code.",401);
+    const owner=auth.user.id,email=auth.user.email.trim().toLowerCase();
+    // Resolve private codes only within the verified account. A raw registry key,
+    // unverified mailbox, expired or revoked code never grants report access.
+    const reader=request.body?.getReader();
+    if(!reader)return failure("Invalid registration request.",400);
+    const decoder=new TextDecoder();
+    let size=0,bodyText="";
+    for(;;){
+      const part=await reader.read();
+      if(part.done)break;
+      size+=part.value.byteLength;
+      if(size>48_000){await reader.cancel();return failure("Registration request is too large.",413);}
+      bodyText+=decoder.decode(part.value,{stream:true});
+    }
+    let body:unknown;
+    try{body=JSON.parse(bodyText+decoder.decode());}catch{return failure("Invalid registration request.",400);}
+    const raw=body&&typeof body==="object"&&!Array.isArray(body)?body as Record<string,unknown>:{};
+    if(raw.action==="resolve-private"){
+      const code=typeof raw.privateCode==="string"?raw.privateCode:"";
+      const decoded=code.length<=120?parsePrivateMindCode(code):null;
+      if(!decoded)return failure("This private Mind Code is unavailable.",404);
+      const loaded=await loadWebsiteBrain(decoded.key);
+      if(!loaded||!authorizePrivateMindCode(code,owner,loaded.state.privateAccess))
+        return failure("This private Mind Code is unavailable for this account or may have expired.",404);
+      return ok({report:registeredReport(loaded.state,true)});
+    }
+    const parsed=brainRegistrationInput.safeParse(body);
     if(!parsed.success)return failure("Enter a valid LinkedIn profile URL.",422);
     const input=parsed.data,url=normalizeLinkedIn(input.url);
     if(!url)return failure("Use a personal LinkedIn profile URL such as linkedin.com/in/username.",422);
-    const key=websiteKey("account",auth.user.id,url);
+    const key=websiteKey("account",owner,url);
     const previous=await loadWebsiteBrain(key),stored=previous?.state;
-    const result=(state:NonNullable<typeof stored>)=>ok({published:state.published,
-      code:state.published?state.report.signature.code:null,
-      report:{...state.report,scope:state.published?state.report.scope:"Private preview of the professional information you can approve for publication"}});
-    if(input.action==="load")return stored?result(stored):ok({published:false,code:null,report:null});
+    if(input.action==="load")return stored?registrationResponse(stored,null,undefined,stored.signalCapture?await getVerifiedSignalConsent(owner,email,url):undefined):ok({published:false,code:null,privateCode:null,report:null});
     if(input.action==="revoke"){
-      if(!stored)return ok({published:false,code:null,report:null});
+      if(!stored)return ok({published:false,code:null,privateCode:null,report:null});
       const next={...stored,published:false,approvedAt:undefined};
       await saveWebsiteBrain(next,previous);
-      return result(next);
+      return registrationResponse(next);
     }
     if(input.action==="publish"){
       if(!stored)return failure("Build and review your report first.",409);
       if(input.publishConsent!==true)return failure("Confirm that you approve publication of the displayed professional report.",422);
       const next={...stored,published:true,approvedAt:new Date().toISOString()};
       await saveWebsiteBrain(next,previous);
-      return result(next);
+      return registrationResponse(next);
+    }
+    if(input.action==="revoke-private"){
+      if(!stored)return failure("Build your report first.",409);
+      const next={...stored,privateAccess:undefined};
+      await saveWebsiteBrain(next,previous);
+      return registrationResponse(next,null,undefined,next.signalCapture?await getVerifiedSignalConsent(owner,email,url):undefined);
+    }
+    if(input.action==="issue-private"){
+      if(!stored)return failure("Build your report first.",409);
+      const issued=issuePrivateMindCode(key,owner);
+      const next={...stored,privateAccess:issued.access};
+      await saveWebsiteBrain(next,previous);
+      return registrationResponse(next,issued.code,undefined,next.signalCapture?await getVerifiedSignalConsent(owner,email,url):undefined);
+    }
+    if(input.action==="update-followup"){
+      if(typeof input.followUpConsent!=="boolean")return failure("Choose your follow-up preference.",422);
+      if(!await updateVerifiedSignalConsent(owner,email,url,input.followUpConsent))
+        return failure("No verified Signal Capture request is associated with this profile yet.",404);
+      if(!stored)return ok({published:false,code:null,privateCode:null,report:null,followUpConsent:input.followUpConsent});
+      const next={...stored,signalCapture:{followUpConsent:input.followUpConsent}};
+      await saveWebsiteBrain(next,previous);
+      return registrationResponse(next);
     }
     if(input.consent!==true)return failure("Confirm that this is your profile and that you authorize research of your professional information.",422);
-    // A published report stays available until its owner revokes it; avoid
-    // silently replacing the approved snapshot or spending credits on repeats.
-    if(stored?.published)return result(stored);
     const suppliedText=input.profileText?.trim()||"";
-    if(stored&&!suppliedText)return result(stored);
     if(suppliedText&&(suppliedText.length<40||!input.fullName||!safeBrainText(input.fullName)))return failure("Provide your name and at least 40 characters of your own professional writing.",422);
+    const signal=!!(input.signalCapture||stored?.signalCapture);
+    const followUpConsent=input.followUpConsent===true;
+    if(signal){
+      lead={owner,email,url,name:input.fullName&&safeBrainText(input.fullName)?input.fullName:undefined,
+        company:input.company&&safeBrainText(input.company)?input.company:undefined,followUpConsent};
+      await mark("queued");
+    }
+    // Existing completed reports are reused. A published snapshot stays private
+    // or published according to its owner's previous explicit publication choice.
+    if(stored&&(stored.published||!suppliedText)){
+      if(signal){
+        const issued=issuePrivateMindCode(key,owner);
+        const next={...stored,signalCapture:{followUpConsent},privateAccess:issued.access};
+        await saveWebsiteBrain(next,previous);
+        await mark("completed",stored.report.sources.length);
+        return registrationResponse(next,issued.code,commandReceived,lead?.followUpConsent);
+      }
+      return registrationResponse(stored);
+    }
     const mode:ScanMode=suppliedText?"provided_text":"public_lookup";
     const reservation=await reserveQuota(request,url,mode);
-    if(!reservation.allowed)return failure(quotaMessage(mode,reservation.reason,reservation.retryAfterSeconds),429);
+    if(!reservation.allowed){
+      await mark("limited");
+      return failure(quotaMessage(mode,reservation.reason,reservation.retryAfterSeconds),429);
+    }
+    // Enforce atomic limits for all new account registrations, regardless of
+    // whether the caller supplies the marketing/source marker.
+    if(!await reserveVerifiedSignalQuota(owner,email,mode)){
+      await mark("limited");
+      return failure("Today's verified Mindprint allowance is full. Try tomorrow or paste authorized professional writing using the separate text allowance.",429);
+    }
     const at=new Date().toISOString();
     let sourceResult:AutofillResult;
     if(suppliedText){
       sourceResult={...fallbackFromText(url,suppliedText),name:input.fullName!,role:input.role||"Not established",company:input.company||"Not established",headline:"Self-submitted professional material (identity not independently verified)"};
     }else{
+      // quickResearch disables direct LinkedIn retrieval and skips competing
+      // namesake/research expansions outside the bounded public-search pipeline.
       const found=await runPublicSourceEnrichment(url,{name:input.fullName,company:input.company,role:input.role},createPublicResearchProviderState({fullText:true,quick:true}),{skipCompetitors:true,quickResearch:true});
-      if(!found.ok||!hasMatchingLinkedInSource(url,found))
+      if(!found.ok||!hasMatchingLinkedInSource(url,found)){
+        await mark("review");
         return failure("LinkedIn did not provide attributable professional material. Add your name and paste your own LinkedIn About section or professional writing below.",422);
+      }
       sourceResult=found;
     }
     const profile={...fromEnrichment(url,sourceResult,at),id:"website-registration-"+key,updatedAt:at};
     const report=websiteReport(buildBrainCodeReport(profile,true,!!suppliedText),key);
-    if(!report.sources.length||(!report.evidence.length&&!report.timeline.length&&!report.signature.terms.length))
+    if(!report.sources.length||(!report.evidence.length&&!report.timeline.length&&!report.signature.terms.length)){
+      await mark("review");
       return failure("Not enough source-backed professional information was found. Paste a few paragraphs of your own public professional writing and try again.",422);
-    const next={schema:"mindprint.website-brain/v2" as const,key,published:false,report};
+    }
+    const issued=signal?issuePrivateMindCode(key,owner):null;
+    const next:WebsiteBrainState={schema:"mindprint.website-brain/v2",key,published:false,report,
+      ...(signal?{signalCapture:{followUpConsent},privateAccess:issued?.access}:{}),
+    };
     await saveWebsiteBrain(next,previous);
-    return result(next);
+    await mark("completed",report.sources.length);
+    return registrationResponse(next,issued?.code??null,commandReceived,lead?.followUpConsent);
   }catch(error){
+    if(lead)await mark("failed").catch(()=>undefined);
     console.error("[brain-registration] operation failed",error instanceof Error?error.name:"unknown");
-    return failure("The Brain Code registration could not be completed. Try again or add your own professional writing.",503);
+    return failure("The Mind Code registration could not be completed. Try again or add your own professional writing.",503);
   }
 }

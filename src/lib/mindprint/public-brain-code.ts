@@ -1,4 +1,5 @@
 import { parseBrainCode } from "./brain-code";
+import type { PrivateMindAccess } from "./signal-capture";
 import type { BrainCodeReport } from "./brain-code-report";
 
 /** Website codes have an opaque 128-bit lookup key. They are not private vault identifiers. */
@@ -30,6 +31,9 @@ export type WebsiteBrainState = {
   /** Never returned by public lookup. */
   grant?: { owner: string; profileId: string; profileUpdatedAt: string };
   approvedAt?: string;
+  /** Account-only code metadata; never serialized into the report. */
+  privateAccess?: PrivateMindAccess;
+  signalCapture?: { followUpConsent:boolean };
 };
 export function readWebsiteBrainState(value: unknown, key: string): WebsiteBrainState | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
