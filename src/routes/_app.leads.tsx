@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, RefreshCw, Trash2, Flame, Mail } from "lucide-react";
 import { toast } from "sonner";
+import {signalConsentFromNotes} from "@/lib/mindprint/signal-capture";
 import { deletePublicLead, listPublicLeads, siteInterest, updatePublicLeadStatus, type PublicLeadRow, type SiteInterest, type InterestVisitor } from "@/lib/mindprint/public-leads.functions";
 
 export const Route = createFileRoute("/_app/leads")({
@@ -91,12 +92,12 @@ function Leads() {
       <h2 id="leads-h" className="font-mono text-xs uppercase tracking-[.16em] text-amber">Contact requests</h2>
       {!loading && !leads.length && <div className="border border-line p-6 text-sm text-fg-muted">No leads yet.</div>}
       <div className="grid gap-4">
-        {leads.map(lead => { const trail = trailByLead.get(lead.id); return <article key={lead.id} className="border border-line bg-panel p-5">
+        {leads.map(lead => { const trail = trailByLead.get(lead.id); const marketing=signalConsentFromNotes(lead.notes); return <article key={lead.id} className="border border-line bg-panel p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h3 className="text-xl font-semibold">{lead.full_name}</h3><p className="mt-1 text-sm text-fg-muted">{lead.company || "Company not provided"} · <a className="underline" href={"mailto:" + lead.email}>{lead.email}</a>{lead.phone ? " · " + lead.phone : ""}</p>
+            <div><h3 className="text-xl font-semibold">{lead.full_name}</h3><p className="mt-1 text-sm text-fg-muted">{lead.company || "Company not provided"} · {marketing===false?<span title="No marketing follow-up permission">{lead.email}</span>:<a className="underline" href={"mailto:" + lead.email}>{lead.email}</a>}{lead.phone ? " · " + lead.phone : ""}</p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-fg-dim">{new Date(lead.created_at).toLocaleString()} · scan {lead.scan_status} · {lead.source_count ?? 0} sources</p></div>
             <div className="flex items-center gap-2">
-              <a href={"mailto:" + lead.email} className="ms-action px-3 py-2"><Mail className="h-4 w-4" />Email</a>
+              {marketing===false?<span className="text-xs text-fg-muted">No follow-up opt-in</span>:<a href={"mailto:" + lead.email} className="ms-action px-3 py-2"><Mail className="h-4 w-4" />Email</a>}
               <select aria-label={"Status for " + lead.full_name} value={lead.status} onChange={e => void setStatus(lead.id, e.target.value as PublicLeadRow["status"])} className="border border-line bg-black px-3 py-2 text-xs uppercase">
                 <option value="new">New</option><option value="reviewing">Reviewing</option><option value="contacted">Contacted</option><option value="closed">Closed</option>
               </select>

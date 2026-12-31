@@ -1,3 +1,4 @@
+import {isSignalCapture,markSignalCapture} from "./signal-capture";
 import type { SiteEvent } from "./site-events";
 
 const rand = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => (b % 36).toString(36)).join("");
@@ -7,7 +8,7 @@ function stored(store: () => Storage, key: string, n: number) {
 }
 let ids: { visitor: string; session: string } | null = null;
 export function siteVisitor() {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || isSignalCapture()) return null;
   return ids ??= { visitor: stored(() => localStorage, "mp.visitor", 20), session: stored(() => sessionStorage, "mp.session", 12) };
 }
 
@@ -27,6 +28,7 @@ const INTEREST = /^\/(examples|golden-preview|how-it-works|methodology|purchase-
 /** Page view, engaged time and clicks on links and buttons that show interest. */
 export function startSiteTracking(): () => void {
   if (typeof window === "undefined") return () => undefined;
+  if(isSignalCapture()){markSignalCapture();return ()=>undefined;}
   track("view", document.title.slice(0, 160));
   const started = Date.now(); let engaged = false;
   const onScroll = () => { if (!engaged && Date.now() - started > 20000 && scrollY > innerHeight) { engaged = true; track("engaged", "20s + scrolled"); } };

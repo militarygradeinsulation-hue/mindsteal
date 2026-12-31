@@ -4,6 +4,7 @@ import {ArrowLeft,Search} from "lucide-react";
 import {BrainCodeDossier} from "@/components/mp/brain-code-dossier";
 import {BrainCodeSearch} from "@/components/mp/brain-code-lookup";
 import {clearBrainReport,peekBrainReport} from "@/lib/mindprint/brain-report-handoff";
+import {supabase} from "@/integrations/supabase/client";
 import type {BrainCodeReport} from "@/lib/mindprint/brain-code-report";
 
 export const Route=createFileRoute("/brain-report")({
@@ -25,6 +26,16 @@ function BrainReportPage(){
     window.addEventListener("pageshow",restore);
     return()=>window.removeEventListener("pageshow",restore);
   },[]);
+  useEffect(()=>{
+    if(!report?.scope.startsWith("Private preview"))return;
+    let active=true,ownerId:string|undefined;
+    void supabase.auth.getSession().then(({data})=>{if(active){ownerId=data.session?.user.id;if(!ownerId)setReport(null);}});
+    const {data}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(!active)return;
+      if(!session||(ownerId&&ownerId!==session.user.id)||event==="SIGNED_OUT")setReport(null);
+    });
+    return()=>{active=false;data.subscription.unsubscribe();};
+  },[report]);
   function reveal(next:BrainCodeReport){setReport(next);window.scrollTo(0,0);}
   function reset(){clearBrainReport();setReport(null);window.scrollTo(0,0);}
   return <div className="min-h-screen bg-[#080d14] text-white">
