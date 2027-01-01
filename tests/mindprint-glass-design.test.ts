@@ -78,6 +78,19 @@ describe("Mindprint homepage-only glass styling and preserved site colors", () =
     expect(home).not.toMatch(/#130e0b|#16100c|#0b0a09|#553b2c|#63422d|#8b5026/i);
   });
 
+  it("offers a disclosed, user-initiated Lovable referral without changing the Mindprint funnel", () => {
+    const offer = home.match(/<aside aria-label="Lovable referral offer"[\s\S]*?<\/aside>/)?.[0];
+    expect(offer).toBeDefined();
+    expect(offer).toContain("10 bonus build and chat credits");
+    expect(offer).toContain("Eligible first-time Lovable signups");
+    expect(offer).toContain("Aetheris may earn referral rewards");
+    expect(offer).toContain('href="https://lovable.dev/invite/NRXRILN"');
+    expect(offer).toContain('href="https://docs.lovable.dev/introduction/referral-program"');
+    expect(offer).toContain('rel="noopener noreferrer sponsored"');
+    expect(offer).not.toMatch(/onClick|window\.location|autoFocus/);
+    expect(home.indexOf('aria-label="Lovable referral offer"')).toBeGreaterThan(home.indexOf('<footer aria-label="Owner and professional links"'));
+  });
+
   it("preserves the original hero video and live proof-led homepage sections", () => {
     const image = readFileSync(new URL("../public/mindprint-proof-hero.webp", import.meta.url));
     expect(image.byteLength).toBeGreaterThan(10000);
