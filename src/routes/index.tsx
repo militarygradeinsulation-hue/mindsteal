@@ -416,6 +416,13 @@ function Landing() {
             </a>)}
           </nav>
         </div>
+        <aside aria-label="Lovable referral offer" className="mx-auto mt-6 flex max-w-[1240px] flex-col gap-3 rounded-xl border border-[#d39266]/30 bg-white/[.035] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-white">New to Lovable? Get 10 bonus build and chat credits.</p>
+            <p className="mt-1 text-xs leading-5 text-white/65">Eligible first-time Lovable signups through our referral link. Aetheris may earn referral rewards. <a href="https://docs.lovable.dev/introduction/referral-program" target="_blank" rel="noopener noreferrer" className="text-[#e6ad86] underline underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e6ad86]">Referral terms and limits</a> apply.</p>
+          </div>
+          <a href="https://lovable.dev/invite/NRXRILN" target="_blank" rel="noopener noreferrer sponsored" className="mp-glass-action inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto">Claim Lovable credits <ArrowRight size={14} aria-hidden="true" /></a>
+        </aside>
         <nav aria-label="Mindprint information" className="mx-auto mt-8 flex max-w-[1240px] flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-sm text-[#e6ad86]">
           <Link to="/how-it-works" className="underline underline-offset-4">How Mindprint works</Link>
           <Link to="/methodology" className="underline underline-offset-4">Research methodology</Link>
